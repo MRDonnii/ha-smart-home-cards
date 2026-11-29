@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.320 */
+/* MRDonnii Smart Home Cards v0.5.321 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -2394,8 +2394,8 @@ var LABELS = {
   washing: "Vasker moppen",
   drying: "T\xF8rrer",
   mopping: "Mopper",
-  sweeping: "St\xF8vsuger",
-  sweeping_and_mopping: "St\xF8vsuger og mopper",
+  sweeping: "St\xF8vsug",
+  sweeping_and_mopping: "St\xF8vsug + mop",
   returning_to_wash: "K\xF8rer hjem og vasker",
   auto_emptying: "T\xF8mmer",
   error: "Fejl",
@@ -2424,6 +2424,7 @@ var LABELS = {
   deep_cleaning: "Dyb",
   vacuum_and_mop: "St\xF8vsug + mop",
   mop_after_vacuum: "Mop efter st\xF8vsug",
+  mop_after_vacuum: "Mop efter st\xF8vsug",
   quiet: "Stille",
   standard: "Standard",
   strong: "St\xE6rk",
@@ -2441,7 +2442,20 @@ var LABELS = {
   low: "Lav",
   medium: "Mellem",
   normal: "Normal",
-  security: "Sikker"
+  security: "Sikker",
+  mopping_after_sweeping: "Mop efter",
+  quick: "Hurtig",
+  intensive: "Grundig",
+  deep: "Dyb",
+  mild: "Lun",
+  warm: "Varm",
+  hot: "Hed",
+  light: "Let",
+  by_area: "Efter areal",
+  by_time: "Efter tid",
+  by_room: "Efter rum",
+  ignore: "Ignorer",
+  cross: "K\xF8r over"
 };
 function label(value) {
   if (value == null) return "\u2014";
@@ -2453,56 +2467,61 @@ function label(value) {
 }
 
 // src/cards/ha-dreame-vacuum-card/ha-dreame-vacuum-card.js
-var VERSION4 = "0.1.0";
+var VERSION4 = "0.2.0";
 var RUNNING = /* @__PURE__ */ new Set(["cleaning", "returning"]);
-var MODES = [
-  ["cleangenius", "CleanGenius"],
-  ["cleangenius_mode", "CleanGenius-tilstand"],
-  ["cleaning_mode", "Tilstand"],
-  ["suction_level", "Sugestyrke"],
-  ["mop_pad_humidity", "Fugtighed"],
-  ["cleaning_route", "Rute"],
-  ["mop_pressure", "Moppetryk"],
-  ["water_temperature", "Vandtemperatur"],
-  ["auto_empty_mode", "Auto-t\xF8mning"],
-  ["drying_time", "T\xF8rretid"]
+var OFF = /* @__PURE__ */ new Set(["unavailable", "unknown", "", void 0, null]);
+var esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+var TILE_ICONS = {
+  sweeping: "mdi:robot-vacuum",
+  mopping: "mdi:water-outline",
+  sweeping_and_mopping: "mdi:robot-vacuum-variant",
+  mopping_after_sweeping: "mdi:swap-horizontal",
+  off: "mdi:tune-variant",
+  routine_cleaning: "mdi:auto-fix",
+  deep_cleaning: "mdi:shimmer"
+};
+var STEPS = [
+  ["suction_level", "Sugestyrke", "bars"],
+  ["mop_pad_humidity", "Fugtighed", "drops"],
+  ["cleaning_route", "Rute", "bars"],
+  ["water_temperature", "Vandtemperatur", "bars"],
+  ["mop_pressure", "Moppetryk", "bars"]
 ];
-var STATION = [
-  ["self_wash_base_status", "Station", "mdi:home-roof"],
-  ["clean_water_tank_status", "Rent vand", "mdi:water"],
-  ["dirty_water_tank_status", "Spildevand", "mdi:water-off"],
-  ["detergent_status", "Reng\xF8ringsmiddel", "mdi:bottle-tonic"],
-  ["dust_bag_status", "St\xF8vpose", "mdi:delete-variant"],
-  ["low_water_warning", "Vandadvarsel", "mdi:water-alert"]
+var MORE = [["carpet_cleaning", "T\xE6pper"], ["auto_empty_mode", "Auto-t\xF8mning"], ["drying_time", "T\xF8rretid"], ["washing_mode", "Moppevask"], ["self_clean_frequency", "Vask moppen"], ["mop_extend_frequency", "Mop i kanter"]];
+var TANKS = [
+  ["clean_water_tank_status", "Rent vand", "mdi:water", "#4fb3ff"],
+  ["dirty_water_tank_status", "Spildevand", "mdi:water-opacity", "#b08a5a"],
+  ["detergent_status", "Reng\xF8ringsmiddel", "mdi:bottle-tonic-outline", "#7be0c3"],
+  ["dust_bag_status", "St\xF8vpose", "mdi:delete-variant", "#c9b6ff"]
 ];
 var STATION_ACTIONS = [
-  ["self_clean", "Vask moppe", "mdi:water-sync"],
+  ["self_clean", "Vask moppen", "mdi:water-sync"],
   ["manual_drying", "T\xF8r nu", "mdi:weather-windy"],
   ["start_auto_empty", "T\xF8m st\xF8v", "mdi:delete-empty"],
-  ["empty_water_tank", "T\xF8m vandtank", "mdi:water-minus"]
+  ["empty_water_tank", "T\xF8m vandtank", "mdi:water-minus"],
+  ["water_tank_draining", "T\xF8m vandtank", "mdi:water-minus"]
 ];
 var PARTS = [
-  ["main_brush", "Hovedb\xF8rste", "reset_main_brush"],
-  ["side_brush", "Sideb\xF8rste", "reset_side_brush"],
-  ["filter", "Filter", "reset_filter"],
-  ["mop_pad", "Moppevalse", "reset_mop_pad"],
-  ["sensor_dirty", "Sensorer", "reset_sensor"],
-  ["wheel_dirty", "Hjul", "reset_wheel"],
-  ["onboard_dirty_water_tank", "Robottens spildevand", "reset_onboard_dirty_water_tank"],
-  ["water_outlet_filter_dirty", "Vandudl\xF8bsfilter", "reset_water_outlet_filter"]
+  ["main_brush", "Hovedb\xF8rste", "reset_main_brush", "mdi:rotate-3d-variant"],
+  ["side_brush", "Sideb\xF8rste", "reset_side_brush", "mdi:fan"],
+  ["filter", "Filter", "reset_filter", "mdi:air-filter"],
+  ["mop_pad", "Moppe", "reset_mop_pad", "mdi:water-outline"],
+  ["sensor_dirty", "Sensorer", "reset_sensor", "mdi:eye-outline"],
+  ["wheel_dirty", "Hjul", "reset_wheel", "mdi:tire"],
+  ["onboard_dirty_water_tank", "Spildevand i robot", "reset_onboard_dirty_water_tank", "mdi:cup-water"],
+  ["water_outlet_filter_dirty", "Vandfilter", "reset_water_outlet_filter", "mdi:filter-outline"]
 ];
-var esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-var OFF = /* @__PURE__ */ new Set(["unavailable", "unknown", "", void 0, null]);
+var TABS = [["clean", "Reng\xF8r", "mdi:broom"], ["station", "Station", "mdi:home-roof"], ["care", "Vedligehold", "mdi:wrench-outline"], ["stats", "Statistik", "mdi:chart-box-outline"]];
 var HADreameVacuumCard = class extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
     this._config = {};
-    this._hass = void 0;
+    this._sel = /* @__PURE__ */ new Set();
+    this._tab = "clean";
+    this._confirm = "";
     this._sig = "";
     this._mapSig = "";
-    this._sel = /* @__PURE__ */ new Set();
-    this._confirm = "";
   }
   static getStubConfig() {
     return { vacuum: "vacuum.robot" };
@@ -2517,9 +2536,8 @@ var HADreameVacuumCard = class extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    if (!this._root) return;
-    const ids = this._watched();
-    const sig = ids.map((id) => hass.states[id]?.state ?? "-").join("|") + `|${[...this._sel].join(",")}|${this._confirm}`;
+    if (!this._r) return;
+    const sig = this._watched().map((id) => hass.states[id]?.state ?? "-").join("|") + `|${[...this._sel]}|${this._tab}|${this._confirm}`;
     if (sig !== this._sig) {
       this._sig = sig;
       keepScroll(this, () => this._update());
@@ -2529,10 +2547,11 @@ var HADreameVacuumCard = class extends HTMLElement {
     if (cam && mapSig !== this._mapSig) {
       this._mapSig = mapSig;
       this._loadMap(cam);
+      this._renderLayer();
     }
   }
   getCardSize() {
-    return 12;
+    return 14;
   }
   getGridOptions() {
     return { columns: 12, min_columns: 6, rows: "auto" };
@@ -2554,8 +2573,11 @@ var HADreameVacuumCard = class extends HTMLElement {
     const n = Number(this._v(id));
     return Number.isFinite(n) ? n : NaN;
   }
+  _s(k) {
+    return this._id("sensor", k);
+  }
   _watched() {
-    const s = (k) => this._id("sensor", k);
+    const s = (k) => this._s(k);
     return [
       this._config.vacuum,
       s("status"),
@@ -2567,42 +2589,48 @@ var HADreameVacuumCard = class extends HTMLElement {
       s("error"),
       s("task_type"),
       s("drying_progress"),
+      s("self_wash_base_status"),
+      s("low_water_warning"),
       this._id("binary_sensor", "charging_state"),
-      ...MODES.map(([k]) => this._id("select", k)),
-      ...STATION.map(([k]) => s(k)),
+      ...["cleaning_mode", "cleangenius", "cleangenius_mode"].map((k) => this._id("select", k)),
+      ...[...STEPS, ...MORE].map(([k]) => this._id("select", k)),
+      ...TANKS.map(([k]) => s(k)),
       ...STATION_ACTIONS.map(([k]) => this._id("button", k)),
       ...PARTS.flatMap(([k, , r]) => [s(`${k}_left`), s(`${k}_time_left`), this._id("button", r)]),
       s("cleaning_count"),
       s("total_cleaned_area"),
       s("total_cleaning_time"),
       s("firmware_version"),
-      this._config.map
+      s("first_cleaning_date")
     ];
+  }
+  _roomName(raw) {
+    return this._config.room_names[raw] || raw;
+  }
+  _rooms() {
+    return mapRooms(this._st(this._config.map)?.attributes?.rooms, this._config.room_names);
   }
   /* ---------- opbygning ---------- */
   _build() {
     this.shadowRoot.innerHTML = `<style>${STYLE}</style>
-<div class="shell">
-  <section class="hero" data-r="hero"></section>
-  <div class="grid">
-    <section class="panel mapwrap">
-      <div class="map" data-r="map"><img alt="Kort" data-r="img"><div class="layer" data-r="layer"></div><div class="nomap" data-r="nomap">Henter kort \u2026</div></div>
-      <div class="rooms" data-r="rooms"></div>
-      <div class="actions" data-r="actions"></div>
-    </section>
-    <aside class="side">
-      <section class="panel" data-r="modesP"><h3>Indstillinger</h3><div data-r="modes"></div></section>
-      <section class="panel" data-r="stationP"><h3>Station</h3><div class="station" data-r="station"></div><div class="sacts" data-r="sacts"></div></section>
-    </aside>
-  </div>
-  <section class="panel"><h3>Vedligehold</h3><div class="parts" data-r="parts"></div></section>
-  <section class="panel stats" data-r="stats"></section>
+<div class="card">
+  <section class="stage" data-r="stage">
+    <div class="glow"></div>
+    <div class="map" data-r="map"><img alt="" data-r="img"><div class="layer" data-r="layer"></div></div>
+    <div class="loading" data-r="loading"><span></span>Henter kortet \u2026</div>
+    <header class="top" data-r="top"></header>
+    <div class="dockbar" data-r="dockbar"></div>
+    <div class="progress" data-r="progress"><i></i></div>
+  </section>
+  <nav class="tabs" data-r="tabs"></nav>
+  <section class="pane" data-r="pane"></section>
 </div>`;
-    this._root = this.shadowRoot.querySelector(".shell");
     this._r = {};
     this.shadowRoot.querySelectorAll("[data-r]").forEach((el) => this._r[el.dataset.r] = el);
-    this._r.img.addEventListener("load", () => this._placeLayer());
-    this._r.img.addEventListener("error", () => this._r.nomap.textContent = "Kortet kunne ikke hentes");
+    this._r.img.addEventListener("load", () => {
+      this._r.loading.hidden = true;
+      this._renderLayer();
+    });
     this.shadowRoot.addEventListener("click", (ev2) => this._click(ev2));
     this.shadowRoot.addEventListener("change", (ev2) => {
       const sel = ev2.target.closest?.("select[data-mode]");
@@ -2612,118 +2640,71 @@ var HADreameVacuumCard = class extends HTMLElement {
   }
   _update() {
     if (!this._hass || !this._r) return;
-    this._renderHero();
-    this._renderRooms();
-    this._renderActions();
-    this._renderModes();
-    this._renderStation();
-    this._renderParts();
-    this._renderStats();
-    this._placeLayer();
+    this._renderTop();
+    this._renderDock();
+    this._renderLayer();
+    this._renderTabs();
+    this._renderPane();
   }
-  _roomName(raw) {
-    return this._config.room_names[raw] || raw;
-  }
-  _renderHero() {
+  _state() {
     const vac = this._st(this._config.vacuum);
-    const s = (k) => this._id("sensor", k);
     const state2 = vac?.state;
-    const status = this._ok(s("status")) ? this._v(s("status")) : state2;
-    const err = this._v(s("error"));
+    const err = this._v(this._s("error"));
     const hasErr = state2 === "error" || err && !["no_error", "none", "unknown", "unavailable"].includes(err);
-    const bat = this._num(s("battery_level"));
+    return { vac, state: state2, err, hasErr, running: RUNNING.has(state2), paused: state2 === "paused" };
+  }
+  _renderTop() {
+    const { vac, state: state2, err, hasErr, running, paused: paused2 } = this._state();
+    const status = this._ok(this._s("status")) ? this._v(this._s("status")) : state2;
+    const room = this._ok(this._s("current_room")) ? this._roomName(this._v(this._s("current_room"))) : "";
+    const bat = this._num(this._s("battery_level"));
     const charging = this._v(this._id("binary_sensor", "charging_state")) === "on";
-    const running = RUNNING.has(state2);
-    const prog = this._num(s("cleaning_progress"));
-    const room = this._ok(s("current_room")) ? this._roomName(this._v(s("current_room"))) : "";
-    const task = this._ok(s("task_type")) ? label(this._v(s("task_type"))) : "";
+    const prog = this._num(this._s("cleaning_progress"));
+    const area = this._num(this._s("cleaned_area"));
+    const time = this._num(this._s("cleaning_time"));
     const name = this._config.title || vac?.attributes?.friendly_name || "Robot";
-    const area = this._num(s("cleaned_area"));
-    const time = this._num(s("cleaning_time"));
+    const tone3 = hasErr ? "err" : running ? "run" : paused2 ? "pause" : charging ? "charge" : "idle";
     const deg = Number.isFinite(bat) ? Math.round(bat * 3.6) : 0;
-    this._r.hero.className = `hero ${running ? "run" : ""} ${hasErr ? "err" : ""}`;
-    this._r.hero.innerHTML = `
-      <div class="who"><span class="kicker">ROBOTST\xD8VSUGER</span><h2>${esc(name)}</h2>
-        <div class="state"><i></i>${esc(hasErr ? `Fejl \xB7 ${label(err)}` : label(status))}${room && (running || state2 === "paused") ? ` \xB7 ${esc(room)}` : ""}</div>
-        ${task && running ? `<small>${esc(task)}</small>` : ""}</div>
-      <div class="kpis">
-        ${running && Number.isFinite(prog) ? `<div class="kpi"><b>${prog} %</b><small>Fremskridt</small></div>` : ""}
-        ${Number.isFinite(area) && (running || area > 0) ? `<div class="kpi"><b>${area} m\xB2</b><small>Denne tur</small></div>` : ""}
-        ${Number.isFinite(time) && (running || time > 0) ? `<div class="kpi"><b>${time} min</b><small>Tid</small></div>` : ""}
-        <div class="bat" style="--deg:${deg}deg"><div><b>${Number.isFinite(bat) ? bat : "\u2014"}<small>%</small></b><span>${charging ? "Lader" : "Batteri"}</span></div></div>
+    const batCol = bat <= 15 ? "var(--danger)" : bat <= 35 ? "var(--warn)" : "var(--good)";
+    this._r.stage.dataset.tone = tone3;
+    this._r.top.innerHTML = `
+      <div class="id">
+        <h2>${esc(name)}</h2>
+        <div class="pill ${tone3}"><i></i><span>${esc(hasErr ? label(err) : label(status))}</span>${room && (running || paused2) ? `<b>${esc(room)}</b>` : ""}</div>
       </div>
-      ${running && Number.isFinite(prog) ? `<div class="prog"><i style="width:${Math.max(0, Math.min(100, prog))}%"></i></div>` : ""}`;
+      <div class="meta">
+        ${(running || paused2) && Number.isFinite(area) ? `<div class="glass mini"><b>${area}</b><small>m\xB2</small></div>` : ""}
+        ${(running || paused2) && Number.isFinite(time) ? `<div class="glass mini"><b>${time}</b><small>min</small></div>` : ""}
+        <div class="ring" style="--deg:${deg}deg;--c:${batCol}" title="Batteri"><div><b>${Number.isFinite(bat) ? bat : "\u2014"}</b><small>${charging ? '<ha-icon icon="mdi:lightning-bolt"></ha-icon>' : "%"}</small></div></div>
+      </div>`;
+    const showProg = (running || paused2) && Number.isFinite(prog);
+    this._r.progress.hidden = !showProg;
+    if (showProg) this._r.progress.firstElementChild.style.width = `${Math.max(0, Math.min(100, prog))}%`;
   }
-  _rooms() {
-    return mapRooms(this._st(this._config.map)?.attributes?.rooms, this._config.room_names);
-  }
-  _renderRooms() {
-    const rooms = this._rooms();
-    for (const id of [...this._sel]) if (!rooms.some((r) => r.id === id)) this._sel.delete(id);
-    const cur = this._v(this._id("sensor", "current_room"));
-    const running = RUNNING.has(this._v(this._config.vacuum));
-    this._r.rooms.innerHTML = rooms.length ? rooms.map((r) => `<button class="chip ${this._sel.has(r.id) ? "on" : ""} ${running && this._roomName(cur) === r.name ? "here" : ""}" data-room="${r.id}">${esc(r.name)}</button>`).join("") : `<span class="muted">Ingen rum p\xE5 kortet endnu</span>`;
-  }
-  _renderActions() {
-    const state2 = this._v(this._config.vacuum);
+  _renderDock() {
+    const { state: state2, running, paused: paused2 } = this._state();
     const n = this._sel.size;
-    const btn = (act, ic2, txt, cls = "") => `<button class="act ${cls}" data-act="${act}"><ha-icon icon="${ic2}"></ha-icon><span>${txt}</span></button>`;
-    let html = "";
-    if (state2 === "cleaning") html = btn("pause", "mdi:pause", "Pause") + btn("stop", "mdi:stop", "Stop") + btn("home", "mdi:home-import-outline", "Hjem");
-    else if (state2 === "paused") html = btn("resume", "mdi:play", "Forts\xE6t", "pri") + btn("stop", "mdi:stop", "Stop") + btn("home", "mdi:home-import-outline", "Hjem");
-    else if (state2 === "returning") html = btn("stop", "mdi:stop", "Stop");
-    else
-      html = (n ? btn("rooms", "mdi:play", `G\xF8r ${n} ${n === 1 ? "rum" : "rum"} rent`, "pri") + btn("clear", "mdi:close", "Frav\xE6lg") : btn("start", "mdi:play", "G\xF8r hele huset rent", "pri")) + (state2 !== "docked" && state2 !== "charging" ? btn("home", "mdi:home-import-outline", "Hjem") : "");
-    this._r.actions.innerHTML = html;
-  }
-  _renderModes() {
-    const rows = MODES.map(([k, title]) => [this._id("select", k), title]).filter(([id]) => this._ok(id));
-    this._r.modesP.hidden = !rows.length;
-    this._r.modes.innerHTML = rows.map(([id, title]) => {
-      const st = this._st(id);
-      const opts = (st.attributes.options || []).filter((o) => o !== "unavailable");
-      if (opts.length <= 4)
-        return `<div class="mode"><small>${esc(title)}</small><div class="seg">${opts.map((o) => `<button class="${o === st.state ? "on" : ""}" data-opt="${esc(o)}" data-sel="${esc(id)}">${esc(label(o))}</button>`).join("")}</div></div>`;
-      return `<div class="mode"><small>${esc(title)}</small><select data-mode="${esc(id)}">${opts.map((o) => `<option value="${esc(o)}" ${o === st.state ? "selected" : ""}>${esc(label(o))}</option>`).join("")}</select></div>`;
-    }).join("");
-  }
-  _renderStation() {
-    const rows = STATION.map(([k, t, ic2]) => [this._id("sensor", k), t, ic2]).filter(([id]) => this._ok(id));
-    const dry = this._num(this._id("sensor", "drying_progress"));
-    const bad = (v) => ["not_installed", "low_water", "full", "error", "warning", "no_water"].some((w) => String(v).includes(w)) && v !== "no_warning";
-    this._r.station.innerHTML = rows.map(([id, t, ic2]) => {
-      const v = this._v(id);
-      return `<div class="srow ${bad(v) ? "bad" : ""}"><ha-icon icon="${ic2}"></ha-icon><span>${esc(t)}</span><b>${esc(label(v))}</b></div>`;
-    }).join("") + (Number.isFinite(dry) ? `<div class="srow"><ha-icon icon="mdi:weather-windy"></ha-icon><span>T\xF8rring</span><b>${dry} %</b></div>` : "");
-    const acts = STATION_ACTIONS.map(([k, t, ic2]) => [this._id("button", k), t, ic2]).filter(([id]) => this._ok(id));
-    this._r.sacts.innerHTML = acts.map(([id, t, ic2]) => `<button class="act sm" data-press="${esc(id)}"><ha-icon icon="${ic2}"></ha-icon><span>${esc(t)}</span></button>`).join("");
-    this._r.stationP.hidden = !rows.length && !acts.length;
-  }
-  _renderParts() {
-    this._r.parts.innerHTML = PARTS.map(([k, t, r]) => {
-      const pct7 = this._num(this._id("sensor", `${k}_left`));
-      if (!Number.isFinite(pct7)) return "";
-      const hrs = this._num(this._id("sensor", `${k}_time_left`));
-      const reset = this._id("button", r);
-      const tone3 = pct7 <= 10 ? "bad" : pct7 <= 25 ? "warn" : "";
-      const canReset = this._ok(reset) || this._v(reset) === "unknown";
-      const asking = this._confirm === reset;
-      return `<div class="part ${tone3}"><div class="ph"><span>${esc(t)}</span><b>${pct7} %</b></div><div class="bar"><i style="width:${Math.max(0, Math.min(100, pct7))}%"></i></div>
-        <div class="pf"><small>${Number.isFinite(hrs) ? `${Math.round(hrs)} t tilbage` : ""}</small>${this._st(reset) ? `<button class="reset ${asking ? "ask" : ""}" data-reset="${esc(reset)}" ${canReset ? "" : "disabled"}>${asking ? "Tryk igen for at nulstille" : "Nulstil"}</button>` : ""}</div></div>`;
-    }).join("");
-  }
-  _renderStats() {
-    const s = (k) => this._id("sensor", k);
-    const count2 = this._num(s("cleaning_count"));
-    const area = this._num(s("total_cleaned_area"));
-    const time = this._num(s("total_cleaning_time"));
-    const fw = this._v(s("firmware_version"));
-    const t = Number.isFinite(time) ? time >= 120 ? `${Math.round(time / 60)} t` : `${time} min` : "\u2014";
-    this._r.stats.innerHTML = `
-      <div><b>${Number.isFinite(count2) ? count2 : "\u2014"}</b><small>Ture i alt</small></div>
-      <div><b>${Number.isFinite(area) ? `${area} m\xB2` : "\u2014"}</b><small>Gjort rent i alt</small></div>
-      <div><b>${t}</b><small>Tid i alt</small></div>
-      <div><b>${esc(OFF.has(fw) ? "\u2014" : fw)}</b><small>Firmware</small></div>`;
+    const side = (act, ic2, title) => `<button class="side" data-act="${act}" title="${title}" aria-label="${title}"><ha-icon icon="${ic2}"></ha-icon></button>`;
+    let main;
+    let left = "";
+    let right = "";
+    if (state2 === "cleaning") {
+      main = `<button class="go pause" data-act="pause"><ha-icon icon="mdi:pause"></ha-icon><span>Pause</span></button>`;
+      left = side("stop", "mdi:stop", "Stop");
+      right = side("home", "mdi:home-import-outline", "K\xF8r hjem");
+    } else if (paused2) {
+      main = `<button class="go" data-act="resume"><ha-icon icon="mdi:play"></ha-icon><span>Forts\xE6t</span></button>`;
+      left = side("stop", "mdi:stop", "Stop");
+      right = side("home", "mdi:home-import-outline", "K\xF8r hjem");
+    } else if (state2 === "returning") {
+      main = `<button class="go ghost" data-act="stop"><ha-icon icon="mdi:stop"></ha-icon><span>Stop \u2013 k\xF8rer hjem</span></button>`;
+    } else {
+      main = n ? `<button class="go" data-act="rooms"><ha-icon icon="mdi:play"></ha-icon><span>G\xF8r ${n} rum rent</span></button>` : `<button class="go" data-act="start"><ha-icon icon="mdi:play"></ha-icon><span>G\xF8r hele hjemmet rent</span></button>`;
+      left = n ? side("clear", "mdi:close", "Frav\xE6lg rum") : side("pickall", "mdi:checkbox-multiple-marked-outline", "V\xE6lg alle rum");
+      right = !["docked", "charging"].includes(state2) ? side("home", "mdi:home-import-outline", "K\xF8r hjem") : side("locate", "mdi:map-marker-radius", "Find robotten");
+    }
+    const hint = running || paused2 ? "" : n ? [...this._sel].map((id) => this._rooms().find((r) => r.id === id)?.name).filter(Boolean).join(" \xB7 ") : "Tryk p\xE5 rum p\xE5 kortet for at v\xE6lge";
+    this._r.dockbar.innerHTML = `<div class="hint">${esc(hint)}</div><div class="dock glass">${left}${main}${right}</div>`;
   }
   /* ---------- kort ---------- */
   _loadMap(cam) {
@@ -2732,50 +2713,172 @@ var HADreameVacuumCard = class extends HTMLElement {
     const url = this._hass?.hassUrl ? this._hass.hassUrl(pic) : pic;
     const next = `${url}${url.includes("?") ? "&" : "?"}t=${encodeURIComponent(cam.state)}`;
     const img = new Image();
-    img.onload = () => {
-      this._r.img.src = next;
-      this._r.nomap.hidden = true;
-    };
+    img.onload = () => this._r.img.src = next;
     img.onerror = () => {
-      if (!this._r.img.src) this._r.nomap.textContent = "Kortet kunne ikke hentes";
+      if (!this._r.img.src) this._r.loading.lastChild.textContent = "Kortet kunne ikke hentes";
     };
     img.src = next;
   }
-  _placeLayer() {
+  _renderLayer() {
     const img = this._r?.img;
     const cam = this._st(this._config.map);
     if (!img?.naturalWidth || !cam) return;
     const W2 = img.naturalWidth;
     const H3 = img.naturalHeight;
     this._r.map.style.aspectRatio = `${W2} / ${H3}`;
+    this._r.map.style.setProperty("--ratio", String(W2 / H3));
     const f = calibrate(cam.attributes.calibration_points);
-    if (!f) {
-      this._r.layer.innerHTML = "";
-      return;
-    }
-    const pos = (x, y) => {
+    if (!f) return void (this._r.layer.innerHTML = "");
+    const at = (x, y) => {
       const p = f(x, y);
       return `left:${(p.x / W2 * 100).toFixed(2)}%;top:${(p.y / H3 * 100).toFixed(2)}%`;
     };
     const rooms = this._rooms().filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y));
     const vp = cam.attributes.vacuum_position;
     const cp = cam.attributes.charger_position;
-    this._r.layer.innerHTML = rooms.map((r) => `<button class="pin ${this._sel.has(r.id) ? "on" : ""}" data-room="${r.id}" style="${pos(r.x, r.y)}" aria-label="${esc(r.name)}" title="${esc(r.name)}"><span>${esc(r.name)}</span></button>`).join("") + (cp && Number.isFinite(cp.x) ? `<span class="dock" style="${pos(cp.x, cp.y)}"><ha-icon icon="mdi:home-lightning-bolt"></ha-icon></span>` : "") + (vp && Number.isFinite(vp.x) ? `<span class="bot ${RUNNING.has(this._v(this._config.vacuum)) ? "run" : ""}" style="${pos(vp.x, vp.y)}"></span>` : "");
+    const { running } = this._state();
+    const cur = running ? this._roomName(this._v(this._s("current_room"))) : "";
+    this._r.layer.innerHTML = rooms.map((r) => `<button class="pin ${this._sel.has(r.id) ? "on" : ""} ${cur === r.name ? "here" : ""}" data-room="${r.id}" style="${at(r.x, r.y)}" aria-label="${esc(r.name)}"><span>${esc(r.name)}</span></button>`).join("") + (cp && Number.isFinite(cp.x) ? `<span class="charger" style="${at(cp.x, cp.y)}"><ha-icon icon="mdi:lightning-bolt"></ha-icon></span>` : "") + (vp && Number.isFinite(vp.x) ? `<span class="bot ${running ? "run" : ""}" style="${at(vp.x, vp.y)};--a:${Number(vp.a) || 0}deg"><i></i></span>` : "");
+  }
+  /* ---------- faner ---------- */
+  _renderTabs() {
+    const bad = this._attention();
+    this._r.tabs.innerHTML = TABS.map(([k, t, ic2]) => `<button class="tab ${this._tab === k ? "on" : ""}" data-tab="${k}"><ha-icon icon="${ic2}"></ha-icon><span>${t}</span>${bad[k] ? "<i></i>" : ""}</button>`).join("");
+  }
+  _attention() {
+    const tankBad = TANKS.some(([k]) => this._isBad(this._v(this._s(k)))) || this._isBad(this._v(this._s("low_water_warning")));
+    const partBad = PARTS.some(([k]) => this._num(this._s(`${k}_left`)) <= 10);
+    return { station: tankBad, care: partBad };
+  }
+  _isBad(v) {
+    if (OFF.has(v)) return false;
+    return !["installed", "no_warning", "idle", "ok", "enabled", "disabled", "completed"].includes(v) && /not|low|full|error|warning|lack|no_/.test(String(v));
+  }
+  _renderPane() {
+    const p = this._tab;
+    this._r.pane.innerHTML = p === "station" ? this._paneStation() : p === "care" ? this._paneCare() : p === "stats" ? this._paneStats() : this._paneClean();
+  }
+  _paneClean() {
+    const { running, paused: paused2 } = this._state();
+    const busy = running || paused2;
+    const rooms = this._rooms();
+    const roomHtml = rooms.length ? `<div class="rooms">${rooms.map((r) => `<button class="room ${this._sel.has(r.id) ? "on" : ""}" data-room="${r.id}"><span class="tick"><ha-icon icon="mdi:check"></ha-icon></span>${esc(r.name)}</button>`).join("")}</div>` : `<p class="muted">Ingen rum p\xE5 kortet endnu \u2013 lav et kort i Dreamehome-appen.</p>`;
+    const sel = (k) => this._id("select", k);
+    const cg = this._st(sel("cleangenius"));
+    const cgOn = cg && cg.state !== "off" && !OFF.has(cg.state);
+    const tiles = (k, title) => {
+      const st = this._st(sel(k));
+      if (!st || OFF.has(st.state)) return "";
+      const opts = (st.attributes.options || []).filter((o) => o !== "unavailable");
+      return `<div class="group"><h4>${title}</h4><div class="tiles">${opts.map((o) => `<button class="tile ${o === st.state ? "on" : ""}" data-opt="${esc(o)}" data-sel="${esc(sel(k))}"><ha-icon icon="${TILE_ICONS[o] || "mdi:circle-outline"}"></ha-icon><span>${esc(label(o))}</span></button>`).join("")}</div></div>`;
+    };
+    const steps = STEPS.map(([k, title, kind]) => {
+      const st = this._st(sel(k));
+      if (!st || OFF.has(st.state)) return "";
+      const opts = (st.attributes.options || []).filter((o) => o !== "unavailable");
+      const idx = opts.indexOf(st.state);
+      return `<div class="step"><div class="sh"><span>${title}</span><b>${esc(label(st.state))}</b></div><div class="levels ${kind}">${opts.map((o, i) => `<button class="lvl ${i <= idx ? "fill" : ""} ${i === idx ? "cur" : ""}" style="--i:${i + 1};--n:${opts.length}" data-opt="${esc(o)}" data-sel="${esc(sel(k))}" title="${esc(label(o))}"><i></i></button>`).join("")}</div></div>`;
+    }).join("");
+    const anyCtl = ["cleangenius", "cleaning_mode", ...STEPS.map(([k]) => k)].some((k) => this._ok(sel(k)));
+    const locked = busy && !anyCtl;
+    const va = this._st(this._config.vacuum)?.attributes || {};
+    const key2 = (x) => String(x).toLowerCase().replace(/\s+/g, "_");
+    const cur = !anyCtl && !busy ? [
+      ["cleangenius", "CleanGenius", "mdi:auto-fix"],
+      ["cleangenius_mode", "CleanGenius g\xF8r", "mdi:robot-vacuum-variant"],
+      ["cleaning_mode", "Tilstand", "mdi:robot-vacuum"],
+      ["suction_level", "Sugestyrke", "mdi:fan"],
+      ["mop_pad_humidity", "Fugtighed", "mdi:water-percent"],
+      ["cleaning_route", "Rute", "mdi:map-marker-path"],
+      ["water_temperature", "Vandtemperatur", "mdi:thermometer-water"]
+    ].filter(([k]) => va[k] != null && !(k === "cleangenius_mode" && key2(va.cleangenius) === "off")).map(([k, t, ic2]) => `<div class="now"><ha-icon icon="${ic2}"></ha-icon><small>${t}</small><b>${esc(label(key2(va[k])))}</b></div>`).join("") : "";
+    const more = MORE.map(([k, title]) => {
+      const st = this._st(sel(k));
+      if (!st || OFF.has(st.state)) return "";
+      const opts = (st.attributes.options || []).filter((o) => o !== "unavailable");
+      return `<label class="more"><span>${title}</span><select data-mode="${esc(sel(k))}">${opts.map((o) => `<option value="${esc(o)}" ${o === st.state ? "selected" : ""}>${esc(label(o))}</option>`).join("")}</select></label>`;
+    }).join("");
+    return `
+      <div class="block"><div class="bh"><h3>Rum</h3>${rooms.length ? `<button class="link" data-act="${this._sel.size ? "clear" : "pickall"}">${this._sel.size ? "Frav\xE6lg alle" : "V\xE6lg alle"}</button>` : ""}</div>${roomHtml}</div>
+      <div class="block"><div class="bh"><h3>S\xE5dan g\xF8r den rent</h3></div>
+        ${locked ? `<p class="note"><ha-icon icon="mdi:lock-outline"></ha-icon>Indstillingerne kan \xE6ndres, n\xE5r robotten er f\xE6rdig eller st\xE5r i dock.</p>` : ""}
+        ${cur ? `<div class="nows">${cur}</div><p class="note"><ha-icon icon="mdi:cellphone-cog"></ha-icon>Robotten bruger disse valg. Integrationen kan endnu ikke \xE6ndre dem for denne model \u2013 skift dem i Dreamehome-appen.</p>` : ""}
+        ${tiles("cleangenius", "CleanGenius")}
+        ${cgOn ? `<p class="note"><ha-icon icon="mdi:auto-fix"></ha-icon>CleanGenius v\xE6lger selv sugestyrke, fugtighed og rute ud fra rummet.</p>${tiles("cleangenius_mode", "CleanGenius g\xF8r")}` : `${tiles("cleaning_mode", "Tilstand")}<div class="steps">${steps}</div>`}
+      </div>
+      ${more ? `<details class="block"><summary><h3>Flere indstillinger</h3><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div class="mores">${more}</div></details>` : ""}`;
+  }
+  _paneStation() {
+    const base = this._v(this._s("self_wash_base_status"));
+    const dry = this._num(this._s("drying_progress"));
+    const lowWater = this._v(this._s("low_water_warning"));
+    const tanks = TANKS.filter(([k]) => this._ok(this._s(k))).map(([k, t, ic2, col]) => {
+      const v = this._v(this._s(k));
+      const bad = this._isBad(v);
+      return `<div class="tank ${bad ? "bad" : ""}" style="--c:${col}"><div class="vessel"><div class="liquid"></div><ha-icon icon="${ic2}"></ha-icon></div><b>${esc(t)}</b><small>${esc(label(v))}</small></div>`;
+    }).join("");
+    const acts = STATION_ACTIONS.filter(([k], i, a) => this._ok(this._id("button", k)) && a.findIndex((x) => x[1] === a[i][1] && this._ok(this._id("button", x[0]))) === i).map(([k, t, ic2]) => `<button class="action" data-press="${esc(this._id("button", k))}"><ha-icon icon="${ic2}"></ha-icon><span>${esc(t)}</span></button>`).join("");
+    return `
+      <div class="block"><div class="bh"><h3>Stationen</h3><span class="chip">${esc(label(base))}</span></div>
+        ${this._isBad(lowWater) ? `<p class="note bad"><ha-icon icon="mdi:water-alert"></ha-icon>${esc(label(lowWater))}</p>` : ""}
+        <div class="tanks">${tanks || `<p class="muted">Ingen tank-data</p>`}</div>
+        ${Number.isFinite(dry) ? `<div class="dry"><div class="dring" style="--p:${dry}"><b>${dry}%</b></div><div><b>T\xF8rrer moppen</b><small>Moppen t\xF8rres med varm luft efter vask</small></div></div>` : ""}
+      </div>
+      ${acts ? `<div class="block"><div class="bh"><h3>Handlinger</h3></div><div class="actions">${acts}</div></div>` : ""}`;
+  }
+  _paneCare() {
+    const parts = PARTS.map(([k, t, r, ic2]) => {
+      const pct7 = this._num(this._s(`${k}_left`));
+      if (!Number.isFinite(pct7)) return "";
+      const hrs = this._num(this._s(`${k}_time_left`));
+      const reset = this._id("button", r);
+      const tone3 = pct7 <= 10 ? "bad" : pct7 <= 25 ? "warn" : "ok";
+      const has = !!this._st(reset);
+      const asking = this._confirm === reset;
+      return `<div class="gauge ${tone3}" style="--p:${Math.max(0, Math.min(100, pct7))}">
+        <div class="gring"><ha-icon icon="${ic2}"></ha-icon></div>
+        <b>${esc(t)}</b><small>${pct7} %${Number.isFinite(hrs) ? ` \xB7 ${Math.round(hrs)} t` : ""}</small>
+        ${has ? `<button class="reset ${asking ? "ask" : ""}" data-reset="${esc(reset)}">${asking ? "Bekr\xE6ft nulstil" : "Nulstil"}</button>` : ""}
+      </div>`;
+    }).join("");
+    return `<div class="block"><div class="bh"><h3>Slid og vedligehold</h3><small class="muted">Nulstil n\xE5r delen er skiftet eller renset</small></div><div class="gauges">${parts}</div></div>`;
+  }
+  _paneStats() {
+    const count2 = this._num(this._s("cleaning_count"));
+    const area = this._num(this._s("total_cleaned_area"));
+    const time = this._num(this._s("total_cleaning_time"));
+    const fw = this._v(this._s("firmware_version"));
+    const first = this._v(this._s("first_cleaning_date"));
+    const hours = Number.isFinite(time) ? time >= 120 ? `${Math.round(time / 60)}<small>t</small>` : `${time}<small>min</small>` : "\u2014";
+    const cell = (big, small, ic2) => `<div class="stat"><ha-icon icon="${ic2}"></ha-icon><b>${big}</b><small>${small}</small></div>`;
+    return `<div class="block"><div class="stats">
+      ${cell(Number.isFinite(count2) ? count2 : "\u2014", "ture i alt", "mdi:counter")}
+      ${cell(Number.isFinite(area) ? `${area}<small>m\xB2</small>` : "\u2014", "gjort rent i alt", "mdi:texture-box")}
+      ${cell(hours, "tid i alt", "mdi:timer-outline")}
+      ${cell(esc(OFF.has(first) ? "\u2014" : String(first).slice(0, 10)), "f\xF8rste tur", "mdi:calendar-start")}
+    </div><p class="muted fw">Firmware ${esc(OFF.has(fw) ? "\u2014" : fw)}</p></div>`;
   }
   /* ---------- handlinger ---------- */
   _call(domain, service, data) {
     return this._hass?.callService(domain, service, data).catch((e) => console.warn("Dreame-kort:", e?.message || e));
   }
+  _refresh() {
+    this._sig = "";
+    if (this._hass) this.hass = this._hass;
+  }
   _click(ev2) {
     const t = ev2.target;
+    const tab = t.closest?.("[data-tab]");
+    if (tab) {
+      this._tab = tab.dataset.tab;
+      return this._refresh();
+    }
     const room = t.closest?.("[data-room]");
     if (room) {
       const id = Number(room.dataset.room);
       if (this._sel.has(id)) this._sel.delete(id);
       else this._sel.add(id);
-      this._sig = "";
-      if (this._hass) this.hass = this._hass;
-      return;
+      return this._refresh();
     }
     const opt = t.closest?.("[data-opt]");
     if (opt) return this._call("select", "select_option", { entity_id: opt.dataset.sel, option: opt.dataset.opt });
@@ -2784,21 +2887,18 @@ var HADreameVacuumCard = class extends HTMLElement {
     const reset = t.closest?.("[data-reset]");
     if (reset) {
       const id = reset.dataset.reset;
+      clearTimeout(this._confirmT);
       if (this._confirm === id) {
         this._confirm = "";
         this._call("button", "press", { entity_id: id });
       } else {
         this._confirm = id;
-        clearTimeout(this._confirmT);
         this._confirmT = setTimeout(() => {
           this._confirm = "";
-          this._sig = "";
-          if (this._hass) this.hass = this._hass;
+          this._refresh();
         }, 4e3);
       }
-      this._sig = "";
-      if (this._hass) this.hass = this._hass;
-      return;
+      return this._refresh();
     }
     const act = t.closest?.("[data-act]")?.dataset.act;
     if (!act) return;
@@ -2807,92 +2907,189 @@ var HADreameVacuumCard = class extends HTMLElement {
     else if (act === "pause") this._call("vacuum", "pause", v);
     else if (act === "stop") this._call("vacuum", "stop", v);
     else if (act === "home") this._call("vacuum", "return_to_base", v);
+    else if (act === "locate") this._call("vacuum", "locate", v);
     else if (act === "rooms" && this._sel.size) {
       this._call("dreame_vacuum", "vacuum_clean_segment", { ...v, segments: [...this._sel] });
       this._sel.clear();
     } else if (act === "clear") this._sel.clear();
-    this._sig = "";
-    if (this._hass) this.hass = this._hass;
+    else if (act === "pickall") this._rooms().forEach((r) => this._sel.add(r.id));
+    this._refresh();
   }
 };
 var STYLE = `
-:host{display:block;--accent:var(--dashboard-accent,var(--primary-color,#19b9ff));--good:var(--dashboard-success,var(--success-color,#24df8b));--warn:var(--dashboard-warning,var(--warning-color,#ffbd59));--danger:var(--dashboard-danger,var(--error-color,#ff5275));--edge:var(--dashboard-border-neutral,var(--divider-color,rgba(255,255,255,.13)));--tile:linear-gradient(155deg,rgba(255,255,255,.09),rgba(255,255,255,.02) 45%,rgba(0,0,0,.14));color:var(--primary-text-color);container-type:inline-size}
-*{box-sizing:border-box}button{font:inherit;color:inherit;cursor:pointer}
-.shell{display:flex;flex-direction:column;gap:12px}
-.panel{padding:14px;border:1px solid var(--edge);border-radius:20px;background:var(--tile);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
-.panel h3{margin:0 0 10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--secondary-text-color);font-weight:800}
-.panel[hidden]{display:none}
-.hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 18px;border-radius:22px;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--edge));background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--accent) 18%,transparent),transparent 60%),var(--tile);overflow:hidden}
-.hero.err{border-color:color-mix(in srgb,var(--danger) 55%,transparent);background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--danger) 22%,transparent),transparent 60%),var(--tile)}
-.kicker{font-size:10px;font-weight:850;letter-spacing:.16em;color:var(--accent)}
-.hero h2{margin:3px 0 4px;font-size:clamp(22px,3.4vw,32px);line-height:1.1}
-.state{display:flex;align-items:center;gap:8px;font-weight:650;font-size:14px}
-.state i{width:9px;height:9px;border-radius:50%;background:var(--secondary-text-color)}
-.hero.run .state i{background:var(--good);box-shadow:0 0 10px var(--good);animation:pulse 1.8s ease-in-out infinite}
-.hero.err .state i{background:var(--danger)}
-.who small{display:block;margin-top:3px;color:var(--secondary-text-color);font-size:12px}
-.kpis{display:flex;align-items:center;gap:10px}
-.kpi{padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--edge);text-align:center}
-.kpi b{display:block;font-size:17px}.kpi small{font-size:10.5px;color:var(--secondary-text-color)}
-.bat{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--good) var(--deg),rgba(255,255,255,.09) 0)}
-.bat>div{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;align-content:center;background:var(--ha-card-background,var(--card-background-color,#111))}
-.bat b{font-size:18px;line-height:1}.bat b small{font-size:11px}.bat span{font-size:9.5px;color:var(--secondary-text-color)}
-.prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.06)}.prog i{display:block;height:100%;background:var(--good);box-shadow:0 0 10px var(--good)}
-.grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:12px;align-items:start}
-.side{display:flex;flex-direction:column;gap:12px}
-.map{position:relative;width:100%;max-height:560px;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.18)}
-.map img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+:host{display:block;container-type:inline-size;--accent:var(--dashboard-accent,var(--primary-color,#2bb8ff));--good:var(--dashboard-success,var(--success-color,#2fe09a));--warn:var(--dashboard-warning,var(--warning-color,#ffbe5c));--danger:var(--dashboard-danger,var(--error-color,#ff5d7a));--ink:var(--primary-text-color,#eef3fa);--mute:var(--secondary-text-color,#93a1b5);--edge:rgba(255,255,255,.10);--glass:rgba(14,18,26,.62);--glass-hi:rgba(255,255,255,.08);color:var(--ink);font-feature-settings:"tnum"}
+*{box-sizing:border-box}button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+ha-icon{display:inline-flex}
+.card{display:flex;flex-direction:column;gap:12px}
+.glass{background:var(--glass);border:1px solid var(--edge);box-shadow:inset 0 1px 0 var(--glass-hi),0 12px 30px rgba(0,0,0,.35)}
+
+/* ---- scenen ---- */
+.stage{position:relative;border-radius:26px;overflow:hidden;min-height:360px;padding:84px 18px 110px;border:1px solid var(--edge);
+  background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%),radial-gradient(90% 70% at 50% 110%,rgba(120,90,255,.12),transparent 60%),linear-gradient(180deg,#0b1018,#070a10)}
+.stage::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1.2px);background-size:18px 18px;mask-image:radial-gradient(80% 70% at 50% 50%,#000,transparent);pointer-events:none}
+.stage[data-tone=err]{background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--danger) 22%,transparent),transparent 60%),linear-gradient(180deg,#140b10,#0a0709)}
+.glow{position:absolute;left:50%;top:50%;width:70%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 14%,transparent),transparent 65%);filter:blur(10px);pointer-events:none}
+.stage[data-tone=run] .glow{animation:breathe 4s ease-in-out infinite}
+.map{position:relative;margin:0 auto;width:min(100%,760px,calc(var(--mh,600px) * var(--ratio,1)))}
+.map img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 18px 30px rgba(0,0,0,.55)) saturate(1.08)}
 .map img:not([src]){display:none}
 .layer{position:absolute;inset:0}
-.nomap{position:absolute;inset:0;display:grid;place-items:center;color:var(--secondary-text-color);font-size:13px;min-height:200px}
-.nomap[hidden]{display:none}
-/* Kortbilledet har selv rumnavnene: trykfeltet er usynligt (stort m\xE5l), og f\xF8rst et valgt rum f\xE5r et navneskilt */
-.pin{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;padding:0;border:0;border-radius:50%;background:transparent;display:grid;place-items:center;transition:background .15s}
+.loading{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:12px;color:var(--mute);font-size:13px}
+.loading span{width:28px;height:28px;border-radius:50%;border:3px solid var(--edge);border-top-color:var(--accent);animation:spin 1s linear infinite}
+.loading[hidden]{display:none}
+
+/* rum p\xE5 kortet: usynlige trykfelter, valgte f\xE5r et gl\xF8dende skilt */
+.pin{position:absolute;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;display:grid;place-items:center;transition:background .2s,box-shadow .2s}
 .pin span{display:none}
-.pin:hover{background:color-mix(in srgb,var(--accent) 18%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent)}
-.pin.on{width:auto;height:auto;margin:0;transform:translate(-50%,-50%);padding:5px 11px;border-radius:999px;background:var(--accent);color:#04121d;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent),0 6px 16px rgba(0,0,0,.45);z-index:2}
-.pin.on span{display:inline}
-.bot{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#fff;border:3px solid var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 30%,transparent)}
-.bot.run{animation:pulse 1.6s ease-in-out infinite}
-.dock{position:absolute;transform:translate(-50%,-50%);color:var(--good)}.dock ha-icon{--mdc-icon-size:20px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
-.rooms{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.chip{padding:7px 12px;border-radius:999px;border:1px solid var(--edge);background:rgba(255,255,255,.05);font-size:12.5px;font-weight:650}
-.chip.on{background:color-mix(in srgb,var(--accent) 24%,transparent);border-color:var(--accent)}
-.chip.here{box-shadow:inset 0 0 0 1px var(--good)}
-.muted{color:var(--secondary-text-color);font-size:12.5px}
-.actions,.sacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.act{display:inline-flex;align-items:center;gap:7px;padding:10px 16px;border-radius:14px;border:1px solid var(--edge);background:rgba(255,255,255,.06);font-weight:700;font-size:13.5px}
-.act ha-icon{--mdc-icon-size:19px}
-.act.pri{background:var(--accent);border-color:var(--accent);color:#04121d;box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 30%,transparent)}
-.act.sm{padding:8px 12px;font-size:12.5px}
-.act:hover{filter:brightness(1.08)}.act:active{transform:translateY(1px)}
-.mode{margin-bottom:10px}.mode small{display:block;margin-bottom:5px;color:var(--secondary-text-color);font-size:11.5px;font-weight:650}
-.seg{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:12px;background:rgba(0,0,0,.18);border:1px solid var(--edge)}
-.seg button{flex:1;padding:6px 8px;border:0;border-radius:9px;background:none;font-size:12px;font-weight:650;color:var(--secondary-text-color)}
-.seg button.on{background:color-mix(in srgb,var(--accent) 26%,transparent);color:var(--primary-text-color)}
-select{width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--edge);background:rgba(0,0,0,.2);color:inherit;font:inherit}
-.station{display:flex;flex-direction:column;gap:6px}
-.srow{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:8px;font-size:13px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.035)}
-.srow ha-icon{--mdc-icon-size:18px;color:var(--accent)}.srow b{font-weight:700}
-.srow.bad{background:color-mix(in srgb,var(--danger) 14%,transparent)}.srow.bad ha-icon,.srow.bad b{color:var(--danger)}
-.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
-.part{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--edge)}
-.ph{display:flex;justify-content:space-between;font-size:13px}.ph b{font-weight:800}
-.bar{height:6px;margin:7px 0;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden}.bar i{display:block;height:100%;background:var(--good);border-radius:6px}
-.part.warn .bar i{background:var(--warn)}.part.bad .bar i{background:var(--danger)}.part.bad .ph b{color:var(--danger)}
-.pf{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:24px}.pf small{color:var(--secondary-text-color);font-size:11px}
-.reset{padding:4px 9px;border-radius:8px;border:1px solid var(--edge);background:none;font-size:11px;font-weight:650;color:var(--secondary-text-color)}
-.reset.ask{border-color:var(--warn);color:var(--warn)}.reset:disabled{opacity:.4;cursor:default}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;text-align:center}
-.stats b{display:block;font-size:18px}.stats small{font-size:11px;color:var(--secondary-text-color)}
-@keyframes pulse{50%{opacity:.55}}
-@container (max-width:760px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{display:none}}
-@container (max-width:420px){.hero{padding:14px}.parts{grid-template-columns:1fr 1fr}.act{padding:9px 12px}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.pin:hover{background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--accent) 50%,transparent)}
+.pin.on{width:auto;height:auto;margin:0;transform:translate(-50%,-50%);padding:6px 12px 6px 9px;border-radius:999px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 92%,white),var(--accent));color:#03131e;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 28%,transparent),0 10px 24px rgba(0,0,0,.5);z-index:3;animation:pop .25s ease}
+.pin.on span{display:inline-flex;align-items:center;gap:5px}.pin.on span::before{content:"";width:7px;height:7px;border-radius:50%;background:#03131e;opacity:.7}
+.pin.here:not(.on){box-shadow:0 0 0 2px var(--good),0 0 24px color-mix(in srgb,var(--good) 45%,transparent);background:color-mix(in srgb,var(--good) 14%,transparent)}
+.bot{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#dfe8f5 55%,#9fb2c8);box-shadow:0 0 0 3px var(--accent),0 6px 16px rgba(0,0,0,.6);z-index:4}
+.bot i{position:absolute;left:50%;top:-9px;width:0;height:0;margin-left:-5px;border:5px solid transparent;border-bottom:8px solid var(--accent);transform-origin:5px 21px;transform:rotate(var(--a))}
+.bot.run::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:2px solid var(--accent);animation:ping 1.8s ease-out infinite}
+.charger{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:9px;display:grid;place-items:center;background:var(--glass);border:1px solid color-mix(in srgb,var(--good) 55%,transparent);color:var(--good);z-index:3}
+.charger ha-icon{--mdc-icon-size:16px}
+
+/* toppen */
+.top{position:absolute;left:14px;right:14px;top:14px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;z-index:5;pointer-events:none}
+.top>*{pointer-events:auto}
+.id h2{margin:0 0 7px;font-size:clamp(22px,3.6cqw,34px);font-weight:800;letter-spacing:-.02em;text-shadow:0 2px 14px rgba(0,0,0,.6)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 10px;border-radius:999px;background:var(--glass);border:1px solid var(--edge);font-size:13px;font-weight:650;backdrop-filter:blur(2px)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.pill b{padding-left:8px;margin-left:2px;border-left:1px solid var(--edge);font-weight:700}
+.pill.run i{background:var(--good);box-shadow:0 0 10px var(--good);animation:blink 1.6s ease-in-out infinite}
+.pill.pause i{background:var(--warn)}.pill.charge i{background:var(--good)}.pill.err{border-color:color-mix(in srgb,var(--danger) 60%,transparent)}.pill.err i{background:var(--danger)}
+.meta{display:flex;align-items:center;gap:8px}
+.mini{padding:7px 11px;border-radius:14px;text-align:center;line-height:1.05}.mini b{display:block;font-size:17px}.mini small{font-size:10px;color:var(--mute)}
+.ring{width:62px;height:62px;border-radius:50%;padding:4px;background:conic-gradient(var(--c) var(--deg),rgba(255,255,255,.1) 0);box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.ring>div{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;align-content:center;background:#0c1118}
+.ring b{font-size:17px;line-height:1}.ring small{font-size:10px;color:var(--mute)}.ring ha-icon{--mdc-icon-size:12px;color:var(--good)}
+
+/* kontrolbj\xE6lken */
+.dockbar{position:absolute;left:0;right:0;bottom:16px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:6;pointer-events:none}
+.hint{max-width:90%;padding:4px 12px;border-radius:999px;background:rgba(0,0,0,.45);color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hint:empty{display:none}
+.dock{display:flex;align-items:center;gap:8px;padding:7px;border-radius:999px;pointer-events:auto;backdrop-filter:blur(3px)}
+.side{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.07);border:1px solid var(--edge);transition:background .15s,transform .15s}
+.side:hover{background:rgba(255,255,255,.14)}.side:active{transform:scale(.94)}
+.go{display:inline-flex;align-items:center;gap:9px;height:52px;padding:0 24px 0 18px;border-radius:999px;font-weight:800;font-size:15px;color:#03131e;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 80%,white),var(--accent));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 60%,white) inset,0 10px 28px color-mix(in srgb,var(--accent) 45%,transparent);transition:transform .15s,filter .15s}
+.go:hover{filter:brightness(1.06)}.go:active{transform:scale(.97)}
+.go ha-icon{--mdc-icon-size:24px}
+.go.pause{background:linear-gradient(180deg,#fff,#dfe6ef);box-shadow:0 10px 28px rgba(0,0,0,.4)}
+.go.ghost{background:rgba(255,255,255,.1);color:var(--ink);box-shadow:none}
+.progress{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.06);z-index:6}.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--good));box-shadow:0 0 14px var(--good);transition:width .6s}
+.progress[hidden]{display:none}
+
+/* faner */
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;border-radius:18px;background:rgba(255,255,255,.04);border:1px solid var(--edge)}
+.tab{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 6px;border-radius:14px;color:var(--mute);font-weight:700;font-size:13px;transition:background .2s,color .2s}
+.tab ha-icon{--mdc-icon-size:18px}
+.tab.on{color:var(--ink);background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 6px 16px rgba(0,0,0,.25)}
+.tab i{position:absolute;top:8px;right:12px;width:7px;height:7px;border-radius:50%;background:var(--warn);box-shadow:0 0 8px var(--warn)}
+
+/* paneler */
+.pane{display:flex;flex-direction:column;gap:12px;animation:fade .25s ease}
+.block{padding:16px;border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015) 50%,rgba(0,0,0,.12));border:1px solid var(--edge)}
+.bh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+h3{margin:0;font-size:15px;font-weight:800;letter-spacing:-.01em}
+h4{margin:0 0 8px;font-size:11.5px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.link{color:var(--accent);font-weight:700;font-size:13px}
+.muted{color:var(--mute);font-size:12.5px;margin:0}
+.note{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.04);color:var(--mute);font-size:12.5px}
+.note ha-icon{--mdc-icon-size:17px;color:var(--accent)}.note.bad ha-icon{color:var(--danger)}
+.chip{padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--edge);font-size:12px;font-weight:700}
+
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.room{display:flex;align-items:center;gap:9px;padding:11px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--edge);font-weight:650;font-size:13.5px;text-align:left;transition:background .15s,border-color .15s}
+.room:hover{background:rgba(255,255,255,.08)}
+.tick{width:20px;height:20px;border-radius:7px;display:grid;place-items:center;border:1.5px solid var(--edge);flex:none}.tick ha-icon{--mdc-icon-size:14px;opacity:0}
+.room.on{background:color-mix(in srgb,var(--accent) 16%,transparent);border-color:color-mix(in srgb,var(--accent) 65%,transparent)}
+.room.on .tick{background:var(--accent);border-color:var(--accent);color:#03131e}.room.on .tick ha-icon{opacity:1}
+
+.nows{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.now{display:grid;grid-template-columns:30px 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;padding:11px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--edge)}
+.now ha-icon{grid-row:span 2;--mdc-icon-size:22px;color:var(--accent)}.now small{color:var(--mute);font-size:11.5px}.now b{font-size:14px}
+.group{margin-bottom:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--edge);font-size:12.5px;font-weight:700;transition:all .2s}
+.tile ha-icon{--mdc-icon-size:26px;color:var(--mute);transition:color .2s}
+.tile:hover{background:rgba(255,255,255,.08)}
+.tile.on{background:radial-gradient(120% 120% at 50% 0%,color-mix(in srgb,var(--accent) 30%,transparent),color-mix(in srgb,var(--accent) 8%,transparent));border-color:color-mix(in srgb,var(--accent) 70%,transparent);box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 20%,transparent)}
+.tile.on ha-icon{color:var(--accent)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.step{padding:12px;border-radius:16px;background:rgba(255,255,255,.035);border:1px solid var(--edge)}
+.sh{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute);margin-bottom:10px}.sh b{color:var(--ink)}
+.levels{display:flex;align-items:flex-end;gap:6px;height:38px}
+.lvl{flex:1;height:100%;display:flex;align-items:flex-end;border-radius:8px;transition:transform .15s}
+.lvl:hover{transform:translateY(-2px)}
+.lvl i{display:block;width:100%;border-radius:7px;background:rgba(255,255,255,.1);transition:background .2s}
+.bars .lvl i{height:calc(28% + 72% * var(--i) / var(--n))}
+.bars .lvl.fill i{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 85%,white),var(--accent))}
+.bars .lvl.cur i{box-shadow:0 0 14px color-mix(in srgb,var(--accent) 60%,transparent)}
+.drops .lvl{align-items:center;justify-content:center}
+.drops .lvl i{width:calc(16px + 8px * var(--i));height:calc(16px + 8px * var(--i));border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:rgba(255,255,255,.1)}
+.drops .lvl.fill i{background:linear-gradient(135deg,#7fd3ff,#2f8fff)}
+.drops .lvl.cur i{box-shadow:0 0 14px rgba(79,179,255,.6)}
+details.block summary{list-style:none;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+details.block summary::-webkit-details-marker{display:none}
+details[open] summary ha-icon{transform:rotate(180deg)}
+.mores{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px}
+.more{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mute);font-weight:650}
+select{padding:9px 10px;border-radius:11px;border:1px solid var(--edge);background:rgba(0,0,0,.25);color:var(--ink);font:inherit;font-size:13px}
+
+.tanks{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.tank{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border-radius:18px;background:rgba(255,255,255,.035);border:1px solid var(--edge);text-align:center}
+.vessel{position:relative;width:54px;height:72px;border-radius:14px 14px 16px 16px;border:2px solid color-mix(in srgb,var(--c) 55%,transparent);overflow:hidden;display:grid;place-items:center;background:rgba(0,0,0,.25)}
+.liquid{position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 75%,white),var(--c));opacity:.75}
+.liquid::before{content:"";position:absolute;left:-50%;top:-6px;width:200%;height:12px;border-radius:40%;background:color-mix(in srgb,var(--c) 70%,white);opacity:.8;animation:wave 4s linear infinite}
+.vessel ha-icon{position:relative;--mdc-icon-size:22px;color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
+.tank b{font-size:13px}.tank small{color:var(--mute);font-size:12px}
+.tank.bad .vessel{border-color:var(--danger)}.tank.bad .liquid{height:16%}.tank.bad small{color:var(--danger);font-weight:700}
+.dry{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px;border-radius:16px;background:rgba(255,255,255,.035)}
+.dry small{display:block;color:var(--mute);font-size:12px}
+.dring{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--accent) calc(var(--p) * 1%),rgba(255,255,255,.1) 0);position:relative}
+.dring::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#0c1118}.dring b{position:relative;font-size:13px}
+.actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.action{display:flex;align-items:center;gap:10px;padding:13px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid var(--edge);font-weight:700;font-size:13.5px;transition:background .15s,transform .15s}
+.action ha-icon{--mdc-icon-size:22px;color:var(--accent)}.action:hover{background:rgba(255,255,255,.1)}.action:active{transform:scale(.97)}
+
+.gauges{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.gauge{display:flex;flex-direction:column;align-items:center;gap:5px;padding:14px 8px 12px;border-radius:18px;background:rgba(255,255,255,.035);border:1px solid var(--edge);text-align:center;--gc:var(--good)}
+.gauge.warn{--gc:var(--warn)}.gauge.bad{--gc:var(--danger)}
+.gring{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;position:relative;background:conic-gradient(var(--gc) calc(var(--p) * 1%),rgba(255,255,255,.09) 0);margin-bottom:4px}
+.gring::before{content:"";position:absolute;inset:6px;border-radius:50%;background:#0c1118}
+.gring ha-icon{position:relative;--mdc-icon-size:22px;color:var(--gc)}
+.gauge b{font-size:13px}.gauge small{color:var(--mute);font-size:11.5px}
+.reset{margin-top:4px;padding:5px 11px;border-radius:999px;border:1px solid var(--edge);font-size:11.5px;font-weight:700;color:var(--mute)}
+.reset:hover{color:var(--ink)}.reset.ask{border-color:var(--warn);color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.stat{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 8px;border-radius:18px;background:rgba(255,255,255,.035);border:1px solid var(--edge);text-align:center}
+.stat ha-icon{--mdc-icon-size:22px;color:var(--accent)}
+.stat b{font-size:24px;font-weight:800;letter-spacing:-.02em}.stat b small{font-size:13px;color:var(--mute);margin-left:2px}.stat>small{color:var(--mute);font-size:12px}
+.fw{margin-top:12px;text-align:center}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes ping{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.8);opacity:0}}
+@keyframes blink{50%{opacity:.45}}
+@keyframes breathe{50%{opacity:.55;transform:translate(-50%,-50%) scale(1.06)}}
+@keyframes pop{from{transform:translate(-50%,-50%) scale(.7);opacity:0}}
+@keyframes wave{to{transform:translateX(25%)}}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}}
+@container (max-width:640px){
+  .stage{padding:74px 8px 116px;border-radius:22px;min-height:300px;--mh:520px}
+  .top{left:10px;right:10px;top:10px}.mini{display:none}.ring{width:54px;height:54px}
+  .tab span{display:none}.tab{padding:11px 4px}.tab ha-icon{--mdc-icon-size:20px}
+  .stats{grid-template-columns:1fr 1fr}
+  .go{height:50px;padding:0 18px 0 14px;font-size:14px}.side{width:44px;height:44px}
+  .rooms{grid-template-columns:1fr 1fr}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
 if (!customElements.get("ha-dreame-vacuum-card")) customElements.define("ha-dreame-vacuum-card", HADreameVacuumCard);
 window.customCards = window.customCards || [];
-window.customCards.push({ type: "ha-dreame-vacuum-card", name: "HA Dreame Vacuum Card", description: "Dreame-robot: live-kort med rum, start, tilstande, station og slid", preview: false });
+window.customCards.push({ type: "ha-dreame-vacuum-card", name: "HA Dreame Vacuum Card", description: "Dreame-robot med kortet som scene: tryk p\xE5 rum, \xE9n stor start-knap, tilstande, station og slid", preview: false });
 console.info(`%c HA DREAME VACUUM %c v${VERSION4} `, "color:white;background:#187cb0;font-weight:700", "color:#57d4ff;background:#111827");
 
 // src/cards/ha-robot-fleet-card/ha-robot-fleet-card.js
@@ -13007,7 +13204,7 @@ var WAITING = ["manual", "opening_off", "opening_reduced", "opening_resume_wait"
 var EVENT_LABELS = { manual_override: "Manuel overstyring slutter", opening_reduce: "Skrues ned", opening_off: "Slukker", opening_resume: "Genoptager", start_allowed: "Starter", min_run: "Min. k\xF8rsel slutter", sensor_loss: "Pause pga. sensor" };
 var PROGRAM_LABELS = { none: "Normal", eco: "Eco", comfort: "Komfort", boost: "Boost", sleep: "Nat", "freeze protection": "Frost 8\xB0", freeze_protection: "Frost 8\xB0" };
 var FAN_LABELS = { auto: "Auto", low: "Lav", medium: "Mellem", mid: "Mellem", high: "H\xF8j", quiet: "Stille", silent: "Stille", turbo: "Turbo", max: "Maks" };
-var MODES2 = [
+var MODES = [
   { id: "heat", label: "Varme", icon: "mdi:fire" },
   { id: "cool", label: "K\xF8l", icon: "mdi:snowflake" },
   { id: "heat_cool", label: "Auto", icon: "mdi:thermostat-auto" },
@@ -13185,7 +13382,7 @@ var HAACClimateCard = class extends HTMLElement {
     const label2 = s.mode === "off" ? "OFF" : `${this._format(s.target, s.target % 1 ? 1 : 0)}\xB0`;
     const next = this._nextText(unit.next_change);
     const release = this._exists(unit.release);
-    const modeIcon = (MODES2.find((m) => m.id === s.mode) || {}).icon || "mdi:power";
+    const modeIcon = (MODES.find((m) => m.id === s.mode) || {}).icon || "mdi:power";
     return `<section class="hero">
       <div class="stage">
         <div class="halo"></div>
@@ -13209,8 +13406,8 @@ var HAACClimateCard = class extends HTMLElement {
     </section>`;
   }
   _controls(unit, s) {
-    const modes = Array.isArray(s.climate?.attributes?.hvac_modes) ? s.climate.attributes.hvac_modes : MODES2.map((m) => m.id);
-    const shown = MODES2.filter((m) => modes.includes(m.id));
+    const modes = Array.isArray(s.climate?.attributes?.hvac_modes) ? s.climate.attributes.hvac_modes : MODES.map((m) => m.id);
+    const shown = MODES.filter((m) => modes.includes(m.id));
     const modeRow = shown.map((m) => `<button class="seg ${s.mode === m.id ? "on" : ""}" data-mode="${m.id}"><ha-icon icon="${m.icon}"></ha-icon><span>${m.label}</span></button>`).join("");
     const opt = (v, cur, map) => `<option value="${this._esc(v)}" ${v === cur ? "selected" : ""}>${this._esc(this._label(map, v))}</option>`;
     const dropdown = (kind, icon6, label2, values, cur, map) => values.length ? `<label class="dd"><span><ha-icon icon="${icon6}"></ha-icon>${label2}</span><div class="dd-box"><select data-select="${kind}">${values.map((v) => opt(v, cur, map)).join("")}</select><ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></div></label>` : "";
@@ -28289,7 +28486,7 @@ window.customCards.some((t) => t.type === "ha-dantherm-live-card") || window.cus
   const VERSION64 = "0.3.5";
   const STORAGE_KEY = "ha-heat-center-header-card:tab";
   const TAB_TTL_MS = 5 * 60 * 1e3;
-  const TABS4 = [
+  const TABS5 = [
     { key: "temperature", label: "Temperatur", icon: "mdi:thermometer", conditional: "radiator" },
     { key: "air", label: "Luft", icon: "mdi:hvac", conditional: "dantherm" },
     { key: "district", label: "Fjernvarme", icon: "mdi:radiator", conditional: "fjernvarme" }
@@ -28345,7 +28542,7 @@ window.customCards.some((t) => t.type === "ha-dantherm-live-card") || window.cus
       const extra = Array.isArray(this._config?.extra_tabs) ? this._config.extra_tabs.filter((t) => t && t.key && t.conditional).map((t) => ({ key: String(t.key), label: String(t.label || t.key), icon: String(t.icon || "mdi:tab"), conditional: String(t.conditional) })) : [];
       const hidden = new Set((Array.isArray(this._config?.hide_tabs) ? this._config.hide_tabs : []).map(String));
       const lab = this._config?.tab_labels || {}, ico4 = this._config?.tab_icons || {};
-      return [...TABS4.map((t) => ({ ...t, label: lab[t.key] ? String(lab[t.key]) : t.label, icon: ico4[t.key] ? String(ico4[t.key]) : t.icon })), ...extra.filter((t) => !TABS4.some((b) => b.key === t.key))].filter((t) => !hidden.has(t.key));
+      return [...TABS5.map((t) => ({ ...t, label: lab[t.key] ? String(lab[t.key]) : t.label, icon: ico4[t.key] ? String(ico4[t.key]) : t.icon })), ...extra.filter((t) => !TABS5.some((b) => b.key === t.key))].filter((t) => !hidden.has(t.key));
     }
     // `?tab=air` in the URL opens that tab (front-page tiles link straight to a tab; Claude AI, 2026-11-09). It is consumed once.
     _readTab() {
@@ -41055,7 +41252,7 @@ var HaHomeStatusCard = class extends HTMLElement {
     const running = !fanOff && Number.isFinite(level2) && level2 > 0;
     const faults = this.ventFaults(cfg);
     const worst = faults[0]?.level || "";
-    const MODES3 = { smart_auto: "Smart auto", local_auto: "Auto", manual: "Manuel" };
+    const MODES2 = { smart_auto: "Smart auto", local_auto: "Auto", manual: "Manuel" };
     const SOURCES = {
       ha_smart: "",
       local_auto: "Auto",
@@ -41072,7 +41269,7 @@ var HaHomeStatusCard = class extends HTMLElement {
       standby: "Slukket",
       manual: "Manuel"
     };
-    const mode = MODES3[this.text(cfg.mode_entity, "")] || "";
+    const mode = MODES2[this.text(cfg.mode_entity, "")] || "";
     const src = this.text(cfg.source_entity, "");
     const srcText = src in SOURCES ? SOURCES[src] : "";
     const measure2 = this.text(cfg.driver_measure_entity, "").toLowerCase();
@@ -51840,7 +52037,7 @@ var LIVE_LAG = 2e4;
 var READY_LAG = 1e4;
 var FRESH = 12e4;
 var SPANS = [6e4, 2 * 6e4, 5 * 6e4, 15 * 6e4, 30 * 6e4, 36e5, 3 * 36e5, 6 * 36e5, 12 * 36e5, 24 * 36e5];
-var STEPS = [5e3, 1e4, 3e4, 6e4, 2 * 6e4, 5 * 6e4, 10 * 6e4, 15 * 6e4, 30 * 6e4, 36e5, 2 * 36e5, 3 * 36e5, 6 * 36e5, 12 * 36e5];
+var STEPS2 = [5e3, 1e4, 3e4, 6e4, 2 * 6e4, 5 * 6e4, 10 * 6e4, 15 * 6e4, 30 * 6e4, 36e5, 2 * 36e5, 3 * 36e5, 6 * 36e5, 12 * 36e5];
 var SPEEDS = [1, 2, 4, 8];
 var QKEY = "th-camera-player:quality";
 var isoZ = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "+00:00");
@@ -52594,7 +52791,7 @@ var ThProtectPlayer = class extends HTMLElement {
       c2.fillStyle = "#ff4d63";
       c2.fillRect(xn - 1, 18, 2, H3 - 22);
     }
-    const step = STEPS.find((s) => s / span * W2 >= 74) || STEPS[STEPS.length - 1];
+    const step = STEPS2.find((s) => s / span * W2 >= 74) || STEPS2[STEPS2.length - 1];
     c2.font = "600 10.5px system-ui, -apple-system, Segoe UI, sans-serif";
     c2.textAlign = "center";
     c2.textBaseline = "alphabetic";
@@ -56827,7 +57024,7 @@ console.info(`%c HA AI USAGE CARD %c v${VERSION44} `, "color:white;background:#3
 
 // src/cards/ha-settings-center-card/ha-settings-center-card.js
 var VERSION45 = "0.7.2";
-var TABS = [
+var TABS2 = [
   ["home", "Hjem", "mdi:home-heart"],
   ["lighting", "Lysautomatik", "mdi:motion-sensor"],
   ["routines", "Rutiner", "mdi:calendar-sync-outline"],
@@ -57551,7 +57748,7 @@ var HASettingsCenterCard = class extends HTMLElement {
   // hide_tabs: [lighting, ...] hides tabs a home has no use for; Hjem always stays.
   _tabs() {
     const hidden = new Set((Array.isArray(this._config?.hide_tabs) ? this._config.hide_tabs : []).map(String));
-    return TABS.filter(([id]) => id === "home" || !hidden.has(id));
+    return TABS2.filter(([id]) => id === "home" || !hidden.has(id));
   }
   _select(tab) {
     if (!this._tabs().some(([id]) => id === tab)) tab = "home";
@@ -57812,7 +58009,7 @@ var HASettingsCenterCardEditor = class extends HTMLElement {
     </style>
     <div class="editor">
       <div><label>Titel</label><input id="title" value="${String(this._config?.title || "Indstillinger").replace(/"/g, "&quot;")}"></div>
-      <div><label>Startfane</label><select id="tab">${TABS.map(([id, n]) => `<option value="${id}" ${this._config?.default_tab === id ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+      <div><label>Startfane</label><select id="tab">${TABS2.map(([id, n]) => `<option value="${id}" ${this._config?.default_tab === id ? "selected" : ""}>${n}</option>`).join("")}</select></div>
       <div><label>Avanceret konfiguration (JSON)</label><textarea id="json">${JSON.stringify(this._config, null, 2)}</textarea></div>
     </div>`;
     this.shadowRoot.querySelector("#title").onchange = (e) => this._emit({ ...this._config, title: e.target.value });
@@ -71669,7 +71866,7 @@ var BillSection = class extends Section {
 // src/cards/ha-energy-center-card/ha-energy-center-card.js
 var VERSION58 = "0.4.0";
 var CARD_TAG2 = "ha-energy-center-card";
-var TABS2 = [
+var TABS3 = [
   { key: "overview", label: "Oversigt", icon: "mdi:view-dashboard-outline", tone: "el", Section: OverviewSection },
   { key: "power", label: "Str\xF8m", icon: "mdi:flash", tone: "el", Section: PowerSection },
   { key: "heat", label: "Fjernvarme", icon: "mdi:radiator", tone: "heat", Section: HeatSection },
@@ -71897,7 +72094,7 @@ var HaEnergyCenterCard = class extends HTMLElement {
   _buildShell() {
     const c2 = this.config;
     const saved = this._readTab();
-    this._tab = TABS2.some((t) => t.key === saved) ? saved : TABS2.some((t) => t.key === c2.default_tab) ? c2.default_tab : "overview";
+    this._tab = TABS3.some((t) => t.key === saved) ? saved : TABS3.some((t) => t.key === c2.default_tab) ? c2.default_tab : "overview";
     this._tabSig = "";
     this._lazy.clear();
     this._lazyIo?.disconnect();
@@ -71912,11 +72109,11 @@ var HaEnergyCenterCard = class extends HTMLElement {
       <span class="brand-mark">${icon3("mdi:lightning-bolt-circle")}</span>
       <div><h1>${escapeHtml3(c2.title)}</h1><p>${escapeHtml3(c2.subtitle)}</p></div>
     </div>
-    <nav class="tabs swiper" role="tablist">${TABS2.map(
+    <nav class="tabs swiper" role="tablist">${TABS3.map(
       (t) => `<button type="button" role="tab" class="tab tone-${t.tone} ${t.key === this._tab ? "on" : ""}" data-tab="${t.key}" aria-selected="${t.key === this._tab}">${icon3(t.icon)}<span>${t.label}</span></button>`
     ).join("")}</nav>
   </header>
-  <main>${TABS2.map((t) => `<div class="panel" data-sec="${t.key}" role="tabpanel" ${t.key === this._tab ? "" : "hidden"}></div>`).join("")}</main>
+  <main>${TABS3.map((t) => `<div class="panel" data-sec="${t.key}" role="tabpanel" ${t.key === this._tab ? "" : "hidden"}></div>`).join("")}</main>
 </div>
 <dialog class="detail">
   <div class="dlg-head"><span class="badge tone-el" data-dlg-icon></span><div><h3 data-dlg-title>\u2014</h3><small data-dlg-sum>\u2014</small></div>
@@ -71924,7 +72121,7 @@ var HaEnergyCenterCard = class extends HTMLElement {
   <div class="dlg-rows" data-dlg-rows></div>
 </dialog>`;
     const root = this.shadowRoot;
-    for (const t of TABS2) {
+    for (const t of TABS3) {
       this._sections.set(t.key, { key: t.key, section: new t.Section(this), el: root.querySelector(`[data-sec="${t.key}"]`), seen: /* @__PURE__ */ new Map(), ids: [], built: false });
     }
     this._dlg = root.querySelector("dialog");
@@ -84235,7 +84432,7 @@ function stubConfig2(hass, entities) {
 }
 
 // src/cards/mr-weather-studio-card/mr-weather-studio-card.js
-var TABS3 = [["overview", "Overblik", "weather-partly-cloudy"], ["hourly", "Time for time", "chart-timeline-variant"], ["radar", "Radar", "radar"], ["details", "Detaljer", "tune-variant"]];
+var TABS4 = [["overview", "Overblik", "weather-partly-cloudy"], ["hourly", "Time for time", "chart-timeline-variant"], ["radar", "Radar", "radar"], ["details", "Detaljer", "tune-variant"]];
 var MRWeatherStudioCard = class extends HTMLElement {
   constructor() {
     super();
@@ -84527,9 +84724,9 @@ var MRWeatherStudioCard = class extends HTMLElement {
       if (this._park.moveBefore) this._park.moveBefore(oldFrame, null);
       else this._park.append(oldFrame);
     }
-    const c2 = this._current(), sun = this._sun(), loc = locationText(this._c, this._hass), tabLabel = TABS3.find((t) => t[0] === this._tab)?.[1] || "Overblik";
+    const c2 = this._current(), sun = this._sun(), loc = locationText(this._c, this._hass), tabLabel = TABS4.find((t) => t[0] === this._tab)?.[1] || "Overblik";
     const body = this._tab === "overview" ? this._overview() : this._tab === "hourly" ? this._hourlyPanel() : this._tab === "radar" ? this._radarPanel() : this._detailsPanel();
-    this._shell.innerHTML = `<style>${CSS6}</style><ha-card><div class="masthead"><div><div class="brand"><i></i> MRDonnii \xB7 DMI${loc ? ` \xB7 ${E(loc)}` : ""}</div><h2>${E(this._c.title)}</h2></div><div class="actions"><button class="action" data-action="motion" data-focus="motion" aria-pressed="${this._motion && !this._reduced.matches}" ${this._reduced.matches ? "disabled" : ""} title="${this._reduced.matches ? "Systemets indstilling for reduceret bev\xE6gelse respekteres." : ""}">${ICON2(this._motion ? "pause" : "play")}${this._reduced.matches ? "Rolig visning" : this._motion ? "Rolig visning" : "Animationer"}</button><button class="action" data-action="refresh" data-focus="refresh" ${this._fetching ? "disabled" : ""}>${ICON2("refresh")}${this._fetching ? "Henter\u2026" : "Opdater"}</button></div></div>${this._warnings()}${this._hero()}${this._insights()}<div class="tabs" role="tablist" aria-label="V\xE6lg del af vejroversigten">${TABS3.map(([id, label2, mdi]) => `<button class="tab" id="wx-tab-${id}" role="tab" data-tab="${id}" data-focus="tab-${id}" aria-selected="${id === this._tab}" aria-controls="wx-panel" tabindex="${id === this._tab ? "0" : "-1"}">${ICON2(mdi)}${label2}</button>`).join("")}</div><div class="body" id="wx-panel" role="tabpanel" aria-label="${tabLabel}" aria-labelledby="wx-tab-${this._tab}">${body}${this._forecastError ? `<div class="error">${E(this._forecastError)}</div>` : ""}</div><div class="footer"><span>${ICON2("map-marker-outline")}${loc ? `${E(loc)} \xB7 ` : ""}${sun.night ? "Nat" : "Dag"}</span><span>${ICON2("information-outline")}DMI-m\xE5linger og prognose \xB7 satellit fra EUMETSAT</span></div></ha-card>`;
+    this._shell.innerHTML = `<style>${CSS6}</style><ha-card><div class="masthead"><div><div class="brand"><i></i> MRDonnii \xB7 DMI${loc ? ` \xB7 ${E(loc)}` : ""}</div><h2>${E(this._c.title)}</h2></div><div class="actions"><button class="action" data-action="motion" data-focus="motion" aria-pressed="${this._motion && !this._reduced.matches}" ${this._reduced.matches ? "disabled" : ""} title="${this._reduced.matches ? "Systemets indstilling for reduceret bev\xE6gelse respekteres." : ""}">${ICON2(this._motion ? "pause" : "play")}${this._reduced.matches ? "Rolig visning" : this._motion ? "Rolig visning" : "Animationer"}</button><button class="action" data-action="refresh" data-focus="refresh" ${this._fetching ? "disabled" : ""}>${ICON2("refresh")}${this._fetching ? "Henter\u2026" : "Opdater"}</button></div></div>${this._warnings()}${this._hero()}${this._insights()}<div class="tabs" role="tablist" aria-label="V\xE6lg del af vejroversigten">${TABS4.map(([id, label2, mdi]) => `<button class="tab" id="wx-tab-${id}" role="tab" data-tab="${id}" data-focus="tab-${id}" aria-selected="${id === this._tab}" aria-controls="wx-panel" tabindex="${id === this._tab ? "0" : "-1"}">${ICON2(mdi)}${label2}</button>`).join("")}</div><div class="body" id="wx-panel" role="tabpanel" aria-label="${tabLabel}" aria-labelledby="wx-tab-${this._tab}">${body}${this._forecastError ? `<div class="error">${E(this._forecastError)}</div>` : ""}</div><div class="footer"><span>${ICON2("map-marker-outline")}${loc ? `${E(loc)} \xB7 ` : ""}${sun.night ? "Nat" : "Dag"}</span><span>${ICON2("information-outline")}DMI-m\xE5linger og prognose \xB7 satellit fra EUMETSAT</span></div></ha-card>`;
     if (oldFrame) {
       const replacement = this._shell.querySelector(".map-iframe");
       if (replacement && replacement.src === oldFrame.src) {
@@ -84571,8 +84768,8 @@ var MRWeatherStudioCard = class extends HTMLElement {
       b.addEventListener("keydown", (ev2) => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(ev2.key)) return;
         ev2.preventDefault();
-        const index = TABS3.findIndex((t) => t[0] === this._tab), next = ev2.key === "Home" ? 0 : ev2.key === "End" ? 3 : (index + (ev2.key === "ArrowRight" ? 1 : -1) + 4) % 4;
-        this._tab = TABS3[next][0];
+        const index = TABS4.findIndex((t) => t[0] === this._tab), next = ev2.key === "Home" ? 0 : ev2.key === "End" ? 3 : (index + (ev2.key === "ArrowRight" ? 1 : -1) + 4) % 4;
+        this._tab = TABS4[next][0];
         this._render();
         const active2 = this._shell.querySelector(`[data-tab="${this._tab}"]`);
         active2.focus({ preventScroll: true });
