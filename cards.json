@@ -35,6 +35,13 @@
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   },
   {
+    "slug": "ha-dreame-vacuum-card",
+    "name": "HA Dreame Vacuum Card",
+    "filename": "ha-dreame-vacuum-card.js",
+    "category": "Devices and controls",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
     "slug": "ha-robot-fleet-card",
     "name": "HA Robot Fleet Card",
     "filename": "ha-robot-fleet-card.js",

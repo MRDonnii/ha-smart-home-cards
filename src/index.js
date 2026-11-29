@@ -6,6 +6,7 @@ import "./cards/ha-bambulab-dashboard-card/ha-bambulab-dashboard-card.js";
 import "./cards/ha-pool-card/ha-pool-card.js";
 import "./cards/ha-pool-settings-card/ha-pool-settings-card.js";
 import "./cards/ha-roborock-vacuum-card/ha-roborock-vacuum-card.js";
+import "./cards/ha-dreame-vacuum-card/ha-dreame-vacuum-card.js";
 import "./cards/ha-robot-fleet-card/ha-robot-fleet-card.js";
 import "./cards/ha-tesla-vehicle-card/ha-tesla-vehicle-card.js";
 import "./cards/th-tesla-dashboard-card/th-tesla-dashboard-card.js";
