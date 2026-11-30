@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.321 */
+/* MRDonnii Smart Home Cards v0.5.322 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -38692,8 +38692,98 @@ function seasonHtml(season, { snow: withSnow = false } = {}) {
   return "";
 }
 
+// src/cards/shared/auto-marquee.js
+var CSS3 = `.am-on{text-overflow:clip!important}.am-track{display:inline-block;max-width:none;white-space:nowrap;vertical-align:top}
+.am-on>.am-track{animation:am-slide var(--am-dur,8s) ease-in-out infinite alternate;will-change:transform}
+@keyframes am-slide{0%,16%{transform:translateX(0)}84%,100%{transform:translateX(calc(-1 * var(--am-dist,0px)))}}
+@media (prefers-reduced-motion:reduce){.am-on>.am-track{animation:none}.am-on{text-overflow:ellipsis!important}}`;
+var SKIP = /* @__PURE__ */ new Set(["STYLE", "SCRIPT", "SVG", "svg", "CANVAS", "IMG", "VIDEO", "HA-ICON", "INPUT", "TEXTAREA", "SELECT", "BUTTON-GROUP"]);
+function isClipper(el, cache2) {
+  let v = cache2.get(el);
+  if (v !== void 0) return v;
+  v = false;
+  if (!SKIP.has(el.tagName) && !el.classList.contains("am-track")) {
+    const cs = getComputedStyle(el);
+    if ((cs.whiteSpace === "nowrap" || cs.whiteSpace === "pre") && (cs.overflowX === "hidden" || cs.overflowX === "clip")) {
+      v = [...el.children].every((c2) => c2.classList.contains("am-track") || /^inline/.test(getComputedStyle(c2).display));
+    }
+  }
+  cache2.set(el, v);
+  return v;
+}
+function measure(el) {
+  if (!el.isConnected || !el.textContent.trim()) return;
+  let track2 = el.firstElementChild;
+  const wrapped = !!track2 && track2.classList.contains("am-track") && el.childNodes.length === 1;
+  const cs = getComputedStyle(el);
+  const avail = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  if (avail <= 0) return;
+  const over = wrapped ? track2.scrollWidth - avail : el.scrollWidth - el.clientWidth;
+  if (over > 1) {
+    if (!wrapped) {
+      track2 = document.createElement("am-track");
+      track2.className = "am-track";
+      while (el.firstChild) track2.appendChild(el.firstChild);
+      el.appendChild(track2);
+    }
+    const dist = Math.ceil(track2.scrollWidth - avail);
+    if (dist <= 1) return void el.classList.remove("am-on");
+    el.style.setProperty("--am-dist", `${dist}px`);
+    el.style.setProperty("--am-dur", `${Math.max(6, 4 + dist / 18).toFixed(1)}s`);
+    el.classList.add("am-on");
+  } else if (el.classList.contains("am-on")) {
+    el.classList.remove("am-on");
+  }
+}
+function attachAutoMarquee(host, root, { delay = 250 } = {}) {
+  if (!root) return null;
+  if (host._autoMarquee) {
+    host._autoMarquee.run();
+    return host._autoMarquee;
+  }
+  const cache2 = /* @__PURE__ */ new WeakMap();
+  let timer2 = 0;
+  let busy = false;
+  const scan = () => {
+    timer2 = 0;
+    busy = true;
+    try {
+      if (!root.querySelector("style[data-am]")) {
+        const s = document.createElement("style");
+        s.dataset.am = "";
+        s.textContent = CSS3;
+        root.appendChild(s);
+      }
+      for (const el of root.querySelectorAll("*")) if (isClipper(el, cache2)) measure(el);
+    } finally {
+      mo.takeRecords();
+      busy = false;
+    }
+  };
+  const run = () => {
+    if (!timer2) timer2 = setTimeout(scan, delay);
+  };
+  const mo = new MutationObserver(() => {
+    if (!busy) run();
+  });
+  mo.observe(root, { childList: true, subtree: true, characterData: true });
+  const ro = typeof ResizeObserver === "function" ? new ResizeObserver(run) : null;
+  ro?.observe(host);
+  host._autoMarquee = {
+    run,
+    stop() {
+      clearTimeout(timer2);
+      mo.disconnect();
+      ro?.disconnect();
+      host._autoMarquee = null;
+    }
+  };
+  run();
+  return host._autoMarquee;
+}
+
 // src/cards/ha-home-header-card/ha-home-header-card.js
-var VERSION29 = "0.10.2";
+var VERSION29 = "0.10.3";
 var V3_BG = {
   sunny: { day: ["#29b6f6", "#0288d1"], twilight: ["#7986cb", "#e1bee7", "#ffe0b2"], night: ["#080c16", "#162032"] },
   partly: { day: ["#4fc3f7", "#1976d2"], twilight: ["#5c6bc0", "#ce93d8", "#ffccbc"], night: ["#111827", "#1e293b"] },
@@ -39470,6 +39560,7 @@ var HAHomeHeaderCard = class extends HTMLElement {
     this._v3Bucket = null;
   }
   connectedCallback() {
+    attachAutoMarquee(this, this.shadowRoot);
     this._wxSub();
     if (!this._timer) this._timer = setInterval(() => this._updateClock(), 1e3);
     if (!this._filterTimer) this._filterTimer = setInterval(() => this._scanFilters(), 15e3);
@@ -39494,6 +39585,7 @@ var HAHomeHeaderCard = class extends HTMLElement {
     this.dispatchEvent(new CustomEvent("hass-dock-sidebar", { detail: { dock }, bubbles: true, composed: true }));
   }
   disconnectedCallback() {
+    this._autoMarquee?.stop();
     this._wxUnsub?.();
     this._wxUnsub = null;
     this._wxFor = null;
@@ -41272,14 +41364,14 @@ var HaHomeStatusCard = class extends HTMLElement {
     const mode = MODES2[this.text(cfg.mode_entity, "")] || "";
     const src = this.text(cfg.source_entity, "");
     const srcText = src in SOURCES ? SOURCES[src] : "";
-    const measure2 = this.text(cfg.driver_measure_entity, "").toLowerCase();
+    const measure3 = this.text(cfg.driver_measure_entity, "").toLowerCase();
     const room = this.text(cfg.driver_room_entity, "");
     let driver = "";
-    if (/co2/.test(measure2)) {
+    if (/co2/.test(measure3)) {
       const same = this.text(cfg.co2_room_entity, "") === room;
       const co2 = this.number(cfg.co2_entity);
       driver = `CO\u2082 ${room}${same && Number.isFinite(co2) ? ` ${this.fmt(co2, 0)}` : ""}`.trim();
-    } else if (/rh|humid|fugt/.test(measure2)) {
+    } else if (/rh|humid|fugt/.test(measure3)) {
       const same = this.text(cfg.rh_room_entity, "") === room;
       const rh = this.number(cfg.rh_entity);
       driver = `Fugt ${room}${same && Number.isFinite(rh) ? ` ${this.fmt(rh, 0)} %` : ""}`.trim();
@@ -45508,7 +45600,7 @@ var bigIcon = (k, mp) => {
   else b = cloud(4, 0, 0.92);
   return `<svg viewBox="0 0 64 64" class="bi" aria-hidden="true">${defs}${b}</svg>`;
 };
-var CSS3 = `
+var CSS4 = `
 :host{display:block;--ink:#f4f1ea;--mut:rgba(244,241,234,.58);--faint:rgba(244,241,234,.32);--hair:rgba(244,241,234,.09);
   --gold:#e8c37e;--ice:#8ed1ff;--emer:#6be3a8;--coral:#ff9e7a;--red:#ff6b7d;--amber:#ffd27a;--vio:#b7a4ff;
   color:var(--ink);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
@@ -45736,7 +45828,7 @@ var ThWeatherCard = class extends HTMLElement {
       <text x="22" y="13.5" text-anchor="middle" font-size="5.5" fill="rgba(255,255,255,.55)" font-weight="700">N</text><g id="w-ndl" class="ndl"><path d="M22 9l3.5 13h-7Z" fill="#e8c37e"/><path d="M22 35l3.5-13h-7Z" fill="rgba(255,255,255,.3)"/></g><circle cx="22" cy="22" r="2" fill="#0c0e14"/></svg>`;
     const baro = `<svg class="vis" viewBox="0 0 44 44"><path d="M7 30a15 15 0 1 1 30 0" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4" stroke-linecap="round"/><path id="p-arc" class="ring" d="M7 30a15 15 0 1 1 30 0" fill="none" stroke="#b7a4ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="47.1" stroke-dashoffset="47.1"/><g id="p-ndl" class="ndl" style="transform-origin:22px 30px"><path d="M22 30V17" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></g><circle cx="22" cy="30" r="2.4" fill="#fff"/></svg>`;
     const spark = `<div class="vis rr"><svg viewBox="0 0 44 44" id="rr-sp" style="display:block;width:100%;height:100%;overflow:visible"></svg></div>`;
-    this._r.innerHTML = `<style>${CSS3}</style><div class="c" id="c"><div class="sky" id="sky"></div>
+    this._r.innerHTML = `<style>${CSS4}</style><div class="c" id="c"><div class="sky" id="sky"></div>
       <div class="top"><div class="loc"><i></i><span id="loc">Vejret nu</span></div><div class="r" id="chips"></div></div>
       <div class="main"><div class="now"><div id="bi"></div><div><div class="big" id="temp">\u2013</div></div><div style="min-width:0"><div class="cd" id="cd">\u2013</div><div class="meta" id="meta"></div></div></div>
         <div class="cel" id="cel"></div></div>
@@ -52074,7 +52166,7 @@ var PI = {
   plus: '<path d="M6 12h12M12 6v12"/>'
 };
 var pi = (k, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PI[k]}</svg>`;
-var CSS4 = `
+var CSS5 = `
 :host{display:block;position:relative;color:#f4f1ea;--gold:#e8c37e;--mut:rgba(244,241,234,.56);--hair:rgba(244,241,234,.09);--red:#ff4d63;outline:none;-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box}
 .stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--hair);touch-action:manipulation;cursor:pointer}
@@ -52154,7 +52246,7 @@ var ThProtectPlayer = class extends HTMLElement {
   constructor() {
     super();
     this._r = this.attachShadow({ mode: "open" });
-    this._r.innerHTML = `<style>${CSS4}</style>${HTML}`;
+    this._r.innerHTML = `<style>${CSS5}</style>${HTML}`;
     this._cache = /* @__PURE__ */ new Map();
     this._bytes = 0;
     this._gen = 0;
@@ -79719,7 +79811,7 @@ if (!window.customCards.some((c2) => c2.type === "huawei-solar-card"))
 console.info(`%c HUAWEI-SOLAR-CARD %c ${HSC_VERSION} `, "background:#f7b733;color:#111;font-weight:700", "background:#222;color:#fff");
 
 // src/cards/th-energy-card/styles.js
-var CSS5 = `
+var CSS6 = `
 :host{display:block;--ink:#f4f1ea;--mut:rgba(244,241,234,.58);--faint:rgba(244,241,234,.32);--hair:rgba(244,241,234,.09);
   --gold:#e8c37e;--ice:#8ed1ff;--emer:#6be3a8;--vio:#b7a4ff;--coral:#ff9e7a;--rose:#ff94c9;--red:#ff6b7d;
   --surf:linear-gradient(180deg,rgba(255,255,255,.058),rgba(255,255,255,.018));--r:28px;
@@ -81043,7 +81135,7 @@ var ThEnergyCard = class extends HTMLElement {
       const a = i / 72 * Math.PI * 2, r1 = i % 6 ? 127 : 122, r2 = 131;
       ticks2 += `<line x1="${200 + Math.sin(a) * r1}" y1="${200 - Math.cos(a) * r1}" x2="${200 + Math.sin(a) * r2}" y2="${200 - Math.cos(a) * r2}" stroke="rgba(244,241,234,${i % 6 ? 0.14 : 0.3})" stroke-width="${i % 6 ? 1 : 1.6}"/>`;
     }
-    this._r.innerHTML = `<style>${CSS5}</style><div class="page" id="page">
+    this._r.innerHTML = `<style>${CSS6}</style><div class="page" id="page">
 
       <section class="s hero c8" id="hero">
         <div class="aur" id="aur"><i></i><i></i><i></i></div>
@@ -81789,7 +81881,7 @@ function normalizeConfig(config) {
 }
 var number2 = (n, digits = 1) => Number.isFinite(n) ? n.toLocaleString("da-DK", { maximumFractionDigits: digits, minimumFractionDigits: digits }) : "\u2014";
 var escape = (s) => String(s ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
-function measure(hass, entity, kind = "power") {
+function measure2(hass, entity, kind = "power") {
   const s = hass?.states?.[entity];
   if (!s || !s.state?.trim() || ["unknown", "unavailable", "none"].includes(s.state.toLowerCase())) return null;
   const value = Number(s.state);
@@ -81886,7 +81978,7 @@ var EnergyCard = class extends HTMLElement {
     return this._hass;
   }
   read(key2, kind) {
-    return measure(this._hass, this.config.entities[key2], kind);
+    return measure2(this._hass, this.config.entities[key2], kind);
   }
   dataStatus(keys) {
     const sensors = keys.map((k) => this._hass?.states?.[this.config.entities[k]]);
@@ -84353,7 +84445,7 @@ function rainInsight(hourly2, unit) {
   const sum2 = values.reduce((a, b) => a + b, 0), chance = Math.max(...chances);
   return sum2 < 0.2 && chance < 30 ? "Lav regnrisiko de n\xE6ste 6 timer" : sum2 < 0.2 ? "Der kan komme byger de n\xE6ste timer" : `${F(sum2, 1)} mm regn i prognosen for de n\xE6ste 6 timer`;
 }
-var CSS6 = `
+var CSS7 = `
  :host{display:block;min-width:0;container-type:inline-size;font-family:var(--primary-font-family,system-ui),sans-serif;--wx-ink:var(--primary-text-color,#182b36);--wx-muted:color-mix(in srgb,var(--primary-text-color,#182b36) 76%,transparent);--wx-line:color-mix(in srgb,var(--primary-text-color,#182b36) 15%,transparent);--wx-blue:var(--primary-color,#1485cd);--wx-sun:var(--warning-color,#efa92f);--wx-green:var(--success-color,#0ba57c);--wx-tint:color-mix(in srgb,var(--primary-text-color,#182b36) 4%,transparent);color:var(--wx-ink)}
  *{box-sizing:border-box}ha-card{display:block;color:var(--wx-ink);background:var(--ha-card-background,var(--card-background-color,#f3f6f8));border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--wx-line));border-radius:var(--ha-card-border-radius,24px);box-shadow:var(--ha-card-box-shadow);overflow:clip}
  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--wx-blue);outline-offset:3px;border-radius:10px}button:disabled{cursor:default;opacity:.5}ha-icon{--mdc-icon-size:24px;flex:none}
@@ -84714,7 +84806,7 @@ var MRWeatherStudioCard = class extends HTMLElement {
   _render() {
     if (!this._c) return;
     if (!this._c.weather_entity) {
-      this._shell.innerHTML = `<style>${CSS6}</style><ha-card><div class="masthead"><div><div class="brand"><i></i> MRDonnii \xB7 Vejr Studio</div><h2>${E(this._c.title)}</h2><p>V\xE6lg en vejr-entitet (weather_entity) i kortets indstillinger.</p></div></div></ha-card>`;
+      this._shell.innerHTML = `<style>${CSS7}</style><ha-card><div class="masthead"><div><div class="brand"><i></i> MRDonnii \xB7 Vejr Studio</div><h2>${E(this._c.title)}</h2><p>V\xE6lg en vejr-entitet (weather_entity) i kortets indstillinger.</p></div></div></ha-card>`;
       return;
     }
     this._syncMotion();
@@ -84726,7 +84818,7 @@ var MRWeatherStudioCard = class extends HTMLElement {
     }
     const c2 = this._current(), sun = this._sun(), loc = locationText(this._c, this._hass), tabLabel = TABS4.find((t) => t[0] === this._tab)?.[1] || "Overblik";
     const body = this._tab === "overview" ? this._overview() : this._tab === "hourly" ? this._hourlyPanel() : this._tab === "radar" ? this._radarPanel() : this._detailsPanel();
-    this._shell.innerHTML = `<style>${CSS6}</style><ha-card><div class="masthead"><div><div class="brand"><i></i> MRDonnii \xB7 DMI${loc ? ` \xB7 ${E(loc)}` : ""}</div><h2>${E(this._c.title)}</h2></div><div class="actions"><button class="action" data-action="motion" data-focus="motion" aria-pressed="${this._motion && !this._reduced.matches}" ${this._reduced.matches ? "disabled" : ""} title="${this._reduced.matches ? "Systemets indstilling for reduceret bev\xE6gelse respekteres." : ""}">${ICON2(this._motion ? "pause" : "play")}${this._reduced.matches ? "Rolig visning" : this._motion ? "Rolig visning" : "Animationer"}</button><button class="action" data-action="refresh" data-focus="refresh" ${this._fetching ? "disabled" : ""}>${ICON2("refresh")}${this._fetching ? "Henter\u2026" : "Opdater"}</button></div></div>${this._warnings()}${this._hero()}${this._insights()}<div class="tabs" role="tablist" aria-label="V\xE6lg del af vejroversigten">${TABS4.map(([id, label2, mdi]) => `<button class="tab" id="wx-tab-${id}" role="tab" data-tab="${id}" data-focus="tab-${id}" aria-selected="${id === this._tab}" aria-controls="wx-panel" tabindex="${id === this._tab ? "0" : "-1"}">${ICON2(mdi)}${label2}</button>`).join("")}</div><div class="body" id="wx-panel" role="tabpanel" aria-label="${tabLabel}" aria-labelledby="wx-tab-${this._tab}">${body}${this._forecastError ? `<div class="error">${E(this._forecastError)}</div>` : ""}</div><div class="footer"><span>${ICON2("map-marker-outline")}${loc ? `${E(loc)} \xB7 ` : ""}${sun.night ? "Nat" : "Dag"}</span><span>${ICON2("information-outline")}DMI-m\xE5linger og prognose \xB7 satellit fra EUMETSAT</span></div></ha-card>`;
+    this._shell.innerHTML = `<style>${CSS7}</style><ha-card><div class="masthead"><div><div class="brand"><i></i> MRDonnii \xB7 DMI${loc ? ` \xB7 ${E(loc)}` : ""}</div><h2>${E(this._c.title)}</h2></div><div class="actions"><button class="action" data-action="motion" data-focus="motion" aria-pressed="${this._motion && !this._reduced.matches}" ${this._reduced.matches ? "disabled" : ""} title="${this._reduced.matches ? "Systemets indstilling for reduceret bev\xE6gelse respekteres." : ""}">${ICON2(this._motion ? "pause" : "play")}${this._reduced.matches ? "Rolig visning" : this._motion ? "Rolig visning" : "Animationer"}</button><button class="action" data-action="refresh" data-focus="refresh" ${this._fetching ? "disabled" : ""}>${ICON2("refresh")}${this._fetching ? "Henter\u2026" : "Opdater"}</button></div></div>${this._warnings()}${this._hero()}${this._insights()}<div class="tabs" role="tablist" aria-label="V\xE6lg del af vejroversigten">${TABS4.map(([id, label2, mdi]) => `<button class="tab" id="wx-tab-${id}" role="tab" data-tab="${id}" data-focus="tab-${id}" aria-selected="${id === this._tab}" aria-controls="wx-panel" tabindex="${id === this._tab ? "0" : "-1"}">${ICON2(mdi)}${label2}</button>`).join("")}</div><div class="body" id="wx-panel" role="tabpanel" aria-label="${tabLabel}" aria-labelledby="wx-tab-${this._tab}">${body}${this._forecastError ? `<div class="error">${E(this._forecastError)}</div>` : ""}</div><div class="footer"><span>${ICON2("map-marker-outline")}${loc ? `${E(loc)} \xB7 ` : ""}${sun.night ? "Nat" : "Dag"}</span><span>${ICON2("information-outline")}DMI-m\xE5linger og prognose \xB7 satellit fra EUMETSAT</span></div></ha-card>`;
     if (oldFrame) {
       const replacement = this._shell.querySelector(".map-iframe");
       if (replacement && replacement.src === oldFrame.src) {
