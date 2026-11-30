@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.322 */
+/* MRDonnii Smart Home Cards v0.5.323 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -38693,7 +38693,7 @@ function seasonHtml(season, { snow: withSnow = false } = {}) {
 }
 
 // src/cards/shared/auto-marquee.js
-var CSS3 = `.am-on{text-overflow:clip!important}.am-track{display:inline-block;max-width:none;white-space:nowrap;vertical-align:top}
+var CSS3 = `.am-on{text-overflow:clip!important;text-align:left!important;justify-content:flex-start!important}.am-track{display:inline-block;max-width:none;white-space:nowrap;vertical-align:top}
 .am-on>.am-track{animation:am-slide var(--am-dur,8s) ease-in-out infinite alternate;will-change:transform}
 @keyframes am-slide{0%,16%{transform:translateX(0)}84%,100%{transform:translateX(calc(-1 * var(--am-dist,0px)))}}
 @media (prefers-reduced-motion:reduce){.am-on>.am-track{animation:none}.am-on{text-overflow:ellipsis!important}}`;

@@ -10,7 +10,9 @@
 // Sporet får klassen am-track og matches aldrig selv igen, så indholdet aldrig pakkes ind flere gange (se
 // "Kort der vokser over tid": en marquee-vælger, der ramte sine egne spor, fik kort til at vokse over minutter).
 
-const CSS = `.am-on{text-overflow:clip!important}.am-track{display:inline-block;max-width:none;white-space:nowrap;vertical-align:top}
+// Rullende tekst venstrestilles: centreret tekst, der er bredere end feltet, skubbes ellers ud til begge sider, så
+// starten og slutningen aldrig kom til syne ("der mangler et F i starten … og noget af enden").
+const CSS = `.am-on{text-overflow:clip!important;text-align:left!important;justify-content:flex-start!important}.am-track{display:inline-block;max-width:none;white-space:nowrap;vertical-align:top}
 .am-on>.am-track{animation:am-slide var(--am-dur,8s) ease-in-out infinite alternate;will-change:transform}
 @keyframes am-slide{0%,16%{transform:translateX(0)}84%,100%{transform:translateX(calc(-1 * var(--am-dist,0px)))}}
 @media (prefers-reduced-motion:reduce){.am-on>.am-track{animation:none}.am-on{text-overflow:ellipsis!important}}`;
