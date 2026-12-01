@@ -13,8 +13,9 @@
  */
 import { keepScroll } from "../shared/keep-scroll.js";
 import { calibrate, label, mapRooms } from "./geometry.js";
+import { ROBOT_HERO_STYLE, batteryRing, robotHero, wearRows } from "../shared/robot-hero.js";
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 const RUNNING = new Set(["cleaning", "returning"]);
 const OFF = new Set(["unavailable", "unknown", "", undefined, null]);
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -140,8 +141,9 @@ class HADreameVacuumCard extends HTMLElement {
   /* ---------- opbygning ---------- */
 
   _build() {
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style>
+    this.shadowRoot.innerHTML = `<style>${STYLE}${this._premium() ? ROBOT_HERO_STYLE : ""}</style>
 <div class="card">
+  ${this._premium() ? `<section data-r="hero"></section>` : ""}
   <section class="stage" data-r="stage">
     <div class="glow"></div>
     <div class="map" data-r="map"><img alt="" data-r="img"><div class="layer" data-r="layer"></div></div>
@@ -169,6 +171,7 @@ class HADreameVacuumCard extends HTMLElement {
 
   _update() {
     if (!this._hass || !this._r) return;
+    this._renderHero();
     this._renderTop();
     this._renderDock();
     this._renderLayer();
@@ -182,6 +185,40 @@ class HADreameVacuumCard extends HTMLElement {
     const err = this._v(this._s("error"));
     const hasErr = state === "error" || (err && !["no_error", "none", "unknown", "unavailable"].includes(err));
     return { vac, state, err, hasErr, running: RUNNING.has(state), paused: state === "paused" };
+  }
+
+  _premium() { return this._config.layout === "premium"; }
+
+  /** layout: "premium": the state above the map, as on the energy pages (Claude AI, 2026-12-02). */
+  _renderHero() {
+    if (!this._r.hero) return;
+    const { vac, state, err, hasErr, running, paused } = this._state();
+    const status = this._ok(this._s("status")) ? this._v(this._s("status")) : state;
+    const busy = running || paused;
+    const room = this._ok(this._s("current_room")) ? this._roomName(this._v(this._s("current_room"))) : "";
+    const bat = this._num(this._s("battery_level"));
+    const charging = this._v(this._id("binary_sensor", "charging_state")) === "on";
+    const area = this._num(this._s("cleaned_area")), time = this._num(this._s("cleaning_time")), prog = this._num(this._s("cleaning_progress"));
+    const base = this._ok(this._s("self_wash_base_status")) ? this._v(this._s("self_wash_base_status")) : "";
+    const dry = this._num(this._s("drying_progress"));
+    const worst = PARTS.map(([k, t]) => [t, this._num(this._s(`${k}_left`))]).filter(([, n]) => Number.isFinite(n)).sort((a, b) => a[1] - b[1])[0];
+    const last = new Date(this._v(this._s("cleaning_history")));
+    const bad = this._attention();
+    const docked = ["docked", "charging"].includes(state);
+    const big = hasErr ? label(err) : busy ? label(status) : docked ? (bat >= 100 ? "Klar" : "Lader") : label(status);
+    const sub = hasErr ? "Se til robotten, og prøv igen." : running ? (room ? `Arbejder i ${room}` : "Arbejder") : paused ? (room ? `Holder pause i ${room}` : "Holder pause")
+      : docked ? `Står i stationen${base === "drying" ? ", mens moppen tørres" : ""}` : room ? `Står i ${room}` : "";
+    const when = Number.isNaN(last.getTime()) ? "" : `${last.toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })} ${last.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" })}`;
+    const size = [Number.isFinite(area) ? `${area} m²` : "", Number.isFinite(time) ? `${time} min` : ""].filter(Boolean).join(" · ");
+    this._r.hero.innerHTML = robotHero({
+      eyebrow: this._config.title || vac?.attributes?.friendly_name || "Robot", icon: "mdi:robot-vacuum", tone: hasErr ? "bad" : running ? "live" : paused ? "warn" : docked ? "ok" : "live", big, sub,
+      ring: batteryRing(bat, { charging, icon: "mdi:robot-vacuum" }),
+      stats: [
+        busy ? ["Denne tur", size || "—", Number.isFinite(prog) ? `${prog} % færdig` : ""] : ["Seneste tur", when, size],
+        base && ["Stationen", label(base), Number.isFinite(dry) && base === "drying" ? `${dry} % tør` : bad.station ? "Skal ses efter" : "Alt i orden", bad.station ? "warn" : ""],
+        worst && ["Mest slidt", worst[0], `${worst[1]} % tilbage`, worst[1] <= 10 ? "bad" : worst[1] <= 25 ? "warn" : ""],
+      ].filter(Boolean),
+    });
   }
 
   _renderTop() {
@@ -384,6 +421,15 @@ class HADreameVacuumCard extends HTMLElement {
   }
 
   _paneCare() {
+    if (this._premium()) {
+      const rows = PARTS.map(([k, name, r, icon]) => {
+        const pct = this._num(this._s(`${k}_left`)), hrs = this._num(this._s(`${k}_time_left`)), id = this._id("button", r);
+        const asking = this._confirm === id;
+        return Number.isFinite(pct) && { name, icon, pct, text: `${pct} %${Number.isFinite(hrs) ? ` · ${Math.round(hrs)} t` : ""}`,
+          button: this._st(id) ? `<button class="reset ${asking ? "ask" : ""}" data-reset="${esc(id)}">${asking ? "Tryk igen" : "Nulstil"}</button>` : "" };
+      }).filter(Boolean);
+      return `<div class="block"><div class="bh"><h3>Slid og vedligehold</h3></div>${wearRows(rows)}<p class="muted">Nulstil, når delen er skiftet eller renset.</p></div>`;
+    }
     const parts = PARTS.map(([k, t, r, ic]) => {
       const pct = this._num(this._s(`${k}_left`));
       if (!Number.isFinite(pct)) return "";
@@ -650,6 +696,16 @@ select{padding:9px 10px;border-radius:11px;border:1px solid var(--edge);backgrou
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+/* premium: the map as a calm panel, the name and battery are in the hero, the buttons stand below the map */
+:host([premium]){--ra:var(--accent);--rok:var(--good);--rwarn:var(--warn);--rbad:var(--danger)}
+:host([premium]) .stage,:host([premium]) .stage[data-tone=err]{display:flex;flex-direction:column;gap:14px;min-height:0;padding:16px;background:color-mix(in srgb,var(--ink) 4%,transparent);border-color:var(--divider-color,var(--edge))}
+:host([premium]) .stage::before,:host([premium]) .glow,:host([premium]) .top{display:none}:host([premium]) .loading{position:static;min-height:220px}:host([premium]) .loading[hidden]{display:none}
+:host([premium]) .map img{filter:saturate(1.05)}:host([premium]) .dockbar{position:static;align-items:stretch;gap:10px}:host([premium]) .hint{align-self:center;padding:0;background:none;font-size:13.5px;white-space:normal;text-align:center}
+:host([premium]) .dock{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:0;border:0;background:none;box-shadow:none;backdrop-filter:none}
+:host([premium]) .side{width:56px;height:56px;border-radius:17px;background:color-mix(in srgb,var(--ink) 6%,transparent);border-color:var(--divider-color,var(--edge))}:host([premium]) .go{grid-column:2;justify-content:center;height:56px;padding:0 14px;border-radius:17px;font-size:16px;box-shadow:none}:host([premium]) .go.pause{box-shadow:none}
+:host([premium]) .room,:host([premium]) .tile,:host([premium]) .now,:host([premium]) .step,:host([premium]) .tank,:host([premium]) .stat{border-radius:15px;background:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);border-color:var(--divider-color,var(--edge))}
+:host([premium]) .room{min-height:50px}:host([premium]) .room.on,:host([premium]) .tile.on{background:color-mix(in srgb,var(--accent) 16%,transparent);border-color:color-mix(in srgb,var(--accent) 70%,transparent);box-shadow:none}
+:host([premium]) .reset{flex:none;margin:0;min-height:40px;padding:0 14px;font-size:13px}:host([premium]) .tank b,:host([premium]) .dry b{font-size:14px}:host([premium]) .tank small,:host([premium]) .stat small,:host([premium]) .dry small{font-size:13px}
 /* layout: "premium": the panels look like the energy pages', and the small texts are larger (Claude AI, 2026-12-02) */
 :host([premium]) .card{gap:14px}:host([premium]) .stage,:host([premium]) .block{border-radius:20px}
 :host([premium]) .block{padding:18px;background:color-mix(in srgb,var(--ink) 4%,transparent);border-color:var(--divider-color,var(--edge))}

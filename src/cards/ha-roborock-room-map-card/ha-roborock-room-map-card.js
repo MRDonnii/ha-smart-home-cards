@@ -1,6 +1,6 @@
 import { keepScroll } from "../shared/keep-scroll.js";
-import { ROBOT_HERO_STYLE, batteryRing, robotHero } from "../shared/robot-hero.js";
-const VERSION = "0.2.0";
+import { ROBOT_HERO_STYLE, batteryRing, robotHero, wearRows } from "../shared/robot-hero.js";
+const VERSION = "0.3.0";
 const TAG = "ha-roborock-room-map-card";
 
 /*
@@ -266,13 +266,17 @@ function analyseMap(img, rooms, scale) {
 const PREMIUM_CSS = `
 :host{--ra:var(--rr-accent);--rok:var(--rr-good);--rwarn:var(--rr-warn);--rbad:var(--rr-bad)}
 ha-card{padding:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;overflow:visible}
-.grid{gap:14px;grid-template-areas:"hero" "map" "panel" "acts"}.hero{grid-area:hero;display:grid;gap:10px;min-width:0}
-@container (min-width:820px){.grid{grid-template-rows:auto auto 1fr;grid-template-areas:"hero hero" "map panel" "acts panel"}}
+.grid{gap:14px;grid-template-areas:"hero" "map" "panel" "acts" "care"}.care{grid-area:care;display:grid;gap:14px;min-width:0}.hero{grid-area:hero;display:grid;gap:10px;min-width:0}
+@container (min-width:820px){.grid{grid-template-rows:auto auto 1fr auto;grid-template-areas:"hero hero" "map panel" "acts panel" "care care"}.care{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 .panel{gap:14px}.box,.more{padding:16px;border-radius:20px}.more{padding:0}h3{font-size:17px;font-weight:850}
 .viewport{border-radius:20px}.seg button{min-height:52px;font-size:13px}.set label{font-size:13px}.set label small{font-size:12px}
 .actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.act{min-height:74px;border-radius:18px;font-size:13px}
 .acts{gap:14px}.routines{padding:16px;border-radius:20px;border:1px solid var(--rr-edge);background:var(--rr-soft)}.routines h3{font-size:17px;font-weight:850;color:inherit}
 .info span,.info small{font-size:12px}
+.map-col{padding:16px;border-radius:20px;border:1px solid var(--rr-edge);background:var(--rr-soft);gap:12px}.viewport{border-radius:15px}
+.panel .box>.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.chip{min-height:50px;border-radius:15px;font-size:14px;padding:0 14px}.routines .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.primary{min-height:56px;border-radius:17px;font-size:16px;box-shadow:none}.empty{font-size:13.5px}.order li{border-radius:15px}
+.more summary{min-height:58px;font-size:16px;font-weight:800}
 `;
 
 class HARoborockRoomMapCard extends HTMLElement {
@@ -799,6 +803,7 @@ class HARoborockRoomMapCard extends HTMLElement {
           </section>
           <aside class="panel"></aside>
           <section class="acts"></section>
+          ${this._premium() ? `<section class="care"></section>` : ""}
         </div>
         ${this._config.more_card ? `<details class="more"><summary><ha-icon icon="mdi:tune-variant"></ha-icon>Vedligehold og flere indstillinger<ha-icon class="chev" icon="mdi:chevron-down"></ha-icon></summary><div class="more-body"></div></details>` : ""}
         <span class="probe"></span>
@@ -1094,9 +1099,23 @@ class HARoborockRoomMapCard extends HTMLElement {
         ${!canSegments ? `<p class="note">Robotten understøtter ikke rumrengøring via send_command.</p>` : ""}
         ${this._flash ? `<div class="toast ${this._flash.kind}" role="status">${esc(this._flash.text)}</div>` : ""}
       </section>`;
+    const care = this.shadowRoot.querySelector(".care");
+    if (care) care.innerHTML = this._careHtml();
     this.shadowRoot.querySelector(".acts").innerHTML = `
       <div class="actions">${actions.join("")}</div>
       ${routines ? `<div class="routines"><h3>Rutiner fra Roborock-appen</h3><div class="chips">${routines}</div></div>` : ""}`;
+  }
+
+  /** Wear and totals from more_card's entities, shown openly in layout "premium". The hours are the maker's own service lives. */
+  _careHtml() {
+    const m = this._config.more_card || {};
+    const hours = (id) => { const n = this._num(id), u = this._state(id)?.attributes?.unit_of_measurement; return !Number.isFinite(n) ? NaN : u === "s" ? n / 3600 : u === "min" ? n / 60 : n; };
+    const rows = [["main_brush_left", "Hovedbørste", "mdi:rotate-3d-variant", 300], ["side_brush_left", "Sidebørste", "mdi:broom", 200], ["filter_left", "Filter", "mdi:air-filter", 150], ["sensor_left", "Sensorer", "mdi:eye-outline", 30]]
+      .map(([k, name, icon, life]) => { const h = hours(m[k]); return Number.isFinite(h) && { name, icon, pct: (h / life) * 100, text: h <= 0 ? "Skal skiftes" : `${Math.round((h / life) * 100)} % · ${Math.round(h)} t` }; }).filter(Boolean);
+    const f = (n, d = 0) => n.toLocaleString("da-DK", { maximumFractionDigits: d });
+    const area = this._num(m.total_area), count = this._num(m.total_count), time = hours(m.total_time);
+    const totals = [Number.isFinite(count) && ["Ture i alt", f(count)], Number.isFinite(area) && ["Gjort rent i alt", `${f(area)} m²`], Number.isFinite(time) && ["Tid i alt", `${f(time)} t`]].filter(Boolean);
+    return `${rows.length ? `<section class="box"><h3>Slid og vedligehold</h3>${wearRows(rows)}</section>` : ""}${totals.length ? `<section class="box"><h3>I alt</h3><div class="rh-stats n${totals.length}">${totals.map(([l, v]) => `<div class="rh-stat"><small>${l}</small><b>${v}</b></div>`).join("")}</div></section>` : ""}`;
   }
 
   _premium() { return this._config.layout === "premium"; }
