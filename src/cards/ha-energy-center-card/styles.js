@@ -52,7 +52,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:
 .tone-home{--tone:var(--ec-text)}.tone-muted{--tone:var(--ec-muted)}
 
 /* ---------- ramme ---------- */
-.shell{position:relative;display:flex;flex-direction:column;gap:18px;min-width:0;padding:16px;border-radius:var(--r);background:var(--dashboard-card-bg,var(--ec-surface));border:var(--ha-card-border-width,1px) solid var(--ec-border);box-shadow:var(--ec-shadow)}
+.shell{position:relative;display:flex;flex-direction:column;gap:22px;min-width:0;padding:16px;border-radius:var(--r);background:var(--dashboard-card-bg,var(--ec-surface));border:var(--ha-card-border-width,1px) solid var(--ec-border);box-shadow:var(--ec-shadow)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:14px;min-width:0}
 .brand-mark{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;color:var(--ec-accent);background:color-mix(in srgb,var(--ec-accent) 12%,transparent);border:1px solid color-mix(in srgb,var(--ec-accent) 32%,transparent)}
@@ -286,7 +286,7 @@ dialog.detail::backdrop{background:rgba(4,8,16,.62)}
 
 /* ---------- mobil ---------- */
 @container (max-width:600px){
-  .shell{gap:12px}
+  .shell{gap:18px}
   :host{--gap:10px}
   .layout > *{grid-column:1/-1!important}
   .top{flex-direction:column;align-items:stretch;gap:12px}
