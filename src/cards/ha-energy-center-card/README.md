@@ -28,7 +28,8 @@ groups:
 
 ## Extra cards in the heat tab
 
-`heat_cards:` puts your own cards under the chart in **Fjernvarme**. Each entry is a card, or a card with a heading:
+`heat_cards:` puts your own cards under the chart in **Fjernvarme**. Each entry is a card, or a card with a heading. Add `bare: true` for a card
+that draws its own panels:
 
 ```yaml
 heat_cards:

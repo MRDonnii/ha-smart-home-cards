@@ -2,7 +2,8 @@ import { icon, escapeHtml } from "../utils/format.js";
 
 /**
  * Extra Lovelace cards inside a tab, taken from the card config (Claude AI). Each entry is either a plain card
- * config or `{ title, icon, card }`; the latter gets a heading. A card that cannot be created is skipped, so one
+ * config or `{ title, icon, card }`; the latter gets a heading, and `bare: true` leaves out the
+ * surrounding panel for a card that draws its own. A card that cannot be created is skipped, so one
  * broken entry never empties the tab.
  */
 export class HostCards {
@@ -15,7 +16,7 @@ export class HostCards {
   html() {
     if (!this.entries.length) return "";
     return `<div class="host-cards a-full">${this.entries
-      .map((e, i) => `<section class="card host-card" data-host="${i}">${e.card && e.title ? `<div class="card-head">${icon(e.icon || "mdi:card-text-outline")}<div><h3>${escapeHtml(e.title)}</h3></div></div>` : ""}<div data-slot></div></section>`)
+      .map((e, i) => `<section class="${e.bare ? "" : "card "}host-card" data-host="${i}">${e.card && e.title ? `<div class="card-head">${icon(e.icon || "mdi:card-text-outline")}<div><h3>${escapeHtml(e.title)}</h3></div></div>` : ""}<div data-slot></div></section>`)
       .join("")}</div>`;
   }
 

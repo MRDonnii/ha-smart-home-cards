@@ -1,0 +1,23 @@
+# HA Heat Insight Card
+
+Cooling of the district heating water: flow-weighted cooling against your requirement, day by day and month by month,
+supply and return, where the heat goes and the cost.
+
+```yaml
+type: custom:ha-heat-insight-card
+goal: 20                               # K, the utility's requirement
+energy: sensor.heat_meter_energy       # kWh, total
+volume: sensor.heat_meter_volume       # m³, total
+e8: sensor.heat_meter_e8               # optional: volume × supply temperature
+e9: sensor.heat_meter_e9               # optional: volume × return temperature
+supply: sensor.heat_meter_supply
+return: sensor.heat_meter_return
+cooling: sensor.heat_meter_cooling     # optional
+power: sensor.heat_meter_power         # optional
+flow: sensor.heat_meter_flow           # optional
+price: sensor.heat_price               # optional, kr/kWh
+split_day: { heat: sensor.heating_today, water: sensor.hot_water_today, extra: sensor.air_heating_today, extra_name: Of which air }
+split_month: { heat: sensor.heating_month, water: sensor.hot_water_month }
+```
+
+With `e8`/`e9` the cooling is exact; without them it is energy ÷ volume. Totals need long-term statistics.

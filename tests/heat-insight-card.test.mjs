@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { installFakeDom } from "./helpers/fake-dom.mjs";
+installFakeDom();
+const { coolingRows, weighted } = await import("../src/cards/ha-heat-insight-card/ha-heat-insight-card.js");
+const ids = { energy: "k", volume: "v", e8: "a", e9: "b" };
+const st = { v: [{ start: 1, change: 2 }, { start: 2, change: 1 }, { start: 3, change: 0 }], k: [{ start: 1, change: 69.78 }, { start: 2, change: 11.63 }, { start: 3, change: 0 }], a: [{ start: 1, change: 140 }], b: [{ start: 1, change: 80 }] };
+const r = coolingRows(st, ids);
+assert.equal(r[0].dt, 30); assert.equal(r[0].supply, 70); assert.equal(r[0].ret, 40);
+assert.ok(Math.abs(r[1].dt - 10) < 0.01); assert.ok(Number.isNaN(r[1].supply));
+assert.ok(Number.isNaN(r[2].dt));
+assert.ok(Math.abs(weighted(r) - 70 / 3) < 0.01);
+assert.ok(Number.isNaN(weighted([])));
+console.log("heat insight card tests passed");
+process.exit(0);
