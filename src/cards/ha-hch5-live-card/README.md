@@ -19,6 +19,8 @@ entities:
   # … the other unit entities
 ```
 
+- `layout: premium`: panels, tiles and buttons in the look of the energy pages; the drawing is unchanged. `hide: [overview, climate, t2, alarm]` leaves out parts another card shows.
+
 The card only shows what it has entities for. An entity counts when it is configured and Home Assistant knows it; one that is unavailable still shows as "—" (a real outage), while a missing one leaves its part out and the layout closes the gap:
 
 - Afterheat: the coil, HAC1 with its wiring, the "Ekstern eftervarme" readback and the "Eftervarme setpunkt" tile need an `afterheat_*` or `water_*` entity; the thermostat needs `afterheat_climate`; water readings need `water_flow`/`water_return`, the frost pin `afterheat_frost`.

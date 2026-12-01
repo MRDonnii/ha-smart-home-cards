@@ -7,7 +7,7 @@ import { countUp } from "../shared/count-up.js";
 import { STYLE as BASE } from "../ha-heat-insight-card/ha-heat-insight-card.js";
 import "../ha-energy-center-card/components/premium.js";
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const fmt = (n, d = 0) => (Number.isFinite(n) ? (Number(n.toFixed(d)) || 0).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -203,6 +203,12 @@ class HAVentilationInsightCard extends HTMLElement {
     if (c.bypass) items.push(["good", "Bypass", t(c.bypass) === "on" ? "Åben: køler med udeluften" : "Lukket: varmen genvindes", c.bypass]);
     if (c.balance) { const v = n(c.balance); items.push([Math.abs(v) <= 12 ? "good" : "warn", "Luftbalance", Number.isFinite(v) ? `${v >= 0 ? "+" : "−"}${fmt(Math.abs(v), 1)} % udsugning` : "—", c.balance]); }
     if (c.sfp) { const v = n(c.sfp); items.push([v <= 1200 ? "good" : "warn", "Strøm til luften (SFP)", Number.isFinite(v) ? `${fmt(v)} W/(m³/s)` : "—", c.sfp]); }
+    // extra: [{entity, name, ok, ok_text, bad_text, digits}]; with `ok` the tile is green only in that state.
+    for (const x of Array.isArray(c.extra) ? c.extra : []) {
+      const o = this._st(x.entity); if (!o) continue;
+      const v = n(x.entity), u = o.attributes?.unit_of_measurement || "", bad = x.ok !== undefined && o.state !== x.ok;
+      items.push([bad ? "warn" : "good", x.name, x.ok !== undefined && (x.ok_text || x.bad_text) ? (bad ? x.bad_text : x.ok_text) || o.state : Number.isFinite(v) && u ? `${fmt(v, x.digits ?? 0)} ${u}` : (x.map?.[o.state] || t(x.entity) || "—"), x.entity]);
+    }
     return items.length ? `<section class="panel"><div class="ph"><h3>Anlæggets tilstand</h3></div><div class="cond">${items.map(([lv, l, v, id]) => `<div class="ci ${lv}" data-entity="${esc(id)}"><i>${lv === "good" ? "✓" : lv === "bad" ? "!" : "●"}</i><div><small>${l}</small><b>${esc(v)}</b></div></div>`).join("")}</div></section>` : "";
   }
 

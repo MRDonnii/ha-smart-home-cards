@@ -22,7 +22,7 @@ type Hass = {
 };
 // afterheat_coil: how the afterheater is drawn, "electric" (default) or "water".
 // unit_name: what the texts call the unit; by default the model of its Home Assistant device.
-type Config = { entities: Record<string, string>; unit_name?: string; afterheat?: boolean; integration?: "dantherm"; afterheat_outdoor_cutoff?: number; afterheat_coil?: "electric" | "water"; variant?: "smartdash"; embedded?: boolean; controls?: boolean };
+type Config = { entities: Record<string, string>; unit_name?: string; afterheat?: boolean; integration?: "dantherm"; afterheat_outdoor_cutoff?: number; afterheat_coil?: "electric" | "water"; variant?: "smartdash"; embedded?: boolean; controls?: boolean; layout?: "premium"; hide?: string[] };
 type AfterheatValue = number | "off";
 // What the standard Dantherm integration provides. `integration: "dantherm"` drops every other entity key;
 // `afterheat: false` drops the afterheat, coil water and frost keys. Blocks without entities are not drawn.
@@ -653,7 +653,9 @@ function Overview({ hass, config, host }: { hass: Hass; config: Config; host: HT
     has("unit_energy_today", "measured_energy_today") && <div key="energy" className="climate-metric neutral" data-sensor={has("measured_energy_today") && !has("unit_energy_today") ? "measured_energy_today" : "unit_energy_today"}><Zap size={21}/><span>Strøm i dag{num("measured_energy_today") !== null ? " · målt" : " · anslået"}</span><strong>{kwh(num("measured_energy_today") ?? num("unit_energy_today"))} <small>kWh</small></strong>{has("electricity_price") && <em>Ca. {cost(num("measured_energy_today") ?? num("unit_energy_today"), num("electricity_price"))} ved aktuel elpris</em>}<i style={{ width: `${Math.min(100, (num("measured_energy_today") ?? num("unit_energy_today") ?? 0) * 50)}%` }}/></div>,
     has("afterheat_today") && <div key="afterheat-today" className="climate-metric neutral" data-sensor="afterheat_today"><Flame size={21}/><span>Eftervarme i dag · anslået</span><strong>{kwh(num("afterheat_today"))} <small>kWh</small></strong>{has("heat_price") && <em>Ca. {cost(num("afterheat_today"), num("heat_price"))} ved aktuel varmepris</em>}<i style={{ width: `${Math.min(100, (num("afterheat_today") ?? 0) * 50)}%` }}/></div>,
   ].filter(Boolean);
-  const showClimate = climateMetrics.length > 0 || diagnoseMetrics.length > 0;
+  // hide: parts another card on the page already shows.
+  const hidden = (part: string) => Array.isArray(config.hide) && config.hide.includes(part);
+  const showClimate = !hidden("climate") && (climateMetrics.length > 0 || diagnoseMetrics.length > 0);
   // Values the Pi computes from a measured T2 before the afterheat coil, as in the WebUI.
   const t2Metrics = [
     has("supply_recovery") && <div key="supply-recovery" className="climate-metric green" data-sensor="supply_recovery"><Leaf size={21}/><span>Genvinding · indblæsning</span><strong>{whole(num("supply_recovery"))} <small>%</small></strong><em>(T2 − T1) / (T3 − T1)</em><i style={{ width: `${Math.max(0, Math.min(100, num("supply_recovery") ?? 0))}%` }}/></div>,
@@ -661,14 +663,14 @@ function Overview({ hass, config, host }: { hass: Hass; config: Config; host: HT
     has("afterheat_lift") && <div key="lift" className="climate-metric neutral" data-sensor="afterheat_lift"><span className="metric-heat">≋</span><span>Eftervarme løft</span><strong>{temp(num("afterheat_lift"))}</strong><em>T2AH − T2</em><i style={{ width: `${Math.max(0, Math.min(100, (num("afterheat_lift") ?? 0) * 10))}%` }}/></div>,
     has("afterheat_power") && <div key="afterheat-power" className="climate-metric neutral" data-sensor="afterheat_power"><Flame size={21}/><span>Eftervarme effekt</span><strong>{whole(num("afterheat_power"))} <small>W</small></strong><em>Varme tilført luften</em><i style={{ width: `${Math.min(100, (num("afterheat_power") ?? 0) / 20)}%` }}/></div>,
   ].filter(Boolean);
-  const showT2 = (num("supply_recovery") !== null || num("afterheat_lift") !== null) && t2Metrics.length > 0;
+  const showT2 = !hidden("t2") && (num("supply_recovery") !== null || num("afterheat_lift") !== null) && t2Metrics.length > 0;
   // The thermostat is the afterheat control; without its climate entity there is nothing to set.
   const showThermostat = has("afterheat_climate");
   const showAfterheatCard = showThermostat || showT2;
 
   return (
     <section className="dashboard-overview">
-      <header className="overview-heading-row">
+      {!hidden("overview") && <header className="overview-heading-row">
         <div>
           <span className="eyebrow">OVERBLIK</span>
           <h1>Aktuel drift og status</h1>
@@ -682,9 +684,9 @@ function Overview({ hass, config, host }: { hass: Hass; config: Config; host: HT
           {has("attic_temperature") && <div className="power-pill" role="button" tabIndex={0} onClick={() => showHistory("attic_temperature")} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); showHistory("attic_temperature"); } }}><Roof size={18}/><small>Loftrum</small><strong>{temp(num("attic_temperature"))}</strong></div>}
           {has("outdoor_air_quality") && <div className="power-pill" role="button" tabIndex={0} onClick={() => showHistory("outdoor_air_quality")} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); showHistory("outdoor_air_quality"); } }} title={num("outdoor_pm25") === null ? "Google Air Quality · udendørs modeldata" : `Google Air Quality · PM2.5 ${num("outdoor_pm25")!.toLocaleString("da-DK")} µg/m³`}><Leaf size={18}/><small>Udeluft · Google</small><strong>{outdoorAirLabel(value("outdoor_air_quality"))}</strong></div>}
         </div>
-      </header>
+      </header>}
 
-      {alarm.active && alarm.text && <div className={`diagnostics-alarm ${value("diagnostics_status")}`} role="alert" data-sensor={has("diagnostics_alarm_text") ? "diagnostics_alarm_text" : "diagnostics_status"} onClick={() => showHistory(has("diagnostics_alarm_text") ? "diagnostics_alarm_text" : "diagnostics_status")}><strong>{value("diagnostics_status") === "critical" ? "Fejl" : value("diagnostics_status") === "warning" ? "Advarsel" : "Bemærk"}</strong><span>{alarm.text}</span></div>}
+      {!hidden("alarm") && alarm.active && alarm.text && <div className={`diagnostics-alarm ${value("diagnostics_status")}`} role="alert" data-sensor={has("diagnostics_alarm_text") ? "diagnostics_alarm_text" : "diagnostics_status"} onClick={() => showHistory(has("diagnostics_alarm_text") ? "diagnostics_alarm_text" : "diagnostics_status")}><strong>{value("diagnostics_status") === "critical" ? "Fejl" : value("diagnostics_status") === "warning" ? "Advarsel" : "Bemærk"}</strong><span>{alarm.text}</span></div>}
 
       <div className={`dashboard-main-grid${showClimate ? "" : " without-climate"}${showAfterheatCard ? "" : " without-afterheat"}`}>
         <article className="surface pro-air-card">
@@ -769,6 +771,7 @@ class DanthermLiveCard extends HTMLElement {
   setConfig(config: Config) {
     if (!config || typeof config.entities !== "object" || config.entities === null) throw new Error("Dantherm-kortet kræver en entities-konfiguration.");
     this.toggleAttribute("embedded", config.embedded === true && config.variant !== "smartdash");
+    this.toggleAttribute("premium", config.layout === "premium" && config.variant !== "smartdash");
     this.config = limitEntities(config);
     this.signature = "";
     this.renderCard();

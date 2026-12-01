@@ -37,4 +37,7 @@ frost: sensor.frost
 bypass: binary_sensor.bypass
 balance: sensor.air_balance
 sfp: sensor.sfp
+extra:                                               # optional, more tiles in the condition panel
+  - { entity: sensor.attic, name: Attic, digits: 1 }
+  - { entity: binary_sensor.bus, name: Bus, ok: "on", ok_text: Healthy, bad_text: Waiting }
 ```

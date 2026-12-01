@@ -6,7 +6,7 @@ import { keepScroll } from "../shared/keep-scroll.js";
 import { countUp } from "../shared/count-up.js";
 import { fetchUsage, usageHtml, USAGE_STYLE } from "./usage.js";
 
-const VERSION = "1.5.0";
+const VERSION = "1.6.0";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -129,7 +129,7 @@ class HAHeatInsightCard extends HTMLElement {
     if (!c.energy || !c.volume) throw new Error("energy and volume are required");
     this._config = { title: "Afkøling af fjernvarmevandet", goal: 20, ...c };
     this._mode = "days";
-    this._use = { kind: "week", off: 0, pick: null, data: null };
+    this._use = { kind: c.usage_kind || "week", off: 0, pick: null, data: null };
     this._pick = null;
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
@@ -230,6 +230,8 @@ class HAHeatInsightCard extends HTMLElement {
     const kw = this._hass.states[c.power]?.attributes?.unit_of_measurement === "W" ? raw / 1000 : raw;
     set("power", fmt(kw, 1)); set("flow", Number.isFinite(fl) ? `${fmt(fl)} L/h` : "—"); set("price", Number.isFinite(price) ? `${fmt(price, 2)} kr/kWh` : "—");
     const on = kw > 0 || fl > 0, known = Number.isFinite(kw) || Number.isFinite(fl);
+    if (c.outside) set("outside", `${fmt(this._num(c.outside), 1)}°`);
+    if (c.pressure) set("pressure", `${fmt(this._num(c.pressure), 1)} ${this._hass.states[c.pressure]?.attributes?.unit_of_measurement || "bar"}`);
     set("status", !known ? "Ingen data" : on ? "Varmer nu" : "Holder pause");
     r.querySelector(".hero")?.classList.toggle("on", on);
     const last = this._days?.[this._days.length - 1], isToday = last && dayKey(last.start) === dayKey(Date.now());
@@ -260,7 +262,7 @@ class HAHeatInsightCard extends HTMLElement {
     const mini = this._days ? `<div class="mini" aria-hidden="true"><div>${this._days.map((r, i) => `<i class="${i === this._days.length - 1 ? "t" : ""}" style="height:${((r.kwh || 0) / top * 100).toFixed(0)}%"></i>`).join("")}</div><small>Forbrug pr. dag, seneste 30 dage · mest ${fmt(top)} kWh</small></div>` : "";
     const todaySub = [fcToday ? `ventet ${fmt(fcToday.kwh)} kWh` : "", yest ? `i går ${fmt(yest.kwh)}` : ""].filter(Boolean).join(" · ") || "&nbsp;";
     return `<section class="hero ${good ? "" : "bad"}"><div class="aurora"></div>
-<div class="top"><div class="now" data-entity="${esc(c.power || c.energy)}"><div class="eyebrow">${esc(c.hero_title || "Fjernvarme")}<span class="pill"><i></i><span data-live="status">—</span></span></div><div class="mega"><b data-live="power">—</b><span>kW</span></div><div class="sub">Effekt lige nu</div><div class="meta">${c.flow ? `<span><small>Vand</small><b data-live="flow">—</b></span>` : ""}${c.price ? `<span><small>Pris</small><b data-live="price">—</b></span>` : ""}</div></div>${mini}
+<div class="top"><div class="now" data-entity="${esc(c.power || c.energy)}"><div class="eyebrow">${esc(c.hero_title || "Fjernvarme")}<span class="pill"><i></i><span data-live="status">—</span></span></div><div class="mega"><b data-live="power">—</b><span>kW</span></div><div class="sub">Effekt lige nu</div><div class="meta">${c.flow ? `<span><small>Vand</small><b data-live="flow">—</b></span>` : ""}${c.price ? `<span><small>Pris</small><b data-live="price">—</b></span>` : ""}${c.outside ? `<span data-entity="${esc(c.outside)}"><small>Ude</small><b data-live="outside">—</b></span>` : ""}${c.pressure ? `<span data-entity="${esc(c.pressure)}"><small>Tryk</small><b data-live="pressure">—</b></span>` : ""}</div></div>${mini}
 <div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true"><circle class="bg" cx="75" cy="75" r="${R}"/><circle class="arc" cx="75" cy="75" r="${R}" stroke-dasharray="${(C * k).toFixed(1)} ${C.toFixed(1)}"/><line class="tick" x1="75" y1="${75 + R - 9}" x2="75" y2="${75 + R + 9}"/></svg><div class="ring-in"><b ${known ? `data-count="${avg.toFixed(1)}" data-dec="1"` : ""}>${fmt(avg, 1)}</b><span>K afkøling</span><small>snit af 30 dage</small></div></div></div>
 <div class="pipe"><div class="end hot" data-entity="${esc(c.supply)}"><small>Frem</small><b data-live="supply">—</b></div><div class="tube"><span class="flowline"></span><div class="mid" data-entity="${esc(c.cooling || "")}"><b data-live="cool">—</b><small>afkøling lige nu</small></div></div><div class="end cold" data-entity="${esc(c.return)}"><small>Tilbage</small><b data-live="ret">—</b></div></div>
 <div class="stats">${stat("sh", "I dag", `<span data-live="today">—</span> <i>kWh</i> <u data-live="todaykr"></u>`, todaySub, c.today || c.energy)}${stat("sh", `${esc(month)} indtil nu`, f ? `${fmt(f.used)} <i>kWh</i> <u>${kr(f.used)}</u>` : "—", f ? `${fmt(f.used / f.total * 100)} % af det ventede` : "&nbsp;")}${stat("sw", `Forventet i ${esc(month)}`, f ? `${fmt(r10(f.total))} <i>kWh</i> <u>${Number.isFinite(price) ? `${fmt(r10(f.total * price))} kr` : ""}</u>` : "—", f ? `${fmt(r10(f.low))}–${fmt(r10(f.high))} kWh` : "&nbsp;")}${stat(good ? "sok" : "sbad", "Krav til afkøling", known ? `${good ? "▲" : "▼"} ${fmt(Math.abs(diff), 1)} <i>K ${good ? "over" : "under"}</i>` : "—", `kravet er ${fmt(g)} K`)}</div></section>`;

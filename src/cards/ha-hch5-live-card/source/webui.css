@@ -1193,3 +1193,88 @@ button { font: inherit; color: inherit; }
 @container hch-card (max-width: 960px) {
   .unit-readback-row.readbacks-3 > :last-child,.climate-metrics.metrics-3 > :last-child { grid-column: 1 / -1; }
 }
+
+/* premium layout (Claude AI, 2026-12-02; user: everything but the animated exchanger in the new look). The drawing itself
+   is untouched; only what is around it gets the panels, tiles and buttons of the energy pages. */
+:host([premium]) { --pl: color-mix(in srgb, var(--primary-text-color) 10%, transparent); --pt: color-mix(in srgb, var(--primary-text-color) 5%, transparent); --ps: color-mix(in srgb, var(--card-background-color, #191919) 55%, transparent); --pm: var(--secondary-text-color); --blue: linear-gradient(135deg, #338ced, #1c62bd); --hot: linear-gradient(135deg, #e5703a, #c4481a); }
+:host([premium]) ha-card.hch-card { padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible; }
+:host([premium]) .dashboard-overview { display: grid; gap: 14px; }
+:host([premium]) .dashboard-main-grid { gap: 14px !important; }
+:host([premium]) .dashboard-overview :is(h1,h2) { font-size: 17px !important; font-weight: 850 !important; letter-spacing: 0 !important; text-transform: none !important; }
+:host([premium]) .dashboard-overview article.surface.pro-air-card, :host([premium]) .dashboard-overview article.surface.afterheat-setpoint-card, :host([premium]) .dashboard-overview article.surface.pro-control-card, :host([premium]) .dashboard-overview article.surface.mini-control, :host([premium]) .dashboard-overview article.surface.climate-panel { margin: 0 !important; padding: 18px !important; border: 1px solid var(--pl) !important; border-radius: 20px !important; background: linear-gradient(165deg, rgba(51,140,237,.10), var(--pt) 42%) !important; box-shadow: none !important; }
+:host([premium]) .dashboard-overview article.surface.afterheat-setpoint-card { background: linear-gradient(165deg, rgba(231,102,36,.13), var(--pt) 45%) !important; }
+:host([premium]) .pro-card-head { border: 0 !important; padding: 0 !important; margin: 0 0 12px !important; }
+:host([premium]) .status-chip { border: 1px solid color-mix(in srgb, #0aac23 60%, transparent) !important; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 750; background: var(--pt) !important; }
+/* tiles under the drawing */
+:host([premium]) .dashboard-overview .unit-readback-row { gap: 10px !important; margin-top: 14px !important; }
+:host([premium]) .dashboard-overview :is(.unit-readback,.hch-mobile-subreadings > button,.hch-mobile-water,.climate-metric) { min-height: 0 !important; padding: 12px 14px 12px 60px !important; border: 1px solid var(--pl) !important; border-radius: 15px !important; background: var(--ps) !important; box-shadow: none !important; overflow: hidden; }
+:host([premium]) .dashboard-overview .hch-mobile-subreadings > button { padding-left: 16px !important; }
+:host([premium]) .dashboard-overview :is(.unit-readback,.climate-metric)::before { display: none !important; }
+:host([premium]) .dashboard-overview .unit-readback .readback-icon { left: 12px !important; right: auto !important; top: 50% !important; bottom: auto !important; width: 36px !important; height: 36px !important; margin: -18px 0 0 !important; padding: 8px; border-radius: 50%; opacity: 1 !important; transform: none !important; box-sizing: border-box; color: #66adf7; background: rgba(51,140,237,.18); }
+:host([premium]) .dashboard-overview .unit-readback .readback-icon.heater.active { color: #f08a3c; background: rgba(231,102,36,.20); }
+:host([premium]) .dashboard-overview .unit-readback .readback-icon :is(svg,img) { width: 20px !important; height: 20px !important; }
+:host([premium]) .dashboard-overview .unit-readback strong { font-size: 18px !important; line-height: 1.25 !important; font-weight: 850 !important; }
+:host([premium]) .dashboard-overview .unit-readback :is(em,small) { font-size: 12px !important; line-height: 1.35 !important; font-weight: 600 !important; color: var(--pm) !important; }
+:host([premium]) .dashboard-overview .unit-readback > div { display: flex; flex-direction: column; }
+:host([premium]) .dashboard-overview .unit-readback small { order: -1; }
+/* controls */
+:host([premium]) .hch5-inline-controls, :host([premium]) .unit-inline-controls, :host([premium]) .inline-controls { border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 !important; }
+:host([premium]) .pro-control-pair { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)) !important; gap: 14px !important; border: 0 !important; padding: 0 !important; margin: 0 !important; }
+:host([premium]) .control-label { display: block; margin: 14px 0 8px !important; font-size: 13px !important; font-weight: 700 !important; color: var(--pm) !important; text-transform: none !important; letter-spacing: 0 !important; }
+:host([premium]) .pro-segment { display: grid; gap: 4px !important; padding: 4px !important; border: 0 !important; border-radius: 15px !important; background: color-mix(in srgb, var(--primary-text-color) 7%, transparent) !important; }
+:host([premium]) .dashboard-overview :is(.pro-segment,.pro-levels,.mini-buttons,.fireplace-actions) button { min-height: 46px !important; border: 1px solid transparent !important; border-radius: 12px !important; background: transparent !important; color: var(--primary-text-color) !important; font-size: 14.5px !important; font-weight: 800 !important; box-shadow: none !important; transition: transform .15s; }
+:host([premium]) .dashboard-overview :is(.pro-levels,.mini-buttons,.fireplace-actions) button { background: color-mix(in srgb, var(--primary-text-color) 8%, transparent) !important; border-color: var(--pl) !important; }
+:host([premium]) .dashboard-overview :is(.pro-segment,.pro-levels,.mini-buttons,.fireplace-actions) button:active { transform: scale(.97); }
+:host([premium]) .dashboard-overview :is(.pro-segment,.pro-levels,.mini-buttons,.fireplace-actions) button.active { background: var(--blue) !important; border-color: transparent !important; color: #fff !important; box-shadow: 0 5px 16px rgba(28,98,189,.38) !important; }
+:host([premium]) .dashboard-overview .pro-levels { gap: 6px !important; }
+:host([premium]) .dashboard-overview .pro-levels button.is-normal { border: 1px dashed #338ced !important; }
+:host([premium]) .dashboard-overview .pro-levels .level-off { color: #f18a59 !important; background: rgba(220,60,61,.13) !important; border-color: rgba(220,60,61,.4) !important; }
+:host([premium]) .dashboard-overview .pro-levels .level-off.active { background: linear-gradient(135deg, #dc3c3d, #a32626) !important; color: #fff !important; }
+:host([premium]) .active-decision { margin-top: 14px !important; padding: 13px 15px 13px 19px !important; border: 1px solid var(--pl) !important; border-radius: 15px !important; background: linear-gradient(90deg, #338ced 4px, var(--ps) 4px) !important; }
+:host([premium]) .active-decision span { font-size: 12px !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--pm) !important; }
+:host([premium]) .active-decision strong { display: block; font-size: 17px !important; font-weight: 850 !important; }
+:host([premium]) .active-decision strong::first-letter { text-transform: uppercase; }
+:host([premium]) .active-decision small { font-size: 13px !important; color: var(--pm) !important; }
+:host([premium]) .mini-control-title { display: flex; align-items: center; gap: 10px; margin: 0 0 12px !important; }
+:host([premium]) .mini-control-title svg { box-sizing: border-box; width: 36px; height: 36px; padding: 8px; border-radius: 12px; color: #66adf7; background: rgba(51,140,237,.18); }
+:host([premium]) .mini-control-title strong { font-size: 16px !important; font-weight: 850 !important; }
+:host([premium]) .mini-buttons { gap: 6px !important; }
+:host([premium]) :is(.control-footnote,.text-action) { margin-top: 10px !important; font-size: 13px !important; color: var(--pm) !important; }
+:host([premium]) .text-action { min-height: 44px; padding: 0 16px !important; border: 1px solid var(--pl) !important; border-radius: 12px; background: var(--pt) !important; color: var(--primary-text-color) !important; font-weight: 800; }
+/* bonfire, fireplace, free cooling: icon, text, buttons */
+:host([premium]) .dashboard-overview article.status-action-card, :host([premium]) .dashboard-overview article.status-action-card:has(.fireplace-actions), :host([premium]) .dashboard-overview article.status-action-card.bonfire-card { position: relative; display: grid !important; grid-template-columns: 46px minmax(0,1fr) !important; gap: 12px 14px !important; align-items: center; min-height: 0 !important; margin: 0 !important; padding: 16px 18px !important; border: 1px solid var(--pl) !important; border-radius: 20px !important; background: linear-gradient(165deg, color-mix(in srgb, var(--si, #8aa0ad) 13%, transparent), var(--pt) 50%) !important; box-shadow: none !important; }
+:host([premium]) .dashboard-overview article.status-action-card::before { display: none !important; }
+:host([premium]) .dashboard-overview article.status-action-card:has(.flame) { --si: #e76624; } :host([premium]) .dashboard-overview article.cooling-card { --si: #338ced; }
+:host([premium]) .dashboard-overview article.status-action-card.active { border-color: var(--si, #8aa0ad) !important; }
+:host([premium]) .dashboard-overview .status-action-card .status-action-icon { position: static !important; display: grid !important; place-items: center; width: 46px !important; height: 46px !important; margin: 0 !important; border-radius: 15px !important; opacity: 1 !important; transform: none !important; animation: none !important; color: var(--si, #b9c7d1) !important; background: color-mix(in srgb, var(--si, #8aa0ad) 20%, transparent) !important; }
+:host([premium]) .dashboard-overview .status-action-card .status-action-icon svg { width: 24px !important; height: 24px !important; }
+:host([premium]) .dashboard-overview .status-action-card > div:nth-child(2) { display: flex; flex-direction: column; }
+:host([premium]) .dashboard-overview .status-action-card > div > span { order: -1; font-size: 12.5px !important; font-weight: 600 !important; color: var(--pm) !important; line-height: 1.35 !important; }
+:host([premium]) .dashboard-overview .status-action-card > div > strong { font-size: 17px !important; font-weight: 850 !important; line-height: 1.25 !important; }
+:host([premium]) .dashboard-overview .status-action-card > div > small { font-size: 12.5px !important; line-height: 1.35 !important; color: var(--pm) !important; }
+:host([premium]) .dashboard-overview .status-action-card .fireplace-actions { grid-column: 1 / -1 !important; display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 6px !important; width: 100%; }
+:host([premium]) .dashboard-overview .fireplace-actions button { width: 100% !important; padding: 0 6px !important; }
+/* thermostat */
+:host([premium]) .thermostat-head span { font-size: 17px !important; font-weight: 850 !important; }
+:host([premium]) .thermostat-readings { gap: 10px !important; }
+:host([premium]) .thermostat-readings div { padding: 12px 14px !important; border: 1px solid var(--pl) !important; border-radius: 15px !important; background: var(--ps) !important; }
+:host([premium]) .thermostat-readings :is(span,small,em) { font-size: 12px !important; color: var(--pm) !important; }
+:host([premium]) .thermostat-readings strong { font-size: 18px !important; font-weight: 850 !important; color: var(--primary-text-color) !important; }
+:host([premium]) .thermostat-actions { gap: 10px !important; }
+:host([premium]) .thermostat-actions button { min-height: 52px !important; border: 1px solid var(--pl) !important; border-radius: 15px !important; background: color-mix(in srgb, var(--primary-text-color) 8%, transparent) !important; color: var(--primary-text-color) !important; font-size: 16px !important; font-weight: 850 !important; }
+:host([premium]) .thermostat-level { padding: 13px 15px !important; border: 1px solid var(--pl) !important; border-radius: 15px !important; background: var(--ps) !important; gap: 9px !important; }
+:host([premium]) .thermostat-level-head strong { font-size: 15px !important; color: var(--primary-text-color) !important; } :host([premium]) .thermostat-level-head em, :host([premium]) .thermostat-level-reason { font-size: 12.5px !important; color: var(--pm) !important; }
+:host([premium]) .thermostat-level-bar { height: 12px !important; } :host([premium]) .thermostat-level-bar i { border-radius: 4px !important; background: var(--pl); } :host([premium]) .thermostat-level-bar i.lit { background: linear-gradient(180deg,#f08a3c,#e76624); }
+:host([premium]) .hch-inline-controls { display: grid !important; gap: 14px !important; margin: 16px 0 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important; }
+:host([premium]) .hch-inline-controls > * { margin: 0 !important; border-top: 0 !important; }
+:host([premium]) .dashboard-overview .unit-readback .readback-icon { display: grid !important; place-items: center; overflow: hidden; padding: 0 !important; font-size: 18px !important; line-height: 1 !important; }
+:host([premium]) .dashboard-overview .unit-readback .readback-icon::before { font-size: 18px !important; line-height: 1 !important; }
+:host([premium]) .dashboard-overview .unit-readback small { order: 0 !important; } :host([premium]) .dashboard-overview .unit-readback strong { order: 1 !important; } :host([premium]) .dashboard-overview .unit-readback em { order: 2 !important; }
+:host([premium]) .dashboard-overview .status-action-card > div > span { order: 0 !important; } :host([premium]) .dashboard-overview .status-action-card > div > strong { order: 1 !important; } :host([premium]) .dashboard-overview .status-action-card > div > small { order: 2 !important; }
+:host([premium]) .active-decision { background-origin: border-box !important; background-repeat: no-repeat !important; }
+:host([premium]) .dashboard-overview .fireplace-actions button, :host([premium]) .dashboard-overview .mini-buttons button { white-space: nowrap; font-size: 13.5px !important; padding: 0 2px !important; }
+:host([premium]) .dashboard-overview .hch-mobile-subreadings > button { flex-direction: row !important; align-items: center !important; justify-content: space-between !important; display: flex !important; padding: 12px 16px !important; }
+:host([premium]) .dashboard-overview :has(> .hch-inline-controls) { border: 0 !important; background: none !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+:host([premium]) .dashboard-overview :has(> .hch-inline-controls) > .hch-mobile-subreadings { margin-top: 14px !important; padding: 0 !important; border: 0 !important; }
+@container hch-card (max-width: 430px) { :host([premium]) .dashboard-overview .unit-readback-row { grid-template-columns: minmax(0,1fr) !important; } }
+@container hch-card (min-width: 1000px) { :host([premium]) .dashboard-main-grid { grid-template-columns: minmax(0,1fr) 380px !important; grid-template-rows: auto 1fr !important; align-items: start !important; } :host([premium]) .dashboard-main-grid > .pro-air-card, :host([premium]) .dashboard-main-grid > .afterheat-setpoint-card { grid-column: 1 !important; grid-row: auto !important; align-self: start !important; height: auto !important; min-height: 0 !important; } :host([premium]) .dashboard-main-grid > .pro-control-column { grid-column: 2 !important; grid-row: 1 / span 2 !important; display: grid !important; gap: 14px !important; align-content: start; } }
