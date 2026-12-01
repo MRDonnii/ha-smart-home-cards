@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import { installFakeDom } from "./helpers/fake-dom.mjs";
+installFakeDom();
+const { ventilationValue, airLevel } = await import("../src/cards/ha-ventilation-insight-card/ha-ventilation-insight-card.js");
+const v = ventilationValue({ rec: 400, el: 30 }, 0.6, 2);
+assert.equal(v.saved, 240); assert.equal(v.cost, 60); assert.equal(v.net, 180); assert.ok(Math.abs(v.factor - 13.33) < 0.01);
+assert.ok(Number.isNaN(ventilationValue({ el: 3 }, 0.6, 2).factor));
+assert.equal(airLevel(700, 800, 300), "good"); assert.equal(airLevel(1000, 800, 300), "warn"); assert.equal(airLevel(1200, 800, 300), "bad"); assert.equal(airLevel(NaN, 800, 300), "");
+console.log("ventilation insight card tests passed");
+process.exit(0);

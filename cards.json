@@ -616,6 +616,13 @@
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   },
   {
+    "slug": "ha-ventilation-insight-card",
+    "name": "HA Ventilation Insight Card",
+    "filename": "ha-ventilation-insight-card.js",
+    "category": "Energy",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
     "slug": "ha-electricity-overview-card",
     "name": "HA Electricity Overview Card",
     "filename": "ha-electricity-overview-card.js",
