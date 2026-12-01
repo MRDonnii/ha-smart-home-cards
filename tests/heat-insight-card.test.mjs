@@ -40,5 +40,8 @@ const rs = usageRows(wk, { e: [{ start: +wk.slots[5], state: 12 }, { start: +wk.
 assert.equal(rs[5].kwh, 12); assert.equal(rs[6].kwh, 4);
 const lv = usageRows(wk, { e: [{ start: +wk.slots[6], change: 5, state: 100 }] }, { energy: "e", live: { energy: 102 } }, at);
 assert.equal(lv[6].kwh, 7);
+// Registers only recorded for half the month are not trusted.
+const half = coolingRows({ v: [{ start: 1, change: 85 }], k: [{ start: 1, change: 2108 }], a: [{ start: 1, change: 2805 }], b: [{ start: 1, change: 1737 }] }, ids);
+assert.ok(Math.abs(half[0].dt - 21.3) < 0.1 && Number.isNaN(half[0].supply));
 console.log("heat insight card tests passed");
 process.exit(0);

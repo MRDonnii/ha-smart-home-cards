@@ -24,6 +24,7 @@ today_cost: sensor.heat_cost_today    # optional, kr
 cost: sensor.heat_cost_total           # optional, kr (statistics) for the use chart
 show: [hero, usage, expected, days, lines, split, table]   # optional, parts to draw
 split_day: { heat: sensor.heating_today, water: sensor.hot_water_today, extra: sensor.air_heating_today, extra_name: Of which air }
+# or total: instead of heat:, then heat = total - water
 split_month: { heat: sensor.heating_month, water: sensor.hot_water_month }
 ```
 

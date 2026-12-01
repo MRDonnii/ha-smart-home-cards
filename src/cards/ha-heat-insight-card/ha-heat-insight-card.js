@@ -6,7 +6,7 @@ import { keepScroll } from "../shared/keep-scroll.js";
 import { countUp } from "../shared/count-up.js";
 import { fetchUsage, usageHtml, USAGE_STYLE } from "./usage.js";
 
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -22,7 +22,9 @@ export function coolingRows(stats, ids, minVolume = 0.5) {
   const vol = by(ids.volume), kwh = by(ids.energy), e8 = by(ids.e8), e9 = by(ids.e9);
   return Object.keys(vol).map(Number).sort((a, b) => a - b).map((start) => {
     const v = vol[start], k = kwh[start];
-    const exact = Number.isFinite(e8[start]) && Number.isFinite(e9[start]) && e8[start] > 0;
+    // The registers must agree with the heat itself; they do not when they were only recorded for a part of the period.
+    const fits = !(k > 20) || Math.abs((e8[start] - e9[start]) * KWH_PER_M3K / k - 1) < 0.15;
+    const exact = Number.isFinite(e8[start]) && Number.isFinite(e9[start]) && e8[start] > 0 && fits;
     const ok = Number.isFinite(v) && v >= minVolume;
     let dt = !ok ? NaN : exact ? (e8[start] - e9[start]) / v : Number.isFinite(k) ? k / KWH_PER_M3K / v : NaN;
     if (!(dt > 0 && dt < 90)) dt = NaN;
@@ -235,7 +237,7 @@ class HAHeatInsightCard extends HTMLElement {
     set("today", fmt(td)); set("todaykr", Number.isFinite(tk) ? `${fmt(tk)} kr` : "");
     for (const [k, s] of [["day", c.split_day], ["month", c.split_month]]) {
       if (!s) continue;
-      const h = this._num(s.heat), w = this._num(s.water), sum = (h || 0) + (w || 0);
+      const w = this._num(s.water), h = s.total ? Math.max(0, this._num(s.total) - (w || 0)) : this._num(s.heat), sum = (h || 0) + (w || 0);
       const bar = r.querySelector(`[data-split="${k}"]`);
       if (!bar || !(sum > 0)) continue;
       bar.children[0].style.flexGrow = String(Math.max(h, sum * 0.015)); bar.children[1].style.flexGrow = String(Math.max(w, sum * 0.015));
@@ -317,7 +319,7 @@ class HAHeatInsightCard extends HTMLElement {
 
   _split() {
     const c = this._config;
-    const one = (k, title, s) => (s ? `<div class="sp"><div class="sph"><b>${title}</b><span data-live="${k}s">—</span></div><div class="sbar" data-split="${k}"><i class="h"></i><i class="w"></i></div><div class="lg"><span data-entity="${esc(s.heat)}"><i class="h"></i>Varme <b data-live="${k}h">—</b></span>${s.extra ? `<span data-entity="${esc(s.extra)}">${esc(s.extra_name || "Heraf")} <b data-live="${k}x">—</b></span>` : ""}<span data-entity="${esc(s.water)}"><i class="w"></i>Varmt vand <b data-live="${k}w">—</b></span></div></div>` : "");
+    const one = (k, title, s) => (s ? `<div class="sp"><div class="sph"><b>${title}</b><span data-live="${k}s">—</span></div><div class="sbar" data-split="${k}"><i class="h"></i><i class="w"></i></div><div class="lg"><span data-entity="${esc(s.heat || s.total)}"><i class="h"></i>Varme <b data-live="${k}h">—</b></span>${s.extra ? `<span data-entity="${esc(s.extra)}">${esc(s.extra_name || "Heraf")} <b data-live="${k}x">—</b></span>` : ""}<span data-entity="${esc(s.water)}"><i class="w"></i>Varmt vand <b data-live="${k}w">—</b></span></div></div>` : "");
     const html = one("day", "I dag", c.split_day) + one("month", "Denne måned", c.split_month);
     return html ? `<section class="panel"><div class="ph"><h3>Hvor går varmen hen</h3><small>Skøn fra fjernvarmeunitten, ikke officiel afregning.</small></div>${html}</section>` : "";
   }

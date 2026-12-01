@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.335 */
+/* MRDonnii Smart Home Cards v0.5.336 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -3788,9 +3788,9 @@ function tipText(p, { now, unit = "kr", deadline, held }) {
   const per = `${unit}/kWh`;
   const span = `${dayWord(p.t, now)}${hm(p.t)}\u2013${hm(p.e)}`;
   if (p.kind === "charge") {
-    const head = p.running ? `Lader nu til ${hm(p.e)}` : `Lader ${span}`;
+    const head2 = p.running ? `Lader nu til ${hm(p.e)}` : `Lader ${span}`;
     const money = p.kwh > 0 ? ` \xB7 ${num(p.kwh, 1)} kWh \xB7 ${num(p.cost, 2)} ${unit} (${num(p.price, 2)} ${per})` : "";
-    return `${head}${money}${p.of > 1 ? ` \xB7 periode ${p.n} af ${p.of}` : ""}`;
+    return `${head2}${money}${p.of > 1 ? ` \xB7 periode ${p.n} af ${p.of}` : ""}`;
   }
   const price = Number.isFinite(p.price) ? ` \xB7 str\xF8mmen koster ca. ${num(p.price, 2)} ${per}` : "";
   if (p.kind === "pause") return `Pause ${span} (${ctlDuration(p.e - p.t)})${price} \u2013 dyrere end planens kvarterer`;
@@ -6263,14 +6263,14 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       return;
     }
     const [, label2, icon6] = TTD_CAR_CONTROLS.find(([k]) => k === key2) || [];
-    const head = (more) => `<div class="qcp-h"><span class="qcp-i">${ttdIcon(icon6)}</span><div class="qcp-t"><b>${label2}</b><small data-qcp="sub"></small></div>${more ? `<button type="button" class="qcp-x" data-qcmore aria-label="Flere indstillinger" title="Flere indstillinger">${ttdIcon("mdi:dots-horizontal")}</button>` : ""}<button type="button" class="qcp-x" data-qcclose aria-label="Luk">${ttdIcon("mdi:close")}</button></div>`;
-    pop.innerHTML = key2 === "climate" ? `${head(true)}<div class="qcp-row"><button type="button" class="qcp-power" data-qcpower>${ttdIcon("mdi:power")}<span data-qcp="power"></span><i class="qc-spin" aria-hidden="true"></i></button>
+    const head2 = (more) => `<div class="qcp-h"><span class="qcp-i">${ttdIcon(icon6)}</span><div class="qcp-t"><b>${label2}</b><small data-qcp="sub"></small></div>${more ? `<button type="button" class="qcp-x" data-qcmore aria-label="Flere indstillinger" title="Flere indstillinger">${ttdIcon("mdi:dots-horizontal")}</button>` : ""}<button type="button" class="qcp-x" data-qcclose aria-label="Luk">${ttdIcon("mdi:close")}</button></div>`;
+    pop.innerHTML = key2 === "climate" ? `${head2(true)}<div class="qcp-row"><button type="button" class="qcp-power" data-qcpower>${ttdIcon("mdi:power")}<span data-qcp="power"></span><i class="qc-spin" aria-hidden="true"></i></button>
         <div class="qcp-temp"><button type="button" data-qctemp="-1" aria-label="Koldere">${ttdIcon("mdi:minus")}</button><b data-qcp="temp">${TTD_DASH}</b><button type="button" data-qctemp="1" aria-label="Varmere">${ttdIcon("mdi:plus")}</button></div></div>
         <div class="qcp-chips" data-qcp="chips"></div>${this._sc("heat_hold") ? `
         <div class="qcp-hold">
           <button type="button" class="qcp-hold-t" data-qchold aria-pressed="false">${ttdIcon("mdi:battery-charging-80")}<span><b>Hold batteriet p\xE5 m\xE5let</b><small data-qcp="holdsub"></small></span><i class="qcp-tog" aria-hidden="true"></i></button>
           <label class="qcp-hold-p"><span>Kun n\xE5r str\xF8mmen koster h\xF8jst</span><input type="number" step="0.05" min="0" inputmode="decimal" data-qcholdprice aria-label="Maks pris pr. kWh"><small data-qcp="holdunit">kr/kWh</small></label>
-        </div>` : ""}${this._rs() ? `<button type="button" class="qcp-rs" data-rsopen>${ttdIcon("mdi:clock-check-outline")}<span><b>Klar kl.</b><small data-qcp="rs"></small></span>${ttdIcon("mdi:chevron-right")}</button>` : ""}` : `${head(false)}<div class="cc-num"><b data-ccv="${key2}">${TTD_DASH}</b><input type="range" data-ccnum="${key2}" aria-label="${label2}"></div><button type="button" class="qcp-more" data-qcmore>\xC5bn i Home Assistant \u203A</button>`;
+        </div>` : ""}${this._rs() ? `<button type="button" class="qcp-rs" data-rsopen>${ttdIcon("mdi:clock-check-outline")}<span><b>Klar kl.</b><small data-qcp="rs"></small></span>${ttdIcon("mdi:chevron-right")}</button>` : ""}` : `${head2(false)}<div class="cc-num"><b data-ccv="${key2}">${TTD_DASH}</b><input type="range" data-ccnum="${key2}" aria-label="${label2}"></div><button type="button" class="qcp-more" data-qcmore>\xC5bn i Home Assistant \u203A</button>`;
     this._applyCarControls();
     pop.removeAttribute("data-down");
     const card = this.shadowRoot.querySelector("ha-card") || this;
@@ -16860,13 +16860,13 @@ var ThElectricityPriceCard = class extends HTMLElement {
       <div class="w2" style="--c:var(--bad)"><small>${ti("peak", 13, 2)}Dyreste 3 timer${this.dayWord(worst.s, now)}</small><b>${tt(new Date(worst.s))}\u2013${tt(new Date(worst.e))}</b><span>\xD8 ${tn(worst.avg)} kr \xB7 ${pct7(worst.avg)}</span>${worst.s > now ? `<em>om <i data-at="${worst.s}">${cdTxt(worst.s)}</i></em>` : "<em>i gang nu</em>"}</div></div>`;
     const cards = plans.map((x, i) => {
       const facts = `${tn(x.kwh, 1)} kWh \xB7 ${tm(x.min)}`, ic2 = ti(x.icon, 22, 1.7);
-      const head = (badge) => `<div class="dvh"><div class="dvi"><svg class="dvr" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/></svg>${ic2}</div><div class="dvt"><b>${x.nm}</b><small>${facts}</small></div><span class="dvs">${badge}</span></div>`;
-      if (x.st === "run") return `<div class="dv run" style="--c:var(--acc);--i:${i}">${head("K\xF8rer")}<div class="dvc"><span>K\xF8rer nu</span><b>I gang</b></div><div class="runbar"><i></i></div></div>`;
-      if (x.st === "none") return `<div class="dv none" style="--c:var(--mut);--i:${i}">${head("\u2013")}<div class="dvc"><span>Priser mangler</span></div></div>`;
+      const head2 = (badge) => `<div class="dvh"><div class="dvi"><svg class="dvr" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/></svg>${ic2}</div><div class="dvt"><b>${x.nm}</b><small>${facts}</small></div><span class="dvs">${badge}</span></div>`;
+      if (x.st === "run") return `<div class="dv run" style="--c:var(--acc);--i:${i}">${head2("K\xF8rer")}<div class="dvc"><span>K\xF8rer nu</span><b>I gang</b></div><div class="runbar"><i></i></div></div>`;
+      if (x.st === "none") return `<div class="dv none" style="--c:var(--mut);--i:${i}">${head2("\u2013")}<div class="dvc"><span>Priser mangler</span></div></div>`;
       const mx = Math.max(x.cNow, x.cBest, 0.01);
       const cmp = `<div class="dvb"><div><span>Nu</span><div class="bb"><i class="n" style="width:${(x.cNow / mx * 100).toFixed(1)}%"></i></div><b>${tn(x.cNow)} kr</b></div><div><span>${x.st === "go" ? "Bedst" : tt(new Date(x.bst.s))}</span><div class="bb"><i class="b" style="width:${(x.cBest / mx * 100).toFixed(1)}%"></i></div><b>${tn(x.cBest)} kr</b></div></div>`;
-      if (x.st === "go") return `<div class="dv go" style="--c:var(--good);--i:${i}">${head("Start nu")}<div class="dvc"><span>Godt tidspunkt</span><b>Start nu</b><small>f\xE6rdig ca. kl. ${tt(new Date(now + x.dur))}</small></div>${cmp}</div>`;
-      return `<div class="dv wait" style="--c:var(--warn);--i:${i}">${head("Vent")}<div class="dvc"><span>Start om</span><b data-at="${x.bst.s}">${cdTxt(x.bst.s)}</b><small>kl. ${W2(x.bst.s)} \xB7 f\xE6rdig ${tt(new Date(x.bst.e))}${x.bst.fc ? " \xB7 prognose" : ""}${!x.nowOk && x.hrs ? ` \xB7 m\xE5 k\xF8re kl. ${String(x.hrs[0]).padStart(2, "0")}\u2013${String(x.hrs[1]).padStart(2, "0")}` : ""}</small></div>${cmp}${x.save > 0.05 ? `<span class="spar">${ti("leaf", 12, 2.2)}spar ${tn(x.save)} kr</span>` : ""}</div>`;
+      if (x.st === "go") return `<div class="dv go" style="--c:var(--good);--i:${i}">${head2("Start nu")}<div class="dvc"><span>Godt tidspunkt</span><b>Start nu</b><small>f\xE6rdig ca. kl. ${tt(new Date(now + x.dur))}</small></div>${cmp}</div>`;
+      return `<div class="dv wait" style="--c:var(--warn);--i:${i}">${head2("Vent")}<div class="dvc"><span>Start om</span><b data-at="${x.bst.s}">${cdTxt(x.bst.s)}</b><small>kl. ${W2(x.bst.s)} \xB7 f\xE6rdig ${tt(new Date(x.bst.e))}${x.bst.fc ? " \xB7 prognose" : ""}${!x.nowOk && x.hrs ? ` \xB7 m\xE5 k\xF8re kl. ${String(x.hrs[0]).padStart(2, "0")}\u2013${String(x.hrs[1]).padStart(2, "0")}` : ""}</small></div>${cmp}${x.save > 0.05 ? `<span class="spar">${ti("leaf", 12, 2.2)}spar ${tn(x.save)} kr</span>` : ""}</div>`;
     });
     if (ch) {
       const first = ch.blocks[0], lastB = ch.blocks[ch.blocks.length - 1], hold = this.holdText(ch);
@@ -37564,13 +37564,13 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
     const list = models.map((m, i) => ({ m, room: rooms[i] })).filter(({ m, room }) => room && !room.outdoor && m.kind !== "outdoor");
     const esc22 = (v) => this._escape(v);
     const f = (v, d) => this._format(v, d);
-    let head = "", body = "", rows = [];
+    let head2 = "", body = "", rows = [];
     if (kind === "temp") {
       rows = list.filter(({ m }) => Number.isFinite(m.current)).sort((a, b) => b.m.current - a.m.current);
       const avg2 = rows.reduce((s, r) => s + r.m.current, 0) / (rows.length || 1);
       const lo = Math.min(...rows.map((r) => Math.min(r.m.current, r.m.target ?? r.m.current))) - 0.5, hi2 = Math.max(...rows.map((r) => Math.max(r.m.current, r.m.target ?? r.m.current))) + 0.5;
       const pos = (v) => (v - lo) / (hi2 - lo || 1) * 100;
-      head = `<div class="aph"><span class="apic t"><ha-icon icon="mdi:thermometer"></ha-icon></span><div><b>Temperatur \u2013 gennemsnit</b><small>${f(avg2)} \xB0C i gennemsnit i ${rows.length} rum</small></div><button class="apx" aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div>
+      head2 = `<div class="aph"><span class="apic t"><ha-icon icon="mdi:thermometer"></ha-icon></span><div><b>Temperatur \u2013 gennemsnit</b><small>${f(avg2)} \xB0C i gennemsnit i ${rows.length} rum</small></div><button class="apx" aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div>
         <p class="apt">Gennemsnittet af temperaturen i alle rum. Den lodrette streg p\xE5 hver linje er rummets m\xE5l \u2013 er prikken ved stregen, er rummet, som det skal v\xE6re.</p>`;
       body = rows.map(({ m, room }) => {
         const t = m.target;
@@ -37583,7 +37583,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
       const avg2 = rows.reduce((s, r) => s + r.m.humidity, 0) / (rows.length || 1);
       const zone = (v) => v < 30 ? ["dry2", "Meget t\xF8rt"] : v < 40 ? ["dry", "T\xF8rt"] : v <= 60 ? ["ok", "Godt"] : v <= 65 ? ["wet", "Lidt fugtigt"] : ["wet2", "For fugtigt"];
       const pos = (v) => Math.max(0, Math.min(100, (v - 20) / 55 * 100));
-      head = `<div class="aph"><span class="apic h"><ha-icon icon="mdi:water-percent"></ha-icon></span><div><b>Luftfugtighed \u2013 gennemsnit</b><small>${f(avg2, 0)} % i gennemsnit i ${rows.length} rum</small></div><button class="apx" aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div>
+      head2 = `<div class="aph"><span class="apic h"><ha-icon icon="mdi:water-percent"></ha-icon></span><div><b>Luftfugtighed \u2013 gennemsnit</b><small>${f(avg2, 0)} % i gennemsnit i ${rows.length} rum</small></div><button class="apx" aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div>
         <p class="apt">Godt indeklima ligger mellem <b>40 og 60 %</b>. Under 40 % er luften t\xF8r \u2013 det kan give t\xF8rre \xF8jne og slimhinder, og en befugter vil hj\xE6lpe. Over 60 % er luften fugtig, og der kan komme skimmel \u2013 s\xE5 skal der luftes ud.</p>
         <div class="apz"><span class="dry2">under 30 %<b>Meget t\xF8rt</b></span><span class="dry">30\u201340 %<b>T\xF8rt</b></span><span class="ok">40\u201360 %<b>Godt</b></span><span class="wet">60\u201365 %<b>Lidt fugtigt</b></span><span class="wet2">over 65 %<b>For fugtigt</b></span></div>`;
       body = rows.map(({ m, room }) => {
@@ -37591,7 +37591,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
         return `<div class="apr h-${z[0]}"><span class="apn">${esc22(room.name)}<small>${z[1]}</small></span><span class="apb hum"><i class="gz" style="left:${pos(40).toFixed(1)}%;width:${(pos(60) - pos(40)).toFixed(1)}%"></i><i class="dt" style="left:${pos(m.humidity).toFixed(1)}%"></i></span><b>${f(m.humidity, 0)} %</b></div>`;
       }).join("");
     }
-    dlg.innerHTML = `${head}<div class="apl">${body || '<p class="apt">Ingen m\xE5linger endnu.</p>'}</div>`;
+    dlg.innerHTML = `${head2}<div class="apl">${body || '<p class="apt">Ingen m\xE5linger endnu.</p>'}</div>`;
     if (!dlg.open) dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
   }
   _sunActive(room) {
@@ -47085,9 +47085,9 @@ var HAWeatherChartsCard = class extends HTMLElement {
         if (p) rows.push(`<span style="--c:${color}"><i></i>${esc10(name)} skyer<b>${fmt4(p[1], 0)} %</b></span>`);
       }
       const when2 = new Date(t);
-      const head = ch.days ? `${DAYS[when2.getDay()]} ${when2.getDate()}.${when2.getMonth() + 1}.` : `${DAYS[when2.getDay()]} ${when2.getDate()}. kl. ${hh2(t)}.${String(Math.round(when2.getMinutes() / 10) * 10 % 60).padStart(2, "0")}`;
+      const head2 = ch.days ? `${DAYS[when2.getDay()]} ${when2.getDate()}.${when2.getMonth() + 1}.` : `${DAYS[when2.getDay()]} ${when2.getDate()}. kl. ${hh2(t)}.${String(Math.round(when2.getMinutes() / 10) * 10 % 60).padStart(2, "0")}`;
       const tip = panel.querySelector(".tip");
-      tip.innerHTML = `<em>${head}</em>${rows.join("") || "<span>Ingen v\xE6rdier</span>"}`;
+      tip.innerHTML = `<em>${head2}</em>${rows.join("") || "<span>Ingen v\xE6rdier</span>"}`;
       tip.hidden = false;
       const left = e.clientX - panel.getBoundingClientRect().left;
       tip.style.left = `${Math.min(Math.max(8, left + 14), panel.clientWidth - tip.offsetWidth - 8)}px`;
@@ -55717,10 +55717,10 @@ function renderWatchPause(box, hass, cfg) {
   const armed = g ? g.state === "on" : null, grund = g?.attributes?.grund || "";
   const icon6 = paused2 ? "mdi:bell-sleep-outline" : armed ? "mdi:shield-check" : "mdi:shield-home-outline";
   const color = paused2 ? "var(--warning-color,#f5b14c)" : armed ? "var(--success-color,#45d19a)" : "var(--secondary-text-color,#9ba5b3)";
-  const head = armed == null ? "Notifikationer" : armed ? `Vagten er aktiv \xB7 ${grund}` : "Vagten venter \u2013 I er hjemme";
+  const head2 = armed == null ? "Notifikationer" : armed ? `Vagten er aktiv \xB7 ${grund}` : "Vagten venter \u2013 I er hjemme";
   const sub2 = paused2 ? `Beskeder p\xE5 pause til ${untilText(until2)} \xB7 der registreres stadig` : armed === false ? "Registrerer og sender besked, n\xE5r ingen er hjemme" : "Begge telefoner f\xE5r besked";
   const btns = !cfg.pause_entity ? "" : paused2 ? '<button class="go" data-pause="off"><ha-icon icon="mdi:bell-ring-outline"></ha-icon>Genoptag beskeder</button>' : '<button data-pause="1"><ha-icon icon="mdi:bell-sleep-outline"></ha-icon>1 t</button><button data-pause="3">3 t</button><button data-pause="morning">Til i morgen kl. 7</button>';
-  const html = `<div class="st" style="--wp-c:${color}"><ha-icon icon="${icon6}"></ha-icon><span><b>${head}</b><small>${sub2}</small></span></div><div class="bt">${btns}</div>`;
+  const html = `<div class="st" style="--wp-c:${color}"><ha-icon icon="${icon6}"></ha-icon><span><b>${head2}</b><small>${sub2}</small></span></div><div class="bt">${btns}</div>`;
   if (box._v !== html) {
     box._v = html;
     box.innerHTML = html;
@@ -62355,10 +62355,10 @@ var HaCalefaFlowCard = class extends HTMLElement {
     const units = Boolean(STATUS_PAGES[source].units);
     const title = `${frame.node.label} ${frame.page + 1}/${pages.length}`;
     const cells = page.grid ? `<div class="lcd-grid${units ? " has-divider" : ""}">${page.grid.map((code) => `<div><span>${code}${units ? "" : ":"}</span><strong>${escapeHtml(this._readout(code, units))}</strong></div>`).join("")}</div>` : `<div class="lcd-lines">${page.rows.length ? page.rows.map(([label2, key2]) => `<div><span>${escapeHtml(label2)}:</span><strong>${escapeHtml(this._lcdStatus(key2))}</strong></div>`).join("") : "<p>Ingen data</p>"}</div>`;
-    const head = units ? `<header class="lcd-head"><b>${escapeHtml(title)}</b></header>` : `<header class="lcd-rule"><i></i><b>${escapeHtml(title)}</b><i></i></header>`;
+    const head2 = units ? `<header class="lcd-head"><b>${escapeHtml(title)}</b></header>` : `<header class="lcd-rule"><i></i><b>${escapeHtml(title)}</b><i></i></header>`;
     const prev = frame.page > 0 ? '<i class="lcd-tri is-left"></i>' : "<i></i>";
     const next = frame.page < pages.length - 1 ? '<i class="lcd-tri is-right"></i>' : "<i></i>";
-    return `<div class="lcd-pages${units ? " is-sensors" : ""}" data-screen="pages">${head}${cells}<footer class="lcd-exit">${prev}<b>Exit</b>${next}</footer></div>`;
+    return `<div class="lcd-pages${units ? " is-sensors" : ""}" data-screen="pages">${head2}${cells}<footer class="lcd-exit">${prev}<b>Exit</b>${next}</footer></div>`;
   }
   _editLcd(frame) {
     const [, state2] = this._entity(frame.node.map) || [];
@@ -68559,7 +68559,7 @@ var PowerDetail = class {
         <div class="pd-ksp"><span data-ref="pdK${ref}S"></span><small data-ref="pdK${ref}N">${sub2}</small></div>
       </div>`;
     const seg = (key2, items, on) => `<div class="seg" data-pd-seg="${key2}">${items.map(([v, l]) => `<button type="button" data-v="${v}" class="${v === on ? "on" : ""}">${l}</button>`).join("")}</div>`;
-    const head = (ic2, title, subRef, sub2 = "") => `<div class="card-head">${icon3(ic2)}<div><h3>${title}</h3><small data-ref="${subRef}">${sub2}</small></div></div>`;
+    const head2 = (ic2, title, subRef, sub2 = "") => `<div class="card-head">${icon3(ic2)}<div><h3>${title}</h3><small data-ref="${subRef}">${sub2}</small></div></div>`;
     return `
   <div class="pd-kpis a-full" data-ref="pdKpis">
     ${kpi("Now", "mdi:flash", "Lige nu", "seneste 24 t")}
@@ -68569,7 +68569,7 @@ var PowerDetail = class {
   </div>
   <section class="card pd-panel a-full" data-ref="pdMain">
     <div class="sect-head">
-      ${head("mdi:chart-bar-stacked", "D\xF8gnet time for time", "pdMainSub", "Forbrug pr. gruppe, og hvad str\xF8mmen kostede")}
+      ${head2("mdi:chart-bar-stacked", "D\xF8gnet time for time", "pdMainSub", "Forbrug pr. gruppe, og hvad str\xF8mmen kostede")}
       <div class="pd-ctr">${seg("range", Object.entries(RANGE_LABELS), this.range)}${seg("ev", [["1", "Med billader"], ["0", "Uden billader"]], this.withEv ? "1" : "0")}</div>
     </div>
     <div class="pd-legend" data-ref="pdLegend"></div>
@@ -68580,12 +68580,12 @@ var PowerDetail = class {
     <div class="pd-empty" data-ref="pdEmpty" hidden>Henter historik \u2026</div>
   </section>
   <div class="pd-g3 a-full" data-ref="pdG3">
-    <section class="card pd-panel" data-ref="pdCostCard">${head("mdi:cash-clock", "Pris pr. time", "pdCostSub")}<div class="pd-box" data-hov="cost" data-ref="pdCost"></div></section>
-    <section class="card pd-panel" data-ref="pdBaseCard">${head("mdi:weather-night", "Grundlast", "pdBaseSub")}<div class="pd-box" data-hov="base" data-ref="pdBase"></div></section>
-    <section class="card pd-panel" data-ref="pdUnmCard">${head("mdi:help-circle-outline", "Um\xE5lt", "pdUnmSub", "Hovedm\xE5ler minus alle m\xE5lere")}<div class="pd-box" data-hov="unm" data-ref="pdUnm"></div></section>
+    <section class="card pd-panel" data-ref="pdCostCard">${head2("mdi:cash-clock", "Pris pr. time", "pdCostSub")}<div class="pd-box" data-hov="cost" data-ref="pdCost"></div></section>
+    <section class="card pd-panel" data-ref="pdBaseCard">${head2("mdi:weather-night", "Grundlast", "pdBaseSub")}<div class="pd-box" data-hov="base" data-ref="pdBase"></div></section>
+    <section class="card pd-panel" data-ref="pdUnmCard">${head2("mdi:help-circle-outline", "Um\xE5lt", "pdUnmSub", "Hovedm\xE5ler minus alle m\xE5lere")}<div class="pd-box" data-hov="unm" data-ref="pdUnm"></div></section>
   </div>
   <section class="card pd-panel a-full" data-ref="pdTopCard">
-    <div class="sect-head">${head("mdi:trophy-outline", "Top 10 str\xF8mforbrugere i dag", "pdTopSub", "kWh og kr siden midnat, med forl\xF8bet time for time")}<button type="button" class="pd-units" data-units>${icon3("mdi:format-list-bulleted")}Pr. enhed</button></div>
+    <div class="sect-head">${head2("mdi:trophy-outline", "Top 10 str\xF8mforbrugere i dag", "pdTopSub", "kWh og kr siden midnat, med forl\xF8bet time for time")}<button type="button" class="pd-units" data-units>${icon3("mdi:format-list-bulleted")}Pr. enhed</button></div>
     <div class="pd-top" data-ref="pdTop"></div>
   </section>`;
   }
@@ -70475,8 +70475,8 @@ function usageHtml(u2, o = {}) {
   const before = { day: "dagen f\xF8r", week: "ugen f\xF8r", month: "m\xE5neden f\xF8r", year: "\xE5ret f\xF8r" }[kind];
   const seg = `<div class="seg useg">${kinds.map(([k, l]) => `<button data-use="${k}" class="${k === kind ? "on" : ""}">${l}</button>`).join("")}</div>`;
   const src = o.sources?.length > 1 ? `<div class="usrc">${o.sources.map((x) => `<button data-src="${x.key}" class="${x.key === o.source ? "on" : ""}" style="--sc:${x.color}"><i></i>${x.label}</button>`).join("")}</div>` : "";
-  const head = `${src}<div class="ph row"><div><h3>${o.title || "Forbrug"}</h3><small>Skygge: ${before} \xB7 stiplet: snit</small></div>${seg}</div>`;
-  if (!data) return `<section class="panel use"><div class="uwrap">${head}<div class="uempty">${u2.failed ? "Kunne ikke hente forbruget." : "Indl\xE6ser\u2026"}</div></div></section>`;
+  const head2 = `${src}<div class="ph row"><div><h3>${o.title || "Forbrug"}</h3><small>Skygge: ${before} \xB7 stiplet: snit</small></div>${seg}</div>`;
+  if (!data) return `<section class="panel use"><div class="uwrap">${head2}<div class="uempty">${u2.failed ? "Kunne ikke hente forbruget." : "Indl\xE6ser\u2026"}</div></div></section>`;
   const { rows, prev, range } = data, s = usageSummary(rows, prev);
   const cost = (r) => Number.isFinite(r.cost) ? r.cost : r.kwh * price;
   const total = Number.isFinite(s.cost) ? s.cost : s.total * price;
@@ -70489,7 +70489,7 @@ function usageHtml(u2, o = {}) {
   const stat = (l, v, e) => `<div class="stat"><small>${l}</small><b>${v}</b><em>${e}</em></div>`;
   const read = pick2 ? `<b>${slotName(kind, pick2.start)}</b><strong>${bar(pick2.kwh)} ${unit}</strong><span>${[Number.isFinite(cost(pick2)) ? `${fmt6(cost(pick2), kind === "day" ? 2 : 0)} kr` : "", Number.isFinite(pick2.temp) ? `${fmt6(pick2.temp, 1)}\xB0 ude` : "", Number.isFinite(prev[pi2]?.kwh) ? `${before}: ${bar(prev[pi2].kwh)} ${unit}` : "", pick2.state === "now" ? "indtil nu" : ""].filter(Boolean).join(" \xB7 ")}</span>` : `<span>Tryk p\xE5 en s\xF8jle for detaljer.</span>`;
   const canBack = prev.some((r) => Number.isFinite(r.kwh));
-  return `<section class="panel use ${u2.busy ? "busy" : ""}"><div class="uwrap">${head}
+  return `<section class="panel use ${u2.busy ? "busy" : ""}"><div class="uwrap">${head2}
 <div class="unav"><button data-step="1" ${canBack ? "" : "disabled"} aria-label="Perioden f\xF8r">${chev("M15 5l-7 7 7 7")}</button><b>${periodName(kind, off, range)}</b><button data-step="-1" ${off > 0 ? "" : "disabled"} aria-label="N\xE6ste periode">${chev("M9 5l7 7-7 7")}</button></div>
 <div class="exp"><div><b class="big">${totV}</b><span class="unit">${totU}</span></div><div class="kr"><b>${Number.isFinite(total) ? `${fmt6(total)} kr` : ""}</b>${diff}</div></div>
 <div class="readout ex">${read}</div>
@@ -70543,7 +70543,7 @@ function countUp(root, ms = 1e3) {
 }
 
 // src/cards/ha-heat-insight-card/ha-heat-insight-card.js
-var VERSION57 = "1.4.0";
+var VERSION57 = "1.5.0";
 var MONTHS4 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 var fmt7 = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
 var esc14 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
@@ -70553,7 +70553,8 @@ function coolingRows(stats, ids, minVolume = 0.5) {
   const vol = by(ids.volume), kwh2 = by(ids.energy), e8 = by(ids.e8), e9 = by(ids.e9);
   return Object.keys(vol).map(Number).sort((a, b) => a - b).map((start) => {
     const v = vol[start], k = kwh2[start];
-    const exact = Number.isFinite(e8[start]) && Number.isFinite(e9[start]) && e8[start] > 0;
+    const fits = !(k > 20) || Math.abs((e8[start] - e9[start]) * KWH_PER_M3K / k - 1) < 0.15;
+    const exact = Number.isFinite(e8[start]) && Number.isFinite(e9[start]) && e8[start] > 0 && fits;
     const ok = Number.isFinite(v) && v >= minVolume;
     let dt = !ok ? NaN : exact ? (e8[start] - e9[start]) / v : Number.isFinite(k) ? k / KWH_PER_M3K / v : NaN;
     if (!(dt > 0 && dt < 90)) dt = NaN;
@@ -70834,7 +70835,7 @@ var HAHeatInsightCard = class extends HTMLElement {
     set("todaykr", Number.isFinite(tk) ? `${fmt7(tk)} kr` : "");
     for (const [k, s] of [["day", c2.split_day], ["month", c2.split_month]]) {
       if (!s) continue;
-      const h = this._num(s.heat), w = this._num(s.water), sum2 = (h || 0) + (w || 0);
+      const w = this._num(s.water), h = s.total ? Math.max(0, this._num(s.total) - (w || 0)) : this._num(s.heat), sum2 = (h || 0) + (w || 0);
       const bar = r.querySelector(`[data-split="${k}"]`);
       if (!bar || !(sum2 > 0)) continue;
       bar.children[0].style.flexGrow = String(Math.max(h, sum2 * 0.015));
@@ -70922,7 +70923,7 @@ var HAHeatInsightCard = class extends HTMLElement {
   }
   _split() {
     const c2 = this._config;
-    const one = (k, title, s) => s ? `<div class="sp"><div class="sph"><b>${title}</b><span data-live="${k}s">\u2014</span></div><div class="sbar" data-split="${k}"><i class="h"></i><i class="w"></i></div><div class="lg"><span data-entity="${esc14(s.heat)}"><i class="h"></i>Varme <b data-live="${k}h">\u2014</b></span>${s.extra ? `<span data-entity="${esc14(s.extra)}">${esc14(s.extra_name || "Heraf")} <b data-live="${k}x">\u2014</b></span>` : ""}<span data-entity="${esc14(s.water)}"><i class="w"></i>Varmt vand <b data-live="${k}w">\u2014</b></span></div></div>` : "";
+    const one = (k, title, s) => s ? `<div class="sp"><div class="sph"><b>${title}</b><span data-live="${k}s">\u2014</span></div><div class="sbar" data-split="${k}"><i class="h"></i><i class="w"></i></div><div class="lg"><span data-entity="${esc14(s.heat || s.total)}"><i class="h"></i>Varme <b data-live="${k}h">\u2014</b></span>${s.extra ? `<span data-entity="${esc14(s.extra)}">${esc14(s.extra_name || "Heraf")} <b data-live="${k}x">\u2014</b></span>` : ""}<span data-entity="${esc14(s.water)}"><i class="w"></i>Varmt vand <b data-live="${k}w">\u2014</b></span></div></div>` : "";
     const html = one("day", "I dag", c2.split_day) + one("month", "Denne m\xE5ned", c2.split_month);
     return html ? `<section class="panel"><div class="ph"><h3>Hvor g\xE5r varmen hen</h3><small>Sk\xF8n fra fjernvarmeunitten, ikke officiel afregning.</small></div>${html}</section>` : "";
   }
@@ -75335,12 +75336,12 @@ var HaMusicCard = class extends HTMLElement {
     }
     const top = content.scrollTop;
     const newView = tmp.firstElementChild;
-    const head = view.querySelector(".lib-head");
+    const head2 = view.querySelector(".lib-head");
     const newHead = newView.querySelector(".lib-head");
-    head.querySelector(".chips").replaceWith(newHead.querySelector(".chips"));
-    const favBtn = head.querySelector("[data-favfilter]");
+    head2.querySelector(".chips").replaceWith(newHead.querySelector(".chips"));
+    const favBtn = head2.querySelector("[data-favfilter]");
     favBtn.replaceWith(newHead.querySelector("[data-favfilter]"));
-    while (head.nextSibling) head.nextSibling.remove();
+    while (head2.nextSibling) head2.nextSibling.remove();
     let node = newHead.nextSibling;
     while (node) {
       const next = node.nextSibling;
@@ -77374,6 +77375,298 @@ if (!customElements.get("ha-gas-savings-card")) customElements.define("ha-gas-sa
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-gas-savings-card", name: "HA Gas Savings Card", description: "Hvad fjernvarmen sparer i forhold til gas med samme varmeforbrug", preview: false });
 console.info(`%c HA-GAS-SAVINGS-CARD %c ${VERSION61} `, "color:#111;background:#4fe0a6;font-weight:700", "color:#4fe0a6;background:#111");
+
+// src/cards/ha-heat-report-card/ha-heat-report-card.js
+var CSS6 = `.fvr-over, .fvr-over * { pointer-events: auto; }
+.fvr-title { font-size: 17px; font-weight: 850; margin-bottom: 10px; color: var(--primary-text-color); text-align: left; }
+.fvr-loading, .fvr-note { font-size: 13px; line-height: 1.4; color: var(--secondary-text-color); white-space: normal; text-align: left; font-weight: 500; }
+.fvr-over { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.fvr-panel, .fvr-block { border-radius: 12px; padding: 14px 16px; background: color-mix(in srgb, var(--card-background-color) 60%, transparent); box-sizing: border-box; min-width: 0; text-align: left; }
+.fvr-ptitle, .fvr-h { font-size: 14px; font-weight: 800; color: var(--primary-text-color); text-align: left; white-space: normal; }
+.fvr-cols { display: flex; align-items: flex-end; gap: 6px; margin-top: 10px; }
+.fvr-col { flex: 1; min-width: 0; text-align: center; }
+.fvr-cval { font-size: 12px; font-weight: 700; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
+.fvr-cbox { height: 92px; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid color-mix(in srgb, var(--primary-text-color) 22%, transparent); }
+.fvr-cbar { width: min(24px, 80%); background: #338ced; border-radius: 4px 4px 0 0; }
+.fvr-cbar.svag { background: color-mix(in srgb, #338ced 35%, transparent); }
+.fvr-clab { font-size: 12px; color: var(--secondary-text-color); margin-top: 4px; }
+.fvr-list, .fvr-list * { pointer-events: auto; }
+.fvr-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.fvr-block { border-left: calc(var(--dashboard-left-accent-width, 1) * 4px) solid var(--fvr-color); }
+.fvr-root { position: relative; border-radius: 20px; padding: 18px; white-space: normal; text-align: left; box-sizing: border-box; background: linear-gradient(165deg, rgba(217,119,87,.13), color-mix(in srgb, var(--primary-text-color) 4%, transparent) 45%); border: 1px solid color-mix(in srgb, var(--primary-text-color) 10%, transparent); }
+.fvr-root, .fvr-root * { box-sizing: border-box; pointer-events: auto; }
+.fvr-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.fvr-ic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: linear-gradient(135deg, #e08a5f, #c4481a); color: #fff; flex-shrink: 0; }
+.fvr-ht { flex: 1; min-width: 0; } .fvr-ht b { display: block; font-size: 17px; font-weight: 850; color: var(--primary-text-color); } .fvr-ht small { font-size: 12.5px; color: var(--secondary-text-color); line-height: 1.35; display: block; }
+.fvr-kor { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 14px; border-radius: 13px; font: inherit; font-size: 13.5px; font-weight: 750; color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-text-color) 7%, transparent); border: 1px solid color-mix(in srgb, var(--primary-text-color) 12%, transparent); cursor: pointer; flex-shrink: 0; }
+.fvr-kor:disabled { opacity: .6; } .fvr-kor:disabled svg { animation: fvrspin 1.2s linear infinite; } @keyframes fvrspin { to { transform: rotate(360deg); } }
+.fvr-kort { border-radius: 16px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--fvr-color) 45%, transparent); background: linear-gradient(140deg, color-mix(in srgb, var(--fvr-color) 16%, transparent), color-mix(in srgb, var(--card-background-color, #191919) 55%, transparent) 60%); }
+.fvr-kort + .fvr-kort, .fvr-tidl { margin-top: 12px; }
+.fvr-kort > summary, .fvr-tidl > summary { display: block; list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fvr-root summary::-webkit-details-marker { display: none; }
+.fvr-root summary:focus-visible { outline: 2px solid #338ced; outline-offset: -2px; border-radius: 16px; }
+.fvr-del { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 11px 16px; font-size: 13px; line-height: 1.4; color: var(--primary-text-color); background: repeating-linear-gradient(135deg, rgba(251,179,21,.20) 0 12px, rgba(251,179,21,.11) 12px 24px); border-bottom: 1px solid rgba(251,179,21,.5); } .fvr-del b { padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 850; color: #231800; background: #fbb315; } .fvr-del span { flex: 1 1 220px; }
+.fvr-kort.del { border-color: rgba(251,179,21,.6); }
+.fvr-top { display: flex; align-items: flex-start; gap: 12px; padding: 16px 16px 0; }
+.fvr-tl { flex: 1; min-width: 0; } .fvr-tl small { display: block; font-size: 12px; font-weight: 700; color: var(--secondary-text-color); margin-bottom: 2px; }
+.fvr-tl .fvr-month { font-size: 22px; font-weight: 850; line-height: 1.15; } .fvr-tl .fvr-chip { display: inline-flex; align-items: center; gap: 7px; margin-top: 8px; padding: 4px 11px; } .fvr-chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--fvr-color); }
+.fvr-tr { text-align: right; flex-shrink: 0; } .fvr-tr b { font-size: 30px; font-weight: 850; line-height: 1; font-variant-numeric: tabular-nums; color: var(--primary-text-color); } .fvr-tr b span { font-size: 14px; margin-left: 4px; color: var(--secondary-text-color); } .fvr-tr small { display: block; margin-top: 6px; font-size: 12.5px; color: var(--secondary-text-color); }
+.fvr-uddrag { margin: 12px 16px 0; font-size: 14px; line-height: 1.5; color: color-mix(in srgb, var(--primary-text-color) 82%, transparent); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+details[open] > summary .fvr-uddrag { display: none; }
+.fvr-laes { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; margin: 14px 12px 12px; border-radius: 13px; font-size: 15.5px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #e5703a, #c4481a); box-shadow: 0 6px 18px rgba(196,72,26,.35), inset 0 1px 0 rgba(255,255,255,.22); transition: transform .15s; }
+summary:active .fvr-laes { transform: scale(.985); } .fvr-laes svg, .fvr-pil svg { transition: transform .25s; display: block; }
+.fvr-laes .l { display: none; } details[open] > summary .fvr-laes { color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-text-color) 9%, transparent); box-shadow: none; } details[open] > summary .fvr-laes svg, details[open] > summary .fvr-pil svg { transform: rotate(180deg); } details[open] > summary .fvr-laes .a { display: none; } details[open] > summary .fvr-laes .l { display: inline; }
+.fvr-kort > .fvr-body { padding: 4px 16px 16px; } .fvr-root details[open] > .fvr-body, .fvr-root details[open] > .fvr-indhold { animation: fvrind .3s ease-out; } @keyframes fvrind { from { opacity: 0; transform: translateY(-6px); } }
+.fvr-bund { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin-top: 16px; border: 0; border-radius: 13px; font: inherit; font-size: 14.5px; font-weight: 800; color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-text-color) 9%, transparent); cursor: pointer; }
+.fvr-tidl > summary { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 14px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--primary-text-color) 12%, transparent); background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
+.fvr-tt { min-width: 0; flex: 1; } .fvr-tt b { display: block; font-size: 15.5px; font-weight: 800; color: var(--primary-text-color); } .fvr-tt small { font-size: 12.5px; color: var(--secondary-text-color); }
+.fvr-mini { display: flex; align-items: flex-end; gap: 4px; height: 40px; flex-shrink: 0; } .fvr-mini i { width: 9px; border-radius: 3px 3px 0 0; min-height: 3px; }
+.fvr-pil { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; background: linear-gradient(135deg, #e5703a, #c4481a); flex-shrink: 0; } details[open] > summary > .fvr-pil { color: var(--primary-text-color); background: color-mix(in srgb, var(--primary-text-color) 12%, transparent); }
+.fvr-indhold { padding-top: 12px; }
+.fvr-rk { border-radius: 14px; border: 1px solid color-mix(in srgb, var(--primary-text-color) 10%, transparent); background: color-mix(in srgb, var(--card-background-color, #191919) 45%, transparent); margin-top: 10px; overflow: hidden; } .fvr-rk[open] { border-color: color-mix(in srgb, var(--fvr-color) 55%, transparent); }
+.fvr-rk > summary { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 12px 10px 14px; list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fvr-rk .fvr-bj { width: 5px; align-self: stretch; border-radius: 3px; background: var(--fvr-color); flex-shrink: 0; }
+.fvr-rk .fvr-rt { flex: 1; min-width: 0; } .fvr-rt b { display: block; font-size: 15.5px; font-weight: 800; color: var(--primary-text-color); text-transform: capitalize; } .fvr-rt small { font-size: 12.5px; color: var(--secondary-text-color); }
+.fvr-rk .fvr-rv { font-size: 16px; font-weight: 850; font-variant-numeric: tabular-nums; color: var(--primary-text-color); white-space: nowrap; } .fvr-rv span { font-size: 12px; color: var(--secondary-text-color); margin-left: 3px; }
+.fvr-rk .fvr-pil { width: 40px; height: 40px; } .fvr-rk > .fvr-body { padding: 0 14px 14px; }
+@media (max-width: 420px) { .fvr-root { padding: 14px; } .fvr-kor span { display: none; } .fvr-kor { padding: 0 12px; } .fvr-tr b { font-size: 25px; } .fvr-tl .fvr-month { font-size: 19px; } .fvr-mini i { width: 6px; } }
+@media (prefers-reduced-motion: reduce) { .fvr-root * { animation: none !important; transition: none !important; } }
+.fvr-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--fvr-color); flex-shrink: 0; }
+.fvr-month { font-size: 17px; font-weight: 800; color: var(--primary-text-color); text-transform: capitalize; }
+.fvr-sum { margin-left: auto; font-size: 15px; font-weight: 800; color: var(--primary-text-color); font-variant-numeric: tabular-nums; }
+.fvr-chip { font-size: 12px; font-weight: 700; color: var(--primary-text-color); border: 1px solid var(--fvr-color); border-radius: 999px; padding: 2px 9px; white-space: normal; }
+.fvr-body { padding-top: 10px; cursor: default; }
+.fvr-tals { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; }
+.fvr-tal { background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); border-radius: 10px; padding: 8px 10px; text-align: left; }
+.fvr-tv { font-size: 18px; font-weight: 800; color: var(--primary-text-color); white-space: nowrap; }
+.fvr-tv span { font-size: 12px; font-weight: 600; color: var(--secondary-text-color); }
+.fvr-tn { font-size: 12px; color: var(--secondary-text-color); white-space: normal; }
+.fvr-sec { margin-top: 18px; }
+.fvr-bullet { position: relative; height: 16px; border-radius: 4px; margin: 8px 0 6px; background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); }
+.fvr-bfill { height: 100%; border-radius: 0 4px 4px 0; }
+.fvr-bmark { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: 2px; background: var(--primary-text-color); transform: translateX(-50%); }
+.fvr-stack { display: flex; gap: 2px; height: 18px; margin: 8px 0 6px; border-radius: 4px; overflow: hidden; }
+.fvr-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--secondary-text-color); white-space: normal; text-align: left; }
+.fvr-leg b { color: var(--primary-text-color); }
+.fvr-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.fvr-row { display: grid; grid-template-columns: 92px 1fr 104px; align-items: center; gap: 10px; min-height: 24px; font-size: 13px; }
+.fvr-rn { color: var(--primary-text-color); text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.fvr-rv { color: var(--primary-text-color); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fvr-rv em { font-style: normal; color: #f18a59; font-size: 12px; }
+.fvr-rv em.graa { color: var(--secondary-text-color); font-weight: 500; }
+.fvr-track { position: relative; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--primary-text-color) 16%, transparent); }
+.fvr-track.tom { background: none; height: 14px; }
+.fvr-track.tom b { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; font-weight: 500; color: var(--secondary-text-color); white-space: nowrap; }
+.fvr-track.tom b:first-child { transform: none; }
+.fvr-track.tom b:last-child { transform: translateX(-100%); }
+.fvr-dotp { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px var(--card-background-color, #191919); }
+.fvr-maal { position: absolute; top: 50%; width: 3px; height: 16px; border-radius: 2px; background: var(--primary-text-color); transform: translate(-50%, -50%); opacity: .8; }
+.fvr-bar { height: 10px; border-radius: 4px; background: color-mix(in srgb, var(--primary-text-color) 10%, transparent); overflow: hidden; }
+.fvr-bar i { display: block; height: 100%; background: #338ced; border-radius: 0 4px 4px 0; }
+.fvr-text { margin-top: 18px; font-size: 15px; font-weight: 500; line-height: 1.55; color: var(--primary-text-color); white-space: normal; overflow-wrap: break-word; text-align: left; }
+.fvr-text p { margin: 0 0 12px; }
+.fvr-text ul { margin: 6px 0 14px; padding-left: 20px; }
+.fvr-text li { margin-bottom: 6px; }
+.fvr-ukendt { font-size: 13px; line-height: 1.45; color: var(--secondary-text-color); border-left: 3px solid color-mix(in srgb, var(--primary-text-color) 25%, transparent); padding-left: 10px; }
+`;
+var PIL = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+var LAES = `<div class="fvr-laes"><span class="a">L\xE6s rapporten</span><span class="l">Luk rapporten</span>${PIL}</div>`;
+var BUND = `<button class="fvr-bund" data-close>Luk rapporten</button>`;
+var head = (o) => `<div class="fvr-head"><div class="fvr-ic"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" fill="currentColor"/></svg></div><div class="fvr-ht"><b>AI-rapporter</b><small>${o.subtitle || "Skrevet af Claude hver m\xE5ned ud fra m\xE5lte tal"}</small></div>${o.ready ? `<button class="fvr-kor" data-run ${o.busy ? "disabled" : ""} aria-label="Lav en ny rapport nu"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${o.busy ? "Laver rapport\u2026" : "Ny rapport"}</span></button>` : ""}</div>`;
+var notice = (o) => `<div class="fvr-kort" style="--fvr-color:#9c9c9c"><div class="fvr-top"><div class="fvr-tl"><span class="fvr-month" style="text-transform:none">${o.notice?.[0] || "Ingen rapporter endnu"}</span></div></div><div class="fvr-uddrag" style="-webkit-line-clamp:unset;margin-bottom:16px">${o.notice?.[1] || ""}</div></div>`;
+function reportHtml(items0, o = {}) {
+  const ym3 = (s) => ((s || "").match(/\d{4}-\d{2}/) || [""])[0];
+  const items = (items0 || []).slice().sort((a, b) => ym3(b.summary).localeCompare(ym3(a.summary)));
+  const HOVED = head(o);
+  if (!items.length) return `<style>${CSS6}</style><div class="fvr-root">${HOVED}${notice(o)}</div>`;
+  const esc22 = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const num6 = (v, d) => typeof v === "number" && isFinite(v) ? v.toLocaleString("da-DK", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }) : "\u2013";
+  const navne = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
+  const FARVE = { "\u{1F534}": ["#dc3c3d", "H\xF8jt"], "\u{1F7E1}": ["#fbb315", "Lidt h\xF8jt"], "\u{1F535}": ["#338ced", "Lavt"], "\u{1F7E2}": ["#0aac23", "Normalt"], "\u2600\uFE0F": ["#9c9c9c", "Sommer"] };
+  const rows = items.map((it) => {
+    const s = it.summary || "";
+    const m = s.match(/(\d{4})-(\d{2})/);
+    const parts = (it.description || "").split("#DATA#");
+    let d = {};
+    try {
+      d = parts[1] ? JSON.parse(parts[1]) : {};
+    } catch (e) {
+      d = {};
+    }
+    const tekst = parts[0].trim();
+    const brud = tekst.indexOf("\n\n");
+    const key2 = Object.keys(FARVE).find((k) => s.includes(k));
+    return {
+      aar: m ? m[1] : "",
+      md: m ? Number(m[2]) - 1 : 0,
+      navn: m ? navne[Number(m[2]) - 1] : s,
+      d,
+      stats: brud > 0 ? tekst.slice(0, brud) : tekst,
+      tekst: brud > 0 ? tekst.slice(brud + 2) : "",
+      farve: key2 ? FARVE[key2][0] : "#9c9c9c",
+      status: (s.split("\u2013")[1] || "").trim() || (key2 ? FARVE[key2][1] : "")
+    };
+  });
+  const soejler = (titel, note, liste, dec, enhed) => {
+    const maks = Math.max(1, ...liste.map((x) => x.v || 0));
+    return `<div class="fvr-panel"><div class="fvr-ptitle">${titel}</div><div class="fvr-note">${note}</div><div class="fvr-cols">${liste.map((x) => `<div class="fvr-col" title="${esc22(x.navn)}: ${num6(x.v, dec)} ${enhed}"><div class="fvr-cval">${num6(x.v, dec)}</div><div class="fvr-cbox"><div class="fvr-cbar${x.svag ? " svag" : ""}" style="height:${Math.max(2, (x.v || 0) / maks * 100)}%"></div></div><div class="fvr-clab">${esc22(x.navn.slice(0, 3))}</div></div>`).join("")}</div></div>`;
+  };
+  const gammel = rows.slice().reverse().slice(-12);
+  const prDag = gammel.filter((r) => r.d.kwh && r.d.dage).map((r) => ({ navn: r.navn, v: r.d.kwh / r.d.dage, svag: r.d.faerdig === false }));
+  const rpg = gammel.filter((r) => typeof r.d.rpg === "number").map((r) => ({ navn: r.navn, v: r.d.rpg, svag: r.d.gd < 100 }));
+  const oversigt = `<div class="fvr-over">${prDag.length ? soejler("Forbrug pr. dag", "kWh i snit pr. dag. Lys s\xF8jle = m\xE5neden er ikke slut.", prDag, 0, "kWh pr. dag") : ""}${rpg.length ? soejler("Varme i forhold til kulden", "kWh pr. graddag uden varmt vand. Lavere er bedre. Lys s\xF8jle = for lidt kulde til at stole p\xE5 tallet.", rpg, 1, "kWh pr. graddag") : ""}</div>`;
+  const tal = (navn, v, enhed) => `<div class="fvr-tal"><div class="fvr-tv">${v}<span>${enhed}</span></div><div class="fvr-tn">${navn}</div></div>`;
+  const brod = (t) => {
+    let ud = "", liste = [];
+    const luk = () => {
+      if (liste.length) {
+        ud += `<ul>${liste.map((x) => `<li>${esc22(x)}</li>`).join("")}</ul>`;
+        liste = [];
+      }
+    };
+    t.split("\n").map((x) => x.trim()).filter(Boolean).forEach((l) => {
+      if (l.startsWith("\u2022")) {
+        liste.push(l.slice(1).trim());
+        return;
+      }
+      luk();
+      if (/^(Det viser målingerne|Hold øje med):$/.test(l)) ud += `<div class="fvr-h">${esc22(l.slice(0, -1))}</div>`;
+      else if (l.startsWith("Kan ikke afg\xF8res:")) ud += `<div class="fvr-ukendt"><b>Kan ikke afg\xF8res</b><br>${esc22(l.slice(17).trim())}</div>`;
+      else ud += `<p>${esc22(l)}</p>`;
+    });
+    luk();
+    return ud;
+  };
+  const blok = rows.map((r, i) => {
+    const d = r.d;
+    let ud = "";
+    if (d.forv > 0) {
+      const m = Math.max(d.kwh, d.forv) * 1.08;
+      ud += `<div class="fvr-sec"><div class="fvr-h">Forbrug mod forventet</div><div class="fvr-bullet" title="Faktisk ${num6(d.kwh)} kWh, forventet ${num6(d.forv)} kWh"><div class="fvr-bfill" style="width:${d.kwh / m * 100}%;background:${r.farve}"></div><div class="fvr-bmark" style="left:${d.forv / m * 100}%"></div></div><div class="fvr-leg"><span>Faktisk <b>${num6(d.kwh)} kWh</b></span><span>Streg = forventet <b>${num6(d.forv)} kWh</b></span><span><b>${d.afv > 0 ? "+" : ""}${num6(d.afv)} %</b></span></div></div>`;
+    }
+    if (d.kwh && typeof d.vv === "number") {
+      const rest2 = d.kwh - d.vv - (d.ev || 0);
+      const seg = [["Varmt vand (sk\xF8n)", d.vv, "#338ced"]].concat(typeof d.ev === "number" ? [["Eftervarme", d.ev, "#e76624"]] : []).concat([[typeof d.ev === "number" ? "Radiatorer, gulvvarme og tab" : "Radiatorer, gulvvarme, eftervarme og tab", rest2, "#00a888"]]);
+      ud += `<div class="fvr-sec"><div class="fvr-h">Hvor blev varmen brugt</div><div class="fvr-stack">${seg.map((s) => `<div title="${s[0]}: ${num6(s[1])} kWh" style="flex:${Math.max(s[1], d.kwh * 0.012)};background:${s[2]}"></div>`).join("")}</div><div class="fvr-leg">${seg.map((s) => `<span><i style="background:${s[2]}"></i>${s[0]} <b>${num6(s[1])} kWh</b> (${num6(s[1] / d.kwh * 100)} %)</span>`).join("")}</div></div>`;
+    }
+    if (d.rum && d.rum.length) {
+      const alle = d.rum.map((x) => x[1]).concat(d.rum.map((x) => x[2]).filter((x) => typeof x === "number"));
+      const lo = Math.floor(Math.min(...alle) - 0.5), hi2 = Math.ceil(Math.max(...alle) + 0.5);
+      const pos = (v) => (v - lo) / (hi2 - lo) * 100;
+      ud += `<div class="fvr-sec"><div class="fvr-h">Rumtemperatur</div><div class="fvr-note">Prik = snit i m\xE5neden. Streg = \xF8nsket temperatur i dag.</div>${d.rum.map((x) => {
+        const over = typeof x[2] === "number" ? x[1] - x[2] : 0;
+        return `<div class="fvr-row"><span class="fvr-rn">${esc22(x[0])}</span><span class="fvr-track" title="${esc22(x[0])}: ${num6(x[1], 1)} \xB0C${typeof x[2] === "number" ? ", \xF8nsket " + num6(x[2], 1) + " \xB0C" : ""}">${typeof x[2] === "number" ? `<i class="fvr-maal" style="left:${pos(x[2])}%"></i>` : ""}<i class="fvr-dotp" style="left:${pos(x[1])}%;background:${over >= 0.8 ? "#f18a59" : "#338ced"}"></i></span><span class="fvr-rv">${num6(x[1], 1)} \xB0C${over >= 0.8 ? ` <em>\u25B2 ${num6(over, 1)}</em>` : ""}</span></div>`;
+      }).join("")}<div class="fvr-row fvr-akse"><span class="fvr-rn"></span><span class="fvr-track tom"><b style="left:0">${lo}</b><b style="left:50%">${num6((lo + hi2) / 2, (lo + hi2) % 2 ? 1 : 0)}</b><b style="left:100%">${hi2} \xB0C</b></span><span class="fvr-rv"></span></div></div>`;
+    }
+    if (d.ventil && d.ventil.length) {
+      const del2 = d.dage && d.ventil_dage < d.dage * 0.85 - 1;
+      const and = Object.fromEntries(d.andel || []);
+      ud += `<div class="fvr-sec"><div class="fvr-h">Radiatorventiler, \xE5bne i snit</div><div class="fvr-note">${del2 ? `Kun m\xE5lt ${d.ventil_dage} af ${num6(d.dage)} dage. ` : ""}I parentes: radiatorens andel af radiatorvarmen (sk\xF8n).</div>${d.ventil.map((x) => `<div class="fvr-row"><span class="fvr-rn">${esc22(x[0])}</span><span class="fvr-bar" title="${esc22(x[0])}: ${x[1]} %"><i style="width:${x[1]}%"></i></span><span class="fvr-rv">${x[1]} %${and[x[0]] !== void 0 ? ` <em class="graa">(${and[x[0]]} %)</em>` : ""}</span></div>`).join("")}</div>`;
+    }
+    const hp = (d.hp || []).filter((x) => x[1] >= 0.1);
+    const fakta = [tal("pr. dag", d.kwh && d.dage ? num6(d.kwh / d.dage, 0) : "\u2013", " kWh"), tal("ude", num6(d.ude, 1), " \xB0C"), tal("afk\xF8ling", num6(d.afk, 1), " K"), tal("genvinding", num6(d.genv), " %")].concat(hp.length ? [tal("varmepumper", num6(hp.reduce((a, x) => a + x[1], 0), 0), " kWh el")] : []).join("");
+    const krop = `<div class="fvr-body">${d.kwh ? `<div class="fvr-tals">${fakta}</div>` : `<div class="fvr-note">${esc22(r.stats)}</div>`}${ud}<div class="fvr-text">${brod(r.tekst)}</div>${BUND}</div>`;
+    const afv = d.forv > 0 && d.kwh ? Math.round((d.kwh - d.forv) / d.forv * 100) : null;
+    const mod = afv === null ? d.dage ? `${num6(d.kwh / d.dage)} kWh pr. dag` : "" : afv === 0 ? "som forventet" : `${Math.abs(afv)} % ${afv > 0 ? "over" : "under"} forventet`;
+    const del = d.faerdig === false;
+    const iMd = r.aar ? new Date(Number(r.aar), r.md + 1, 0).getDate() : 0;
+    const naeste = r.aar ? `1. ${navne[(r.md + 1) % 12]} ${Number(r.aar) + (r.md === 11 ? 1 : 0)}` : "n\xE5r m\xE5neden er slut";
+    const delBar = del ? `<div class="fvr-del"><b>Delrapport</b><span>Ikke den endelige. D\xE6kker ${num6(d.dage, 1)} af ${iMd} dage. Den endelige rapport kommer ${naeste}.</span></div>` : "";
+    const laes = del ? LAES.replace("L\xE6s rapporten", "L\xE6s delrapporten").replace("Luk rapporten", "Luk delrapporten") : LAES;
+    if (i === 0) return `<details class="fvr-kort${del ? " del" : ""}" style="--fvr-color:${r.farve}"><summary>${delBar}<div class="fvr-top"><div class="fvr-tl"><small>${del ? "Indtil nu" : "Nyeste rapport"}</small><span class="fvr-month">${esc22(r.navn)} ${r.aar}</span><br><span class="fvr-chip"><i></i>${del ? "Forel\xF8bigt: " : ""}${esc22(r.status)}</span></div><div class="fvr-tr"><b>${num6(d.kwh)}<span>kWh</span></b><small>${mod}</small></div></div><div class="fvr-uddrag">${esc22((r.tekst || "").split("\n")[0])}</div>${laes}</summary>${krop}</details>`;
+    return `<details class="fvr-rk" style="--fvr-color:${r.farve}"><summary><span class="fvr-bj"></span><span class="fvr-rt"><b>${esc22(r.navn)} ${r.aar}</b><small>${del ? "Delrapport \xB7 forel\xF8bigt: " : ""}${esc22(r.status)}</small></span><span class="fvr-rv">${num6(d.kwh)}<span>kWh</span></span><span class="fvr-pil">${PIL}</span></summary>${krop}</details>`;
+  });
+  const maxKwh = Math.max(1, ...rows.map((r) => r.d.kwh || 0));
+  const mini = rows.slice(1, 9).reverse().map((r) => `<i style="height:${Math.round((r.d.kwh || 0) / maxKwh * 100)}%;background:${r.farve}"></i>`).join("");
+  const antal = blok.length - 1;
+  return `<style>${CSS6}</style><div class="fvr-root">${HOVED}${o.ready === false ? notice(o) : ""}${blok[0]}${antal > 0 ? `<details class="fvr-tidl"><summary><span class="fvr-tt"><b>Tidligere m\xE5neder</b><small>${antal} ${antal === 1 ? "rapport" : "rapporter"} og oversigt</small></span><span class="fvr-mini">${mini}</span><span class="fvr-pil">${PIL}</span></summary><div class="fvr-indhold">${oversigt}${blok.slice(1).join("")}</div></details>` : ""}</div>`;
+}
+var HAHeatReportCard = class extends HTMLElement {
+  static getStubConfig() {
+    return { todo: "todo.heat_reports", button: "input_button.heat_report_now" };
+  }
+  setConfig(c2) {
+    if (!c2.todo) throw new Error("todo is required");
+    this._config = { ai_platform: "anthropic", ...c2 };
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: "open" });
+      this.shadowRoot.addEventListener("click", (ev2) => this._click(ev2));
+    }
+    this._sig = "";
+  }
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._config) return;
+    const st = hass.states[this._config.todo];
+    const stamp2 = st ? `${st.state}|${st.last_updated}` : "";
+    if (stamp2 !== this._stamp || Date.now() - (this._at || 0) > 6e5) {
+      this._stamp = stamp2;
+      this._load();
+    } else if (this._ready() !== this._was) this._draw();
+  }
+  connectedCallback() {
+    if (this._hass && this._items) this._draw();
+  }
+  getCardSize() {
+    return 5;
+  }
+  getGridOptions() {
+    return { rows: "auto", columns: 12, min_columns: 6 };
+  }
+  /** true: an AI task of the wanted integration exists (or none is asked for). */
+  _ready() {
+    const p = this._config.ai_platform;
+    return !p || Object.values(this._hass?.entities || {}).some((e) => e.platform === p && e.entity_id.startsWith("ai_task."));
+  }
+  async _load() {
+    this._at = Date.now();
+    if (!this._hass.states[this._config.todo]) {
+      this._items = [];
+      this._draw();
+      return;
+    }
+    try {
+      const r = await this._hass.callWS({ type: "todo/item/list", entity_id: this._config.todo });
+      this._items = r?.items || [];
+    } catch {
+      this._items = this._items || [];
+    }
+    if (this._items.length !== this._count) this._busy = false;
+    this._count = this._items.length;
+    this._draw();
+  }
+  _draw() {
+    const ready = this._was = this._ready();
+    const notice2 = ready ? ["Ingen rapporter endnu", "Den f\xF8rste kommer den 1. i m\xE5neden. Tryk p\xE5 Ny rapport for at f\xE5 en delrapport nu."] : ["Klar, men Claude mangler", "Alt er sat op, og tallene er m\xE5lt. N\xE5r Claude er sat op i Home Assistant (Indstillinger \u2192 Enheder og tjenester \u2192 Anthropic), laves rapporterne automatisk den 1. i hver m\xE5ned."];
+    const html = reportHtml(this._items, { subtitle: this._config.subtitle, ready, busy: this._busy, notice: notice2 });
+    if (html === this._sig) return;
+    this._sig = html;
+    keepScroll(this, () => {
+      this.shadowRoot.innerHTML = html;
+    });
+  }
+  _click(ev2) {
+    const close = ev2.target.closest?.("[data-close]"), run = ev2.target.closest?.("[data-run]");
+    if (close) {
+      const d = close.closest("details");
+      d.open = false;
+      d.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+    if (run && this._config.button && !this._busy) {
+      this._busy = true;
+      this._hass.callService(this._config.button.split(".")[0], "press", {}, { entity_id: this._config.button });
+      run.disabled = true;
+      run.querySelector("span").textContent = "Laver rapport\u2026";
+      setTimeout(() => {
+        this._busy = false;
+        this._load();
+      }, 15e4);
+    }
+  }
+};
+if (!customElements.get("ha-heat-report-card")) customElements.define("ha-heat-report-card", HAHeatReportCard);
+window.customCards = window.customCards || [];
+window.customCards.push({ type: "ha-heat-report-card", name: "HA Heat Report Card", description: "M\xE5nedlige varmerapporter skrevet af en AI ud fra m\xE5lte tal", preview: false });
 
 // src/cards/ha-electricity-overview-card/ha-electricity-overview-card.js
 var VERSION62 = "1.3.0";
@@ -80547,7 +80840,7 @@ if (!window.customCards.some((c2) => c2.type === "huawei-solar-card"))
 console.info(`%c HUAWEI-SOLAR-CARD %c ${HSC_VERSION} `, "background:#f7b733;color:#111;font-weight:700", "background:#222;color:#fff");
 
 // src/cards/th-energy-card/styles.js
-var CSS6 = `
+var CSS7 = `
 :host{display:block;--ink:#f4f1ea;--mut:rgba(244,241,234,.58);--faint:rgba(244,241,234,.32);--hair:rgba(244,241,234,.09);
   --gold:#e8c37e;--ice:#8ed1ff;--emer:#6be3a8;--vio:#b7a4ff;--coral:#ff9e7a;--rose:#ff94c9;--red:#ff6b7d;
   --surf:linear-gradient(180deg,rgba(255,255,255,.058),rgba(255,255,255,.018));--r:28px;
@@ -81871,7 +82164,7 @@ var ThEnergyCard = class extends HTMLElement {
       const a = i / 72 * Math.PI * 2, r1 = i % 6 ? 127 : 122, r2 = 131;
       ticks2 += `<line x1="${200 + Math.sin(a) * r1}" y1="${200 - Math.cos(a) * r1}" x2="${200 + Math.sin(a) * r2}" y2="${200 - Math.cos(a) * r2}" stroke="rgba(244,241,234,${i % 6 ? 0.14 : 0.3})" stroke-width="${i % 6 ? 1 : 1.6}"/>`;
     }
-    this._r.innerHTML = `<style>${CSS6}</style><div class="page" id="page">
+    this._r.innerHTML = `<style>${CSS7}</style><div class="page" id="page">
 
       <section class="s hero c8" id="hero">
         <div class="aur" id="aur"><i></i><i></i><i></i></div>
@@ -85181,7 +85474,7 @@ function rainInsight(hourly2, unit) {
   const sum2 = values.reduce((a, b) => a + b, 0), chance = Math.max(...chances);
   return sum2 < 0.2 && chance < 30 ? "Lav regnrisiko de n\xE6ste 6 timer" : sum2 < 0.2 ? "Der kan komme byger de n\xE6ste timer" : `${F(sum2, 1)} mm regn i prognosen for de n\xE6ste 6 timer`;
 }
-var CSS7 = `
+var CSS8 = `
  :host{display:block;min-width:0;container-type:inline-size;font-family:var(--primary-font-family,system-ui),sans-serif;--wx-ink:var(--primary-text-color,#182b36);--wx-muted:color-mix(in srgb,var(--primary-text-color,#182b36) 76%,transparent);--wx-line:color-mix(in srgb,var(--primary-text-color,#182b36) 15%,transparent);--wx-blue:var(--primary-color,#1485cd);--wx-sun:var(--warning-color,#efa92f);--wx-green:var(--success-color,#0ba57c);--wx-tint:color-mix(in srgb,var(--primary-text-color,#182b36) 4%,transparent);color:var(--wx-ink)}
  *{box-sizing:border-box}ha-card{display:block;color:var(--wx-ink);background:var(--ha-card-background,var(--card-background-color,#f3f6f8));border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--wx-line));border-radius:var(--ha-card-border-radius,24px);box-shadow:var(--ha-card-box-shadow);overflow:clip}
  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--wx-blue);outline-offset:3px;border-radius:10px}button:disabled{cursor:default;opacity:.5}ha-icon{--mdc-icon-size:24px;flex:none}
@@ -85542,7 +85835,7 @@ var MRWeatherStudioCard = class extends HTMLElement {
   _render() {
     if (!this._c) return;
     if (!this._c.weather_entity) {
-      this._shell.innerHTML = `<style>${CSS7}</style><ha-card><div class="masthead"><div><div class="brand"><i></i> MRDonnii \xB7 Vejr Studio</div><h2>${E(this._c.title)}</h2><p>V\xE6lg en vejr-entitet (weather_entity) i kortets indstillinger.</p></div></div></ha-card>`;
+      this._shell.innerHTML = `<style>${CSS8}</style><ha-card><div class="masthead"><div><div class="brand"><i></i> MRDonnii \xB7 Vejr Studio</div><h2>${E(this._c.title)}</h2><p>V\xE6lg en vejr-entitet (weather_entity) i kortets indstillinger.</p></div></div></ha-card>`;
       return;
     }
     this._syncMotion();
@@ -85554,7 +85847,7 @@ var MRWeatherStudioCard = class extends HTMLElement {
     }
     const c2 = this._current(), sun = this._sun(), loc = locationText(this._c, this._hass), tabLabel = TABS4.find((t) => t[0] === this._tab)?.[1] || "Overblik";
     const body = this._tab === "overview" ? this._overview() : this._tab === "hourly" ? this._hourlyPanel() : this._tab === "radar" ? this._radarPanel() : this._detailsPanel();
-    this._shell.innerHTML = `<style>${CSS7}</style><ha-card><div class="masthead"><div><div class="brand"><i></i> MRDonnii \xB7 DMI${loc ? ` \xB7 ${E(loc)}` : ""}</div><h2>${E(this._c.title)}</h2></div><div class="actions"><button class="action" data-action="motion" data-focus="motion" aria-pressed="${this._motion && !this._reduced.matches}" ${this._reduced.matches ? "disabled" : ""} title="${this._reduced.matches ? "Systemets indstilling for reduceret bev\xE6gelse respekteres." : ""}">${ICON2(this._motion ? "pause" : "play")}${this._reduced.matches ? "Rolig visning" : this._motion ? "Rolig visning" : "Animationer"}</button><button class="action" data-action="refresh" data-focus="refresh" ${this._fetching ? "disabled" : ""}>${ICON2("refresh")}${this._fetching ? "Henter\u2026" : "Opdater"}</button></div></div>${this._warnings()}${this._hero()}${this._insights()}<div class="tabs" role="tablist" aria-label="V\xE6lg del af vejroversigten">${TABS4.map(([id, label2, mdi]) => `<button class="tab" id="wx-tab-${id}" role="tab" data-tab="${id}" data-focus="tab-${id}" aria-selected="${id === this._tab}" aria-controls="wx-panel" tabindex="${id === this._tab ? "0" : "-1"}">${ICON2(mdi)}${label2}</button>`).join("")}</div><div class="body" id="wx-panel" role="tabpanel" aria-label="${tabLabel}" aria-labelledby="wx-tab-${this._tab}">${body}${this._forecastError ? `<div class="error">${E(this._forecastError)}</div>` : ""}</div><div class="footer"><span>${ICON2("map-marker-outline")}${loc ? `${E(loc)} \xB7 ` : ""}${sun.night ? "Nat" : "Dag"}</span><span>${ICON2("information-outline")}DMI-m\xE5linger og prognose \xB7 satellit fra EUMETSAT</span></div></ha-card>`;
+    this._shell.innerHTML = `<style>${CSS8}</style><ha-card><div class="masthead"><div><div class="brand"><i></i> MRDonnii \xB7 DMI${loc ? ` \xB7 ${E(loc)}` : ""}</div><h2>${E(this._c.title)}</h2></div><div class="actions"><button class="action" data-action="motion" data-focus="motion" aria-pressed="${this._motion && !this._reduced.matches}" ${this._reduced.matches ? "disabled" : ""} title="${this._reduced.matches ? "Systemets indstilling for reduceret bev\xE6gelse respekteres." : ""}">${ICON2(this._motion ? "pause" : "play")}${this._reduced.matches ? "Rolig visning" : this._motion ? "Rolig visning" : "Animationer"}</button><button class="action" data-action="refresh" data-focus="refresh" ${this._fetching ? "disabled" : ""}>${ICON2("refresh")}${this._fetching ? "Henter\u2026" : "Opdater"}</button></div></div>${this._warnings()}${this._hero()}${this._insights()}<div class="tabs" role="tablist" aria-label="V\xE6lg del af vejroversigten">${TABS4.map(([id, label2, mdi]) => `<button class="tab" id="wx-tab-${id}" role="tab" data-tab="${id}" data-focus="tab-${id}" aria-selected="${id === this._tab}" aria-controls="wx-panel" tabindex="${id === this._tab ? "0" : "-1"}">${ICON2(mdi)}${label2}</button>`).join("")}</div><div class="body" id="wx-panel" role="tabpanel" aria-label="${tabLabel}" aria-labelledby="wx-tab-${this._tab}">${body}${this._forecastError ? `<div class="error">${E(this._forecastError)}</div>` : ""}</div><div class="footer"><span>${ICON2("map-marker-outline")}${loc ? `${E(loc)} \xB7 ` : ""}${sun.night ? "Nat" : "Dag"}</span><span>${ICON2("information-outline")}DMI-m\xE5linger og prognose \xB7 satellit fra EUMETSAT</span></div></ha-card>`;
     if (oldFrame) {
       const replacement = this._shell.querySelector(".map-iframe");
       if (replacement && replacement.src === oldFrame.src) {

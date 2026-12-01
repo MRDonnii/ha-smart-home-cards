@@ -609,6 +609,13 @@
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   },
   {
+    "slug": "ha-heat-report-card",
+    "name": "HA Heat Report Card",
+    "filename": "ha-heat-report-card.js",
+    "category": "Energy",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
     "slug": "ha-electricity-overview-card",
     "name": "HA Electricity Overview Card",
     "filename": "ha-electricity-overview-card.js",
