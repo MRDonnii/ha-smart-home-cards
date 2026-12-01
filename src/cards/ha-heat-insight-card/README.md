@@ -16,6 +16,9 @@ cooling: sensor.heat_meter_cooling     # optional
 power: sensor.heat_meter_power         # optional
 flow: sensor.heat_meter_flow           # optional
 price: sensor.heat_price               # optional, kr/kWh
+outdoor: sensor.outdoor_temperature   # optional: expected use this month
+weather: weather.home                  # optional: daily forecast for it
+# normals: [1.6, 1.5, …]               # optional: 12 monthly mean temperatures (default Denmark)
 split_day: { heat: sensor.heating_today, water: sensor.hot_water_today, extra: sensor.air_heating_today, extra_name: Of which air }
 split_month: { heat: sensor.heating_month, water: sensor.hot_water_month }
 ```

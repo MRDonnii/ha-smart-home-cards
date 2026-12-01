@@ -5,7 +5,7 @@
 import { keepScroll } from "../shared/keep-scroll.js";
 import { countUp } from "../shared/count-up.js";
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -35,6 +35,54 @@ export function weighted(rows) {
   const r = rows.filter((x) => Number.isFinite(x.q) && x.vol > 0);
   const v = r.reduce((s, x) => s + x.vol, 0);
   return v > 0 ? r.reduce((s, x) => s + x.q, 0) / v : NaN;
+}
+
+// Monthly mean temperature in Denmark, DMI climate normal 1991-2020 (January first).
+const NORMALS = [1.6, 1.5, 3.3, 7.2, 11.4, 14.5, 16.9, 16.9, 13.6, 9.4, 5.5, 2.8];
+const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+
+/**
+ * Expected heat use this month. What is already used is measured; the rest is the house's own heat use per degree (a line
+ * through the last 60 days, newest days weigh most) on the weather forecast, and on normal weather beyond it.
+ * rows: [{start, kwh, temp}] per day including today. forecast: [{t, temp}] per day.
+ */
+export function monthForecast({ rows, forecast = [], normals = NORMALS, now = new Date() }) {
+  const today = dayKey(now), y = now.getFullYear(), m = now.getMonth(), n = new Date(y, m + 1, 0).getDate();
+  const past = rows.filter((r) => dayKey(r.start) !== today && r.start < now.getTime() && r.kwh > 0);
+  if (past.length < 5) return null;
+  const fit = past.filter((r) => Number.isFinite(r.temp));
+  const weight = (r) => 0.5 ** ((now.getTime() - r.start) / 86400000 / 14);
+  const avg = past.slice(-14).reduce((a, r) => a + r.kwh, 0) / Math.min(14, past.length);
+  let a = avg, b = 0, sigma = 0;
+  if (fit.length >= 10) {
+    const W = fit.reduce((x, r) => x + weight(r), 0);
+    const mx = fit.reduce((x, r) => x + weight(r) * r.temp, 0) / W, my = fit.reduce((x, r) => x + weight(r) * r.kwh, 0) / W;
+    const sxx = fit.reduce((x, r) => x + weight(r) * (r.temp - mx) ** 2, 0), sxy = fit.reduce((x, r) => x + weight(r) * (r.temp - mx) * (r.kwh - my), 0);
+    if (sxx / W > 0.5 && sxy < 0) { b = sxy / sxx; a = my - b * mx; }
+    sigma = Math.sqrt(fit.reduce((x, r) => x + weight(r) * (r.kwh - a - b * r.temp) ** 2, 0) / W);
+  }
+  // No day uses less than the quietest measured day: below that there is only hot water left.
+  const floor = Math.min(...past.map((r) => r.kwh));
+  const use = (t) => Math.max(floor, a + b * t);
+  const normal = (d) => { const f = (d - 15) / 30, o = normals[(m + (f < 0 ? 11 : 1)) % 12]; return normals[m] + (o - normals[m]) * Math.abs(f); };
+  const fc = new Map(forecast.filter((f) => Number.isFinite(f.temp)).map((f) => [dayKey(f.t), f.temp]));
+  const got = new Map(rows.map((r) => [dayKey(r.start), r]));
+  const days = [];
+  let used = 0, rest = 0, normalDays = 0, fcDays = 0;
+  for (let d = 1; d <= n; d += 1) {
+    const t = new Date(y, m, d), k = dayKey(t), g = got.get(k);
+    const temp = fc.has(k) ? fc.get(k) : normal(d);
+    if (d < now.getDate()) { const v = g?.kwh || 0; used += v; days.push({ d, kwh: v, temp: g?.temp, kind: "used" }); continue; }
+    const isToday = d === now.getDate();
+    const left = isToday ? 1 - (now.getHours() * 60 + now.getMinutes()) / 1440 : 1;
+    const v = isToday ? g?.kwh || 0 : 0, e = use(temp) * left;
+    used += v; rest += e;
+    if (!isToday) { if (fc.has(k)) fcDays += 1; else normalDays += 1; }
+    days.push({ d, kwh: v + e, done: v, temp, kind: isToday ? "today" : fc.has(k) ? "forecast" : "normal" });
+  }
+  // Normal weather: a month's mean typically differs 1.8 K from the normal. Forecast: about 1 K. Plus 3 % for the house itself.
+  const spread = Math.hypot(normalDays * -b * 1.8, fcDays * -b, rest * 0.03, sigma * Math.sqrt(normalDays + fcDays));
+  return { total: used + rest, used, rest, low: Math.max(used, used + rest - spread), high: used + rest + spread, days, fcDays, normalDays, perDegree: -b };
 }
 
 class HAHeatInsightCard extends HTMLElement {
@@ -78,9 +126,29 @@ class HAHeatInsightCard extends HTMLElement {
       this._days = coolingRows(d, c);
       this._months = coolingRows(m, c).filter((r) => r.kwh > 0);
       this._err = "";
+      await this._loadForecast();
     } catch (e) { this._err = String(e?.message || e); }
     this._busy = false;
     this._render(true);
+  }
+
+  async _loadForecast() {
+    const c = this._config, h = this._hass;
+    const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - 60);
+    const ids = [c.energy, c.outdoor].filter(Boolean);
+    try {
+      const st = await h.callWS({ type: "recorder/statistics_during_period", start_time: from.toISOString(), statistic_ids: ids, period: "day", types: ["change", "mean"] });
+      const temp = new Map((st[c.outdoor] || []).map((r) => [r.start, r.mean]));
+      const rows = (st[c.energy] || []).map((r) => ({ start: r.start, kwh: Number(r.change), temp: Number.isFinite(temp.get(r.start)) ? temp.get(r.start) : NaN }));
+      let forecast = [];
+      if (c.weather) {
+        try {
+          const r = await h.callWS({ type: "call_service", domain: "weather", service: "get_forecasts", service_data: { type: "daily" }, target: { entity_id: c.weather }, return_response: true });
+          forecast = (r?.response?.[c.weather]?.forecast || []).map((f) => ({ t: Date.parse(f.datetime), temp: Number.isFinite(f.templow) ? (f.temperature + f.templow) / 2 : f.temperature }));
+        } catch { /* without a forecast the rest of the month is normal weather */ }
+      }
+      this._fc = monthForecast({ rows, forecast, normals: c.normals || NORMALS });
+    } catch { this._fc = null; }
   }
 
   _click(ev) {
@@ -88,6 +156,8 @@ class HAHeatInsightCard extends HTMLElement {
     if (mode) { this._mode = mode.dataset.mode; this._pick = null; this._render(); return; }
     const col = ev.target.closest?.("[data-col]");
     if (col) { this._pick = Number(col.dataset.col); this._render(); return; }
+    const day = ev.target.closest?.("[data-day]");
+    if (day) { this._day = Number(day.dataset.day); this._render(); return; }
     const ent = ev.target.closest?.("[data-entity]");
     if (ent?.dataset.entity) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: ent.dataset.entity } }));
   }
@@ -135,6 +205,30 @@ class HAHeatInsightCard extends HTMLElement {
 <div class="xlab ${months ? "few" : ""}">${rows.map((r, n) => `<span>${lab(r, n)}</span>`).join("")}</div>`;
   }
 
+  _expected() {
+    const f = this._fc;
+    if (!f) return "";
+    const c = this._config, price = this._num(c.price), now = new Date();
+    const prevAt = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prev = this._months.find((r) => { const d = new Date(r.start); return d.getMonth() === prevAt.getMonth() && d.getFullYear() === prevAt.getFullYear(); });
+    const name = now.toLocaleDateString("da-DK", { month: "long" }), prevName = prevAt.toLocaleDateString("da-DK", { month: "long" });
+    const r10 = (v) => Math.round(v / 10) * 10;
+    const top = Math.max(f.high, prev?.kwh || 0) * 1.02, pc = (v) => `${Math.min(100, v / top * 100).toFixed(1)}%`;
+    const diff = prev ? f.total - prev.kwh : NaN, max = Math.max(...f.days.map((d) => d.kwh), 1);
+    const what = { used: "brugt", today: "ventet i alt i dag", forecast: "ventet efter vejrudsigten", normal: "ventet ved normalt vejr" };
+    const pick = f.days.find((d) => d.d === this._day);
+    const basis = [f.fcDays ? `vejrudsigten for ${f.fcDays} ${f.fcDays === 1 ? "dag" : "dage"}` : "", f.normalDays ? `normalt ${esc(name)}svejr de sidste ${f.normalDays} ${f.normalDays === 1 ? "dag" : "dage"}` : ""].filter(Boolean).join(" og ");
+    return `<section class="panel"><div class="ph"><h3>Forventet forbrug i ${esc(name)}</h3><small>${basis ? `Bygger på jeres eget forbrug, ${basis}.` : "Sidste dag i måneden."}</small></div>
+<div class="exp"><div><b class="big" data-count="${Math.round(r10(f.total))}" data-dec="0">${fmt(r10(f.total))}</b><span class="unit">kWh</span></div>${Number.isFinite(price) ? `<div class="kr"><b>ca. ${fmt(r10(f.total * price))} kr</b><small>uden faste afgifter</small></div>` : ""}</div>
+<div class="prog"><i class="done" style="width:${pc(f.used)}"></i><i class="rest" style="left:${pc(f.used)};width:calc(${pc(f.total)} - ${pc(f.used)})"></i>${prev ? `<u style="left:${pc(prev.kwh)}"></u>` : ""}</div>
+<div class="lg"><span><i class="h"></i>Brugt indtil nu <b>${fmt(f.used)} kWh</b></span><span><i class="soft"></i>Ventet resten <b>${fmt(f.rest)} kWh</b></span>${prev ? `<span><i class="mark"></i>${esc(prevName)} <b>${fmt(prev.kwh)} kWh</b></span>` : ""}</div>
+<div class="chips"><span class="chip">Sandsynligvis mellem ${fmt(r10(f.low))} og ${fmt(r10(f.high))} kWh</span>${prev ? `<span class="chip">${fmt(Math.abs(r10(diff)))} kWh ${diff >= 0 ? "mere" : "mindre"} end ${esc(prevName)}</span>` : ""}${f.perDegree > 0 ? `<span class="chip">1 grad koldere koster ca. ${fmt(f.perDegree, 1)} kWh i døgnet</span>` : ""}</div>
+<div class="readout ex">${pick ? `<b>${pick.d}. ${esc(name)}</b><strong>${fmt(pick.kwh)} kWh</strong><span>${what[pick.kind]}${Number.isFinite(pick.temp) ? ` · ${fmt(pick.temp, 1)}° ude` : ""}</span>` : "<span>Tryk på en dag for detaljer.</span>"}</div>
+<div class="cols ecols">${f.days.map((d) => `<button class="col ${d.d === this._day ? "sel" : ""}" data-day="${d.d}" aria-label="${d.d}. ${esc(name)}: ${fmt(d.kwh)} kWh, ${what[d.kind]}"><i class="e ${d.kind}" style="height:${(d.kwh / max * 100).toFixed(1)}%;${d.kind === "today" ? `--done:${(d.done / d.kwh * 100).toFixed(0)}%` : ""}"></i></button>`).join("")}</div>
+<div class="xlab">${f.days.map((d) => `<span>${d.d === 1 || d.d % 7 === 0 ? d.d : ""}</span>`).join("")}</div>
+<div class="lg"><span><i class="h"></i>Brugt</span><span><i class="soft"></i>Efter vejrudsigten</span><span><i class="faint"></i>Normalt vejr</span></div></section>`;
+  }
+
   _lines(rows) {
     const r = rows.filter((x) => Number.isFinite(x.supply) && Number.isFinite(x.ret));
     if (r.length < 3) return "";
@@ -177,16 +271,16 @@ class HAHeatInsightCard extends HTMLElement {
     const good = diff >= 0;
     return `<div class="hi">
 <section class="hero ${good ? "" : "bad"}"><div class="aurora"></div>
-<div class="ring"><svg viewBox="0 0 150 150"><circle class="bg" cx="75" cy="75" r="${R}"/><circle class="arc" cx="75" cy="75" r="${R}" stroke-dasharray="${(C * k).toFixed(1)} ${C.toFixed(1)}"/><line class="tick" x1="75" y1="${75 + R - 9}" x2="75" y2="${75 + R + 9}"/></svg><div class="ring-in"><b data-count="${fmtNum(avg)}" data-dec="1">${fmt(avg, 1)}</b><span>K afkøling</span><small>seneste 30 dage</small></div></div>
+<div class="ring"><svg viewBox="0 0 150 150"><circle class="bg" cx="75" cy="75" r="${R}"/><circle class="arc" cx="75" cy="75" r="${R}" stroke-dasharray="${(C * k).toFixed(1)} ${C.toFixed(1)}"/><line class="tick" x1="75" y1="${75 + R - 9}" x2="75" y2="${75 + R + 9}"/></svg><div class="ring-in"><b ${Number.isFinite(avg) ? `data-count="${avg.toFixed(1)}" data-dec="1"` : ""}>${fmt(avg, 1)}</b><span>K afkøling</span><small>seneste 30 dage</small></div></div>
 <div class="id"><div class="eyebrow">${esc(c.title)}</div><h2>${fmt(Math.abs(diff), 1)} K ${good ? "bedre end" : "under"} kravet</h2><div class="mood ${good ? "" : "neg"}"><i></i>${good ? `Over kravet på ${fmt(g)} K` : `Under kravet på ${fmt(g)} K`}</div>
 <div class="chips"><span class="chip ${low.length ? "neg" : "pos"}">${low.length ? `${low.length} ${low.length === 1 ? "dag" : "dage"} under kravet` : "Ingen dage under kravet"}</span>${best ? `<span class="chip">Bedste dag ${dname(best)}: ${fmt(best.dt, 1)} K</span>` : ""}${worst ? `<span class="chip">Svageste dag ${dname(worst)}: ${fmt(worst.dt, 1)} K</span>` : ""}</div></div></section>
 <section class="panel pipe"><div class="end hot" data-entity="${esc(c.supply)}"><small>Fra fjernvarmen</small><b data-live="supply">—</b></div><div class="tube"><span class="flowline"></span><div class="mid" data-entity="${esc(c.cooling || "")}"><b data-live="cool">—</b><small>afkøling lige nu</small></div></div><div class="end cold" data-entity="${esc(c.return)}"><small>Tilbage</small><b data-live="ret">—</b></div><div class="pfoot">${c.power ? `<span data-entity="${esc(c.power)}">Effekt <b data-live="power">—</b></span>` : ""}${c.flow ? `<span data-entity="${esc(c.flow)}">Vand <b data-live="flow">—</b></span>` : ""}</div></section>
+${this._expected()}
 <section class="panel"><div class="ph row"><div><h3>${this._mode === "days" ? "Dag for dag" : "Måned for måned"}</h3><small>Tryk på en søjle for detaljer.</small></div><div class="seg"><button data-mode="days" class="${this._mode === "days" ? "on" : ""}">30 dage</button><button data-mode="months" class="${this._mode === "months" ? "on" : ""}">12 måneder</button></div></div>${this._mode === "days" ? this._columns(this._days, false) : this._columns(this._months, true)}</section>
 <div class="two">${this._lines(this._days)}${this._split()}</div>
 ${this._table()}</div>`;
   }
 }
-const fmtNum = (v) => (Number.isFinite(v) ? v.toFixed(1) : "");
 
 const STYLE = `
 :host{display:block;--ok:#0aac23;--bad:#f18a59;--h:#e76624;--w:#338ced;--l:color-mix(in srgb,var(--primary-text-color) 10%,transparent);color:var(--primary-text-color)}
@@ -217,6 +311,10 @@ const STYLE = `
 .sp+.sp{margin-top:18px}.sph{display:flex;justify-content:space-between;font-size:14px}.sph span{font-weight:800}.sbar{display:flex;gap:2px;height:20px;margin:8px 0 8px;border-radius:5px;overflow:hidden;background:var(--l)}.sbar i{flex:0 1 0}.lg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--secondary-text-color)}.lg b{color:var(--primary-text-color)}
 .tbl{display:grid}.tr{display:grid;grid-template-columns:104px minmax(0,1fr) 96px 78px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--l);font-size:13.5px}.tm{font-weight:800;text-transform:capitalize}.tm em,.tk em{display:block;font-style:normal;font-size:11.5px;font-weight:600;color:var(--secondary-text-color);text-transform:none}.tb{height:10px;border-radius:4px;background:var(--l);overflow:hidden}.tb i{display:block;height:100%;background:var(--w);border-radius:0 4px 4px 0}.tk{text-align:right;font-variant-numeric:tabular-nums}.tc{justify-self:end;font-weight:800;font-size:12.5px;padding:4px 8px;border-radius:8px;border:1px solid var(--c);white-space:nowrap;font-variant-numeric:tabular-nums}
 .tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}.tot span{font-size:12.5px;color:var(--secondary-text-color);padding:12px;border-radius:14px;background:color-mix(in srgb,var(--primary-text-color) 5%,transparent)}.tot b{display:block;font-size:17px;color:var(--primary-text-color)}
+.exp{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}.exp .big{font-size:42px;line-height:1;font-weight:850}.exp .unit{margin-left:8px;font-size:16px;font-weight:750;color:var(--secondary-text-color)}.kr{text-align:right}.kr b{display:block;font-size:20px;font-weight:850}.kr small{font-size:12px;color:var(--secondary-text-color)}
+.prog{position:relative;height:20px;border-radius:5px;background:var(--l);margin:14px 0 10px}.prog i{position:absolute;top:0;bottom:0}.prog .done{left:0;background:var(--h);border-radius:5px 0 0 5px}.prog .rest{background:color-mix(in srgb,var(--h) 45%,transparent);border-radius:0 5px 5px 0;margin-left:2px}.prog u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--primary-text-color)}
+.lg .soft{background:color-mix(in srgb,var(--h) 45%,transparent)}.lg .faint{background:color-mix(in srgb,var(--h) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--h) 60%,transparent)}.lg .mark{width:3px;background:var(--primary-text-color)}
+.readout.ex{min-height:26px;margin:16px 0 8px}.ecols{height:110px}.col i.e{opacity:1;background:var(--h)}.col i.forecast{background:color-mix(in srgb,var(--h) 45%,transparent)}.col i.normal{background:color-mix(in srgb,var(--h) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--h) 60%,transparent)}.col i.today{background:linear-gradient(0deg,var(--h) var(--done),color-mix(in srgb,var(--h) 45%,transparent) var(--done))}.ecols+.xlab{margin-bottom:10px}
 .muted{margin:0;color:var(--secondary-text-color)}
 @media(max-width:620px){.hero{grid-template-columns:1fr;justify-items:center;text-align:center}.chips{justify-content:center}.id h2{font-size:24px}.tr{grid-template-columns:82px minmax(0,1fr) 78px 74px;gap:8px}.end b{font-size:21px}.pipe{gap:10px}.panel,.hero{padding:15px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
