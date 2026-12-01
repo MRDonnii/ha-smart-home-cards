@@ -26,7 +26,7 @@ const STYLE = `
 .sax{display:flex;margin-top:5px}.sax span{flex:1;font-size:11px;color:var(--secondary-text-color)}.scap{margin-top:6px;font-size:13px;color:var(--secondary-text-color);line-height:1.4}.scap b{color:var(--primary-text-color)}.scap em{font-style:normal;display:inline-block;width:9px;height:9px;border-radius:3px;margin:0 5px 0 0}.scap span{display:inline-block;white-space:nowrap;margin-right:14px}
 .tube2{position:relative;height:56px;border-radius:999px;display:grid;place-items:center;overflow:hidden;background:linear-gradient(90deg,color-mix(in srgb,var(--w) 55%,transparent),color-mix(in srgb,var(--h) 70%,transparent))}.hero.on .tube2 .flowline{opacity:1;animation:hiflow 2.4s linear infinite}
 .hero .pipe{grid-template-columns:auto minmax(0,1fr) auto}.hero .pipe .end b{font-size:17px}
-@media(max-width:620px){.stats.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.stats.n3 .stat{padding:10px}}
+@media(max-width:620px){.stats.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.stats.n3 .stat{padding:10px}.stats.n3 .stat u{margin-left:0}}
 @media(max-width:470px){.stats.n3{grid-template-columns:1fr 1fr}.sbars{height:60px;gap:2px}}
 `;
 
