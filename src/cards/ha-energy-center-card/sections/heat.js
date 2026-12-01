@@ -23,6 +23,7 @@ export class HeatSection extends Section {
     const hero = card.config.heat_hero;
     this.hero = new HostCards(card, hero ? [{ bare: true, card: hero }] : [], "hero");
     this.hosted = new HostCards(card, card.config.heat_cards);
+    if (!this._ownChart()) this.panels = [];
   }
 
   mount(root) {
@@ -70,10 +71,13 @@ export class HeatSection extends Section {
       <div class="subtile st-info" ${opt("heat_flow")}><small>Flow</small><b class="num" data-ref="flow">—</b>${icon("mdi:waves-arrow-right", "tile-ic")}</div>
     </div>
   </section>
-  ${this.panels[0].html("a-full tall")}
+  ${this._ownChart() ? this.panels[0].html("a-full tall") : ""}
   ${this.hosted.html()}
 </div>`;
   }
+
+  /** `heat_history: false` leaves out the built-in chart, for a hosted card that draws its own. */
+  _ownChart() { return this.card.config.heat_history !== false; }
 
   /** `heat_subtitle` from the config; otherwise the meter line only when there is a live heat meter. */
   _subtitle() {
@@ -96,7 +100,7 @@ export class HeatSection extends Section {
     this.show("tiles", tiles > 0);
     this.refs.body?.classList.toggle("solo", !live);
     this.show("body", live || tiles > 0);
-    this.show(this.panels[0].el, c.has(this.panels[0].o.stat));
+    if (this.panels[0]) this.show(this.panels[0].el, c.has(this.panels[0].o.stat));
   }
 
   shown() {

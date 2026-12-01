@@ -23,5 +23,17 @@ assert.ok(Math.abs(f.used + f.rest - f.total) < 1e-9);
 const flat = Array.from({ length: 20 }, (_, i) => ({ start: +new Date(2026, 6, 1 + i), kwh: 6, temp: 18 }));
 assert.ok(Math.abs(monthForecast({ rows: flat, now: new Date(2026, 6, 21, 0) }).total - 186) < 1e-6);
 assert.equal(monthForecast({ rows: flat.slice(0, 2), now }), null);
+// Use chart: slots per period, and the difference only on finished bars measured in both periods.
+const { usageRange, usageRows, usageSummary, usageHtml } = await import("../src/cards/ha-heat-insight-card/usage.js");
+const at = new Date(2026, 11, 1, 22);
+assert.equal(usageRange("day", 0, at).slots.length, 24); assert.equal(usageRange("month", 1, at).slots.length, 30);
+assert.equal(usageRange("week", 0, at).slots[6].getTime(), +new Date(2026, 11, 1)); assert.equal(usageRange("week", 1, at).slots[6].getTime(), +new Date(2026, 10, 24));
+assert.equal(usageRange("year", 1, at).from.getFullYear(), 2025);
+const wk = usageRange("week", 0, at), rowsU = usageRows(wk, { e: wk.slots.map((x, i) => ({ start: +x, change: 100 + i })), o: [{ start: +wk.slots[0], mean: 3 }] }, { energy: "e", outdoor: "o" }, at);
+assert.equal(rowsU[6].state, "now"); assert.equal(rowsU[0].temp, 3);
+const prevU = rowsU.map((r, i) => ({ kwh: i === 0 ? NaN : 50, state: "done" }));
+const su = usageSummary(rowsU, prevU);
+assert.equal(su.total, 721); assert.equal(su.avg, 102.5); assert.equal(su.compared, 5); assert.ok(Math.abs(su.diff - 106) < 1e-9); assert.equal(su.max.kwh, 105);
+assert.ok(usageHtml({ kind: "week", off: 0, pick: rowsU[2].start, data: { range: wk, rows: rowsU, prev: prevU } }, 0.6).includes("102 kWh"));
 console.log("heat insight card tests passed");
 process.exit(0);
