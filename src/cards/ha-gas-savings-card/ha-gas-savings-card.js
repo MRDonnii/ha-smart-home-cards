@@ -5,6 +5,7 @@
 // that month's all-in gas price + the gas side's fixed amounts) → minus what district heating cost (kWh × price + fixed).
 import { keepScroll } from "../shared/keep-scroll.js";
 import { countUp } from "../shared/count-up.js";
+import { PRICE_HERO_STYLE } from "../shared/price-hero.js";
 
 const VERSION = "1.4.0";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
@@ -225,7 +226,7 @@ class HAGasSavingsCard extends HTMLElement {
     this._render();
   }
 
-  _render() { if (this.shadowRoot && this._config) keepScroll(this, () => { this.shadowRoot.innerHTML = `<style>${STYLE}</style>${this._html()}`; countUp(this.shadowRoot); }); }
+  _render() { if (this.shadowRoot && this._config) keepScroll(this, () => { this.shadowRoot.innerHTML = `<style>${STYLE}${PRICE_HERO_STYLE}.gs{--xa:var(--ok)}.gs.neg{--xa:var(--bad)}</style>${this._html()}`; countUp(this.shadowRoot); }); }
 
   _html() {
     const c = this._config;
@@ -266,30 +267,22 @@ class HAGasSavingsCard extends HTMLElement {
     const gasKwhHeat = (gasNow || gasAvg) / (c.kwh_per_m3 * c.efficiency);
     const max = Math.max(1, ...rows.map((r) => Math.max(r.gas, r.heat)));
     const R = 62, C = 2 * Math.PI * R;
-    return `<div class="gs">
+    return `<div class="gs ${saved < 0 ? "neg" : ""}">
   <section class="hero">
     <div class="aurora"></div>
+    <div class="xtop"><div><div class="xeye">${esc(c.title)}<span class="xpill"><i></i>${saved >= 0 ? "Billigere end gas" : "Dyrere end gas"}</span></div>
+      <div class="xmega"><b data-count="${Math.round(Math.abs(saved))}">${fmt(Math.abs(saved))}</b><span>${saved >= 0 ? "kr sparet" : "kr dyrere"}</span></div>
+      <div class="xsub">${c.switch_date ? `siden ${new Date(`${c.switch_date}T12:00:00`).toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" })}` : ""}${gasTot > 0 ? ` · ${fmt(Math.abs(saved / gasTot) * 100)} % ${saved >= 0 ? "billigere" : "dyrere"}` : ""}</div>
+      <div class="xmeta"><span><small>Gas i dag</small><b>${fmt(gasNow || gasAvg, 2)} kr/m³${Number.isFinite(trend) ? ` ${trend >= 0 ? "▲" : "▼"} ${fmt(Math.abs(trend), 1)} %` : ""}</b></span><span><small>Fjernvarme</small><b>${fmt(heatPrice, 2)} kr/kWh + ${fmt(c.heat_fixed_month)} kr/md.</b></span></div></div>
     <div class="ring"><svg viewBox="0 0 150 150"><circle class="bg" cx="75" cy="75" r="${R}"/><circle class="arc" cx="75" cy="75" r="${R}" stroke-dasharray="${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}"/></svg>
-      <div class="ring-in"><b data-count="${Math.round(pct)}" data-suf="%">${fmt(pct)}%</b><span>betalt hjem</span>${c.investment ? `<small>af ${fmt(c.investment)} kr</small>` : ""}</div></div>
-    <div class="id">
-      <div class="eyebrow">${esc(c.title)}</div>
-      <h2><span data-count="${Math.round(saved)}">${fmt(saved)}</span> kr sparet</h2>
-      <div class="mood ${saved >= 0 ? "" : "bad"}"><i></i>${saved >= 0 ? "billigere end gas" : "dyrere end gas"}${c.switch_date ? ` siden ${new Date(`${c.switch_date}T12:00:00`).toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" })}` : ""}</div>
-      <div class="chips">
-        <span class="chip gas"><ha-icon icon="mdi:fire"></ha-icon>Gas i dag ${fmt(gasNow || gasAvg, 2)} kr/m³${Number.isFinite(trend) ? ` · ${trend >= 0 ? "▲" : "▼"} ${fmt(Math.abs(trend), 1)} % siden sidste måned` : ""}</span>
-        <span class="chip heat"><ha-icon icon="mdi:radiator"></ha-icon>Fjernvarme ${fmt(heatPrice, 2)} kr/kWh + ${fmt(c.heat_fixed_month)} kr om måneden</span>
-        ${cur ? `<span class="chip"><ha-icon icon="mdi:calendar-today"></ha-icon>${cur.saved >= 0 ? "Sparet" : "Tabt"} i ${MONTHS[+cur.month.slice(5) - 1]}.: ${fmt(Math.abs(cur.saved))} kr</span>` : ""}
-        ${Number.isFinite(yearSaved) ? `<span class="chip good"><ha-icon icon="mdi:calendar-check"></ha-icon>Sparer ca. ${fmt(yearSaved)} kr om året</span>` : ""}
-        ${credit ? `<span class="chip good"><ha-icon icon="mdi:cash-plus"></ha-icon>${esc(c.credit_label || "Solgt gasfyr")} +${fmt(credit)} kr</span>` : ""}
-        ${Number.isFinite(yearsLeft) ? `<span class="chip"><ha-icon icon="mdi:timer-sand"></ha-icon>${yearsLeft <= 0 ? "Betalt hjem" : `Betalt om ca. ${fmt(yearsLeft, 1)} år`}</span>` : ""}
-      </div>
+      <div class="ring-in"><b data-count="${Math.round(pct)}" data-suf="%">${fmt(pct)}%</b><span>betalt hjem</span>${c.investment ? `<small>af ${fmt(c.investment)} kr</small>` : ""}</div></div></div>
+    <div class="xstats">
+      <div class="xstat"><small>Gas ville have kostet</small><b data-count="${Math.round(gasTot)}" data-suf=" kr">${fmt(gasTot)} kr</b><em>${fmt(sum("m3"))} m³ med afgifter${c.service_year ? " og service" : ""}</em></div>
+      <div class="xstat"><small>Fjernvarme har kostet</small><b data-count="${Math.round(heatTot)}" data-suf=" kr">${fmt(heatTot)} kr</b><em>${fmt(sum("kwh"))} kWh med faste udgifter</em></div>
+      <div class="xstat ${yearSaved >= 0 ? "ok" : "bad"}"><small>Om året</small><b>${Number.isFinite(yearSaved) ? `${fmt(yearSaved)} kr` : "—"}</b><em>${cur ? `${cur.saved >= 0 ? "sparet" : "tabt"} i ${MONTHS[+cur.month.slice(5) - 1]}.: ${fmt(Math.abs(cur.saved))} kr` : "ventet besparelse"}</em></div>
+      <div class="xstat"><small>Betalt hjem</small><b>${Number.isFinite(yearsLeft) ? (yearsLeft <= 0 ? "Nu" : `om ${fmt(yearsLeft, 1)} år`) : "—"}</b><em>${credit ? `${esc(c.credit_label || "Solgt gasfyr")} +${fmt(credit)} kr er med` : "&nbsp;"}</em></div>
     </div>
   </section>
-  <div class="grid">
-    <section class="panel stat"><span>Gas ville have kostet</span><b class="g" data-count="${Math.round(gasTot)}" data-suf=" kr">${fmt(gasTot)} kr</b><small>${fmt(sum("m3"))} m³ gas · alt med: afgifter, abonnement${c.service_year ? " og service" : ""}</small></section>
-    <section class="panel stat"><span>Fjernvarme har kostet</span><b class="h" data-count="${Math.round(heatTot)}" data-suf=" kr">${fmt(heatTot)} kr</b><small>${fmt(sum("kwh"))} kWh · alt med, også de faste udgifter</small></section>
-    <section class="panel stat"><span>Forskel</span><b class="${saved >= 0 ? "s" : "r"}">${saved >= 0 ? "+" : "−"}${fmt(Math.abs(saved))} kr</b><small>${gasTot > 0 ? `${fmt((saved / gasTot) * 100)} % ${saved >= 0 ? "billigere" : "dyrere"}` : ""}</small></section>
-  </div>
   ${forecast.length ? `<section class="panel fc">
     <div class="head"><span class="hicon blue"><ha-icon icon="mdi:crystal-ball"></ha-icon></span><div><h3>De næste 12 måneder</h3><p>Hvad gas og fjernvarme forventes at koste hver måned, når I bruger lige så meget varme som normalt</p></div><b class="fsum ${fSaved >= 0 ? "pos" : "neg"}">${fSaved >= 0 ? "+" : ""}${fmt(fSaved)} kr</b></div>
     <div class="fbars">${forecast.map((r) => `<div class="fcol" title="${MONTHS[+r.month.slice(5) - 1]}: gas ${fmt(r.gas)} kr · fjernvarme ${fmt(r.heat)} kr"><div class="fpair"><i class="g" style="height:${((r.gas / fMax) * 100).toFixed(1)}%"></i><i class="h" style="height:${((r.heat / fMax) * 100).toFixed(1)}%"></i></div><em class="${r.saved >= 0 ? "pos" : "neg"}">${r.saved >= 0 ? "+" : ""}${fmt(r.saved / 1000, 1)}k</em><span>${MONTHS[+r.month.slice(5) - 1]}</span></div>`).join("")}</div>

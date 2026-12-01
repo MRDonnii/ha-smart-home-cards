@@ -7,8 +7,9 @@
 // energy dashboard's cost sensor), and the charger's meter for the car (its share of the kr at the month's average price).
 import { keepScroll } from "../shared/keep-scroll.js";
 import { countUp } from "../shared/count-up.js";
+import { PRICE_HERO_STYLE } from "../shared/price-hero.js";
 
-const VERSION = "1.2.1";
+const VERSION = "1.3.0";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -103,7 +104,7 @@ class HAElectricityOverviewCard extends HTMLElement {
     this._render();
   }
 
-  _render() { if (this.shadowRoot && this._config) keepScroll(this, () => { this.shadowRoot.innerHTML = `<style>${STYLE}</style>${this._html()}`; this._liveAt = 0; this._live(); countUp(this.shadowRoot); }); }
+  _render() { if (this.shadowRoot && this._config) keepScroll(this, () => { this.shadowRoot.innerHTML = `<style>${STYLE}${PRICE_HERO_STYLE}.eo{--xa:var(--lv)}</style>${this._html()}`; this._liveAt = 0; this._live(); countUp(this.shadowRoot); }); }
   // Live power without drawing the card again (the animations would start over every few seconds).
   _live() {
     if (Date.now() - (this._liveAt || 0) < 4000) return; this._liveAt = Date.now();
@@ -153,33 +154,25 @@ class HAElectricityOverviewCard extends HTMLElement {
     const proj = mNow && elapsed > 0.5 ? (mNow.kr / elapsed) * dim : NaN;
     const prev = months.find((m) => m.month === ym(new Date(now.getFullYear(), now.getMonth() - 1, 1)));
     const R = 62, C = 2 * Math.PI * R; const ringPct = Math.max(2, Math.min(100, cheaperThan));
-    const lvText = { cheap: "Billig strøm lige nu", normal: "Normal strømpris", dear: "Dyr strøm lige nu" }[lv];
+    const lvText = { cheap: "Billig", normal: "Normal pris", dear: "Dyr" }[lv];
     const winTxt = win ? `kl. ${hh(win.start)}–${hh(win.end)}${win.start.getDate() !== now.getDate() ? " i morgen" : ""}` : "";
     return `<div class="eo lv-${lv}">
   <section class="hero">
     <div class="aurora"></div>
+    <div class="xtop"><div><div class="xeye">${esc(c.title)}<span class="xpill"><i></i>${lvText}</span></div>
+      <div class="xmega"><b data-count="${pNow.toFixed(2)}" data-dec="2">${fmt(pNow, 2)}</b><span>kr/kWh</span></div>
+      <div class="xsub">${fmt(Math.abs(diff))} % ${diff <= 0 ? "billigere" : "dyrere"} end dagens snit på ${fmt(tAvg, 2)} kr</div>
+      <div class="xmeta">${Number.isFinite(spot) ? `<span><small>Ren strøm</small><b>${fmt(spot, 2)} kr</b></span><span><small>Afgifter</small><b>${fmt(pNow - spot, 2)} kr</b></span>` : ""}${Number.isFinite(co2) ? `<span><small>CO₂</small><b>${fmt(co2)} g${Number.isFinite(fossil) ? ` · ${fmt(fossil)} % fossil` : ""}</b></span>` : ""}</div></div>
     <div class="ring"><svg viewBox="0 0 150 150"><circle class="bg" cx="75" cy="75" r="${R}"/><circle class="arc" cx="75" cy="75" r="${R}" style="--len:${(C * ringPct / 100).toFixed(1)}" stroke-dasharray="${(C * ringPct / 100).toFixed(1)} ${C.toFixed(1)}"/></svg>
-      <div class="ring-in"><b data-count="${pNow.toFixed(2)}" data-dec="2">${fmt(pNow, 2)}</b><span>kr/kWh nu</span><small>billigere end ${fmt(cheaperThan)} % af døgnet</small></div></div>
-    <div class="id">
-      <div class="eyebrow">${esc(c.title)}</div>
-      <h2>${lvText}</h2>
-      <div class="mood"><i></i>${fmt(Math.abs(diff))} % ${diff <= 0 ? "billigere" : "dyrere"} end dagens gennemsnit (${fmt(tAvg, 2)} kr)${win ? ` · billigst ${winTxt}` : ""}</div>
-      <div class="chips">
-        <span class="chip live"><span class="flow"><i></i><i></i><i></i></span><ha-icon icon="mdi:home-lightning-bolt"></ha-icon>Hus <b data-live="house">—</b></span>
-        ${c.car_power ? `<span class="chip live car-flow"><ha-icon icon="mdi:car-electric"></ha-icon>Bil <b data-live="car">—</b></span>` : ""}
-        ${Number.isFinite(spot) ? `<span class="chip"><ha-icon icon="mdi:transmission-tower"></ha-icon>Strøm ${fmt(spot, 2)} kr + afgifter ${fmt(pNow - spot, 2)} kr</span>` : ""}
-        ${Number.isFinite(co2) ? `<span class="chip"><ha-icon icon="mdi:molecule-co2"></ha-icon>${fmt(co2)} g/kWh${Number.isFinite(fossil) ? ` · ${fmt(fossil)} % fossil` : ""}</span>` : ""}
-        <span class="chip"><ha-icon icon="mdi:arrow-collapse-vertical"></ha-icon>I dag ${fmt(tMin, 2)}–${fmt(tMax, 2)} kr</span>
-        ${tomorrow.length ? `<span class="chip good"><ha-icon icon="mdi:calendar-arrow-right"></ha-icon>I morgen ${fmt(tomMin, 2)}–${fmt(tomMax, 2)} kr</span>` : ""}
-      </div>
+      <div class="ring-in"><b>${fmt(cheaperThan)} %</b><small>af døgnet er dyrere end nu</small></div></div></div>
+    ${this._flowHtml(pNow)}
+    <div class="xstats">
+      <div class="xstat"><small>I dag</small><b data-count="${Math.round(dNow.kr)}" data-suf=" kr">${fmt(dNow.kr)} kr</b><em>${fmt(dNow.kwh, 1)} kWh${dNow.kwh > 0 ? ` · ${fmt(dNow.kr / dNow.kwh, 2)} kr/kWh` : ""}${dNow.car > 0.1 ? ` · bil ${fmt(dNow.car, 1)} kWh` : ""}</em></div>
+      <div class="xstat"><small>Denne måned</small><b data-count="${Math.round(mNow?.kr || 0)}" data-suf=" kr">${fmt(mNow?.kr)} kr</b><em>${fmt(mNow?.kwh)} kWh${Number.isFinite(proj) ? ` · ca. ${fmt(proj)} kr i alt` : ""}${prev ? `<br>${MONTHS[(now.getMonth() + 11) % 12]}: ${fmt(prev.kr)} kr` : ""}</em></div>
+      <div class="xstat ${mNow && mNow.avg <= tAvg ? "ok" : "bad"}"><small>Betalt pr. kWh</small><b data-count="${(mNow?.avg || 0).toFixed(2)}" data-dec="2" data-suf=" kr">${fmt(mNow?.avg, 2)} kr</b><em>snit i ${MONTHS[now.getMonth()]}${mNow?.car > 0 ? ` · bilen brugte ${fmt((mNow.car / mNow.kwh) * 100)} %` : ""}</em></div>
+      <div class="xstat ok"><small>Billigste ${c.window_hours} timer</small><b>${winTxt ? winTxt.replace("kl. ", "") : "—"}</b><em>${win ? `${fmt(win.avg, 2)} kr/kWh · ` : ""}${tomorrow.length ? `i morgen ${fmt(tomMin, 2)}–${fmt(tomMax, 2)} kr` : `i dag ${fmt(tMin, 2)}–${fmt(tMax, 2)} kr`}</em></div>
     </div>
   </section>
-  ${this._flowHtml(pNow)}
-  <div class="grid">
-    <section class="panel stat"><span>I dag</span><b class="e" data-count="${Math.round(dNow.kr)}" data-suf=" kr">${fmt(dNow.kr)} kr</b><small>${fmt(dNow.kwh, 1)} kWh${dNow.kwh > 0 ? ` · ${fmt(dNow.kr / dNow.kwh, 2)} kr/kWh i snit` : ""}${dNow.car > 0.1 ? ` · bil ${fmt(dNow.car, 1)} kWh` : ""}</small></section>
-    <section class="panel stat"><span>Denne måned</span><b class="h" data-count="${Math.round(mNow?.kr || 0)}" data-suf=" kr">${fmt(mNow?.kr)} kr</b><small>${fmt(mNow?.kwh)} kWh${Number.isFinite(proj) ? ` · ≈ ${fmt(proj)} kr for hele ${MONTHS[now.getMonth()]}` : ""}${prev ? ` · ${MONTHS[now.getMonth() - 1 < 0 ? 11 : now.getMonth() - 1]}: ${fmt(prev.kr)} kr` : ""}</small></section>
-    <section class="panel stat"><span>Betalt pr. kWh</span><b class="${mNow && mNow.avg <= tAvg ? "s" : "r"}" data-count="${(mNow?.avg || 0).toFixed(2)}" data-dec="2" data-suf=" kr">${fmt(mNow?.avg, 2)} kr</b><small>i gennemsnit i ${MONTHS[now.getMonth()]}.${mNow?.car > 0 ? ` · bilen brugte ${fmt((mNow.car / mNow.kwh) * 100)} % af strømmen` : ""}</small></section>
-  </div>
   <section class="panel">
     <div class="head"><span class="hicon amber"><ha-icon icon="mdi:chart-bar"></ha-icon></span><div><h3>Prisen ${tomorrow.length ? "i dag og i morgen" : "i dag"}</h3><p>Grøn er billig, gul er normal, rød er dyr. De billigste og dyreste ${c.window_hours} timer er markeret</p></div>${win ? `<span class="fsum pos">${winTxt}</span>` : ""}</div>
     ${this._priceCurve(today, tomorrow, win, now, tAvg)}
@@ -197,13 +190,13 @@ ${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
   // strøm der løber i ledningerne, et hus der pulserer efter forbruget og bilens batteri som en ring, der lyser, når den lader.
   _flowHtml(pNow) {
     const c = this._config; if (!c.house_power && !c.car_power && !c.grid_power) return "";
-    return `<section class="panel flowp"><div class="fl">
+    return `<div class="fl">
       <div class="node gridn"><div class="orb"><ha-icon icon="mdi:transmission-tower"></ha-icon></div><b>${fmt(pNow, 2)} kr/kWh</b><span>Elnettet</span></div>
       <div class="wire w1"><i></i><em data-live="grid">—</em></div>
       <div class="node house"><div class="orb"><span class="ping"></span><span class="ping p2"></span><ha-icon icon="mdi:home-lightning-bolt"></ha-icon></div><b data-live="house2">—</b><span>Huset</span><em class="krt" data-live="krt">—</em></div>
       ${c.car_power || c.car_battery ? `<div class="wire w2"><i></i><em data-live="car2"></em></div>
       <div class="node car"><div class="orb batt"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="arc" data-live-arc cx="50" cy="50" r="44" stroke-dasharray="0 999"/><circle class="sweep" cx="50" cy="50" r="44"/></svg><ha-icon icon="mdi:car-electric"></ha-icon><span class="bolt"><ha-icon icon="mdi:lightning-bolt"></ha-icon></span></div><b data-live="soc">—</b><span data-live="carstate">${esc(c.car_name || "Bilen")}</span></div>` : ""}
-    </div></section>`;
+    </div>`;
   }
 
   // Priskurven (Claude AI, 2026-11-24; bruger: "det er jo strøm, og det er jo priser … flot og sjovt og eksklusivt"):
@@ -228,7 +221,9 @@ ${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
     const band = (w, cls) => { if (!w) return ""; const x0 = w.i * step, x1 = (w.i + this._config.window_hours) * step; return `<rect class="band ${cls}" x="${x0.toFixed(1)}" y="${PT - 14}" width="${(x1 - x0).toFixed(1)}" height="${H - PT - PB + 14}" rx="10"/>`; };
     const pc = (x) => `${((x / W) * 100).toFixed(2)}%`; const tc = (y) => `${((y / H) * 100).toFixed(2)}%`;
     const tomI = today.length && tomorrow.length ? today.length : -1;
-    const lbl = (w, cls, txt) => (w ? `<div class="clab ${cls}" style="left:${pc(((w.i + this._config.window_hours / 2) * step))};top:${tc(PT - 30)}">${txt}</div>` : "");
+    // Two bands close together: the second label goes one row down, so they never cover each other.
+    const near = win && dear && Math.abs(dear.i - win.i) / n < 0.34;
+    const lbl = (w, cls, txt) => (w ? `<div class="clab ${cls}" style="left:clamp(74px,${pc(((w.i + this._config.window_hours / 2) * step))},calc(100% - 74px));top:calc(${tc(PT - 30)} + ${near && cls === "cheap" ? 27 : 0}px)">${txt}</div>` : "");
     return `<div class="curve">
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
         <defs><linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="0" y1="${Y(max).toFixed(1)}" x2="0" y2="${Y(min).toFixed(1)}">${stops}</linearGradient>

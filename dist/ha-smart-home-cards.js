@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.331 */
+/* MRDonnii Smart Home Cards v0.5.332 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -76915,6 +76915,22 @@ if (!window.customCards.some((c2) => c2.type === CARD_TAG3)) {
   window.customCards.push({ type: CARD_TAG3, name: "Elforbrug i kr", description: `Elforbruget i kroner m\xE5ned for m\xE5ned og \xE5r for \xE5r, fra regningerne og HA's m\xE5ling (v${VERSION60}).`, preview: false });
 }
 
+// src/cards/shared/price-hero.js
+var PRICE_HERO_STYLE = `
+.hero,.panel{border-radius:20px}
+.hero,.eo .hero,.gs .hero{display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;text-align:left;gap:18px;padding:20px;background:linear-gradient(160deg,color-mix(in srgb,var(--xa) 14%,transparent),color-mix(in srgb,var(--primary-text-color) 4%,transparent) 45%,rgba(51,140,237,.12)),var(--s)}
+.xtop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;min-width:0}.xeye{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:17px;font-weight:850}
+.xpill{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:750;padding:4px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--xa) 65%,transparent);background:color-mix(in srgb,var(--primary-text-color) 6%,transparent)}.xpill i{width:8px;height:8px;border-radius:50%;background:var(--xa)}
+.xmega{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-top:10px}.xmega b{font-size:clamp(42px,10.5vw,62px);line-height:1;font-weight:850;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.xmega span{font-size:19px;font-weight:750;color:var(--secondary-text-color)}
+.xsub{margin-top:6px;font-size:13px;line-height:1.4;color:var(--secondary-text-color)}.xmeta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px}.xmeta small{display:block;font-size:11.5px;color:var(--secondary-text-color)}.xmeta b{font-size:15px;font-variant-numeric:tabular-nums}
+.xstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.xstat{min-width:0;padding:12px 14px;border-radius:15px;background:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);border:1px solid var(--l)}.xstat.ok{border-color:color-mix(in srgb,var(--ok) 65%,transparent)}.xstat.bad{border-color:color-mix(in srgb,var(--bad) 65%,transparent)}
+.xstat small{display:block;font-size:12px;color:var(--secondary-text-color)}.xstat b{display:block;margin:3px 0 2px;font-size:21px;font-weight:850;line-height:1.2;font-variant-numeric:tabular-nums}.xstat em{display:block;font-style:normal;font-size:12px;line-height:1.35;color:var(--secondary-text-color)}
+.ring .arc{filter:none!important}.hero .fl{margin:0}
+.head h3{font-size:17px;font-weight:850}
+@media(max-width:720px){.hero,.eo .hero,.gs .hero{grid-template-columns:minmax(0,1fr);justify-items:stretch;text-align:left;padding:16px}.xstats{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .ring{width:132px;height:132px}.duel{grid-template-columns:repeat(2,minmax(0,1fr))!important}.duel>.vs{display:none}.dt b{font-size:22px!important}.scen{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}}
+@media(max-width:470px){.hero .ring{width:112px;height:112px}.ring-in b{font-size:22px!important}.ring-in small{font-size:9px!important;max-width:78px!important}.hero .wire em{display:none}.xstat{padding:10px}.xstat b{font-size:18px}.scen,.duel{grid-template-columns:minmax(0,1fr)!important}}
+`;
+
 // src/cards/ha-gas-savings-card/ha-gas-savings-card.js
 var VERSION61 = "1.4.0";
 var MONTHS7 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
@@ -77188,7 +77204,7 @@ var HAGasSavingsCard = class extends HTMLElement {
   }
   _render() {
     if (this.shadowRoot && this._config) keepScroll(this, () => {
-      this.shadowRoot.innerHTML = `<style>${STYLE16}</style>${this._html()}`;
+      this.shadowRoot.innerHTML = `<style>${STYLE16}${PRICE_HERO_STYLE}.gs{--xa:var(--ok)}.gs.neg{--xa:var(--bad)}</style>${this._html()}`;
       countUp(this.shadowRoot);
     });
   }
@@ -77242,30 +77258,22 @@ var HAGasSavingsCard = class extends HTMLElement {
     const gasKwhHeat = (gasNow || gasAvg) / (c2.kwh_per_m3 * c2.efficiency);
     const max = Math.max(1, ...rows.map((r) => Math.max(r.gas, r.heat)));
     const R2 = 62, C3 = 2 * Math.PI * R2;
-    return `<div class="gs">
+    return `<div class="gs ${saved < 0 ? "neg" : ""}">
   <section class="hero">
     <div class="aurora"></div>
+    <div class="xtop"><div><div class="xeye">${esc17(c2.title)}<span class="xpill"><i></i>${saved >= 0 ? "Billigere end gas" : "Dyrere end gas"}</span></div>
+      <div class="xmega"><b data-count="${Math.round(Math.abs(saved))}">${fmt13(Math.abs(saved))}</b><span>${saved >= 0 ? "kr sparet" : "kr dyrere"}</span></div>
+      <div class="xsub">${c2.switch_date ? `siden ${(/* @__PURE__ */ new Date(`${c2.switch_date}T12:00:00`)).toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" })}` : ""}${gasTot > 0 ? ` \xB7 ${fmt13(Math.abs(saved / gasTot) * 100)} % ${saved >= 0 ? "billigere" : "dyrere"}` : ""}</div>
+      <div class="xmeta"><span><small>Gas i dag</small><b>${fmt13(gasNow || gasAvg, 2)} kr/m\xB3${Number.isFinite(trend) ? ` ${trend >= 0 ? "\u25B2" : "\u25BC"} ${fmt13(Math.abs(trend), 1)} %` : ""}</b></span><span><small>Fjernvarme</small><b>${fmt13(heatPrice, 2)} kr/kWh + ${fmt13(c2.heat_fixed_month)} kr/md.</b></span></div></div>
     <div class="ring"><svg viewBox="0 0 150 150"><circle class="bg" cx="75" cy="75" r="${R2}"/><circle class="arc" cx="75" cy="75" r="${R2}" stroke-dasharray="${(C3 * pct7 / 100).toFixed(1)} ${C3.toFixed(1)}"/></svg>
-      <div class="ring-in"><b data-count="${Math.round(pct7)}" data-suf="%">${fmt13(pct7)}%</b><span>betalt hjem</span>${c2.investment ? `<small>af ${fmt13(c2.investment)} kr</small>` : ""}</div></div>
-    <div class="id">
-      <div class="eyebrow">${esc17(c2.title)}</div>
-      <h2><span data-count="${Math.round(saved)}">${fmt13(saved)}</span> kr sparet</h2>
-      <div class="mood ${saved >= 0 ? "" : "bad"}"><i></i>${saved >= 0 ? "billigere end gas" : "dyrere end gas"}${c2.switch_date ? ` siden ${(/* @__PURE__ */ new Date(`${c2.switch_date}T12:00:00`)).toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" })}` : ""}</div>
-      <div class="chips">
-        <span class="chip gas"><ha-icon icon="mdi:fire"></ha-icon>Gas i dag ${fmt13(gasNow || gasAvg, 2)} kr/m\xB3${Number.isFinite(trend) ? ` \xB7 ${trend >= 0 ? "\u25B2" : "\u25BC"} ${fmt13(Math.abs(trend), 1)} % siden sidste m\xE5ned` : ""}</span>
-        <span class="chip heat"><ha-icon icon="mdi:radiator"></ha-icon>Fjernvarme ${fmt13(heatPrice, 2)} kr/kWh + ${fmt13(c2.heat_fixed_month)} kr om m\xE5neden</span>
-        ${cur ? `<span class="chip"><ha-icon icon="mdi:calendar-today"></ha-icon>${cur.saved >= 0 ? "Sparet" : "Tabt"} i ${MONTHS7[+cur.month.slice(5) - 1]}.: ${fmt13(Math.abs(cur.saved))} kr</span>` : ""}
-        ${Number.isFinite(yearSaved) ? `<span class="chip good"><ha-icon icon="mdi:calendar-check"></ha-icon>Sparer ca. ${fmt13(yearSaved)} kr om \xE5ret</span>` : ""}
-        ${credit ? `<span class="chip good"><ha-icon icon="mdi:cash-plus"></ha-icon>${esc17(c2.credit_label || "Solgt gasfyr")} +${fmt13(credit)} kr</span>` : ""}
-        ${Number.isFinite(yearsLeft) ? `<span class="chip"><ha-icon icon="mdi:timer-sand"></ha-icon>${yearsLeft <= 0 ? "Betalt hjem" : `Betalt om ca. ${fmt13(yearsLeft, 1)} \xE5r`}</span>` : ""}
-      </div>
+      <div class="ring-in"><b data-count="${Math.round(pct7)}" data-suf="%">${fmt13(pct7)}%</b><span>betalt hjem</span>${c2.investment ? `<small>af ${fmt13(c2.investment)} kr</small>` : ""}</div></div></div>
+    <div class="xstats">
+      <div class="xstat"><small>Gas ville have kostet</small><b data-count="${Math.round(gasTot)}" data-suf=" kr">${fmt13(gasTot)} kr</b><em>${fmt13(sum2("m3"))} m\xB3 med afgifter${c2.service_year ? " og service" : ""}</em></div>
+      <div class="xstat"><small>Fjernvarme har kostet</small><b data-count="${Math.round(heatTot)}" data-suf=" kr">${fmt13(heatTot)} kr</b><em>${fmt13(sum2("kwh"))} kWh med faste udgifter</em></div>
+      <div class="xstat ${yearSaved >= 0 ? "ok" : "bad"}"><small>Om \xE5ret</small><b>${Number.isFinite(yearSaved) ? `${fmt13(yearSaved)} kr` : "\u2014"}</b><em>${cur ? `${cur.saved >= 0 ? "sparet" : "tabt"} i ${MONTHS7[+cur.month.slice(5) - 1]}.: ${fmt13(Math.abs(cur.saved))} kr` : "ventet besparelse"}</em></div>
+      <div class="xstat"><small>Betalt hjem</small><b>${Number.isFinite(yearsLeft) ? yearsLeft <= 0 ? "Nu" : `om ${fmt13(yearsLeft, 1)} \xE5r` : "\u2014"}</b><em>${credit ? `${esc17(c2.credit_label || "Solgt gasfyr")} +${fmt13(credit)} kr er med` : "&nbsp;"}</em></div>
     </div>
   </section>
-  <div class="grid">
-    <section class="panel stat"><span>Gas ville have kostet</span><b class="g" data-count="${Math.round(gasTot)}" data-suf=" kr">${fmt13(gasTot)} kr</b><small>${fmt13(sum2("m3"))} m\xB3 gas \xB7 alt med: afgifter, abonnement${c2.service_year ? " og service" : ""}</small></section>
-    <section class="panel stat"><span>Fjernvarme har kostet</span><b class="h" data-count="${Math.round(heatTot)}" data-suf=" kr">${fmt13(heatTot)} kr</b><small>${fmt13(sum2("kwh"))} kWh \xB7 alt med, ogs\xE5 de faste udgifter</small></section>
-    <section class="panel stat"><span>Forskel</span><b class="${saved >= 0 ? "s" : "r"}">${saved >= 0 ? "+" : "\u2212"}${fmt13(Math.abs(saved))} kr</b><small>${gasTot > 0 ? `${fmt13(saved / gasTot * 100)} % ${saved >= 0 ? "billigere" : "dyrere"}` : ""}</small></section>
-  </div>
   ${forecast.length ? `<section class="panel fc">
     <div class="head"><span class="hicon blue"><ha-icon icon="mdi:crystal-ball"></ha-icon></span><div><h3>De n\xE6ste 12 m\xE5neder</h3><p>Hvad gas og fjernvarme forventes at koste hver m\xE5ned, n\xE5r I bruger lige s\xE5 meget varme som normalt</p></div><b class="fsum ${fSaved >= 0 ? "pos" : "neg"}">${fSaved >= 0 ? "+" : ""}${fmt13(fSaved)} kr</b></div>
     <div class="fbars">${forecast.map((r) => `<div class="fcol" title="${MONTHS7[+r.month.slice(5) - 1]}: gas ${fmt13(r.gas)} kr \xB7 fjernvarme ${fmt13(r.heat)} kr"><div class="fpair"><i class="g" style="height:${(r.gas / fMax * 100).toFixed(1)}%"></i><i class="h" style="height:${(r.heat / fMax * 100).toFixed(1)}%"></i></div><em class="${r.saved >= 0 ? "pos" : "neg"}">${r.saved >= 0 ? "+" : ""}${fmt13(r.saved / 1e3, 1)}k</em><span>${MONTHS7[+r.month.slice(5) - 1]}</span></div>`).join("")}</div>
@@ -77341,7 +77349,7 @@ window.customCards.push({ type: "ha-gas-savings-card", name: "HA Gas Savings Car
 console.info(`%c HA-GAS-SAVINGS-CARD %c ${VERSION61} `, "color:#111;background:#4fe0a6;font-weight:700", "color:#4fe0a6;background:#111");
 
 // src/cards/ha-electricity-overview-card/ha-electricity-overview-card.js
-var VERSION62 = "1.2.1";
+var VERSION62 = "1.3.0";
 var MONTHS8 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 var fmt14 = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
 var esc18 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
@@ -77515,7 +77523,7 @@ var HAElectricityOverviewCard = class extends HTMLElement {
   }
   _render() {
     if (this.shadowRoot && this._config) keepScroll(this, () => {
-      this.shadowRoot.innerHTML = `<style>${STYLE17}</style>${this._html()}`;
+      this.shadowRoot.innerHTML = `<style>${STYLE17}${PRICE_HERO_STYLE}.eo{--xa:var(--lv)}</style>${this._html()}`;
       this._liveAt = 0;
       this._live();
       countUp(this.shadowRoot);
@@ -77596,33 +77604,25 @@ var HAElectricityOverviewCard = class extends HTMLElement {
     const prev = months.find((m) => m.month === ym2(new Date(now.getFullYear(), now.getMonth() - 1, 1)));
     const R2 = 62, C3 = 2 * Math.PI * R2;
     const ringPct = Math.max(2, Math.min(100, cheaperThan));
-    const lvText = { cheap: "Billig str\xF8m lige nu", normal: "Normal str\xF8mpris", dear: "Dyr str\xF8m lige nu" }[lv2];
+    const lvText = { cheap: "Billig", normal: "Normal pris", dear: "Dyr" }[lv2];
     const winTxt = win ? `kl. ${hh3(win.start)}\u2013${hh3(win.end)}${win.start.getDate() !== now.getDate() ? " i morgen" : ""}` : "";
     return `<div class="eo lv-${lv2}">
   <section class="hero">
     <div class="aurora"></div>
+    <div class="xtop"><div><div class="xeye">${esc18(c2.title)}<span class="xpill"><i></i>${lvText}</span></div>
+      <div class="xmega"><b data-count="${pNow.toFixed(2)}" data-dec="2">${fmt14(pNow, 2)}</b><span>kr/kWh</span></div>
+      <div class="xsub">${fmt14(Math.abs(diff))} % ${diff <= 0 ? "billigere" : "dyrere"} end dagens snit p\xE5 ${fmt14(tAvg, 2)} kr</div>
+      <div class="xmeta">${Number.isFinite(spot) ? `<span><small>Ren str\xF8m</small><b>${fmt14(spot, 2)} kr</b></span><span><small>Afgifter</small><b>${fmt14(pNow - spot, 2)} kr</b></span>` : ""}${Number.isFinite(co2) ? `<span><small>CO\u2082</small><b>${fmt14(co2)} g${Number.isFinite(fossil) ? ` \xB7 ${fmt14(fossil)} % fossil` : ""}</b></span>` : ""}</div></div>
     <div class="ring"><svg viewBox="0 0 150 150"><circle class="bg" cx="75" cy="75" r="${R2}"/><circle class="arc" cx="75" cy="75" r="${R2}" style="--len:${(C3 * ringPct / 100).toFixed(1)}" stroke-dasharray="${(C3 * ringPct / 100).toFixed(1)} ${C3.toFixed(1)}"/></svg>
-      <div class="ring-in"><b data-count="${pNow.toFixed(2)}" data-dec="2">${fmt14(pNow, 2)}</b><span>kr/kWh nu</span><small>billigere end ${fmt14(cheaperThan)} % af d\xF8gnet</small></div></div>
-    <div class="id">
-      <div class="eyebrow">${esc18(c2.title)}</div>
-      <h2>${lvText}</h2>
-      <div class="mood"><i></i>${fmt14(Math.abs(diff))} % ${diff <= 0 ? "billigere" : "dyrere"} end dagens gennemsnit (${fmt14(tAvg, 2)} kr)${win ? ` \xB7 billigst ${winTxt}` : ""}</div>
-      <div class="chips">
-        <span class="chip live"><span class="flow"><i></i><i></i><i></i></span><ha-icon icon="mdi:home-lightning-bolt"></ha-icon>Hus <b data-live="house">\u2014</b></span>
-        ${c2.car_power ? `<span class="chip live car-flow"><ha-icon icon="mdi:car-electric"></ha-icon>Bil <b data-live="car">\u2014</b></span>` : ""}
-        ${Number.isFinite(spot) ? `<span class="chip"><ha-icon icon="mdi:transmission-tower"></ha-icon>Str\xF8m ${fmt14(spot, 2)} kr + afgifter ${fmt14(pNow - spot, 2)} kr</span>` : ""}
-        ${Number.isFinite(co2) ? `<span class="chip"><ha-icon icon="mdi:molecule-co2"></ha-icon>${fmt14(co2)} g/kWh${Number.isFinite(fossil) ? ` \xB7 ${fmt14(fossil)} % fossil` : ""}</span>` : ""}
-        <span class="chip"><ha-icon icon="mdi:arrow-collapse-vertical"></ha-icon>I dag ${fmt14(tMin, 2)}\u2013${fmt14(tMax, 2)} kr</span>
-        ${tomorrow.length ? `<span class="chip good"><ha-icon icon="mdi:calendar-arrow-right"></ha-icon>I morgen ${fmt14(tomMin, 2)}\u2013${fmt14(tomMax, 2)} kr</span>` : ""}
-      </div>
+      <div class="ring-in"><b>${fmt14(cheaperThan)} %</b><small>af d\xF8gnet er dyrere end nu</small></div></div></div>
+    ${this._flowHtml(pNow)}
+    <div class="xstats">
+      <div class="xstat"><small>I dag</small><b data-count="${Math.round(dNow.kr)}" data-suf=" kr">${fmt14(dNow.kr)} kr</b><em>${fmt14(dNow.kwh, 1)} kWh${dNow.kwh > 0 ? ` \xB7 ${fmt14(dNow.kr / dNow.kwh, 2)} kr/kWh` : ""}${dNow.car > 0.1 ? ` \xB7 bil ${fmt14(dNow.car, 1)} kWh` : ""}</em></div>
+      <div class="xstat"><small>Denne m\xE5ned</small><b data-count="${Math.round(mNow?.kr || 0)}" data-suf=" kr">${fmt14(mNow?.kr)} kr</b><em>${fmt14(mNow?.kwh)} kWh${Number.isFinite(proj) ? ` \xB7 ca. ${fmt14(proj)} kr i alt` : ""}${prev ? `<br>${MONTHS8[(now.getMonth() + 11) % 12]}: ${fmt14(prev.kr)} kr` : ""}</em></div>
+      <div class="xstat ${mNow && mNow.avg <= tAvg ? "ok" : "bad"}"><small>Betalt pr. kWh</small><b data-count="${(mNow?.avg || 0).toFixed(2)}" data-dec="2" data-suf=" kr">${fmt14(mNow?.avg, 2)} kr</b><em>snit i ${MONTHS8[now.getMonth()]}${mNow?.car > 0 ? ` \xB7 bilen brugte ${fmt14(mNow.car / mNow.kwh * 100)} %` : ""}</em></div>
+      <div class="xstat ok"><small>Billigste ${c2.window_hours} timer</small><b>${winTxt ? winTxt.replace("kl. ", "") : "\u2014"}</b><em>${win ? `${fmt14(win.avg, 2)} kr/kWh \xB7 ` : ""}${tomorrow.length ? `i morgen ${fmt14(tomMin, 2)}\u2013${fmt14(tomMax, 2)} kr` : `i dag ${fmt14(tMin, 2)}\u2013${fmt14(tMax, 2)} kr`}</em></div>
     </div>
   </section>
-  ${this._flowHtml(pNow)}
-  <div class="grid">
-    <section class="panel stat"><span>I dag</span><b class="e" data-count="${Math.round(dNow.kr)}" data-suf=" kr">${fmt14(dNow.kr)} kr</b><small>${fmt14(dNow.kwh, 1)} kWh${dNow.kwh > 0 ? ` \xB7 ${fmt14(dNow.kr / dNow.kwh, 2)} kr/kWh i snit` : ""}${dNow.car > 0.1 ? ` \xB7 bil ${fmt14(dNow.car, 1)} kWh` : ""}</small></section>
-    <section class="panel stat"><span>Denne m\xE5ned</span><b class="h" data-count="${Math.round(mNow?.kr || 0)}" data-suf=" kr">${fmt14(mNow?.kr)} kr</b><small>${fmt14(mNow?.kwh)} kWh${Number.isFinite(proj) ? ` \xB7 \u2248 ${fmt14(proj)} kr for hele ${MONTHS8[now.getMonth()]}` : ""}${prev ? ` \xB7 ${MONTHS8[now.getMonth() - 1 < 0 ? 11 : now.getMonth() - 1]}: ${fmt14(prev.kr)} kr` : ""}</small></section>
-    <section class="panel stat"><span>Betalt pr. kWh</span><b class="${mNow && mNow.avg <= tAvg ? "s" : "r"}" data-count="${(mNow?.avg || 0).toFixed(2)}" data-dec="2" data-suf=" kr">${fmt14(mNow?.avg, 2)} kr</b><small>i gennemsnit i ${MONTHS8[now.getMonth()]}.${mNow?.car > 0 ? ` \xB7 bilen brugte ${fmt14(mNow.car / mNow.kwh * 100)} % af str\xF8mmen` : ""}</small></section>
-  </div>
   <section class="panel">
     <div class="head"><span class="hicon amber"><ha-icon icon="mdi:chart-bar"></ha-icon></span><div><h3>Prisen ${tomorrow.length ? "i dag og i morgen" : "i dag"}</h3><p>Gr\xF8n er billig, gul er normal, r\xF8d er dyr. De billigste og dyreste ${c2.window_hours} timer er markeret</p></div>${win ? `<span class="fsum pos">${winTxt}</span>` : ""}</div>
     ${this._priceCurve(today, tomorrow, win, now, tAvg)}
@@ -77640,13 +77640,13 @@ ${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
   _flowHtml(pNow) {
     const c2 = this._config;
     if (!c2.house_power && !c2.car_power && !c2.grid_power) return "";
-    return `<section class="panel flowp"><div class="fl">
+    return `<div class="fl">
       <div class="node gridn"><div class="orb"><ha-icon icon="mdi:transmission-tower"></ha-icon></div><b>${fmt14(pNow, 2)} kr/kWh</b><span>Elnettet</span></div>
       <div class="wire w1"><i></i><em data-live="grid">\u2014</em></div>
       <div class="node house"><div class="orb"><span class="ping"></span><span class="ping p2"></span><ha-icon icon="mdi:home-lightning-bolt"></ha-icon></div><b data-live="house2">\u2014</b><span>Huset</span><em class="krt" data-live="krt">\u2014</em></div>
       ${c2.car_power || c2.car_battery ? `<div class="wire w2"><i></i><em data-live="car2"></em></div>
       <div class="node car"><div class="orb batt"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="arc" data-live-arc cx="50" cy="50" r="44" stroke-dasharray="0 999"/><circle class="sweep" cx="50" cy="50" r="44"/></svg><ha-icon icon="mdi:car-electric"></ha-icon><span class="bolt"><ha-icon icon="mdi:lightning-bolt"></ha-icon></span></div><b data-live="soc">\u2014</b><span data-live="carstate">${esc18(c2.car_name || "Bilen")}</span></div>` : ""}
-    </div></section>`;
+    </div>`;
   }
   // Priskurven (Claude AI, 2026-11-24; bruger: "det er jo strøm, og det er jo priser … flot og sjovt og eksklusivt"):
   // en blød kurve over de kommende timer, hvis farve ER prisen (grøn nede, rød oppe), en lyspuls der løber langs den,
@@ -77692,7 +77692,8 @@ ${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
     const pc = (x) => `${(x / W2 * 100).toFixed(2)}%`;
     const tc = (y) => `${(y / H3 * 100).toFixed(2)}%`;
     const tomI = today.length && tomorrow.length ? today.length : -1;
-    const lbl2 = (w, cls, txt) => w ? `<div class="clab ${cls}" style="left:${pc((w.i + this._config.window_hours / 2) * step)};top:${tc(PT - 30)}">${txt}</div>` : "";
+    const near = win && dear && Math.abs(dear.i - win.i) / n < 0.34;
+    const lbl2 = (w, cls, txt) => w ? `<div class="clab ${cls}" style="left:clamp(74px,${pc((w.i + this._config.window_hours / 2) * step)},calc(100% - 74px));top:calc(${tc(PT - 30)} + ${near && cls === "cheap" ? 27 : 0}px)">${txt}</div>` : "";
     return `<div class="curve">
       <svg viewBox="0 0 ${W2} ${H3}" preserveAspectRatio="none">
         <defs><linearGradient id="${g}" gradientUnits="userSpaceOnUse" x1="0" y1="${Y(max).toFixed(1)}" x2="0" y2="${Y(min).toFixed(1)}">${stops}</linearGradient>
