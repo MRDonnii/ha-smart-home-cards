@@ -1,5 +1,25 @@
 import { keepScroll } from "../shared/keep-scroll.js";
-const VERSION = "0.4.2";
+import { ROBOT_HERO_STYLE, batteryRing, robotHero } from "../shared/robot-hero.js";
+const VERSION = "0.5.0";
+
+const PREMIUM_STYLE = `
+:host{display:block;container-type:inline-size;--ra:var(--dashboard-accent,var(--primary-color,#62b5ff));--rok:var(--dashboard-success,var(--success-color,#54d9aa));--rwarn:var(--dashboard-warning,var(--warning-color,#ffbd59));--rbad:var(--dashboard-danger,var(--error-color,#ff667a));--l:var(--divider-color,rgba(255,255,255,.12));--s:color-mix(in srgb,var(--primary-text-color) 4%,transparent);--m:var(--secondary-text-color);color:var(--primary-text-color)}
+*{box-sizing:border-box}button,select,input{font:inherit;color:inherit}
+ha-card{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;overflow:visible}
+h3{margin:0;font-size:17px;font-weight:850}
+.panel{display:grid;gap:12px;padding:18px;border-radius:20px;background:var(--s);border:1px solid var(--l)}
+.bar{height:8px;border-radius:8px;background:color-mix(in srgb,var(--primary-text-color) 9%,transparent);overflow:hidden}.bar i{display:block;height:100%;border-radius:8px;background:var(--rok)}
+.note{display:flex;align-items:center;gap:10px;margin:0;padding:12px 14px;border-radius:15px;background:var(--s);border:1px solid var(--l);font-size:14px}.note ha-icon{color:var(--ra)}.note.warn{border-color:color-mix(in srgb,var(--rwarn) 60%,transparent)}.note.warn ha-icon{color:var(--rwarn)}
+.gos{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px}.go{display:flex;align-items:center;justify-content:center;gap:9px;min-height:56px;padding:0 10px;border-radius:17px;border:1px solid var(--l);background:var(--s);font-size:15px;font-weight:800;cursor:pointer}.go.primary{background:color-mix(in srgb,var(--ra) 22%,transparent);border-color:color-mix(in srgb,var(--ra) 75%,transparent)}.go:active,.act:active{transform:scale(.98)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{display:grid;grid-template-columns:26px minmax(0,1fr);column-gap:10px;align-items:center;padding:12px 14px;border-radius:15px;background:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);border:1px solid var(--l)}.tile ha-icon{grid-row:span 2;--mdc-icon-size:24px;color:var(--ra)}.tile small{font-size:12px;color:var(--m)}.tile b{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.sw{display:flex;align-items:center;gap:11px;min-height:58px;padding:10px 14px;border-radius:15px;border:1px solid var(--l);background:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);text-align:left;cursor:pointer}.sw span{flex:1;min-width:0}.sw b{display:block;font-size:14px}.sw small{font-size:12px;color:var(--m)}.sw ha-icon{color:var(--m)}.sw.on ha-icon{color:var(--rok)}.sw.on{border-color:color-mix(in srgb,var(--rok) 50%,transparent)}
+.sw i{flex:none;position:relative;width:40px;height:24px;border-radius:24px;background:color-mix(in srgb,var(--primary-text-color) 16%,transparent)}.sw i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .18s}.sw.on i{background:var(--rok)}.sw.on i::after{transform:translateX(16px)}
+details summary{display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer}details summary::-webkit-details-marker{display:none}details[open] summary ha-icon{transform:rotate(180deg)}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.fields label{display:block;margin-bottom:5px;font-size:13px;color:var(--m)}.fields select,.fields input{width:100%;min-height:46px;padding:0 12px;border:1px solid var(--l);border-radius:13px;background:var(--card-background-color,#191919);font-size:16px}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px}.act{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:74px;padding:8px;border-radius:18px;border:1px solid var(--l);background:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);font-size:13px;font-weight:700;cursor:pointer}.act ha-icon{color:var(--ra)}.act.ask{border-color:var(--rwarn);color:var(--rwarn)}
+@container(min-width:720px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container(max-width:420px){.panel{padding:14px}.tile{padding:10px}.tile b{font-size:16px}}
+${ROBOT_HERO_STYLE}`;
 
 class HALawnMowerCard extends HTMLElement {
   constructor() {
@@ -185,8 +205,121 @@ class HALawnMowerCard extends HTMLElement {
     if (this._card.className !== cls) this._card.className = cls;
     this._card.innerHTML = body;
   }
+  /** Error codes as plain Danish; an unknown code is shown with spaces. */
+  _errorLabel(code) {
+    const map = {
+      trapped: "Sidder fast", lifted: "Løftet", wire_missing: "Mangler kabelsignal", outside_wire: "Uden for kablet",
+      raining: "Regn", close_door_to_mow: "Luk lågen for at klippe", close_door_to_go_home: "Luk lågen for at køre hjem",
+      blade_motor_blocked: "Knivene er blokeret", wheel_motor_blocked: "Hjulene er blokeret", trapped_timeout: "Sad fast for længe",
+      upside_down: "Ligger på hovedet", battery_low: "Lavt batteri", reverse_wire: "Kablet er vendt", charge_error: "Fejl ved ladning",
+      timeout_finding_home: "Fandt ikke hjem", locked: "Låst", battery_temperature_error: "Batteriet er for koldt eller for varmt",
+      battery_trunk_open_timeout: "Batterilågen er åben", wire_sync: "Synkroniserer med kablet",
+    };
+    return map[code] || String(code || "").replaceAll("_", " ");
+  }
+  _when(id) {
+    const s = this._s(id), d = new Date(s);
+    if (!/^\d{4}-\d\d-\d\d/.test(String(s)) || Number.isNaN(d.getTime())) return String(s ?? "");
+    const time = d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+    const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+    const day = { 0: "I dag", 1: "I morgen", "-1": "I går" }[days] || d.toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" });
+    return `${day} ${time}`;
+  }
+  /** layout: "premium" (Claude AI, 2026-12-02). Fields without data are left out; a paused or offline mower gets a calm page. */
+  _renderPremium() {
+    const c = this._config, mower = this._e(c.mower), state = mower?.state || "unavailable";
+    const paused = c.paused ? this._on(c.paused) : false;
+    const gone = ["unavailable", "unknown"].includes(state);
+    const offline = gone || (c.connectivity ? !this._on(c.connectivity) : false);
+    const err = c.error ? this._s(c.error) : undefined;
+    const hasError = !paused && !gone && (state === "error" || (err && !["no_error", "none", "ok", "unknown", "unavailable"].includes(err)));
+    const active = ["mowing", "returning", "edgecut", "starting"].includes(state);
+    const charging = c.charging ? this._on(c.charging) : false;
+    const battery = this._hasData(c.battery) ? this._num(c.battery) : undefined;
+    const big = paused ? c.paused_label || "Vinterpause" : gone ? "Ikke forbundet" : hasError ? this._errorLabel(err) : state === "docked" ? (charging ? "Lader" : "I ladestationen") : this._statusLabel(state);
+    const sub = paused ? "Plæneklipperen er taget ind. Fejl og advarsler er slået fra, og siden fyldes igen, når pausen slutter."
+      : gone ? "Plæneklipperen svarer ikke lige nu. Tjek at den er tændt og har forbindelse."
+        : hasError ? "Ret fejlen på plæneklipperen, og prøv igen."
+          : this._hasData(c.next_schedule) && !active ? `Næste klipning: ${this._when(c.next_schedule)}` : "";
+    const data = (id) => this._hasData(id) && Number.isFinite(this._num(id));
+    const pct = data(c.daily_progress) ? this._num(c.daily_progress) : undefined;
+    const rainLeft = data(c.rain_delay_remaining) ? this._num(c.rain_delay_remaining) : 0;
+    const stats = paused || gone ? [] : [
+      Number.isFinite(pct) && ["Klippet i dag", `${this._fmt(pct)} %`],
+      this._hasData(c.rain_sensor) && ["Regn", this._on(c.rain_sensor) ? "Det regner" : "Tørt", rainLeft > 0 ? `venter ${this._fmt(rainLeft)} min` : "", this._on(c.rain_sensor) ? "warn" : ""],
+      data(c.signal_strength) && ["Wi-Fi", `${this._fmt(this._num(c.signal_strength))} dBm`, this._num(c.signal_strength) > -67 ? "Godt" : this._num(c.signal_strength) > -78 ? "Svagt" : "Meget svagt"],
+      this._hasData(c.last_update) && ["Sidst hørt fra", this._when(c.last_update)],
+    ].filter(Boolean);
+    const sup = mower?.attributes?.supported_features || 0;
+    const ctl = (bit, action, label, icon, primary) => (sup & bit) && !gone && !paused
+      ? `<button class="go ${primary ? "primary" : ""}" data-action="${action}"><ha-icon icon="${icon}"></ha-icon><span>${label}</span></button>` : "";
+    const controls = ctl(1, "start_mowing", state === "paused" ? "Fortsæt" : "Start", "mdi:play", !active) + ctl(2, "pause", "Pause", "mdi:pause", active) + ctl(4, "dock", "Kør hjem", "mdi:home-import-outline", false);
+    const tile = (id, label, icon, text) => (data(id) ? `<div class="tile"><ha-icon icon="${icon}"></ha-icon><small>${label}</small><b>${text}</b></div>` : "");
+    const wear = [
+      tile(c.blade_runtime_since_reset, "Knive siden skift", "mdi:saw-blade", `${this._fmt(this._hours(c.blade_runtime_since_reset))} t`),
+      tile(c.blade_runtime_total, "Knive i alt", "mdi:saw-blade", `${this._fmt(this._hours(c.blade_runtime_total))} t`),
+      tile(c.mower_runtime_total, "Kørt i alt", "mdi:clock-outline", `${this._fmt(this._hours(c.mower_runtime_total))} t`),
+      tile(c.distance_driven_total, "Afstand i alt", "mdi:map-marker-distance", `${this._fmt(this._km(c.distance_driven_total))} km`),
+      tile(c.battery_temperature, "Batteriets varme", "mdi:thermometer", `${this._fmt(this._num(c.battery_temperature), 1)} °C`),
+      tile(c.battery_voltage, "Spænding", "mdi:flash", `${this._fmt(this._num(c.battery_voltage), 1)} V`),
+      tile(c.battery_cycles_total, "Opladninger i alt", "mdi:battery-sync", this._fmt(this._num(c.battery_cycles_total))),
+      tile(c.battery_cycles_since_reset, "Siden nyt batteri", "mdi:battery-heart-variant", this._fmt(this._num(c.battery_cycles_since_reset))),
+    ].join("");
+    const sw = (id, label, icon) => (this._hasData(id)
+      ? `<button class="sw ${this._on(id) ? "on" : ""}" data-switch="${this._esc(id)}" aria-pressed="${this._on(id)}"><ha-icon icon="${icon}"></ha-icon><span><b>${label}</b><small>${this._on(id) ? "Til" : "Fra"}</small></span><i></i></button>` : "");
+    const switches = [
+      sw(c.auto_schedule, "Automatisk skema", "mdi:calendar-sync"), sw(c.auto_schedule_exclude_nights, "Undgå nat", "mdi:weather-night"),
+      sw(c.auto_schedule_irrigation, "Pause ved vanding", "mdi:sprinkler"), sw(c.party_mode, "Party-tilstand", "mdi:party-popper"),
+      sw(c.lock, "Lås", "mdi:lock"), sw(c.acs, "Undgå sammenstød", "mdi:shield-alert"), sw(c.firmware_auto_update, "Opdatér selv", "mdi:cloud-download"),
+    ].join("");
+    const fields = [
+      this._select(c.zone, "Zone"), this._select(c.auto_schedule_boost, "Ekstra klipning"), this._select(c.auto_schedule_grass_type, "Græstype"), this._select(c.auto_schedule_soil_type, "Jordtype"),
+      this._numberField(c.rain_delay, "Vent efter regn"), this._numberField(c.time_extension, "Forlæng klipning"), this._numberField(c.torque, "Hjulkraft"),
+      this._numberField(c.lawn_size, "Plænens areal"), this._numberField(c.lawn_perimeter, "Plænens omkreds"),
+    ].filter(Boolean).join("");
+    const press = (key, label, icon, ask) => {
+      const id = c[key];
+      if (!id || !this._e(id) || this._s(id) === "unavailable" || paused || gone) return "";
+      const asking = this._ask === id;
+      return `<button class="act ${asking ? "ask" : ""}" data-${ask ? "confirm" : "press"}="${this._esc(id)}"><ha-icon icon="${icon}"></ha-icon><span>${asking ? "Tryk igen" : label}</span></button>`;
+    };
+    const acts = press("edge_cut", "Klip kanten", "mdi:vector-polyline", false) + press("reset_blade_runtime", "Nulstil knivtid", "mdi:restore", true) + press("reset_battery_cycles", "Nulstil opladninger", "mdi:battery-sync", true);
+    const calm = paused || gone;
+    const notes = [
+      !calm && offline && ["warn", "mdi:wifi-off", "Ingen forbindelse til plæneklipperen lige nu"],
+      !calm && c.firmware && this._on(c.firmware) && ["", "mdi:update", "Der er en opdatering klar til plæneklipperen"],
+    ].filter(Boolean).map(([k, i, t]) => `<p class="note ${k}"><ha-icon icon="${i}"></ha-icon>${t}</p>`).join("");
+    const body = `${robotHero({
+      eyebrow: c.title, icon: "mdi:robot-mower", tone: calm ? "rest" : hasError ? "bad" : active ? "live" : offline ? "warn" : "ok", big, sub,
+      ring: batteryRing(calm ? undefined : battery, { charging, icon: paused ? "mdi:snowflake" : "mdi:robot-mower-outline" }), stats,
+    })}${notes}${Number.isFinite(pct) && !calm ? `<div class="bar" role="img" aria-label="Klippet i dag ${this._fmt(pct)} %"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>` : ""}
+      ${controls ? `<div class="gos">${controls}</div>` : ""}
+      ${wear ? `<section class="panel"><h3>Slid og batteri</h3><div class="tiles">${wear}</div></section>` : ""}
+      ${switches ? `<section class="panel"><h3>Til og fra</h3><div class="sws">${switches}</div></section>` : ""}
+      ${fields ? `<details class="panel" data-fold ${this._open ? "open" : ""}><summary><h3>Indstillinger</h3><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div class="fields">${fields}</div></details>` : ""}
+      ${acts ? `<section class="panel"><h3>Handlinger</h3><div class="acts">${acts}</div></section>` : ""}`;
+    this._paint(PREMIUM_STYLE, "", body);
+    const fold = this.shadowRoot.querySelector("[data-fold]");
+    if (fold) fold.ontoggle = () => { this._open = fold.open; };
+    this.shadowRoot.querySelectorAll("[data-confirm]").forEach((btn) => {
+      btn.onclick = () => {
+        const id = btn.dataset.confirm;
+        clearTimeout(this._askTimer);
+        if (this._ask === id) {
+          this._ask = undefined;
+          this._hass?.callService("button", "press", { entity_id: id });
+        } else {
+          this._ask = id;
+          this._askTimer = setTimeout(() => { this._ask = undefined; this._render(); }, 5000);
+        }
+        this._render();
+      };
+    });
+    this._bind();
+  }
   _renderNow() {
     if (!this.shadowRoot) return;
+    if (this._config.layout === "premium") return this._renderPremium();
     const mower = this._e(this._config.mower);
     const state = mower?.state || "unknown";
     const battery = this._config.battery
@@ -346,6 +479,9 @@ class HALawnMowerCard extends HTMLElement {
       </div>
     `;
     this._paint(style, hasError ? "has-error" : "", body);
+    this._bind();
+  }
+  _bind() {
     this.shadowRoot.querySelectorAll("[data-action]").forEach((btn) =>
       btn.addEventListener("click", () => {
         if (!btn.disabled) this._call(btn.dataset.action);

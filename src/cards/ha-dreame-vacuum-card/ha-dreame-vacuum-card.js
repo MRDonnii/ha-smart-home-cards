@@ -14,7 +14,7 @@
 import { keepScroll } from "../shared/keep-scroll.js";
 import { calibrate, label, mapRooms } from "./geometry.js";
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 const RUNNING = new Set(["cleaning", "returning"]);
 const OFF = new Set(["unavailable", "unknown", "", undefined, null]);
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -69,6 +69,7 @@ class HADreameVacuumCard extends HTMLElement {
     this._config = { room_names: {}, entities: {}, ...config, prefix, map: config.map || `camera.${prefix}_map` };
     this._sig = "";
     this._mapSig = "";
+    this.toggleAttribute("premium", config.layout === "premium");
     this._build();
   }
 
@@ -648,6 +649,15 @@ select{padding:9px 10px;border-radius:11px;border:1px solid var(--edge);backgrou
   .rooms{grid-template-columns:1fr 1fr}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* layout: "premium": the panels look like the energy pages', and the small texts are larger (Claude AI, 2026-12-02) */
+:host([premium]) .card{gap:14px}:host([premium]) .stage,:host([premium]) .block{border-radius:20px}
+:host([premium]) .block{padding:18px;background:color-mix(in srgb,var(--ink) 4%,transparent);border-color:var(--divider-color,var(--edge))}
+:host([premium]) h3{font-size:17px;font-weight:850}:host([premium]) h4{font-size:13px;letter-spacing:0;text-transform:none}
+:host([premium]) .tabs{border-radius:16px}:host([premium]) .tab{padding:11px 6px;font-size:14px}:host([premium]) .tab.on{background:color-mix(in srgb,var(--accent) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 70%,transparent)}
+:host([premium]) .tab.on ha-icon{color:var(--accent)}
+:host([premium]) .pill,:host([premium]) .room,:host([premium]) .now b{font-size:14px}:host([premium]) .now small,:host([premium]) .tile,:host([premium]) .muted,:host([premium]) .note,:host([premium]) .sh,:host([premium]) .more,:host([premium]) .mini small{font-size:13px}:host([premium]) .mini small{font-size:11.5px}
+@container (max-width:420px){:host([premium]) .tab{font-size:12.5px;gap:5px}:host([premium]) .block{padding:14px}}
 `;
 
 if (!customElements.get("ha-dreame-vacuum-card")) customElements.define("ha-dreame-vacuum-card", HADreameVacuumCard);

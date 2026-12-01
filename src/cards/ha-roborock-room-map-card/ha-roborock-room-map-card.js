@@ -1,5 +1,6 @@
 import { keepScroll } from "../shared/keep-scroll.js";
-const VERSION = "0.1.6";
+import { ROBOT_HERO_STYLE, batteryRing, robotHero } from "../shared/robot-hero.js";
+const VERSION = "0.2.0";
 const TAG = "ha-roborock-room-map-card";
 
 /*
@@ -260,6 +261,19 @@ function analyseMap(img, rooms, scale) {
     dock: dockN > 12 ? { x: dockX / dockN / W, y: dockY / dockN / H } : null,
   };
 }
+
+// layout: "premium": the state as a hero above the map and the same panel look as the energy pages (Claude AI, 2026-12-02).
+const PREMIUM_CSS = `
+:host{--ra:var(--rr-accent);--rok:var(--rr-good);--rwarn:var(--rr-warn);--rbad:var(--rr-bad)}
+ha-card{padding:0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;overflow:visible}
+.grid{gap:14px;grid-template-areas:"hero" "map" "panel" "acts"}.hero{grid-area:hero;display:grid;gap:10px;min-width:0}
+@container (min-width:820px){.grid{grid-template-rows:auto auto 1fr;grid-template-areas:"hero hero" "map panel" "acts panel"}}
+.panel{gap:14px}.box,.more{padding:16px;border-radius:20px}.more{padding:0}h3{font-size:17px;font-weight:850}
+.viewport{border-radius:20px}.seg button{min-height:52px;font-size:13px}.set label{font-size:13px}.set label small{font-size:12px}
+.actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.act{min-height:74px;border-radius:18px;font-size:13px}
+.acts{gap:14px}.routines{padding:16px;border-radius:20px;border:1px solid var(--rr-edge);background:var(--rr-soft)}.routines h3{font-size:17px;font-weight:850;color:inherit}
+.info span,.info small{font-size:12px}
+`;
 
 class HARoborockRoomMapCard extends HTMLElement {
   constructor() {
@@ -765,6 +779,7 @@ class HARoborockRoomMapCard extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>${this._css()}</style>
       <ha-card>
         <div class="grid">
+          ${this._premium() ? `<section class="hero"></section>` : ""}
           <section class="map-col">
             <div class="viewport">
               <div class="stage"><canvas class="floor"></canvas><div class="markers"></div><div class="labels"></div></div>
@@ -1032,8 +1047,19 @@ class HARoborockRoomMapCard extends HTMLElement {
       return `<button class="chip" data-a="routine" data-v="${esc(id)}" ${offline || active ? "disabled" : ""}><ha-icon icon="mdi:playlist-play"></ha-icon>${esc(name)}</button>`;
     }).join("");
 
+    const alertHtml = `${alerts.map(([k, icon, t, s]) => `<div class="alert ${k}"><ha-icon icon="${icon}"></ha-icon><div><b>${esc(t)}</b>${s ? `<span>${esc(s)}</span>` : ""}</div></div>`).join("")}`;
+    const heroEl = this.shadowRoot.querySelector(".hero");
+    if (heroEl) {
+      const charging = docked && !(battery >= 100);
+      heroEl.innerHTML = robotHero({
+        eyebrow: title, icon: "mdi:robot-vacuum", tone: dot === "ok" ? "ok" : dot === "live" ? "live" : dot,
+        big: STATUS_LABELS[key] || human(key), sub: detail === "Oplader i dock" ? "Står i docken" : detail,
+        ring: batteryRing(battery, { charging, icon: "mdi:robot-vacuum" }),
+        stats: info.map(([, l, v, x]) => [l, v, x]),
+      }) + alertHtml;
+    }
     panel.innerHTML = `
-      <header class="head">
+      ${heroEl ? "" : `      <header class="head">
         <div class="id">
           <span class="bot ${dot}"><ha-icon icon="mdi:robot-vacuum"></ha-icon></span>
           <div><h2>${esc(title)}</h2><p>${esc(subtitle)}</p></div>
@@ -1041,9 +1067,8 @@ class HARoborockRoomMapCard extends HTMLElement {
         ${Number.isFinite(battery) ? `<div class="batt ${battery < 20 ? "low" : ""}" title="Batteri"><ha-icon icon="${this._s(E.battery) && docked ? "mdi:battery-charging" : "mdi:battery"}"></ha-icon><b>${Math.round(battery)} %</b></div>` : ""}
       </header>
       <div class="status"><i class="dot ${dot}"></i><b>${esc(STATUS_LABELS[key] || human(key))}</b>${detail ? `<span>${esc(detail)}</span>` : ""}</div>
-      ${alerts.map(([k, icon, t, s]) => `<div class="alert ${k}"><ha-icon icon="${icon}"></ha-icon><div><b>${esc(t)}</b>${s ? `<span>${esc(s)}</span>` : ""}</div></div>`).join("")}
-      ${info.length ? `<div class="info">${info.map(([icon, l, v, x]) => `<div><ha-icon icon="${icon}"></ha-icon><span>${esc(l)}</span><b>${esc(v)}</b>${x ? `<small>${esc(x)}</small>` : ""}</div>`).join("")}</div>` : ""}
-
+      ${alertHtml}
+      ${info.length ? `<div class="info">${info.map(([icon, l, v, x]) => `<div><ha-icon icon="${icon}"></ha-icon><span>${esc(l)}</span><b>${esc(v)}</b>${x ? `<small>${esc(x)}</small>` : ""}</div>`).join("")}</div>` : ""}`}
       <section class="box">
         <div class="box-head"><h3>Valgte rum (${n})</h3>${n ? `<button class="link" data-a="clear">Ryd valg</button>` : ""}</div>
         ${n ? `<ol class="order">${selRooms.map((r, i) => `<li>
@@ -1074,8 +1099,10 @@ class HARoborockRoomMapCard extends HTMLElement {
       ${routines ? `<div class="routines"><h3>Rutiner fra Roborock-appen</h3><div class="chips">${routines}</div></div>` : ""}`;
   }
 
+  _premium() { return this._config.layout === "premium"; }
+
   _css() {
-    return `
+    return (this._premium() ? ROBOT_HERO_STYLE : "") + `
       :host{display:block;--rr-accent:var(--dashboard-accent,var(--primary-color,#35c6c0));--rr-good:var(--dashboard-success,var(--success-color,#3ad29f));--rr-warn:var(--dashboard-warning,var(--warning-color,#ffb547));--rr-bad:var(--dashboard-danger,var(--error-color,#ff5a6e));--rr-edge:var(--dashboard-border-neutral,var(--divider-color,rgba(255,255,255,.12)));--rr-soft:color-mix(in srgb,var(--primary-text-color) 5%,transparent);--rr-btn:var(--dashboard-button-neutral-bg,color-mix(in srgb,var(--primary-text-color) 6%,transparent));color:var(--primary-text-color)}
       *{box-sizing:border-box}
       ha-card{container-type:inline-size;overflow:hidden;padding:12px;border-radius:var(--ha-card-border-radius,22px)}
@@ -1214,7 +1241,7 @@ class HARoborockRoomMapCard extends HTMLElement {
         .id h2{font-size:18px}
       }
       @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-    `;
+    ` + (this._premium() ? PREMIUM_CSS : "");
   }
 }
 
