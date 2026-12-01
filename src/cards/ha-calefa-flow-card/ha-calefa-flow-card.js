@@ -1915,6 +1915,8 @@ class HaCalefaFlowCard extends HTMLElement {
     const control = { label: "Styring", icon: "mdi:tune-variant", open: () => card._openDetailsPopup() };
     const extra = Array.isArray(card._config?.extra_popups) ? card._config.extra_popups : [];
     const pages = extra.map((page, i) => ({ label: page.title || `Side ${i + 1}`, icon: page.icon, open: () => card._openCardsPopup(i) }));
+    // controls: false leaves the controls out: the display on the unit has the same settings in its menu.
+    if (card._config?.controls === false && pages.length) return pages;
     return card._config?.start === "cards" ? [...pages, control] : [control, ...pages];
   }
 
