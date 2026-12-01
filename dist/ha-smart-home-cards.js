@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.324 */
+/* MRDonnii Smart Home Cards v0.5.325 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -36407,7 +36407,8 @@ var POPUP_STYLE = `
 .empty{padding:30px 18px;border-radius:18px;background:rgba(255,255,255,.04);color:var(--rc-muted);text-align:center}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@media(max-width:600px){.grab{display:block}.ph{padding:12px 16px 0}.ph h2{font-size:23px}.ph-ic{width:46px;height:46px;border-radius:16px}.ph-ic ha-icon{--mdc-icon-size:24px}.close{width:40px;height:40px}
+/* Phones: room for the home bar and the rounded screen corners below the last row */
+@media(max-width:600px){.pop{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}.grab{display:block}.ph{padding:12px 16px 0}.ph h2{font-size:23px}.ph-ic{width:46px;height:46px;border-radius:16px}.ph-ic ha-icon{--mdc-icon-size:24px}.close{width:40px;height:40px}
   .ph-main{margin-top:14px;gap:12px 16px}.ph-temp{font-size:54px}.ph-chips{justify-content:flex-start;flex-basis:100%}.tabs{margin:14px 12px 0}.tab{flex-direction:column;gap:2px;min-height:48px;font-size:10.5px}.pop .body{padding:14px 12px 20px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
@@ -37235,6 +37236,10 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
       event.stopPropagation();
       app.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: event.detail }));
     });
+    backdrop.addEventListener("touchmove", (e) => {
+      if (e.target.closest?.("input")) return;
+      if (!panel.contains(e.target) || panel.scrollHeight <= panel.clientHeight) e.preventDefault();
+    }, { passive: false });
     let y0 = null;
     panel.addEventListener("touchstart", (e) => {
       y0 = panel.scrollTop <= 0 && e.target.closest?.(".ph") ? e.touches[0].clientY : null;
