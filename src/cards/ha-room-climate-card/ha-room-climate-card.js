@@ -288,7 +288,7 @@ const POPUP_STYLE = `
 .ph-t{flex:1;min-width:0}
 .ph-eb{display:flex;align-items:center;gap:7px;color:color-mix(in srgb,var(--room-color) 72%,var(--rc-ink));font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
 .ph-eb b{width:7px;height:7px;border-radius:50%;background:var(--room-color);box-shadow:0 0 10px var(--room-color)}
-.ph h2{margin:4px 0 0;overflow:hidden;font-size:28px;font-weight:800;line-height:1.05;letter-spacing:-.04em;text-overflow:ellipsis;white-space:nowrap}
+.ph h2{margin:0;overflow:hidden;font-size:28px;font-weight:800;line-height:1.28;letter-spacing:-.04em;text-overflow:ellipsis;white-space:nowrap}
 .close{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:15px;cursor:pointer;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);--mdc-icon-size:22px;transition:transform .15s ease,background .2s}
 .close:hover{background:rgba(255,255,255,.12)}.close:active{transform:scale(.9)}
 .ph-main{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 26px;margin-top:20px}

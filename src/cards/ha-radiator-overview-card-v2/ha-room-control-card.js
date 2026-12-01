@@ -157,6 +157,9 @@ const STYLE = `
 .tg:active{transform:scale(.97)}
 .btn .bt{display:grid;text-align:left;line-height:1.2}.btn .bt b{font-size:13px;font-weight:800}.btn .bt small{font-size:10.5px;font-weight:600;opacity:.75}
 @media(max-width:600px){.tgs{grid-template-columns:minmax(0,1fr)}.tg{min-height:70px}.btn .bt{text-align:center}}
+/* Icon on top and text that may wrap: three buttons side by side never fit icon + text on a phone (also at 75 % zoom, ~590 px) */
+.btn ha-icon{flex:none}.btn .bt{min-width:0;overflow-wrap:anywhere}
+@media(max-width:700px){.hero .btns{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.hero .btn{flex-direction:column;justify-content:flex-start;gap:6px;height:auto;min-height:84px;padding:10px 6px;text-align:center}.hero .btn .bt{text-align:center}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
 

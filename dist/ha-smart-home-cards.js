@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.323 */
+/* MRDonnii Smart Home Cards v0.5.324 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -34063,6 +34063,9 @@ var STYLE4 = `
 .tg:active{transform:scale(.97)}
 .btn .bt{display:grid;text-align:left;line-height:1.2}.btn .bt b{font-size:13px;font-weight:800}.btn .bt small{font-size:10.5px;font-weight:600;opacity:.75}
 @media(max-width:600px){.tgs{grid-template-columns:minmax(0,1fr)}.tg{min-height:70px}.btn .bt{text-align:center}}
+/* Icon on top and text that may wrap: three buttons side by side never fit icon + text on a phone (also at 75 % zoom, ~590 px) */
+.btn ha-icon{flex:none}.btn .bt{min-width:0;overflow-wrap:anywhere}
+@media(max-width:700px){.hero .btns{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.hero .btn{flex-direction:column;justify-content:flex-start;gap:6px;height:auto;min-height:84px;padding:10px 6px;text-align:center}.hero .btn .bt{text-align:center}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
 var HARoomControlCard = class extends HTMLElement {
@@ -36364,7 +36367,7 @@ var POPUP_STYLE = `
 .ph-t{flex:1;min-width:0}
 .ph-eb{display:flex;align-items:center;gap:7px;color:color-mix(in srgb,var(--room-color) 72%,var(--rc-ink));font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
 .ph-eb b{width:7px;height:7px;border-radius:50%;background:var(--room-color);box-shadow:0 0 10px var(--room-color)}
-.ph h2{margin:4px 0 0;overflow:hidden;font-size:28px;font-weight:800;line-height:1.05;letter-spacing:-.04em;text-overflow:ellipsis;white-space:nowrap}
+.ph h2{margin:0;overflow:hidden;font-size:28px;font-weight:800;line-height:1.28;letter-spacing:-.04em;text-overflow:ellipsis;white-space:nowrap}
 .close{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:15px;cursor:pointer;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);--mdc-icon-size:22px;transition:transform .15s ease,background .2s}
 .close:hover{background:rgba(255,255,255,.12)}.close:active{transform:scale(.9)}
 .ph-main{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 26px;margin-top:20px}
