@@ -1,7 +1,9 @@
 import { Section } from "./base.js";
 import { EnergyFlow } from "../components/flow.js";
-import { HistoryPanel } from "../components/history.js";
-import { escapeHtml, fmt, fmtEnergy, fmtKr, fmtPower, fmtVolume, icon, toNumber } from "../utils/format.js";
+import { HeroPanel, miniBars, UsagePanel, SOURCES, TONES, priceStrip, monthFigures } from "../components/premium.js";
+import { fmt as fmtN, fmtEnergy, fmtPower, fmtVolume, icon, startOfDay, toNumber, HOUR_MS } from "../utils/format.js";
+
+const fmt = (v, d = 0) => fmtN(v, d);
 
 const TODAY_KEYS = [
   ["grid_energy", "energy"],
@@ -10,6 +12,7 @@ const TODAY_KEYS = [
   ["heat_cost", "monetary"],
   ["water_total", "volume"],
 ];
+const kr = (v) => (Number.isFinite(v) ? `${fmt(v)} kr` : "");
 
 /** Gennemsnitlig timepris pr. bucket ud fra Strømlignings `prices`-attribut (time- eller kvarterpriser). */
 export function hourlyPrices(stateObj, buckets) {
@@ -34,87 +37,51 @@ export function hourlyPrices(stateObj, buckets) {
   });
 }
 
+/** Today's price per hour, 24 values. */
+export function pricesToday(card) {
+  const sod = startOfDay();
+  return hourlyPrices(card.stateObj("grid_price"), Array.from({ length: 24 }, (_, h) => ({ start: sod + h * HOUR_MS, end: sod + (h + 1) * HOUR_MS }))).map((v) => (v === undefined ? NaN : v));
+}
+
 export class OverviewSection extends Section {
   constructor(card) {
     super(card);
-    this.panels = [
-      new HistoryPanel(card, {
-        key: "ov-price",
-        title: "Dagspris & elforbrug",
-        icon: "mdi:chart-timeline-variant",
-        tone: "el",
-        stat: "grid_energy",
-        cost: "grid_cost",
-        kind: "energy",
-        periods: ["day"],
-        captions: { day: "Forbrug pr. time og timepris i dag" },
-        line: {
-          key: "grid_price",
-          label: "Timepris (kr/kWh)",
-          values: (range) => hourlyPrices(card.stateObj("grid_price"), range.buckets),
-          format: (v) => `${fmt(v, 2)} kr/kWh`,
-        },
-      }),
-      new HistoryPanel(card, { key: "ov-el", title: "Elforbrug", icon: "mdi:flash", tone: "el", stat: "grid_energy", cost: "grid_cost", kind: "energy", periods: ["day", "week", "month", "year"], period: "week" }),
-      new HistoryPanel(card, { key: "ov-heat", title: "Fjernvarme", icon: "mdi:radiator", tone: "heat", stat: "heat_energy", cost: "heat_cost", kind: "energy", periods: ["day", "week", "month", "year"], period: "week" }),
-      new HistoryPanel(card, { key: "ov-water", title: "Vand", icon: "mdi:water", tone: "water", stat: "water_total", kind: "volume", periods: ["day", "week", "month", "year"], period: "week" }),
-    ];
+    this.hero = new HeroPanel(card, "ov");
+    this.panels = [new UsagePanel(card, "ov-use", [SOURCES.el, SOURCES.heat, SOURCES.water, SOURCES.ev])];
   }
 
   ids() {
     return [
-      "grid_power", "heat_power", "water_flow", "ev_power", "grid_price", "heat_supply", "heat_return",
-      "measured_power", "unmeasured_power", "ev_mode", "water_cost_today", "ev_energy_today", "ev_cost_today",
-      ...TODAY_KEYS.map(([k]) => k),
+      "grid_power", "heat_power", "water_flow", "ev_power", "grid_price", "measured_power", "unmeasured_power", "ev_mode",
+      "water_cost_today", "ev_energy_today", "ev_cost_today", ...TODAY_KEYS.map(([k]) => k),
     ].map((k) => this.card.id(k)).filter(Boolean);
   }
 
   html() {
-    const c = this.card;
-    const heroItem = (ref, tone, ic, label, key) => `
-      <button type="button" class="hero-item tone-${tone} clickable" data-entity="${escapeHtml(c.id(key) || "")}" data-ref="${ref}Item">
-        <span class="badge">${icon(ic)}</span>
-        <span class="hi-label">${label}</span>
-        <span class="hi-val num"><b data-ref="${ref}V">—</b><small data-ref="${ref}U"></small></span>
-        <span class="hi-sub" data-ref="${ref}Sub">—</span>
-      </button>`;
-    const kpi = (ref, tone, ic, label, tab) => `
-      <button type="button" class="card kpi tone-${tone} clickable" data-goto="${tab}" data-ref="${ref}Card">
-        <span class="kpi-top"><span class="badge sm">${icon(ic)}</span><span class="kpi-label">${label}</span>${icon("mdi:chevron-right", "chev")}</span>
-        <span class="kpi-val num"><b data-ref="${ref}V">—</b><small data-ref="${ref}U"></small></span>
-        <span class="kpi-foot"><span class="num" data-ref="${ref}Cost">—</span><span data-ref="${ref}Note">i dag</span></span>
-      </button>`;
     return `
 <div class="layout ov">
-  <section class="card hero a-full">
-    <div class="hero-head"><div class="card-head">${icon("mdi:pulse")}<h3>Aktuel status lige nu</h3></div><span class="live"><i></i>Live</span></div>
-    <div class="hero-grid" data-ref="heroGrid">
-      ${heroItem("hEl", "el", "mdi:flash", "Strøm", "grid_power")}
-      ${heroItem("hHeat", "heat", "mdi:radiator", "Fjernvarme", "heat_power")}
-      ${heroItem("hWater", "water", "mdi:water", "Vand", "water_flow")}
-      ${heroItem("hEv", "ev", "mdi:car-electric", "Billader", "ev_power")}
-    </div>
-  </section>
-  <div class="kpis a-full" data-ref="kpis">
-    ${kpi("kEl", "el", "mdi:flash", "Strøm i dag", "power")}
-    ${kpi("kHeat", "heat", "mdi:radiator", "Varme i dag", "heat")}
-    ${kpi("kWater", "water", "mdi:water", "Vand i dag", "water")}
-    ${kpi("kEv", "ev", "mdi:car-electric", "Billader i dag", "ev")}
-  </div>
-  <section class="card a-half" data-ref="flowCard">
+  ${this.hero.html()}
+  <section class="card pcard a-full" data-ref="flowCard">
     <div class="card-head">${icon("mdi:transit-connection-variant")}<div><h3>Energiflow</h3><small>Live effekt gennem huset</small></div></div>
     <div data-ref="flow"></div>
   </section>
-  ${this.panels[0].html("a-half")}
-  ${this.panels[1].html("a-third")}
-  ${this.panels[2].html("a-third")}
-  ${this.panels[3].html("a-third")}
+  ${this.panels[0].html()}
 </div>`;
   }
 
   mount(root) {
     super.mount(root);
     const c = this.card;
+    this.h = this.hero.mount(root, {
+      tone: "el", title: "Hjemmet lige nu", unit: "kW", sub: "Strøm lige nu", entity: c.id("grid_power"), strip: true,
+      metas: [["price", "Elpris"], ["heat", "Varme"], ["water", "Vand"]],
+      stats: [
+        { key: "el", label: "Strøm i dag", goto: "power", dot: TONES.el[0] },
+        { key: "ht", label: "Varme i dag", goto: "heat", dot: TONES.heat[0] },
+        { key: "wa", label: "Vand i dag", goto: "water", dot: TONES.water[0] },
+        { key: "ev", label: "Billader i dag", goto: "ev", dot: TONES.ev[0] },
+      ],
+    });
     this.flow = new EnergyFlow(this.refs.flow, {
       grid: c.id("grid_power"),
       heat: c.id("heat_power"),
@@ -128,6 +95,7 @@ export class OverviewSection extends Section {
 
   shown() {
     super.shown();
+    monthFigures(this.card, "grid_energy").then((m) => { if (m) this.h?.mini(miniBars(m.series, `Strøm pr. dag, seneste 30 dage · snit ${fmt(m.avg)} kWh`)); });
     this.flow?.connect();
     this.card.loadToday(TODAY_KEYS, () => this._updateToday());
   }
@@ -139,71 +107,56 @@ export class OverviewSection extends Section {
   hourTick() {
     super.hourTick();
     this.card.loadToday(TODAY_KEYS, () => this._updateToday());
+    this._price();
   }
 
   /** Only what is set up for this home: tiles, flow nodes and charts without entities are hidden (Claude AI). */
   _arrange() {
     const c = this.card;
     const keys = ["heat_power", "water_flow", "ev_power", "heat_energy", "heat_cost", "water_total", "water_cost_today",
-      "ev_energy_today", "ev_cost_today", "measured_power", "unmeasured_power", "grid_energy", "grid_cost"];
+      "ev_energy_today", "ev_cost_today", "measured_power", "unmeasured_power", "grid_energy", "grid_cost", "grid_price"];
     if (!this.setupChanged(keys)) return;
     const has = (k) => c.has(k);
-    this.fit("heroGrid", [["hElItem", true], ["hHeatItem", has("heat_power")], ["hWaterItem", has("water_flow")], ["hEvItem", has("ev_power")]]);
-    this.fit("kpis", [
-      ["kElCard", true],
-      ["kHeatCard", has("heat_energy") || has("heat_cost")],
-      ["kWaterCard", has("water_total") || has("water_cost_today")],
-      ["kEvCard", has("ev_energy_today") || has("ev_cost_today")],
-    ]);
-    // Without a cost sensor the tile foot just says "i dag" instead of "— i dag".
-    this.show("kElCost", has("grid_cost"));
-    this.show("kHeatCost", has("heat_cost"));
-    this.show("kWaterCost", has("water_cost_today"));
-    this.show("kEvCost", has("ev_cost_today"));
+    this.h?.showMeta("price", has("grid_price"));
+    this.h?.showMeta("heat", has("heat_power"));
+    this.h?.showMeta("water", has("water_flow"));
+    this.h?.showStats([
+      (has("grid_energy") || has("grid_cost")) && "el",
+      (has("heat_energy") || has("heat_cost")) && "ht",
+      (has("water_total") || has("water_cost_today")) && "wa",
+      (has("ev_energy_today") || has("ev_cost_today")) && "ev",
+    ].filter(Boolean));
     const nodes = new Set(["grid", "home"]);
     if (has("heat_power")) nodes.add("heat");
     if (has("measured_power")) nodes.add("measured");
     if (has("ev_power")) nodes.add("ev");
     if (has("unmeasured_power")) nodes.add("unmeasured");
     this.flow?.setNodes(nodes);
-    const [price, el, heat, water] = this.panels;
-    const priceOn = has(price.o.stat);
-    this.show(price.el, priceOn);
-    this.span("flowCard", priceOn ? "a-half" : "a-full");
-    const charts = [[el, has(el.o.stat)], [heat, has(heat.o.stat)], [water, has(water.o.stat)]];
-    const n = charts.filter(([, on]) => on).length;
-    for (const [p, on] of charts) {
-      this.show(p.el, on);
-      if (on) this.span(p.el, n === 1 ? "a-full" : n === 2 ? "a-half" : "a-third");
-    }
+    this.show(this.panels[0].el, this.panels[0].sources.some((x) => has(x.stat)));
+  }
+
+  _price() {
+    const p = this.card.stateObj("grid_price"), now = new Date().getHours();
+    if (p === this._p && now === this._ph) return;
+    this._p = p; this._ph = now;
+    this.h?.strip(priceStrip(pricesToday(this.card), now));
   }
 
   update() {
-    const c = this.card;
+    const c = this.card, h = this.h;
     this._arrange();
-    // Hero
-    const grid = c.watts("grid_power");
-    const heat = c.watts("heat_power");
-    const ev = c.watts("ev_power");
-    const flowLpm = c.flowLpm("water_flow");
-    this.value("hEl", fmtPower(grid), true);
-    this.value("hHeat", fmtPower(heat), true);
-    this.value("hEv", fmtPower(ev), true);
-    this.text("hWaterV", Number.isFinite(flowLpm) ? fmt(flowLpm, flowLpm < 10 ? 1 : 0) : "—", true);
-    this.text("hWaterU", "L/min");
-    const price = c.num("grid_price");
-    this.text("hElSub", Number.isFinite(price) ? `Pris nu ${fmt(price, 2)} kr/kWh` : "Ingen prisdata");
-    const sup = c.num("heat_supply");
-    const ret = c.num("heat_return");
-    this.text("hHeatSub", Number.isFinite(sup) && Number.isFinite(ret) ? `Frem ${fmt(sup, 0)}° · retur ${fmt(ret, 0)}°` : heat > 0 ? "Varmer" : "Ingen varmeeffekt");
-    const wf = c.waterFlowState(flowLpm);
-    this.text("hWaterSub", wf.label);
-    this.tone(this.refs.hWaterSub, wf.tone);
-    const evs = c.evStatus();
-    this.text("hEvSub", evs.label);
-    this.tone(this.refs.hEvSub, evs.charging ? "ok" : "");
-
-    // Flow
+    const grid = c.watts("grid_power"), heat = c.watts("heat_power"), ev = c.watts("ev_power"), lpm = c.flowLpm("water_flow");
+    if (h) {
+      const g = fmtPower(grid), w = fmtPower(heat), p = c.num("grid_price");
+      h.set("mega", g.v); h.set("unit", g.u);
+      h.set("price", Number.isFinite(p) ? `${fmt(p, 2)} kr/kWh` : "—");
+      h.set("heat", `${w.v} ${w.u}`);
+      h.set("water", Number.isFinite(lpm) ? `${fmt(lpm, lpm < 10 ? 1 : 0)} L/min` : "—");
+      const busy = [c.evStatus().charging && "bilen lader", heat > 0 && "varmen kører", lpm > 0.05 && "vandet løber"].filter(Boolean);
+      h.set("status", busy.length ? busy.join(", ").replace(/^./, (x) => x.toUpperCase()) : "Roligt");
+      h.on(busy.length > 0);
+      this._price();
+    }
     const measured = c.watts("measured_power");
     this.flow?.update({
       grid,
@@ -213,24 +166,27 @@ export class OverviewSection extends Section {
       ev,
       unmeasured: c.watts("unmeasured_power"),
     });
-
     this._updateToday();
   }
 
   _updateToday() {
-    const c = this.card;
-    const el = c.today("grid_energy", "energy");
-    const elCost = c.today("grid_cost", "monetary");
-    const heatE = c.today("heat_energy", "energy");
-    const heatCost = c.today("heat_cost", "monetary");
-    const water = c.today("water_total", "volume");
-    this.value("kEl", fmtEnergy(el));
-    this.text("kElCost", fmtKr(elCost));
-    this.value("kHeat", fmtEnergy(heatE));
-    this.text("kHeatCost", fmtKr(heatCost));
-    this.value("kWater", fmtVolume(water));
-    this.text("kWaterCost", fmtKr(c.num("water_cost_today")));
-    this.value("kEv", fmtEnergy(c.kwh("ev_energy_today")));
-    this.text("kEvCost", fmtKr(c.num("ev_cost_today")));
+    const c = this.card, h = this.h;
+    if (!h) return;
+    const el = c.today("grid_energy", "energy"), elKr = c.today("grid_cost", "monetary");
+    const ht = c.today("heat_energy", "energy"), htKr = c.today("heat_cost", "monetary");
+    const wa = c.today("water_total", "volume"), waKr = c.num("water_cost_today");
+    const e = fmtEnergy(el), w = fmtEnergy(ht), v = fmtVolume(wa), b = fmtEnergy(c.kwh("ev_energy_today")), evKr = c.num("ev_cost_today");
+    const per = (a, q) => (a > 0 && Number.isFinite(q) ? `${fmt(q / a, 2)} kr/kWh i snit` : "");
+    h.stat("el", [e.v, e.u], kr(elKr), per(el, elKr));
+    h.stat("ht", [w.v, w.u], kr(htKr), per(ht, htKr));
+    h.stat("wa", [v.v, v.u], kr(waKr), Number.isFinite(c.num("water_price")) ? `${fmt(c.num("water_price"), 2)} kr/m³` : "");
+    h.stat("ev", [b.v, b.u], kr(evKr), c.has("grid_cost") && evKr > 0 ? "er med i strøm" : c.evStatus().label);
+    // What the home has cost today. Charging is part of the electricity, so it is not added again.
+    const parts = [[elKr, TONES.el[0]], [htKr, TONES.heat[0]], [waKr, TONES.water[0]]].filter(([q]) => Number.isFinite(q) && q > 0);
+    const sum = parts.reduce((a, [q]) => a + q, 0);
+    h.set("ringV", sum > 0 ? fmt(sum) : "—");
+    h.set("ringU", "kr i dag");
+    h.set("ringS", parts.length > 1 ? "i alt" : "");
+    h.ring(sum > 0 ? { segments: parts.map(([q, color]) => ({ k: q / sum, color })) } : { hidden: !c.has("grid_cost") });
   }
 }

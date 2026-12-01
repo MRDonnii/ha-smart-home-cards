@@ -34,6 +34,11 @@ assert.equal(rowsU[6].state, "now"); assert.equal(rowsU[0].temp, 3);
 const prevU = rowsU.map((r, i) => ({ kwh: i === 0 ? NaN : 50, state: "done" }));
 const su = usageSummary(rowsU, prevU);
 assert.equal(su.total, 721); assert.equal(su.avg, 102.5); assert.equal(su.compared, 5); assert.ok(Math.abs(su.diff - 106) < 1e-9); assert.equal(su.max.kwh, 105);
-assert.ok(usageHtml({ kind: "week", off: 0, pick: rowsU[2].start, data: { range: wk, rows: rowsU, prev: prevU } }, 0.6).includes("102 kWh"));
+assert.ok(usageHtml({ kind: "week", off: 0, pick: rowsU[2].start, data: { range: wk, rows: rowsU, prev: prevU } }, { price: 0.6 }).includes("102 kWh"));
+// Sensors that start over each period, and the live part the statistics lack.
+const rs = usageRows(wk, { e: [{ start: +wk.slots[5], state: 12 }, { start: +wk.slots[6], state: 3 }] }, { energy: "e", reset: true, live: { energy: 4 } }, at);
+assert.equal(rs[5].kwh, 12); assert.equal(rs[6].kwh, 4);
+const lv = usageRows(wk, { e: [{ start: +wk.slots[6], change: 5, state: 100 }] }, { energy: "e", live: { energy: 102 } }, at);
+assert.equal(lv[6].kwh, 7);
 console.log("heat insight card tests passed");
 process.exit(0);

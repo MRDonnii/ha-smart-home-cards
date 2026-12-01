@@ -3,7 +3,7 @@ import { nextMonthEstimate } from "./next-month.js";
 import { yearlyTotals } from "./year-totals.js";
 import { keepScroll } from "../shared/keep-scroll.js";
 
-const VERSION="0.3.0";
+const VERSION="0.4.0";
 
 // 0.1.0 (Claude AI, 2026-11-01; bruger: "jeg vil egentlig også gerne kunne skrive ind hvad mine regninger lyder på og
 // sammeholde det med det vi selv måler så vi kan se hvad det burde lande på næste måned"): kortet til integrationen
@@ -17,6 +17,8 @@ const VERSION="0.3.0";
 // listen viser 5 og scroller resten inde i kortet (brugeren: "der skal være 5 synlige, og resten skal scrolles"), gasregninger i egen liste (Elregning 0.2.0: utility/m3), formularen kan vælge el/gas.
 // 0.2.1 (Claude AI, 2026-11-13): "Naturgas" i stedet for "Gas" – energi-siden kører /local/energy-fjernvarme-labels.js, som
 // omdøber ordet "Gas" til "Fjernvarme".
+// 0.4.0 (Claude AI, 2026-12-01; bruger: "bygge de andre sider lige så lækkert og overskuelige"): hero med ring og felter,
+// paneler i samme stil som Energi-fanerne, og formularen er foldet sammen, til man vil skrive en regning ind.
 // 0.3.0 (Claude AI, 2026-11-13; bruger: "Fanen skal nok ikke hedde Elregning mere"): titlen er "Regninger" med
 // "El · Naturgas · Fjernvarme"; fjernvarmeregninger (Elregning 0.3.0, a conto-markering) i egen liste og i årsoverblikket.
 const MONTHS=["januar","februar","marts","april","maj","juni","juli","august","september","oktober","november","december"];
@@ -73,7 +75,7 @@ class HAElectricityBillCard extends HTMLElement{
       <section class="block" data-gas-block><h3>Naturgasregninger</h3><div data-gas class="scroll"></div></section>
       <section class="block" data-heat-block><h3>Fjernvarmeregninger</h3><div data-heat class="scroll"></div></section>
       <section class="block"><h3>Målt pr. måned <small>tryk for at skrive regningen for måneden</small></h3><div data-months class="months"></div></section>
-      <section class="block form"><h3 data-form-title>Skriv en regning ind</h3>
+      <section class="block form"><details data-form-box><summary><span class="plus"><ha-icon icon="mdi:plus"></ha-icon></span><h3 data-form-title>Skriv en regning ind</h3><ha-icon class="fold" icon="mdi:chevron-down"></ha-icon></summary>
         <div class="grid">
           <label><span>Forsyning</span><select data-f="utility"><option value="el">El</option><option value="gas">Naturgas</option><option value="fjernvarme">Fjernvarme</option></select></label>
           <label data-m3-field hidden><span>m³ på regningen (valgfrit)</span><input type="text" inputmode="decimal" placeholder="fx 647" data-f="m3"></label>
@@ -84,7 +86,7 @@ class HAElectricityBillCard extends HTMLElement{
           <label><span>Leverandør (valgfrit)</span><input type="text" data-f="supplier"></label>
           <label><span>Note (valgfri)</span><input type="text" data-f="note"></label>
         </div>
-        <div class="actions"><span data-msg class="msg"></span><button type="button" class="ghost" data-act="cancel" hidden>Annullér</button><button type="button" class="primary" data-act="save">Gem regning</button></div>
+        <div class="actions"><span data-msg class="msg"></span><button type="button" class="ghost" data-act="cancel" hidden>Annullér</button><button type="button" class="primary" data-act="save">Gem regning</button></div></details>
       </section></ha-card>`;
     this._resetForm();
   }
@@ -120,11 +122,15 @@ class HAElectricityBillCard extends HTMLElement{
     const ratio=a.forhold_regning_maaling,n=a.regninger_i_forhold||0;
     const how=ratio?`Rettet efter ${n===1?"den seneste regning":`de seneste ${n} regninger`}: de har ligget ${signed((ratio-1)*100,1)} % i forhold til HA's beregning (${kr(a.egen_beregning)}).`
       :"Ingen hele regninger endnu – prognosen er HA's egen beregning. Skriv regningerne ind, så bliver den mere præcis.";
-    this.shadowRoot.querySelector("[data-hero]").innerHTML=`
-      <div class="hero-top"><div><span class="label">Prognose for ${month}${y&&y!==new Date().getFullYear()?` ${y}`:""}</span><b class="big" data-act="more" data-entity="${this._esc(this._config.forecast_entity)}">${kr(bill)}</b></div>
-        <div class="kwh"><b>${num(a.forventet_kwh)}</b><span>kWh forventet</span></div></div>
-      <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-      <div class="facts"><span><b>${kr(soFar)}</b> målt indtil nu · ${num(a.maalt_kwh_indtil_nu)} kWh</span><span>${num(a.dage_tilbage,1)} dage tilbage · ${kr(a.dagligt_gennemsnit)}/dag (${a.gennemsnit_dage||0} dage)</span></div>
+    const R=62,C=2*Math.PI*R,left=bill-soFar;
+    this.shadowRoot.querySelector("[data-hero]").innerHTML=`<div class="aurora"></div>
+      <div class="hero-top"><div><div class="eyebrow">Elregning<span class="pill"><i></i>${num(a.dage_tilbage,0)} dage tilbage</span></div>
+        <b class="big" data-act="more" data-entity="${this._esc(this._config.forecast_entity)}">${num(bill)}<span>kr</span></b><span class="label">Prognose for ${month}${y&&y!==new Date().getFullYear()?` ${y}`:""}</span></div>
+        <div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true"><circle class="bg" cx="75" cy="75" r="${R}"/><circle class="arc" cx="75" cy="75" r="${R}" stroke-dasharray="${(C*pct/100).toFixed(1)} ${C.toFixed(1)}"/></svg><div class="ring-in"><b>${num(pct)} %</b><small>brugt indtil nu</small></div></div></div>
+      <div class="stats"><div class="stat"><small>Målt indtil nu</small><b>${kr(soFar)}</b><em>${num(a.maalt_kwh_indtil_nu,1)} kWh</em></div>
+        <div class="stat"><small>Ventet resten</small><b>${Number.isFinite(left)?kr(Math.max(0,left)):"—"}</b><em>${num(a.dage_tilbage,0)} dage</em></div>
+        <div class="stat"><small>Forventet forbrug</small><b>${num(a.forventet_kwh)} <i>kWh</i></b><em>${a.forventet_kwh>0?`${num(bill/a.forventet_kwh,2)} kr/kWh`:"&nbsp;"}</em></div>
+        <div class="stat"><small>Pr. dag</small><b>${kr(a.dagligt_gennemsnit)}</b><em>snit af ${a.gennemsnit_dage||0} dage</em></div></div>
       <p class="how">${how}</p>`;
   }
 
@@ -262,7 +268,7 @@ class HAElectricityBillCard extends HTMLElement{
   _utilityChanged(){const gas=this._f("utility")?.value==="gas",m3=this.shadowRoot.querySelector("[data-m3-field]");if(m3)m3.hidden=!gas;}
   _msg(text,bad=false){const el=this.shadowRoot.querySelector("[data-msg]");el.textContent=text||"";el.classList.toggle("bad",bad);}
   _fillMonth(month){
-    const [y,m]=String(month).split("-").map(Number);if(!y)return;this._resetForm();
+    const [y,m]=String(month).split("-").map(Number);if(!y)return;this._resetForm();this.shadowRoot.querySelector("[data-form-box]").open=true;
     this._f("start").value=iso(new Date(y,m-1,1));this._f("end").value=iso(new Date(y,m,0));this._f("amount").focus();
   }
   _resetForm(){
@@ -285,6 +291,7 @@ class HAElectricityBillCard extends HTMLElement{
     this.shadowRoot.querySelector("[data-form-title]").textContent=`Ret regningen for ${this._period(b).toLowerCase()}`;
     this.shadowRoot.querySelector("[data-act=save]").textContent="Gem ændringer";
     this.shadowRoot.querySelector("[data-act=cancel]").hidden=false;this._msg("");
+    this.shadowRoot.querySelector("[data-form-box]").open=true;
     this.shadowRoot.querySelector(".form").scrollIntoView({behavior:"smooth",block:"nearest"});
   }
   async _save(){
@@ -331,18 +338,18 @@ ha-card{padding:18px;overflow:hidden}
 .head{display:flex;gap:12px;align-items:center;margin-bottom:14px}
 .badge{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:color-mix(in srgb,var(--eb-accent) 18%,transparent);color:var(--eb-accent)}
 h2{margin:0;font-size:18px;font-weight:700}.head p{margin:2px 0 0;color:var(--eb-muted);font-size:13px}
-h3{margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--eb-muted)}h3 small{text-transform:none;letter-spacing:0;font-weight:500;margin-left:6px}
+h3{margin:0 0 10px;font-size:17px;font-weight:850}h3 small{font-size:12.5px;color:var(--eb-muted);font-weight:500;margin-left:6px}
 .missing{display:flex;gap:10px;align-items:center;padding:12px;border-radius:12px;background:var(--eb-soft);font-size:14px}
-.hero{padding:16px;border-radius:16px;background:linear-gradient(135deg,color-mix(in srgb,var(--eb-accent) 16%,transparent),color-mix(in srgb,var(--eb-accent) 4%,transparent));margin-bottom:12px}
-.hero-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
-.label{display:block;font-size:13px;color:var(--eb-muted)}
-.big{display:block;font-size:34px;line-height:1.1;font-weight:800;cursor:pointer;font-variant-numeric:tabular-nums}
-.kwh{text-align:right}.kwh b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.kwh span{font-size:12px;color:var(--eb-muted)}
-.bar{height:8px;border-radius:99px;background:var(--eb-line);margin:12px 0 8px;overflow:hidden}.bar i{display:block;height:100%;border-radius:inherit;background:var(--eb-accent);transition:width .6s ease}
-.facts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:13px;color:var(--eb-muted)}.facts b{color:var(--primary-text-color)}
+.hero{position:relative;overflow:hidden;display:grid;gap:18px;padding:20px;border-radius:20px;border:1px solid var(--eb-line);background:linear-gradient(160deg,color-mix(in srgb,var(--eb-accent) 14%,transparent),var(--eb-soft) 45%,rgba(51,140,237,.12));margin-bottom:14px}.hero>*{position:relative}.aurora{position:absolute!important;inset:-40%;pointer-events:none;opacity:.7;background:radial-gradient(closest-side at 25% 35%,color-mix(in srgb,var(--eb-accent) 26%,transparent),transparent 70%),radial-gradient(closest-side at 78% 60%,rgba(51,140,237,.26),transparent 70%)}
+.hero-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}.eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:17px;font-weight:850}.pill{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:750;padding:4px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--eb-accent) 60%,transparent);background:var(--eb-soft)}.pill i{width:8px;height:8px;border-radius:50%;background:var(--eb-accent)}
+.label{display:block;font-size:13px;color:var(--eb-muted);margin-top:5px}
+.big{display:flex;align-items:baseline;gap:8px;margin-top:10px;font-size:clamp(44px,10.5vw,60px);line-height:1;font-weight:850;letter-spacing:-.02em;cursor:pointer;font-variant-numeric:tabular-nums}.big span{font-size:20px;font-weight:750;letter-spacing:0;color:var(--eb-muted)}
+.ring{position:relative;width:132px;height:132px}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:12}.ring .bg{stroke:var(--eb-line)}.ring .arc{stroke:var(--eb-accent);stroke-linecap:round}.ring-in{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.ring-in b{font-size:29px;font-weight:850;line-height:1}.ring-in small{margin-top:4px;font-size:11px;color:var(--eb-muted)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.stat{min-width:0;padding:12px 14px;border-radius:15px;background:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);border:1px solid var(--eb-line)}.stat small{display:block;font-size:12px;color:var(--eb-muted)}.stat b{display:block;margin:3px 0 2px;font-size:20px;font-weight:850;font-variant-numeric:tabular-nums}.stat i,.stat em{font-style:normal;font-size:12px;font-weight:600;color:var(--eb-muted)}
+.form details>summary{display:flex;align-items:center;gap:12px;min-height:44px;list-style:none;cursor:pointer}.form details>summary::-webkit-details-marker{display:none}.form summary h3{flex:1;margin:0!important}.plus{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;color:#1b1205;background:linear-gradient(135deg,#fbbf4e,var(--eb-accent))}.fold{transition:transform .25s}.form details[open] .fold{transform:rotate(180deg)}.form details[open]>summary{margin-bottom:14px}
 .how{margin:10px 0 0;font-size:13px;color:var(--eb-muted)}
-.next,.explanation{padding:14px 16px;border-radius:14px;background:var(--eb-soft);border:1px solid var(--eb-line);margin-bottom:12px}
-.next-value{font-size:25px;font-weight:750;font-variant-numeric:tabular-nums}
+.next,.explanation{padding:18px;border-radius:20px;background:var(--eb-soft);border:1px solid var(--eb-line);margin-bottom:12px}
+.next-value{font-size:32px;font-weight:850;font-variant-numeric:tabular-nums}
 .next p,.explanation p{margin:5px 0;font-size:14px;line-height:1.45}
 .next small,.explanation small{display:block;color:var(--eb-muted);font-size:12px;line-height:1.4}
 .agreement{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;margin-bottom:12px;background:var(--eb-soft);border:1px solid var(--eb-line)}
@@ -350,7 +357,7 @@ h3{margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:.04em;text-trans
 .agreement.ok>ha-icon{color:var(--eb-ok)}
 .ag-copy{flex:1;min-width:0}.ag-copy b{display:block;font-size:14px}.ag-copy span{display:block;font-size:13px;color:var(--eb-muted);margin-top:2px}
 .ag-btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
-.block{margin-top:14px}.tag{font-style:normal;font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px;margin-left:6px;background:color-mix(in srgb,var(--eb-warn) 18%,transparent);color:var(--eb-warn)}.block[hidden]{display:none}
+.block{margin-top:14px;padding:18px;border-radius:20px;border:1px solid var(--eb-line);background:linear-gradient(165deg,color-mix(in srgb,var(--eb-accent) 8%,transparent),var(--eb-soft) 42%)}.tag{font-style:normal;font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px;margin-left:6px;background:color-mix(in srgb,var(--eb-warn) 18%,transparent);color:var(--eb-warn)}.block[hidden]{display:none}
 .years{display:grid;gap:8px}.year{display:grid;grid-template-columns:56px 1fr;gap:2px 12px;align-items:baseline;padding:10px 12px;border-radius:12px;background:var(--eb-soft);border:1px solid var(--eb-line)}
 .year .y{grid-row:span 3;font-size:16px;font-variant-numeric:tabular-nums}.yl{grid-column:2;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;font-size:13px;color:var(--eb-muted);font-variant-numeric:tabular-nums}
 .yl b{color:var(--primary-text-color);font-size:14px}.yl .u{display:inline-flex;align-items:center;gap:3px;min-width:44px}.yl .u ha-icon{--mdc-icon-size:15px}.yl .part{display:inline;margin:0}
@@ -378,7 +385,7 @@ button,a.ghost{font:inherit;font-size:13px;font-weight:600;border-radius:10px;pa
 .ghost{border:1px solid var(--eb-line);background:transparent;color:var(--primary-text-color)}
 .icon{border:0;background:none;padding:6px;color:var(--eb-muted);border-radius:8px}.icon:hover{background:var(--eb-soft);color:var(--primary-text-color)}
 [hidden]{display:none!important}
-@media (max-width:520px){.bill{grid-template-columns:1fr auto}.b-btns{grid-column:1/-1;justify-content:flex-end;margin-top:-6px}.agreement{flex-wrap:wrap}.ag-btns{width:100%;justify-content:flex-start}.big{font-size:30px}}
+@media (max-width:620px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hero,.block,.next,.explanation{padding:15px}}@media (max-width:400px){.ring{width:108px;height:108px}.ring-in b{font-size:23px}}@media (max-width:520px){.bill{grid-template-columns:1fr auto}.b-btns{grid-column:1/-1;justify-content:flex-end;margin-top:-6px}.agreement{flex-wrap:wrap}.ag-btns{width:100%;justify-content:flex-start}}
 `;
 
 if(!customElements.get("ha-electricity-bill-card"))customElements.define("ha-electricity-bill-card",HAElectricityBillCard);

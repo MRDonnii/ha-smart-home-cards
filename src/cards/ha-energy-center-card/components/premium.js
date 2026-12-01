@@ -1,0 +1,232 @@
+// The energy tabs' hero and use chart (Claude AI, 2026-12-01; user: "bygge de andre sider lige så lækkert og
+// overskuelige som den her"). Both live in their own shadow root and borrow the heat insight card's style, so all tabs
+// look the same. Live figures are written into the existing DOM; nothing is redrawn while you read.
+import { keepScroll } from "../../shared/keep-scroll.js";
+import { fetchUsage, usageHtml, USAGE_STYLE, KWH } from "../../shared/usage-chart.js";
+import { STYLE as BASE } from "../../ha-heat-insight-card/ha-heat-insight-card.js";
+import { escapeHtml, fmt as fmtN, startOfDay, addDays, startOfMonth, HOUR_MS } from "../utils/format.js";
+
+const fmt = (v, d = 0) => fmtN(v, d);
+
+/** main, light, dark, second colour of the aurora. */
+export const TONES = {
+  el: ["#338ced", "#66adf7", "#1c62bd", "#00a888"],
+  heat: ["#e76624", "#f08a3c", "#c4481a", "#338ced"],
+  water: ["#17b3cb", "#4fd0e3", "#0c7f99", "#338ced"],
+  ev: ["#2fae5f", "#5fcf88", "#1d7f43", "#338ced"],
+};
+const vars = (t) => { const [m, l, d, w] = TONES[t] || TONES.el; return `--h:${m};--u:${m};--u1:${l};--u2:${d};--w:${w}`; };
+
+const STYLE = `
+.stat[data-goto],.stat[data-entity]{cursor:pointer}.stat{position:relative;overflow:hidden}.stat[style*="--dot"]::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:var(--dot)}
+.stat small{display:flex;align-items:center;justify-content:space-between;gap:6px}.stat small svg{flex:none;opacity:.6}.stat[hidden]{display:none}
+.stats.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.stats.n2{grid-template-columns:repeat(2,minmax(0,1fr))}.stats.n1{grid-template-columns:1fr}
+.ring .seg-a{fill:none;stroke-width:12}.ring .over{stroke:var(--bad)}.ring circle.arc{stroke:var(--h)}.ring-in b{font-size:32px}.ring-in span{font-size:12.5px}
+.strip{min-width:0}.sbars{display:flex;align-items:flex-end;gap:3px;height:74px}.sbars i{position:relative;flex:1;min-width:0;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--primary-text-color) 24%,transparent)}.sbars i.lo{background:var(--ok)}.sbars i.hi{background:var(--bad)}.sbars i.t{background:color-mix(in srgb,var(--h) 70%,transparent)}.sbars i.f{opacity:.35}.sbars i.past{opacity:.45}.sbars i.now{opacity:1;box-shadow:0 0 0 2px var(--primary-text-color)}
+.sax{display:flex;margin-top:5px}.sax span{flex:1;font-size:11px;color:var(--secondary-text-color)}.scap{margin-top:6px;font-size:13px;color:var(--secondary-text-color);line-height:1.4}.scap b{color:var(--primary-text-color)}.scap em{font-style:normal;display:inline-block;width:9px;height:9px;border-radius:3px;margin:0 5px 0 0}.scap span{display:inline-block;white-space:nowrap;margin-right:14px}
+.tube2{position:relative;height:56px;border-radius:999px;display:grid;place-items:center;overflow:hidden;background:linear-gradient(90deg,color-mix(in srgb,var(--w) 55%,transparent),color-mix(in srgb,var(--h) 70%,transparent))}.hero.on .tube2 .flowline{opacity:1;animation:hiflow 2.4s linear infinite}
+.hero .pipe{grid-template-columns:auto minmax(0,1fr) auto}.hero .pipe .end b{font-size:17px}
+@media(max-width:620px){.stats.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.stats.n3 .stat{padding:10px}}
+@media(max-width:470px){.stats.n3{grid-template-columns:1fr 1fr}.sbars{height:60px;gap:2px}}
+`;
+
+const R = 62, C = 2 * Math.PI * R;
+const chev = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+class EcHero extends HTMLElement {
+  /** o: {tone, title, unit, sub, entity, metas:[[key,label]], ring, strip, stats:[{key,label,goto,entity,dot,cls}]} */
+  build(o) {
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: "open" });
+      this.shadowRoot.addEventListener("click", (ev) => {
+        const go = ev.target.closest("[data-goto]"), en = ev.target.closest("[data-entity]");
+        if (go) this.dispatchEvent(new CustomEvent("ec-goto", { detail: go.dataset.goto, bubbles: true, composed: true }));
+        else if (en?.dataset.entity) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: en.dataset.entity }, bubbles: true, composed: true }));
+      });
+    }
+    const ent = (id) => (id ? `data-entity="${escapeHtml(id)}"` : "");
+    this.shadowRoot.innerHTML = `<style>${BASE}${STYLE}:host{${vars(o.tone)}}</style><section class="hero"><div class="aurora"></div>
+<div class="top"><div class="now" ${ent(o.entity)}><div class="eyebrow">${escapeHtml(o.title)}<span class="pill"><i></i><span data-live="status">—</span></span></div><div class="mega"><b data-live="mega">—</b><span data-live="unit">${o.unit || ""}</span></div><div class="sub">${escapeHtml(o.sub || "")}</div><div class="meta">${(o.metas || []).map(([k, l]) => `<span data-meta="${k}"><small>${l}</small><b data-live="${k}">—</b></span>`).join("")}</div></div>
+<div class="mini"></div><div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true"></svg><div class="ring-in"><b data-live="ringV">—</b><span data-live="ringU"></span><small data-live="ringS"></small></div></div></div>
+<div class="strip" ${o.strip ? "" : "hidden"}></div>
+<div class="stats n${o.stats.length}">${o.stats.map((s) => `<div class="stat ${s.cls || ""}" data-stat="${s.key}" ${s.goto ? `data-goto="${s.goto}" role="button" tabindex="0"` : ent(s.entity)} ${s.dot ? `style="--dot:${s.dot}"` : ""}><small><span data-live="${s.key}L">${escapeHtml(s.label)}</span>${s.goto ? chev : ""}</small><b><span data-live="${s.key}">—</span> <i data-live="${s.key}U"></i> <u data-live="${s.key}K"></u></b><em data-live="${s.key}S">&nbsp;</em></div>`).join("")}</div></section>`;
+    this.$ = {};
+    this.shadowRoot.querySelectorAll("[data-live]").forEach((e) => { this.$[e.dataset.live] = e; });
+  }
+
+  set(key, value) { const e = this.$?.[key]; const v = value === "" || value == null ? "" : String(value); if (e && e.__v !== v) { e.__v = v; e.textContent = v; } }
+
+  stat(key, [v, u] = ["—", ""], kr = "", sub = "") { this.set(key, v); this.set(`${key}U`, u); this.set(`${key}K`, kr); this.set(`${key}S`, sub || " "); }
+
+  on(v) { this.shadowRoot?.querySelector(".hero").classList.toggle("on", Boolean(v)); }
+
+  showMeta(key, v) { const e = this.shadowRoot?.querySelector(`[data-meta="${key}"]`); if (e) e.hidden = !v; }
+
+  /** Only the tiles this home has; the rest share the row. */
+  showStats(keys) {
+    const on = new Set(keys);
+    this.shadowRoot?.querySelectorAll("[data-stat]").forEach((e) => { e.hidden = !on.has(e.dataset.stat); });
+    const box = this.shadowRoot?.querySelector(".stats");
+    if (box) box.className = `stats n${on.size}`;
+  }
+
+  _html(sel, html) { const e = this.shadowRoot?.querySelector(sel); if (e && e.__h !== html) { e.__h = html; e.innerHTML = html; } }
+
+  /** One arc (k 0–1, mark 0–1) or several segments ([{k, color}], 2 px gaps). */
+  ring({ k, mark, over, segments, hidden } = {}) {
+    const box = this.shadowRoot?.querySelector(".ring");
+    if (box) box.hidden = Boolean(hidden);
+    let g = `<circle class="bg" cx="75" cy="75" r="${R}"/>`;
+    if (segments) {
+      let at = 0;
+      for (const s of segments) { const len = Math.max(0, s.k * C - 3); g += `<circle class="seg-a" cx="75" cy="75" r="${R}" style="stroke:${s.color}" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-at * C).toFixed(1)}"/>`; at += s.k; }
+    } else if (Number.isFinite(k)) {
+      g += `<circle class="arc ${over ? "over" : ""}" cx="75" cy="75" r="${R}" stroke-dasharray="${(C * Math.min(1, Math.max(0, k))).toFixed(1)} ${C.toFixed(1)}"/>`;
+      if (Number.isFinite(mark)) { const a = mark * 2 * Math.PI, x = (r) => 75 + r * Math.cos(a), y = (r) => 75 + r * Math.sin(a); g += `<line x1="${x(R - 9).toFixed(1)}" y1="${y(R - 9).toFixed(1)}" x2="${x(R + 9).toFixed(1)}" y2="${y(R + 9).toFixed(1)}" stroke="currentColor" stroke-width="3"/>`; }
+    }
+    this._html(".ring svg", g);
+  }
+
+  strip(html) { const e = this.shadowRoot?.querySelector(".strip"); if (e) e.hidden = !html; this._html(".strip", html || ""); }
+
+  mini(html) { this._html(".mini", html || ""); }
+}
+
+/** 24 hour bars. kinds[i] = "lo" | "hi" | "t" | ""; hours after now can be marked f (not yet). */
+export function hourBars(values, classes, caption) {
+  const max = Math.max(0.0001, ...values.filter(Number.isFinite));
+  const min = Math.min(0, ...values.filter(Number.isFinite));
+  return `<div class="sbars">${values.map((v, i) => `<i class="${classes[i] || ""}" style="height:${Number.isFinite(v) ? Math.max(3, (v - min) / (max - min) * 100).toFixed(0) : 2}%"></i>`).join("")}</div><div class="sax"><span>0</span><span>6</span><span>12</span><span>18</span></div><div class="scap">${caption}</div>`;
+}
+
+/** Today's price hour by hour, with the cheapest and the dearest quarter of the hours marked. */
+export function priceStrip(prices, nowHour) {
+  const ok = prices.map((p, h) => [p, h]).filter(([p]) => Number.isFinite(p));
+  if (ok.length < 12) return "";
+  const s = ok.slice().sort((a, b) => a[0] - b[0]), n = Math.floor(ok.length / 4);
+  const lo = new Set(s.slice(0, n).map((x) => x[1])), hi = new Set(s.slice(-n).map((x) => x[1]));
+  const cls = prices.map((_, h) => `${lo.has(h) ? "lo" : hi.has(h) ? "hi" : ""} ${h < nowHour ? "past" : h === nowHour ? "now" : ""}`);
+  const at = ([p, h]) => `kl. ${h} <b>${fmt(p, 2)} kr</b>`;
+  return hourBars(prices, cls, `<span>Elpris i dag</span><span><em style="background:var(--ok)"></em>Billigst ${at(s[0])}</span><span><em style="background:var(--bad)"></em>Dyrest ${at(s[s.length - 1])}</span>`);
+}
+
+/** Wide screens: the last 30 days between the figure and the ring. */
+export function miniBars(series, text) {
+  const top = Math.max(1e-6, ...series.filter(Number.isFinite));
+  if (series.length < 5) return "";
+  return `<div>${series.map((v) => `<i style="height:${Math.max(2, v / top * 100).toFixed(0)}%"></i>`).join("")}</div><small>${text}</small>`;
+}
+
+export class HeroPanel {
+  constructor(card, key) { this.card = card; this.key = key; }
+  html() { return `<ec-hero class="a-full" data-hero="${this.key}" style="min-width:0"></ec-hero>`; }
+  mount(root, o) {
+    this.el = root.querySelector(`[data-hero="${this.key}"]`);
+    this.el?.build?.(o);
+    this.el?.addEventListener("ec-goto", (ev) => this.card.switchTab(ev.detail));
+    return this.el;
+  }
+}
+
+/** Use per day for the last month, and what the month has come to: for the heroes' tiles and forecast. */
+export async function monthFigures(card, key, costKey, { reset = false } = {}) {
+  const id = card.id(key), cid = costKey && card.has(costKey) ? card.id(costKey) : undefined;
+  if (!id || !card.has(key)) return null;
+  const sod = startOfDay(), som = startOfMonth(Date.now()), from = Math.min(som, addDays(sod, -30));
+  const map = await card.stats.get([id, cid], "day", from, addDays(sod, 1));
+  const f = reset ? "state" : "change", val = (r) => Number(r[f]);
+  const rows = (map.get(id) || []).filter((r) => r.start < sod && Number.isFinite(val(r))), cost = (map.get(cid) || []).filter((r) => r.start < sod && Number.isFinite(val(r)));
+  const sum = (l) => l.reduce((a, r) => a + Math.max(0, val(r)), 0);
+  const last = rows.filter((r) => r.start >= addDays(sod, -30)), lastC = cost.filter((r) => r.start >= addDays(sod, -30));
+  const yest = rows.find((r) => r.start === addDays(sod, -1));
+  const now = new Date(), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const avg = last.length ? sum(last) / last.length : NaN, unitCost = sum(last) > 0 && lastC.length ? sum(lastC) / sum(last) : NaN;
+  return { avg, unitCost, yesterday: yest ? val(yest) : NaN, before: sum(rows.filter((r) => r.start >= som)), beforeCost: sum(cost.filter((r) => r.start >= som)), left: days - now.getDate(), series: last.map(val) };
+}
+/** The month's total if the rest of it is like the last 30 days. */
+export function expectMonth(m, today) {
+  if (!m || !Number.isFinite(m.avg)) return NaN;
+  const t = Number.isFinite(today) ? today : 0;
+  return m.before + Math.max(t, m.avg) + m.avg * m.left;
+}
+export const monthName = () => new Date().toLocaleDateString("da-DK", { month: "long" });
+export const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Litres for hours and days, m³ for months and totals. */
+export const WATER = {
+  bar: (v, kind) => (kind === "year" ? fmt(v, 1) : fmt(v * 1000)),
+  unit: (kind) => (kind === "year" ? "m³" : "L"),
+  total: (v, kind) => (kind === "year" || v >= 1 ? [fmt(v, v < 10 ? 2 : 1), "m³"] : [fmt(v * 1000), "L"]),
+};
+export const POWER = { ...KWH, bar: (v, kind) => fmt(v, kind === "day" ? 2 : v < 10 ? 1 : 0) };
+
+class EcUsage extends HTMLElement {
+  setup(card, sources, o = {}) {
+    this.card = card; this.sources = sources; this.o = o;
+    this.source = sources[0]; this.u = { kind: o.kind || "week", off: 0, pick: null, data: null }; this.at = 0;
+    if (!this.shadowRoot) { this.attachShadow({ mode: "open" }); this.shadowRoot.addEventListener("click", (ev) => this._click(ev)); }
+    this.draw(true);
+  }
+  available() { return this.sources.filter((s) => this.card.has(s.stat)); }
+  _num(key) { const n = this.card.num(key); return Number.isFinite(n) ? n : NaN; }
+  _price() { const p = this.source.price; return typeof p === "function" ? p() : p ? this._num(p) : NaN; }
+  draw(still) {
+    const s = this.source, list = this.available();
+    if (list.length && !list.includes(s)) { this.source = list[0]; return this.draw(still); }
+    const html = usageHtml(this.u, { title: s.title, price: this._price(), kinds: s.kinds, figures: s.figures, sources: list.map((x) => ({ key: x.key, label: x.label || x.title, color: TONES[x.tone][0] })), source: s.key });
+    keepScroll(this, () => { this.shadowRoot.innerHTML = `<style>${BASE}${USAGE_STYLE}:host{${vars(s.tone)}}</style>${still ? html.replace('class="panel use', 'class="panel use still') : html}`; });
+  }
+  async load(grow = false) {
+    const s = this.source, u = this.u, c = this.card, want = `${s.key}${u.kind}${u.off}`;
+    if (!c.hass || !c.has(s.stat)) return;
+    this.at = Date.now();
+    u.busy = true;
+    const box = this.shadowRoot.querySelector(".use");
+    if (u.data && box) box.classList.add("busy");
+    const stat = (u.kind === "year" && s.yearStat) || s.stat, cost = s.cost && c.has(s.cost) && !(u.kind === "year" && s.reset) ? s.cost : undefined;
+    const ids = { energy: c.id(stat), cost: cost ? c.id(cost) : undefined, outdoor: s.outdoor, reset: s.reset, live: { energy: c.statLive(stat, s.volume ? "volume" : "energy"), cost: cost ? c.statLive(cost, "monetary") : undefined } };
+    let data = null;
+    try { data = await fetchUsage(c.hass, ids, u.kind, u.off); } catch { /* the old chart stays */ }
+    if (want !== `${this.source.key}${this.u.kind}${this.u.off}`) return;
+    if (data) u.data = data; else u.failed = !u.data;
+    u.busy = false;
+    this.draw(!grow);
+  }
+  _click(ev) {
+    const q = (s) => ev.target.closest?.(s), u = this.u;
+    const src = q("[data-src]"), use = q("[data-use]"), step = q("[data-step]"), slot = q("[data-slot]");
+    if (src) { const s = this.sources.find((x) => x.key === src.dataset.src); if (s && s !== this.source) { this.source = s; if (s.kinds && !s.kinds.includes(u.kind)) u.kind = s.kinds[0]; Object.assign(u, { off: 0, pick: null, data: null, failed: false }); this.draw(true); this.load(true); } return; }
+    if (use) { if (use.dataset.use !== u.kind || u.off) { Object.assign(u, { kind: use.dataset.use, off: 0, pick: null }); this.shadowRoot.querySelectorAll("[data-use]").forEach((b) => b.classList.toggle("on", b.dataset.use === u.kind)); this.load(true); } return; }
+    if (step) { if (!u.busy) { u.off = Math.max(0, u.off + Number(step.dataset.step)); u.pick = null; this.load(true); } return; }
+    if (slot) { const t = Number(slot.dataset.slot); u.pick = u.pick === t ? null : t; this.draw(true); }
+  }
+}
+
+/** Same interface as the old history panel, so a section can list it in `panels`. */
+export class UsagePanel {
+  constructor(card, key, sources, o = {}) { this.card = card; this.key = key; this.sources = sources; this.opts = o; this.o = { stat: sources[0].stat }; }
+  html(cls = "a-full") { return `<ec-usage class="${cls}" data-panel="${this.key}" style="min-width:0"></ec-usage>`; }
+  mount(root) { this.el = root.querySelector(`[data-panel="${this.key}"]`); this.el?.setup?.(this.card, this.sources, this.opts); }
+  observe() { if (this.el && !this.loaded) this.card.observeLazy(this.el, () => { this.loaded = true; this.el.load(true); }); }
+  refresh() { if (this.loaded) this.el.load(); }
+  onLive() { if (this.loaded && Date.now() - this.el.at > 300000 && !this.el.u.off) this.el.load(); }
+}
+
+/** Sources the tabs share. */
+export const SOURCES = {
+  el: { key: "el", tone: "el", title: "Elforbrug", label: "Strøm", stat: "grid_energy", cost: "grid_cost", price: "grid_price", figures: POWER },
+  heat: { key: "heat", tone: "heat", title: "Fjernvarmeforbrug", label: "Fjernvarme", stat: "heat_energy", cost: "heat_cost", price: "heat_price", figures: KWH },
+  water: { key: "water", tone: "water", title: "Vandforbrug", label: "Vand", stat: "water_total", price: "water_price", figures: WATER, volume: true },
+  ev: { key: "ev", tone: "ev", title: "Opladning", label: "Billader", stat: "ev_energy_today", yearStat: "ev_energy_month", cost: "ev_cost_today", reset: true, kinds: ["week", "month", "year"], figures: POWER },
+};
+
+/** Hourly values today from a total that keeps growing. */
+export async function hoursToday(card, key, kind) {
+  const sod = startOfDay(), map = await card.stats.get([card.id(key)], "hour", sod - HOUR_MS, addDays(sod, 1));
+  const out = new Array(24).fill(NaN);
+  for (const r of map.get(card.id(key)) || []) if (r.start >= sod && Number.isFinite(r.change)) out[new Date(r.start).getHours()] = Math.max(0, r.change);
+  return kind === "volume" ? out.map((v) => v * 1000) : out;
+}
+
+if (!customElements.get("ec-hero")) customElements.define("ec-hero", EcHero);
+if (!customElements.get("ec-usage")) customElements.define("ec-usage", EcUsage);

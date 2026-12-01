@@ -1,7 +1,7 @@
 import { Section } from "./base.js";
-import { HistoryPanel } from "../components/history.js";
+import { UsagePanel, SOURCES } from "../components/premium.js";
 import { HostCards } from "../components/host-cards.js";
-import { escapeHtml, fmt, fmtEnergy, fmtKr, fmtPower, icon } from "../utils/format.js";
+import { escapeHtml, fmt, fmtEnergy, fmtPower, icon } from "../utils/format.js";
 
 const TODAY_KEYS = [
   ["heat_energy", "energy"],
@@ -17,9 +17,7 @@ export const tile = (ref, label, entity = "", ic = "") => `
 export class HeatSection extends Section {
   constructor(card) {
     super(card);
-    this.panels = [
-      new HistoryPanel(card, { key: "ht-hist", title: "Fjernvarmeforbrug", icon: "mdi:chart-bar", tone: "heat", stat: "heat_energy", cost: "heat_cost", kind: "energy", periods: ["day", "week", "month", "year"], period: "week" }),
-    ];
+    this.panels = [new UsagePanel(card, "ht-use", [SOURCES.heat])];
     const hero = card.config.heat_hero;
     this.hero = new HostCards(card, hero ? [{ bare: true, card: hero }] : [], "hero");
     this.hosted = new HostCards(card, card.config.heat_cards);
@@ -71,7 +69,7 @@ export class HeatSection extends Section {
       <div class="subtile st-info" ${opt("heat_flow")}><small>Flow</small><b class="num" data-ref="flow">—</b>${icon("mdi:waves-arrow-right", "tile-ic")}</div>
     </div>
   </section>
-  ${this._ownChart() ? this.panels[0].html("a-full tall") : ""}
+  ${this._ownChart() ? this.panels[0].html() : ""}
   ${this.hosted.html()}
 </div>`;
   }

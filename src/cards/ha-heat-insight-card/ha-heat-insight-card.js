@@ -6,7 +6,7 @@ import { keepScroll } from "../shared/keep-scroll.js";
 import { countUp } from "../shared/count-up.js";
 import { fetchUsage, usageHtml, USAGE_STYLE } from "./usage.js";
 
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -172,7 +172,7 @@ class HAHeatInsightCard extends HTMLElement {
     u.busy = true;
     this._drawUsage(true);
     try {
-      const data = await fetchUsage(this._hass, this._config, u.kind, u.off);
+      const data = await fetchUsage(this._hass, { ...this._config, live: { energy: this._num(this._config.energy), cost: this._num(this._config.cost) } }, u.kind, u.off);
       if (want !== `${u.kind}${u.off}`) return;
       u.data = data; u.failed = false;
     } catch { if (want !== `${u.kind}${u.off}`) return; u.failed = !u.data; }
@@ -190,7 +190,7 @@ class HAHeatInsightCard extends HTMLElement {
   }
 
   _usage(still = true) {
-    const html = usageHtml(this._use, this._num(this._config.price));
+    const html = usageHtml(this._use, { title: "Fjernvarmeforbrug", price: this._num(this._config.price) });
     return still ? html.replace('class="panel use', 'class="panel use still') : html;
   }
 
@@ -352,7 +352,7 @@ ${this._has("table") ? this._table() : ""}</div>`;
   }
 }
 
-const STYLE = `
+export const STYLE = `
 :host{display:block;--ok:#0aac23;--bad:#f18a59;--h:#e76624;--w:#338ced;--l:color-mix(in srgb,var(--primary-text-color) 10%,transparent);color:var(--primary-text-color)}
 *{box-sizing:border-box}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 .hi{display:grid;gap:14px}.panel,.hero{position:relative;border-radius:20px;padding:18px;background:color-mix(in srgb,var(--primary-text-color) 4%,transparent);border:1px solid var(--l);min-width:0}

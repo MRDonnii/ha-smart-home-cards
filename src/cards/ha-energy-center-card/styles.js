@@ -460,4 +460,11 @@ dialog.detail::backdrop{background:rgba(4,8,16,.62)}
 }
 ${POWER_DETAIL_STYLE}
 ${UNITS_STYLE}
+
+/* ---------- samlet udtryk for alle faner (Claude AI, 2026-12-01) ---------- */
+.pcard.card,.pd-panel.card{border-radius:20px;border:1px solid var(--ec-line);background:linear-gradient(165deg,color-mix(in srgb,var(--tone,var(--c-el)) 9%,transparent),color-mix(in srgb,var(--ec-text) 4%,transparent) 42%)}
+.pcard .card-head h3,.pd-panel .card-head h3{font-size:17px;font-weight:850}
+.mstack{display:flex;gap:2px;height:20px;border-radius:5px;overflow:hidden}.mlegend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 14px;font-size:13px;color:var(--ec-muted)}.mlegend b{color:var(--ec-text)}
+.mcells{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.mcell{padding:12px 14px;border-radius:15px;border:1px solid var(--ec-line);background:color-mix(in srgb,var(--ec-surface) 55%,transparent)}.mcell small{display:block;font-size:12px;color:var(--ec-muted)}.mcell b{font-size:19px;font-weight:850}
+.groups .grow,.phases .phase{border-radius:15px!important}
 `;

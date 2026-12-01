@@ -1,7 +1,8 @@
 import { Section } from "./base.js";
-import { HistoryPanel } from "../components/history.js";
+import { HeroPanel, miniBars, UsagePanel, SOURCES, monthFigures, expectMonth, monthName, cap, priceStrip } from "../components/premium.js";
+import { pricesToday } from "./overview.js";
 import { PowerDetail } from "../components/power-detail.js";
-import { escapeHtml, fmt, fmtEnergy, fmtKr, fmtPower, icon } from "../utils/format.js";
+import { escapeHtml, fmt, fmtEnergy, fmtPower, icon } from "../utils/format.js";
 
 const TODAY_KEYS = [
   ["grid_energy", "energy"],
@@ -39,9 +40,8 @@ export function phaseBalance(currents, moderateA, highA) {
 export class PowerSection extends Section {
   constructor(card) {
     super(card);
-    this.panels = [
-      new HistoryPanel(card, { key: "pw-hist", title: "Historik – elforbrug", icon: "mdi:chart-bar", tone: "el", stat: "grid_energy", cost: "grid_cost", kind: "energy", periods: ["day", "week", "month", "year"], period: "day" }),
-    ];
+    this.hero = new HeroPanel(card, "pw");
+    this.panels = [new UsagePanel(card, "pw-use", [SOURCES.el])];
     this.detail = new PowerDetail(card);
   }
 
@@ -87,55 +87,34 @@ export class PowerSection extends Section {
       </div>`,
       )
       .join("");
-    const mini = (ref, label, ic, key, extra = "") => `
-      <div class="card mini tone-el ${key ? "clickable" : ""}" ${key ? `data-entity="${ent(key)}" tabindex="0" role="button"` : ""} data-ref="${ref}Card">
-        <div class="card-head">${icon(ic)}<h3>${label}</h3></div>
-        <div class="mini-val num"><b data-ref="${ref}V">—</b><small data-ref="${ref}U"></small></div>
-        ${extra}
-      </div>`;
+    const cell = (ref, label, key, cls = "") => `<div class="mcell ${cls} ${key ? "clickable" : ""}" ${key ? `data-entity="${ent(key)}" tabindex="0" role="button"` : ""} data-ref="${ref}Cell"><small>${label}</small><b class="num" data-ref="${ref}">—</b></div>`;
     return `
 <div class="layout pw">
+  ${this.hero.html()}
+  ${this.panels[0].html()}
   ${this.detail.html()}
-  <section class="card hero-main tone-el a-half clickable" data-entity="${ent("grid_power")}" tabindex="0" role="button" data-ref="hero">
-    <div class="hero-head"><div class="card-head">${icon("mdi:flash")}<h3>Strøm lige nu</h3></div><span class="live"><i></i>Live</span></div>
-    <div class="mega num"><b data-ref="mainV">—</b><small data-ref="mainU">W</small></div>
-    <div class="facts" data-ref="facts">
-      <div class="st-el" data-ref="factVa"><small>Tilsyneladende</small><b class="num" data-ref="mainVa">—</b>${icon("mdi:sine-wave", "tile-ic")}</div>
-      <div class="st-warm" data-ref="factPrice"><small>Pris nu</small><b class="num" data-ref="mainPrice">—</b>${icon("mdi:cash", "tile-ic")}</div>
-      <div class="st-muted" data-ref="factTemp"><small>Målertemperatur</small><b class="num" data-ref="mainTemp">—</b>${icon("mdi:thermometer", "tile-ic")}</div>
-      <div class="st-ok" data-ref="factRet"><small>Returneret i alt</small><b class="num" data-ref="mainRet">—</b>${icon("mdi:transmission-tower-export", "tile-ic")}</div>
+  <section class="card pcard tone-el a-full" data-ref="meterCard">
+    <div class="sect-head"><div class="card-head">${icon("mdi:scale-balance")}<div><h3>Måler og regnskab</h3><small data-ref="acctMsg">—</small></div></div></div>
+    <div data-ref="acct"><div class="stack mstack"><i class="s-meas" data-ref="acctMeas"></i><i class="s-unm" data-ref="acctUnm"></i></div>
+    <div class="mlegend"><span><i class="dot el"></i>Målt <b class="num" data-ref="acctMeasPct">—</b></span><span><i class="dot muted"></i>Umålt <b class="num" data-ref="acctUnmPct">—</b></span><span>Difference <b class="num" data-ref="acctDiff">—</b></span></div></div>
+    <div class="mcells" data-ref="facts">
+      ${cell("mMeas", "Målt i alt", "measured_power")}${cell("mUnm", "Umålt", "unmeasured_power")}${cell("mainVa", "Tilsyneladende", "grid_apparent")}${cell("mainTemp", "Målertemperatur", "meter_temperature")}${cell("mainRet", "Returneret i alt", "grid_returned")}
     </div>
   </section>
-  <div class="quad a-half" data-ref="quad">
-    ${mini("mMain", "Hovedmåler", "mdi:meter-electric-outline", "grid_energy", `<div class="mini-sub"><span class="num" data-ref="mMainCost">—</span><span>i dag</span></div>`)}
-    ${mini("mMeas", "Målt total", "mdi:chart-donut", "measured_power", `<div class="mini-sub"><span class="num" data-ref="mMeasPct">—</span><span>af hovedmåler</span></div>`)}
-    ${mini("mUnm", "Umålt", "mdi:help-circle-outline", "unmeasured_power", `<div class="mini-sub"><span class="num" data-ref="mUnmPct">—</span><span>af hovedmåler</span></div>`)}
-    <div class="card mini acct" data-ref="acct">
-      <div class="card-head">${icon("mdi:scale-balance")}<h3>Strømregnskab</h3></div>
-      <div class="stack"><i class="s-meas" data-ref="acctMeas"></i><i class="s-unm" data-ref="acctUnm"></i></div>
-      <div class="acct-rows">
-        <span><i class="dot el"></i>Målt <b class="num" data-ref="acctMeasPct">—</b></span>
-        <span><i class="dot muted"></i>Umålt <b class="num" data-ref="acctUnmPct">—</b></span>
-        <span>Difference <b class="num" data-ref="acctDiff">—</b></span>
-      </div>
-      <div class="acct-msg" data-ref="acctMsg">—</div>
-    </div>
-  </div>
-  <section class="card a-full" data-ref="groupsCard">
+  <section class="card pcard a-full" data-ref="groupsCard">
     <div class="sect-head">
       <div class="card-head">${icon("mdi:chart-bar-stacked")}<div><h3>Fordeling pr. gruppe</h3><small data-ref="grpSum">—</small></div></div>
       <button type="button" class="pd-units" data-units>${icon("mdi:format-list-bulleted")}Pr. enhed</button>
     </div>
     <div class="groups">${groups}</div>
   </section>
-  <section class="card a-full" data-ref="phasesCard">
+  <section class="card pcard a-full" data-ref="phasesCard">
     <div class="sect-head">
       <div class="card-head">${icon("mdi:sine-wave")}<div><h3>3-faset måling</h3><small>Effekt, strøm, spænding og frekvens pr. fase</small></div></div>
       <span class="chip" data-ref="bal">Balance —</span>
     </div>
     <div class="phases">${phases}</div>
   </section>
-  ${this.panels[0].html("a-full")}
 </div>`;
   }
 
@@ -143,18 +122,31 @@ export class PowerSection extends Section {
     super.mount(root);
     this.groupState = this.card.config.groups.map(() => ({}));
     this.detail.mount(root, this.refs);
+    const c = this.card, m = monthName(), bill = c.config.bill_card?.forecast_entity;
+    this.h = this.hero.mount(root, {
+      tone: "el", title: "Strøm", unit: "W", sub: "Forbrug lige nu", entity: c.id("grid_power"), strip: true,
+      metas: [["price", "Pris nu"], ["base", "Grundlast i nat"]],
+      stats: [{ key: "td", label: "I dag", entity: c.id("grid_energy") }, { key: "mo", label: `${cap(m)} indtil nu`, entity: c.id("grid_energy") }, { key: "ex", label: `Forventet i ${m}`, entity: bill || c.id("grid_energy") }, { key: "yd", label: "I går", entity: c.id("grid_energy") }],
+    });
+    this.h?.set("ringU", "kWh i dag");
+  }
+
+  _month() {
+    monthFigures(this.card, "grid_energy", "grid_cost").then((m) => { this.m = m; if (m) this.h?.mini(miniBars(m.series, `Strøm pr. dag, seneste 30 dage · snit ${fmt(m.avg, 0)} kWh`)); this._updateToday(); });
   }
 
   shown() {
     super.shown();
     this.detail.observe();
     this.detail.render();
+    this._month();
     this.card.loadToday(TODAY_KEYS, () => this._updateToday());
   }
 
   hourTick() {
     super.hourTick();
     this.detail.refresh();
+    this._month();
     this.card.loadToday(TODAY_KEYS, () => this._updateToday());
   }
 
@@ -164,17 +156,19 @@ export class PowerSection extends Section {
     const phasesOn = c.phasesInUse().length > 0;
     if (!this.setupChanged(["grid_apparent", "grid_price", "meter_temperature", "grid_returned", "grid_energy", "grid_cost", "measured_power", "unmeasured_power", phasesOn])) return;
     const has = (k) => c.has(k);
-    const facts = this.fit("facts", [["factVa", has("grid_apparent")], ["factPrice", has("grid_price")], ["factTemp", has("meter_temperature")], ["factRet", has("grid_returned")]]);
-    this.show("facts", facts > 0);
-    const quad = this.fit("quad", [["mMainCard", has("grid_energy") || has("grid_cost")], ["mMeasCard", has("measured_power")], ["mUnmCard", has("unmeasured_power")], ["acct", has("measured_power")]]);
-    this.show("mMainCost", has("grid_cost"));
-    this.show("quad", quad > 0);
-    this.span("hero", quad > 0 ? "a-half" : "a-full");
+    this.fit("facts", [["mMeasCell", has("measured_power")], ["mUnmCell", has("unmeasured_power")], ["mainVaCell", has("grid_apparent")], ["mainTempCell", has("meter_temperature")], ["mainRetCell", has("grid_returned")]]);
+    this.show("acct", has("measured_power"));
+    this.show("acctMsg", has("measured_power"));
+    this.show("meterCard", ["measured_power", "unmeasured_power", "grid_apparent", "meter_temperature", "grid_returned"].some(has));
+    this.h?.showMeta("price", has("grid_price"));
+    this.h?.showMeta("base", this.detail.enabled());
+    this.h?.showStats(has("grid_energy") ? ["td", "mo", "ex", "yd"] : []);
     this.show("groupsCard", c.config.groups.length > 0);
     this.show("phasesCard", phasesOn);
     this.show(this.panels[0].el, has(this.panels[0].o.stat));
     const pd = this.detail.enabled();
-    for (const ref of ["pdKpis", "pdMain", "pdG3", "pdTopCard"]) this.show(ref, pd);
+    for (const ref of ["pdMain", "pdG3", "pdTopCard"]) this.show(ref, pd);
+    this.show("pdKpis", false); // the hero shows these
   }
 
   update() {
@@ -185,24 +179,30 @@ export class PowerSection extends Section {
     const unm = c.watts("unmeasured_power");
 
     // Hero
-    this.value("main", fmtPower(grid), true);
+    const h = this.h;
+    if (h) {
+      const g = fmtPower(grid), p = c.num("grid_price"), now = new Date().getHours(), po = c.stateObj("grid_price");
+      h.set("mega", g.v); h.set("unit", g.u);
+      h.set("price", Number.isFinite(p) ? `${fmt(p, 2)} kr/kWh` : "—");
+      const avg = this.m?.avg ? this.m.avg / 24 * 1000 : NaN;
+      h.set("status", !Number.isFinite(grid) ? "Ingen data" : c.evStatus().charging ? "Bilen lader" : !Number.isFinite(avg) ? "Live" : grid > avg * 1.6 ? "Højt forbrug" : grid < avg * 0.6 ? "Lavt forbrug" : "Normalt forbrug");
+      h.on(grid > 0);
+      if (po !== this._po || now !== this._ph) { this._po = po; this._ph = now; h.strip(priceStrip(pricesToday(c), now)); }
+    }
     const va = c.num("grid_apparent");
     this.text("mainVa", Number.isFinite(va) ? `${fmt(va, 0)} VA` : "—");
-    const price = c.num("grid_price");
-    this.text("mainPrice", Number.isFinite(price) ? `${fmt(price, 2)} kr/kWh` : "—");
     const temp = c.num("meter_temperature");
     this.text("mainTemp", Number.isFinite(temp) ? `${fmt(temp, 1)} °C` : "—");
     const ret = fmtEnergy(c.kwh("grid_returned"));
     this.text("mainRet", `${ret.v} ${ret.u}`);
 
     // Målt / umålt / regnskab
-    this.value("mMeas", fmtPower(meas));
-    this.value("mUnm", fmtPower(unm));
+    const pw = (v) => { const x = fmtPower(v); return `${x.v} ${x.u}`; };
+    this.text("mMeas", pw(meas));
+    this.text("mUnm", pw(unm));
     const pct = (v) => (Number.isFinite(v) && grid > 0 ? (v / grid) * 100 : undefined);
     const measPct = pct(meas);
     const unmPct = pct(unm);
-    this.text("mMeasPct", Number.isFinite(measPct) ? `${fmt(measPct, 0)} %` : "—");
-    this.text("mUnmPct", Number.isFinite(unmPct) ? `${fmt(unmPct, 0)} %` : "—");
     this.text("acctMeasPct", Number.isFinite(measPct) ? `${fmt(measPct, 0)} %` : "—");
     this.text("acctUnmPct", Number.isFinite(unmPct) ? `${fmt(unmPct, 0)} %` : "—");
     this.bar("acctMeas", grid > 0 && Number.isFinite(meas) ? Math.min(meas / grid, 1) : 0);
@@ -227,8 +227,24 @@ export class PowerSection extends Section {
 
   _updateToday() {
     const c = this.card;
-    this.value("mMain", fmtEnergy(c.today("grid_energy", "energy")));
-    this.text("mMainCost", fmtKr(c.today("grid_cost", "monetary")));
+    const h = this.h, m = this.m;
+    const t = c.today("grid_energy", "energy"), q = c.today("grid_cost", "monetary"), kr = (v) => (Number.isFinite(v) ? `${fmt(v, 0)} kr` : "");
+    const pair = (v) => { const x = fmtEnergy(v); return [x.v, x.u]; };
+    if (h) {
+      h.set("ringV", Number.isFinite(t) ? fmt(t, t < 100 ? 1 : 0) : "—");
+      h.stat("td", pair(t), kr(q), t > 0 && Number.isFinite(q) ? `snit ${fmt(q / t, 2)} kr/kWh` : "");
+      h.set("base", Number.isFinite(this.detail.baseNow) ? `${fmt(this.detail.baseNow, 0)} W` : "—");
+    }
+    if (h && m) {
+      h.set("ringS", Number.isFinite(m.avg) ? `snit ${fmt(m.avg, 0)} kWh` : "");
+      h.ring({ k: t / (m.avg * 1.5), mark: 1 / 1.5, over: t > m.avg * 1.25 });
+      const used = m.before + (t || 0), e = expectMonth(m, t), bill = c.hass?.states?.[c.config.bill_card?.forecast_entity];
+      const bk = Number(bill?.attributes?.forventet_kwh), bq = Number(bill?.state);
+      h.stat("mo", pair(used), kr(m.beforeCost + (Number.isFinite(q) ? q : 0)), Number.isFinite(e) ? `${fmt(used / (bk > 0 ? bk : e) * 100, 0)} % af det ventede` : "");
+      if (bq > 0) h.stat("ex", pair(bk > 0 ? bk : e), kr(bq), "samme tal som i Regninger");
+      else h.stat("ex", pair(e), kr(e * m.unitCost), "som de seneste 30 dage");
+      h.stat("yd", pair(m.yesterday), "", Number.isFinite(m.avg) && m.yesterday > 0 ? `${Math.abs(Math.round((m.yesterday / m.avg - 1) * 100))} % ${m.yesterday >= m.avg ? "over" : "under"} snit` : "");
+    }
     this.detail.updateKpis();
   }
 
