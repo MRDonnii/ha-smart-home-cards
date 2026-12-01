@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.332 */
+/* MRDonnii Smart Home Cards v0.5.333 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -69925,6 +69925,7 @@ ${UNITS_STYLE}
 .mstack{display:flex;gap:2px;height:20px;border-radius:5px;overflow:hidden}.mlegend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 14px;font-size:13px;color:var(--ec-muted)}.mlegend b{color:var(--ec-text)}
 .mcells{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.mcell{padding:12px 14px;border-radius:15px;border:1px solid var(--ec-line);background:color-mix(in srgb,var(--ec-surface) 55%,transparent)}.mcell small{display:block;font-size:12px;color:var(--ec-muted)}.mcell b{font-size:19px;font-weight:850}
 .groups .grow,.phases .phase{border-radius:15px!important}
+.panel>.host-cards{margin-top:var(--gap)}
 `;
 
 // src/cards/ha-energy-center-card/utils/stats.js
@@ -70033,6 +70034,51 @@ function sumSince(rows, from, live) {
   for (const r of rows) if (r.start >= from && Number.isFinite(r.change)) sum2 += r.change;
   return sum2 + liveTail(rows, live);
 }
+
+// src/cards/ha-energy-center-card/components/host-cards.js
+var HostCards = class {
+  constructor(card, entries, name = "host") {
+    this.name = name;
+    this.card = card;
+    this.entries = (Array.isArray(entries) ? entries : []).filter((e) => e && (e.card || e.type));
+    this.els = [];
+  }
+  html() {
+    if (!this.entries.length) return "";
+    return `<div class="host-cards a-full">${this.entries.map((e, i) => `<section class="${e.bare ? "" : "card "}host-card" data-host="${this.name}-${i}">${e.card && e.title ? `<div class="card-head">${icon3(e.icon || "mdi:card-text-outline")}<div><h3>${escapeHtml3(e.title)}</h3></div></div>` : ""}<div data-slot></div></section>`).join("")}</div>`;
+  }
+  async mount(root) {
+    if (!this.entries.length) return;
+    const helpers = await window.loadCardHelpers?.();
+    if (!helpers) return;
+    this.entries.forEach((entry, i) => {
+      const slot = root.querySelector(`[data-host="${this.name}-${i}"] [data-slot]`);
+      if (!slot) return;
+      this._create(helpers, entry.card || entry, slot, i);
+    });
+  }
+  _create(helpers, config, slot, i) {
+    let el;
+    try {
+      el = helpers.createCardElement(config);
+    } catch (err) {
+      console.warn("[energy-center] host card", err);
+      slot.parentElement.hidden = true;
+      return;
+    }
+    el.addEventListener("ll-rebuild", (ev2) => {
+      ev2.stopPropagation();
+      el.remove();
+      this._create(helpers, config, slot, i);
+    }, { once: true });
+    el.hass = this.card.hass;
+    this.els[i] = el;
+    slot.replaceChildren(el);
+  }
+  setHass(hass) {
+    for (const el of this.els) if (el) el.hass = hass;
+  }
+};
 
 // src/cards/ha-energy-center-card/components/history.js
 function periodRange(key2, now = Date.now()) {
@@ -71749,51 +71795,6 @@ var PowerSection = class extends Section {
   }
 };
 
-// src/cards/ha-energy-center-card/components/host-cards.js
-var HostCards = class {
-  constructor(card, entries, name = "host") {
-    this.name = name;
-    this.card = card;
-    this.entries = (Array.isArray(entries) ? entries : []).filter((e) => e && (e.card || e.type));
-    this.els = [];
-  }
-  html() {
-    if (!this.entries.length) return "";
-    return `<div class="host-cards a-full">${this.entries.map((e, i) => `<section class="${e.bare ? "" : "card "}host-card" data-host="${this.name}-${i}">${e.card && e.title ? `<div class="card-head">${icon3(e.icon || "mdi:card-text-outline")}<div><h3>${escapeHtml3(e.title)}</h3></div></div>` : ""}<div data-slot></div></section>`).join("")}</div>`;
-  }
-  async mount(root) {
-    if (!this.entries.length) return;
-    const helpers = await window.loadCardHelpers?.();
-    if (!helpers) return;
-    this.entries.forEach((entry, i) => {
-      const slot = root.querySelector(`[data-host="${this.name}-${i}"] [data-slot]`);
-      if (!slot) return;
-      this._create(helpers, entry.card || entry, slot, i);
-    });
-  }
-  _create(helpers, config, slot, i) {
-    let el;
-    try {
-      el = helpers.createCardElement(config);
-    } catch (err) {
-      console.warn("[energy-center] host card", err);
-      slot.parentElement.hidden = true;
-      return;
-    }
-    el.addEventListener("ll-rebuild", (ev2) => {
-      ev2.stopPropagation();
-      el.remove();
-      this._create(helpers, config, slot, i);
-    }, { once: true });
-    el.hass = this.card.hass;
-    this.els[i] = el;
-    slot.replaceChildren(el);
-  }
-  setHass(hass) {
-    for (const el of this.els) if (el) el.hass = hass;
-  }
-};
-
 // src/cards/ha-energy-center-card/sections/heat.js
 var TODAY_KEYS3 = [
   ["heat_energy", "energy"],
@@ -72744,7 +72745,10 @@ var HaEnergyCenterCard = class extends HTMLElement {
       this._applyTabVisibility();
       this._schedule();
       const entry = this._sections?.get(this._tab);
-      if (entry?.built) entry.section.onHass?.(hass);
+      if (entry?.built) {
+        entry.section.onHass?.(hass);
+        entry.extra?.setHass(hass);
+      }
     }
   }
   /* Heat, water and EV tabs only appear when one of their entities exists in this HA (or when listed in
@@ -72901,6 +72905,12 @@ var HaEnergyCenterCard = class extends HTMLElement {
     this._safe(`${key2}-build`, () => {
       entry.el.innerHTML = entry.section.html();
       entry.section.mount(entry.el);
+      const own = this.config.tab_cards?.[key2];
+      if (Array.isArray(own) && own.length) {
+        entry.extra = new HostCards(this, own, "tab");
+        entry.el.insertAdjacentHTML("beforeend", entry.extra.html());
+        entry.extra.mount(entry.el);
+      }
       entry.ids = [...new Set(entry.section.ids())];
       entry.built = true;
       this._updateSection(entry, true);
@@ -72986,6 +72996,7 @@ var HaEnergyCenterCard = class extends HTMLElement {
   switchTab(key2) {
     if (key2 === this._tab || !this._sections.has(key2)) return;
     const prev = this._current();
+    this._sections.get(key2)?.extra?.setHass(this._hass);
     prev?.section.hidden?.();
     if (prev) prev.el.hidden = true;
     this._tab = key2;

@@ -31,6 +31,16 @@ groups:
 `heat_hero:` (a card config) replaces the key figures at the top of **Fjernvarme**. `heat_history: false` leaves out the
 built-in chart.
 
+`tab_cards:` puts own cards at the bottom of a tab (`overview`, `power`, `heat`, `water`, `ev`, `bill`), same form as
+`heat_cards`:
+
+```yaml
+tab_cards:
+  power:
+    - bare: true
+      card: { type: custom:ha-elforbrug-historik-card, entity: sensor.energy_history }
+```
+
 `heat_cards:` puts your own cards under the chart in **Fjernvarme**. Each entry is a card, or a card with a heading. Add `bare: true` for a card
 that draws its own panels:
 

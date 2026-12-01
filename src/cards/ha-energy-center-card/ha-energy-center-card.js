@@ -19,6 +19,7 @@ import { DEFAULT_CONFIG, DEFAULT_ENTITIES, DEFAULT_GROUPS, DEFAULT_PHASES } from
 import { STYLE } from "./styles.js";
 import { UnitsDialog } from "./components/units-dialog.js";
 import { StatsStore, sumSince } from "./utils/stats.js";
+import { HostCards } from "./components/host-cards.js";
 import { periodRange } from "./components/history.js";
 import { HOUR_MS, MINUTE_MS, escapeHtml, fmt, fmtPower, hourKey, icon, normalize, startOfDay, toNumber } from "./utils/format.js";
 import { OverviewSection } from "./sections/overview.js";
@@ -99,7 +100,10 @@ class HaEnergyCenterCard extends HTMLElement {
       this._schedule();
       // Hosted cards (heat_cards) need every update, not only when one of the section's own entities changed.
       const entry = this._sections?.get(this._tab);
-      if (entry?.built) entry.section.onHass?.(hass);
+      if (entry?.built) {
+        entry.section.onHass?.(hass);
+        entry.extra?.setHass(hass);
+      }
     }
   }
 
@@ -275,6 +279,13 @@ class HaEnergyCenterCard extends HTMLElement {
     this._safe(`${key}-build`, () => {
       entry.el.innerHTML = entry.section.html();
       entry.section.mount(entry.el);
+      // tab_cards: own cards at the bottom of a tab, so they do not follow along under every tab.
+      const own = this.config.tab_cards?.[key];
+      if (Array.isArray(own) && own.length) {
+        entry.extra = new HostCards(this, own, "tab");
+        entry.el.insertAdjacentHTML("beforeend", entry.extra.html());
+        entry.extra.mount(entry.el);
+      }
       entry.ids = [...new Set(entry.section.ids())];
       entry.built = true;
       this._updateSection(entry, true);
@@ -367,6 +378,7 @@ class HaEnergyCenterCard extends HTMLElement {
   switchTab(key) {
     if (key === this._tab || !this._sections.has(key)) return;
     const prev = this._current();
+    this._sections.get(key)?.extra?.setHass(this._hass);
     prev?.section.hidden?.();
     if (prev) prev.el.hidden = true;
     this._tab = key;
