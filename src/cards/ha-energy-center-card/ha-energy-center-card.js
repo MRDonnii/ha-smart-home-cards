@@ -97,6 +97,9 @@ class HaEnergyCenterCard extends HTMLElement {
     if (this.config) {
       this._applyTabVisibility();
       this._schedule();
+      // Hosted cards (heat_cards) need every update, not only when one of the section's own entities changed.
+      const entry = this._sections?.get(this._tab);
+      if (entry?.built) entry.section.onHass?.(hass);
     }
   }
 

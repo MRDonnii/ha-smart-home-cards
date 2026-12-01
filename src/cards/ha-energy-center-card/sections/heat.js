@@ -1,5 +1,6 @@
 import { Section } from "./base.js";
 import { HistoryPanel } from "../components/history.js";
+import { HostCards } from "../components/host-cards.js";
 import { escapeHtml, fmt, fmtEnergy, fmtKr, fmtPower, icon } from "../utils/format.js";
 
 const TODAY_KEYS = [
@@ -19,6 +20,16 @@ export class HeatSection extends Section {
     this.panels = [
       new HistoryPanel(card, { key: "ht-hist", title: "Fjernvarmeforbrug", icon: "mdi:chart-bar", tone: "heat", stat: "heat_energy", cost: "heat_cost", kind: "energy", periods: ["day", "week", "month", "year"], period: "week" }),
     ];
+    this.hosted = new HostCards(card, card.config.heat_cards);
+  }
+
+  mount(root) {
+    super.mount(root);
+    this.hosted.mount(root);
+  }
+
+  onHass(hass) {
+    this.hosted.setHass(hass);
   }
 
   ids() {
@@ -55,6 +66,7 @@ export class HeatSection extends Section {
     </div>
   </section>
   ${this.panels[0].html("a-full tall")}
+  ${this.hosted.html()}
 </div>`;
   }
 
@@ -84,6 +96,7 @@ export class HeatSection extends Section {
 
   shown() {
     super.shown();
+    this.hosted.setHass(this.card.hass);
     this.card.loadToday(TODAY_KEYS, () => this._updateToday());
   }
 

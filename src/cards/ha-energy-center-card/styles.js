@@ -74,6 +74,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:
 
 /* ---------- grid ---------- */
 .layout{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap)}
+.host-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap)}.host-card{min-width:0}.host-card [data-slot]{min-width:0}
 .a-full{grid-column:span 12}.a-half{grid-column:span 6}.a-third{grid-column:span 4}
 
 /* ---------- kort ---------- */

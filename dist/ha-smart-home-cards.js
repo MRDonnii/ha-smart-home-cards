@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.325 */
+/* MRDonnii Smart Home Cards v0.5.326 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -69533,6 +69533,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:
 
 /* ---------- grid ---------- */
 .layout{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--gap)}
+.host-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap)}.host-card{min-width:0}.host-card [data-slot]{min-width:0}
 .a-full{grid-column:span 12}.a-half{grid-column:span 6}.a-third{grid-column:span 4}
 
 /* ---------- kort ---------- */
@@ -71147,6 +71148,50 @@ var PowerSection = class extends Section {
   }
 };
 
+// src/cards/ha-energy-center-card/components/host-cards.js
+var HostCards = class {
+  constructor(card, entries) {
+    this.card = card;
+    this.entries = (Array.isArray(entries) ? entries : []).filter((e) => e && (e.card || e.type));
+    this.els = [];
+  }
+  html() {
+    if (!this.entries.length) return "";
+    return `<div class="host-cards a-full">${this.entries.map((e, i) => `<section class="card host-card" data-host="${i}">${e.card && e.title ? `<div class="card-head">${icon3(e.icon || "mdi:card-text-outline")}<div><h3>${escapeHtml3(e.title)}</h3></div></div>` : ""}<div data-slot></div></section>`).join("")}</div>`;
+  }
+  async mount(root) {
+    if (!this.entries.length) return;
+    const helpers = await window.loadCardHelpers?.();
+    if (!helpers) return;
+    this.entries.forEach((entry, i) => {
+      const slot = root.querySelector(`[data-host="${i}"] [data-slot]`);
+      if (!slot) return;
+      this._create(helpers, entry.card || entry, slot, i);
+    });
+  }
+  _create(helpers, config, slot, i) {
+    let el;
+    try {
+      el = helpers.createCardElement(config);
+    } catch (err) {
+      console.warn("[energy-center] host card", err);
+      slot.parentElement.hidden = true;
+      return;
+    }
+    el.addEventListener("ll-rebuild", (ev2) => {
+      ev2.stopPropagation();
+      el.remove();
+      this._create(helpers, config, slot, i);
+    }, { once: true });
+    el.hass = this.card.hass;
+    this.els[i] = el;
+    slot.replaceChildren(el);
+  }
+  setHass(hass) {
+    for (const el of this.els) if (el) el.hass = hass;
+  }
+};
+
 // src/cards/ha-energy-center-card/sections/heat.js
 var TODAY_KEYS3 = [
   ["heat_energy", "energy"],
@@ -71162,6 +71207,14 @@ var HeatSection = class extends Section {
     this.panels = [
       new HistoryPanel(card, { key: "ht-hist", title: "Fjernvarmeforbrug", icon: "mdi:chart-bar", tone: "heat", stat: "heat_energy", cost: "heat_cost", kind: "energy", periods: ["day", "week", "month", "year"], period: "week" })
     ];
+    this.hosted = new HostCards(card, card.config.heat_cards);
+  }
+  mount(root) {
+    super.mount(root);
+    this.hosted.mount(root);
+  }
+  onHass(hass) {
+    this.hosted.setHass(hass);
   }
   ids() {
     return ["heat_power", "heat_price", "heat_flow", "heat_supply", "heat_return", "heat_cooling", ...TODAY_KEYS3.map(([k]) => k)].map((k) => this.card.id(k)).filter(Boolean);
@@ -71194,6 +71247,7 @@ var HeatSection = class extends Section {
     </div>
   </section>
   ${this.panels[0].html("a-full tall")}
+  ${this.hosted.html()}
 </div>`;
   }
   /** `heat_subtitle` from the config; otherwise the meter line only when there is a live heat meter. */
@@ -71220,6 +71274,7 @@ var HeatSection = class extends Section {
   }
   shown() {
     super.shown();
+    this.hosted.setHass(this.card.hass);
     this.card.loadToday(TODAY_KEYS3, () => this._updateToday());
   }
   hourTick() {
@@ -72023,6 +72078,8 @@ var HaEnergyCenterCard = class extends HTMLElement {
     if (this.config) {
       this._applyTabVisibility();
       this._schedule();
+      const entry = this._sections?.get(this._tab);
+      if (entry?.built) entry.section.onHass?.(hass);
     }
   }
   /* Heat, water and EV tabs only appear when one of their entities exists in this HA (or when listed in

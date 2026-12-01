@@ -26,6 +26,19 @@ groups:
         icon: mdi:dishwasher
 ```
 
+## Extra cards in the heat tab
+
+`heat_cards:` puts your own cards under the chart in **Fjernvarme**. Each entry is a card, or a card with a heading:
+
+```yaml
+heat_cards:
+  - title: Cooling per month
+    icon: mdi:thermometer-minus
+    card:
+      type: entity
+      entity: sensor.example_cooling
+```
+
 ## Entities
 
 Every key is optional and the card never fails on a missing sensor. Only what is set up is shown: a key counts
