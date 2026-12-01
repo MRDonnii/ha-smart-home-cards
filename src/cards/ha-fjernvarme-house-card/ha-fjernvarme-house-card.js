@@ -199,6 +199,8 @@ class HAFjernvarmeHouseCard extends HTMLElement {
     // The popup lives on document.body, outside Lovelace, so the cards inside it (button-card etc.) send their tap
     // actions to nobody. Run them here (Claude AI, 2026-10-14; replaces a dashboard-specific fix on the brother's HA).
     backdrop.addEventListener("hass-action", event => this._popupAction(event));
+    // Same for a card that asks for more-info itself (Claude AI, 2026-12-01).
+    backdrop.addEventListener("hass-more-info", event => { event.stopPropagation(); document.querySelector("home-assistant")?.dispatchEvent(new CustomEvent("hass-more-info", { detail: event.detail, bubbles: true, composed: true })); });
     this._escapeHandler = event => { if (event.key === "Escape") this._closeDetailsPopup(); };
     document.addEventListener("keydown", this._escapeHandler);
     this._bodyOverflow = document.body.style.overflow;
@@ -238,8 +240,9 @@ class HAFjernvarmeHouseCard extends HTMLElement {
     // Calefa-kortet har sin egen flade; almindelige kort skal have en under sig.
     panel.style.background = "var(--card-background-color, #1c1f26)";
     host.style.boxSizing = "border-box";
-    host.style.padding = "18px";
+    host.style.padding = def.hide_title === true ? "12px" : "18px";
     const titel = document.createElement("div");
+    titel.hidden = def.hide_title === true;
     titel.textContent = def.title || "";
     titel.style.cssText = "margin:4px 56px 14px 4px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--secondary-text-color)";
     const status = document.createElement("div");

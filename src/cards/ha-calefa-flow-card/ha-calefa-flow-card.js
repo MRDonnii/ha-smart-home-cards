@@ -1885,8 +1885,11 @@ class HaCalefaFlowCard extends HTMLElement {
         this.shadowRoot.appendChild(owner);
         this._popupCard = owner;
       }
-      this._popupCard._openDetailsPopup();
-      this._decorateLegacyPopup(this._popupCard, "Styring");
+      // popup_card.start: "cards" opens the first of its own pages instead of the controls.
+      const pages = this._popupPages(this._popupCard);
+      const first = pages[0];
+      first.open();
+      this._decorateLegacyPopup(this._popupCard, first.label);
       return;
     }
     // Compatibility with dashboards that have not migrated their popup config.
@@ -1907,19 +1910,28 @@ class HaCalefaFlowCard extends HTMLElement {
     }
   }
 
+  /** The popup's tabs: its card pages and the controls, the one it starts with first. */
+  _popupPages(card) {
+    const control = { label: "Styring", icon: "mdi:tune-variant", open: () => card._openDetailsPopup() };
+    const extra = Array.isArray(card._config?.extra_popups) ? card._config.extra_popups : [];
+    const pages = extra.map((page, i) => ({ label: page.title || `Side ${i + 1}`, icon: page.icon, open: () => card._openCardsPopup(i) }));
+    return card._config?.start === "cards" ? [...pages, control] : [control, ...pages];
+  }
+
   _decorateLegacyPopup(card, active) {
     const panel = card._detailsPopupEl?.querySelector?.('[role="dialog"]');
     if (!panel || panel.querySelector(".cf-legacy-tabs")) return;
     const bar = document.createElement("nav");
     bar.className = "cf-legacy-tabs";
     bar.setAttribute("aria-label", "Calefa visning");
-    bar.style.cssText = "display:flex;gap:6px;flex:0 0 auto;padding:8px 60px 8px 10px;background:var(--card-background-color,#1c2630);border-bottom:1px solid var(--divider-color,transparent);z-index:2";
-    for (const [label, open] of [["Styring", () => card._openDetailsPopup()], ["Forbrug", () => card._openCardsPopup(0)]]) {
+    bar.style.cssText = "display:flex;gap:6px;flex:0 0 auto;padding:10px 62px 10px 12px;overflow-x:auto;scrollbar-width:none;background:var(--card-background-color,#1c2630);border-bottom:1px solid var(--divider-color,transparent);z-index:2";
+    for (const { label, icon, open } of this._popupPages(card)) {
+      const on = label === active;
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = label;
-      button.setAttribute("aria-current", label === active ? "page" : "false");
-      button.style.cssText = `min-height:36px;padding:4px 14px;border:1px solid ${label === active ? "var(--dashboard-tab-selected-border,var(--primary-color,#5bc7e8))" : "var(--divider-color,#526775)"};border-radius:10px;background:${label === active ? "var(--dashboard-tab-selected-bg,color-mix(in srgb,var(--primary-color,#5bc7e8) 16%,transparent))" : "color-mix(in srgb,var(--primary-text-color,#f0f8fb) 5%,transparent)"};color:var(--primary-text-color,#f0f8fb);font:700 13px var(--primary-font-family,system-ui);cursor:pointer`;
+      button.innerHTML = `${icon ? `<ha-icon icon="${escapeHtml(icon)}" style="--mdc-icon-size:19px"></ha-icon>` : ""}<span>${escapeHtml(label)}</span>`;
+      button.setAttribute("aria-current", on ? "page" : "false");
+      button.style.cssText = `display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 15px;border:1px solid ${on ? "transparent" : "var(--divider-color,rgba(255,255,255,.14))"};border-radius:13px;background:${on ? "linear-gradient(135deg,#e5703a,#c4481a)" : "transparent"};color:${on ? "#fff" : "var(--primary-text-color)"};font:inherit;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap`;
       button.addEventListener("click", () => { open(); this._decorateLegacyPopup(card, label); });
       bar.appendChild(button);
     }

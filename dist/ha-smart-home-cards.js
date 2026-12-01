@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.333 */
+/* MRDonnii Smart Home Cards v0.5.334 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -14941,6 +14941,10 @@ var HAFjernvarmeHouseCard = class extends HTMLElement {
       if (event.target === backdrop) this._closeDetailsPopup();
     });
     backdrop.addEventListener("hass-action", (event) => this._popupAction(event));
+    backdrop.addEventListener("hass-more-info", (event) => {
+      event.stopPropagation();
+      document.querySelector("home-assistant")?.dispatchEvent(new CustomEvent("hass-more-info", { detail: event.detail, bubbles: true, composed: true }));
+    });
     this._escapeHandler = (event) => {
       if (event.key === "Escape") this._closeDetailsPopup();
     };
@@ -14979,8 +14983,9 @@ var HAFjernvarmeHouseCard = class extends HTMLElement {
     const { backdrop, panel, host } = this._popupShell(def.title || "Detaljer");
     panel.style.background = "var(--card-background-color, #1c1f26)";
     host.style.boxSizing = "border-box";
-    host.style.padding = "18px";
+    host.style.padding = def.hide_title === true ? "12px" : "18px";
     const titel = document.createElement("div");
+    titel.hidden = def.hide_title === true;
     titel.textContent = def.title || "";
     titel.style.cssText = "margin:4px 56px 14px 4px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--secondary-text-color)";
     const status = document.createElement("div");
@@ -62524,8 +62529,10 @@ var HaCalefaFlowCard = class extends HTMLElement {
         this.shadowRoot.appendChild(owner);
         this._popupCard = owner;
       }
-      this._popupCard._openDetailsPopup();
-      this._decorateLegacyPopup(this._popupCard, "Styring");
+      const pages = this._popupPages(this._popupCard);
+      const first = pages[0];
+      first.open();
+      this._decorateLegacyPopup(this._popupCard, first.label);
       return;
     }
     const root = this.getRootNode?.() || document;
@@ -62544,19 +62551,27 @@ var HaCalefaFlowCard = class extends HTMLElement {
       if (node.children) for (const child of node.children) stack.push(child);
     }
   }
+  /** The popup's tabs: its card pages and the controls, the one it starts with first. */
+  _popupPages(card) {
+    const control = { label: "Styring", icon: "mdi:tune-variant", open: () => card._openDetailsPopup() };
+    const extra = Array.isArray(card._config?.extra_popups) ? card._config.extra_popups : [];
+    const pages = extra.map((page, i) => ({ label: page.title || `Side ${i + 1}`, icon: page.icon, open: () => card._openCardsPopup(i) }));
+    return card._config?.start === "cards" ? [...pages, control] : [control, ...pages];
+  }
   _decorateLegacyPopup(card, active2) {
     const panel = card._detailsPopupEl?.querySelector?.('[role="dialog"]');
     if (!panel || panel.querySelector(".cf-legacy-tabs")) return;
     const bar = document.createElement("nav");
     bar.className = "cf-legacy-tabs";
     bar.setAttribute("aria-label", "Calefa visning");
-    bar.style.cssText = "display:flex;gap:6px;flex:0 0 auto;padding:8px 60px 8px 10px;background:var(--card-background-color,#1c2630);border-bottom:1px solid var(--divider-color,transparent);z-index:2";
-    for (const [label2, open] of [["Styring", () => card._openDetailsPopup()], ["Forbrug", () => card._openCardsPopup(0)]]) {
+    bar.style.cssText = "display:flex;gap:6px;flex:0 0 auto;padding:10px 62px 10px 12px;overflow-x:auto;scrollbar-width:none;background:var(--card-background-color,#1c2630);border-bottom:1px solid var(--divider-color,transparent);z-index:2";
+    for (const { label: label2, icon: icon6, open } of this._popupPages(card)) {
+      const on = label2 === active2;
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = label2;
-      button.setAttribute("aria-current", label2 === active2 ? "page" : "false");
-      button.style.cssText = `min-height:36px;padding:4px 14px;border:1px solid ${label2 === active2 ? "var(--dashboard-tab-selected-border,var(--primary-color,#5bc7e8))" : "var(--divider-color,#526775)"};border-radius:10px;background:${label2 === active2 ? "var(--dashboard-tab-selected-bg,color-mix(in srgb,var(--primary-color,#5bc7e8) 16%,transparent))" : "color-mix(in srgb,var(--primary-text-color,#f0f8fb) 5%,transparent)"};color:var(--primary-text-color,#f0f8fb);font:700 13px var(--primary-font-family,system-ui);cursor:pointer`;
+      button.innerHTML = `${icon6 ? `<ha-icon icon="${escapeHtml(icon6)}" style="--mdc-icon-size:19px"></ha-icon>` : ""}<span>${escapeHtml(label2)}</span>`;
+      button.setAttribute("aria-current", on ? "page" : "false");
+      button.style.cssText = `display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 15px;border:1px solid ${on ? "transparent" : "var(--divider-color,rgba(255,255,255,.14))"};border-radius:13px;background:${on ? "linear-gradient(135deg,#e5703a,#c4481a)" : "transparent"};color:${on ? "#fff" : "var(--primary-text-color)"};font:inherit;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap`;
       button.addEventListener("click", () => {
         open();
         this._decorateLegacyPopup(card, label2);
