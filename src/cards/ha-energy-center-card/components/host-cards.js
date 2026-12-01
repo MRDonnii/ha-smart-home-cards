@@ -7,7 +7,8 @@ import { icon, escapeHtml } from "../utils/format.js";
  * broken entry never empties the tab.
  */
 export class HostCards {
-  constructor(card, entries) {
+  constructor(card, entries, name = "host") {
+    this.name = name;
     this.card = card;
     this.entries = (Array.isArray(entries) ? entries : []).filter((e) => e && (e.card || e.type));
     this.els = [];
@@ -16,7 +17,7 @@ export class HostCards {
   html() {
     if (!this.entries.length) return "";
     return `<div class="host-cards a-full">${this.entries
-      .map((e, i) => `<section class="${e.bare ? "" : "card "}host-card" data-host="${i}">${e.card && e.title ? `<div class="card-head">${icon(e.icon || "mdi:card-text-outline")}<div><h3>${escapeHtml(e.title)}</h3></div></div>` : ""}<div data-slot></div></section>`)
+      .map((e, i) => `<section class="${e.bare ? "" : "card "}host-card" data-host="${this.name}-${i}">${e.card && e.title ? `<div class="card-head">${icon(e.icon || "mdi:card-text-outline")}<div><h3>${escapeHtml(e.title)}</h3></div></div>` : ""}<div data-slot></div></section>`)
       .join("")}</div>`;
   }
 
@@ -25,7 +26,7 @@ export class HostCards {
     const helpers = await window.loadCardHelpers?.();
     if (!helpers) return;
     this.entries.forEach((entry, i) => {
-      const slot = root.querySelector(`[data-host="${i}"] [data-slot]`);
+      const slot = root.querySelector(`[data-host="${this.name}-${i}"] [data-slot]`);
       if (!slot) return;
       this._create(helpers, entry.card || entry, slot, i);
     });

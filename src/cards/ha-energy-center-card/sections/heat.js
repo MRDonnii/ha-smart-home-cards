@@ -20,15 +20,19 @@ export class HeatSection extends Section {
     this.panels = [
       new HistoryPanel(card, { key: "ht-hist", title: "Fjernvarmeforbrug", icon: "mdi:chart-bar", tone: "heat", stat: "heat_energy", cost: "heat_cost", kind: "energy", periods: ["day", "week", "month", "year"], period: "week" }),
     ];
+    const hero = card.config.heat_hero;
+    this.hero = new HostCards(card, hero ? [{ bare: true, card: hero }] : [], "hero");
     this.hosted = new HostCards(card, card.config.heat_cards);
   }
 
   mount(root) {
     super.mount(root);
+    this.hero.mount(root);
     this.hosted.mount(root);
   }
 
   onHass(hass) {
+    this.hero.setHass(hass);
     this.hosted.setHass(hass);
   }
 
@@ -43,7 +47,8 @@ export class HeatSection extends Section {
     const opt = (k) => (c.stateObj(k) ? "" : "hidden");
     return `
 <div class="layout">
-  <section class="card utility tone-heat a-full">
+  ${this.hero.html()}
+  <section class="card utility tone-heat a-full" ${this.hero.entries.length ? "hidden" : ""}>
     <div class="hero-head"><div class="card-head">${icon("mdi:radiator")}<div><h3>Fjernvarme</h3><small data-ref="sub">${escapeHtml(this._subtitle())}</small></div></div><span class="live" data-ref="live"><i></i>Live</span></div>
     <div class="util-body" data-ref="body">
       <div class="util-main clickable" data-entity="${escapeHtml(c.id("heat_power") || "")}" tabindex="0" role="button" data-ref="main">
@@ -96,6 +101,7 @@ export class HeatSection extends Section {
 
   shown() {
     super.shown();
+    this.hero.setHass(this.card.hass);
     this.hosted.setHass(this.card.hass);
     this.card.loadToday(TODAY_KEYS, () => this._updateToday());
   }

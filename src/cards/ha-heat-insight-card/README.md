@@ -19,6 +19,9 @@ price: sensor.heat_price               # optional, kr/kWh
 outdoor: sensor.outdoor_temperature   # optional: expected use this month
 weather: weather.home                  # optional: daily forecast for it
 # normals: [1.6, 1.5, …]               # optional: 12 monthly mean temperatures (default Denmark)
+today: sensor.heat_today              # optional, kWh
+today_cost: sensor.heat_cost_today    # optional, kr
+show: [hero, expected, days, lines, split, table]   # optional, parts to draw
 split_day: { heat: sensor.heating_today, water: sensor.hot_water_today, extra: sensor.air_heating_today, extra_name: Of which air }
 split_month: { heat: sensor.heating_month, water: sensor.hot_water_month }
 ```
