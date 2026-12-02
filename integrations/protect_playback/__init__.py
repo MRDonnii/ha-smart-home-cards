@@ -50,6 +50,27 @@ def _error(message: str, status: HTTPStatus) -> web.Response:
     return web.Response(text=message, status=status)
 
 
+
+_CHANNEL_NAMES = ("High", "Medium", "Low")
+
+
+def _channel(index: int, ch) -> dict:
+    """One channel as JSON; newer uiprotect versions dropped some fields (e.g. CameraChannel.name)."""
+    get = lambda attr: getattr(ch, attr, None)  # noqa: E731
+    width, height = get("width"), get("height")
+    name = get("name") or (_CHANNEL_NAMES[index] if index < len(_CHANNEL_NAMES) else None)
+    if not name:
+        name = f"{width}x{height}" if width and height else f"Channel {get('id') if get('id') is not None else index}"
+    return {
+        "index": index,
+        "name": name,
+        "enabled": get("enabled"),
+        "width": width,
+        "height": height,
+        "fps": get("fps"),
+        "bitrate": get("bitrate"),
+    }
+
 class PlaybackCamerasView(HomeAssistantView):
     """GET /api/protect_playback/cameras – NVRs, cameras and their channels."""
 
@@ -75,19 +96,8 @@ class PlaybackCamerasView(HomeAssistantView):
                     {
                         "id": camera.id,
                         "name": camera.name,
-                        "mac": camera.mac,
-                        "channels": [
-                            {
-                                "index": i,
-                                "name": ch.name,
-                                "enabled": ch.enabled,
-                                "width": ch.width,
-                                "height": ch.height,
-                                "fps": ch.fps,
-                                "bitrate": ch.bitrate,
-                            }
-                            for i, ch in enumerate(camera.channels)
-                        ],
+                        "mac": getattr(camera, "mac", None),
+                        "channels": [_channel(i, ch) for i, ch in enumerate(camera.channels or [])],
                     }
                 )
             nvrs.append({"id": bootstrap.nvr.id, "name": bootstrap.nvr.name, "cameras": cameras})
