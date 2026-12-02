@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.353 */
+/* MRDonnii Smart Home Cards v0.5.354 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -78614,10 +78614,12 @@ function fmtKwh(v) {
 }
 function rowSaving(p) {
   const sk = num5(p?.sparet_kr), sw = num5(p?.sparet_kwh), fk = num5(p?.forventet_kr), fw = num5(p?.forventet_kwh);
-  const saved = p?.aktiv === true || sk != null && sk > 0;
-  const [k3, w, pre] = saved ? [sk, sw, "sparet"] : [fk, fw, "forventet"];
-  const parts = [k3 > 0 ? `ca. ${fmtKr2(k3)}` : "", w > 0 ? fmtKwh(w) : ""].filter(Boolean);
-  return parts.length ? `${pre} ${parts.join(" \xB7 ")}` : "";
+  const txt = (k3, w, pre) => {
+    const parts = [k3 != null && k3 >= 5e-3 ? `ca. ${fmtKr2(k3)}` : "", w != null && w >= 0.05 ? fmtKwh(w) : ""].filter(Boolean);
+    return parts.length ? `${pre} ${parts.join(" \xB7 ")}` : "";
+  };
+  const saved = txt(sk, sw, "sparet"), expected = txt(fk, fw, "forventet");
+  return p?.aktiv === true || sk != null && sk > 0 ? saved || expected : expected;
 }
 function totalSaving(b, now = /* @__PURE__ */ new Date()) {
   if (!b || typeof b !== "object") return "";
@@ -79105,7 +79107,8 @@ var HAPowerSaveCard = class extends HTMLElement {
   }
   _about() {
     const c2 = this._cfg;
-    return `<div class="ab"><p><ha-icon icon="mdi:calculator-variant-outline"></ha-icon><span><b>S\xE5dan regnes besparelsen:</b> det m\xE5lte forbrug p\xE5 det, der er slukket, gange elprisen. Varme fra fjernvarmen tr\xE6kkes fra, og lys der ikke blev t\xE6ndt, t\xE6lles ikke med.</span></p>
+    const how = this._extra("besparelse") ? "for hver del ser vi, hvad den plejer at bruge i de samme timer (de sidste 14 dage). Forventet = det \xD7 prisen i den planlagte periode. Sparet = det den plejer at bruge minus det, der faktisk blev m\xE5lt, \xD7 prisen. For varmepumper tr\xE6kkes prisen for fjernvarmen fra. Lyset er et sk\xF8n." : "det m\xE5lte forbrug p\xE5 det, der er slukket, gange elprisen. Varme fra fjernvarmen tr\xE6kkes fra, og lys der ikke blev t\xE6ndt, t\xE6lles ikke med.";
+    return `<div class="ab"><p><ha-icon icon="mdi:calculator-variant-outline"></ha-icon><span><b>S\xE5dan regnes besparelsen:</b> ${how}</span></p>
       <p><ha-icon icon="mdi:power-plug-outline"></ha-icon><span><b>Tilf\xF8j et stik:</b> giv stikkets kontakt m\xE6rket "${esc19(c2.label_name)}" (Indstillinger \u2192 Enheder og tjenester \u2192 Entiteter \u2192 stikket \u2192 tandhjulet \u2192 M\xE6rker).</span></p></div>`;
   }
   // --- taps ----------------------------------------------------------------------------------------------------

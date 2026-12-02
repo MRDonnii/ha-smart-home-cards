@@ -22,10 +22,12 @@ export function fmtKwh(v) { const n = num(v) ?? 0; return `${kr(n, n > 0 && n < 
 /** The small saving text of one part, or "" – saved (now/today) wins over expected; hidden when null or 0. Fields are optional. */
 export function rowSaving(p) {
   const sk = num(p?.sparet_kr), sw = num(p?.sparet_kwh), fk = num(p?.forventet_kr), fw = num(p?.forventet_kwh);
-  const saved = p?.aktiv === true || (sk != null && sk > 0);
-  const [k, w, pre] = saved ? [sk, sw, "sparet"] : [fk, fw, "forventet"];
-  const parts = [k > 0 ? `ca. ${fmtKr(k)}` : "", w > 0 ? fmtKwh(w) : ""].filter(Boolean);
-  return parts.length ? `${pre} ${parts.join(" · ")}` : "";
+  const txt = (k, w, pre) => {
+    const parts = [k != null && k >= 0.005 ? `ca. ${fmtKr(k)}` : "", w != null && w >= 0.05 ? fmtKwh(w) : ""].filter(Boolean);
+    return parts.length ? `${pre} ${parts.join(" · ")}` : "";
+  };
+  const saved = txt(sk, sw, "sparet"), expected = txt(fk, fw, "forventet");
+  return p?.aktiv === true || (sk != null && sk > 0) ? saved || expected : expected;
 }
 /** The total line from `besparelse` (or ""): expected for the coming period, or saved today. */
 export function totalSaving(b, now = new Date()) {
@@ -465,7 +467,10 @@ class HAPowerSaveCard extends HTMLElement {
   }
   _about() {
     const c = this._cfg;
-    return `<div class="ab"><p><ha-icon icon="mdi:calculator-variant-outline"></ha-icon><span><b>Sådan regnes besparelsen:</b> det målte forbrug på det, der er slukket, gange elprisen. Varme fra fjernvarmen trækkes fra, og lys der ikke blev tændt, tælles ikke med.</span></p>
+    const how = this._extra("besparelse")
+      ? "for hver del ser vi, hvad den plejer at bruge i de samme timer (de sidste 14 dage). Forventet = det × prisen i den planlagte periode. Sparet = det den plejer at bruge minus det, der faktisk blev målt, × prisen. For varmepumper trækkes prisen for fjernvarmen fra. Lyset er et skøn."
+      : "det målte forbrug på det, der er slukket, gange elprisen. Varme fra fjernvarmen trækkes fra, og lys der ikke blev tændt, tælles ikke med.";
+    return `<div class="ab"><p><ha-icon icon="mdi:calculator-variant-outline"></ha-icon><span><b>Sådan regnes besparelsen:</b> ${how}</span></p>
       <p><ha-icon icon="mdi:power-plug-outline"></ha-icon><span><b>Tilføj et stik:</b> giv stikkets kontakt mærket "${esc(c.label_name)}" (Indstillinger → Enheder og tjenester → Entiteter → stikket → tandhjulet → Mærker).</span></p></div>`;
   }
 

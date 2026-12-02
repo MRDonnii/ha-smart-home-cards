@@ -52,4 +52,9 @@ assert.equal(profilResume({ lys: ["light.a"], pct: 40, mork: false }), "1 lampe 
 assert.equal(profilResume({ lys: [], pct: 10, altid: true }), "Altid svagt 10 %");
 assert.equal(profilResume({ lys: ["light.a"], pct: 10, altid: true, mork: true }), "1 lampe · 10 % · altid svagt · kun når mørkt");
 assert.equal(profilResume({}), "Tom profil");
+assert.equal(rowSaving({ forventet_kr: 0.001, forventet_kwh: 0.004 }), "", "tiny values are hidden");
+assert.equal(rowSaving({ forventet_kr: 0, forventet_kwh: 0.03 }), "");
+assert.equal(rowSaving({ forventet_kr: 0.003, forventet_kwh: 0.2 }), "forventet 0,2 kWh", "kWh alone when kr is missing");
+assert.equal(rowSaving({ forventet_kr: 0.45, forventet_kwh: 0.04 }), "forventet ca. 0,45 kr", "kWh under 0,05 is left out");
+assert.equal(rowSaving({ aktiv: true, sparet_kr: 0, sparet_kwh: 0, forventet_kr: 2 }), "forventet ca. 2 kr", "nothing saved yet falls back to expected");
 console.log("power save card tests passed");
