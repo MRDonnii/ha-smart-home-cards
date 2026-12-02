@@ -8,6 +8,10 @@
  *   waste: sensor with days to the next pickup (attributes typer, kvitteret), waste_path
  *   car_ready: { name, weekly, time, days, once, last_goal, lead } the "Klar kl." helpers (shown only when a run is set)
  *   calendars: [calendar.*] the next appointment later today
+ *   power_save: { entity, level, plan, plan_active, path } the low power mode ("sparetilstand", Claude AI 2026-12-02):
+ *     entity on/off, level = the level in use now (state), plan = sensor with attribute `blocks` [{start, end}] (the periods
+ *     that will run), plan_active = binary_sensor with attribute `slut` (end of the period running now). While it runs it is
+ *     the first line ("Sparetilstand · Mellem til kl. 21.15"); a period starting within 24 hours is a calm line.
  *   rotate_seconds: 8
  */
 import { rsEpoch, rsNext } from "../../shared/ready-schedule.js";
@@ -22,7 +26,8 @@ const wet = (h) => Number(h?.precipitation_probability) >= 50 || Number(h?.preci
 /** The entities whose change should show at once. */
 export function nextIds(cfg = {}) {
   const car = cfg.car_ready || {};
-  return [cfg.warnings, cfg.rain_now, cfg.waste, car.weekly, car.time, car.days, car.once, car.last_goal].filter(Boolean);
+  const ps = cfg.power_save || {};
+  return [cfg.warnings, cfg.rain_now, cfg.waste, car.weekly, car.time, car.days, car.once, car.last_goal, ps.entity, ps.level, ps.plan, ps.plan_active].filter(Boolean);
 }
 
 /**
@@ -33,6 +38,23 @@ export function computeNext(hass, cfg = {}, hourly = [], events = [], now = new 
   const S = (id) => (id ? hass?.states?.[id] : undefined), st = (id) => S(id)?.state;
   const out = [];
   const add = (prio, item) => out.push({ prio, ...item });
+
+  // 0. Low power mode: while it runs it comes first; a planned period within 24 hours comes after the car
+  const ps = cfg.power_save;
+  if (ps?.entity && S(ps.entity)) {
+    const level = ps.level && !["unknown", "unavailable"].includes(st(ps.level)) ? st(ps.level) : "";
+    const blocks = (S(ps.plan)?.attributes?.blocks || []).map((b) => ({ s: new Date(b.start), e: new Date(b.end) }))
+      .filter((b) => Number.isFinite(b.s.getTime()) && b.e > now).sort((a, b) => a.s - b.s);
+    if (st(ps.entity) === "on") {
+      const endIso = ps.plan_active && st(ps.plan_active) === "on" ? S(ps.plan_active)?.attributes?.slut : null;
+      const end = endIso ? new Date(endIso) : null;
+      const until = end && Number.isFinite(end.getTime()) ? ` til ${sameDay(now, end) ? "" : dayWord(now, end)}kl. ${clock(end)}` : "";
+      add(0, { key: "save", icon: "mdi:leaf", tone: "save", text: `Sparetilstand${level ? ` · ${level}` : ""}${until}`, path: ps.path, entity: ps.entity });
+    } else {
+      const b = blocks.find((x) => x.s > now && x.s - now < 864e5);
+      if (b) add(4.5, { key: "save", icon: "mdi:leaf", tone: "save", text: `Sparetilstand ${dayWord(now, b.s)}kl. ${clock(b.s)}`, path: ps.path });
+    }
+  }
 
   // 1. Weather warnings: the most severe one that is on now or starts within 24 hours
   const warns = (S(cfg.warnings)?.attributes?.varsler || [])
@@ -98,7 +120,7 @@ ha-card .status-group>.nx[hidden],ha-card .status-group.has-alert>.nx{display:no
 ha-card .status-group>.nx.swap{opacity:0;transform:translateY(3px)}
 ha-card .status-group>.nx>ha-icon{flex:none;width:14px;height:14px;margin:0;--mdc-icon-size:14px;color:var(--nx-c,currentColor);filter:none}
 ha-card .status-group>.nx>i{display:block;min-width:0;overflow:hidden;font-style:normal;white-space:nowrap;text-overflow:ellipsis}
-ha-card .status-group>.nx.t-warn{--nx-c:#fbbf24}ha-card .status-group>.nx.t-rain{--nx-c:#7dd3fc}ha-card .status-group>.nx.t-waste{--nx-c:#86efac}ha-card .status-group>.nx.t-car{--nx-c:#a5b4fc}ha-card .status-group>.nx.t-cal{--nx-c:#f9a8d4}
+ha-card .status-group>.nx.t-warn{--nx-c:#fbbf24}ha-card .status-group>.nx.t-rain{--nx-c:#7dd3fc}ha-card .status-group>.nx.t-waste{--nx-c:#86efac}ha-card .status-group>.nx.t-car{--nx-c:#a5b4fc}ha-card .status-group>.nx.t-cal{--nx-c:#f9a8d4}ha-card .status-group>.nx.t-save{--nx-c:#4ade80}
 @media(max-width:700px){ha-card .status-group>.nx{margin-top:2px;font-size:10.5px;line-height:13px;gap:4px}ha-card .status-group>.nx>ha-icon{width:12px;height:12px;--mdc-icon-size:12px}ha-card .status-group.has-note>.nx{display:none}ha-card .status-group.has-next:not(.has-alert):not(.has-note)>ha-icon{width:18px;height:18px;--mdc-icon-size:18px;margin-bottom:1px}}
 /* phones: the status itself is hidden here, so the line stands alone in the gap between the clock and the weather */
 @media(max-width:430px){

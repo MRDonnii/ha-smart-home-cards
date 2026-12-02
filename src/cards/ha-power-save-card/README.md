@@ -1,0 +1,71 @@
+# HA Power Save Card
+
+The whole low power mode ("sparetilstand") page in one card: the state with a big on/off button, the level, light and
+"when" choices as buttons, what the chosen level switches off – and, while it runs, what each part does right now – the
+plan with the price chart (and which level each part of a period gets), which parts each level holds, and the limits.
+
+The card holds no saving logic. Everything comes from the entities below, so a YAML package and an integration can feed
+it the same way. All entity ids are examples.
+
+```yaml
+type: custom:ha-power-save-card
+entity: input_boolean.power_save                 # main switch (on/off)
+level: input_select.power_save_level             # chosen level: Let / Mellem / Fuld (+ any automatic option, e.g. "Automatisk efter pris")
+active_level: input_select.power_save_level_now  # optional: the level in use now (Let/Mellem/Fuld); else parts.aktivt_niveau
+light: input_select.power_save_light             # optional: Normalt / Svagt / Slukket
+when: input_select.power_save_when               # optional: when the plan runs (any options)
+parts: sensor.power_save_parts                   # what each part does (schema below)
+parts_setup: input_text.power_save_levels        # optional: JSON with the level matrix; shows "Tilpas niveauer"
+plan: sensor.power_save_plan                     # periods (schema below)
+plan_active: binary_sensor.power_save_plan_now   # optional: on while a period runs; attribute `slut` = its end
+follow_plan: input_boolean.power_save_follow     # optional switch "Følg planen efter pris"
+notify: input_boolean.power_save_notify          # optional switch "Besked dagen før"
+saved_today: sensor.power_save_saved_today       # optional, kr
+saved_total: sensor.power_save_saved_total       # optional, kr
+saved_power: sensor.power_save_saved_power       # optional, W
+price_limit: input_number.power_save_price_limit # optional, shown above the plan
+auto_medium: input_number.power_save_auto_medium # optional, kr – shown for the automatic level
+auto_full: input_number.power_save_auto_full     # optional, kr
+settings:                                        # optional: input_numbers with − / + buttons under "Indstillinger"
+  - { entity: input_number.power_save_price_limit, name: Prisgrænse, info: Over den er strømmen dyr }
+price_card: { type: custom:th-electricity-price-card, planned: [{ entity: sensor.power_save_plan, name: Sparetilstand }] }
+label_name: Sparetilstand sluk                   # the label name shown in "Tilføj et stik"
+title: Sparetilstand
+```
+
+## Attributes the card reads
+
+`parts` (any state):
+
+| attribute | shape |
+|---|---|
+| `niveauer` | `["Let", "Mellem", "Fuld"]` |
+| `niveau_dele` | `{ "Let": {"l": "Normalt", "p": 1, "s": 1, "k": 1, "u": 1, "v": 0, "e": 0}, "Mellem": {...}, "Fuld": {...} }` – the level matrix. `l` light (Normalt/Svagt/Slukket), `p` decorations, `s` screen, `k` standby plugs, `u` extractor fan, `v` heat pumps, `e` ventilation; 1 = part of the level |
+| `aktivt_niveau` | `"Mellem"` – the level in use now (used when `active_level` is not set) |
+| `pris_nu` | `2.79` – the price the automatic level uses now (kr/kWh) |
+| `dele` | list of parts, in display order (below) |
+
+Each item of `dele`:
+
+| key | meaning |
+|---|---|
+| `id` | unique id |
+| `navn` | name, e.g. "Varmepumpe stuen" |
+| `ikon` | mdi icon |
+| `del` | matrix key (`l p s k u v e`); the part is on a level when `niveau_dele[level][del] == 1` (for `l`: light ≠ Normalt) |
+| `med` | optional `{ "Let": true, ... }` – overrides the matrix for this part |
+| `gor` | what it does when on the level, e.g. "Slukkes", "Ét trin ned i dyre timer" |
+| `info` | one plain line under the name |
+| `gor_lys`, `info_lys` | for `del: "l"` only: `{ "Normalt": ..., "Svagt": "Tænder svagt 20 %", "Slukket": "Tænder ikke selv" }` |
+| `status` | while the mode runs: what it does right now, e.g. "Slukket nu", "Venter – i brug 80 W", "Var slukket i forvejen"; empty = nothing to say |
+| `tone` | `ok` (done), `wait` (waiting) or empty |
+
+`plan` (any state):
+
+| attribute | shape |
+|---|---|
+| `perioder` | `[{ "start": iso, "slut": iso, "maks": 10.26, "kor": true, "niveauer": [{ "start": iso, "slut": iso, "niveau": "Let" }] }]` – expensive periods today and tomorrow; `kor` = the day is expensive enough to run; `niveauer` = the level through the period (one item for a fixed level) |
+| `blocks` | `[{ "start": iso, "end": iso }]` – the periods that will actually run (also drawn by the price card) |
+
+`parts_setup` is written as compact JSON of `niveau_dele` (it must stay within 255 characters). Taps call
+`input_select.select_option`, `input_boolean.turn_on/turn_off`, `input_text.set_value` and `input_number.set_value`.

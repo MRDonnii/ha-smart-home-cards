@@ -602,6 +602,13 @@
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   },
   {
+    "slug": "ha-power-save-card",
+    "name": "HA Power Save Card",
+    "filename": "ha-power-save-card.js",
+    "category": "Energy",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
     "slug": "ha-heat-insight-card",
     "name": "HA Heat Insight Card",
     "filename": "ha-heat-insight-card.js",

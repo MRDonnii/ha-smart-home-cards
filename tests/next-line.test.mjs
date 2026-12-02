@@ -47,3 +47,14 @@ const all = computeNext({ states: { ...warn.states, ...waste(1).states, ...S(car
 assert.deepEqual(all.map((it) => it.key), ["warn", "rain", "waste", "car", "cal"]);
 assert.deepEqual(nextIds({ waste: "sensor.w", car_ready: car }).sort(), ["input_boolean.w", "input_datetime.t", "input_text.d", "input_text.l", "input_text.o", "sensor.w"]);
 console.log("next-line ok");
+
+// Low power mode (Claude AI 2026-12-02)
+const ps = { entity: "input_boolean.ps", level: "input_select.lvl", plan: "sensor.plan", plan_active: "binary_sensor.pa" };
+const psStates = (on, active = "off") => ({ "input_boolean.ps": on, "input_select.lvl": "Mellem",
+  "sensor.plan": { state: "1", attributes: { blocks: [{ start: "2026-12-03T07:15:00+01:00", end: "2026-12-03T21:15:00+01:00" }] } },
+  "binary_sensor.pa": { state: active, attributes: { slut: active === "on" ? "2026-12-02T21:15:00+01:00" : null } } });
+assert.equal(computeNext(S(psStates("off")), { power_save: ps }, [], [], now)[0].text, "Sparetilstand i morgen kl. 07.15");
+assert.equal(computeNext(S(psStates("on", "on")), { power_save: ps, waste: "sensor.w" }, [], [], now)[0].text, "Sparetilstand · Mellem til kl. 21.15");
+assert.equal(computeNext(S(psStates("on")), { power_save: ps }, [], [], now)[0].text, "Sparetilstand · Mellem");
+assert.ok(nextIds({ power_save: ps }).includes("sensor.plan"));
+console.log("next-line power save ok");

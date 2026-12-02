@@ -87,6 +87,7 @@ import "./cards/ha-electricity-bill-card/ha-electricity-bill-card.js";
 import "./cards/ha-music-card/ha-music-card.js";
 import "./cards/ha-elforbrug-kr-card/ha-elforbrug-kr-card.js";
 import "./cards/ha-gas-savings-card/ha-gas-savings-card.js";
+import "./cards/ha-power-save-card/ha-power-save-card.js";
 import "./cards/ha-heat-insight-card/ha-heat-insight-card.js";
 import "./cards/ha-heat-report-card/ha-heat-report-card.js";
 import "./cards/ha-ventilation-insight-card/ha-ventilation-insight-card.js";
