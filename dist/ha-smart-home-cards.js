@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.344 */
+/* MRDonnii Smart Home Cards v0.5.345 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -11330,6 +11330,11 @@ var HALawnMowerCard = class extends HTMLElement {
       this._sig = sig;
       this._render();
     }
+  }
+  disconnectedCallback() {
+    clearTimeout(this._askTimer);
+    this._askTimer = null;
+    this._ask = void 0;
   }
   getCardSize() {
     return 14;
@@ -77660,7 +77665,7 @@ var HAGasSavingsCard = class extends HTMLElement {
     if (!h) return;
     const first = !this._hass;
     this._hass = h;
-    const c2 = this._config, sig = [c2.gas_price, c2.gas_price_months, c2.heat_price].map((id) => typeof id === "string" ? h.states[id]?.state : id).join("|");
+    const c2 = this._config, sig = [c2.gas_price, c2.gas_price_months, c2.heat_price].map((id) => typeof id === "string" ? h.states[id]?.state : id).join("|") + "|" + (c2.gas_price_months_entity ? h.states[c2.gas_price_months_entity]?.last_updated : "");
     if (!this._at || Date.now() - this._at > 9e5) this._load();
     else if (sig !== this._sig || first) {
       this._sig = sig;
@@ -77682,6 +77687,29 @@ var HAGasSavingsCard = class extends HTMLElement {
   disconnectedCallback() {
     this._ro?.disconnect();
     this._ro = null;
+  }
+  // Monthly gas prices {"2026-11": 14.94, …}. gas_price_months_entity (an attribute holding all months) wins over the
+  // older gas_price_months text helper, which only fits the latest months; both are merged so nothing is lost.
+  _gasMonths() {
+    const c2 = this._config, st = this._hass?.states || {}, parse = (v) => {
+      if (v && typeof v === "object" && !Array.isArray(v)) return v;
+      if (typeof v !== "string" || !v.trim()) return {};
+      try {
+        const o = JSON.parse(v);
+        return o && typeof o === "object" && !Array.isArray(o) ? o : {};
+      } catch {
+        return {};
+      }
+    };
+    const old = c2.gas_price_months ? parse(st[c2.gas_price_months]?.state) : {};
+    const ent = c2.gas_price_months_entity ? st[c2.gas_price_months_entity] : null;
+    const all = ent ? parse(ent.attributes?.[c2.gas_price_months_attribute || "maaneder"]) : {};
+    const out = {};
+    for (const [k3, v] of Object.entries({ ...old, ...all })) {
+      const n = Number(v);
+      if (Number.isFinite(n)) out[k3] = n;
+    }
+    return out;
   }
   // Computerudgaven: flere grafer og udregninger, når kortet er bredt (eller layout: wide).
   _wide() {
@@ -77774,12 +77802,7 @@ var HAGasSavingsCard = class extends HTMLElement {
   // de næste 12 som prognose; grøn under dagens pris, rød over. Og hvad besparelsen bliver, hvis gassen falder eller stiger.
   _predHtml(c2, idx, gNow, now, forecast, heatPrice) {
     if (!idx || !Number.isFinite(gNow)) return "";
-    let months = {};
-    try {
-      months = c2.gas_price_months ? JSON.parse(this._hass.states[c2.gas_price_months]?.state || "{}") : {};
-    } catch {
-      months = {};
-    }
+    let months = this._gasMonths();
     const past = Array.from({ length: 12 }, (_, i) => {
       const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1), k3 = ym(d);
       const rec = Number(months[k3]);
@@ -77882,12 +77905,7 @@ var HAGasSavingsCard = class extends HTMLElement {
   _html() {
     const c2 = this._config;
     if (!this._rows) return `<div class="gs"><section class="panel"><p class="muted">${this._err ? `Kunne ikke hente varmem\xE5lerens statistik: ${esc18(this._err)}` : "Indl\xE6ser\u2026"}</p></section></div>`;
-    let months = {};
-    try {
-      months = c2.gas_price_months ? JSON.parse(this._hass.states[c2.gas_price_months]?.state || "{}") : {};
-    } catch {
-      months = {};
-    }
+    const months = this._gasMonths();
     const gasNow = this._num(c2.gas_price);
     const known = Object.values(months).map(Number).filter((v) => v > 0);
     const gasAvg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : gasNow;
@@ -77900,12 +77918,7 @@ var HAGasSavingsCard = class extends HTMLElement {
     const prof = Array.isArray(c2.heat_profile) && c2.heat_profile.length === 12 ? c2.heat_profile.map(Number) : null;
     const yearKwh = c2.year_kwh || (prof ? prof.reduce((a, b) => a + b, 0) : full.length >= 12 ? full.slice(-12).reduce((s, r) => s + r.kwh, 0) : NaN);
     const now = /* @__PURE__ */ new Date();
-    let pmonths = {};
-    try {
-      pmonths = c2.gas_price_months ? JSON.parse(this._hass.states[c2.gas_price_months]?.state || "{}") : {};
-    } catch {
-      pmonths = {};
-    }
+    let pmonths = this._gasMonths();
     const sIdx = seasonIndex(pmonths, now);
     const gNow = gasNow || gasAvg;
     const pred = (m) => predictPrice(sIdx, gNow, now.getMonth(), m);
@@ -78115,7 +78128,7 @@ summary:active .fvr-laes { transform: scale(.985); } .fvr-laes svg, .fvr-pil svg
 var PIL = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 var LAES = `<div class="fvr-laes"><span class="a">L\xE6s rapporten</span><span class="l">Luk rapporten</span>${PIL}</div>`;
 var BUND = `<button class="fvr-bund" data-close>Luk rapporten</button>`;
-var head = (o) => `<div class="fvr-head"><div class="fvr-ic"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" fill="currentColor"/></svg></div><div class="fvr-ht"><b>AI-rapporter</b><small>${o.subtitle || "Skrevet af Claude hver m\xE5ned ud fra m\xE5lte tal"}</small></div>${o.ready ? `<button class="fvr-kor" data-run ${o.busy ? "disabled" : ""} aria-label="Lav en ny rapport nu"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${o.busy ? "Laver rapport\u2026" : "Ny rapport"}</span></button>` : ""}</div>`;
+var head = (o) => `<div class="fvr-head"><div class="fvr-ic"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" fill="currentColor"/></svg></div><div class="fvr-ht"><b>AI-rapporter</b><small>${o.subtitle || "Skrevet af Claude hver m\xE5ned ud fra m\xE5lte tal"}</small></div>${o.ready ? `<button class="fvr-kor" data-run ${o.busy ? "disabled" : ""} aria-label="Lav en ny rapport nu"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${o.busy ? "Laver rapport\u2026" : "Ny rapport"}</span></button>` : ""}</div>${o.error ? `<div class="fvr-note" role="alert" style="color:var(--error-color,#db4437);margin:0 0 8px">${o.error}</div>` : ""}`;
 var notice = (o) => `<div class="fvr-kort" style="--fvr-color:#9c9c9c"><div class="fvr-top"><div class="fvr-tl"><span class="fvr-month" style="text-transform:none">${o.notice?.[0] || "Ingen rapporter endnu"}</span></div></div><div class="fvr-uddrag" style="-webkit-line-clamp:unset;margin-bottom:16px">${o.notice?.[1] || ""}</div></div>`;
 function reportHtml(items0, o = {}) {
   const ym3 = (s) => ((s || "").match(/\d{4}-\d{2}/) || [""])[0];
@@ -78250,6 +78263,11 @@ var HAHeatReportCard = class extends HTMLElement {
   connectedCallback() {
     if (this._hass && this._items) this._draw();
   }
+  disconnectedCallback() {
+    clearTimeout(this._runTimer);
+    this._runTimer = null;
+    this._busy = false;
+  }
   getCardSize() {
     return 5;
   }
@@ -78274,14 +78292,18 @@ var HAHeatReportCard = class extends HTMLElement {
     } catch {
       this._items = this._items || [];
     }
-    if (this._items.length !== this._count) this._busy = false;
+    if (this._items.length !== this._count) {
+      this._busy = false;
+      clearTimeout(this._runTimer);
+      this._runTimer = null;
+    }
     this._count = this._items.length;
     this._draw();
   }
   _draw() {
     const ready = this._was = this._ready();
     const notice2 = ready ? ["Ingen rapporter endnu", "Den f\xF8rste kommer den 1. i m\xE5neden. Tryk p\xE5 Ny rapport for at f\xE5 en delrapport nu."] : ["Klar, men Claude mangler", "Alt er sat op, og tallene er m\xE5lt. N\xE5r Claude er sat op i Home Assistant (Indstillinger \u2192 Enheder og tjenester \u2192 Anthropic), laves rapporterne automatisk den 1. i hver m\xE5ned."];
-    const html = reportHtml(this._items, { subtitle: this._config.subtitle, ready, busy: this._busy, notice: notice2 });
+    const html = reportHtml(this._items, { subtitle: this._config.subtitle, ready, busy: this._busy, notice: notice2, error: this._error });
     if (html === this._sig) return;
     this._sig = html;
     keepScroll(this, () => {
@@ -78292,18 +78314,30 @@ var HAHeatReportCard = class extends HTMLElement {
     const close = ev2.target.closest?.("[data-close]"), run = ev2.target.closest?.("[data-run]");
     if (close) {
       const d = close.closest("details");
-      d.open = false;
-      d.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      if (d) {
+        d.open = false;
+        d.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
     }
     if (run && this._config.button && !this._busy) {
       this._busy = true;
-      this._hass.callService(this._config.button.split(".")[0], "press", {}, { entity_id: this._config.button });
+      this._error = "";
       run.disabled = true;
-      run.querySelector("span").textContent = "Laver rapport\u2026";
-      setTimeout(() => {
+      const label2 = run.querySelector("span");
+      if (label2) label2.textContent = "Laver rapport\u2026";
+      clearTimeout(this._runTimer);
+      this._runTimer = setTimeout(() => {
+        this._runTimer = null;
         this._busy = false;
         this._load();
       }, 15e4);
+      Promise.resolve().then(() => this._hass.callService(this._config.button.split(".")[0], "press", {}, { entity_id: this._config.button })).catch(() => {
+        clearTimeout(this._runTimer);
+        this._runTimer = null;
+        this._busy = false;
+        this._error = "Rapporten kunne ikke laves lige nu. Pr\xF8v igen om lidt.";
+        this._draw();
+      });
     }
   }
 };

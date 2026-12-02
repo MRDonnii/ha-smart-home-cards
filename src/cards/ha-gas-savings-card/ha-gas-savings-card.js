@@ -77,7 +77,7 @@ class HAGasSavingsCard extends HTMLElement {
   set hass(h) {
     if (!h) return; // local-conditional-card clears hass when it hides the card
     const first = !this._hass; this._hass = h;
-    const c = this._config, sig = [c.gas_price, c.gas_price_months, c.heat_price].map((id) => (typeof id === "string" ? h.states[id]?.state : id)).join("|");
+    const c = this._config, sig = [c.gas_price, c.gas_price_months, c.heat_price].map((id) => (typeof id === "string" ? h.states[id]?.state : id)).join("|") + "|" + (c.gas_price_months_entity ? h.states[c.gas_price_months_entity]?.last_updated : "");
     if (!this._at || Date.now() - this._at > 900000) this._load();
     else if (sig !== this._sig || first) { this._sig = sig; this._render(); }
   }
@@ -88,6 +88,21 @@ class HAGasSavingsCard extends HTMLElement {
     }
   }
   disconnectedCallback() { this._ro?.disconnect(); this._ro = null; }
+  // Monthly gas prices {"2026-11": 14.94, …}. gas_price_months_entity (an attribute holding all months) wins over the
+  // older gas_price_months text helper, which only fits the latest months; both are merged so nothing is lost.
+  _gasMonths() {
+    const c = this._config, st = this._hass?.states || {}, parse = (v) => {
+      if (v && typeof v === "object" && !Array.isArray(v)) return v;
+      if (typeof v !== "string" || !v.trim()) return {};
+      try { const o = JSON.parse(v); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; }
+    };
+    const old = c.gas_price_months ? parse(st[c.gas_price_months]?.state) : {};
+    const ent = c.gas_price_months_entity ? st[c.gas_price_months_entity] : null;
+    const all = ent ? parse(ent.attributes?.[c.gas_price_months_attribute || "maaneder"]) : {};
+    const out = {};
+    for (const [k, v] of Object.entries({ ...old, ...all })) { const n = Number(v); if (Number.isFinite(n)) out[k] = n; }
+    return out;
+  }
   // Computerudgaven: flere grafer og udregninger, når kortet er bredt (eller layout: wide).
   _wide() { const l = this._config?.layout; return l === "wide" || (l !== "compact" && (this.clientWidth || 0) >= 1000); }
 
@@ -168,7 +183,7 @@ class HAGasSavingsCard extends HTMLElement {
   // de næste 12 som prognose; grøn under dagens pris, rød over. Og hvad besparelsen bliver, hvis gassen falder eller stiger.
   _predHtml(c, idx, gNow, now, forecast, heatPrice) {
     if (!idx || !Number.isFinite(gNow)) return "";
-    let months = {}; try { months = c.gas_price_months ? JSON.parse(this._hass.states[c.gas_price_months]?.state || "{}") : {}; } catch { months = {}; }
+    let months = this._gasMonths();
         const past = Array.from({ length: 12 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1), k = ym(d); const rec = Number(months[k]);
       return { k, m: d.getMonth(), v: rec > 0 ? rec : NaN, rec: rec > 0 }; });
     const fut = Array.from({ length: 12 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() + 1 + i, 1); return { k: ym(d), m: d.getMonth(), v: predictPrice(idx, gNow, now.getMonth(), d.getMonth()) }; });
@@ -241,8 +256,7 @@ class HAGasSavingsCard extends HTMLElement {
   _html() {
     const c = this._config;
     if (!this._rows) return `<div class="gs"><section class="panel"><p class="muted">${this._err ? `Kunne ikke hente varmemålerens statistik: ${esc(this._err)}` : "Indlæser…"}</p></section></div>`;
-    let months = {};
-    try { months = c.gas_price_months ? JSON.parse(this._hass.states[c.gas_price_months]?.state || "{}") : {}; } catch { months = {}; }
+    const months = this._gasMonths();
     const gasNow = this._num(c.gas_price);
     const known = Object.values(months).map(Number).filter((v) => v > 0);
     const gasAvg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : gasNow;
@@ -258,7 +272,7 @@ class HAGasSavingsCard extends HTMLElement {
     const prof = Array.isArray(c.heat_profile) && c.heat_profile.length === 12 ? c.heat_profile.map(Number) : null;
     const yearKwh = c.year_kwh || (prof ? prof.reduce((a, b) => a + b, 0) : (full.length >= 12 ? full.slice(-12).reduce((s, r) => s + r.kwh, 0) : NaN));
     const now = new Date();
-    let pmonths = {}; try { pmonths = c.gas_price_months ? JSON.parse(this._hass.states[c.gas_price_months]?.state || "{}") : {}; } catch { pmonths = {}; }
+    let pmonths = this._gasMonths();
     const sIdx = seasonIndex(pmonths, now); const gNow = gasNow || gasAvg; const pred = (m) => predictPrice(sIdx, gNow, now.getMonth(), m);
     const forecast = prof ? Array.from({ length: 12 }, (_, i) => {
       const d = new Date(now.getFullYear(), now.getMonth() + 1 + i, 1), k = ym(d);

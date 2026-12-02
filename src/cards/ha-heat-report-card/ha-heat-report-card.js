@@ -99,10 +99,10 @@ summary:active .fvr-laes { transform: scale(.985); } .fvr-laes svg, .fvr-pil svg
 const PIL = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const LAES = `<div class="fvr-laes"><span class="a">Læs rapporten</span><span class="l">Luk rapporten</span>${PIL}</div>`;
 const BUND = `<button class="fvr-bund" data-close>Luk rapporten</button>`;
-const head = (o) => `<div class="fvr-head"><div class="fvr-ic"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" fill="currentColor"/></svg></div><div class="fvr-ht"><b>AI-rapporter</b><small>${o.subtitle || "Skrevet af Claude hver måned ud fra målte tal"}</small></div>${o.ready ? `<button class="fvr-kor" data-run ${o.busy ? "disabled" : ""} aria-label="Lav en ny rapport nu"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${o.busy ? "Laver rapport…" : "Ny rapport"}</span></button>` : ""}</div>`;
+const head = (o) => `<div class="fvr-head"><div class="fvr-ic"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" fill="currentColor"/></svg></div><div class="fvr-ht"><b>AI-rapporter</b><small>${o.subtitle || "Skrevet af Claude hver måned ud fra målte tal"}</small></div>${o.ready ? `<button class="fvr-kor" data-run ${o.busy ? "disabled" : ""} aria-label="Lav en ny rapport nu"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${o.busy ? "Laver rapport…" : "Ny rapport"}</span></button>` : ""}</div>${o.error ? `<div class="fvr-note" role="alert" style="color:var(--error-color,#db4437);margin:0 0 8px">${o.error}</div>` : ""}`;
 const notice = (o) => `<div class="fvr-kort" style="--fvr-color:#9c9c9c"><div class="fvr-top"><div class="fvr-tl"><span class="fvr-month" style="text-transform:none">${o.notice?.[0] || "Ingen rapporter endnu"}</span></div></div><div class="fvr-uddrag" style="-webkit-line-clamp:unset;margin-bottom:16px">${o.notice?.[1] || ""}</div></div>`;
 
-/** The whole panel as HTML. items: todo items; o: {subtitle, busy, ready, notice}. */
+/** The whole panel as HTML. items: todo items; o: {subtitle, busy, ready, notice, error}. */
 export function reportHtml(items0, o = {}) {
   const ym = (s) => ((s || '').match(/\d{4}-\d{2}/) || [''])[0];
   const items = (items0 || []).slice().sort((a, b) => ym(b.summary).localeCompare(ym(a.summary)));
@@ -211,6 +211,7 @@ class HAHeatReportCard extends HTMLElement {
     else if (this._ready() !== this._was) this._draw();
   }
   connectedCallback() { if (this._hass && this._items) this._draw(); }
+  disconnectedCallback() { clearTimeout(this._runTimer); this._runTimer = null; this._busy = false; }
   getCardSize() { return 5; }
   getGridOptions() { return { rows: "auto", columns: 12, min_columns: 6 }; }
   /** true: an AI task of the wanted integration exists (or none is asked for). */
@@ -222,7 +223,7 @@ class HAHeatReportCard extends HTMLElement {
     this._at = Date.now();
     if (!this._hass.states[this._config.todo]) { this._items = []; this._draw(); return; }
     try { const r = await this._hass.callWS({ type: "todo/item/list", entity_id: this._config.todo }); this._items = r?.items || []; } catch { this._items = this._items || []; }
-    if (this._items.length !== this._count) this._busy = false;
+    if (this._items.length !== this._count) { this._busy = false; clearTimeout(this._runTimer); this._runTimer = null; }
     this._count = this._items.length;
     this._draw();
   }
@@ -230,20 +231,27 @@ class HAHeatReportCard extends HTMLElement {
     const ready = this._was = this._ready();
     const notice = ready ? ["Ingen rapporter endnu", "Den første kommer den 1. i måneden. Tryk på Ny rapport for at få en delrapport nu."]
       : ["Klar, men Claude mangler", "Alt er sat op, og tallene er målt. Når Claude er sat op i Home Assistant (Indstillinger → Enheder og tjenester → Anthropic), laves rapporterne automatisk den 1. i hver måned."];
-    const html = reportHtml(this._items, { subtitle: this._config.subtitle, ready, busy: this._busy, notice });
+    const html = reportHtml(this._items, { subtitle: this._config.subtitle, ready, busy: this._busy, notice, error: this._error });
     if (html === this._sig) return; // an open report stays open
     this._sig = html;
     keepScroll(this, () => { this.shadowRoot.innerHTML = html; });
   }
   _click(ev) {
     const close = ev.target.closest?.("[data-close]"), run = ev.target.closest?.("[data-run]");
-    if (close) { const d = close.closest("details"); d.open = false; d.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    if (close) { const d = close.closest("details"); if (d) { d.open = false; d.scrollIntoView({ block: "nearest", behavior: "smooth" }); } }
     if (run && this._config.button && !this._busy) {
-      this._busy = true;
-      this._hass.callService(this._config.button.split(".")[0], "press", {}, { entity_id: this._config.button });
+      this._busy = true; this._error = "";
       run.disabled = true;
-      run.querySelector("span").textContent = "Laver rapport…";
-      setTimeout(() => { this._busy = false; this._load(); }, 150000);
+      const label = run.querySelector("span"); if (label) label.textContent = "Laver rapport…";
+      clearTimeout(this._runTimer);
+      this._runTimer = setTimeout(() => { this._runTimer = null; this._busy = false; this._load(); }, 150000);
+      Promise.resolve()
+        .then(() => this._hass.callService(this._config.button.split(".")[0], "press", {}, { entity_id: this._config.button }))
+        .catch(() => {
+          clearTimeout(this._runTimer); this._runTimer = null; this._busy = false;
+          this._error = "Rapporten kunne ikke laves lige nu. Prøv igen om lidt.";
+          this._draw();
+        });
     }
   }
 }

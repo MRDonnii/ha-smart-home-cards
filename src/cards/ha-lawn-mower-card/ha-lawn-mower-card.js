@@ -91,6 +91,12 @@ class HALawnMowerCard extends HTMLElement {
       this._render();
     }
   }
+  disconnectedCallback() {
+    clearTimeout(this._askTimer);
+    this._askTimer = null;
+    this._ask = undefined;
+  }
+
   getCardSize() {
     return 14;
   }

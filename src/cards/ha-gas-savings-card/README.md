@@ -12,6 +12,8 @@ heat_price: sensor.heat_price_per_kwh            # entity or number, kr/kWh incl
 heat_fixed_month: 280                            # district heating fixed fees per month
 gas_price: sensor.gas_price_total_m3             # today's all-in gas price per m³
 gas_price_months: input_text.gas_price_months    # optional JSON {"2026-11": 14.94, …}
+gas_price_months_entity: sensor.gas_price_all_months  # optional: attribute with all months (wins over gas_price_months)
+gas_price_months_attribute: maaneder             # attribute name on gas_price_months_entity (default maaneder)
 gas_fixed_year: 2400                             # e.g. system tariff + subscription per year
 service_year: 1100                               # boiler service agreement you no longer pay
 investment: 70000

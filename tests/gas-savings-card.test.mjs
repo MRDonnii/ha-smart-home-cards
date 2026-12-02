@@ -39,3 +39,18 @@ console.log("gas price prediction tests passed");
   const nov = monthCompare({ kwh: 0, month: "2026-11", gasPrice: 10, cfg, days: 30, heatPrice: 0.6, now: new Date(2027, 0, 1) });
   assert.ok(Math.abs(nov.heat - (3290 / 365) * 30) < 1e-9);
 }
+
+// Monthly gas prices from an entity attribute (all months) win over the old text helper (Claude AI, 2026-12-02).
+{
+  const assert = (await import("node:assert/strict")).default;
+  const El = customElements.get("ha-gas-savings-card");
+  const card = new El();
+  card._config = { gas_price_months: "input_text.m", gas_price_months_entity: "sensor.all" };
+  card._hass = { states: { "input_text.m": { state: '{"2026-10": 13, "2026-11": 14}' }, "sensor.all": { state: "3", attributes: { maaneder: { "2026-05": 11.9, "2026-11": 14.94 } } } } };
+  assert.deepEqual(card._gasMonths(), { "2026-10": 13, "2026-11": 14.94, "2026-05": 11.9 });
+  card._config = { gas_price_months: "input_text.m" };
+  assert.deepEqual(card._gasMonths(), { "2026-10": 13, "2026-11": 14 });
+  card._config = { gas_price_months_entity: "sensor.missing" };
+  assert.deepEqual(card._gasMonths(), {});
+  console.log("gas months entity tests passed");
+}
