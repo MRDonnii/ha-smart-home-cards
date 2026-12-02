@@ -1,4 +1,5 @@
 // ha-power-save-card (Claude AI 2026-12-02): what a part does on a level, the level texts and the plan periods.
+process.env.TZ = "Europe/Copenhagen";
 import assert from "node:assert/strict";
 import { installFakeDom } from "./helpers/fake-dom.mjs";
 installFakeDom();
