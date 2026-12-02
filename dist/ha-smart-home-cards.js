@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.346 */
+/* MRDonnii Smart Home Cards v0.5.347 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -53994,8 +53994,10 @@ var VC_CSS = `
 .cam img:not([src]){opacity:0}
 .cam:hover img{transform:scale(1.06)}
 /* Live: stillbilledet sl\xF8res bag videoen, s\xE5 kameraer med et andet format (fx 4:3) f\xE5r en rolig baggrund i stedet for et dobbeltbillede */
+/* Mens et felt k\xF8rer live, skifter stillbilledet uden animation: ellers s\xE5 et hak i videoen ud som et langsomt zoom ud og ind (Claude AI, 2026-12-02). */
+.cam.lvon img{transition:opacity .5s,filter .4s}.cam.lvon:not(.lvok):hover img{transform:none}
 .cam.lvok img{filter:blur(16px) brightness(.55);transform:scale(1.12)}.cam .lv ha-camera-stream,.cam .lv .rtc{opacity:0;transition:opacity .35s ease}.cam.lvok .lv ha-camera-stream,.cam.lvok .lv .rtc{opacity:1}
-.cam .lv .rtc{position:absolute;inset:0}.cam .lv .rtc video{width:100%;height:100%;object-fit:contain;display:block}
+.cam .lv .rtc,.cam .lv .hold{position:absolute;inset:0}.cam .lv .hold{width:100%;height:100%;object-fit:contain;display:block}.cam .lv .rtc video{width:100%;height:100%;object-fit:contain;display:block}
 .cam .lv{position:absolute;inset:0;pointer-events:none}.cam .lv ha-camera-stream{display:block;width:100%;height:100%;--video-max-height:100%}
 .cam .sh{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.25),transparent 22%,transparent 50%,rgba(0,0,0,.82))}
 .cam .rec{position:absolute;right:10px;top:10px;display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:99px;font-size:10px;font-weight:700;letter-spacing:.14em;background:rgba(0,0,0,.45);backdrop-filter:blur(8px)}
@@ -54407,23 +54409,26 @@ var ThCameraCard = class _ThCameraCard extends HTMLElement {
     const max = this.cfg.max_live || 16, on = /* @__PURE__ */ new Set(), queue = [];
     const startNow = (b) => {
       const lv2 = b.querySelector(".lv");
-      if (!lv2 || lv2.firstChild || on.size >= max || !b.isConnected || this._sheet || this._view) return;
+      if (!lv2 || this._lvBusy(b) || on.size >= max || !b.isConnected || this._sheet || this._view) return;
       const s = this._h.states[b.dataset.live];
       if (!s) return;
       on.add(b);
       b.classList.add("lvon");
       const v = this.cfg.tile_player === "ha" || b._noRtc ? this._haStream(lv2, s) : this._rtcTile(b, lv2, s.entity_id, () => {
-        b._noRtc = true;
-        b._restart?.();
+        if (!b._rtcOk || (b._rtcFails = (b._rtcFails || 0) + 1) > 3) b._noRtc = true;
+        b._restart?.(true);
       });
       this._watchLive(b, v);
-      b._restart = () => {
+      b._restart = (keep) => {
+        const hold = keep ? this._holdFrame(b, lv2) : null;
         this._keepFrame(b);
         clearInterval(b._lvW);
         this._rtcStop(b);
-        lv2.innerHTML = "";
+        [...lv2.children].forEach((n) => {
+          if (n !== hold) n.remove();
+        });
         on.delete(b);
-        b.classList.remove("lvon", "lvok");
+        if (!hold) b.classList.remove("lvon", "lvok");
         startNow(b);
       };
     };
@@ -54434,7 +54439,7 @@ var ThCameraCard = class _ThCameraCard extends HTMLElement {
       if (queue.length) this._lvT = setTimeout(pump, this.cfg.fast_streams ? 150 : 500);
     };
     const start = (b) => {
-      if (queue.includes(b) || b.querySelector(".lv")?.firstChild) return;
+      if (queue.includes(b) || this._lvBusy(b)) return;
       queue.push(b);
       if (!this._lvT) this._lvT = setTimeout(pump, on.size ? 0 : 300);
     };
@@ -54457,7 +54462,7 @@ var ThCameraCard = class _ThCameraCard extends HTMLElement {
         queue.splice(i, 1);
         return;
       }
-      if (!b._stopT && b.querySelector(".lv")?.firstChild) b._stopT = setTimeout(() => stopNow(b), 15e3);
+      if (!b._stopT && this._lvBusy(b)) b._stopT = setTimeout(() => stopNow(b), 15e3);
     };
     const seen = (b) => {
       clearTimeout(b._stopT);
@@ -54466,6 +54471,9 @@ var ThCameraCard = class _ThCameraCard extends HTMLElement {
     };
     this._io = new IntersectionObserver((list) => list.forEach((x) => x.isIntersecting ? seen(x.target) : stop(x.target)), { rootMargin: "300px" });
     this._r.querySelectorAll(".cam").forEach((b) => this._io.observe(b));
+  }
+  _lvBusy(b) {
+    return !!b.querySelector(".lv > .rtc, .lv > ha-camera-stream");
   }
   _stopTiles() {
     clearTimeout(this._lvT);
@@ -54515,12 +54523,19 @@ var ThCameraCard = class _ThCameraCard extends HTMLElement {
     const st = b._rtc = { pc: null, unsub: null, dead: false };
     const bail = () => {
       if (st.dead) return;
-      this._rtcStop(b);
+      st.dead = true;
+      clearTimeout(st.timer);
       fail();
     };
-    st.timer = setTimeout(() => {
-      if (!(v.readyState >= 2 && v.videoWidth)) bail();
-    }, 9e3);
+    const check = (late) => {
+      if (st.dead || v.readyState >= 2 && v.videoWidth) return;
+      if (!late && st.pc?.connectionState === "connected") {
+        st.timer = setTimeout(() => check(true), 11e3);
+        return;
+      }
+      bail();
+    };
+    st.timer = setTimeout(() => check(false), 9e3);
     (async () => {
       try {
         const cc = this._rtcCfg ||= {};
@@ -54624,12 +54639,41 @@ var ThCameraCard = class _ThCameraCard extends HTMLElement {
       if (ok) {
         b.classList.add("lvok");
         seen = true;
-      } else if (bad > 6) b.classList.remove("lvok");
-      if (seen && bad > 20 && b._restart) {
+        b.querySelector(".lv > .hold")?.remove();
+        if (v.dataset?.rtc === "1") {
+          b._rtcOk = true;
+          b._rtcFails = 0;
+        }
+      } else if (!seen && bad > 6) {
+        const hold = b.querySelector(".lv > .hold");
+        if (hold && Date.now() - t0 > 2e4) hold.remove();
+        if (!b.querySelector(".lv > .hold")) b.classList.remove("lvok");
+      }
+      const pc = b._rtc?.pc, down = pc && /^(failed|closed|disconnected)$/.test(pc.connectionState);
+      if (seen && b._restart && (bad > 48 || down && bad > 16 || !vid && bad > 16)) {
         clearInterval(b._lvW);
-        b._restart();
+        b._restart(true);
       }
     }, 250);
+  }
+  // Læg videoens sidste billede (samme placering som videoen) i flisen, mens der forbindes igen.
+  _holdFrame(b, lv2) {
+    const old = lv2.querySelector(":scope > .hold");
+    if (old) return old;
+    try {
+      const v = this._liveVideo(lv2);
+      if (!v) return null;
+      const c2 = document.createElement("canvas");
+      c2.className = "hold";
+      const w = Math.min(1280, v.videoWidth);
+      c2.width = w;
+      c2.height = Math.round(w * v.videoHeight / v.videoWidth);
+      c2.getContext("2d").drawImage(v, 0, 0, c2.width, c2.height);
+      lv2.prepend(c2);
+      return c2;
+    } catch (e) {
+      return null;
+    }
   }
   // Gem videoens sidste billede som stillbillede, så feltet ikke er sort/gammelt, når det startes igen.
   _keepFrame(b) {

@@ -91,8 +91,10 @@ const VC_CSS = `
 .cam img:not([src]){opacity:0}
 .cam:hover img{transform:scale(1.06)}
 /* Live: stillbilledet sløres bag videoen, så kameraer med et andet format (fx 4:3) får en rolig baggrund i stedet for et dobbeltbillede */
+/* Mens et felt kører live, skifter stillbilledet uden animation: ellers så et hak i videoen ud som et langsomt zoom ud og ind (Claude AI, 2026-12-02). */
+.cam.lvon img{transition:opacity .5s,filter .4s}.cam.lvon:not(.lvok):hover img{transform:none}
 .cam.lvok img{filter:blur(16px) brightness(.55);transform:scale(1.12)}.cam .lv ha-camera-stream,.cam .lv .rtc{opacity:0;transition:opacity .35s ease}.cam.lvok .lv ha-camera-stream,.cam.lvok .lv .rtc{opacity:1}
-.cam .lv .rtc{position:absolute;inset:0}.cam .lv .rtc video{width:100%;height:100%;object-fit:contain;display:block}
+.cam .lv .rtc,.cam .lv .hold{position:absolute;inset:0}.cam .lv .hold{width:100%;height:100%;object-fit:contain;display:block}.cam .lv .rtc video{width:100%;height:100%;object-fit:contain;display:block}
 .cam .lv{position:absolute;inset:0;pointer-events:none}.cam .lv ha-camera-stream{display:block;width:100%;height:100%;--video-max-height:100%}
 .cam .sh{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.25),transparent 22%,transparent 50%,rgba(0,0,0,.82))}
 .cam .rec{position:absolute;right:10px;top:10px;display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:99px;font-size:10px;font-weight:700;letter-spacing:.14em;background:rgba(0,0,0,.45);backdrop-filter:blur(8px)}
@@ -347,23 +349,26 @@ class ThCameraCard extends HTMLElement {
     // Én flise ad gangen med en halv sekunds mellemrum: HA's kamerastrøm starter både HLS og WebRTC for hver flise, og 11 på én
     // gang holdt alle browserens forbindelser til HA, så miniaturer og afspilleren stod i kø i 10 s.
     const max = this.cfg.max_live || 16, on = new Set(), queue = [];
-    const startNow = (b) => { const lv = b.querySelector('.lv'); if (!lv || lv.firstChild || on.size >= max || !b.isConnected || this._sheet || this._view) return; const s = this._h.states[b.dataset.live]; if (!s) return;
+    const startNow = (b) => { const lv = b.querySelector('.lv'); if (!lv || this._lvBusy(b) || on.size >= max || !b.isConnected || this._sheet || this._view) return; const s = this._h.states[b.dataset.live]; if (!s) return;
       on.add(b); b.classList.add('lvon');
       // Egen WebRTC-afspiller (kun live-video, over HA's åbne forbindelse); HA's afspiller kun som reserve.
-      const v = this.cfg.tile_player === 'ha' || b._noRtc ? this._haStream(lv, s) : this._rtcTile(b, lv, s.entity_id, () => { b._noRtc = true; b._restart?.(); });
+      // Har egen WebRTC virket på flisen før, forbindes der bare igen (sidste billede bliver stående); HA's afspiller kun hvis den aldrig kom i gang.
+      const v = this.cfg.tile_player === 'ha' || b._noRtc ? this._haStream(lv, s) : this._rtcTile(b, lv, s.entity_id, () => { if (!b._rtcOk || (b._rtcFails = (b._rtcFails || 0) + 1) > 3) b._noRtc = true; b._restart?.(true); });
       this._watchLive(b, v);
-      // Fryser videoen, startes den forfra af sig selv (stillbilledet står imens).
-      b._restart = () => { this._keepFrame(b); clearInterval(b._lvW); this._rtcStop(b); lv.innerHTML = ''; on.delete(b); b.classList.remove('lvon', 'lvok'); startNow(b); }; };
+      // Forbindes igen (kun ved en rigtig fejl): videoens sidste billede bliver stående, til den nye video spiller – intet blink eller zoom.
+      b._restart = (keep) => { const hold = keep ? this._holdFrame(b, lv) : null; this._keepFrame(b); clearInterval(b._lvW); this._rtcStop(b);
+        [...lv.children].forEach(n => { if (n !== hold) n.remove(); }); on.delete(b); if (!hold) b.classList.remove('lvon', 'lvok'); startNow(b); }; };
     const pump = () => { this._lvT = null; const b = queue.shift(); if (b) startNow(b); if (queue.length) this._lvT = setTimeout(pump, this.cfg.fast_streams ? 150 : 500); };
-    const start = (b) => { if (queue.includes(b) || b.querySelector('.lv')?.firstChild) return; queue.push(b); if (!this._lvT) this._lvT = setTimeout(pump, on.size ? 0 : 300); };
+    const start = (b) => { if (queue.includes(b) || this._lvBusy(b)) return; queue.push(b); if (!this._lvT) this._lvT = setTimeout(pump, on.size ? 0 : 300); };
     const stopNow = (b) => { clearTimeout(b._stopT); b._stopT = null; const i = queue.indexOf(b); if (i >= 0) queue.splice(i, 1); this._keepFrame(b); this._rtcStop(b); const lv = b.querySelector('.lv'); if (lv) lv.innerHTML = ''; clearInterval(b._lvW); on.delete(b); b.classList.remove('lvon', 'lvok'); };
     // Et felt der scrolles ud af skærmen kører videre et stykke tid, så det ikke starter forfra (og blinker), når man scroller
     // lidt frem og tilbage (Claude AI, 2026-11-27; bruger: "så blinker de lige og starter forfra").
-    const stop = (b) => { const i = queue.indexOf(b); if (i >= 0) { queue.splice(i, 1); return; } if (!b._stopT && b.querySelector('.lv')?.firstChild) b._stopT = setTimeout(() => stopNow(b), 15000); };
+    const stop = (b) => { const i = queue.indexOf(b); if (i >= 0) { queue.splice(i, 1); return; } if (!b._stopT && this._lvBusy(b)) b._stopT = setTimeout(() => stopNow(b), 15000); };
     const seen = (b) => { clearTimeout(b._stopT); b._stopT = null; start(b); };
     this._io = new IntersectionObserver((list) => list.forEach(x => x.isIntersecting ? seen(x.target) : stop(x.target)), { rootMargin: '300px' });
     this._r.querySelectorAll('.cam').forEach(b => this._io.observe(b));
   }
+  _lvBusy(b) { return !!b.querySelector('.lv > .rtc, .lv > ha-camera-stream'); }
   _stopTiles() { clearTimeout(this._lvT); this._lvT = null; this._io?.disconnect(); this._io = null; this._r?.querySelectorAll('.cam').forEach(b => { clearTimeout(b._stopT); b._stopT = null; clearInterval(b._lvW); this._keepFrame(b); this._rtcStop(b); const lv = b.querySelector('.lv'); if (lv) lv.innerHTML = ''; b.classList.remove('lvon', 'lvok'); }); }
   _haStream(lv, s) { const v = document.createElement('ha-camera-stream'); v.hass = this._h; v.stateObj = s; v.muted = true; v.controls = false; v.allowExoPlayer = false; lv.appendChild(v); return v; }
   // WebRTC direkte via HA's websocket (camera/webrtc/offer) – samme vej som HA's egen afspiller, men uden den parallelle HLS-
@@ -373,8 +378,10 @@ class ThCameraCard extends HTMLElement {
     const v = document.createElement('video'); v.muted = true; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.dataset.rtc = '1'; box.appendChild(v); lv.appendChild(box);
     const conn = this._h?.connection; if (!conn || typeof RTCPeerConnection !== 'function') { queueMicrotask(fail); return box; }
     const st = b._rtc = { pc: null, unsub: null, dead: false };
-    const bail = () => { if (st.dead) return; this._rtcStop(b); fail(); };
-    st.timer = setTimeout(() => { if (!(v.readyState >= 2 && v.videoWidth)) bail(); }, 9000); // ingen video på 9 s: brug HA's afspiller
+    const bail = () => { if (st.dead) return; st.dead = true; clearTimeout(st.timer); fail(); }; // fail() lukker forbindelsen, når sidste billede er gemt
+    // Ingen video på 9 s: brug HA's afspiller. Er forbindelsen oppe, ventes der lidt endnu – et tabt nøglebillede koster op til 4 s.
+    const check = (late) => { if (st.dead || (v.readyState >= 2 && v.videoWidth)) return; if (!late && st.pc?.connectionState === 'connected') { st.timer = setTimeout(() => check(true), 11000); return; } bail(); };
+    st.timer = setTimeout(() => check(false), 9000);
     (async () => {
       try {
         const cc = this._rtcCfg ||= {};
@@ -415,9 +422,21 @@ class ThCameraCard extends HTMLElement {
       const n = vid ? (vid.getVideoPlaybackQuality?.().totalVideoFrames ?? Math.round(vid.currentTime * 30)) : -1;
       still = vid && n === last ? still + 1 : 0; last = n;
       const ok = !!vid && still < 4; bad = ok ? 0 : bad + 1;
-      if (ok) { b.classList.add('lvok'); seen = true; } else if (bad > 6) b.classList.remove('lvok'); // ~1,5 s i stå: vis stillbilledet
-      if (seen && bad > 20 && b._restart) { clearInterval(b._lvW); b._restart(); } // ~5 s frosset: start forfra
+      if (ok) { b.classList.add('lvok'); seen = true; b.querySelector('.lv > .hold')?.remove(); if (v.dataset?.rtc === '1') { b._rtcOk = true; b._rtcFails = 0; } }
+      // Et hak i videoen (et tabt nøglebillede koster op til 4 s, mens kameraet sender et nyt) viser bare sidste billede videre.
+      // Før skiftede flisen til stillbilledet efter 1,5 s og startede forfra efter 5 s – det så ud som zoom ud/ind igen og igen (Claude AI, 2026-12-02).
+      else if (!seen && bad > 6) { const hold = b.querySelector('.lv > .hold'); // kommer den nye video ikke inden for 20 s, vises stillbilledet (som opdateres)
+        if (hold && Date.now() - t0 > 20000) hold.remove(); if (!b.querySelector('.lv > .hold')) b.classList.remove('lvok'); }
+      const pc = b._rtc?.pc, down = pc && /^(failed|closed|disconnected)$/.test(pc.connectionState);
+      if (seen && b._restart && (bad > 48 || (down && bad > 16) || (!vid && bad > 16))) { clearInterval(b._lvW); b._restart(true); } // 12 s frosset eller 4 s uden forbindelse: forbind igen
     }, 250);
+  }
+  // Læg videoens sidste billede (samme placering som videoen) i flisen, mens der forbindes igen.
+  _holdFrame(b, lv) {
+    const old = lv.querySelector(':scope > .hold'); if (old) return old;
+    try { const v = this._liveVideo(lv); if (!v) return null; const c = document.createElement('canvas'); c.className = 'hold';
+      const w = Math.min(1280, v.videoWidth); c.width = w; c.height = Math.round(w * v.videoHeight / v.videoWidth); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      lv.prepend(c); return c; } catch (e) { return null; }
   }
   // Gem videoens sidste billede som stillbillede, så feltet ikke er sort/gammelt, når det startes igen.
   _keepFrame(b) {
