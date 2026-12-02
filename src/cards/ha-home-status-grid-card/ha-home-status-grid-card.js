@@ -304,6 +304,8 @@ class HaHomeStatusCard extends HTMLElement {
     this.config = { ...config };
     this._sig = "";
     this._rendered = false;
+    // The shell is rebuilt, so the background drawing must be written again too (it was cached and went missing).
+    this._decorationHtml = undefined; this._decorationType = undefined;
     this.render();
   }
 
@@ -1237,7 +1239,47 @@ class HaHomeStatusCard extends HTMLElement {
       @media(prefers-reduced-motion:reduce){.vent-x.run path,.item.vent-critical::after,.item.vent-warning::after{animation:none}.item.vent-critical::after,.item.vent-warning::after{opacity:.8}}
       /* The pet's heat cycle in the detail line (Claude AI, 2026-10-29). */
       .detail.heat,:host([v2]) .detail.heat{color:#ff6fa5;font-weight:700}
-    </style><button class="item"><span class="decoration"></span><span class="chip"><ha-icon></ha-icon></span><div class="value"></div><div class="meter"></div><div class="detail"></div><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="tr" cx="18" cy="18" r="15"></circle><circle class="pr" cx="18" cy="18" r="15" stroke-dasharray="0 100"></circle></svg><div class="label"></div><ha-icon class="bg-icon"></ha-icon></button>`;
+      /* Premium finish of the new look (Claude AI, 2026-12-02; user: "gør dem lidt mere lækre, ligesom det du lavede i går"):
+         the same tile with glass depth (a top light edge and a soft sheen), a glowing icon chip with a small live light,
+         a ring that runs from a pale to the full accent colour and ends in a bright bead, the unit lighter than the number,
+         a divider that fades out at both ends and chips with a soft top light. Only opacity/transform animate; nothing
+         on top takes clicks. Turned on per card with \`premium: true\` (new look only). */
+      .led,.ring .cap,.ring .core{display:none}
+      :host([v2][premium]) .item{
+        background:radial-gradient(130% 150% at 0% 0%,color-mix(in srgb,var(--accent) 18%,transparent),transparent 56%),radial-gradient(90% 120% at 100% 110%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 60%),linear-gradient(180deg,color-mix(in srgb,#fff 3.5%,transparent),transparent 45%),var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));
+        box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.18))),inset 0 1px 0 color-mix(in srgb,#fff 9%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--accent) 18%,transparent),inset 0 -14px 22px -18px color-mix(in srgb,var(--accent) 36%,transparent);
+        transition:box-shadow .2s ease,transform .14s ease}
+      :host([v2][premium]) .item::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 30%,color-mix(in srgb,#fff 6%,transparent) 46%,transparent 62%)}
+      :host([v2][premium]) .item:hover{box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,none)),inset 0 1px 0 color-mix(in srgb,#fff 12%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--accent) 42%,transparent),inset 0 -14px 22px -16px color-mix(in srgb,var(--accent) 60%,transparent),0 0 26px -12px var(--accent)}
+      :host([v2][premium]) .item:active{transform:scale(.985)}
+      :host([v2][premium]) .chip{background:radial-gradient(120% 120% at 30% 0%,color-mix(in srgb,var(--accent) 42%,transparent),color-mix(in srgb,var(--accent) 12%,transparent) 70%);
+        box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 22%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent),0 0 16px -5px var(--accent),0 6px 14px -8px var(--accent)}
+      :host([v2][premium]) .chip ha-icon{color:color-mix(in srgb,var(--accent) 78%,#fff)}
+      :host([v2][premium]) .led{display:block;position:absolute;top:-2px;right:-2px;width:7px;height:7px;border-radius:50%;pointer-events:none;background:var(--accent);box-shadow:0 0 0 2px var(--surface,var(--card-background-color,#172536)),0 0 8px var(--accent)}
+      :host([v2][premium]) .led::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--accent);animation:ledPulse 2.4s ease-out infinite}
+      :host([v2][premium]) .item:not(.live) .led{display:none}
+      :host([v2][premium]) .item.live-high .led{background:var(--warning-color,#f59e0b);box-shadow:0 0 0 2px var(--surface,var(--card-background-color,#172536)),0 0 9px var(--warning-color,#f59e0b)}
+      :host([v2][premium]) .item.live-high .led::after{background:var(--warning-color,#f59e0b);animation:ledPulseAlert 1.3s ease-out infinite}
+      @keyframes ledPulse{0%{transform:scale(1);opacity:.7}80%,100%{transform:scale(2.6);opacity:0}}
+      @keyframes ledPulseAlert{0%{transform:scale(1);opacity:.8}80%,100%{transform:scale(2.8);opacity:0}}
+      :host([v2][premium]) .value{font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+      :host([v2][premium]) .value .u{margin-left:.18em;font-size:.68em;font-weight:650;letter-spacing:0;color:color-mix(in srgb,var(--primary-text-color,#fff) 62%,transparent)}
+      :host([v2][premium]) .detail{color:color-mix(in srgb,var(--secondary-text-color,#a7b2c2) 92%,var(--accent))}
+      :host([v2][premium]) .item:not(.security) .label{background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 30%,color-mix(in srgb,#fff 10%,transparent)) 30%,color-mix(in srgb,#fff 9%,transparent) 70%,transparent) var(--px) 0/calc(100% - 2 * var(--px)) 1px no-repeat;background-origin:border-box;letter-spacing:.07em}
+      :host([v2][premium]) .item.security .label{border-top:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 30%,color-mix(in srgb,#fff 10%,transparent)) 30%,color-mix(in srgb,#fff 9%,transparent) 70%,transparent) 0 0/100% 1px no-repeat}
+      :host([v2][premium]) .ring .core{display:inline;fill:color-mix(in srgb,var(--accent) 9%,transparent);stroke:none}
+      :host([v2][premium]) .ring .tr{stroke:color-mix(in srgb,var(--primary-text-color,#fff) 8%,transparent);stroke-width:3.4}
+      :host([v2][premium]) .ring .pr{stroke:url(#shcRing);stroke-width:3.6;filter:drop-shadow(0 0 2.5px color-mix(in srgb,var(--accent) 65%,transparent))}
+      :host([v2][premium]) .ring .s0{stop-color:color-mix(in srgb,var(--accent) 38%,transparent)}
+      :host([v2][premium]) .ring .s1{stop-color:var(--accent)}
+      :host([v2][premium]) .item.has-error .ring .s0,:host([v2][premium]) .item.has-error .ring .s1{stop-color:var(--error-color,#ef4444)}
+      :host([v2][premium]) .ring:not(.segmented) .cap.on{display:inline;fill:color-mix(in srgb,var(--accent) 35%,#fff);filter:drop-shadow(0 0 2px var(--accent))}
+      :host([v2][premium]) .ring .sg{stroke-width:3.6}
+      :host([v2][premium]) .src-chip,:host([v2][premium]) .sec2 .sp{background:linear-gradient(180deg,color-mix(in srgb,var(--c) 24%,transparent),color-mix(in srgb,var(--c) 8%,transparent));border-color:color-mix(in srgb,var(--c) 34%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 9%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--c) 22%,transparent)}
+      :host([v2][premium]) .sec2 .sp{box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 9%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--c) 34%,transparent)}
+      :host([v2][premium]) .sec2 .sp.on{background:linear-gradient(180deg,color-mix(in srgb,var(--c) 34%,transparent),color-mix(in srgb,var(--c) 14%,transparent));box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 12%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--c) 60%,transparent),0 0 10px -3px var(--c)}
+      @media(prefers-reduced-motion:reduce){:host([v2][premium]) .led::after{animation:none;opacity:0}:host([v2][premium]) .item:active{transform:none}}
+    </style><button class="item"><span class="decoration"></span><span class="chip"><ha-icon></ha-icon><i class="led"></i></span><div class="value"></div><div class="meter"></div><div class="detail"></div><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="shcRing" gradientUnits="userSpaceOnUse" x1="36" y1="18" x2="0" y2="18"><stop class="s0" offset="0"></stop><stop class="s1" offset="1"></stop></linearGradient></defs><circle class="core" cx="18" cy="18" r="12.3"></circle><circle class="tr" cx="18" cy="18" r="15"></circle><circle class="pr" cx="18" cy="18" r="15" stroke-dasharray="0 100"></circle><circle class="cap" cx="33" cy="18" r="1.55"></circle></svg><div class="label"></div><ha-icon class="bg-icon"></ha-icon></button>`;
       const tile = this.shadowRoot.querySelector(".item");
       tile.addEventListener("click", () => {
         // A completed long-press already opened the popup; swallow the click that follows it.
@@ -1260,7 +1302,8 @@ class HaHomeStatusCard extends HTMLElement {
     this._currentItem = item;
     const button = this.shadowRoot.querySelector(".item");
     const pulse = Math.max(0, Math.min(1, item.pricePulse || 0));
-    button.className = `item ${item.type}${item.hasError ? " has-error" : ""}${item.ventFault ? ` vent-${item.ventFault}` : ""}${item.ventRunning ? " vent-running" : ""}${item.awayOpen ? " away-open" : ""}${pulse > 0 ? " price-alert" : ""}`;
+    const live = item.type === "home_energy" || (item.type === "ventilation" && item.ventRunning);
+    button.className = `item ${item.type}${live ? " live" : ""}${item.type === "home_energy" && item.meter >= 3 ? " live-high" : ""}${item.hasError ? " has-error" : ""}${item.ventFault ? ` vent-${item.ventFault}` : ""}${item.ventRunning ? " vent-running" : ""}${item.awayOpen ? " away-open" : ""}${pulse > 0 ? " price-alert" : ""}`;
     button.style.setProperty("--accent", item.color);
     button.style.setProperty("--price-pulse-duration", `${(3.2 - pulse * 2).toFixed(2)}s`);
     button.style.setProperty("--price-pulse-scale", (0.94 - pulse * 0.28).toFixed(2));
@@ -1285,7 +1328,10 @@ class HaHomeStatusCard extends HTMLElement {
       if (marquee) { setMarqueeContent(el, html); return; }
       el._marqueeHtml = undefined; el.classList.remove("marquee"); el.innerHTML = html;
     };
-    setText(".value", esc(item.value));
+    // Premium: the number and its unit apart ("1,07" + "kW"), so the unit can be lighter (Claude AI, 2026-12-02).
+    const premium = isNewLook(this._hass, this.config) && this.config.premium === true;
+    const unitMatch = premium ? /^([-+−]?\d[\d.,]*)\s?([a-zA-Zæøå°%³/]{1,5})$/.exec(String(item.value ?? "")) : null;
+    setText(".value", unitMatch ? `${esc(unitMatch[1])}<span class="u">${esc(unitMatch[2])}</span>` : esc(item.value));
     const meter = this.shadowRoot.querySelector(".meter");
     const segmentStates = item.segmentStates || Array.from({ length: item.segments || 5 }, (_, i) => (i + 1 <= item.meter ? "on" : ""));
     if (meter.children.length !== segmentStates.length) meter.innerHTML = meterHtml;
@@ -1302,6 +1348,7 @@ class HaHomeStatusCard extends HTMLElement {
     // v2 follows `style_entity` (an input_boolean, on = new look) or `style: v2`.
     const v2 = isNewLook(this._hass, this.config);
     this.toggleAttribute("v2", v2); this.toggleAttribute("compact", this.config.compact === true);
+    this.toggleAttribute("premium", premium);
     if (v2 && item.type === "security" && item.secV2) {
       const q = item.secV2; const open = q.windows + q.doors;
       const det = q.triggered ? "Alarmen er udløst" : q.hasError ? "En lås svarer ikke" : q.awayOpen ? `${open} ${open > 1 ? "åbne" : "åben"} · ingen hjemme` : `${q.locked} af ${q.total} låst${open ? ` · ${open} ${open > 1 ? "åbne" : "åben"}` : ""}`;
@@ -1337,6 +1384,11 @@ class HaHomeStatusCard extends HTMLElement {
         ring.classList.remove("segmented"); ring.querySelector(".sgs")?.remove();
         const on = segmentStates.filter((x) => x === "on" || x === "locked").length; const frac = segmentStates.length ? on / segmentStates.length : 0;
         ring.querySelector(".pr").setAttribute("stroke-dasharray", `${(frac * C).toFixed(1)} ${C.toFixed(1)}`);
+        // Premium: a bright bead at the end of the arc, and the colour runs from pale (opposite the bead) to full at the bead.
+        const a = frac * 2 * Math.PI, ex = 18 + 15 * Math.cos(a), ey = 18 + 15 * Math.sin(a);
+        const cap = ring.querySelector(".cap"); cap.setAttribute("cx", ex.toFixed(2)); cap.setAttribute("cy", ey.toFixed(2)); cap.classList.toggle("on", frac > 0.02);
+        const grad = ring.querySelector("linearGradient");
+        grad.setAttribute("x1", (36 - ex).toFixed(2)); grad.setAttribute("y1", (36 - ey).toFixed(2)); grad.setAttribute("x2", ex.toFixed(2)); grad.setAttribute("y2", ey.toFixed(2));
       }
     }
   }
@@ -1385,6 +1437,13 @@ class HaHomeStatusCardEditor extends HTMLElement {
     );
     this.insertAdjacentHTML("beforeend", lookEditorHtml(this.config));
     wireLookEditor(this, this, () => this.config);
+    // Premium finish of the new look (Claude AI, 2026-12-02).
+    this.insertAdjacentHTML("beforeend", `<label class="check"><input id="premium" type="checkbox" ${this.config?.premium === true ? "checked" : ""}>Premium-finish (kun det nye udseende): glas, lys i ikonet og blød ring</label>`);
+    this.querySelector("#premium").addEventListener("change", (event) => {
+      const config = { ...this.config };
+      if (event.target.checked) config.premium = true; else delete config.premium;
+      this.dispatchEvent(new CustomEvent("config-changed", { bubbles: true, composed: true, detail: { config } }));
+    });
     this.querySelector("#heat-entity")?.addEventListener("change", (event) => {
       const config = { ...this.config };
       if (event.target.value.trim()) config.heat_entity = event.target.value.trim(); else delete config.heat_entity;

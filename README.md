@@ -22,6 +22,9 @@ Cards that have a new and a classic look can switch between them the same way:
 | `th-electricity-price-card` (new) / `ha-electricity-price-card` (classic, configured under `classic:`) | `style: new / classic` | `style_entity` (or `switch_entity`) |
 | `ha-room-climate-card` (new = premium: glass tiles, thermostat dial, Udendørs with the day's weather) | `style: new / classic` | `style_entity` |
 
+`ha-home-status-card` also takes `premium: true` (new look only): glass depth, a glowing icon chip with a small live light
+(house power; amber from 7 kW), a ring that runs from pale to the full colour with a bright end, and a lighter unit after the number.
+
 `ha-room-climate-card`'s premium Udendørs room takes optional `weather` (a `weather.*` entity with an hourly forecast),
 `observed` (text sensor for the observed weather), `rain_today` and `degree_days`; sunrise and sunset come from the home
 location. It also gets the light, buttons and Styring of the rooms page's outdoor room (`controls_room`, default "Udenfor").
