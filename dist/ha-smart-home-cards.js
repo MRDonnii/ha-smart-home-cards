@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.347 */
+/* MRDonnii Smart Home Cards v0.5.348 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -16593,7 +16593,7 @@ function smilPause(host, rootOf) {
 }
 
 // src/cards/th-electricity-price-card/th-electricity-price-card.js
-var TEP_VER = "1.18.3";
+var TEP_VER = "1.19.0";
 var LEVEL_NAME = ["Billig", "Normal pris", "Dyrt", "Meget dyrt", "Ekstremt dyrt"];
 var LEVEL_COL = ["var(--good)", "var(--warn)", "var(--bad)", "var(--bad)", "var(--xbad,#ff4d8d)"];
 var tn = (v, d = 2) => (Number.isFinite(v) ? v : 0).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -16612,6 +16612,7 @@ var TI = {
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   chev: '<path d="M6.5 9.5l5.5 5.5 5.5-5.5"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  leaf: '<path d="M5 19c0-8 5-13.5 14.5-14.5C18.5 14 13 19 5 19Z"/><path d="M5 19c3-4 6-7 9.5-9"/>',
   peak: '<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17.2v.01"/>',
   leaf: '<path d="M5 19c0-9 5-14 15-14 0 10-5 15-14 15"/><path d="M5 19c3-5 6-7.5 10-9"/>'
 };
@@ -16712,6 +16713,19 @@ var TEP_CSS = `
 .pc .band{position:absolute;top:0;bottom:var(--gb);border-radius:10px;background:color-mix(in srgb,var(--good) 9%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--good) 35%,transparent)}
 .pc .band span{position:absolute;top:4px;left:50%;transform:translateX(-50%);font-size:9.5px;font-weight:800;letter-spacing:.14em;color:var(--good);white-space:nowrap}
 /* Ladetiden som et bl\xF8dt, flydende lilla sk\xE6r (Claude AI, 2026-10-13; brugeren: "noget flydende rart for \xF8jnene") */
+/* next_cheap + planned (Claude AI, 2026-12-02): en rolig linje over grafen og svage b\xE5nd for planlagte forbrugere \u2013 ingen animation */
+.nx{display:none;align-items:center;gap:5px 16px;flex-wrap:wrap;margin-top:10px;font-size:11px;line-height:14px;color:var(--mut);min-width:0}
+.nx.on{display:flex}
+.nx>span{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;white-space:nowrap}.nx>span>span{overflow:hidden;text-overflow:ellipsis}.nx svg{flex:none}
+.nx .nc svg{color:var(--c)}.nx .nc>span{color:var(--ink);font-weight:600}.nx .nc b{font-weight:700;color:var(--c);font-variant-numeric:tabular-nums}
+.nx .pl svg{color:var(--ev)}.nx .pl.wait svg{opacity:.7}
+.pc .pln{position:absolute;z-index:1;top:0;bottom:var(--gb);pointer-events:none;background:linear-gradient(to top,color-mix(in srgb,var(--ev) 22%,transparent),transparent 28%)}
+.pc .pln::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px;background:var(--ev);box-shadow:0 0 8px color-mix(in srgb,var(--ev) 60%,transparent)}
+.pc .pln.wait{background:linear-gradient(to top,color-mix(in srgb,var(--ev) 14%,transparent),transparent 22%)}
+.pc .pln.wait::after{background:repeating-linear-gradient(90deg,var(--ev) 0 5px,transparent 5px 8px);box-shadow:none}
+.pc .pln span{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);display:grid;place-items:center;width:16px;height:16px;border-radius:50%;color:var(--ev);background:color-mix(in srgb,var(--ev) 22%,var(--surface,#0e1218));box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ev) 70%,transparent),0 2px 6px rgba(0,0,0,.4)}
+.pc .pln span svg{width:10px;height:10px}
+.pc .tip em.pt2{color:var(--ev)}
 .pc .chg{position:absolute;top:0;bottom:var(--gb);pointer-events:none}
 .pc .chg::after{content:"";position:absolute;left:12%;right:12%;bottom:0;height:3px;border-radius:3px;background:var(--ev);box-shadow:0 0 10px 1px color-mix(in srgb,var(--ev) 60%,transparent);opacity:.8}
 .pc .chg span{position:absolute;top:4px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:2px 6px;border-radius:99px;font-size:9px;font-weight:800;letter-spacing:.06em;color:var(--ev);background:color-mix(in srgb,var(--ev) 16%,rgba(10,12,18,.6));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ev) 40%,transparent);backdrop-filter:blur(4px);white-space:nowrap}
@@ -16920,7 +16934,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
         <div class="ctl"><div class="seg" id="st"><button data-s="line" title="Linje" aria-label="Linje">${ti("line", 15)}</button><button data-s="bar" title="S\xF8jler" aria-label="S\xF8jler">${ti("bars", 15)}</button></div>
           <div class="seg m" id="md"><button data-m="24">24 t</button><button data-m="48">48 t</button><button data-m="7">7 dage</button></div></div>
         <div class="big"><span id="now">\u2013</span><i class="lv" id="live" title="Str\xF8mligning"></i></div><div class="comp"><div class="bar" id="cbar"></div><div class="lg" id="clg"></div></div></div>
-      <div class="ev" id="ev"></div>
+      <div class="ev" id="ev"></div><div class="nx" id="nx"></div>
       <div class="pc" id="pc"><svg id="svg" preserveAspectRatio="none"></svg><div id="ov"></div><div class="tip" id="tip"></div></div>
       <div class="days" id="days"></div>
       <dialog class="adv" id="adv" aria-label="Anbefalinger ud fra elprisen"></dialog></ha-card>`;
@@ -17392,16 +17406,106 @@ var ThElectricityPriceCard = class extends HTMLElement {
     h += `<div class="af">Beregnet ud fra hver enheds typiske forbrug og k\xF8rselstid, fordelt j\xE6vnt over k\xF8rslen.${this.s(C4.tomorrow)?.state === "off" ? " Morgendagens priser er ikke offentliggjort endnu (kommer typisk omkring kl. 13) \u2013 kom tilbage s\xE5 for flere billige timer." : ""}</div>`;
     put(frame(h, sub2));
   }
+  // Planlagte store forbrugere (Claude AI, 2026-12-02; bruger: "marker i grafen, hvornår bilen og andre store planlagte forbrugere
+  // kører"). Bilens plan fra EV Ledger (charge.plan) vises også før bilen er sat til – så er den svagere; andre forbrugere kun med
+  // en rigtig plan (attributten blocks), aldrig gættet. Blokke med under 20 min imellem tegnes som ét bånd.
+  planned(ch) {
+    const P3 = this.cfg.planned;
+    if (!P3 || !this._h) return [];
+    const out = [], now = Date.now();
+    const add = (id, name, icon6, extra = {}) => {
+      const bl = this._h.states[id]?.attributes?.blocks;
+      if (!Array.isArray(bl)) return;
+      const blocks = bl.map((b) => ({ t: Date.parse(b.start), e: Date.parse(b.end) })).filter((b) => Number.isFinite(b.t) && Number.isFinite(b.e) && b.e > now).sort((a, b) => a.t - b.t);
+      const runs = [];
+      for (const b of blocks) {
+        const l = runs[runs.length - 1];
+        if (l && b.t - l.e < 20 * 6e4) l.e = Math.max(l.e, b.e);
+        else runs.push({ ...b });
+      }
+      if (runs.length) out.push({ id, name, icon: icon6, blocks, runs, ...extra });
+    };
+    const c2 = this.cfg.charge;
+    if (c2?.plan) {
+      const mode = c2.mode && this._h.states[c2.mode]?.state || this._h.states[c2.plan]?.attributes?.mode;
+      if (mode && !["off", "manual", "unknown", "unavailable"].includes(mode)) add(c2.plan, c2.name || "Bilen", "car", { car: true, live: !!ch });
+    }
+    if (Array.isArray(P3)) {
+      for (const x of P3) if (x?.entity && x.entity !== c2?.plan) add(x.entity, x.name || this._h.states[x.entity]?.attributes?.friendly_name || "Plan", TI[x.icon] ? x.icon : "bolt");
+    }
+    return out;
+  }
+  // "Næste billige periode" (Claude AI, 2026-12-02): det næste sammenhængende stykke på mindst en time med de billigste priser de
+  // næste 24 timer (hver pris med sin egen længde – kvarter eller time). Billigst = i det laveste prisniveau og højst 10 % (mindst
+  // 15 øre) over den laveste pris; findes der ikke en hel time dér, vides grænsen lidt ad gangen op til niveauets loft. Er man
+  // allerede i stykket, står der, hvor længe det varer.
+  nextCheap(all, now) {
+    const fut = all.filter((p) => p.e > now && p.t < now + 24 * 36e5).sort((a, b) => a.t - b.t);
+    if (!fut.length) return null;
+    const L = Math.min(...fut.map((p) => this.level(p.p))), inL = fut.filter((p) => this.level(p.p) === L), lo = Math.min(...inL.map((p) => p.p)), top = Math.max(...inL.map((p) => p.p));
+    const long = (r) => r && r.e - r.t >= 36e5 - 1e3, fin = (r) => ({ ...r, L, avg: r.s / r.d, f: fut.some((q) => q.f && q.t < r.e && q.e > r.t) });
+    for (let k3 = 0; k3 < 40; k3++) {
+      const lim = Math.min(top, lo + Math.max(0.15, lo * 0.1) * (1 + k3 * 0.5));
+      let run = null;
+      for (const p of fut) {
+        const a = Math.max(p.t, now), d = p.e - a;
+        if (this.level(p.p) !== L || p.p > lim + 1e-9) {
+          if (long(run)) return fin(run);
+          run = null;
+          continue;
+        }
+        if (run && p.t - run.e < 1e3) {
+          run.e = p.e;
+          run.s += p.p * d;
+          run.d += d;
+          continue;
+        }
+        if (long(run)) return fin(run);
+        run = { t: a, e: p.e, s: p.p * d, d };
+      }
+      if (long(run)) return fin(run);
+      if (lim >= top) break;
+    }
+    return null;
+  }
+  nxRow(all, plans, now) {
+    const el = this.$("nx");
+    if (!el) return;
+    const hm4 = (d) => d.getMinutes() ? tt(d) : String(d.getHours()).padStart(2, "0");
+    let h = "";
+    if (this.cfg.next_cheap) {
+      const w = this.nextCheap(all, now);
+      if (w) {
+        const a = new Date(w.t), b = new Date(w.e);
+        const txt = w.t <= now + 6e4 ? `Billigste str\xF8m nu \u2013 til kl. ${hm4(b)}` : `N\xE6ste billige periode${this.dayWord(w.t, now)} kl. ${hm4(a)}\u2013${hm4(b)}`;
+        h += `<span class="nc" style="--c:${LEVEL_COL[w.L]}" title="${LEVEL_NAME[w.L]} \xB7 snit ${tn(w.avg)} kr/kWh${w.f ? " \xB7 prognose" : ""}">${ti("leaf", 12, 2)}<span>${txt}</span><b>${tn(w.avg)} kr</b></span>`;
+      }
+    }
+    for (const p of plans) {
+      const r = p.runs.find((x) => x.e > now);
+      if (!r) continue;
+      const last = p.runs.filter((x) => x.t < r.t + 24 * 36e5).pop();
+      const when2 = `${r.t <= now ? "nu" : `${this.dayWord(r.t, now).trim() ? this.dayWord(r.t, now).trim() + " " : ""}${tt(new Date(r.t))}`}\u2013${tt(new Date(last.e))}`;
+      h += `<span class="pl${p.car && !p.live ? " wait" : ""}" title="${this.esc(p.name)}: planlagt ${when2}${p.car && !p.live ? " \xB7 bilen er ikke sat til endnu" : ""}">${ti(p.icon, 12, 2)}<span>${this.esc(p.name)} ${when2}</span></span>`;
+    }
+    if (el._v !== h) {
+      el._v = h;
+      el.innerHTML = h;
+    }
+    el.classList.toggle("on", !!h);
+  }
   chart(ch) {
     const C4 = this.cfg, { act, lastA, all } = this.slots();
     const pc = this.$("pc");
+    const plans = this.planned(ch);
+    this.nxRow(all, plans, Date.now());
     if (!all.length) {
       this.set("ov", '<div class="empty">Ingen prisdata endnu</div>');
       return;
     }
     const first = Math.min(...all.map((p) => p.t)), last = Math.max(...all.map((p) => p.e));
     const now = Date.now(), mode = this._pm || "24", t0 = Math.max(first, now - (mode === "24" ? 2 : 3) * 36e5), t1 = Math.min(last, mode === "24" ? now + 24 * 36e5 : mode === "48" ? now + 48 * 36e5 : last);
-    const pk = this._ps + mode + all.length + "|" + Math.floor(now / 9e5) + "|" + pc.clientWidth + "x" + pc.clientHeight + (this._ek || "");
+    const pk = this._ps + mode + all.length + "|" + Math.floor(now / 9e5) + "|" + pc.clientWidth + "x" + pc.clientHeight + (this._ek || "") + "|" + plans.map((p) => p.id + p.live + p.runs.map((r) => r.t + "-" + r.e).join()).join();
     if (pk === this._pk) return;
     this._pk = pk;
     let pts = all.filter((p) => p.e > t0 && p.t < t1);
@@ -17664,12 +17768,22 @@ var ThElectricityPriceCard = class extends HTMLElement {
         ov2 += `<div class="band hot${xt ? " xt" : ""}" style="left:${l}%;width:${Math.max(0.6, r - l)}%"><span>${ti("peak", 9, 2.4)}${xt ? "EKSTREMT DYRT" : "MEGET DYRT"}</span></div>`;
       }
     }
+    for (const p of plans) {
+      if (p.car && p.live) continue;
+      const vis = p.runs.filter((r) => r.e > t0 && r.t < t1);
+      if (!vis.length) continue;
+      const big = vis.reduce((m, r) => r.e - r.t > m.e - m.t ? r : m);
+      for (const r of vis) {
+        const l = Math.max(0, X3(Math.max(r.t, t0)) / W3 * 100), rr = Math.min(100, X3(Math.min(r.e, t1)) / W3 * 100);
+        ov2 += `<div class="pln${p.car ? " car" : ""}${p.car && !p.live ? " wait" : ""}" style="left:${l}%;width:${Math.max(0.6, rr - l)}%">${r === big ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ""}</div>`;
+      }
+    }
     const nx = X3(now) / W3 * 100, cp = all.find((p) => p.t <= now && p.e > now);
     if (cp) ov2 += `<div class="now" style="left:${nx}%"></div><div class="nd" style="left:${nx}%;top:${Y(cp.p) / H4 * (pc.clientHeight - gb)}px"></div>`;
     this.$("ov").innerHTML = ov2;
     {
       const box = pc.getBoundingClientRect();
-      if (box.width) for (const sp of this.$("ov").querySelectorAll(".band span, .chg.lbl span")) {
+      if (box.width) for (const sp of this.$("ov").querySelectorAll(".band span, .chg.lbl span, .pln span")) {
         const b = sp.getBoundingClientRect(), over = b.right - (box.right - 4), under = box.left + 4 - b.left;
         if (over > 0) sp.style.marginLeft = `${-over}px`;
         else if (under > 0) sp.style.marginLeft = `${under}px`;
@@ -17682,7 +17796,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
         tip.style.opacity = 0;
         return;
       }
-      tip.innerHTML = `${new Date(p.t).toLocaleString("da-DK", { weekday: "short", hour: "2-digit", minute: "2-digit" })}${p.f ? " \xB7 prognose" : ""}<br><b>${tn(p.p)} kr</b> \xB7 ${LEVEL_NAME[this.level(p.p)].toLowerCase()}${inCh(p) ? ` \xB7 <em>bilen lader${dear(p) ? " \u2013 dyrt" : ""}</em>` : ""}`;
+      tip.innerHTML = `${new Date(p.t).toLocaleString("da-DK", { weekday: "short", hour: "2-digit", minute: "2-digit" })}${p.f ? " \xB7 prognose" : ""}<br><b>${tn(p.p)} kr</b> \xB7 ${LEVEL_NAME[this.level(p.p)].toLowerCase()}${inCh(p) ? ` \xB7 <em>bilen lader${dear(p) ? " \u2013 dyrt" : ""}</em>` : ""}${plans.filter((q) => !(q.car && q.live) && q.runs.some((b2) => b2.t < p.e && b2.e > p.t)).map((q) => `<br><em class="pt2">${this.esc(q.name)}${q.car ? " lader" : " k\xF8rer"} (planlagt)</em>`).join("")}`;
       const c2 = pc.closest(".c").getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight, py = Y(p.p) / H4 * (b.height - gb);
       tip.style.left = Math.max(c2.left - b.left + tw / 2 + 4, Math.min(c2.right - b.left - tw / 2 - 4, e.clientX - b.left)) + "px";
       tip.style.top = py + "px";
@@ -43182,11 +43296,101 @@ ${LUX_KEYFRAMES}
       this._utilBusy = false;
     }
   }
+  // Today's pace (Claude AI, 2026-12-02; user: "en lille streg, der viser, hvor langt dagens forbrug er nået i forhold til en
+  // normal dag"). `today_pace: true` uses the last 14 days, `today_pace: weekday` the same weekday the last 4 weeks. The
+  // hourly "change" statistics of the month meters (resets handled by the recorder) are fetched at most every 15 min, never
+  // per hass update; "normal by now" is worked out at each render from the cached hours, so the marker moves with the clock.
+  _paceMode() {
+    const v = this.config?.today_pace;
+    return v === true || v === "true" || v === "days" ? "days" : v === "weekday" ? "weekday" : null;
+  }
+  async _paceStats() {
+    const c2 = this.config || {};
+    const mode = this._paceMode();
+    if (!mode) return;
+    const ids = [c2.monthly_energy_entity, c2.water_month_entity, c2.heat_month_entity].filter(Boolean);
+    if (!ids.length || !this._hass?.callWS || this._paceBusy || Date.now() - (this._paceAt || 0) < 15 * 6e4) return;
+    this._paceBusy = true;
+    this._paceAt = Date.now();
+    try {
+      const now = /* @__PURE__ */ new Date();
+      const back = mode === "weekday" ? 28 : 14;
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
+      const res = await this._hass.callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), end_time: now.toISOString(), statistic_ids: ids, period: "hour", types: ["change"] });
+      this._paceDays = new Map(ids.map((id) => {
+        const days = /* @__PURE__ */ new Map();
+        for (const r of res?.[id] || []) {
+          const t = new Date(typeof r.start === "number" ? r.start : Date.parse(r.start));
+          const v = Number(r.change);
+          if (!Number.isFinite(v) || Number.isNaN(t.getTime())) continue;
+          const key2 = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+          if (!days.has(key2)) days.set(key2, new Array(24).fill(null));
+          const hrs = days.get(key2);
+          const h = t.getHours();
+          hrs[h] = (hrs[h] ?? 0) + (Math.abs(v) < 1e-6 ? 0 : v);
+        }
+        return [id, days];
+      }));
+      this._sig = "";
+      this._render();
+    } catch {
+      this._paceAt = Date.now() - 10 * 6e4;
+    } finally {
+      this._paceBusy = false;
+    }
+  }
+  // A normal day's use up to this time of day (the median of the earlier days, so one odd day – a car charge, a meter
+  // glitch – does not move it) and a normal whole day. Days with missing hours or a negative/absurd hour are left out.
+  _paceNormal(id) {
+    const days = this._paceDays?.get(id);
+    if (!days?.size) return null;
+    const now = /* @__PURE__ */ new Date();
+    const today2 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const H4 = now.getHours();
+    const frac = now.getMinutes() / 60;
+    const weekday = this._paceMode() === "weekday";
+    const rows = [];
+    for (const [key2, hrs] of days) {
+      if (key2 >= today2 || weekday && new Date(key2).getDay() !== now.getDay()) continue;
+      if (hrs.filter((v) => v !== null).length < 22 || hrs.some((v) => v !== null && v < -1e-6)) continue;
+      const by = hrs.slice(0, H4).reduce((a, v) => a + (v ?? 0), 0) + (hrs[H4] ?? 0) * frac;
+      const full = hrs.reduce((a, v) => a + (v ?? 0), 0);
+      rows.push({ by, full });
+    }
+    const med = (xs) => {
+      const a = [...xs].sort((x, y) => x - y);
+      const n = a.length;
+      return n ? n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2 : Number.NaN;
+    };
+    const mFull = med(rows.map((r) => r.full));
+    const kept = rows.filter((r) => !(mFull > 0 && r.full > mFull * 6));
+    if (kept.length < (weekday ? 2 : 5)) return null;
+    return { by: med(kept.map((r) => r.by)), full: med(kept.map((r) => r.full)), n: kept.length };
+  }
+  // The slim line under a tile: today's use so far against a normal whole day, with a small mark where a normal day is by
+  // now. Green under normal, amber a little over, red clearly over; the word only where the tile has room (container query).
+  _paceLine(id, todayUse, unit) {
+    if (!this._paceMode() || !Number.isFinite(todayUse)) return "";
+    const n = this._paceNormal(id);
+    if (!n || !(n.full > 0)) return "";
+    const scale2 = Math.max(n.full, todayUse, n.by) || 1;
+    const fill = Math.min(100, todayUse / scale2 * 100);
+    const mark = Math.min(100, n.by / scale2 * 100);
+    const early = !(n.by > n.full * 0.04);
+    const r = early ? 1 : todayUse / n.by;
+    const st = early ? "calm" : r < 0.9 ? "under" : r <= 1.12 ? "same" : r <= 1.35 ? "bit" : "over";
+    const word = { calm: "", under: "Under normalt", same: "Som normalt", bit: "Lidt over normalt", over: "Over normalt" }[st];
+    const water = unit === "m\xB3";
+    const f = (v) => water ? `${this._fmt(v * 1e3, 0)} l` : `${this._fmt(v, 1)} ${unit}`;
+    const basis = this._paceMode() === "weekday" ? `samme ugedag de sidste ${n.n} uger` : `de sidste ${n.n} dage`;
+    const title = `I dag ${f(todayUse)} \xB7 en normal dag har brugt ${f(n.by)} p\xE5 denne tid og ${f(n.full)} i alt (${basis})`;
+    return `<div class="upace ${st}" title="${title}" aria-label="${word ? `${word}. ` : ""}${title}"><span class="ptrack"><i style="width:${fill.toFixed(1)}%"></i><u style="left:${mark.toFixed(1)}%"></u></span>${word ? `<em>${word}</em>` : ""}</div>`;
+  }
   // Per tile: use per day this month (bars), today's use, the change against last month at the same day, and what the
   // whole month will cost at this pace. The meters count from the 1st, so a day's use is its state minus the day before;
   // a negative or absurd step (a meter glitch) counts as unknown.
   _utilMonth(id, costId, unit) {
-    const empty = { chip: "", bars: "", foot: "" };
+    const empty = { chip: "", bars: "", foot: "", pace: "" };
     const days = this._utilDays?.get(id);
     const now = /* @__PURE__ */ new Date();
     const cur = this._num(id);
@@ -43235,7 +43439,7 @@ ${LUX_KEYFRAMES}
     const proj = Number.isFinite(cost) && elapsed > 1.5 ? cost / elapsed * dim : Number.NaN;
     const digits = unit === "m\xB3" ? 3 : 1;
     const foot = `<div class="ufoot">${Number.isFinite(todayUse) ? `I dag <b>${this._fmt(unit === "m\xB3" ? todayUse * 1e3 : todayUse, unit === "m\xB3" ? 0 : 1)} ${unit === "m\xB3" ? "l" : unit}</b>` : ""}${Number.isFinite(proj) ? `<span title="Hvad hele m\xE5neden ender p\xE5 i samme tempo">Forventet \u2248 <b>${this._fmt(proj, 0)} kr</b></span>` : ""}</div>`;
-    return { chip, bars, foot: Number.isFinite(todayUse) || Number.isFinite(proj) ? foot : "", digits, hover: { uses: clean, heights, today: today2, month: m0, unit } };
+    return { chip, bars, foot: Number.isFinite(todayUse) || Number.isFinite(proj) ? foot : "", pace: this._paceLine(id, todayUse, unit), digits, hover: { uses: clean, heights, today: today2, month: m0, unit } };
   }
   // The day under the pointer in a month tile's bars (future days snap to today); water in litres like the foot.
   _utilPoint(box, fraction) {
@@ -43422,6 +43626,15 @@ ${LUX_KEYFRAMES}
         .ubars i{flex:1;min-width:1px;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--accent) 55%,transparent);transition:height .5s ease}
         .ubars i.now{background:var(--accent);box-shadow:0 0 8px var(--accent);animation:uNow 2.4s ease-in-out infinite}.ubars i.fut{background:color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)}
         @keyframes uNow{50%{opacity:.55}}
+        /* today_pace: the slim line for today's use against a normal day by now (Claude AI, 2026-12-02); static, no animation */
+        .utility.has-pace{container:util/inline-size}.upace{display:flex;align-items:center;gap:8px;height:10px;margin-top:6px;--pc:var(--success-color,#20e3a2)}
+        .upace.same{--pc:color-mix(in srgb,var(--success-color,#20e3a2) 62%,var(--primary-text-color,#fff))}.upace.bit{--pc:var(--warning-color,#f59e0b)}.upace.over{--pc:var(--error-color,#ef4444)}.upace.calm{--pc:color-mix(in srgb,var(--primary-text-color,#fff) 40%,transparent)}
+        .ptrack{position:relative;flex:1;min-width:0;height:3px;border-radius:3px;background:color-mix(in srgb,var(--primary-text-color,#fff) 8%,transparent)}
+        .ptrack i{position:absolute;left:0;top:0;bottom:0;max-width:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 35%,transparent),var(--pc));box-shadow:0 0 6px -1px color-mix(in srgb,var(--pc) 75%,transparent);transition:width .6s ease}
+        .ptrack u{position:absolute;top:-3px;width:2px;height:9px;margin-left:-1px;border-radius:2px;background:color-mix(in srgb,var(--primary-text-color,#fff) 72%,transparent);box-shadow:0 0 0 1.5px var(--surface,var(--ha-card-background,var(--card-background-color,#171b22)))}
+        .upace em{flex:none;font-size:9.5px;font-style:normal;font-weight:800;letter-spacing:.02em;line-height:10px;color:var(--pc);white-space:nowrap}
+        @container util (max-width:235px){.upace em{display:none}}
+        @media(prefers-reduced-motion:reduce){.ptrack i{transition:none}}
         .ufoot{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:10px;color:var(--secondary-text-color,#a7b2c2);white-space:nowrap;overflow:hidden}.ufoot b{color:var(--primary-text-color,#fff);font-weight:800}
         /* The rooms fill exactly what is left under the heading (the last row was cut 7 px) and stay low (Claude AI). */
         .temperature-panel{display:flex;flex-direction:column;min-height:0}.temperature-panel.vc .rooms{display:block;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}.temperature-panel .rooms{flex:1;height:auto!important;min-height:0;grid-auto-rows:minmax(46px,1fr)!important}
@@ -43621,7 +43834,7 @@ ${LUX_KEYFRAMES}
         @media(prefers-reduced-motion:reduce){.pmr *{animation:none!important}}
         .agenda-panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}.events{display:grid;flex:1 1 0;height:0;gap:3px;align-content:start;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:5px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dashboard-accent,#38bdf8) 55%,transparent) transparent}.events::-webkit-scrollbar{width:5px}.events::-webkit-scrollbar-thumb{border-radius:8px;background:color-mix(in srgb,var(--dashboard-accent,#38bdf8) 55%,transparent)}.event{display:grid;grid-template-columns:34px 3px minmax(0,1fr);gap:7px;align-items:center;min-width:0;padding:3px 0}.event>.date{display:grid;place-items:center;align-content:center;height:33px;border-radius:9px;background:color-mix(in srgb,var(--event) 13%,transparent);border:1px solid color-mix(in srgb,var(--event) 30%,transparent)}.date span{font-size:7px!important;text-transform:uppercase;color:var(--event)!important;font-weight:900}.date b{font-size:14px!important;line-height:14px}.event>i{display:block;align-self:stretch;border-radius:5px;background:var(--event)}.event-copy{min-width:0}.event-copy b,.event-copy span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.event-copy b{font-size:11px}.event-copy span,.empty{font-size:9px;color:var(--secondary-text-color,#a7b2c2);margin-top:1px}
         .card.portrait{min-height:570px}.card.portrait .body{grid-template-columns:minmax(0,1.15fr) minmax(420px,.85fr);min-height:390px}.card.portrait .rooms{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(100px,1fr)}.card.portrait .events{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;grid-auto-rows:min-content}.card.portrait .event{padding:5px 0}
-        @media(min-width:1101px) and (max-height:950px){header{margin-bottom:9px}.utilities{margin-bottom:9px;gap:8px}.utility{padding-top:10px;padding-bottom:9px}.use{margin-top:5px}.cost{margin-top:5px;padding-top:5px}.body{grid-template-columns:minmax(0,1.25fr) minmax(230px,.75fr);gap:9px}.panel{padding:10px}.panel h3{margin-bottom:7px}.rooms{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(42px,1fr);gap:5px;height:calc(100% - 19px)}.room{padding:5px 7px}.event{padding:2px 0}.card.portrait{min-height:570px}.card.portrait .body{grid-template-columns:minmax(0,1.15fr) minmax(420px,.85fr);min-height:390px}.card.portrait .rooms{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(100px,1fr)}.card.portrait .events{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}.card.portrait .event{padding:5px 0}}
+        @media(min-width:1101px) and (max-height:950px){header{margin-bottom:9px}.upace{margin-top:5px}.utilities{margin-bottom:9px;gap:8px}.utility{padding-top:10px;padding-bottom:9px}.use{margin-top:5px}.cost{margin-top:5px;padding-top:5px}.body{grid-template-columns:minmax(0,1.25fr) minmax(230px,.75fr);gap:9px}.panel{padding:10px}.panel h3{margin-bottom:7px}.rooms{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(42px,1fr);gap:5px;height:calc(100% - 19px)}.room{padding:5px 7px}.event{padding:2px 0}.card.portrait{min-height:570px}.card.portrait .body{grid-template-columns:minmax(0,1.15fr) minmax(420px,.85fr);min-height:390px}.card.portrait .rooms{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(100px,1fr)}.card.portrait .events{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}.card.portrait .event{padding:5px 0}}
         @media(min-width:701px){.card.portrait .rooms{grid-template-columns:repeat(auto-fit,minmax(max(108px,calc((100% - 21px) / 4)),1fr))}}
         @media(max-width:700px){.utilities{grid-template-columns:1fr}.body{grid-template-columns:1fr}.card{padding:14px}}
         ${MARQUEE_CSS}
@@ -43685,9 +43898,11 @@ ${LUX_KEYFRAMES}
       tile3.style.setProperty("--accent", valid2 ? "var(--success-color,#20e3a2)" : "var(--error-color,#ef4444)");
       const x = this._utilMonth(c2[utilityKeys[sel]], sel === ".car" ? "__car" : c2[{ ".electricity": "electric_month_cost_entity", ".water": "water_month_cost_entity", ".heat": "heat_month_cost_entity" }[sel]], unit);
       tile3._util = x.hover;
-      tile3.innerHTML = `<ha-icon class="utility-bg" icon="${icon6}"></ha-icon><div class="utility-head">${label2}${x.chip}</div><div class="use"><b>${value}</b><span>${unit}</span>${x.bars}</div><div class="cost">${x.foot ? "Indtil nu" : "M\xE5nedspris"}<b>${cost} kr</b></div>${x.foot}`;
+      tile3.innerHTML = `<ha-icon class="utility-bg" icon="${icon6}"></ha-icon><div class="utility-head">${label2}${x.chip}</div><div class="use"><b>${value}</b><span>${unit}</span>${x.bars}</div><div class="cost">${x.foot ? "Indtil nu" : "M\xE5nedspris"}<b>${cost} kr</b></div>${x.foot}${sel === ".car" ? "" : x.pace}`;
+      tile3.classList.toggle("has-pace", sel !== ".car" && !!x.pace);
     };
     this._utilStats();
+    this._paceStats();
     utility(".electricity", "mdi:lightning-bolt", "Str\xF8m", this._fmt(monthly, 0), "kWh", this._fmt(electricCost, 0), Number.isFinite(monthly) && Number.isFinite(electricCost));
     utility(".water", "mdi:water", "Vand", this._fmt(water, 3), "m\xB3", this._fmt(waterCost, 0), Number.isFinite(water) && Number.isFinite(waterCost));
     utility(".heat", "mdi:radiator", "Fjernvarme", this._fmt(heat, 1), "kWh", this._fmt(heatCost2, 0), Number.isFinite(heat) && Number.isFinite(heatCost2));
@@ -43757,7 +43972,7 @@ var HaHomeSummaryCardEditor = class extends HTMLElement {
     this._hass = hass;
   }
   render() {
-    const fields = [["title", "Titel"], ["event_days", "Kalenderdage"], ["max_events", "Maks. h\xE6ndelser"], ["rooms_navigation_path", "Navigation til rum"], ["rooms_style_entity", "Kontakt: Varme Center-rum i stedet for fliser (valgfri)"], ["default_target", "Standard-setpunkt for rum uden termostat (\xB0)"], ["room_popup_dashboard", "Rum-popup fra dashboard (Varme Center)"], ["room_controls_dashboard", "Styring til rum-popup fra dashboard"], ["calendar_navigation_path", "Navigation til kalender"], ["monthly_energy_entity", "Str\xF8m denne m\xE5ned"], ["electric_month_cost_entity", "Akkumuleret str\xF8mpris denne m\xE5ned"], ["water_month_entity", "Vand denne m\xE5ned"], ["water_month_cost_entity", "Vandpris denne m\xE5ned"], ["heat_month_entity", "Fjernvarme denne m\xE5ned"], ["heat_month_cost_entity", "Fjernvarmepris denne m\xE5ned"], ["car_month_entity", "Bil: kWh denne m\xE5ned (valgfri flise)"], ["car_month_cost_entity", "Bil: pris denne m\xE5ned (eller EV Ledgers ladeudgifter i \xE5r)"], ["car_path", "Bil: side ved tryk"], ["room_gap", "Afstand mellem rumfliser (px)"], ["co2_entity", "CO\u2082"], ["air_quality_entity", "Luftkvalitet"], ["water_flow_entity", "Vandflow"], ["storage_entity", "Protect lager"]];
+    const fields = [["title", "Titel"], ["event_days", "Kalenderdage"], ["max_events", "Maks. h\xE6ndelser"], ["rooms_navigation_path", "Navigation til rum"], ["rooms_style_entity", "Kontakt: Varme Center-rum i stedet for fliser (valgfri)"], ["default_target", "Standard-setpunkt for rum uden termostat (\xB0)"], ["room_popup_dashboard", "Rum-popup fra dashboard (Varme Center)"], ["room_controls_dashboard", "Styring til rum-popup fra dashboard"], ["calendar_navigation_path", "Navigation til kalender"], ["today_pace", "Dagens tempo under Str\xF8m/Vand/Fjernvarme: true (sidste 14 dage), weekday (samme ugedag) eller tom"], ["monthly_energy_entity", "Str\xF8m denne m\xE5ned"], ["electric_month_cost_entity", "Akkumuleret str\xF8mpris denne m\xE5ned"], ["water_month_entity", "Vand denne m\xE5ned"], ["water_month_cost_entity", "Vandpris denne m\xE5ned"], ["heat_month_entity", "Fjernvarme denne m\xE5ned"], ["heat_month_cost_entity", "Fjernvarmepris denne m\xE5ned"], ["car_month_entity", "Bil: kWh denne m\xE5ned (valgfri flise)"], ["car_month_cost_entity", "Bil: pris denne m\xE5ned (eller EV Ledgers ladeudgifter i \xE5r)"], ["car_path", "Bil: side ved tryk"], ["room_gap", "Afstand mellem rumfliser (px)"], ["co2_entity", "CO\u2082"], ["air_quality_entity", "Luftkvalitet"], ["water_flow_entity", "Vandflow"], ["storage_entity", "Protect lager"]];
     const robots = JSON.stringify(this.config?.robots || [], null, 2);
     this.innerHTML = `<style>label{display:block;margin:10px 0 4px;font-weight:600}input,textarea{box-sizing:border-box;width:100%;padding:10px;border:1px solid var(--divider-color);border-radius:8px;background:var(--secondary-background-color,var(--card-background-color));color:inherit}textarea{min-height:170px;font:12px/1.4 monospace;resize:vertical}.hint{margin-top:5px;color:var(--secondary-text-color);font-size:11px}.error{color:var(--error-color);font-size:11px}</style>${fields.map(([key2, label2]) => `<label>${label2}</label><input data-key="${key2}" value="${this.config?.[key2] || SUMMARY_DEFAULTS[key2] || ""}">`).join("")}<label>Robotter</label><textarea data-robots>${robots}</textarea><div class="hint">Entity, navn, ikon og enten rum-entity, fast rum eller udend\xF8rs. Rumkortet f\xF8lger live-status uden genindl\xE6sning.</div><div class="error"></div>`;
     this.insertAdjacentHTML("beforeend", lookEditorHtml(this.config, { entity: "room_tiles_entity", key: "room_tiles", fallback: true, label: "Rumfliser" }));

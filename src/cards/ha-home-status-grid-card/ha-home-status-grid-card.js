@@ -1859,11 +1859,71 @@ ${LUX_KEYFRAMES}
       this._sig = ""; this._render();
     } catch { this._utilAt = Date.now() - 25 * 60000; } finally { this._utilBusy = false; }
   }
+  // Today's pace (Claude AI, 2026-12-02; user: "en lille streg, der viser, hvor langt dagens forbrug er nået i forhold til en
+  // normal dag"). `today_pace: true` uses the last 14 days, `today_pace: weekday` the same weekday the last 4 weeks. The
+  // hourly "change" statistics of the month meters (resets handled by the recorder) are fetched at most every 15 min, never
+  // per hass update; "normal by now" is worked out at each render from the cached hours, so the marker moves with the clock.
+  _paceMode() { const v = this.config?.today_pace; return v === true || v === "true" || v === "days" ? "days" : v === "weekday" ? "weekday" : null; }
+  async _paceStats() {
+    const c = this.config || {}; const mode = this._paceMode(); if (!mode) return;
+    const ids = [c.monthly_energy_entity, c.water_month_entity, c.heat_month_entity].filter(Boolean);
+    if (!ids.length || !this._hass?.callWS || this._paceBusy || Date.now() - (this._paceAt || 0) < 15 * 60000) return;
+    this._paceBusy = true; this._paceAt = Date.now();
+    try {
+      const now = new Date(); const back = mode === "weekday" ? 28 : 14;
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
+      const res = await this._hass.callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), end_time: now.toISOString(), statistic_ids: ids, period: "hour", types: ["change"] });
+      this._paceDays = new Map(ids.map((id) => {
+        const days = new Map();
+        for (const r of res?.[id] || []) {
+          const t = new Date(typeof r.start === "number" ? r.start : Date.parse(r.start)); const v = Number(r.change);
+          if (!Number.isFinite(v) || Number.isNaN(t.getTime())) continue;
+          const key = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+          if (!days.has(key)) days.set(key, new Array(24).fill(null));
+          const hrs = days.get(key); const h = t.getHours(); hrs[h] = (hrs[h] ?? 0) + (Math.abs(v) < 1e-6 ? 0 : v);
+        }
+        return [id, days];
+      }));
+      this._sig = ""; this._render();
+    } catch { this._paceAt = Date.now() - 10 * 60000; } finally { this._paceBusy = false; }
+  }
+  // A normal day's use up to this time of day (the median of the earlier days, so one odd day – a car charge, a meter
+  // glitch – does not move it) and a normal whole day. Days with missing hours or a negative/absurd hour are left out.
+  _paceNormal(id) {
+    const days = this._paceDays?.get(id); if (!days?.size) return null;
+    const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const H = now.getHours(); const frac = now.getMinutes() / 60; const weekday = this._paceMode() === "weekday";
+    const rows = [];
+    for (const [key, hrs] of days) {
+      if (key >= today || (weekday && new Date(key).getDay() !== now.getDay())) continue;
+      if (hrs.filter((v) => v !== null).length < 22 || hrs.some((v) => v !== null && v < -1e-6)) continue;
+      const by = hrs.slice(0, H).reduce((a, v) => a + (v ?? 0), 0) + (hrs[H] ?? 0) * frac; const full = hrs.reduce((a, v) => a + (v ?? 0), 0);
+      rows.push({ by, full });
+    }
+    const med = (xs) => { const a = [...xs].sort((x, y) => x - y); const n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : Number.NaN; };
+    const mFull = med(rows.map((r) => r.full)); const kept = rows.filter((r) => !(mFull > 0 && r.full > mFull * 6));
+    if (kept.length < (weekday ? 2 : 5)) return null;
+    return { by: med(kept.map((r) => r.by)), full: med(kept.map((r) => r.full)), n: kept.length };
+  }
+  // The slim line under a tile: today's use so far against a normal whole day, with a small mark where a normal day is by
+  // now. Green under normal, amber a little over, red clearly over; the word only where the tile has room (container query).
+  _paceLine(id, todayUse, unit) {
+    if (!this._paceMode() || !Number.isFinite(todayUse)) return "";
+    const n = this._paceNormal(id); if (!n || !(n.full > 0)) return "";
+    const scale = Math.max(n.full, todayUse, n.by) || 1; const fill = Math.min(100, (todayUse / scale) * 100); const mark = Math.min(100, (n.by / scale) * 100);
+    const early = !(n.by > n.full * 0.04); const r = early ? 1 : todayUse / n.by;
+    const st = early ? "calm" : r < 0.9 ? "under" : r <= 1.12 ? "same" : r <= 1.35 ? "bit" : "over";
+    const word = { calm: "", under: "Under normalt", same: "Som normalt", bit: "Lidt over normalt", over: "Over normalt" }[st];
+    const water = unit === "m³"; const f = (v) => (water ? `${this._fmt(v * 1000, 0)} l` : `${this._fmt(v, 1)} ${unit}`);
+    const basis = this._paceMode() === "weekday" ? `samme ugedag de sidste ${n.n} uger` : `de sidste ${n.n} dage`;
+    const title = `I dag ${f(todayUse)} · en normal dag har brugt ${f(n.by)} på denne tid og ${f(n.full)} i alt (${basis})`;
+    return `<div class="upace ${st}" title="${title}" aria-label="${word ? `${word}. ` : ""}${title}"><span class="ptrack"><i style="width:${fill.toFixed(1)}%"></i><u style="left:${mark.toFixed(1)}%"></u></span>${word ? `<em>${word}</em>` : ""}</div>`;
+  }
   // Per tile: use per day this month (bars), today's use, the change against last month at the same day, and what the
   // whole month will cost at this pace. The meters count from the 1st, so a day's use is its state minus the day before;
   // a negative or absurd step (a meter glitch) counts as unknown.
   _utilMonth(id, costId, unit) {
-    const empty = { chip: "", bars: "", foot: "" }; const days = this._utilDays?.get(id); const now = new Date();
+    const empty = { chip: "", bars: "", foot: "", pace: "" }; const days = this._utilDays?.get(id); const now = new Date();
     const cur = this._num(id); const cost = costId === "__car" ? this._carMonthCost() : this._num(costId); if (!days?.length || !Number.isFinite(cur)) return empty;
     const m0 = new Date(now.getFullYear(), now.getMonth(), 1); const p0 = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(); const today = now.getDate();
@@ -1893,7 +1953,7 @@ ${LUX_KEYFRAMES}
     const elapsed = (now - m0) / 864e5; const proj = Number.isFinite(cost) && elapsed > 1.5 ? (cost / elapsed) * dim : Number.NaN;
     const digits = unit === "m³" ? 3 : 1;
     const foot = `<div class="ufoot">${Number.isFinite(todayUse) ? `I dag <b>${this._fmt(unit === "m³" ? todayUse * 1000 : todayUse, unit === "m³" ? 0 : 1)} ${unit === "m³" ? "l" : unit}</b>` : ""}${Number.isFinite(proj) ? `<span title="Hvad hele måneden ender på i samme tempo">Forventet ≈ <b>${this._fmt(proj, 0)} kr</b></span>` : ""}</div>`;
-    return { chip, bars, foot: Number.isFinite(todayUse) || Number.isFinite(proj) ? foot : "", digits, hover: { uses: clean, heights, today, month: m0, unit } };
+    return { chip, bars, foot: Number.isFinite(todayUse) || Number.isFinite(proj) ? foot : "", pace: this._paceLine(id, todayUse, unit), digits, hover: { uses: clean, heights, today, month: m0, unit } };
   }
   // The day under the pointer in a month tile's bars (future days snap to today); water in litres like the foot.
   _utilPoint(box, fraction) {
@@ -2040,6 +2100,15 @@ ${LUX_KEYFRAMES}
         .ubars i{flex:1;min-width:1px;border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--accent) 55%,transparent);transition:height .5s ease}
         .ubars i.now{background:var(--accent);box-shadow:0 0 8px var(--accent);animation:uNow 2.4s ease-in-out infinite}.ubars i.fut{background:color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)}
         @keyframes uNow{50%{opacity:.55}}
+        /* today_pace: the slim line for today's use against a normal day by now (Claude AI, 2026-12-02); static, no animation */
+        .utility.has-pace{container:util/inline-size}.upace{display:flex;align-items:center;gap:8px;height:10px;margin-top:6px;--pc:var(--success-color,#20e3a2)}
+        .upace.same{--pc:color-mix(in srgb,var(--success-color,#20e3a2) 62%,var(--primary-text-color,#fff))}.upace.bit{--pc:var(--warning-color,#f59e0b)}.upace.over{--pc:var(--error-color,#ef4444)}.upace.calm{--pc:color-mix(in srgb,var(--primary-text-color,#fff) 40%,transparent)}
+        .ptrack{position:relative;flex:1;min-width:0;height:3px;border-radius:3px;background:color-mix(in srgb,var(--primary-text-color,#fff) 8%,transparent)}
+        .ptrack i{position:absolute;left:0;top:0;bottom:0;max-width:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 35%,transparent),var(--pc));box-shadow:0 0 6px -1px color-mix(in srgb,var(--pc) 75%,transparent);transition:width .6s ease}
+        .ptrack u{position:absolute;top:-3px;width:2px;height:9px;margin-left:-1px;border-radius:2px;background:color-mix(in srgb,var(--primary-text-color,#fff) 72%,transparent);box-shadow:0 0 0 1.5px var(--surface,var(--ha-card-background,var(--card-background-color,#171b22)))}
+        .upace em{flex:none;font-size:9.5px;font-style:normal;font-weight:800;letter-spacing:.02em;line-height:10px;color:var(--pc);white-space:nowrap}
+        @container util (max-width:235px){.upace em{display:none}}
+        @media(prefers-reduced-motion:reduce){.ptrack i{transition:none}}
         .ufoot{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:10px;color:var(--secondary-text-color,#a7b2c2);white-space:nowrap;overflow:hidden}.ufoot b{color:var(--primary-text-color,#fff);font-weight:800}
         /* The rooms fill exactly what is left under the heading (the last row was cut 7 px) and stay low (Claude AI). */
         .temperature-panel{display:flex;flex-direction:column;min-height:0}.temperature-panel.vc .rooms{display:block;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}.temperature-panel .rooms{flex:1;height:auto!important;min-height:0;grid-auto-rows:minmax(46px,1fr)!important}
@@ -2239,7 +2308,7 @@ ${LUX_KEYFRAMES}
         @media(prefers-reduced-motion:reduce){.pmr *{animation:none!important}}
         .agenda-panel{display:flex;flex-direction:column;min-height:0;overflow:hidden}.events{display:grid;flex:1 1 0;height:0;gap:3px;align-content:start;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:5px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--dashboard-accent,#38bdf8) 55%,transparent) transparent}.events::-webkit-scrollbar{width:5px}.events::-webkit-scrollbar-thumb{border-radius:8px;background:color-mix(in srgb,var(--dashboard-accent,#38bdf8) 55%,transparent)}.event{display:grid;grid-template-columns:34px 3px minmax(0,1fr);gap:7px;align-items:center;min-width:0;padding:3px 0}.event>.date{display:grid;place-items:center;align-content:center;height:33px;border-radius:9px;background:color-mix(in srgb,var(--event) 13%,transparent);border:1px solid color-mix(in srgb,var(--event) 30%,transparent)}.date span{font-size:7px!important;text-transform:uppercase;color:var(--event)!important;font-weight:900}.date b{font-size:14px!important;line-height:14px}.event>i{display:block;align-self:stretch;border-radius:5px;background:var(--event)}.event-copy{min-width:0}.event-copy b,.event-copy span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.event-copy b{font-size:11px}.event-copy span,.empty{font-size:9px;color:var(--secondary-text-color,#a7b2c2);margin-top:1px}
         .card.portrait{min-height:570px}.card.portrait .body{grid-template-columns:minmax(0,1.15fr) minmax(420px,.85fr);min-height:390px}.card.portrait .rooms{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(100px,1fr)}.card.portrait .events{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;grid-auto-rows:min-content}.card.portrait .event{padding:5px 0}
-        @media(min-width:1101px) and (max-height:950px){header{margin-bottom:9px}.utilities{margin-bottom:9px;gap:8px}.utility{padding-top:10px;padding-bottom:9px}.use{margin-top:5px}.cost{margin-top:5px;padding-top:5px}.body{grid-template-columns:minmax(0,1.25fr) minmax(230px,.75fr);gap:9px}.panel{padding:10px}.panel h3{margin-bottom:7px}.rooms{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(42px,1fr);gap:5px;height:calc(100% - 19px)}.room{padding:5px 7px}.event{padding:2px 0}.card.portrait{min-height:570px}.card.portrait .body{grid-template-columns:minmax(0,1.15fr) minmax(420px,.85fr);min-height:390px}.card.portrait .rooms{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(100px,1fr)}.card.portrait .events{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}.card.portrait .event{padding:5px 0}}
+        @media(min-width:1101px) and (max-height:950px){header{margin-bottom:9px}.upace{margin-top:5px}.utilities{margin-bottom:9px;gap:8px}.utility{padding-top:10px;padding-bottom:9px}.use{margin-top:5px}.cost{margin-top:5px;padding-top:5px}.body{grid-template-columns:minmax(0,1.25fr) minmax(230px,.75fr);gap:9px}.panel{padding:10px}.panel h3{margin-bottom:7px}.rooms{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(42px,1fr);gap:5px;height:calc(100% - 19px)}.room{padding:5px 7px}.event{padding:2px 0}.card.portrait{min-height:570px}.card.portrait .body{grid-template-columns:minmax(0,1.15fr) minmax(420px,.85fr);min-height:390px}.card.portrait .rooms{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(100px,1fr)}.card.portrait .events{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}.card.portrait .event{padding:5px 0}}
         @media(min-width:701px){.card.portrait .rooms{grid-template-columns:repeat(auto-fit,minmax(max(108px,calc((100% - 21px) / 4)),1fr))}}
         @media(max-width:700px){.utilities{grid-template-columns:1fr}.body{grid-template-columns:1fr}.card{padding:14px}}
         ${MARQUEE_CSS}
@@ -2273,8 +2342,8 @@ ${LUX_KEYFRAMES}
     card.classList.toggle("no-titles",c.section_titles===false);
     const gap=c.room_gap===""||c.room_gap==null?Number.NaN:Number(c.room_gap);card.classList.toggle("room-gap",Number.isFinite(gap));if(Number.isFinite(gap))card.style.setProperty("--room-gap",`${gap}px`);else card.style.removeProperty("--room-gap");
     const health=this.shadowRoot.querySelector(".health")||document.createElement("span"); health.textContent=healthy?"Alt ser normalt ud":"Kræver opmærksomhed"; health.style.color=healthy?"var(--success-color,#20e3a2)":"var(--warning-color,#fb923c)";
-    const utilityKeys={".electricity":"monthly_energy_entity",".water":"water_month_entity",".heat":"heat_month_entity",".car":"car_month_entity"};const off=(k)=>k==="car_month_entity"?!c[k]:c[k]==="";const shown=Object.values(utilityKeys).filter((k)=>!off(k)).length;this.shadowRoot.querySelector(".utilities")?.style.setProperty("--utility-count",String(Math.max(shown,1)));const utility=(sel,icon,label,value,unit,cost,valid)=>{const tile=this.shadowRoot.querySelector(sel);tile.hidden=off(utilityKeys[sel]);if(tile.hidden)return;tile.style.setProperty("--accent",valid?"var(--success-color,#20e3a2)":"var(--error-color,#ef4444)");const x=this._utilMonth(c[utilityKeys[sel]],sel===".car"?"__car":c[{".electricity":"electric_month_cost_entity",".water":"water_month_cost_entity",".heat":"heat_month_cost_entity"}[sel]],unit);tile._util=x.hover;tile.innerHTML=`<ha-icon class="utility-bg" icon="${icon}"></ha-icon><div class="utility-head">${label}${x.chip}</div><div class="use"><b>${value}</b><span>${unit}</span>${x.bars}</div><div class="cost">${x.foot ? "Indtil nu" : "Månedspris"}<b>${cost} kr</b></div>${x.foot}`;};
-    this._utilStats();
+    const utilityKeys={".electricity":"monthly_energy_entity",".water":"water_month_entity",".heat":"heat_month_entity",".car":"car_month_entity"};const off=(k)=>k==="car_month_entity"?!c[k]:c[k]==="";const shown=Object.values(utilityKeys).filter((k)=>!off(k)).length;this.shadowRoot.querySelector(".utilities")?.style.setProperty("--utility-count",String(Math.max(shown,1)));const utility=(sel,icon,label,value,unit,cost,valid)=>{const tile=this.shadowRoot.querySelector(sel);tile.hidden=off(utilityKeys[sel]);if(tile.hidden)return;tile.style.setProperty("--accent",valid?"var(--success-color,#20e3a2)":"var(--error-color,#ef4444)");const x=this._utilMonth(c[utilityKeys[sel]],sel===".car"?"__car":c[{".electricity":"electric_month_cost_entity",".water":"water_month_cost_entity",".heat":"heat_month_cost_entity"}[sel]],unit);tile._util=x.hover;tile.innerHTML=`<ha-icon class="utility-bg" icon="${icon}"></ha-icon><div class="utility-head">${label}${x.chip}</div><div class="use"><b>${value}</b><span>${unit}</span>${x.bars}</div><div class="cost">${x.foot ? "Indtil nu" : "Månedspris"}<b>${cost} kr</b></div>${x.foot}${sel===".car"?"":x.pace}`;tile.classList.toggle("has-pace",sel!==".car"&&!!x.pace);};
+    this._utilStats(); this._paceStats();
     utility(".electricity","mdi:lightning-bolt","Strøm",this._fmt(monthly,0),"kWh",this._fmt(electricCost,0),Number.isFinite(monthly)&&Number.isFinite(electricCost));
     utility(".water","mdi:water","Vand",this._fmt(water,3),"m³",this._fmt(waterCost,0),Number.isFinite(water)&&Number.isFinite(waterCost));
     utility(".heat","mdi:radiator","Fjernvarme",this._fmt(heat,1),"kWh",this._fmt(heatCost,0),Number.isFinite(heat)&&Number.isFinite(heatCost));
@@ -2323,7 +2392,7 @@ class HaHomeSummaryCardEditor extends HTMLElement {
   setConfig(config){this.config=structuredClone(config);this.render();}
   set hass(hass){this._hass=hass;}
   render(){
-    const fields=[["title","Titel"],["event_days","Kalenderdage"],["max_events","Maks. hændelser"],["rooms_navigation_path","Navigation til rum"],["rooms_style_entity","Kontakt: Varme Center-rum i stedet for fliser (valgfri)"],["default_target","Standard-setpunkt for rum uden termostat (°)"],["room_popup_dashboard","Rum-popup fra dashboard (Varme Center)"],["room_controls_dashboard","Styring til rum-popup fra dashboard"],["calendar_navigation_path","Navigation til kalender"],["monthly_energy_entity","Strøm denne måned"],["electric_month_cost_entity","Akkumuleret strømpris denne måned"],["water_month_entity","Vand denne måned"],["water_month_cost_entity","Vandpris denne måned"],["heat_month_entity","Fjernvarme denne måned"],["heat_month_cost_entity","Fjernvarmepris denne måned"],["car_month_entity","Bil: kWh denne måned (valgfri flise)"],["car_month_cost_entity","Bil: pris denne måned (eller EV Ledgers ladeudgifter i år)"],["car_path","Bil: side ved tryk"],["room_gap","Afstand mellem rumfliser (px)"],["co2_entity","CO₂"],["air_quality_entity","Luftkvalitet"],["water_flow_entity","Vandflow"],["storage_entity","Protect lager"]];
+    const fields=[["title","Titel"],["event_days","Kalenderdage"],["max_events","Maks. hændelser"],["rooms_navigation_path","Navigation til rum"],["rooms_style_entity","Kontakt: Varme Center-rum i stedet for fliser (valgfri)"],["default_target","Standard-setpunkt for rum uden termostat (°)"],["room_popup_dashboard","Rum-popup fra dashboard (Varme Center)"],["room_controls_dashboard","Styring til rum-popup fra dashboard"],["calendar_navigation_path","Navigation til kalender"],["today_pace","Dagens tempo under Strøm/Vand/Fjernvarme: true (sidste 14 dage), weekday (samme ugedag) eller tom"],["monthly_energy_entity","Strøm denne måned"],["electric_month_cost_entity","Akkumuleret strømpris denne måned"],["water_month_entity","Vand denne måned"],["water_month_cost_entity","Vandpris denne måned"],["heat_month_entity","Fjernvarme denne måned"],["heat_month_cost_entity","Fjernvarmepris denne måned"],["car_month_entity","Bil: kWh denne måned (valgfri flise)"],["car_month_cost_entity","Bil: pris denne måned (eller EV Ledgers ladeudgifter i år)"],["car_path","Bil: side ved tryk"],["room_gap","Afstand mellem rumfliser (px)"],["co2_entity","CO₂"],["air_quality_entity","Luftkvalitet"],["water_flow_entity","Vandflow"],["storage_entity","Protect lager"]];
     const robots=JSON.stringify(this.config?.robots||[],null,2);
     this.innerHTML=`<style>label{display:block;margin:10px 0 4px;font-weight:600}input,textarea{box-sizing:border-box;width:100%;padding:10px;border:1px solid var(--divider-color);border-radius:8px;background:var(--secondary-background-color,var(--card-background-color));color:inherit}textarea{min-height:170px;font:12px/1.4 monospace;resize:vertical}.hint{margin-top:5px;color:var(--secondary-text-color);font-size:11px}.error{color:var(--error-color);font-size:11px}</style>${fields.map(([key,label])=>`<label>${label}</label><input data-key="${key}" value="${this.config?.[key]||SUMMARY_DEFAULTS[key]||''}">`).join('')}<label>Robotter</label><textarea data-robots>${robots}</textarea><div class="hint">Entity, navn, ikon og enten rum-entity, fast rum eller udendørs. Rumkortet følger live-status uden genindlæsning.</div><div class="error"></div>`;
     this.insertAdjacentHTML("beforeend",lookEditorHtml(this.config,{entity:"room_tiles_entity",key:"room_tiles",fallback:true,label:"Rumfliser"}));

@@ -10,12 +10,15 @@
  * levels: { cheap, dear, very_dear, extreme }  – faste prisniveauer i kr/kWh (tal eller entity, fx input_number): billig under cheap, dyrt fra dear,
  *   meget dyrt fra very_dear, ekstremt dyrt fra extreme. Standard 1.50 / 3.00 / 3.75 / 5.00. Se README.md i kortets mappe.
  * charge: { plan, mode, cost, energy, cable, tracker, charger_mode, soc, target, name }  – vises kun når ladeplanen er aktiv og bilen er sat i laderen derhjemme
+ * planned: true  – planlagte store forbrugere i grafen: bilens ladeplan (charge.plan) som et svagt bånd med et lille ikon, også før bilen er sat til
+ *   (så er den svagere). planned: [{ entity, name, icon: car|bolt|wash|dry|dish|heat }]  – andre rigtige planer med attributten blocks ([{start, end}]); bilen kommer med, når charge.plan er sat
+ * next_cheap: true  – en linje over grafen: "Næste billige periode kl. 02–05" (næste sammenhængende stykke på mindst en time i det billigste prisniveau de næste 24 timer)
  * Bruger temaets variabler: --dashboard-accent/success/warning/danger, --dashboard-left-accent-width, --dashboard-card-highlight m.fl.
  */
 import { isNewLook, lookFormSchema, LOOK_LABELS } from '../../shared/look.js';
 import { smilPause } from '../../shared/smil-pause.js';
 
-const TEP_VER = '1.18.3';
+const TEP_VER = '1.19.0';
 const LEVEL_NAME = ['Billig', 'Normal pris', 'Dyrt', 'Meget dyrt', 'Ekstremt dyrt'], LEVEL_COL = ['var(--good)', 'var(--warn)', 'var(--bad)', 'var(--bad)', 'var(--xbad,#ff4d8d)'];
 
 const tn = (v, d = 2) => (Number.isFinite(v) ? v : 0).toLocaleString('da-DK', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -30,6 +33,7 @@ const TI = {
   heat: '<path d="M12 3.5c1 3-3.5 4.6-3.5 9a3.5 3.5 0 0 0 7 0c0-1.7-.7-2.7-1.4-3.7-.3 1-.9 1.6-1.6 1.7.5-2.5-.1-5-.5-7Z"/><path d="M8 20.5h8"/>',
   tip: '<path d="M12 3.5a6 6 0 0 0-3.5 10.9c.7.6 1 1.3 1 2.1h5c0-.8.3-1.5 1-2.1A6 6 0 0 0 12 3.5Z"/><path d="M9.8 19.5h4.4M10.6 21.5h2.8"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>', chev: '<path d="M6.5 9.5l5.5 5.5 5.5-5.5"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  leaf: '<path d="M5 19c0-8 5-13.5 14.5-14.5C18.5 14 13 19 5 19Z"/><path d="M5 19c3-4 6-7 9.5-9"/>',
   peak: '<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17.2v.01"/>', leaf: '<path d="M5 19c0-9 5-14 15-14 0 10-5 15-14 15"/><path d="M5 19c3-5 6-7.5 10-9"/>',
 };
 const ti = (k, s = 16, sw = 1.7) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none" aria-hidden="true">${TI[k] || ''}</svg>`;
@@ -128,6 +132,19 @@ const TEP_CSS = `
 .pc .band{position:absolute;top:0;bottom:var(--gb);border-radius:10px;background:color-mix(in srgb,var(--good) 9%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--good) 35%,transparent)}
 .pc .band span{position:absolute;top:4px;left:50%;transform:translateX(-50%);font-size:9.5px;font-weight:800;letter-spacing:.14em;color:var(--good);white-space:nowrap}
 /* Ladetiden som et blødt, flydende lilla skær (Claude AI, 2026-10-13; brugeren: "noget flydende rart for øjnene") */
+/* next_cheap + planned (Claude AI, 2026-12-02): en rolig linje over grafen og svage bånd for planlagte forbrugere – ingen animation */
+.nx{display:none;align-items:center;gap:5px 16px;flex-wrap:wrap;margin-top:10px;font-size:11px;line-height:14px;color:var(--mut);min-width:0}
+.nx.on{display:flex}
+.nx>span{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;white-space:nowrap}.nx>span>span{overflow:hidden;text-overflow:ellipsis}.nx svg{flex:none}
+.nx .nc svg{color:var(--c)}.nx .nc>span{color:var(--ink);font-weight:600}.nx .nc b{font-weight:700;color:var(--c);font-variant-numeric:tabular-nums}
+.nx .pl svg{color:var(--ev)}.nx .pl.wait svg{opacity:.7}
+.pc .pln{position:absolute;z-index:1;top:0;bottom:var(--gb);pointer-events:none;background:linear-gradient(to top,color-mix(in srgb,var(--ev) 22%,transparent),transparent 28%)}
+.pc .pln::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px;background:var(--ev);box-shadow:0 0 8px color-mix(in srgb,var(--ev) 60%,transparent)}
+.pc .pln.wait{background:linear-gradient(to top,color-mix(in srgb,var(--ev) 14%,transparent),transparent 22%)}
+.pc .pln.wait::after{background:repeating-linear-gradient(90deg,var(--ev) 0 5px,transparent 5px 8px);box-shadow:none}
+.pc .pln span{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);display:grid;place-items:center;width:16px;height:16px;border-radius:50%;color:var(--ev);background:color-mix(in srgb,var(--ev) 22%,var(--surface,#0e1218));box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ev) 70%,transparent),0 2px 6px rgba(0,0,0,.4)}
+.pc .pln span svg{width:10px;height:10px}
+.pc .tip em.pt2{color:var(--ev)}
 .pc .chg{position:absolute;top:0;bottom:var(--gb);pointer-events:none}
 .pc .chg::after{content:"";position:absolute;left:12%;right:12%;bottom:0;height:3px;border-radius:3px;background:var(--ev);box-shadow:0 0 10px 1px color-mix(in srgb,var(--ev) 60%,transparent);opacity:.8}
 .pc .chg span{position:absolute;top:4px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:2px 6px;border-radius:99px;font-size:9px;font-weight:800;letter-spacing:.06em;color:var(--ev);background:color-mix(in srgb,var(--ev) 16%,rgba(10,12,18,.6));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ev) 40%,transparent);backdrop-filter:blur(4px);white-space:nowrap}
@@ -296,7 +313,7 @@ class ThElectricityPriceCard extends HTMLElement {
         <div class="ctl"><div class="seg" id="st"><button data-s="line" title="Linje" aria-label="Linje">${ti('line', 15)}</button><button data-s="bar" title="Søjler" aria-label="Søjler">${ti('bars', 15)}</button></div>
           <div class="seg m" id="md"><button data-m="24">24 t</button><button data-m="48">48 t</button><button data-m="7">7 dage</button></div></div>
         <div class="big"><span id="now">–</span><i class="lv" id="live" title="Strømligning"></i></div><div class="comp"><div class="bar" id="cbar"></div><div class="lg" id="clg"></div></div></div>
-      <div class="ev" id="ev"></div>
+      <div class="ev" id="ev"></div><div class="nx" id="nx"></div>
       <div class="pc" id="pc"><svg id="svg" preserveAspectRatio="none"></svg><div id="ov"></div><div class="tip" id="tip"></div></div>
       <div class="days" id="days"></div>
       <dialog class="adv" id="adv" aria-label="Anbefalinger ud fra elprisen"></dialog></ha-card>`;
@@ -565,13 +582,67 @@ class ThElectricityPriceCard extends HTMLElement {
     h += `<div class="af">Beregnet ud fra hver enheds typiske forbrug og kørselstid, fordelt jævnt over kørslen.${this.s(C.tomorrow)?.state === 'off' ? ' Morgendagens priser er ikke offentliggjort endnu (kommer typisk omkring kl. 13) – kom tilbage så for flere billige timer.' : ''}</div>`;
     put(frame(h, sub));
   }
+  // Planlagte store forbrugere (Claude AI, 2026-12-02; bruger: "marker i grafen, hvornår bilen og andre store planlagte forbrugere
+  // kører"). Bilens plan fra EV Ledger (charge.plan) vises også før bilen er sat til – så er den svagere; andre forbrugere kun med
+  // en rigtig plan (attributten blocks), aldrig gættet. Blokke med under 20 min imellem tegnes som ét bånd.
+  planned(ch) {
+    const P = this.cfg.planned; if (!P || !this._h) return [];
+    const out = [], now = Date.now();
+    const add = (id, name, icon, extra = {}) => {
+      const bl = this._h.states[id]?.attributes?.blocks; if (!Array.isArray(bl)) return;
+      const blocks = bl.map(b => ({ t: Date.parse(b.start), e: Date.parse(b.end) })).filter(b => Number.isFinite(b.t) && Number.isFinite(b.e) && b.e > now).sort((a, b) => a.t - b.t);
+      const runs = []; for (const b of blocks) { const l = runs[runs.length - 1]; if (l && b.t - l.e < 20 * 6e4) l.e = Math.max(l.e, b.e); else runs.push({ ...b }); }
+      if (runs.length) out.push({ id, name, icon, blocks, runs, ...extra });
+    };
+    const c = this.cfg.charge;
+    if (c?.plan) { const mode = (c.mode && this._h.states[c.mode]?.state) || this._h.states[c.plan]?.attributes?.mode;
+      if (mode && !['off', 'manual', 'unknown', 'unavailable'].includes(mode)) add(c.plan, c.name || 'Bilen', 'car', { car: true, live: !!ch }); }
+    if (Array.isArray(P)) for (const x of P) if (x?.entity && x.entity !== c?.plan) add(x.entity, x.name || this._h.states[x.entity]?.attributes?.friendly_name || 'Plan', TI[x.icon] ? x.icon : 'bolt');
+    return out;
+  }
+  // "Næste billige periode" (Claude AI, 2026-12-02): det næste sammenhængende stykke på mindst en time med de billigste priser de
+  // næste 24 timer (hver pris med sin egen længde – kvarter eller time). Billigst = i det laveste prisniveau og højst 10 % (mindst
+  // 15 øre) over den laveste pris; findes der ikke en hel time dér, vides grænsen lidt ad gangen op til niveauets loft. Er man
+  // allerede i stykket, står der, hvor længe det varer.
+  nextCheap(all, now) {
+    const fut = all.filter(p => p.e > now && p.t < now + 24 * 36e5).sort((a, b) => a.t - b.t); if (!fut.length) return null;
+    const L = Math.min(...fut.map(p => this.level(p.p))), inL = fut.filter(p => this.level(p.p) === L), lo = Math.min(...inL.map(p => p.p)), top = Math.max(...inL.map(p => p.p));
+    const long = r => r && r.e - r.t >= 36e5 - 1000, fin = r => ({ ...r, L, avg: r.s / r.d, f: fut.some(q => q.f && q.t < r.e && q.e > r.t) });
+    for (let k = 0; k < 40; k++) {
+      const lim = Math.min(top, lo + Math.max(.15, lo * .1) * (1 + k * .5)); let run = null;
+      for (const p of fut) {
+        const a = Math.max(p.t, now), d = p.e - a;
+        if (this.level(p.p) !== L || p.p > lim + 1e-9) { if (long(run)) return fin(run); run = null; continue; }
+        if (run && p.t - run.e < 1000) { run.e = p.e; run.s += p.p * d; run.d += d; continue; }
+        if (long(run)) return fin(run);
+        run = { t: a, e: p.e, s: p.p * d, d };
+      }
+      if (long(run)) return fin(run);
+      if (lim >= top) break;
+    }
+    return null;
+  }
+  nxRow(all, plans, now) {
+    const el = this.$('nx'); if (!el) return;
+    const hm = d => (d.getMinutes() ? tt(d) : String(d.getHours()).padStart(2, '0'));
+    let h = '';
+    if (this.cfg.next_cheap) { const w = this.nextCheap(all, now);
+      if (w) { const a = new Date(w.t), b = new Date(w.e);
+        const txt = w.t <= now + 6e4 ? `Billigste strøm nu – til kl. ${hm(b)}` : `Næste billige periode${this.dayWord(w.t, now)} kl. ${hm(a)}–${hm(b)}`;
+        h += `<span class="nc" style="--c:${LEVEL_COL[w.L]}" title="${LEVEL_NAME[w.L]} · snit ${tn(w.avg)} kr/kWh${w.f ? ' · prognose' : ''}">${ti('leaf', 12, 2)}<span>${txt}</span><b>${tn(w.avg)} kr</b></span>`; } }
+    for (const p of plans) { const r = p.runs.find(x => x.e > now); if (!r) continue; const last = p.runs.filter(x => x.t < r.t + 24 * 36e5).pop();
+      const when = `${r.t <= now ? 'nu' : `${this.dayWord(r.t, now).trim() ? this.dayWord(r.t, now).trim() + ' ' : ''}${tt(new Date(r.t))}`}–${tt(new Date(last.e))}`;
+      h += `<span class="pl${p.car && !p.live ? ' wait' : ''}" title="${this.esc(p.name)}: planlagt ${when}${p.car && !p.live ? ' · bilen er ikke sat til endnu' : ''}">${ti(p.icon, 12, 2)}<span>${this.esc(p.name)} ${when}</span></span>`; }
+    if (el._v !== h) { el._v = h; el.innerHTML = h; } el.classList.toggle('on', !!h);
+  }
   chart(ch) {
     const C = this.cfg, { act, lastA, all } = this.slots(); const pc = this.$('pc');
+    const plans = this.planned(ch); this.nxRow(all, plans, Date.now());
     if (!all.length) { this.set('ov', '<div class="empty">Ingen prisdata endnu</div>'); return; }
     // Vinduet går fra lidt før nu, men aldrig før den første pris eller efter den sidste – ingen tom plads i siderne (Claude AI, 2026-10-13)
     const first = Math.min(...all.map(p => p.t)), last = Math.max(...all.map(p => p.e));
     const now = Date.now(), mode = this._pm || '24', t0 = Math.max(first, now - (mode === '24' ? 2 : 3) * 36e5), t1 = Math.min(last, mode === '24' ? now + 24 * 36e5 : mode === '48' ? now + 48 * 36e5 : last);
-    const pk = this._ps + mode + all.length + '|' + Math.floor(now / 9e5) + '|' + pc.clientWidth + 'x' + pc.clientHeight + (this._ek || '');
+    const pk = this._ps + mode + all.length + '|' + Math.floor(now / 9e5) + '|' + pc.clientWidth + 'x' + pc.clientHeight + (this._ek || '') + '|' + plans.map(p => p.id + p.live + p.runs.map(r => r.t + '-' + r.e).join()).join();
     if (pk === this._pk) return; this._pk = pk;
     let pts = all.filter(p => p.e > t0 && p.t < t1);
     if (mode === '7') { const hr = {}; for (const p of pts) { const h = Math.floor(p.t / 36e5); (hr[h] = hr[h] || { t: h * 36e5, e: h * 36e5 + 36e5, s: 0, n: 0, f: p.f }).s += p.p; hr[h].n++; hr[h].f = hr[h].f && p.f; }
@@ -725,16 +796,22 @@ class ThElectricityPriceCard extends HTMLElement {
       if (big && big.t < t1) { const l = Math.max(0, X(big.t) / W * 100), r = Math.min(100, X(big.e) / W * 100);
         const top = Math.max(...all.filter(p => p.t < big.e && p.e > big.s).map(p => p.p)), xt = top >= LV.extreme;
         ov += `<div class="band hot${xt ? ' xt' : ''}" style="left:${l}%;width:${Math.max(.6, r - l)}%"><span>${ti('peak', 9, 2.4)}${xt ? 'EKSTREMT DYRT' : 'MEGET DYRT'}</span></div>`; } }
+    // planlagte forbrugere: et svagt bånd pr. kørsel og et lille ikon over den længste; bilen, der er sat til, har sin egen
+    // tegning ovenfor (lilla væske og LADER), så den får kun båndet, når den endnu ikke er sat til
+    for (const p of plans) { if (p.car && p.live) continue; const vis = p.runs.filter(r => r.e > t0 && r.t < t1); if (!vis.length) continue;
+      const big = vis.reduce((m, r) => (r.e - r.t > m.e - m.t ? r : m));
+      for (const r of vis) { const l = Math.max(0, X(Math.max(r.t, t0)) / W * 100), rr = Math.min(100, X(Math.min(r.e, t1)) / W * 100);
+        ov += `<div class="pln${p.car ? ' car' : ''}${p.car && !p.live ? ' wait' : ''}" style="left:${l}%;width:${Math.max(.6, rr - l)}%">${r === big ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ''}</div>`; } }
     const nx = X(now) / W * 100, cp = all.find(p => p.t <= now && p.e > now);
     if (cp) ov += `<div class="now" style="left:${nx}%"></div><div class="nd" style="left:${nx}%;top:${Y(cp.p) / H * (pc.clientHeight - gb)}px"></div>`;
     this.$('ov').innerHTML = ov;
     // Mærkerne står midt over deres periode, men aldrig ude over grafens kanter (Claude AI, 2026-10-16; bruger: "billigst er uden for billedet")
-    { const box = pc.getBoundingClientRect(); if (box.width) for (const sp of this.$('ov').querySelectorAll('.band span, .chg.lbl span')) {
+    { const box = pc.getBoundingClientRect(); if (box.width) for (const sp of this.$('ov').querySelectorAll('.band span, .chg.lbl span, .pln span')) {
       const b = sp.getBoundingClientRect(), over = b.right - (box.right - 4), under = box.left + 4 - b.left;
       if (over > 0) sp.style.marginLeft = `${-over}px`; else if (under > 0) sp.style.marginLeft = `${under}px`; } }
     const tip = this.$('tip');
     pc.onpointermove = pc.onpointerdown = e => { const b = pc.getBoundingClientRect(), t = t0 + (e.clientX - b.left) / b.width * (t1 - t0), p = pts.find(q => q.t <= t && q.e > t); if (!p) { tip.style.opacity = 0; return; }
-      tip.innerHTML = `${new Date(p.t).toLocaleString('da-DK', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}${p.f ? ' · prognose' : ''}<br><b>${tn(p.p)} kr</b> · ${LEVEL_NAME[this.level(p.p)].toLowerCase()}${inCh(p) ? ` · <em>bilen lader${dear(p) ? ' – dyrt' : ''}</em>` : ''}`;
+      tip.innerHTML = `${new Date(p.t).toLocaleString('da-DK', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}${p.f ? ' · prognose' : ''}<br><b>${tn(p.p)} kr</b> · ${LEVEL_NAME[this.level(p.p)].toLowerCase()}${inCh(p) ? ` · <em>bilen lader${dear(p) ? ' – dyrt' : ''}</em>` : ''}${plans.filter(q => !(q.car && q.live) && q.runs.some(b => b.t < p.e && b.e > p.t)).map(q => `<br><em class="pt2">${this.esc(q.name)}${q.car ? ' lader' : ' kører'} (planlagt)</em>`).join('')}`;
       // Skiltet måles og holdes inde i kortet; er der ikke plads over punktet, står det under (Claude AI, 2026-10-18; den faste 70 px-klemme var for smal til lange skilte)
       const c = pc.closest('.c').getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight, py = Y(p.p) / H * (b.height - gb);
       tip.style.left = Math.max(c.left - b.left + tw / 2 + 4, Math.min(c.right - b.left - tw / 2 - 4, e.clientX - b.left)) + 'px'; tip.style.top = py + 'px';

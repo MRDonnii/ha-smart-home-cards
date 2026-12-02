@@ -84,6 +84,21 @@ levels: { cheap: 1.5, dear: 3, very_dear: 3.75, extreme: 5 }
 bubbling bars while the car is plugged in at home. `charger_mode` (e.g. Zaptec's `sensor.<charger>_charger_mode`)
 decides whether the car charges; `charging` (the car's charging sensor) is only used when the charger reports nothing.
 
+## Planned loads and the next cheap period
+
+Both are off unless set, so a card without them looks as before.
+
+```yaml
+planned: true        # the car's EV Ledger plan (charge.plan) as a soft band with a small car icon, also before the car is plugged in (dashed then)
+# planned:           # or extra real plans: any entity with a `blocks` attribute ([{start, end}])
+#   - { entity: sensor.example_plan, name: Opvasker, icon: dish }   # icon: car | bolt | wash | dry | dish | heat
+next_cheap: true     # a line over the chart: "Næste billige periode kl. 02–05" and its average price
+```
+
+The next cheap period is the next run of at least one hour, within the next 24 hours, in the cheapest price level ahead and
+at most 10 % (at least 0.15 kr) above the lowest price there. Each price keeps its own length, so quarter and hour prices both work.
+The planned loads are also listed next to it, and the chart's pointer label names them.
+
 ## New or classic look
 
 `style: new | classic` or `style_entity: input_boolean.…` (on = this card, off = `custom:ha-electricity-price-card`
