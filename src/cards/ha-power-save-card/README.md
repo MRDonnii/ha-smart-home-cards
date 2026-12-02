@@ -31,7 +31,29 @@ settings:                                        # optional: input_numbers with 
 price_card: { type: custom:th-electricity-price-card, planned: [{ entity: sensor.power_save_plan, name: Sparetilstand }] }
 label_name: Sparetilstand sluk                   # the label name shown in "Tilføj et stik"
 title: Sparetilstand
+icon_url: /local/sparetilstand/icon.png         # optional: an image instead of the leaf (or icon: mdi:…)
+sort: impact                                     # optional: parts biggest saving first (default: the parts' own order; a button switches)
+history: true                                    # optional (default): a 7-day bar chart from saved_total's statistics
 ```
+
+## What it shows
+
+- **Running:** "Kører nu", the level in use as a coloured chip (Let green, Mellem amber, Fuld red), a bar through the period
+  (coloured by the period's `niveauer`, the elapsed part solid, a dot at now, time left), price now against `price_limit`,
+  "Sparet indtil nu" (saved_today, counting on between updates with `saved_power`'s attribute `kr_pr_time`, at most 15 min)
+  and "Sparer lige nu".
+- **Afterwards:** "Sparede ca. 21 kr i dag – mest på varmepumperne" from saved_today (attributes `dato` and `dele`
+  `{ group: { kr } }`), and a 7-day bar chart from the recorder statistics of `saved_total` (`change` per day; fetched at most
+  every 15 minutes, shared by all cards, hidden while it is all zero).
+- **Each part:** what it does, its status while it runs, and its number on the right ("2,31 kr · sparet" or "· forventet");
+  totals under the list (from `besparelse`, else the sum of the rows).
+- **Errors:** an unavailable main switch shows "Svarer ikke" with a plain explanation and a disabled button; a missing parts
+  or plan sensor says so in its own section.
+
+The front status tile (`custom:ha-home-status-card`) shows the same state by itself when its entity is the integration's
+`sensor.<name>_status` (next to `switch.<name>` and `sensor.<name>_plan`), or with `type_name: power_save` and
+`power_save: { entity, level, plan, plan_active, saved_today }`: running = level + "Til kl. 21.15 · sparet 6,43 kr" with the
+ring filling through the period, "Planlagt" + when, afterwards what the day saved.
 
 ## Attributes the card reads
 

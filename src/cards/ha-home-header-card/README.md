@@ -54,8 +54,9 @@ next:
     once: input_text.example_ready_once
     last_goal: input_text.example_ready_last
   calendars: [calendar.example_family]        # next timed appointment later today ("Kl. 17.00 · Møde")
-  power_save:                                 # low power mode: first line while it runs ("Sparetilstand · Mellem til kl. 21.15"),
-    entity: input_boolean.power_save          #   a calm line when a period starts within 24 h ("Sparetilstand i morgen kl. 07.15")
+  power_save:                                 # low power mode: first line while it runs ("Sparetilstand · Mellem til kl. 21.15 · sparet 6 kr"),
+    entity: input_boolean.power_save          #   a calm line when a period starts within 24 h ("Sparetilstand i morgen kl. 07.15–21.15")
+    saved_today: sensor.power_save_today      #   optional (default sensor.<name>_sparet_i_dag): "Sparede ca. 21 kr i dag – mest på varmepumperne"
     level: input_select.power_save_level_now  #   optional: the level in use now
     plan: sensor.power_save_plan              #   attribute blocks [{start, end}] = periods that will run
     plan_active: binary_sensor.power_save_now #   optional: attribute slut = end of the running period

@@ -11,10 +11,13 @@
  *   power_save: { entity, level, plan, plan_active, path } the low power mode ("sparetilstand", Claude AI 2026-12-02):
  *     entity on/off, level = the level in use now (state), plan = sensor with attribute `blocks` [{start, end}] (the periods
  *     that will run), plan_active = binary_sensor with attribute `slut` (end of the period running now). While it runs it is
- *     the first line ("Sparetilstand · Mellem til kl. 21.15"); a period starting within 24 hours is a calm line.
+ *     the first line ("Sparetilstand · Mellem til kl. 21.15 · sparet 3 kr"); a period starting within 24 hours is a calm
+ *     line; after a day with savings "Sparede ca. 21 kr i dag – mest på varmepumperne". saved_today (optional, default
+ *     sensor.<base>_sparet_i_dag when it exists) = kr today with attributes `dato` and `dele` {group: {kr}}.
  *   rotate_seconds: 8
  */
 import { rsEpoch, rsNext } from "../../shared/ready-schedule.js";
+import { psIds, psNow, daySummary } from "../shared/power-save.js";
 
 const p2 = (n) => String(n).padStart(2, "0");
 const clock = (d) => `${p2(d.getHours())}.${p2(d.getMinutes())}`;
@@ -27,7 +30,7 @@ const wet = (h) => Number(h?.precipitation_probability) >= 50 || Number(h?.preci
 export function nextIds(cfg = {}) {
   const car = cfg.car_ready || {};
   const ps = cfg.power_save || {};
-  return [cfg.warnings, cfg.rain_now, cfg.waste, car.weekly, car.time, car.days, car.once, car.last_goal, ps.entity, ps.level, ps.plan, ps.plan_active].filter(Boolean);
+  return [cfg.warnings, cfg.rain_now, cfg.waste, car.weekly, car.time, car.days, car.once, car.last_goal, ps.entity, ps.level, ps.plan, ps.plan_active, ps.saved_today].filter(Boolean);
 }
 
 /**
@@ -39,20 +42,19 @@ export function computeNext(hass, cfg = {}, hourly = [], events = [], now = new 
   const out = [];
   const add = (prio, item) => out.push({ prio, ...item });
 
-  // 0. Low power mode: while it runs it comes first; a planned period within 24 hours comes after the car
+  // 0. Low power mode: while it runs it comes first (level, end and what it saved so far); a planned period within
+  // 24 hours comes after the car; after a day with savings a calm summary line until midnight.
   const ps = cfg.power_save;
   if (ps?.entity && S(ps.entity)) {
-    const level = ps.level && !["unknown", "unavailable"].includes(st(ps.level)) ? st(ps.level) : "";
-    const blocks = (S(ps.plan)?.attributes?.blocks || []).map((b) => ({ s: new Date(b.start), e: new Date(b.end) }))
-      .filter((b) => Number.isFinite(b.s.getTime()) && b.e > now).sort((a, b) => a.s - b.s);
-    if (st(ps.entity) === "on") {
-      const endIso = ps.plan_active && st(ps.plan_active) === "on" ? S(ps.plan_active)?.attributes?.slut : null;
-      const end = endIso ? new Date(endIso) : null;
-      const until = end && Number.isFinite(end.getTime()) ? ` til ${sameDay(now, end) ? "" : dayWord(now, end)}kl. ${clock(end)}` : "";
-      add(0, { key: "save", icon: "mdi:leaf", tone: "save", text: `Sparetilstand${level ? ` · ${level}` : ""}${until}`, path: ps.path, entity: ps.entity });
+    const P = psNow(hass, psIds(hass, ps), now);
+    if (P.on) {
+      const until = P.end ? ` til ${sameDay(now, P.end) ? "" : dayWord(now, P.end)}kl. ${clock(P.end)}` : "";
+      const saved = P.saved >= 1 ? ` · sparet ${Math.round(P.saved).toLocaleString("da-DK")} kr` : ""; // whole kroner: the line is short
+      add(0, { key: "save", icon: "mdi:leaf", tone: "save", text: `Sparetilstand${P.level ? ` · ${P.level}` : ""}${until}${saved}`, path: ps.path, entity: ps.entity });
     } else {
-      const b = blocks.find((x) => x.s > now && x.s - now < 864e5);
-      if (b) add(4.5, { key: "save", icon: "mdi:leaf", tone: "save", text: `Sparetilstand ${dayWord(now, b.s)}kl. ${clock(b.s)}`, path: ps.path });
+      if (P.next && P.next.s - now < 864e5) add(4.5, { key: "save", icon: "mdi:leaf", tone: "save", text: `Sparetilstand ${dayWord(now, P.next.s)}kl. ${clock(P.next.s)}–${clock(P.next.e)}`, path: ps.path });
+      const sum = daySummary(P.saved, P.best);
+      if (sum) add(6.5, { key: "save-day", icon: "mdi:piggy-bank-outline", tone: "save", text: sum, path: ps.path });
     }
   }
 

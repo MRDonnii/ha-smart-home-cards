@@ -3,6 +3,7 @@ import { isNewLook, lookEditorHtml, wireLookEditor } from "../../shared/look.js"
 import { chartHover, nearestPoint, hoverTime } from "../../shared/chart-hover.js";
 import { GRAIN } from "../ha-room-climate-card/premium.js";
 import { roomComfort } from "../shared/comfort.js";
+import { psIds, psNow, clock as psClock, sameDay as psSameDay, moneyRound, daySummary, LEVEL_COLORS } from "../shared/power-save.js";
 
 const AC_MODES = { off: ["Fra", "mdi:power"], heat: ["Varme", "mdi:heat-pump-outline"], cool: ["Køl", "mdi:snowflake"], heat_cool: ["Auto", "mdi:sun-snowflake-variant"], auto: ["Auto", "mdi:thermostat-auto"], dry: ["Tør", "mdi:water-percent"], fan_only: ["Blæs", "mdi:fan"] };
 const AC_FANS = { auto: "Auto", low: "Lav", medium: "Mellem", high: "Høj", silent: "Stille", turbo: "Turbo", quiet: "Stille" };
@@ -355,7 +356,18 @@ class HaHomeStatusCard extends HTMLElement {
       ...(cfg.appliance_entities || []),
       "binary_sensor.pool_person_i_vandet",
       "sensor.ac_combined_state",
+      ...Object.values(this._psIds(cfg) || {}),
     ].filter(Boolean);
+  }
+
+  // Low power mode tile (Claude AI, 2026-12-02): type_name power_save (ids in `power_save` or derived from `entity`), or
+  // found by itself when the entity is the integration's sensor.<base>_status next to switch.<base> and sensor.<base>_plan.
+  _psIds(cfg) {
+    const t = cfg?.preset || cfg?.type_name || (cfg?.type && !String(cfg.type).includes(":") ? cfg.type : "") || "entity";
+    if (t === "power_save") return psIds(this._hass, cfg.power_save || cfg);
+    const m = t === "entity" ? /^sensor\.(.+)_status$/.exec(cfg?.entity || "") : null;
+    const S = this._hass?.states || {};
+    return m && S[`switch.${m[1]}`] && S[`sensor.${m[1]}_plan`] ? psIds(this._hass, { base: m[1] }) : null;
   }
 
   set hass(hass) {
@@ -364,7 +376,9 @@ class HaHomeStatusCard extends HTMLElement {
     const ids = [...this._watchedIds(), this.config?.style_entity].filter(Boolean);
     const sig = JSON.stringify(
       ids.map((id) => [id, hass?.states?.[id]?.state]),
-    ) + (this.config?.heat_entity ? hass?.states?.[this.config.heat_entity]?.last_updated || "" : "");
+    ) + (this.config?.heat_entity ? hass?.states?.[this.config.heat_entity]?.last_updated || "" : "")
+      // the power save tile shows the time left: redraw once a minute
+      + (this._psIds(this.config) ? `|${Math.floor(Date.now() / 6e4)}|${JSON.stringify(hass?.states?.[this._psIds(this.config).plan_active]?.attributes?.slut ?? "")}` : "");
     if (sig !== this._sig) {
       this._sig = sig;
       this.render();
@@ -757,6 +771,27 @@ class HaHomeStatusCard extends HTMLElement {
       color = editing
         ? "var(--state-off-icon, var(--disabled-text-color, #f59e0b))"
         : "var(--state-info-icon, var(--info-color, #38bdf8))";
+    } else if (this._psIds({ ...cfg, type })) {
+      // Low power mode: running = level + until when + saved so far, planned = when, after = what the day saved.
+      const P = psNow(this._hass, this._psIds({ ...cfg, type }), new Date()), now = new Date();
+      const day = (d) => (psSameDay(now, d) ? "" : psSameDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1), d) ? "i morgen " : `${d.toLocaleDateString("da-DK", { weekday: "long" })} `);
+      if (!P.ok) {
+        value = "Svarer ikke"; detail = "Sparetilstand kan ikke nås lige nu"; color = "var(--warning-color, #f59e0b)";
+      } else if (P.on) {
+        value = P.level || "Kører";
+        detail = `${P.end ? `Til ${day(P.end)}kl. ${psClock(P.end)}` : "Slået til"}${P.saved >= 1 ? ` · sparet ${moneyRound(P.saved)}` : ""}`;
+        meter = P.progress != null ? Math.max(1, Math.ceil(P.progress * 5)) : 5;
+        color = LEVEL_COLORS[P.level] || "var(--success-color, #20e3a2)";
+      } else if (P.next && P.next.s - now < 36 * 36e5) {
+        value = "Planlagt"; detail = `${day(P.next.s) || "i dag "}kl. ${psClock(P.next.s)}–${psClock(P.next.e)}`.replace(/^./, (c) => c.toUpperCase());
+        // after a day with savings, say so first (the plan for tomorrow follows)
+        if (P.saved >= 0.5 && !psSameDay(P.next.s, now)) detail = `Sparede ca. ${moneyRound(P.saved)} i dag · ${detail.replace(/^./, (c) => c.toLowerCase())}`;
+        color = "var(--state-info-icon, var(--info-color, #38bdf8))";
+      } else {
+        value = "Fra";
+        detail = daySummary(P.saved, null) || (cfg.secondary_entity ? this.text(cfg.secondary_entity) : "Ingen dyre timer lige nu");
+      }
+      if (P.dry) label = `${label} · prøvekørsel`;
     } else {
       const numeric = this.number(cfg.entity);
       value = `${Number.isFinite(numeric) ? this.fmt(numeric, cfg.decimals ?? 1) : this.text(cfg.entity)}${cfg.unit ? ` ${cfg.unit}` : ""}`;

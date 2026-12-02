@@ -1,0 +1,115 @@
+// Low power mode ("sparetilstand") state shared by the power save card, the header "næste" line and the front status
+// tile (Claude AI, 2026-12-02). Pure functions over hass.states so all three say the same thing. Every field is optional:
+// the integration may add or drop attributes, so unknown shapes fall back to "nothing to show" instead of throwing.
+
+export const LEVEL_COLORS = { Let: "#4ade80", Mellem: "#fbbf24", Fuld: "#f87171" };
+const BAD = ["unknown", "unavailable", "", undefined, null];
+const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+const p2 = (n) => String(n).padStart(2, "0");
+export const clock = (d) => `${p2(d.getHours())}.${p2(d.getMinutes())}`;
+export const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+const isoDay = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+const date = (v) => { const d = v instanceof Date ? v : new Date(v); return Number.isFinite(d.getTime()) ? d : null; };
+
+/** "3,20 kr" – whole kroner from 100 or when whole. */
+export function money(v) {
+  const n = num(v) ?? 0, d = n >= 100 || Number.isInteger(n) ? 0 : 2;
+  return `${n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d })} kr`;
+}
+/** "ca. 21 kr" for a day total – whole kroner from 10 kr, else two decimals. */
+export function moneyRound(v) {
+  const n = num(v) ?? 0;
+  return n >= 10 ? `${Math.round(n).toLocaleString("da-DK")} kr` : money(n);
+}
+
+// Group names as the integration's sparet_i_dag attribute `dele` writes them → "mest på …".
+const DEFINITE = { lys: "lyset", pynt: "pynten", "julelys og pynt": "pynten", skærm: "skærmen", varmepumper: "varmepumperne", ventilation: "ventilationen",
+  udsugning: "udsugningen", "standby-stik": "standby-stikkene", stik: "stikkene", "lys i rummene": "lyset" };
+/** "varmepumperne" for "Varmepumper"; unknown names are lower-cased. */
+export function definite(name) {
+  const k = String(name || "").trim().toLowerCase();
+  return DEFINITE[k] || k;
+}
+
+/** The entity ids for one low power mode: the given ones, else `<domain>.<base>_…` when that entity exists. */
+export function psIds(hass, cfg = {}) {
+  const S = hass?.states || {};
+  let base = cfg.base;
+  if (!base && cfg.entity) base = String(cfg.entity).split(".")[1]?.replace(/_status$/, "");
+  const pick = (given, id) => given || (base && S[id] ? id : undefined);
+  return {
+    entity: cfg.entity && !/_status$/.test(cfg.entity) ? cfg.entity : pick(undefined, `switch.${base}`) || cfg.entity,
+    level: pick(cfg.level, `sensor.${base}_aktivt_niveau`),
+    plan: pick(cfg.plan, `sensor.${base}_plan`),
+    plan_active: pick(cfg.plan_active, `binary_sensor.${base}_plan_aktiv_nu`),
+    saved_today: pick(cfg.saved_today, `sensor.${base}_sparet_i_dag`),
+    parts: pick(cfg.parts, `sensor.${base}_dele`),
+  };
+}
+
+/** Today's saving: { kr, best } where best = the group that saved most ({ name, kr }) – kr 0 when the day is not today. */
+export function savedToday(st, now = new Date()) {
+  if (!st || BAD.includes(st.state)) return { kr: null, best: null };
+  const a = st.attributes || {};
+  if (a.dato && a.dato !== isoDay(now)) return { kr: 0, best: null };
+  let best = null;
+  if (a.dele && typeof a.dele === "object" && !Array.isArray(a.dele)) {
+    for (const [name, v] of Object.entries(a.dele)) {
+      const k = num(v && typeof v === "object" ? v.kr : v);
+      if (k != null && k > 0 && (!best || k > best.kr)) best = { name, kr: k };
+    }
+  }
+  return { kr: num(st.state), best };
+}
+
+/** "Sparede ca. 21 kr i dag – mest på varmepumperne" (or "" under half a krone). */
+export function daySummary(kr, best) {
+  if (!(num(kr) >= 0.5)) return "";
+  const most = best && num(best.kr) > 0 && num(best.kr) < num(kr) - 0.005 ? ` – mest på ${definite(best.name)}` : best && num(best.kr) > 0 ? ` – alt på ${definite(best.name)}` : "";
+  return `Sparede ca. ${moneyRound(kr)} i dag${most}`;
+}
+
+/** Plan periods that will run ({ s, e, niveauer }) from the plan sensor: `perioder` that are in `blocks`, else the blocks. */
+export function runBlocks(planState) {
+  const a = planState?.attributes || {};
+  const blocks = (Array.isArray(a.blocks) ? a.blocks : []).map((b) => ({ s: date(b?.start), e: date(b?.end ?? b?.slut) })).filter((b) => b.s && b.e);
+  const per = Array.isArray(a.perioder) ? a.perioder : [];
+  return blocks.map((b) => {
+    const p = per.find((x) => date(x?.start)?.getTime() === b.s.getTime());
+    const niveauer = (Array.isArray(p?.niveauer) ? p.niveauer : []).map((x) => ({ s: date(x?.start), e: date(x?.slut ?? x?.end), niveau: x?.niveau }))
+      .filter((x) => x.s && x.e && x.e > x.s);
+    return { s: b.s, e: b.e, maks: num(p?.maks), niveauer };
+  }).sort((x, y) => x.s - y.s);
+}
+
+/**
+ * Everything the front needs in one object:
+ * { ok, on, level, period: {s,e,niveauer}|null, end: Date|null, progress: 0..1|null, next: {s,e}|null,
+ *   saved: kr|null (today), best: { name, kr }|null (the group that saved most today), dry: bool (test run) }
+ */
+export function psNow(hass, ids, now = new Date()) {
+  const S = (id) => (id ? hass?.states?.[id] : undefined);
+  const main = S(ids.entity);
+  const ok = !!main && !BAD.includes(main.state);
+  const on = ok && main.state === "on";
+  const lv = S(ids.level)?.state;
+  const level = !BAD.includes(lv) ? lv : main?.attributes?.aktivt_niveau || "";
+  const blocks = runBlocks(S(ids.plan));
+  let period = on ? blocks.find((b) => b.s <= now && now < b.e) || null : null;
+  let end = null;
+  const pa = S(ids.plan_active);
+  if (on && pa?.state === "on") end = date(pa.attributes?.slut);
+  if (period && !end) end = period.e;
+  if (period && end && Math.abs(end - period.e) > 6e4) period = { ...period, e: end };
+  const progress = period ? Math.min(1, Math.max(0, (now - period.s) / (period.e - period.s))) : null;
+  const next = blocks.find((b) => b.s > now) || null;
+  const { kr, best } = savedToday(S(ids.saved_today), now);
+  const dry = !!(main?.attributes?.provekorsel ?? S(ids.parts)?.attributes?.provekorsel);
+  return { ok, on, level, period, end, progress, next, saved: kr, best, dry };
+}
+
+/** "5 t 20 min" / "12 min" – time left. */
+export function left(ms) {
+  const m = Math.max(0, Math.round(ms / 6e4)), h = Math.floor(m / 60), r = m % 60;
+  return h ? `${h} t${r ? ` ${r} min` : ""}` : `${r} min`;
+}

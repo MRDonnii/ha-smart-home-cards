@@ -53,8 +53,14 @@ const ps = { entity: "input_boolean.ps", level: "input_select.lvl", plan: "senso
 const psStates = (on, active = "off") => ({ "input_boolean.ps": on, "input_select.lvl": "Mellem",
   "sensor.plan": { state: "1", attributes: { blocks: [{ start: "2026-12-03T07:15:00+01:00", end: "2026-12-03T21:15:00+01:00" }] } },
   "binary_sensor.pa": { state: active, attributes: { slut: active === "on" ? "2026-12-02T21:15:00+01:00" : null } } });
-assert.equal(computeNext(S(psStates("off")), { power_save: ps }, [], [], now)[0].text, "Sparetilstand i morgen kl. 07.15");
+assert.equal(computeNext(S(psStates("off")), { power_save: ps }, [], [], now)[0].text, "Sparetilstand i morgen kl. 07.15–21.15");
 assert.equal(computeNext(S(psStates("on", "on")), { power_save: ps, waste: "sensor.w" }, [], [], now)[0].text, "Sparetilstand · Mellem til kl. 21.15");
 assert.equal(computeNext(S(psStates("on")), { power_save: ps }, [], [], now)[0].text, "Sparetilstand · Mellem");
 assert.ok(nextIds({ power_save: ps }).includes("sensor.plan"));
+// Saved today: running shows it, after the period a summary (saved_today derived from the main switch's name)
+const ps2 = { entity: "switch.ps" };
+const today = (kr, dato = "2026-12-02") => ({ state: String(kr), attributes: { dato, dele: { Lys: { kr: 2 }, Varmepumper: { kr: kr - 2 } } } });
+assert.equal(computeNext(S({ "switch.ps": "on", "sensor.ps_aktivt_niveau": "Fuld", "sensor.ps_sparet_i_dag": today(3.2) }), { power_save: ps2 }, [], [], now)[0].text, "Sparetilstand · Fuld · sparet 3 kr");
+assert.equal(computeNext(S({ "switch.ps": "off", "sensor.ps_sparet_i_dag": today(21.4) }), { power_save: ps2 }, [], [], now)[0].text, "Sparede ca. 21 kr i dag – mest på varmepumperne");
+assert.equal(computeNext(S({ "switch.ps": "off", "sensor.ps_sparet_i_dag": today(21.4, "2026-12-01") }), { power_save: ps2 }, [], [], now).length, 0, "yesterday's saving is not today's");
 console.log("next-line power save ok");

@@ -6,6 +6,7 @@
 // domain: input_boolean/switch turn_on/off, input_select/select select_option, input_number/number and input_text/text
 // set_value; the level in use may be an input_select or a sensor.
 import { keepScroll } from "../shared/keep-scroll.js";
+import { psNow, LEVEL_COLORS, money, moneyRound, definite, left } from "../shared/power-save.js";
 
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const p2 = (n) => String(n).padStart(2, "0");
@@ -29,6 +30,38 @@ export function rowSaving(p) {
   const saved = txt(sk, sw, "sparet"), expected = txt(fk, fw, "forventet");
   return p?.aktiv === true || (sk != null && sk > 0) ? saved || expected : expected;
 }
+/** The number shown at the right of a part: { kr, kwh, kind: "sparet"|"forventet" } or null (same rule as rowSaving). */
+export function rowAmount(p) {
+  const sk = num(p?.sparet_kr), sw = num(p?.sparet_kwh), fk = num(p?.forventet_kr), fw = num(p?.forventet_kwh);
+  const has = (k, w) => (k != null && k >= 0.005) || (w != null && w >= 0.05);
+  const saved = has(sk, sw) ? { kr: sk, kwh: sw, kind: "sparet" } : null, expected = has(fk, fw) ? { kr: fk, kwh: fw, kind: "forventet" } : null;
+  return p?.aktiv === true || (sk != null && sk > 0) ? saved || expected : expected;
+}
+/** Parts in display order, or by impact (biggest kr first; parts not on the level last). rows: [{ p, on, amt }]. */
+export function sortRows(rows, mode) {
+  if (mode !== "impact") return rows;
+  const v = (r) => (r.on || r.amt?.kind === "sparet" ? num(r.amt?.kr) ?? (num(r.amt?.kwh) ?? 0) / 10 : -1);
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => (Number(b.r.on) - Number(a.r.on)) || v(b.r) - v(a.r) || a.i - b.i).map((x) => x.r);
+}
+/** 7 day slots (local midnight) with the kr saved per day from recorder statistics ("change" per day). */
+export function weekBars(stats, now = new Date()) {
+  const days = Array.from({ length: 7 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i));
+  const by = new Map();
+  for (const x of Array.isArray(stats) ? stats : []) {
+    const t = typeof x?.start === "number" ? x.start : Date.parse(x?.start);
+    const d = new Date(t), v = num(x?.change);
+    if (Number.isFinite(t) && v != null) { const k = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); by.set(k, (by.get(k) || 0) + Math.max(0, v)); }
+  }
+  return days.map((d) => ({ d, kr: by.get(d.getTime()) || 0 }));
+}
+/** Distinct lamp names: a repeated name gets " 2", " 3" … in list order. */
+export function lampNames(lamps) {
+  const count = {}, seen = {};
+  for (const l of lamps) { const n = l?.navn || l?.id || ""; count[n] = (count[n] || 0) + 1; }
+  return lamps.map((l) => { const n = l?.navn || l?.id || ""; if (count[n] < 2) return n; seen[n] = (seen[n] || 0) + 1; return seen[n] === 1 ? n : `${n} ${seen[n]}`; });
+}
+const HIST = new Map(); // statistic id → { t, bars, p } shared by all cards (fetched at most every 15 minutes)
+
 /** The total line from `besparelse` (or ""): expected for the coming period, or saved today. */
 export function totalSaving(b, now = new Date()) {
   if (!b || typeof b !== "object") return "";
@@ -154,8 +187,12 @@ class HAPowerSaveCard extends HTMLElement {
     this._update();
   }
   get hass() { return this._hass; }
-  connectedCallback() { if (!this._built) this._mount(); this._tick = this._tick || setInterval(() => this._update(), 60e3); }
-  disconnectedCallback() { clearInterval(this._tick); this._tick = null; clearTimeout(this._numTimer); }
+  connectedCallback() {
+    if (!this._built) this._mount();
+    this._tick = this._tick || setInterval(() => this._update(), 60e3);
+    this._tick5 = this._tick5 || setInterval(() => this._tickSaved(), 5e3); // only touches one number, and only while it runs
+  }
+  disconnectedCallback() { clearInterval(this._tick); clearInterval(this._tick5); this._tick = this._tick5 = null; clearTimeout(this._numTimer); clearTimeout(this._savedT); }
   getCardSize() { return 14; }
   getGridOptions() { return { columns: "full" }; }
 
@@ -227,7 +264,7 @@ class HAPowerSaveCard extends HTMLElement {
   _update() {
     if (!this._built || !this._hass) return;
     const now = new Date();
-    this._patch("hero", this._hero(now));
+    this._patch("hero", this._hero(now)); this._tickSaved();
     this._patch("errs", this._errors());
     const ideas = this._ideas(); this.shadowRoot.getElementById("ideasP").hidden = !ideas; this._patch("ideas", ideas);
     this._patch("choose", this._choose());
@@ -289,23 +326,31 @@ class HAPowerSaveCard extends HTMLElement {
       if (this._ed?.rum === r.rum) return this._editor(r);
       const active = r.aktiv ? `<em class="pill sm"><i></i>i brug nu</em>` : "";
       const saved = this._saved?.rum === r.rum && Date.now() - this._saved.t < 4000 ? `<em class="chip ok sv2">Gemt</em>` : "";
-      return `<button class="lr" data-act="lp-open" data-rum="${esc(r.rum)}" aria-label="${esc(`Redigér lysprofil for ${r.navn || r.rum}`)}"><span class="pm"><b>${esc(r.navn || r.rum)}</b><small>${esc(profilResume(r.profil))}</small></span>${saved}${active}<ha-icon icon="mdi:chevron-right"></ha-icon></button>`;
+      return `<button class="lr ${r.profil ? "has" : ""}" data-act="lp-open" data-rum="${esc(r.rum)}" aria-label="${esc(`Redigér lysprofil for ${r.navn || r.rum}`)}"><span class="lri"><ha-icon icon="${r.profil ? "mdi:lightbulb-on-outline" : "mdi:lightbulb-outline"}"></ha-icon></span><span class="pm"><b>${esc(r.navn || r.rum)}</b><small>${esc(profilResume(r.profil))}</small></span>${saved}${active}<ha-icon icon="mdi:chevron-right"></ha-icon></button>`;
     }).join("");
-    this.shadowRoot.getElementById("lpSub").textContent = `${rooms.filter((r) => r.profil).length} af ${rooms.length} rum har en profil`;
-    this._patch("lpb", `<button class="sw ${sw ? "on" : ""}" data-act="fn" data-key="lysprofiler" role="switch" aria-checked="${sw}"><span><b>Brug lysprofiler</b></span><i></i></button>
+    const sub = this.shadowRoot.getElementById("lpSub"), subTxt = `${rooms.filter((r) => r.profil).length} af ${rooms.length} rum har en profil`;
+    if (sub.textContent !== subTxt) sub.textContent = subTxt;
+    this._patch("lpb", `<button class="sw ${sw ? "on" : ""}" data-act="fn" data-key="lysprofiler" role="switch" aria-checked="${sw}"><span><b>Brug lysprofiler</b><small>${sw ? "Rummene herunder tænder, som du har valgt" : "Slået fra – lyset dæmpes som normalt"}</small></span><i></i></button>
       <p class="lead">Mellem: kun de valgte lamper tænder, svagt. Fuld: kun rum med "altid svagt". Let: som normalt.</p>
       ${rooms.length ? `<div class="lrs">${rows}</div>` : `<p class="lead">Ingen rum fundet.</p>`}`, sigOnly);
   }
+  _edSummary() { const e = this._ed; return e ? profilResume({ lys: [...e.lys], pct: e.pct, mork: e.mork, altid: e.altid }) : ""; }
   _editor(r) {
-    const e = this._ed, lamps = Array.isArray(r.lamper) ? r.lamper : [];
-    return `<div class="le"><div class="le-h"><b>${esc(r.navn || r.rum)}</b></div>
-      <div class="lbl">Lamper der tænder</div>
-      <div class="lamps">${lamps.length ? lamps.map((l) => { const on = e.lys.has(l.id); return `<button class="lamp ${on ? "on" : ""}" data-act="lp-lamp" data-id="${esc(l.id)}" role="checkbox" aria-checked="${on}"><ha-icon icon="${on ? "mdi:checkbox-marked" : "mdi:checkbox-blank-outline"}"></ha-icon><span>${esc(l.navn || l.id)}</span>${l.gruppe ? `<em>gruppe</em>` : ""}</button>`; }).join("") : `<p class="lead">Ingen lamper i rummet.</p>`}</div>
+    const e = this._ed, lamps = Array.isArray(r.lamper) ? r.lamper.filter((l) => l && l.id) : [], names = lampNames(lamps);
+    const chips = lamps.map((l, i) => {
+      const on = e.lys.has(l.id);
+      return `<button class="lamp ${on ? "on" : ""}" data-act="lp-lamp" data-id="${esc(l.id)}" role="checkbox" aria-checked="${on}" title="${esc(l.id)}${l.gruppe ? " (gruppe)" : ""}"><ha-icon icon="${l.gruppe ? "mdi:lightbulb-group" + (on ? "" : "-outline") : on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"}"></ha-icon><span>${esc(names[i])}</span>${on ? `<ha-icon class="ck" icon="mdi:check"></ha-icon>` : ""}</button>`;
+    }).join("");
+    const preset = (v) => `<button class="pre ${e.pct === v ? "on" : ""}" data-act="lp-pct" data-v="${v}" aria-pressed="${e.pct === v}">${v} %</button>`;
+    return `<div class="le" role="group" aria-label="${esc(`Lysprofil for ${r.navn || r.rum}`)}"><div class="le-h"><b>${esc(r.navn || r.rum)}</b><small id="lpSum">${esc(this._edSummary())}</small></div>
+      <div class="lbl lbl2"><span>Lamper der tænder</span>${lamps.length > 2 ? `<span class="lnks"><button class="lnk" data-act="lp-all">Alle</button><button class="lnk" data-act="lp-none">Ingen</button></span>` : ""}</div>
+      <div class="lamps">${lamps.length ? chips : `<p class="lead">Ingen lamper i rummet.</p>`}</div>
       <div class="lbl">Lysstyrke</div>
-      <div class="rng"><input type="range" min="1" max="100" step="1" value="${e.pct}" data-lp="pct" aria-label="Lysstyrke i procent"><b id="lpPct">${e.pct} %</b></div>
-      <div class="sws tight"><button class="sw ${e.mork ? "on" : ""}" data-act="lp-flag" data-flag="mork" role="switch" aria-checked="${!!e.mork}"><span><b>Kun når det er mørkt</b></span><i></i></button>
-      <button class="sw ${e.altid ? "on" : ""}" data-act="lp-flag" data-flag="altid" role="switch" aria-checked="${!!e.altid}"><span><b>Tænder altid svagt</b><small>Også på Fuld</small></span><i></i></button></div>
-      <div class="le-b"><button class="btn pri" data-act="lp-save">Gem</button><button class="btn" data-act="lp-cancel">Annullér</button>${r.profil ? `<button class="btn bad" data-act="lp-del">Slet profil</button>` : ""}</div></div>`;
+      <div class="rng"><input type="range" min="1" max="100" step="1" value="${e.pct}" data-lp="pct" style="--p:${e.pct}%" aria-label="Lysstyrke i procent"><output id="lpPct">${e.pct} %</output></div>
+      <div class="pres">${[10, 25, 50, 75].map(preset).join("")}</div>
+      <div class="le-sw"><button class="sw ${e.mork ? "on" : ""}" data-act="lp-flag" data-flag="mork" role="switch" aria-checked="${!!e.mork}"><span><b>Kun når mørkt</b><small>Ikke midt på dagen</small></span><i></i></button>
+      <button class="sw ${e.altid ? "on" : ""}" data-act="lp-flag" data-flag="altid" role="switch" aria-checked="${!!e.altid}"><span><b>Altid svagt</b><small>Også på Fuld</small></span><i></i></button></div>
+      <div class="le-b"><button class="btn pri" data-act="lp-save"><ha-icon icon="mdi:check"></ha-icon>Gem</button><button class="btn" data-act="lp-cancel">Annullér</button>${r.profil ? `<button class="btn bad" data-act="lp-del"><ha-icon icon="mdi:trash-can-outline"></ha-icon>Slet</button>` : ""}</div></div>`;
   }
   _lpOpen(rum) {
     const r = (this._rooms() || []).find((x) => x.rum === rum); if (!r) return;
@@ -334,39 +379,122 @@ class HAPowerSaveCard extends HTMLElement {
     if (el?.dataset?.lp === "pct" && this._ed) {
       this._ed.pct = Math.min(100, Math.max(1, Math.round(Number(el.value) || 1)));
       const o = this.shadowRoot.getElementById("lpPct"); if (o) o.textContent = `${this._ed.pct} %`;
+      el.style.setProperty("--p", `${this._ed.pct}%`);
+      const sm = this.shadowRoot.getElementById("lpSum"); if (sm) sm.textContent = this._edSummary();
+      this.shadowRoot.querySelectorAll(".pre").forEach((b) => { const on = Number(b.dataset.v) === this._ed.pct; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
       this._lightProfiles(true);
     }
   }
+  _icon() {
+    const c = this._cfg; // icon_url (an image, e.g. the integration's logo) or icon (mdi) replace the leaf
+    return c.icon_url ? `<img src="${esc(c.icon_url)}" alt="" draggable="false">` : `<ha-icon icon="${esc(c.icon || "mdi:leaf")}"></ha-icon>`;
+  }
+  /** psNow with the optimistic on/off of the main switch (a tap shows at once). */
+  _ps(now) {
+    const c = this._cfg, main = this._s(c.entity), states = Object.create(this._hass.states || {});
+    if (main) states[c.entity] = { ...main, state: this._v(c.entity) };
+    return psNow({ states }, { entity: c.entity, level: c.active_level, plan: c.plan, plan_active: c.plan_active, saved_today: c.saved_today, parts: c.parts }, now);
+  }
+  _stat(label, value, sub = "", extra = "") {
+    return `<div class="h-stat"><small>${esc(label)}</small><b ${extra}>${esc(value)}</b>${sub}</div>`;
+  }
+  /** Recorder statistics of saved_total: kr per day for the last 7 days, cached for 15 minutes across cards. */
+  _loadHistory() {
+    const id = this._cfg.saved_total, h = this._hass;
+    if (!id || this._cfg.history === false || !h?.callWS || !this._s(id)) return null;
+    const hit = HIST.get(id);
+    if (hit && (hit.p || Date.now() - hit.t < 15 * 60e3)) return hit.bars;
+    const now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+    const entry = { t: Date.now(), bars: hit?.bars || null, p: null };
+    entry.p = h.callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), end_time: now.toISOString(), statistic_ids: [id], period: "day", types: ["change"] })
+      .then((r) => { entry.bars = weekBars(r?.[id], new Date()); })
+      .catch(() => { entry.bars = entry.bars || null; })
+      .finally(() => { entry.p = null; entry.t = Date.now(); if (this.isConnected) this._update(); });
+    HIST.set(id, entry);
+    return entry.bars;
+  }
+  _spark(bars) {
+    if (!bars?.length) return "";
+    const sum = bars.reduce((a, x) => a + x.kr, 0);
+    if (sum < 0.01) return "";
+    const max = Math.max(...bars.map((x) => x.kr)), W = 7 * 12 - 3, H = 26;
+    const rects = bars.map((x, i) => {
+      const hgt = x.kr > 0 ? Math.max(3, (x.kr / max) * H) : 1.5;
+      const day = x.d.toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" });
+      return `<rect x="${i * 12}" y="${(H - hgt).toFixed(1)}" width="9" height="${hgt.toFixed(1)}" rx="${x.kr > 0 ? 2.5 : 0.75}" class="${x.kr > 0 ? "" : "z"}${i === 6 ? " td" : ""}"><title>${esc(day)}: ${esc(money(x.kr))}</title></rect>`;
+    }).join("");
+    return `<div class="h-stat spark"><small>Sidste 7 dage</small><b>ca. ${esc(moneyRound(sum))}</b><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(`Sparet de sidste 7 dage: ${bars.map((x) => money(x.kr)).join(", ")}`)}">${rects}</svg></div>`;
+  }
+  _progress(period, now, level) {
+    const x = Math.round(Math.min(1, Math.max(0, (now - period.s) / (period.e - period.s))) * 1000) / 10;
+    const tot = period.e - period.s;
+    const segs = period.niveauer?.length ? period.niveauer.filter((n) => n.e > n.s).map((n) => `<i style="flex:${((Math.min(n.e, period.e) - Math.max(n.s, period.s)) / tot).toFixed(4)};background:${LEVEL_COLORS[n.niveau] || "var(--rok)"}"></i>`).join("")
+      : `<i style="flex:1;background:${LEVEL_COLORS[level] || "var(--rok)"}"></i>`;
+    return `<div class="pg"><div class="pg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(x)}" aria-label="${esc(`Perioden er ${Math.round(x)} procent igennem`)}"><div class="pg-tr">${segs}</div><div class="pg-done" style="clip-path:inset(0 ${(100 - x).toFixed(1)}% 0 0)">${segs}</div><i class="pg-now" style="left:${x}%"></i></div>
+      <div class="pg-l"><span>${clock(period.s)}</span><span>${esc(left(period.e - now))} tilbage</span><span>${clock(period.e)}</span></div></div>`;
+  }
+  /** "Sparet indtil nu" counts on between the integration's updates (kr per hour since the last update, at most 15 min). */
+  _tickSaved() {
+    const el = this.shadowRoot?.querySelector("[data-tick]"); if (!el) return;
+    const [base, rate, t0] = el.dataset.tick.split("|").map(Number);
+    const v = base + (rate > 0 && t0 ? rate * Math.min(0.25, Math.max(0, (Date.now() - t0) / 36e5)) : 0);
+    const txt = `ca. ${money(v)}`; if (el.textContent !== txt) el.textContent = txt;
+  }
   _hero(now) {
-    const c = this._cfg, on = this._v(c.entity) === "on", L = this._levels();
-    const periods = planPeriods(this._s(c.plan), now);
-    const next = periods.find((p) => p.runs && p.s > now);
-    const tone = on ? "on" : next ? "plan" : "off";
-    const big = on ? "Til" : next ? "Planlagt" : "Fra";
-    let sub = "";
-    if (on) {
-      const endIso = this._s(c.plan_active)?.state === "on" ? this._s(c.plan_active)?.attributes?.slut : null;
-      const end = endIso ? new Date(endIso) : null;
-      sub = end && Number.isFinite(end.getTime()) ? `Kører nu til ${sameDay(now, end) ? "" : dayWord(now, end) + " "}kl. ${clock(end)}` : "Slået til i hånden – kører, til du slår den fra";
-    } else if (next) {
-      sub = `Næste: ${dayWord(now, next.s)} ${span(next.s, next.e)}${next.maks != null ? ` (op til ${kr(next.maks)} kr)` : ""}`;
-    } else {
-      const p = periods[0];
-      if (p) sub = `Dyrt ${dayWord(now, p.s)} ${span(p.s, p.e)}${p.maks != null ? ` (op til ${kr(p.maks)} kr)` : ""} · ${p.kor ? "planen er ikke slået til" : "ikke nødvendig"}`;
-      else sub = "Ingen dyre timer i dag eller i morgen";
+    const c = this._cfg, L = this._levels(), main = this._s(c.entity);
+    if (!main || ["unavailable", "unknown"].includes(main.state)) {
+      return `<div class="hero err"><div class="h-top"><div class="h-txt"><div class="h-eye"><span class="leaf">${this._icon()}</span><span>${esc(c.title)}</span></div>
+        <div class="h-big">Svarer ikke</div><div class="h-sub">Sparetilstand kan ikke nås lige nu. Den prøver igen af sig selv. Sker det tit, så genstart Home Assistant.</div></div>
+        <button class="pw" disabled aria-label="Sparetilstand svarer ikke"><ha-icon icon="mdi:power"></ha-icon><b>Venter</b></button></div></div>`;
     }
+    const on = this._v(c.entity) === "on", P = this._ps(now);
+    const periods = planPeriods(this._s(c.plan), now);
+    const cur = on ? periods.find((p) => p.runs && p.s <= now && now < p.e) : null;
+    const period = cur ? { s: cur.s, e: P.end && Math.abs(P.end - cur.e) > 6e4 ? P.end : cur.e, niveauer: cur.niveauer } : null;
+    const next = periods.find((p) => p.runs && p.s > now);
+    const level = L.active || L.shown, lvc = LEVEL_COLORS[level] || "var(--rok)";
+    const dry = P.dry ? `<em class="pill dry"><i></i>Prøvekørsel – intet slukkes rigtigt</em>` : "";
+    const pw = `<button class="pw ${on ? "on" : ""}" data-act="power" aria-pressed="${on}" aria-label="${on ? "Slå sparetilstand fra" : "Slå sparetilstand til"}"><ha-icon icon="mdi:power"></ha-icon><b>${on ? "Slå fra" : "Slå til"}</b></button>`;
+    const eye = (chip) => `<div class="h-eye"><span class="leaf">${this._icon()}</span><span>${esc(c.title)}</span>${chip}${dry}</div>`;
+    const pa = this._s(c.parts)?.attributes || {};
+    const savedSt = this._s(c.saved_today), powerSt = this._s(c.saved_power);
+    if (on) {
+      const end = period?.e || P.end;
+      const sub = end ? `Til ${sameDay(now, end) ? "" : dayWord(now, end) + " "}kl. ${clock(end)}` : "Slået til i hånden – kører, til du slår den fra";
+      const chip = `<em class="lvchip"><i></i>${esc(level)}${L.auto ? " · automatisk" : ""}</em>`;
+      const price = num(pa.pris_nu), limit = num(this._s(c.price_limit)?.state);
+      const stats = [];
+      if (price != null) stats.push(this._stat("Pris nu", `${kr(price)} kr`, limit != null ? `<em class="${price >= limit ? "up" : "dn"}">${price >= limit ? "over" : "under"} grænsen ${kr(limit)} kr</em>` : ""));
+      if (c.saved_today) {
+        const base = P.saved ?? 0, rate = num(powerSt?.attributes?.kr_pr_time), t0 = Date.parse(savedSt?.last_updated || "");
+        stats.push(this._stat("Sparet indtil nu", P.saved == null ? "–" : `ca. ${money(base)}`, P.best ? `<em>mest på ${esc(definite(P.best.name))}</em>` : "", P.saved == null ? "" : `data-tick="${base}|${rate || 0}|${Number.isFinite(t0) ? t0 : 0}"`));
+      }
+      if (c.saved_power) { const w = num(powerSt?.state); stats.push(this._stat("Sparer lige nu", w == null ? "–" : `${Math.round(w)} W`, num(powerSt?.attributes?.kr_pr_time) > 0 ? `<em>ca. ${esc(money(powerSt.attributes.kr_pr_time))} i timen</em>` : "")); }
+      return `<div class="hero on" style="--lvc:${lvc}"><div class="h-top"><div class="h-txt">${eye(chip)}
+        <div class="h-big">Kører nu</div><div class="h-sub">${esc(sub)}</div></div>${pw}</div>
+        ${period ? this._progress(period, now, level) : ""}
+        ${stats.length ? `<div class="h-stats n${stats.length}">${stats.join("")}</div>` : ""}</div>`;
+    }
+    const tone = next ? "plan" : "off", big = next ? "Planlagt" : "Fra";
+    let sub;
+    if (next) sub = `Næste: ${dayWord(now, next.s)} ${span(next.s, next.e)}${next.maks != null ? ` (op til ${kr(next.maks)} kr)` : ""}`;
+    else {
+      const p = periods[0];
+      sub = p ? `Dyrt ${dayWord(now, p.s)} ${span(p.s, p.e)}${p.maks != null ? ` (op til ${kr(p.maks)} kr)` : ""} · ${p.kor ? "planen er ikke slået til" : "ikke nødvendig"}` : this._s(c.plan) && !["unavailable", "unknown"].includes(this._s(c.plan).state) ? "Ingen dyre timer i dag eller i morgen" : "Planen kan ikke hentes lige nu";
+    }
+    const chip = `<em class="pill"><i></i>${esc(L.auto ? `Automatisk · ${L.shown}` : L.shown)}</em>`;
     const bs = this._extra("besparelse"), tot = totalSaving(bs, now);
-    const pill = L.auto ? `Automatisk · ${L.shown}` : L.shown;
-    const today = num(this._s(c.saved_today)?.state), total = num(this._s(c.saved_total)?.state), w = num(this._s(c.saved_power)?.state);
+    const day = P.saved >= 0.5 ? `<div class="h-day"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon><div><b>Sparede ca. ${esc(moneyRound(P.saved))} i dag</b>${P.best ? `<small>Mest på ${esc(definite(P.best.name))}</small>` : ""}</div></div>` : "";
+    const fc = tot && !/^Sparet/.test(tot) ? `<div class="h-save"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon><span>${esc(tot)}</span></div>` : "";
+    const total = num(this._s(c.saved_total)?.state);
     const stats = [
-      c.saved_today ? ["Sparet i dag", today == null ? "–" : `ca. ${kr(today)} kr`] : null,
-      c.saved_total ? ["Sparet i alt", total == null ? "–" : `ca. ${kr(total)} kr`] : null,
-      c.saved_power ? ["Sparer lige nu", w == null ? "–" : `${Math.round(w)} W`] : null,
+      c.saved_today ? this._stat("Sparet i dag", P.saved == null ? "–" : `ca. ${money(P.saved)}`) : "",
+      c.saved_total ? this._stat("Sparet i alt", total == null ? "–" : `ca. ${money(total)}`) : "",
+      this._spark(this._loadHistory()),
     ].filter(Boolean);
-    return `<div class="hero ${tone}"><div class="h-top"><div class="h-txt"><div class="h-eye"><span class="leaf"><ha-icon icon="mdi:leaf"></ha-icon></span><span>${esc(c.title)}</span><em class="pill"><i></i>${esc(pill)}</em></div>
-      <div class="h-big">${big}</div><div class="h-sub">${esc(sub)}</div>${tot ? `<div class="h-save"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon><span>${esc(tot)}</span></div>${bs?.metode ? `<div class="h-how">${esc(bs.metode)}</div>` : ""}` : ""}</div>
-      <button class="pw ${on ? "on" : ""}" data-act="power" aria-pressed="${on}" aria-label="${on ? "Slå sparetilstand fra" : "Slå sparetilstand til"}"><ha-icon icon="mdi:power"></ha-icon><b>${on ? "Slå fra" : "Slå til"}</b></button></div>
-      ${stats.length ? `<div class="h-stats n${stats.length}">${stats.map(([l, v]) => `<div class="h-stat"><small>${esc(l)}</small><b>${esc(v)}</b></div>`).join("")}</div>` : ""}</div>`;
+    return `<div class="hero ${tone}"><div class="h-top"><div class="h-txt">${eye(chip)}
+      <div class="h-big">${big}</div><div class="h-sub">${esc(sub)}</div>${day}${fc}${fc && bs?.metode ? `<div class="h-how">${esc(bs.metode)}</div>` : ""}</div>${pw}</div>
+      ${stats.length ? `<div class="h-stats n${stats.length}">${stats.join("")}</div>` : ""}</div>`;
   }
   _seg(entity, options, current, label, sub = () => "", cls = "") {
     if (!options?.length) return "";
@@ -394,24 +522,44 @@ class HAPowerSaveCard extends HTMLElement {
       ${c.light ? `<div class="ch"><div class="lbl">Lys</div>${this._seg(c.light, lightOpts, light, "Lys")}<p class="lead">${esc(LIGHT_INFO[light] || "")} Niveauet vælger lyset, men det kan ændres her.</p></div>` : ""}
       ${c.when ? `<div class="ch"><div class="lbl">Hvornår</div>${this._seg(c.when, whenOpts.map((o) => ({ v: o, label: WHEN_SHORT[o] || o })), when, "Hvornår")}${WHEN_INFO[when] ? `<p class="lead">${esc(WHEN_INFO[when])}</p>` : ""}</div>` : ""}`;
   }
+  _sortMode() {
+    if (this._sortPick) return this._sortPick;
+    try { const v = localStorage.getItem("shc-power-save-sort"); if (v === "impact" || v === "order") return v; } catch (e) { /* private mode */ }
+    return this._cfg.sort === "impact" ? "impact" : "order";
+  }
   _parts() {
     const c = this._cfg, L = this._levels(), mx = this._matrix(), on = this._v(c.entity) === "on";
-    const parts = this._s(c.parts)?.attributes?.dele;
+    const pst = this._s(c.parts), parts = pst?.attributes?.dele;
     const live = on && L.shown === L.active;
-    const head = `<div class="ph"><h3>Det slukker</h3><span class="pill sm"><i></i>${esc(L.shown)}${L.auto ? " · automatisk" : ""}</span></div>
-      <p class="lead">${on ? (live ? "Hvad hvert punkt gør lige nu." : "Sparetilstanden kører på et andet niveau lige nu.") : `Det her sker, når sparetilstanden kører på ${esc(L.shown)}.`}</p>`;
-    if (!Array.isArray(parts)) return [head, `<p class="lead">Listen mangler (${esc(c.parts || "parts")}).</p>`];
+    const mode = this._sortMode();
+    const sortBtn = Array.isArray(parts) && parts.length > 2 ? `<button class="srt" data-act="sort" aria-pressed="${mode === "impact"}" title="Sortér efter besparelse"><ha-icon icon="mdi:sort-descending"></ha-icon><span>Mest først</span></button>` : "";
+    const head = `<div class="ph"><h3>Det slukker</h3><div class="ph-r">${sortBtn}<span class="pill sm" style="--rt:${LEVEL_COLORS[L.shown] || "var(--ra)"}"><i></i>${esc(L.shown)}${L.auto ? " · automatisk" : ""}</span></div></div>
+      <p class="lead">${on ? (live ? "Hvad hvert punkt gør lige nu, og hvad det har sparet." : "Sparetilstanden kører på et andet niveau lige nu.") : `Det her sker, når sparetilstanden kører på ${esc(L.shown)}.`}</p>`;
+    if (!Array.isArray(parts)) return [head, `<p class="lead">${!pst || ["unavailable", "unknown"].includes(pst.state) ? "Listen over dele kan ikke hentes lige nu. Den kommer, når sparetilstanden svarer igen." : "Der er ingen dele at vise."}</p>`];
     const light = L.shown === L.active || !L.active ? this._v(c.light) : null;
-    const rows = parts.map((p) => {
-      const r = partOnLevel(p, L.shown, mx, p.del === "l" ? light : null);
+    const rows = sortRows(parts.filter((p) => p && typeof p === "object").map((p) => {
+      const r = partOnLevel(p, L.shown, mx, p.del === "l" ? light : null), amt = rowAmount(p);
+      return { p, r, on: r.on, amt: r.on || amt?.kind === "sparet" ? amt : null };
+    }), mode);
+    let fk = 0, sk = 0, fw = 0, sw = 0;
+    const html = rows.map(({ p, r, amt }) => {
+      if (r.on) { fk += num(p.forventet_kr) ?? 0; fw += num(p.forventet_kwh) ?? 0; }
+      sk += num(p.sparet_kr) ?? 0; sw += num(p.sparet_kwh) ?? 0;
       const st = live && r.on && p.status ? p.status : "";
-      const sv = rowSaving(p);
       const tone = st ? (p.tone === "ok" ? "ok" : p.tone === "wait" ? "wait" : "info") : "";
+      const main = amt ? (num(amt.kr) >= 0.005 ? money(amt.kr) : fmtKwh(amt.kwh)) : "";
+      const sub = amt ? `${amt.kind}${num(amt.kr) >= 0.005 && num(amt.kwh) >= 0.05 ? ` · ${fmtKwh(amt.kwh)}` : ""}` : "";
       return `<div class="pr ${r.on ? "" : "off"}"><span class="pi"><ha-icon icon="${esc(p.ikon || "mdi:power-plug-outline")}"></ha-icon></span>
-        <div class="pm"><b>${esc(p.navn)}</b>${r.on && r.info ? `<small>${esc(r.info)}</small>` : ""}${sv ? `<small class="sv">${esc(sv)}</small>` : ""}</div>
-        <div class="pc"><span class="chip ${r.on ? "do" : "no"}">${esc(r.text)}</span>${st ? `<span class="chip ${tone}">${esc(st)}</span>` : ""}</div></div>`;
+        <div class="pm"><b>${esc(p.navn ?? p.id ?? "")}</b>${r.on && r.info ? `<small>${esc(r.info)}</small>` : ""}
+        <div class="pc"><span class="chip ${r.on ? "do" : "no"}">${esc(r.text)}</span>${st ? `<span class="chip ${tone}">${esc(st)}</span>` : ""}</div></div>
+        ${amt ? `<div class="amt ${amt.kind}"><b>${esc(main)}</b><small>${esc(sub)}</small></div>` : ""}</div>`;
     }).join("");
-    return [head, `<div class="prs">${rows}</div>`];
+    // Totals: the integration's own numbers when it has them, else the sum of the rows.
+    const bs = this._extra("besparelse") || {};
+    const tf = num(bs.forventet_kr) ?? fk, tfw = num(bs.forventet_kwh) ?? fw, ts = num(bs.sparet_kr) ?? sk, tsw = num(bs.sparet_kwh) ?? sw;
+    const cell = (label, k, w, cls) => (k >= 0.005 || w >= 0.05 ? `<div class="pt ${cls}"><small>${label}</small><b>${esc(k >= 0.005 ? `ca. ${money(k)}` : fmtKwh(w))}</b>${k >= 0.005 && w >= 0.05 ? `<small>${esc(fmtKwh(w))}</small>` : ""}</div>` : "");
+    const tot = [cell(on ? "Forventet i perioden" : "Forventet næste gang", tf, tfw, "forventet"), cell("Sparet i dag", ts, tsw, "sparet")].filter(Boolean).join("");
+    return [head, `<div class="prs">${html}</div>${tot ? `<div class="ptot">${tot}</div>` : ""}`];
   }
   _timeline(p) {
     const tot = p.e - p.s; if (!(tot > 0) || !p.niveauer.length) return "";
@@ -423,7 +571,8 @@ class HAPowerSaveCard extends HTMLElement {
     const c = this._cfg, periods = planPeriods(this._s(c.plan), now), L = this._levels();
     const limit = num(this._s(c.price_limit)?.state), when = this._v(c.when);
     const lead = `<p class="lead">${limit != null ? `Grænse ${kr(limit)} kr · ` : ""}${esc((when || "").toLowerCase())}</p>`;
-    const rows = periods.length ? periods.map((p) => {
+    const pst = this._s(c.plan);
+    const rows = c.plan && (!pst || ["unavailable", "unknown"].includes(pst.state)) ? `<p class="lead">Planen kan ikke hentes lige nu. Den kommer, når sparetilstanden svarer igen.</p>` : periods.length ? periods.map((p) => {
       const [txt, tone] = p.runs ? ["Kører", "ok"] : p.kor ? ["Kører ikke – planen er ikke slået til", "wait"] : ["Ikke nødvendig", "no"];
       const multi = p.niveauer.length > 1 || L.auto;
       return `<div class="pl"><div class="pl-h"><div><b>${esc(dayWord(now, p.s).replace(/^./, (x) => x.toUpperCase()))} ${esc(span(p.s, p.e))}</b>${p.maks != null ? `<small>op til ${kr(p.maks)} kr</small>` : ""}</div><span class="chip ${tone}">${esc(txt)}</span></div>${multi ? this._timeline(p) : ""}</div>`;
@@ -479,12 +628,22 @@ class HAPowerSaveCard extends HTMLElement {
     const el = e.target.closest("[data-act]"); if (!el || el.disabled) return;
     const c = this._cfg, a = el.dataset.act;
     if (a === "power") this._set(c.entity, this._v(c.entity) === "on" ? "off" : "on");
+    else if (a === "sort") {
+      this._sortPick = this._sortMode() === "impact" ? "order" : "impact";
+      try { localStorage.setItem("shc-power-save-sort", this._sortPick); } catch (err) { /* private mode */ }
+      this._update();
+    }
     else if (a === "switch") this._set(el.dataset.entity, this._v(el.dataset.entity) === "on" ? "off" : "on");
     else if (a === "select") { if (this._v(el.dataset.entity) !== el.dataset.option) this._set(el.dataset.entity, el.dataset.option); }
     else if (a === "fn") { const k = el.dataset.key, id = FN_SW[k]; if (id) this._set(id, this._fnOn(k) ? "off" : "on"); }
     else if (a === "lp-open") this._lpOpen(el.dataset.rum);
     else if (a === "lp-lamp" && this._ed) { const s = this._ed.lys; s.has(el.dataset.id) ? s.delete(el.dataset.id) : s.add(el.dataset.id); this._lightProfiles(); }
     else if (a === "lp-flag" && this._ed) { this._ed[el.dataset.flag] = !this._ed[el.dataset.flag]; this._lightProfiles(); }
+    else if (a === "lp-pct" && this._ed) { this._ed.pct = Number(el.dataset.v) || this._ed.pct; this._lightProfiles(); }
+    else if ((a === "lp-all" || a === "lp-none") && this._ed) {
+      const r = (this._rooms() || []).find((x) => x.rum === this._ed.rum);
+      this._ed.lys = new Set(a === "lp-all" ? (r?.lamper || []).filter((l) => l && l.id).map((l) => l.id) : []); this._lightProfiles();
+    }
     else if (a === "lp-save") this._lpSave();
     else if (a === "lp-cancel") { this._ed = null; this._lightProfiles(); }
     else if (a === "lp-del") this._lpDelete();
@@ -546,10 +705,10 @@ h3{margin:0 0 12px;font-size:17px;font-weight:850}.lead{margin:8px 0 0;font-size
 .sg.on{background:color-mix(in srgb,var(--ra) 22%,transparent);box-shadow:inset 0 0 0 1.5px var(--ra)}.sg.on small{color:var(--primary-text-color)}.sg:active{transform:scale(.98)}
 @container(max-width:600px){.seg.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .prs{display:grid;margin-top:8px}
-.pr{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--l)}.pr:first-child{border-top:0}
+.pr{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--l)}.pr:first-child{border-top:0}
 .pi{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--rok) 14%,transparent);color:var(--rok)}.pi ha-icon{--mdc-icon-size:22px}
 .pm{min-width:0}.pm b{display:block;font-size:14.5px;font-weight:750}.pm small{display:block;margin-top:2px;font-size:12.5px;line-height:1.35;color:var(--m)}
-.pc{display:flex;flex-direction:column;align-items:flex-end;gap:5px;min-width:0}
+.pc{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;min-width:0}.pc .chip{padding:3px 9px;font-size:12px}
 .chip{display:inline-block;max-width:100%;padding:5px 10px;border-radius:999px;font-size:12.5px;font-weight:750;line-height:1.25;text-align:center;border:1px solid var(--l);background:var(--in)}
 .chip.do{border-color:color-mix(in srgb,var(--rok) 55%,transparent);background:color-mix(in srgb,var(--rok) 14%,transparent)}
 .chip.no{color:var(--m);font-weight:600}.chip.ok{background:var(--rok);border-color:var(--rok);color:#05291a}
@@ -562,13 +721,37 @@ h3{margin:0 0 12px;font-size:17px;font-weight:850}.lead{margin:8px 0 0;font-size
 .ids{display:grid;gap:2px}.id{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--l)}.id:first-child{border-top:0}.id .pm small{font-size:13px;color:var(--primary-text-color)}
 .chip{max-width:100%;overflow-wrap:anywhere}
 [hidden]{display:none!important}
+.amt{display:flex;flex-direction:column;align-items:flex-end;min-width:0;padding-top:2px;text-align:right;font-variant-numeric:tabular-nums}.amt b{font-size:15px;font-weight:800;white-space:nowrap}.amt small{margin-top:1px;font-size:11.5px;color:var(--m);white-space:nowrap}.amt.sparet b{color:var(--rok)}
+.ptot{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px;padding-top:12px;border-top:1px solid var(--l)}.pt{min-width:0;padding:10px 12px;border-radius:14px;background:var(--in);border:1px solid var(--l)}.pt small{display:block;font-size:12px;color:var(--m)}.pt b{display:block;margin-top:2px;font-size:16px;font-weight:850;font-variant-numeric:tabular-nums}.pt.sparet b{color:var(--rok)}
+.ph-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.srt{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 10px;border-radius:999px;border:1px solid var(--l);background:none;font-size:12.5px;font-weight:750;color:var(--m);cursor:pointer}.srt ha-icon{--mdc-icon-size:16px}.srt[aria-pressed="true"]{color:var(--primary-text-color);border-color:var(--ra);background:color-mix(in srgb,var(--ra) 16%,transparent)}
+.lvchip{display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:999px;font-style:normal;font-size:13px;font-weight:800;white-space:nowrap;border:1px solid color-mix(in srgb,var(--lvc) 70%,transparent);background:color-mix(in srgb,var(--lvc) 20%,transparent);transition:background-color .4s,border-color .4s}.lvchip i{width:8px;height:8px;border-radius:50%;background:var(--lvc);box-shadow:0 0 0 3px color-mix(in srgb,var(--lvc) 25%,transparent)}
+.pill.dry{--rt:var(--rwarn);font-size:12px}
+.leaf img{width:30px;height:30px;object-fit:contain;display:block}
+.hero.on .leaf{animation:psBreathe 4s ease-in-out infinite}@keyframes psBreathe{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--rt) 12%,transparent)}}
+.hero.err{--rt:var(--rwarn)}.pw:disabled{opacity:.45;cursor:default;transform:none}
+.pg{display:grid;gap:7px}.pg-bar{position:relative;height:12px}.pg-tr,.pg-done{position:absolute;inset:0;display:flex;gap:2px;border-radius:8px;overflow:hidden}.pg-tr{opacity:.22}.pg-tr i,.pg-done i{display:block;min-width:2px}
+.pg-now{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#fff;border:3px solid var(--lvc,var(--rok));box-shadow:0 1px 5px rgba(0,0,0,.4)}
+.pg-l{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:650;color:var(--m);font-variant-numeric:tabular-nums}.pg-l span:nth-child(2){color:var(--primary-text-color)}
+.h-stat em{display:block;margin-top:2px;font-style:normal;font-size:11.5px;line-height:1.3;color:var(--m);overflow-wrap:anywhere}.h-stat em.up{color:var(--rwarn)}.h-stat em.dn{color:var(--rok)}
+.spark svg{display:block;max-width:100%;height:26px;margin-top:6px}.spark rect{fill:color-mix(in srgb,var(--rok) 70%,transparent)}.spark rect.td{fill:var(--rok)}.spark rect.z{fill:color-mix(in srgb,var(--primary-text-color) 16%,transparent)}
+.h-day{display:flex;align-items:flex-start;gap:10px;margin-top:12px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--rok) 12%,transparent);border:1px solid color-mix(in srgb,var(--rok) 35%,transparent)}.h-day ha-icon{flex:none;--mdc-icon-size:22px;color:var(--rok)}.h-day b{display:block;font-size:15px;line-height:1.3}.h-day small{display:block;margin-top:1px;font-size:12.5px;color:var(--m)}.h-day div{min-width:0}
 .sws.tight{margin-top:10px}.lrs{display:grid;margin-top:8px}
 .lr{display:flex;align-items:center;gap:10px;width:100%;padding:11px 0;border:0;border-top:1px solid var(--l);background:none;text-align:left;cursor:pointer}.lr:first-child{border-top:0}.lr .pm{flex:1}.lr>ha-icon{flex:none;color:var(--m)}.lr .pill,.lr .chip{flex:none}.lr .pm small{overflow-wrap:anywhere}
-.le{display:grid;gap:8px;padding:12px;margin:8px 0;border-radius:16px;border:1px solid var(--ra);background:var(--in)}.le-h b{font-size:15px}.le .lbl{margin-top:4px}
-.lamps{display:grid;gap:4px}.lamp{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:6px 8px;border:1px solid var(--l);border-radius:12px;background:none;text-align:left;cursor:pointer;font-size:13.5px}.lamp.on{border-color:var(--ra)}.lamp span{flex:1;min-width:0;overflow-wrap:anywhere}.lamp em{flex:none;font-style:normal;font-size:11.5px;color:var(--m);border:1px solid var(--l);border-radius:999px;padding:1px 7px}.lamp ha-icon{flex:none;--mdc-icon-size:20px;color:var(--ra)}
-.rng{display:flex;align-items:center;gap:12px}.rng input{flex:1;min-width:0;accent-color:var(--ra);height:32px}.rng b{flex:none;min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
-.le-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.btn{min-height:40px;padding:8px 16px;border-radius:12px;border:1px solid var(--l);background:var(--in);font-weight:750;font-size:14px;cursor:pointer}.btn.pri{background:var(--ra);border-color:var(--ra);color:#06222f}.btn.bad{margin-left:auto;color:var(--rbad);border-color:color-mix(in srgb,var(--rbad) 60%,transparent)}
-@container(max-width:520px){.pr{grid-template-columns:36px minmax(0,1fr);row-gap:7px}.pi{width:36px;height:36px}.pc{grid-column:2;flex-direction:row;flex-wrap:wrap;justify-content:flex-start}}
+.le{display:grid;gap:10px;padding:14px;margin:8px 0;border-radius:18px;border:1px solid color-mix(in srgb,var(--ra) 70%,transparent);background:var(--in);box-shadow:0 8px 24px -14px color-mix(in srgb,var(--ra) 60%,transparent)}.le-h b{display:block;font-size:16px;font-weight:850}.le-h small{display:block;margin-top:2px;font-size:12.5px;color:var(--m)}.le .lbl{margin:6px 0 0}
+.lbl2{display:flex;align-items:center;justify-content:space-between;gap:8px}.lnks{display:flex;gap:4px;text-transform:none;letter-spacing:0}.lnk{min-height:32px;padding:4px 10px;border:0;border-radius:9px;background:none;color:var(--ra);font-size:13px;font-weight:750;cursor:pointer}
+.le-sw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.le-sw .sw{min-height:56px;padding:9px 12px}
+@container(max-width:420px){.le-sw{grid-template-columns:minmax(0,1fr)}.le{padding:12px}}
+.lri{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:color-mix(in srgb,var(--primary-text-color) 7%,transparent);color:var(--m)}.lri ha-icon{--mdc-icon-size:20px}.lr.has .lri{background:color-mix(in srgb,var(--rwarn) 16%,transparent);color:var(--rwarn)}
+.lamps{display:flex;flex-wrap:wrap;gap:7px}.lamp{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:40px;padding:6px 12px 6px 9px;border:1px solid var(--l);border-radius:999px;background:var(--s);text-align:left;cursor:pointer;font-size:13.5px;font-weight:650;transition:background-color .15s,border-color .15s}.lamp span{min-width:0;overflow-wrap:anywhere}.lamp ha-icon{flex:none;--mdc-icon-size:19px;color:var(--m)}.lamp.on{border-color:var(--ra);background:color-mix(in srgb,var(--ra) 20%,transparent)}.lamp.on ha-icon{color:var(--rwarn)}.lamp .ck{--mdc-icon-size:16px;color:var(--ra)!important;margin-right:-3px}.lamp:active{transform:scale(.97)}
+.rng{display:flex;align-items:center;gap:14px}.rng output{flex:none;min-width:54px;text-align:right;font-size:18px;font-weight:850;font-variant-numeric:tabular-nums}
+.rng input{--p:25%;flex:1;min-width:0;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:pan-y}
+.rng input::-webkit-slider-runnable-track{height:10px;border-radius:10px;background:linear-gradient(90deg,var(--ra) var(--p),color-mix(in srgb,var(--primary-text-color) 14%,transparent) var(--p))}
+.rng input::-moz-range-track{height:10px;border-radius:10px;background:color-mix(in srgb,var(--primary-text-color) 14%,transparent)}.rng input::-moz-range-progress{height:10px;border-radius:10px;background:var(--ra)}
+.rng input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-9px;border-radius:50%;background:#fff;border:3px solid var(--ra);box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.rng input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--ra);box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.pres{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.pre{min-height:36px;border-radius:11px;border:1px solid var(--l);background:var(--s);font-size:13px;font-weight:750;cursor:pointer;font-variant-numeric:tabular-nums}.pre.on{border-color:var(--ra);background:color-mix(in srgb,var(--ra) 20%,transparent)}
+.le-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 16px;border-radius:13px;border:1px solid var(--l);background:var(--s);font-weight:750;font-size:14px;cursor:pointer}.btn ha-icon{--mdc-icon-size:18px}.btn.pri{flex:1 1 120px;background:var(--ra);border-color:var(--ra);color:#06222f}.btn.bad{color:var(--rbad);border-color:color-mix(in srgb,var(--rbad) 60%,transparent)}.btn:active{transform:scale(.98)}
+@container(max-width:520px){.pr{grid-template-columns:36px minmax(0,1fr) auto;gap:10px}.pi{width:36px;height:36px}.amt b{font-size:14px}}
 .price{margin:0 -4px 6px}.price>*{display:block}
 .pls{display:grid;gap:10px;margin-top:12px}.pl{padding:12px 14px;border-radius:15px;background:var(--in);border:1px solid var(--l)}
 .pl-h{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}.pl-h b{display:block;font-size:15px}.pl-h small{display:block;margin-top:2px;font-size:12.5px;color:var(--m)}
@@ -591,8 +774,8 @@ summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;
 .ab{display:grid;gap:10px}.ab p{display:flex;gap:10px;margin:0;font-size:13px;line-height:1.45;color:var(--m)}.ab ha-icon{flex:none;--mdc-icon-size:20px;color:var(--ra)}.ab b{color:var(--primary-text-color)}
 button:focus-visible,summary:focus-visible{outline:2px solid var(--ra);outline-offset:2px}
 @container(max-width:470px){ha-card{padding:12px;gap:12px}.panel{padding:14px}.hero{padding:16px}.h-top{grid-template-columns:minmax(0,1fr) auto}.pw{width:92px;height:92px}.pw ha-icon{--mdc-icon-size:30px}.h-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.h-stat{padding:9px 10px}.h-stat b{font-size:15px}.sg{padding:7px 4px}.sg b{font-size:13.5px}.st-v{min-width:66px}.mx-n{font-size:13px}.mx-c{font-size:11.5px;padding:4px 2px}.mx-r{grid-template-columns:minmax(96px,1.4fr) repeat(3,minmax(0,1fr));gap:5px}.stp{width:38px;height:38px}}
-@container(max-width:360px){.h-top{grid-template-columns:minmax(0,1fr)}.pw{width:100%;height:56px;flex-direction:row;border-radius:16px}.h-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (prefers-reduced-motion:reduce){.pw,.sg,.sw>i,.sw>i::after,summary ha-icon{transition:none}}
+@container(max-width:360px){.h-top{grid-template-columns:minmax(0,1fr)}.pw{width:100%;height:56px;flex-direction:row;border-radius:16px}.h-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.h-stats.n3>:last-child{grid-column:1/-1}}
+@media (prefers-reduced-motion:reduce){.pw,.sg,.sw>i,.sw>i::after,summary ha-icon,.lvchip,.lamp{transition:none}.hero.on .leaf{animation:none}}
 `;
 
 if (!customElements.get("ha-power-save-card")) customElements.define("ha-power-save-card", HAPowerSaveCard);

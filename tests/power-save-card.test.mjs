@@ -3,7 +3,8 @@ process.env.TZ = "Europe/Copenhagen";
 import assert from "node:assert/strict";
 import { installFakeDom } from "./helpers/fake-dom.mjs";
 installFakeDom();
-const { partOnLevel, levelBlurb, shownLevel, planPeriods, span, dayWord, fmtKr, fmtKwh, rowSaving, totalSaving, profilResume } = await import("../src/cards/ha-power-save-card/ha-power-save-card.js");
+const { partOnLevel, levelBlurb, shownLevel, planPeriods, span, dayWord, fmtKr, fmtKwh, rowSaving, totalSaving, profilResume, rowAmount, sortRows, weekBars, lampNames } = await import("../src/cards/ha-power-save-card/ha-power-save-card.js");
+const { psNow, psIds, daySummary, definite, left, moneyRound } = await import("../src/cards/shared/power-save.js");
 
 const mx = { Let: { l: "Normalt", p: 1, s: 1, k: 1, u: 1, v: 0, e: 0 }, Mellem: { l: "Svagt", p: 1, s: 1, k: 1, u: 1, v: 1, e: 1 }, Fuld: { l: "Slukket", p: 1, s: 1, k: 1, u: 1, v: 1, e: 1 } };
 const heat = { del: "v", navn: "Heat pump", gor: "Slukkes", info: "District heating takes over" };
@@ -57,4 +58,32 @@ assert.equal(rowSaving({ forventet_kr: 0, forventet_kwh: 0.03 }), "");
 assert.equal(rowSaving({ forventet_kr: 0.003, forventet_kwh: 0.2 }), "forventet 0,2 kWh", "kWh alone when kr is missing");
 assert.equal(rowSaving({ forventet_kr: 0.45, forventet_kwh: 0.04 }), "forventet ca. 0,45 kr", "kWh under 0,05 is left out");
 assert.equal(rowSaving({ aktiv: true, sparet_kr: 0, sparet_kwh: 0, forventet_kr: 2 }), "forventet ca. 2 kr", "nothing saved yet falls back to expected");
+// polish 2026-12-02: amounts, sorting, week bars, lamp names, live state
+assert.deepEqual(rowAmount({ forventet_kr: 3.2, forventet_kwh: 0.6 }), { kr: 3.2, kwh: 0.6, kind: "forventet" });
+assert.equal(rowAmount({ aktiv: true, sparet_kr: 1.5, forventet_kr: 3 }).kind, "sparet");
+assert.equal(rowAmount({ navn: "x" }), null, "missing fields: no number");
+const rs = [{ on: true, amt: { kr: 1 } }, { on: false, amt: { kr: 9 } }, { on: true, amt: { kr: 5 } }, { on: true, amt: null }];
+assert.deepEqual(sortRows(rs, "impact").map((r) => r.amt?.kr ?? null), [5, 1, null, 9], "biggest first, parts not on the level last");
+assert.equal(sortRows(rs, "order"), rs);
+const wn = new Date("2026-12-02T15:00:00+01:00");
+const wb = weekBars([{ start: new Date("2026-12-01T00:00:00+01:00").getTime(), change: 4.5 }, { start: "2026-12-02T00:00:00+01:00", change: 2 }, { start: "2026-11-20T00:00:00+01:00", change: 9 }, { start: "x", change: 1 }], wn);
+assert.deepEqual(wb.map((x) => x.kr), [0, 0, 0, 0, 0, 4.5, 2]);
+assert.equal(weekBars(null, wn).length, 7);
+assert.deepEqual(lampNames([{ id: "a", navn: "Spejl" }, { id: "b", navn: "Spejl" }, { id: "c" }, { id: "d", navn: "Spejl" }]), ["Spejl", "Spejl 2", "c", "Spejl 3"]);
+assert.equal(definite("Varmepumper"), "varmepumperne"); assert.equal(definite("Standby-stik"), "standby-stikkene"); assert.equal(definite("Noget nyt"), "noget nyt");
+assert.equal(daySummary(21.4, { name: "Varmepumper", kr: 9.8 }), "Sparede ca. 21 kr i dag – mest på varmepumperne");
+assert.equal(daySummary(0.2, null), ""); assert.equal(daySummary(3.2, null), "Sparede ca. 3,20 kr i dag");
+assert.equal(left(5 * 36e5 + 20 * 6e4), "5 t 20 min"); assert.equal(left(12 * 6e4), "12 min");
+assert.equal(moneyRound(54.2), "54 kr");
+const st = (o) => ({ states: Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "string" ? { state: v, attributes: {} } : v])) });
+const H = st({ "switch.sp": "on", "sensor.sp_aktivt_niveau": "Mellem", "binary_sensor.sp_plan_aktiv_nu": { state: "on", attributes: { slut: "2026-12-02T21:15:00+01:00" } },
+  "sensor.sp_plan": { state: "1", attributes: { blocks: [{ start: "2026-12-02T07:15:00+01:00", end: "2026-12-02T21:15:00+01:00" }], perioder: [{ start: "2026-12-02T07:15:00+01:00", slut: "2026-12-02T21:15:00+01:00", niveauer: [{ start: "2026-12-02T07:15:00+01:00", slut: "2026-12-02T21:15:00+01:00", niveau: "Mellem" }], ny_ting: 1 }] } },
+  "sensor.sp_sparet_i_dag": { state: "6.4", attributes: { dato: "2026-12-02", dele: { Lys: { kr: 2 }, Varmepumper: { kr: 4.4 } } } } });
+const ids = psIds(H, { entity: "sensor.sp_status" });
+assert.equal(ids.entity, "switch.sp", "the status sensor leads to the switch"); assert.equal(ids.saved_today, "sensor.sp_sparet_i_dag");
+const P = psNow(H, ids, wn);
+assert.equal(P.on, true); assert.equal(P.level, "Mellem"); assert.equal(P.period.niveauer.length, 1);
+assert.equal(Math.round(P.progress * 100), 55); assert.equal(P.saved, 6.4); assert.equal(P.best.name, "Varmepumper");
+assert.equal(psNow(st({ "switch.sp": "unavailable" }), psIds(st({}), { entity: "switch.sp" }), wn).ok, false);
+assert.equal(psNow(st({}), {}, wn).ok, false, "nothing configured: no crash");
 console.log("power save card tests passed");
