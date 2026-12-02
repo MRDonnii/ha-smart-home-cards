@@ -6,10 +6,10 @@ const cfg = { kwh_per_m3: 11, efficiency: 0.9, gas_fixed_year: 2400, service_yea
 const r = monthCompare({ kwh: 1980, month: "2026-10", days: 31, gasPrice: 14, heatPrice: 0.6, cfg, now: new Date(2026, 11, 1) });
 assert.equal(Math.round(r.m3), 200);
 assert.equal(Math.round(r.gas), 200 * 14 + 300);        // 2.800 + (2.400 + 1.200) / 12
-assert.equal(Math.round(r.heat), Math.round(1980 * 0.6 + 300));
+assert.equal(Math.round(r.heat), Math.round(1980 * 0.6 + (3600 / 365) * 31)); // fixed amount per day since 1.5.0
 assert.equal(Math.round(r.saved), Math.round(r.gas - r.heat));
 const half = monthCompare({ kwh: 0, month: "2026-04", days: 15, gasPrice: 14, heatPrice: 0.6, cfg });
-assert.equal(Math.round(half.heat), 150);                // fixed amounts follow the days in the month
+assert.equal(Math.round(half.heat), Math.round((3600 / 365) * 15)); // fixed amounts follow the days
 assert.equal(priceFor("2026-05", { "2026-05": 11.9 }, 14), 11.9);
 assert.equal(priceFor("2026-04", { "2026-05": 11.9 }, 14), 14);
 console.log("gas savings card tests passed");
@@ -27,3 +27,15 @@ assert.ok(pJul > 11 && pJul < 13, "juli ≈ 12 kr"); assert.ok(pJan > 15, "janua
 const flat = seasonIndex({}, new Date(2026, 10, 24)); assert.equal(Math.round(flat[0] * 100), 110);
 assert.equal(predictPrice(null, 15, 10, 0), 15);
 console.log("gas price prediction tests passed");
+
+// Fixed district heating amount spread per day, with a new tariff from its own date (Claude AI, 2026-12-02).
+{
+  const { heatFixedYear } = await import("../src/cards/ha-gas-savings-card/ha-gas-savings-card.js");
+  const cfg = { kwh_per_m3: 11, efficiency: 0.9, gas_fixed_year: 0, service_year: 0, heat_fixed_year: 3290, heat_fixed_tariffs: [{ from: "2027-02-01", year: 3569 }] };
+  const assert = (await import("node:assert/strict")).default;
+  assert.equal(heatFixedYear(cfg, "2026-12-15"), 3290);
+  assert.equal(heatFixedYear(cfg, "2027-02-15"), 3569);
+  assert.equal(heatFixedYear({ heat_fixed_month: 100 }, "2026-12-15"), 1200);
+  const nov = monthCompare({ kwh: 0, month: "2026-11", gasPrice: 10, cfg, days: 30, heatPrice: 0.6, now: new Date(2027, 0, 1) });
+  assert.ok(Math.abs(nov.heat - (3290 / 365) * 30) < 1e-9);
+}

@@ -7,12 +7,22 @@ import { keepScroll } from "../shared/keep-scroll.js";
 import { countUp } from "../shared/count-up.js";
 import { PRICE_HERO_STYLE } from "../shared/price-hero.js";
 
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 const daysIn = (k) => new Date(+k.slice(0, 4), +k.slice(5), 0).getDate();
+
+/** District heating's fixed amount per year on a date (YYYY-MM-DD). heat_fixed_tariffs: [{from, year}] wins, then
+ * heat_fixed_year, then the old heat_fixed_month × 12. It is spread per day, so a 30-day month costs less than a
+ * 31-day one, and a new tariff starts on its own date (Claude AI, 2026-12-02). */
+export function heatFixedYear(cfg, date) {
+  const list = Array.isArray(cfg.heat_fixed_tariffs) ? cfg.heat_fixed_tariffs.filter((t) => t && String(t.from) <= date && Number.isFinite(+t.year)) : [];
+  if (list.length) return +list.sort((a, b) => String(a.from).localeCompare(String(b.from))).at(-1).year;
+  return Number(cfg.heat_fixed_year) > 0 ? Number(cfg.heat_fixed_year) : (Number(cfg.heat_fixed_month) || 0) * 12;
+}
+const today = () => new Date().toLocaleDateString("sv-SE");
 
 /** One month: what gas would have cost for the same heat, and what district heating cost. */
 export function monthCompare({ kwh, month, gasPrice, cfg, days, heatPrice, now = new Date() }) {
@@ -20,7 +30,7 @@ export function monthCompare({ kwh, month, gasPrice, cfg, days, heatPrice, now =
   const m3 = kwh / (cfg.kwh_per_m3 * cfg.efficiency);
   const gasFixed = ((cfg.gas_fixed_year + cfg.service_year) / 12) * share;
   const gas = m3 * gasPrice + gasFixed;
-  const heat = kwh * heatPrice + cfg.heat_fixed_month * share;
+  const heat = kwh * heatPrice + (heatFixedYear(cfg, `${month}-15`) / 365) * days;
   return { month, kwh, m3, gasPrice, gas, heat, saved: gas - heat, partial: month === ym(now) };
 }
 /** Et gasår fra regningerne (gas-kWh og samlet pris pr. m³ pr. måned) mod fjernvarme til dagens pris for samme varme. */
@@ -29,7 +39,7 @@ export function yearCompare(year, h, cfg, heatPrice) {
   const m3 = kwh.reduce((s, v) => s + v / cfg.kwh_per_m3, 0);
   const gas = kwh.reduce((s, v, i) => s + (v / cfg.kwh_per_m3) * (price[i] || 0), 0) + (cfg.history_fixed_year || 0) + (cfg.service_year || 0);
   const heatKwh = kwh.reduce((s, v) => s + v, 0) * cfg.efficiency;
-  const heat = heatKwh * heatPrice + cfg.heat_fixed_month * 12;
+  const heat = heatKwh * heatPrice + heatFixedYear(cfg, today());
   return { year, m3, gas, heatKwh, heat, saved: gas - heat, avgM3: m3 > 0 ? (gas - (cfg.service_year || 0)) / m3 : NaN };
 }
 /** Gasprisens sæsonmønster (bruger, 2026-11-24: "prediktion for gas og hvis den falder eller stiger"). Grundformen er
@@ -100,7 +110,7 @@ class HAGasSavingsCard extends HTMLElement {
     const pX = (i, len) => P + (i / Math.max(1, len - 1)) * (W - P * 2), pY = (v) => H - 22 - (v / pmax) * (H - 40);
     // 3) kr pr. kWh varme opdelt
     const gVar = gasNow / (c.kwh_per_m3 * c.efficiency), gFix = yearKwh > 0 ? (c.gas_fixed_year + c.service_year) / yearKwh : 0;
-    const hVar = heatPrice, hFix = yearKwh > 0 ? (c.heat_fixed_month * 12) / yearKwh : 0;
+    const hVar = heatPrice, hFix = yearKwh > 0 ? (heatFixedYear(c, today())) / yearKwh : 0;
     const kmax = Math.max(gVar + gFix, hVar + hFix);
     // 4) Følsomhed: årlig besparelse ved forskellige gaspriser
     const kwhMax = Math.max(...rows.map((r) => r.kwh), ...(forecast.map((r) => r.kwh)), 1);
@@ -188,7 +198,7 @@ class HAGasSavingsCard extends HTMLElement {
   _sensHtml(c, gNow, forecast, yearKwh, heatPrice, paid) {
     if (!Number.isFinite(gNow)) return "";
     const m3 = forecast.length ? forecast.reduce((s, r) => s + r.m3, 0) : yearKwh > 0 ? yearKwh / (c.kwh_per_m3 * c.efficiency) : NaN;
-    const heat = forecast.length ? forecast.reduce((s, r) => s + r.heat, 0) : yearKwh * heatPrice + c.heat_fixed_month * 12;
+    const heat = forecast.length ? forecast.reduce((s, r) => s + r.heat, 0) : yearKwh * heatPrice + heatFixedYear(c, today());
     if (!Number.isFinite(m3)) return "";
     const fixed = c.gas_fixed_year + c.service_year;
     const lo = Math.max(1, Math.floor(gNow) - 3), hi = Math.max(18, Math.ceil(gNow) + 2);
@@ -258,7 +268,7 @@ class HAGasSavingsCard extends HTMLElement {
     const fMax = Math.max(1, ...forecast.map((r) => Math.max(r.gas, r.heat)));
     const trend = (() => { const ks = Object.keys(months).sort(); if (ks.length < 2) return NaN; const a = Number(months[ks[ks.length - 2]]), b = Number(months[ks[ks.length - 1]]); return a > 0 ? (b - a) / a * 100 : NaN; })();
     const yearSaved = forecast.length ? forecast.reduce((a, r) => a + r.saved, 0) : Number.isFinite(yearKwh)
-      ? (yearKwh / (c.kwh_per_m3 * c.efficiency)) * (gasNow || gasAvg) + c.gas_fixed_year + c.service_year - (yearKwh * heatPrice + c.heat_fixed_month * 12)
+      ? (yearKwh / (c.kwh_per_m3 * c.efficiency)) * (gasNow || gasAvg) + c.gas_fixed_year + c.service_year - (yearKwh * heatPrice + heatFixedYear(c, today()))
       : NaN;
     // Salget af det gamle gasfyr tæller med i afbetalingen (bruger, 2026-11-24: "vi solgte vores gamle fyr for 2000kr").
     const credit = Number(c.credit) || 0; const paid = saved + credit;
@@ -273,7 +283,7 @@ class HAGasSavingsCard extends HTMLElement {
     <div class="xtop"><div><div class="xeye">${esc(c.title)}<span class="xpill"><i></i>${saved >= 0 ? "Billigere end gas" : "Dyrere end gas"}</span></div>
       <div class="xmega"><b data-count="${Math.round(Math.abs(saved))}">${fmt(Math.abs(saved))}</b><span>${saved >= 0 ? "kr sparet" : "kr dyrere"}</span></div>
       <div class="xsub">${c.switch_date ? `siden ${new Date(`${c.switch_date}T12:00:00`).toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" })}` : ""}${gasTot > 0 ? ` · ${fmt(Math.abs(saved / gasTot) * 100)} % ${saved >= 0 ? "billigere" : "dyrere"}` : ""}</div>
-      <div class="xmeta"><span><small>Gas i dag</small><b>${fmt(gasNow || gasAvg, 2)} kr/m³${Number.isFinite(trend) ? ` ${trend >= 0 ? "▲" : "▼"} ${fmt(Math.abs(trend), 1)} %` : ""}</b></span><span><small>Fjernvarme</small><b>${fmt(heatPrice, 2)} kr/kWh + ${fmt(c.heat_fixed_month)} kr/md.</b></span></div></div>
+      <div class="xmeta"><span><small>Gas i dag</small><b>${fmt(gasNow || gasAvg, 2)} kr/m³${Number.isFinite(trend) ? ` ${trend >= 0 ? "▲" : "▼"} ${fmt(Math.abs(trend), 1)} %` : ""}</b></span><span><small>Fjernvarme</small><b>${fmt(heatPrice, 2)} kr/kWh + ${fmt(heatFixedYear(c, today()) / 12)} kr/md.</b></span></div></div>
     <div class="ring"><svg viewBox="0 0 150 150"><circle class="bg" cx="75" cy="75" r="${R}"/><circle class="arc" cx="75" cy="75" r="${R}" stroke-dasharray="${(C * pct / 100).toFixed(1)} ${C.toFixed(1)}"/></svg>
       <div class="ring-in"><b data-count="${Math.round(pct)}" data-suf="%">${fmt(pct)}%</b><span>betalt hjem</span>${c.investment ? `<small>af ${fmt(c.investment)} kr</small>` : ""}</div></div></div>
     <div class="xstats">

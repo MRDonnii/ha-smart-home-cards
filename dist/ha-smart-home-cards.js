@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.343 */
+/* MRDonnii Smart Home Cards v0.5.344 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -664,9 +664,9 @@ function deviceName(hass, entity) {
 var sinceText = (iso2) => {
   const date2 = new Date(iso2);
   if (Number.isNaN(date2.getTime())) return "";
-  const today = /* @__PURE__ */ new Date();
+  const today2 = /* @__PURE__ */ new Date();
   const time = date2.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
-  if (date2.toDateString() === today.toDateString()) return `i dag ${time}`;
+  if (date2.toDateString() === today2.toDateString()) return `i dag ${time}`;
   return `${date2.toLocaleDateString("da-DK", { day: "numeric", month: "numeric" })} kl. ${time}`;
 };
 function fillAlertText(text2, entity, hass) {
@@ -10542,8 +10542,8 @@ var HATeslaGlanceCard = class extends HTMLElement {
       if (v == null) return;
       stats.push(`<div class="stat"><span>${esc5(label2)}</span><b>${esc5(this._fmt(v, digits))}<small>${esc5((this._unit(id) || unitFallback).replace(/^DKK/, "kr"))}</small></b></div>`);
     };
-    const today = this._num(c2.energy_today), todayCost = this._num(c2.cost_today);
-    if (today != null) stats.push(`<div class="stat"><span>I dag</span><b>${esc5(this._fmt(today, 1))}<small>kWh</small>${todayCost != null ? `<small> \xB7 ${esc5(this._fmt(todayCost, 0))} kr</small>` : ""}</b></div>`);
+    const today2 = this._num(c2.energy_today), todayCost = this._num(c2.cost_today);
+    if (today2 != null) stats.push(`<div class="stat"><span>I dag</span><b>${esc5(this._fmt(today2, 1))}<small>kWh</small>${todayCost != null ? `<small> \xB7 ${esc5(this._fmt(todayCost, 0))} kr</small>` : ""}</b></div>`);
     stat("Denne m\xE5ned", c2.energy_month, 0, "kWh");
     stat("Pris pr. km", c2.cost_per_km, 2, "kr/km");
     stat("Forbrug", c2.efficiency, 0, "Wh/km");
@@ -12289,7 +12289,7 @@ var PoolForecastCard = class extends HTMLElement {
     if (!this.shadowRoot) return;
     const forecastState = this._hass?.states?.[this.config?.forecast_entity];
     const points = this._mergePoints();
-    const today = points.length ? points[0].temp : this._num(forecastState?.state);
+    const today2 = points.length ? points[0].temp : this._num(forecastState?.state);
     const tomorrow = points.length > 1 ? points[1].temp : this._num(forecastState?.state);
     const last = points.length ? points[points.length - 1].temp : null;
     const currentTemp = this._num(this._hass?.states?.[this.config?.temp_entity]?.state);
@@ -12336,7 +12336,7 @@ var PoolForecastCard = class extends HTMLElement {
         <div class="header">
           <div><div class="title-main">${this._escape(this.config?.title)}</div><div class="title-sub">${this._escape(this.config?.subtitle)}</div></div>
           <div class="stats">
-            <div class="badge" style="--badge-color:var(--pool-low)"><ha-icon icon="mdi:thermometer-water"></ha-icon><span>I dag</span><strong>${this._fmt(today)}&deg;</strong></div>
+            <div class="badge" style="--badge-color:var(--pool-low)"><ha-icon icon="mdi:thermometer-water"></ha-icon><span>I dag</span><strong>${this._fmt(today2)}&deg;</strong></div>
             <div class="badge" style="--badge-color:var(--pool-estimate)"><ha-icon icon="mdi:calendar-arrow-right"></ha-icon><span>I morgen</span><strong>${this._fmt(tomorrow)}&deg;</strong></div>
             <div class="badge" style="--badge-color:var(--pool-accent)"><ha-icon icon="mdi:trending-up"></ha-icon><span>4 dage</span><strong>${deltaText}</strong></div>
           </div>
@@ -16118,13 +16118,13 @@ var HAElectricityPriceCard = class _HAElectricityPriceCard extends HTMLElement {
   }
   _stromligning() {
     const todayEntity = this._entity(this._config.stromligning_current), tomorrowEntity = this._entity(this._config.stromligning_tomorrow), forecastEntity = this._entity(this._config.stromligning_forecast);
-    const today = (todayEntity?.attributes?.prices || []).map((p, i) => this._point(p, i)).filter(Boolean);
+    const today2 = (todayEntity?.attributes?.prices || []).map((p, i) => this._point(p, i)).filter(Boolean);
     const tomorrow = (tomorrowEntity?.attributes?.prices || []).map((p, i) => this._point(p, i, 1)).filter(Boolean);
     const forecast = (forecastEntity?.attributes?.prices || []).map((p, i) => this._point(p, i, 2)).filter(Boolean);
     return {
       source: "Str\xF8mligning",
       current: Number(todayEntity?.state),
-      today,
+      today: today2,
       tomorrow,
       forecast,
       tomorrowOfficial: tomorrowEntity?.attributes?.forecast_data !== true
@@ -17696,9 +17696,9 @@ var ThElectricityPriceCard = class extends HTMLElement {
       days[k3].min = Math.min(days[k3].min, p.p);
       days[k3].f = days[k3].f && p.f;
     }
-    const today = /* @__PURE__ */ new Date();
-    today.setHours(0, 0, 0, 0);
-    const dl = Object.values(days).filter((d) => d.k >= today.getTime()).sort((a, b) => a.k - b.k).slice(0, 7).map((d) => ({ ...d, avg: d.s / d.n }));
+    const today2 = /* @__PURE__ */ new Date();
+    today2.setHours(0, 0, 0, 0);
+    const dl = Object.values(days).filter((d) => d.k >= today2.getTime()).sort((a, b) => a.k - b.k).slice(0, 7).map((d) => ({ ...d, avg: d.s / d.n }));
     const dmax = Math.max(...dl.map((d) => d.avg)), dmin = Math.min(...dl.map((d) => d.avg)), bi = dl.findIndex((d) => d.avg === dmin);
     this.$("days").innerHTML = dl.map((d, i) => {
       const r = (d.avg - dmin * 0.8) / (dmax - dmin * 0.8 || 1), c2 = d.avg === dmin ? "var(--good)" : r > 0.8 ? "var(--bad)" : "var(--warn)";
@@ -29411,8 +29411,8 @@ var HAHeatEconomyCard = class extends HTMLElement {
   _day(iso2) {
     const d = new Date(iso2);
     if (Number.isNaN(d.getTime())) return "";
-    const today = /* @__PURE__ */ new Date();
-    return d.toDateString() === today.toDateString() ? "i dag" : "i morgen";
+    const today2 = /* @__PURE__ */ new Date();
+    return d.toDateString() === today2.toDateString() ? "i dag" : "i morgen";
   }
   _windowInfo() {
     const w = this._e(this._config.window_entity)?.attributes?.vindue;
@@ -37692,11 +37692,11 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
       hoursEl._h = hoursHtml2;
       hoursEl.innerHTML = hoursHtml2;
     }
-    const dl = f("daylight"), today = sun(now);
+    const dl = f("daylight"), today2 = sun(now);
     if (dl) {
-      dl.hidden = !today;
-      if (!today) return;
-      const span = today.set - today.rise, t = (now - today.rise) / span, dark = t < 0 || t > 1, u2 = Math.min(1, Math.max(0, t));
+      dl.hidden = !today2;
+      if (!today2) return;
+      const span = today2.set - today2.rise, t = (now - today2.rise) / span, dark = t < 0 || t > 1, u2 = Math.min(1, Math.max(0, t));
       const P0 = [4, 38], P1 = [100, -34], P22 = [196, 38], lerp = (p, q3, k3) => [p[0] + (q3[0] - p[0]) * k3, p[1] + (q3[1] - p[1]) * k3];
       const q = lerp(P0, P1, u2), b = lerp(q, lerp(P1, P22, u2), u2);
       dl.classList.toggle("dark", dark);
@@ -37713,9 +37713,9 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
       const tomorrow = new Date(now);
       tomorrow.setDate(now.getDate() + 1);
       const next = sun(tomorrow);
-      this._setText(f("dlrise"), clock2(today.rise));
-      this._setText(f("dlset"), clock2(today.set));
-      this._setText(f("dltext"), t < 0 ? `Solopgang om ${dur3(today.rise - now)}` : t > 1 ? `M\xF8rkt \xB7 solopgang ${next ? clock2(next.rise) : ""}` : `Dagslys ${dur3(span)} \xB7 ${dur3(today.set - now)} tilbage`);
+      this._setText(f("dlrise"), clock2(today2.rise));
+      this._setText(f("dlset"), clock2(today2.set));
+      this._setText(f("dltext"), t < 0 ? `Solopgang om ${dur3(today2.rise - now)}` : t > 1 ? `M\xF8rkt \xB7 solopgang ${next ? clock2(next.rise) : ""}` : `Dagslys ${dur3(span)} \xB7 ${dur3(today2.set - now)} tilbage`);
     }
   }
   // ---------- room dock (presence, light, media, profile + quick buttons) ----------
@@ -43127,18 +43127,18 @@ ${LUX_KEYFRAMES}
     const m0 = new Date(now.getFullYear(), now.getMonth(), 1);
     const p0 = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const dim = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    const today = now.getDate();
+    const today2 = now.getDate();
     const thisM = days.filter((d) => d.t >= +m0);
     const lastM = days.filter((d) => d.t >= +p0 && d.t < +m0);
     const byDay = new Map(thisM.map((d) => [new Date(d.t).getDate(), d.v]));
     const uses = [];
     let prev = 0;
     for (let d = 1; d <= dim; d++) {
-      if (d > today) {
+      if (d > today2) {
         uses.push(null);
         continue;
       }
-      const v = d === today ? cur : byDay.get(d);
+      const v = d === today2 ? cur : byDay.get(d);
       if (!Number.isFinite(v)) {
         uses.push(null);
         continue;
@@ -43152,9 +43152,9 @@ ${LUX_KEYFRAMES}
     const clean = uses.map((u2) => Number.isFinite(u2) && med > 0 && u2 > med * 12 ? null : u2);
     const max = Math.max(...clean.filter(Number.isFinite), 1e-4);
     const heights = clean.map((u2) => Number.isFinite(u2) ? Math.max(8, u2 / max * 100) : 8);
-    const bars = `<span class="ubars" aria-hidden="true">${heights.map((h, i) => `<i class="${i + 1 === today ? "now" : i + 1 > today ? "fut" : ""}" style="height:${h.toFixed(0)}%"></i>`).join("")}</span>`;
+    const bars = `<span class="ubars" aria-hidden="true">${heights.map((h, i) => `<i class="${i + 1 === today2 ? "now" : i + 1 > today2 ? "fut" : ""}" style="height:${h.toFixed(0)}%"></i>`).join("")}</span>`;
     let chip = "";
-    const yDay = today - 1;
+    const yDay = today2 - 1;
     const ours = yDay >= 1 ? byDay.get(yDay) : void 0;
     const theirs = lastM.find((d) => new Date(d.t).getDate() === yDay)?.v;
     if (Number.isFinite(ours) && Number.isFinite(theirs) && theirs > 0) {
@@ -43162,12 +43162,12 @@ ${LUX_KEYFRAMES}
       if (Math.abs(pct7) < 3) chip = `<span class="uchip same" title="Som sidste m\xE5ned p\xE5 samme tid">\u2248 sidste md.</span>`;
       else chip = `<span class="uchip ${pct7 > 0 ? "up" : "down"}" title="Mod sidste m\xE5ned p\xE5 samme tid">${pct7 > 0 ? "\u25B2" : "\u25BC"} ${this._fmt(Math.abs(pct7), 0)} %</span>`;
     }
-    const todayUse = clean[today - 1];
+    const todayUse = clean[today2 - 1];
     const elapsed = (now - m0) / 864e5;
     const proj = Number.isFinite(cost) && elapsed > 1.5 ? cost / elapsed * dim : Number.NaN;
     const digits = unit === "m\xB3" ? 3 : 1;
     const foot = `<div class="ufoot">${Number.isFinite(todayUse) ? `I dag <b>${this._fmt(unit === "m\xB3" ? todayUse * 1e3 : todayUse, unit === "m\xB3" ? 0 : 1)} ${unit === "m\xB3" ? "l" : unit}</b>` : ""}${Number.isFinite(proj) ? `<span title="Hvad hele m\xE5neden ender p\xE5 i samme tempo">Forventet \u2248 <b>${this._fmt(proj, 0)} kr</b></span>` : ""}</div>`;
-    return { chip, bars, foot: Number.isFinite(todayUse) || Number.isFinite(proj) ? foot : "", digits, hover: { uses: clean, heights, today, month: m0, unit } };
+    return { chip, bars, foot: Number.isFinite(todayUse) || Number.isFinite(proj) ? foot : "", digits, hover: { uses: clean, heights, today: today2, month: m0, unit } };
   }
   // The day under the pointer in a month tile's bars (future days snap to today); water in litres like the foot.
   _utilPoint(box, fraction) {
@@ -44615,12 +44615,12 @@ var daysAgo = (n) => {
 };
 function heatFormHtml(card, H4, esc24) {
   const f = card._heatForm;
-  const today = daysAgo(0);
+  const today2 = daysAgo(0);
   const quick = [[0, "I dag"], [1, "I g\xE5r"], [2, "I forg\xE5rs"]].map(([n, t]) => `<button class="pp-quick${f.value === daysAgo(n) ? " on" : ""}" data-hday="${n}">${t}</button>`).join("");
   const note = H4.inHeat ? "Den nuv\xE6rende l\xF8betid i kalenderen bliver erstattet af den nye dato, og sk\xF8nnet for den n\xE6ste bliver regnet om." : "Den sidste l\xF8betid bliver i kalenderen som historik. Den nye bliver lagt ind, og sk\xF8nnet for den n\xE6ste bliver regnet om.";
   return `<div class="pp-heatform">
     <h4>${H4.inHeat ? "Hvorn\xE5r startede l\xF8betiden?" : "Hvorn\xE5r gik hun i l\xF8betid?"}</h4>
-    <div class="pp-quicks">${quick}<input type="date" data-hdate value="${esc24(f.value)}" max="${today}"></div>
+    <div class="pp-quicks">${quick}<input type="date" data-hdate value="${esc24(f.value)}" max="${today2}"></div>
     <p>${note}</p>${f.error ? `<p class="err">${esc24(f.error)}</p>` : ""}
     <div class="pp-actions"><button class="pp-btn heat" data-hsave${f.busy ? " disabled" : ""}><ha-icon icon="mdi:check"></ha-icon>${f.busy ? "Gemmer \u2026" : "Gem"}</button>
       <button class="pp-btn ghost" data-hcancel><ha-icon icon="mdi:close"></ha-icon>Annull\xE9r</button></div></div>`;
@@ -45727,9 +45727,9 @@ var HAWeatherCard = class _HAWeatherCard extends HTMLElement {
   _heroHtml() {
     const n = this._now();
     if (!Number.isFinite(n.temp) && !n.condition) return `<div class="empty">Henter vejrdata\u2026</div>`;
-    const today = (this._daily || [])[0];
-    const hi3 = this._num(today?.temperature);
-    const lo = this._num(today?.templow);
+    const today2 = (this._daily || [])[0];
+    const hi3 = this._num(today2?.temperature);
+    const lo = this._num(today2?.templow);
     const icon6 = this._iconPath(n.condition, this._isDaytimeNow());
     const uv2 = this._uvTone(n.uv);
     const chips = [];
@@ -55186,14 +55186,14 @@ var HADoorWindowCard = class extends HTMLElement {
       this._sig = sig;
       this._render();
     }
-    const today = (/* @__PURE__ */ new Date()).toDateString();
-    if (today !== this._historyDay) this._fetchHistory();
+    const today2 = (/* @__PURE__ */ new Date()).toDateString();
+    if (today2 !== this._historyDay) this._fetchHistory();
   }
   async _fetchHistory() {
     const ids = (this._config.items || []).map((item2) => item2.entity).filter(Boolean);
     if (!ids.length || !this._hass?.callApi || this._fetching) return;
     this._fetching = true;
-    const today = (/* @__PURE__ */ new Date()).toDateString();
+    const today2 = (/* @__PURE__ */ new Date()).toDateString();
     try {
       const start = new Date(Date.now() - HISTORY_LOOKBACK_DAYS * 864e5);
       const path = `history/period/${encodeURIComponent(start.toISOString())}?filter_entity_id=${encodeURIComponent(ids.join(","))}&minimal_response&no_attributes`;
@@ -55206,7 +55206,7 @@ var HADoorWindowCard = class extends HTMLElement {
         });
       }
       this._history = history2;
-      this._historyDay = today;
+      this._historyDay = today2;
       this._render();
     } catch (error) {
       console.warn("HA Door/Window Card: history could not be loaded", error);
@@ -57894,8 +57894,8 @@ var HASettingsCenterCard = class extends HTMLElement {
     const v = String(this._state(pauseEntity) || "").slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
     const d = /* @__PURE__ */ new Date();
-    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    return v >= today ? v : null;
+    const today2 = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return v >= today2 ? v : null;
   }
   _pauseShort(v) {
     const t = this._pauseDate(v);
@@ -60069,12 +60069,12 @@ var HAFamilyCalendarCard = class _HAFamilyCalendarCard extends HTMLElement {
   // Loads from Monday of the shown week (or this week) to `days` ahead; a week outside it widens the range.
   async _ensure(wantStart, wantEnd) {
     if (!this._hass?.callApi || this._loading) return;
-    const today = startOfDay(/* @__PURE__ */ new Date());
-    const start = wantStart || (this._range && dayKey(today) === this._loadedDay ? this._range.start : monday(today));
-    const end = wantEnd || addDays(today, Math.max(14, Number(this._config.days) || 30));
-    if (this._range && dayKey(today) === this._loadedDay && start >= this._range.start && end <= this._range.end) return;
-    const s = this._range && dayKey(today) === this._loadedDay ? new Date(Math.min(start, this._range.start)) : start;
-    const e = this._range && dayKey(today) === this._loadedDay ? new Date(Math.max(end, this._range.end)) : end;
+    const today2 = startOfDay(/* @__PURE__ */ new Date());
+    const start = wantStart || (this._range && dayKey(today2) === this._loadedDay ? this._range.start : monday(today2));
+    const end = wantEnd || addDays(today2, Math.max(14, Number(this._config.days) || 30));
+    if (this._range && dayKey(today2) === this._loadedDay && start >= this._range.start && end <= this._range.end) return;
+    const s = this._range && dayKey(today2) === this._loadedDay ? new Date(Math.min(start, this._range.start)) : start;
+    const e = this._range && dayKey(today2) === this._loadedDay ? new Date(Math.max(end, this._range.end)) : end;
     this._loading = true;
     if (!this._events.length) this._render();
     try {
@@ -60090,7 +60090,7 @@ var HAFamilyCalendarCard = class _HAFamilyCalendarCard extends HTMLElement {
         return { ...ev2, allDay, s: +st, e: +en2 };
       }).sort((a, b) => a.s - b.s || b.allDay - a.allDay);
       this._range = { start: s, end: e };
-      this._loadedDay = dayKey(today);
+      this._loadedDay = dayKey(today2);
       this._error = null;
     } catch (err) {
       this._error = err?.message || "Kalenderdata kunne ikke hentes";
@@ -60349,10 +60349,10 @@ ${LUX_KEYFRAMES}
     }
   }
   _renderChips() {
-    const today = dayKey(/* @__PURE__ */ new Date());
+    const today2 = dayKey(/* @__PURE__ */ new Date());
     const counts = /* @__PURE__ */ new Map();
     this._events.forEach((e) => {
-      if (dayKey(new Date(e.s)) === today || e.allDay && e.s <= Date.now() && e.e > Date.now()) counts.set(e.calendar_entity, (counts.get(e.calendar_entity) || 0) + 1);
+      if (dayKey(new Date(e.s)) === today2 || e.allDay && e.s <= Date.now() && e.e > Date.now()) counts.set(e.calendar_entity, (counts.get(e.calendar_entity) || 0) + 1);
     });
     const groups = this._groups();
     const html = (groups.length > 1 ? `<button type="button" class="chip grp" data-grp="*">Alle</button>${groups.map((g) => `<button type="button" class="chip grp" data-grp="${esc13(g)}">${esc13(g)}</button>`).join("")}<span class="sep"></span>` : "") + this._config.calendars.filter((c2) => c2.entity).map((c2) => {
@@ -60436,23 +60436,23 @@ ${LUX_KEYFRAMES}
   _agendaHtml(t) {
     const days = /* @__PURE__ */ new Map();
     const ev2 = this._visible();
-    const today = startOfDay(new Date(t));
+    const today2 = startOfDay(new Date(t));
     const put = (d, e, kind) => {
       const k3 = dayKey(d);
       if (!days.has(k3)) days.set(k3, { d, all: [], timed: [] });
       days.get(k3)[kind].push(e);
     };
     ev2.forEach((e) => {
-      if (e.e <= +today) return;
+      if (e.e <= +today2) return;
       if (e.allDay) {
-        for (let d = startOfDay(new Date(Math.max(e.s, +today))); +d < e.e; d = addDays(d, 1)) put(d, e, "all");
-      } else put(startOfDay(new Date(Math.max(e.s, +today))), e, "timed");
+        for (let d = startOfDay(new Date(Math.max(e.s, +today2))); +d < e.e; d = addDays(d, 1)) put(d, e, "all");
+      } else put(startOfDay(new Date(Math.max(e.s, +today2))), e, "timed");
     });
-    const list = [...days.values()].filter((x) => +x.d >= +today).sort((a, b) => a.d - b.d);
+    const list = [...days.values()].filter((x) => +x.d >= +today2).sort((a, b) => a.d - b.d);
     if (!list.length) return '<div class="msg">Ingen aftaler i de valgte kalendere \u{1F389}</div>';
     return `<div class="agenda">${list.map((x) => {
-      const isToday = +x.d === +today;
-      const tomorrow = +x.d === +addDays(today, 1);
+      const isToday = +x.d === +today2;
+      const tomorrow = +x.d === +addDays(today2, 1);
       return `<section class="day ${isToday ? "today" : ""}"><div class="dh"><strong>${x.d.getDate()}</strong><b>${DAY2[x.d.getDay()]}</b><span>${MONTH_SHORT[x.d.getMonth()]}</span>${isToday ? '<span class="tag">I dag</span>' : tomorrow ? '<span class="tag" style="opacity:.75">I morgen</span>' : ""}</div>
         ${x.all.length ? `<div class="alld">${x.all.map((e) => `<button type="button" data-ev="${e._id}" style="--c:${esc13(this._cal(e.calendar_entity).color || "#22c9ff")}">${esc13(e.summary || "")}</button>`).join("")}</div>` : ""}
         ${x.timed.map((e) => this._evHtml(e, t)).join("")}</section>`;
@@ -60484,7 +60484,7 @@ ${LUX_KEYFRAMES}
     h1 = Math.min(24, Math.max(h1, h0 + 6));
     const PX = 46;
     const H4 = (h1 - h0) * PX;
-    const today = dayKey(new Date(t));
+    const today2 = dayKey(new Date(t));
     const nav = `<div class="bar" style="margin-top:0"><div class="wknav"><button type="button" data-wk="-1" aria-label="Forrige uge">\u2039</button><button type="button" data-wk="0">I dag</button><b>Uge ${this._weekNo(w0)} \xB7 ${w0.getDate()}. ${MONTH_SHORT[w0.getMonth()]} \u2013 ${addDays(w0, 6).getDate()}. ${MONTH_SHORT[addDays(w0, 6).getMonth()]}</b><button type="button" data-wk="1" aria-label="N\xE6ste uge">\u203A</button></div></div>`;
     const colHtml = (d, extraCls = "") => {
       const ds = +d;
@@ -60524,7 +60524,7 @@ ${LUX_KEYFRAMES}
         return `<button type="button" class="blk ${this._on(e, t) ? "live" : e.e <= t ? "past" : ""}" data-ev="${e._id}" style="--c:${esc13(c2.color || "#22c9ff")};top:${top}px;height:${h}px;left:calc(${l / n * 100}% + 3px);width:calc(${100 / n}% - 6px)"><b>${esc13(e.summary || "")}</b>${h > 34 ? `<small>${hhmm2(new Date(e.s))}\u2013${hhmm2(new Date(e.e))}</small>` : ""}</button>`;
       }).join("");
       const grid = [...Array(h1 - h0)].map((_, i) => `<div class="gl" style="top:${i * PX}px"></div>`).join("");
-      return `<div class="col ${dayKey(d) === today ? "today" : ""} ${extraCls}" style="height:${H4}px">${grid}${blocks}${dayKey(d) === today ? `<div class="now" data-now-wk="${ds}|${h0}|${PX}"></div>` : ""}</div>`;
+      return `<div class="col ${dayKey(d) === today2 ? "today" : ""} ${extraCls}" style="height:${H4}px">${grid}${blocks}${dayKey(d) === today2 ? `<div class="now" data-now-wk="${ds}|${h0}|${PX}"></div>` : ""}</div>`;
     };
     const allDay = (d) => {
       const ds = +d;
@@ -60532,10 +60532,10 @@ ${LUX_KEYFRAMES}
       return ev2.filter((e) => e.allDay && e.e > ds && e.s < de).map((e) => `<button type="button" data-ev="${e._id}" style="--c:${esc13(this._cal(e.calendar_entity).color || "#22c9ff")}">${esc13(e.summary || "")}</button>`).join("");
     };
     const axis2 = `<div class="ax" style="height:${H4}px">${[...Array(h1 - h0)].map((_, i) => i ? `<span style="top:${i * PX}px">${pad5(h0 + i)}</span>` : "").join("")}</div>`;
-    const desk = `<div class="wk"><div class="hd"></div>${days.map((d) => `<div class="hd ${dayKey(d) === today ? "today" : ""}">${DAY_SHORT[d.getDay()]}<b>${d.getDate()}</b></div>`).join("")}
+    const desk = `<div class="wk"><div class="hd"></div>${days.map((d) => `<div class="hd ${dayKey(d) === today2 ? "today" : ""}">${DAY_SHORT[d.getDay()]}<b>${d.getDate()}</b></div>`).join("")}
       <div class="ad" style="border-right:1px solid var(--edge)"></div>${days.map((d) => `<div class="ad">${allDay(d)}</div>`).join("")}
       ${axis2}${days.map((d) => colHtml(d)).join("")}</div>`;
-    if (+this._mobileDay < +w0 || +this._mobileDay >= w1) this._mobileDay = days.find((d) => dayKey(d) === today) || w0;
+    if (+this._mobileDay < +w0 || +this._mobileDay >= w1) this._mobileDay = days.find((d) => dayKey(d) === today2) || w0;
     const pick2 = `<div class="dpick">${days.map((d) => {
       const has = ev2.some((e) => e.e > +d && e.s < +d + 864e5);
       return `<button type="button" data-dpick="${+d}" class="${dayKey(d) === dayKey(this._mobileDay) ? "on" : ""}">${DAY_SHORT[d.getDay()]}<b>${d.getDate()}</b><i class="${has ? "" : "no"}"></i></button>`;
@@ -60824,8 +60824,8 @@ var HAWasteJourneyCard = class _HAWasteJourneyCard extends HTMLElement {
     } catch (_) {
       store3 = {};
     }
-    const today = /* @__PURE__ */ new Date();
-    today.setHours(0, 0, 0, 0);
+    const today2 = /* @__PURE__ */ new Date();
+    today2.setHours(0, 0, 0, 0);
     let changed = false;
     for (const item2 of types) {
       const date2 = item2.attrs.date;
@@ -60833,7 +60833,7 @@ var HAWasteJourneyCard = class _HAWasteJourneyCard extends HTMLElement {
       const seen = store3[item2.entity] || {};
       if (seen.date && date2 > seen.date) {
         const before = parseDate(seen.date), after = parseDate(date2), gap = before && after ? dayDiff2(before, after) : 0;
-        const ago = before ? dayDiff2(before, today) : -1;
+        const ago = before ? dayDiff2(before, today2) : -1;
         if (ago >= 0 && ago <= 3 && gap >= 5 && gap <= 120) seen.interval = gap;
       }
       if (seen.date !== date2) {
@@ -61150,10 +61150,10 @@ var HAWasteJourneyCard = class _HAWasteJourneyCard extends HTMLElement {
   }
   // Kalender fra mandag i denne uge, mindst 4 og højst 6 uger, så alle kendte afhentninger kommer med
   _calendar(known) {
-    const today = /* @__PURE__ */ new Date();
-    today.setHours(0, 0, 0, 0);
-    const start = new Date(today);
-    start.setDate(today.getDate() - (today.getDay() + 6) % 7);
+    const today2 = /* @__PURE__ */ new Date();
+    today2.setHours(0, 0, 0, 0);
+    const start = new Date(today2);
+    start.setDate(today2.getDate() - (today2.getDay() + 6) % 7);
     const pickups = /* @__PURE__ */ new Map();
     for (const item2 of known) {
       const date2 = parseDate(item2.attrs.date);
@@ -61171,7 +61171,7 @@ var HAWasteJourneyCard = class _HAWasteJourneyCard extends HTMLElement {
       for (let weekday = 0; weekday < 7; weekday++) {
         const index = week * 7 + weekday, date2 = new Date(start);
         date2.setDate(start.getDate() + index);
-        const offset = dayDiff2(today, date2), items = pickups.get(index) || [];
+        const offset = dayDiff2(today2, date2), items = pickups.get(index) || [];
         const cls = ["cell", weekday > 4 ? "we" : "", offset < 0 ? "past" : "", offset === 0 ? "today" : "", items.length ? "has" : "", items.length && offset >= 0 && offset <= 1 ? "near" : ""].filter(Boolean).join(" ");
         const label2 = items.map((item2) => item2.name || item2.attrs.name || "Affald").join(" + ");
         const inner = `${date2.getDate() === 1 ? `<small>${MONTHS2[date2.getMonth()]}</small>` : ""}${date2.getDate()}<span class="dots">${items.map((item2) => `<i style="--c:${this._esc(item2.color || "#22c55e")}"></i>`).join("")}</span>`;
@@ -66479,11 +66479,11 @@ var HARoborockRoomMapCard = class extends HTMLElement {
     const e = new Date(this._s(this._ent.last_clean_end));
     if (Number.isNaN(s.getTime())) return "";
     const day2 = (d) => {
-      const today = /* @__PURE__ */ new Date();
-      today.setHours(0, 0, 0, 0);
+      const today2 = /* @__PURE__ */ new Date();
+      today2.setHours(0, 0, 0, 0);
       const dd = new Date(d);
       dd.setHours(0, 0, 0, 0);
-      const diff = Math.round((today - dd) / 864e5);
+      const diff = Math.round((today2 - dd) / 864e5);
       if (diff === 0) return "I dag";
       if (diff === 1) return "I g\xE5r";
       return d.toLocaleDateString("da-DK", { day: "numeric", month: "short" });
@@ -68216,7 +68216,7 @@ var HAElectricityDashboardCard = class _HAElectricityDashboardCard extends HTMLE
     if (cache2.todayRaw !== todayRaw || cache2.tomorrowRaw !== tomorrowRaw || cache2.tomorrowOn !== tomorrowOn || cache2.dateKey !== todayKey) {
       const tomorrowKey = shiftDateKey(todayKey, 1);
       const todayList = parsePriceList(todayRaw);
-      const today = todayList.filter((e) => e.dateKey === todayKey);
+      const today2 = todayList.filter((e) => e.dateKey === todayKey);
       const tomorrowSource = parsePriceList(tomorrowRaw);
       const tomorrow = tomorrowOn ? tomorrowSource.filter((e) => e.dateKey === tomorrowKey) : [];
       if (todayRaw !== void 0 && !Array.isArray(todayRaw)) this._warnOnce("prices-shape", `Attributten 'prices' p\xE5 ${this._id("price")} er ikke en liste`);
@@ -68225,11 +68225,11 @@ var HAElectricityDashboardCard = class _HAElectricityDashboardCard extends HTMLE
         tomorrowRaw,
         tomorrowOn,
         dateKey: todayKey,
-        today,
+        today: today2,
         tomorrow,
-        todayAnalysis: analyzePrices(today),
+        todayAnalysis: analyzePrices(today2),
         tomorrowAnalysis: analyzePrices(tomorrow),
-        todayDomain: today.length ? dayDomain(today, todayKey) : void 0,
+        todayDomain: today2.length ? dayDomain(today2, todayKey) : void 0,
         tomorrowDomain: tomorrow.length ? dayDomain(tomorrow, tomorrowKey) : void 0,
         availableAt: typeof tomorrowObj?.attributes?.available_at === "string" ? tomorrowObj.attributes.available_at : void 0,
         version: (cache2.version || 0) + 1
@@ -68854,9 +68854,9 @@ var HAElectricityDashboardCard = class _HAElectricityDashboardCard extends HTMLE
   }
   /** Dagens forbrug sammenlignet med samme tidspunkt i går (fra timestatistik). */
   _updateDayCompare() {
-    const today = this._kwh("house_energy_today");
+    const today2 = this._kwh("house_energy_today");
     const rows = this._stats.energyHourly;
-    if (!this._clock || !Number.isFinite(today) || !rows.length) {
+    if (!this._clock || !Number.isFinite(today2) || !rows.length) {
       this._show("houseDayCompare", false);
       return;
     }
@@ -68871,7 +68871,7 @@ var HAElectricityDashboardCard = class _HAElectricityDashboardCard extends HTMLE
       if (r.start + HOUR_MS <= sameTimeYesterday) sum2 += r.change;
       else if (r.start < sameTimeYesterday) sum2 += r.change * ((sameTimeYesterday - r.start) / HOUR_MS);
     }
-    const dev = hours ? deviationPct(today, sum2) : void 0;
+    const dev = hours ? deviationPct(today2, sum2) : void 0;
     this._show("houseDayCompare", Number.isFinite(dev));
     if (!Number.isFinite(dev)) return;
     const pill = this._refs.houseDayComparePill;
@@ -69931,13 +69931,13 @@ var UnitsDialog = class {
   _row(id, name) {
     const members = this._members(id);
     const t = this._today(id);
-    const today = t ? `i dag ${fmt5(t.kwh, 2)} kWh${Number.isFinite(t.kr) && t.kr > 0 ? ` \xB7 ${fmt5(t.kr, 2)} kr` : ""}` : "";
+    const today2 = t ? `i dag ${fmt5(t.kwh, 2)} kWh${Number.isFinite(t.kr) && t.kr > 0 ? ` \xB7 ${fmt5(t.kr, 2)} kr` : ""}` : "";
     if (!members) {
-      return `<button type="button" class="u-row" data-entity="${escapeHtml3(id)}" data-w="${escapeHtml3(id)}"><span class="u-n">${escapeHtml3(this._name(id, name))}</span><span class="u-v num">\u2014</span><small class="u-t">${today}</small></button>`;
+      return `<button type="button" class="u-row" data-entity="${escapeHtml3(id)}" data-w="${escapeHtml3(id)}"><span class="u-n">${escapeHtml3(this._name(id, name))}</span><span class="u-v num">\u2014</span><small class="u-t">${today2}</small></button>`;
     }
     return `<div class="u-agg" data-agg="${escapeHtml3(id)}">
       <button type="button" class="u-row agg" data-u="agg" data-id="${escapeHtml3(id)}" data-w="${escapeHtml3(id)}" aria-expanded="false">
-        <span class="u-n">${icon3("mdi:chevron-right", "u-chev")}${escapeHtml3(this._name(id, name))}<em data-cnt></em></span><span class="u-v num">\u2014</span><small class="u-t">${today}</small>
+        <span class="u-n">${icon3("mdi:chevron-right", "u-chev")}${escapeHtml3(this._name(id, name))}<em data-cnt></em></span><span class="u-v num">\u2014</span><small class="u-t">${today2}</small>
       </button>
       <div class="u-sub" hidden></div>
     </div>`;
@@ -70070,8 +70070,8 @@ var UnitsDialog = class {
         }
       });
     });
-    const today = kwh2 > 0 ? ` \xB7 i dag ${fmt5(kwh2, 1)} kWh${kr5 > 0 ? ` / ${fmt5(kr5, 2)} kr` : ""}` : "";
-    this.sumEl.textContent = `${pw(total)} m\xE5lt lige nu \xB7 ${n} enheder i ${c2.config.groups.length} grupper${today}`;
+    const today2 = kwh2 > 0 ? ` \xB7 i dag ${fmt5(kwh2, 1)} kWh${kr5 > 0 ? ` / ${fmt5(kr5, 2)} kr` : ""}` : "";
+    this.sumEl.textContent = `${pw(total)} m\xE5lt lige nu \xB7 ${n} enheder i ${c2.config.groups.length} grupper${today2}`;
   }
   close() {
     this.dlg?.classList.remove("wide");
@@ -71208,8 +71208,8 @@ var dayKey2 = (t) => {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 };
 function monthForecast({ rows, forecast = [], normals = NORMALS, now = /* @__PURE__ */ new Date() }) {
-  const today = dayKey2(now), y = now.getFullYear(), m = now.getMonth(), n = new Date(y, m + 1, 0).getDate();
-  const past = rows.filter((r) => dayKey2(r.start) !== today && r.start < now.getTime() && r.kwh > 0);
+  const today2 = dayKey2(now), y = now.getFullYear(), m = now.getMonth(), n = new Date(y, m + 1, 0).getDate();
+  const past = rows.filter((r) => dayKey2(r.start) !== today2 && r.start < now.getTime() && r.kwh > 0);
   if (past.length < 5) return null;
   const fit = past.filter((r) => Number.isFinite(r.temp));
   const weight = (r) => 0.5 ** ((now.getTime() - r.start) / 864e5 / 14);
@@ -71804,9 +71804,9 @@ async function monthFigures(card, key2, costKey, { reset = false } = {}) {
   const avg2 = last.length ? sum2(last) / last.length : NaN, unitCost = sum2(last) > 0 && lastC.length ? sum2(lastC) / sum2(last) : NaN;
   return { avg: avg2, unitCost, yesterday: yest ? val(yest) : NaN, before: sum2(rows.filter((r) => r.start >= som)), beforeCost: sum2(cost.filter((r) => r.start >= som)), left: days - now.getDate(), series: last.map(val) };
 }
-function expectMonth(m, today) {
+function expectMonth(m, today2) {
   if (!m || !Number.isFinite(m.avg)) return NaN;
-  const t = Number.isFinite(today) ? today : 0;
+  const t = Number.isFinite(today2) ? today2 : 0;
   return m.before + Math.max(t, m.avg) + m.avg * m.left;
 }
 var monthName = () => (/* @__PURE__ */ new Date()).toLocaleDateString("da-DK", { month: "long" });
@@ -77597,18 +77597,24 @@ var PRICE_HERO_STYLE = `
 `;
 
 // src/cards/ha-gas-savings-card/ha-gas-savings-card.js
-var VERSION61 = "1.4.0";
+var VERSION61 = "1.5.0";
 var MONTHS7 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 var fmt13 = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
 var esc18 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 var daysIn2 = (k3) => new Date(+k3.slice(0, 4), +k3.slice(5), 0).getDate();
+function heatFixedYear(cfg, date2) {
+  const list = Array.isArray(cfg.heat_fixed_tariffs) ? cfg.heat_fixed_tariffs.filter((t) => t && String(t.from) <= date2 && Number.isFinite(+t.year)) : [];
+  if (list.length) return +list.sort((a, b) => String(a.from).localeCompare(String(b.from))).at(-1).year;
+  return Number(cfg.heat_fixed_year) > 0 ? Number(cfg.heat_fixed_year) : (Number(cfg.heat_fixed_month) || 0) * 12;
+}
+var today = () => (/* @__PURE__ */ new Date()).toLocaleDateString("sv-SE");
 function monthCompare({ kwh: kwh2, month, gasPrice, cfg, days, heatPrice, now = /* @__PURE__ */ new Date() }) {
   const share = days / daysIn2(month);
   const m3 = kwh2 / (cfg.kwh_per_m3 * cfg.efficiency);
   const gasFixed = (cfg.gas_fixed_year + cfg.service_year) / 12 * share;
   const gas = m3 * gasPrice + gasFixed;
-  const heat = kwh2 * heatPrice + cfg.heat_fixed_month * share;
+  const heat = kwh2 * heatPrice + heatFixedYear(cfg, `${month}-15`) / 365 * days;
   return { month, kwh: kwh2, m3, gasPrice, gas, heat, saved: gas - heat, partial: month === ym(now) };
 }
 function yearCompare(year, h, cfg, heatPrice) {
@@ -77616,7 +77622,7 @@ function yearCompare(year, h, cfg, heatPrice) {
   const m3 = kwh2.reduce((s, v) => s + v / cfg.kwh_per_m3, 0);
   const gas = kwh2.reduce((s, v, i) => s + v / cfg.kwh_per_m3 * (price[i] || 0), 0) + (cfg.history_fixed_year || 0) + (cfg.service_year || 0);
   const heatKwh = kwh2.reduce((s, v) => s + v, 0) * cfg.efficiency;
-  const heat = heatKwh * heatPrice + cfg.heat_fixed_month * 12;
+  const heat = heatKwh * heatPrice + heatFixedYear(cfg, today());
   return { year, m3, gas, heatKwh, heat, saved: gas - heat, avgM3: m3 > 0 ? (gas - (cfg.service_year || 0)) / m3 : NaN };
 }
 var GAS_SHAPE = [0.1, 0.08, 0.03, -0.03, -0.06, -0.08, -0.08, -0.06, -0.03, 0.01, 0.05, 0.08];
@@ -77708,7 +77714,7 @@ var HAGasSavingsCard = class extends HTMLElement {
     const pmax = Math.max(...gk, ...fvK.map((x) => x.v), 0.5) * 1.1;
     const pX = (i, len) => P3 + i / Math.max(1, len - 1) * (W3 - P3 * 2), pY = (v) => H4 - 22 - v / pmax * (H4 - 40);
     const gVar = gasNow / (c2.kwh_per_m3 * c2.efficiency), gFix = yearKwh > 0 ? (c2.gas_fixed_year + c2.service_year) / yearKwh : 0;
-    const hVar = heatPrice, hFix = yearKwh > 0 ? c2.heat_fixed_month * 12 / yearKwh : 0;
+    const hVar = heatPrice, hFix = yearKwh > 0 ? heatFixedYear(c2, today()) / yearKwh : 0;
     const kmax = Math.max(gVar + gFix, hVar + hFix);
     const kwhMax = Math.max(...rows.map((r) => r.kwh), ...forecast.map((r) => r.kwh), 1);
     const MN = (k3) => MONTHS7[+k3.slice(5) - 1];
@@ -77812,7 +77818,7 @@ var HAGasSavingsCard = class extends HTMLElement {
   _sensHtml(c2, gNow, forecast, yearKwh, heatPrice, paid) {
     if (!Number.isFinite(gNow)) return "";
     const m3 = forecast.length ? forecast.reduce((s, r) => s + r.m3, 0) : yearKwh > 0 ? yearKwh / (c2.kwh_per_m3 * c2.efficiency) : NaN;
-    const heat = forecast.length ? forecast.reduce((s, r) => s + r.heat, 0) : yearKwh * heatPrice + c2.heat_fixed_month * 12;
+    const heat = forecast.length ? forecast.reduce((s, r) => s + r.heat, 0) : yearKwh * heatPrice + heatFixedYear(c2, today());
     if (!Number.isFinite(m3)) return "";
     const fixed = c2.gas_fixed_year + c2.service_year;
     const lo = Math.max(1, Math.floor(gNow) - 3), hi3 = Math.max(18, Math.ceil(gNow) + 2);
@@ -77915,7 +77921,7 @@ var HAGasSavingsCard = class extends HTMLElement {
       const a = Number(months[ks[ks.length - 2]]), b = Number(months[ks[ks.length - 1]]);
       return a > 0 ? (b - a) / a * 100 : NaN;
     })();
-    const yearSaved = forecast.length ? forecast.reduce((a, r) => a + r.saved, 0) : Number.isFinite(yearKwh) ? yearKwh / (c2.kwh_per_m3 * c2.efficiency) * (gasNow || gasAvg) + c2.gas_fixed_year + c2.service_year - (yearKwh * heatPrice + c2.heat_fixed_month * 12) : NaN;
+    const yearSaved = forecast.length ? forecast.reduce((a, r) => a + r.saved, 0) : Number.isFinite(yearKwh) ? yearKwh / (c2.kwh_per_m3 * c2.efficiency) * (gasNow || gasAvg) + c2.gas_fixed_year + c2.service_year - (yearKwh * heatPrice + heatFixedYear(c2, today())) : NaN;
     const credit = Number(c2.credit) || 0;
     const paid = saved + credit;
     const pct7 = c2.investment > 0 ? Math.max(0, Math.min(100, paid / c2.investment * 100)) : 0;
@@ -77929,7 +77935,7 @@ var HAGasSavingsCard = class extends HTMLElement {
     <div class="xtop"><div><div class="xeye">${esc18(c2.title)}<span class="xpill"><i></i>${saved >= 0 ? "Billigere end gas" : "Dyrere end gas"}</span></div>
       <div class="xmega"><b data-count="${Math.round(Math.abs(saved))}">${fmt13(Math.abs(saved))}</b><span>${saved >= 0 ? "kr sparet" : "kr dyrere"}</span></div>
       <div class="xsub">${c2.switch_date ? `siden ${(/* @__PURE__ */ new Date(`${c2.switch_date}T12:00:00`)).toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" })}` : ""}${gasTot > 0 ? ` \xB7 ${fmt13(Math.abs(saved / gasTot) * 100)} % ${saved >= 0 ? "billigere" : "dyrere"}` : ""}</div>
-      <div class="xmeta"><span><small>Gas i dag</small><b>${fmt13(gasNow || gasAvg, 2)} kr/m\xB3${Number.isFinite(trend) ? ` ${trend >= 0 ? "\u25B2" : "\u25BC"} ${fmt13(Math.abs(trend), 1)} %` : ""}</b></span><span><small>Fjernvarme</small><b>${fmt13(heatPrice, 2)} kr/kWh + ${fmt13(c2.heat_fixed_month)} kr/md.</b></span></div></div>
+      <div class="xmeta"><span><small>Gas i dag</small><b>${fmt13(gasNow || gasAvg, 2)} kr/m\xB3${Number.isFinite(trend) ? ` ${trend >= 0 ? "\u25B2" : "\u25BC"} ${fmt13(Math.abs(trend), 1)} %` : ""}</b></span><span><small>Fjernvarme</small><b>${fmt13(heatPrice, 2)} kr/kWh + ${fmt13(heatFixedYear(c2, today()) / 12)} kr/md.</b></span></div></div>
     <div class="ring"><svg viewBox="0 0 150 150"><circle class="bg" cx="75" cy="75" r="${R3}"/><circle class="arc" cx="75" cy="75" r="${R3}" stroke-dasharray="${(C4 * pct7 / 100).toFixed(1)} ${C4.toFixed(1)}"/></svg>
       <div class="ring-in"><b data-count="${Math.round(pct7)}" data-suf="%">${fmt13(pct7)}%</b><span>betalt hjem</span>${c2.investment ? `<small>af ${fmt13(c2.investment)} kr</small>` : ""}</div></div></div>
     <div class="xstats">
@@ -78853,7 +78859,7 @@ var HAElectricityOverviewCard = class extends HTMLElement {
     const now = /* @__PURE__ */ new Date();
     const todayK = ymd2(now);
     const monthK = ym2(now);
-    const today = hourly(h.states[c2.price]?.attributes?.prices);
+    const today2 = hourly(h.states[c2.price]?.attributes?.prices);
     const tomorrow = c2.tomorrow && h.states[c2.tomorrow]?.state === "on" ? hourly(h.states[c2.tomorrow]?.attributes?.prices) : [];
     const quarters = (h.states[c2.price]?.attributes?.prices || []).map((p) => Number(p.price)).filter(Number.isFinite);
     const pNow = this._num(c2.price);
@@ -78861,7 +78867,7 @@ var HAElectricityOverviewCard = class extends HTMLElement {
     const lv2 = level(pNow, tAvg);
     const diff = tAvg > 0 ? (pNow - tAvg) / tAvg * 100 : 0;
     const cheaperThan = quarters.length ? quarters.filter((q) => q > pNow).length / quarters.length * 100 : 0;
-    const all = [...today, ...tomorrow];
+    const all = [...today2, ...tomorrow];
     const win = cheapestWindow(all, c2.window_hours, now);
     const tomMin = tomorrow.length ? Math.min(...tomorrow.map((x) => x.p)) : NaN, tomMax = tomorrow.length ? Math.max(...tomorrow.map((x) => x.p)) : NaN;
     const spot = this._num(c2.spot_price);
@@ -78897,14 +78903,14 @@ var HAElectricityOverviewCard = class extends HTMLElement {
   </section>
   <section class="panel">
     <div class="head"><span class="hicon amber"><ha-icon icon="mdi:chart-bar"></ha-icon></span><div><h3>Prisen ${tomorrow.length ? "i dag og i morgen" : "i dag"}</h3><p>Gr\xF8n er billig, gul er normal, r\xF8d er dyr. De billigste og dyreste ${c2.window_hours} timer er markeret</p></div>${win ? `<span class="fsum pos">${winTxt}</span>` : ""}</div>
-    ${this._priceCurve(today, tomorrow, win, now, tAvg)}
+    ${this._priceCurve(today2, tomorrow, win, now, tAvg)}
   </section>
   ${this._smartHtml(all, pNow, now)}
   <section class="panel">
     <div class="head"><span class="hicon"><ha-icon icon="mdi:calendar-month"></ha-icon></span><div><h3>M\xE5ned for m\xE5ned</h3><p>Hvad str\xF8mmen har kostet \u2013 huset og bilen hver for sig</p></div></div>
     ${this._monthsHtml(months, monthK)}
   </section>
-${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
+${this._wide() ? this._wideHtml({ today: today2, now, months, mNow, pNow, spot }) : ""}
 </div>`;
   }
   // Strømmen lige nu (Claude AI, 2026-11-24; bruger: "noget animation med billaderen"): elnettet → huset → bilen, med
@@ -78923,8 +78929,8 @@ ${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
   // Priskurven (Claude AI, 2026-11-24; bruger: "det er jo strøm, og det er jo priser … flot og sjovt og eksklusivt"):
   // en blød kurve over de kommende timer, hvis farve ER prisen (grøn nede, rød oppe), en lyspuls der løber langs den,
   // "nu" som en pulserende kugle, de billigste timer som et åndende grønt bånd og de dyreste som et rødt.
-  _priceCurve(today, tomorrow, win, now, tAvg) {
-    const all = [...today, ...tomorrow];
+  _priceCurve(today2, tomorrow, win, now, tAvg) {
+    const all = [...today2, ...tomorrow];
     if (all.length < 3) return `<p class="muted">Ingen priser endnu.</p>`;
     const W3 = 1200, H4 = 240, PT = 38, PB = 30;
     const n = all.length;
@@ -78963,7 +78969,7 @@ ${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
     };
     const pc = (x) => `${(x / W3 * 100).toFixed(2)}%`;
     const tc = (y) => `${(y / H4 * 100).toFixed(2)}%`;
-    const tomI = today.length && tomorrow.length ? today.length : -1;
+    const tomI = today2.length && tomorrow.length ? today2.length : -1;
     const near = win && dear && Math.abs(dear.i - win.i) / n < 0.34;
     const lbl2 = (w, cls, txt) => w ? `<div class="clab ${cls}" style="left:clamp(74px,${pc((w.i + this._config.window_hours / 2) * step)},calc(100% - 74px));top:calc(${tc(PT - 30)} + ${near && cls === "cheap" ? 27 : 0}px)">${txt}</div>` : "";
     return `<div class="curve">
@@ -79027,8 +79033,8 @@ ${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
       <b>${fmt15(a.now, 2)} kr nu</b><em>${Number.isFinite(a.best) ? `${fmt15(a.best, 2)} kr kl. ${hh2(a.at)}` : ""}</em></div>`).join("")}</div>` : ""}
   </section>`;
   }
-  _priceBars(today, tomorrow, win, now, tAvg) {
-    const all = [...today, ...tomorrow];
+  _priceBars(today2, tomorrow, win, now, tAvg) {
+    const all = [...today2, ...tomorrow];
     if (!all.length) return `<p class="muted">Ingen priser endnu.</p>`;
     const max = Math.max(...all.map((x) => x.p)) * 1.05;
     const avgOf = (arr2) => arr2.reduce((s, x) => s + x.p, 0) / (arr2.length || 1);
@@ -79036,7 +79042,7 @@ ${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
     const nowH = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours()).getTime();
     const inWin = (t) => win && t >= win.start && t < win.end;
     const col = (x, i, avg2) => `<div class="pc ${level(x.p, avg2)}${x.t.getTime() === nowH ? " now" : ""}${inWin(x.t) ? " win" : ""}${x.t.getTime() < nowH ? " past" : ""}" style="--i:${i}" title="kl. ${hh2(x.t)}: ${fmt15(x.p, 2)} kr/kWh"><i style="height:${(x.p / max * 100).toFixed(1)}%"></i>${x.t.getHours() % 3 === 0 ? `<span>${hh2(x.t)}</span>` : "<span></span>"}</div>`;
-    return `<div class="pbars">${today.map((x, i) => col(x, i, tAvg)).join("")}${tomorrow.length ? `<div class="pdiv"><span>i morgen</span></div>${tomorrow.map((x, i) => col(x, i + today.length, tomAvg)).join("")}` : ""}</div>`;
+    return `<div class="pbars">${today2.map((x, i) => col(x, i, tAvg)).join("")}${tomorrow.length ? `<div class="pdiv"><span>i morgen</span></div>${tomorrow.map((x, i) => col(x, i + today2.length, tomAvg)).join("")}` : ""}</div>`;
   }
   _monthsHtml(months, monthK) {
     if (!months.length) return `<p class="muted">Ingen statistik endnu.</p>`;
@@ -79048,17 +79054,17 @@ ${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
       <span class="s"><b>${fmt15(m.kr)} kr</b><small>${fmt15(m.avg, 2)} kr/kWh</small></span></div>`).join("")}</div>
     <div class="legend"><span><i class="h"></i>Huset</span><span><i class="c"></i>Bilen (opladning hjemme)</span></div>`;
   }
-  _wideHtml({ today, now, months, mNow, pNow, spot }) {
+  _wideHtml({ today: today2, now, months, mNow, pNow, spot }) {
     const c2 = this._config;
     const H4 = 180, WW = 1200, P3 = 34;
     const hrs = this._hours || [];
     const kMax = Math.max(...hrs.map((x) => x.kwh), 0.5) * 1.1;
-    const pMax = Math.max(...today.map((x) => x.p), 1) * 1.1;
+    const pMax = Math.max(...today2.map((x) => x.p), 1) * 1.1;
     const bw = (WW - P3 * 2) / 24;
     const X3 = (i) => P3 + i * bw;
     const Yk = (v) => H4 - 22 - v / kMax * (H4 - 44);
     const Yp = (v) => H4 - 22 - v / pMax * (H4 - 44);
-    const line = today.map((x) => `${(X3(x.t.getHours()) + bw / 2).toFixed(1)},${Yp(x.p).toFixed(1)}`).join(" ");
+    const line = today2.map((x) => `${(X3(x.t.getHours()) + bw / 2).toFixed(1)},${Yp(x.p).toFixed(1)}`).join(" ");
     const nh = now.getHours() + now.getMinutes() / 60;
     const NAMES2 = [[/distribution|transport/i, "Netselskabet (ledningerne til huset)"], [/nettar/i, "Energinet (elnettet)"], [/systemtar/i, "Energinet (drift af systemet)"], [/electricity_tax|elafgift/i, "Elafgift til staten"], [/surcharge|tillaeg|tillæg/i, "Elselskabets till\xE6g"]];
     const nameOf = (id) => c2.price_labels?.[id] || NAMES2.find(([re]) => re.test(id))?.[1] || String(this._hass.states[id]?.attributes?.friendly_name || id).replace(/\s*(incl\.?|inkl\.?)\s*(vat|moms)$/i, "");
@@ -85407,9 +85413,9 @@ var ThHomeCard = class extends HTMLElement {
       days[k3].min = Math.min(days[k3].min, p.p);
       days[k3].f = days[k3].f && p.f;
     }
-    const today = /* @__PURE__ */ new Date();
-    today.setHours(0, 0, 0, 0);
-    const dl = Object.values(days).filter((d) => d.k >= today.getTime()).sort((a, b) => a.k - b.k).slice(0, 7).map((d) => ({ ...d, avg: d.s / d.n }));
+    const today2 = /* @__PURE__ */ new Date();
+    today2.setHours(0, 0, 0, 0);
+    const dl = Object.values(days).filter((d) => d.k >= today2.getTime()).sort((a, b) => a.k - b.k).slice(0, 7).map((d) => ({ ...d, avg: d.s / d.n }));
     const dmax = Math.max(...dl.map((d) => d.avg)), dmin = Math.min(...dl.map((d) => d.avg)), bi = dl.findIndex((d) => d.avg === dmin);
     this.$("days").innerHTML = dl.map((d, i) => {
       const r = (d.avg - dmin * 0.8) / (dmax - dmin * 0.8 || 1), c2 = d.avg === dmin ? "#6be3a8" : r > 0.8 ? "#ff9e7a" : "#e8c37e";
