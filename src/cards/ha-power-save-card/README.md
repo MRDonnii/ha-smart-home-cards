@@ -85,3 +85,7 @@ All optional – with none of them the card looks as before. Read from the `part
 | `besparelse` | `fase` (`forventet`/`sparet`), `dag`, `periode`, `forventet_kwh/kr`, `sparet_kwh/kr`, `sparet_i_alt_kr`, `metode` | one total line in the top block, `metode` as a small line under it |
 | `forslag` | `[{ navn, ikon, tekst, start, besparelse_kr }]` | the section "Gode tidspunkter" (hidden when empty) |
 | `fejl` | `["Mangler: sensor.x"]` | a small warning box under the top block |
+
+## Optional: light profiles and extras
+
+Read from the `parts` sensor; all optional. `lysprofiler` (list of rooms `{ rum, navn, aktiv, lamper: [{ id, navn, gruppe }], profil: null | { lys, pct, mork, altid, niveauer, lux, lux_max } }`) gives the collapsed section "Lysprofiler"; tapping a room edits it inline (lamps, brightness, "only when dark", "always dim") and calls `sparetilstand.set_lysprofil` `{ area_id, lys, pct, mork, altid }` or `sparetilstand.slet_lysprofil` `{ area_id }`. `funktioner` (`lysprofiler`, `dagsrapport`, `tomt_hus_fuld`, `maskineforslag`, `forvarmning`, booleans) gives the "Ekstra" switches, which toggle `switch.sparetilstand_<name>`.

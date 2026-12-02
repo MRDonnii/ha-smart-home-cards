@@ -3,7 +3,7 @@ process.env.TZ = "Europe/Copenhagen";
 import assert from "node:assert/strict";
 import { installFakeDom } from "./helpers/fake-dom.mjs";
 installFakeDom();
-const { partOnLevel, levelBlurb, shownLevel, planPeriods, span, dayWord, fmtKr, fmtKwh, rowSaving, totalSaving } = await import("../src/cards/ha-power-save-card/ha-power-save-card.js");
+const { partOnLevel, levelBlurb, shownLevel, planPeriods, span, dayWord, fmtKr, fmtKwh, rowSaving, totalSaving, profilResume } = await import("../src/cards/ha-power-save-card/ha-power-save-card.js");
 
 const mx = { Let: { l: "Normalt", p: 1, s: 1, k: 1, u: 1, v: 0, e: 0 }, Mellem: { l: "Svagt", p: 1, s: 1, k: 1, u: 1, v: 1, e: 1 }, Fuld: { l: "Slukket", p: 1, s: 1, k: 1, u: 1, v: 1, e: 1 } };
 const heat = { del: "v", navn: "Heat pump", gor: "Slukkes", info: "District heating takes over" };
@@ -45,4 +45,11 @@ assert.equal(totalSaving({ fase: "forventet", dag: "2026-12-03", periode: "07.15
 assert.equal(totalSaving({ fase: "sparet", sparet_kr: 12.4, sparet_kwh: 4.1, forventet_kr: 31 }, now), "Sparet i dag ca. 12,40 kr · 4,1 kWh");
 assert.equal(totalSaving({ fase: "forventet", forventet_kr: 0, sparet_kr: 2 }, now), "Sparet i dag ca. 2 kr");
 assert.equal(totalSaving({ fase: "sparet", sparet_kr: 0, forventet_kr: 5 }, now), "Forventet besparelse ca. 5 kr");
+// light profiles
+assert.equal(profilResume(null), "Ingen profil – tænder normalt dæmpet"); assert.equal(profilResume(undefined), "Ingen profil – tænder normalt dæmpet");
+assert.equal(profilResume({ lys: ["light.a", "light.b", "light.c"], pct: 25, mork: true, altid: false }), "3 lamper · 25 % · kun når mørkt");
+assert.equal(profilResume({ lys: ["light.a"], pct: 40, mork: false }), "1 lampe · 40 %");
+assert.equal(profilResume({ lys: [], pct: 10, altid: true }), "Altid svagt 10 %");
+assert.equal(profilResume({ lys: ["light.a"], pct: 10, altid: true, mork: true }), "1 lampe · 10 % · altid svagt · kun når mørkt");
+assert.equal(profilResume({}), "Tom profil");
 console.log("power save card tests passed");

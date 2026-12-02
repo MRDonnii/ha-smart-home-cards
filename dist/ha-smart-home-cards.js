@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.352 */
+/* MRDonnii Smart Home Cards v0.5.353 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -78631,6 +78631,19 @@ function totalSaving(b, now = /* @__PURE__ */ new Date()) {
   if (b.periode) when2 = `${when2} ${b.periode}`.trim();
   return `Forventet besparelse ${fc}${when2 ? ` (${when2})` : ""}`;
 }
+var FN_SW = { lysprofiler: "switch.sparetilstand_lysprofiler", dagsrapport: "switch.sparetilstand_dagsrapport", tomt_hus_fuld: "switch.sparetilstand_tomt_hus_fuld", maskineforslag: "switch.sparetilstand_maskineforslag", forvarmning: "switch.sparetilstand_forvarmning" };
+var FN_NAMES = { lysprofiler: ["Lysprofiler", "Bestemmer hvilke lamper der t\xE6nder svagt"], dagsrapport: ["Dagsrapport", "En kort opsummering af dagens besparelse"], tomt_hus_fuld: ["Fuld n\xE5r alle er v\xE6k", "H\xF8jeste niveau, mens ingen er hjemme"], maskineforslag: ["Starttids-forslag til maskiner", "Foresl\xE5r billige tidspunkter"], forvarmning: ["Forvarm f\xF8r dyre perioder", "Varmer lidt ekstra op, f\xF8r det bliver dyrt"] };
+function profilResume(p) {
+  if (!p || typeof p !== "object") return "Ingen profil \u2013 t\xE6nder normalt d\xE6mpet";
+  const n = Array.isArray(p.lys) ? p.lys.length : 0, pct7 = num5(p.pct);
+  if (p.altid && !n) return `Altid svagt${pct7 != null ? ` ${Math.round(pct7)} %` : ""}`;
+  const out = [];
+  if (n) out.push(n === 1 ? "1 lampe" : `${n} lamper`);
+  if (pct7 != null) out.push(`${Math.round(pct7)} %`);
+  if (p.altid) out.push("altid svagt");
+  if (p.mork) out.push("kun n\xE5r m\xF8rkt");
+  return out.length ? out.join(" \xB7 ") : "Tom profil";
+}
 function dayWord3(now, d) {
   if (sameDay3(now, d)) return "i dag";
   const t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -78702,6 +78715,10 @@ var HAPowerSaveCard = class extends HTMLElement {
     this._sig = /* @__PURE__ */ new Map();
     this._pend = /* @__PURE__ */ new Map();
     this._num = /* @__PURE__ */ new Map();
+    this._ed = null;
+    this._lpPend = /* @__PURE__ */ new Map();
+    this._saved = null;
+    this.shadowRoot.addEventListener("input", (e) => this._input(e));
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
   }
   static getStubConfig() {
@@ -78781,6 +78798,8 @@ var HAPowerSaveCard = class extends HTMLElement {
           <section class="panel"><h3>Plan</h3>${c2.price_card ? `<div id="price" class="price"></div>` : ""}<div id="plan"></div></section>
           ${c2.parts_setup ? `<details class="panel" id="mx"><summary><h3>Tilpas niveauer</h3><span>Hvad hvert niveau slukker</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="matrix"></div></details>` : ""}
           ${(c2.settings || []).length ? `<details class="panel" id="st"><summary><h3>Indstillinger</h3><span>Gr\xE6nser og tider</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="settings"></div></details>` : ""}
+          <details class="panel" id="lp" hidden><summary><h3>Lysprofiler</h3><span id="lpSub">Hvilke lamper t\xE6nder svagt</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="lpb"></div></details>
+          <section class="panel" id="exP" hidden><div id="extra"></div></section>
           <section class="panel"><div id="about"></div></section>
         </div>
       </div></ha-card>`;
@@ -78802,10 +78821,11 @@ var HAPowerSaveCard = class extends HTMLElement {
       console.warn("ha-power-save-card", e);
     }
   }
-  _patch(id, html) {
+  _patch(id, html, sigOnly = false) {
     const el = this.shadowRoot.getElementById(id);
     if (!el || this._sig.get(id) === html) return;
     this._sig.set(id, html);
+    if (sigOnly) return;
     keepScroll(this, () => {
       el.innerHTML = html;
     });
@@ -78825,6 +78845,8 @@ var HAPowerSaveCard = class extends HTMLElement {
     this._patch("plan", this._plan(now));
     if (this._cfg.parts_setup) this._patch("matrix", this._matrixHtml());
     if ((this._cfg.settings || []).length) this._patch("settings", this._settings());
+    this._lightProfiles();
+    this._extras();
     this._patch("about", this._about());
   }
   // --- sections ------------------------------------------------------------------------------------------------
@@ -78847,6 +78869,100 @@ var HAPowerSaveCard = class extends HTMLElement {
     const l = (Array.isArray(f) ? f : []).filter((x) => x && x.tekst);
     if (!l.length) return "";
     return `<h3>Gode tidspunkter</h3><div class="ids">${l.map((x) => `<div class="id"><span class="pi"><ha-icon icon="${esc19(x.ikon || "mdi:clock-outline")}"></ha-icon></span><div class="pm"><b>${esc19(x.navn || "")}</b><small>${esc19(x.tekst)}</small></div></div>`).join("")}</div>`;
+  }
+  _fnOn(key2) {
+    const id = FN_SW[key2], st = this._s(id) ? this._v(id) : this._pend.get(id)?.v;
+    if (st === "on" || st === "off") return st === "on";
+    const a = this._s(this._cfg.parts)?.attributes;
+    return key2 === "lysprofiler" && a?.lysprofiler_til != null ? !!a.lysprofiler_til : !!a?.funktioner?.[key2];
+  }
+  _extras() {
+    const f = this._extra("funktioner"), host = this.shadowRoot.getElementById("exP");
+    const ok = f && typeof f === "object" && !Array.isArray(f);
+    host.hidden = !ok;
+    if (!ok) return;
+    const keys = Object.keys(FN_NAMES).filter((k3) => k3 in f);
+    this._patch("extra", `<h3>Ekstra</h3><div class="sws tight">${keys.map((k3) => {
+      const on = this._fnOn(k3);
+      return `<button class="sw ${on ? "on" : ""}" data-act="fn" data-key="${k3}" role="switch" aria-checked="${on}"><span><b>${esc19(FN_NAMES[k3][0])}</b><small>${esc19(FN_NAMES[k3][1])}</small></span><i></i></button>`;
+    }).join("")}</div>`);
+  }
+  /** Rooms with the optimistic (just saved) profile applied until HA confirms it. */
+  _rooms() {
+    const l = this._extra("lysprofiler");
+    if (!Array.isArray(l)) return null;
+    return l.filter((r) => r && r.rum).map((r) => {
+      const p = this._lpPend.get(r.rum);
+      if (p && (Date.now() - p.t > 8e3 || JSON.stringify(p.v) === JSON.stringify(r.profil ?? null))) this._lpPend.delete(r.rum);
+      return this._lpPend.has(r.rum) ? { ...r, profil: this._lpPend.get(r.rum).v } : r;
+    });
+  }
+  _lightProfiles(sigOnly = false) {
+    const rooms = this._rooms(), host = this.shadowRoot.getElementById("lp");
+    host.hidden = !rooms;
+    if (!rooms) return;
+    const sw = this._fnOn("lysprofiler");
+    const rows = rooms.map((r) => {
+      if (this._ed?.rum === r.rum) return this._editor(r);
+      const active2 = r.aktiv ? `<em class="pill sm"><i></i>i brug nu</em>` : "";
+      const saved = this._saved?.rum === r.rum && Date.now() - this._saved.t < 4e3 ? `<em class="chip ok sv2">Gemt</em>` : "";
+      return `<button class="lr" data-act="lp-open" data-rum="${esc19(r.rum)}" aria-label="${esc19(`Redig\xE9r lysprofil for ${r.navn || r.rum}`)}"><span class="pm"><b>${esc19(r.navn || r.rum)}</b><small>${esc19(profilResume(r.profil))}</small></span>${saved}${active2}<ha-icon icon="mdi:chevron-right"></ha-icon></button>`;
+    }).join("");
+    this.shadowRoot.getElementById("lpSub").textContent = `${rooms.filter((r) => r.profil).length} af ${rooms.length} rum har en profil`;
+    this._patch("lpb", `<button class="sw ${sw ? "on" : ""}" data-act="fn" data-key="lysprofiler" role="switch" aria-checked="${sw}"><span><b>Brug lysprofiler</b></span><i></i></button>
+      <p class="lead">Mellem: kun de valgte lamper t\xE6nder, svagt. Fuld: kun rum med "altid svagt". Let: som normalt.</p>
+      ${rooms.length ? `<div class="lrs">${rows}</div>` : `<p class="lead">Ingen rum fundet.</p>`}`, sigOnly);
+  }
+  _editor(r) {
+    const e = this._ed, lamps = Array.isArray(r.lamper) ? r.lamper : [];
+    return `<div class="le"><div class="le-h"><b>${esc19(r.navn || r.rum)}</b></div>
+      <div class="lbl">Lamper der t\xE6nder</div>
+      <div class="lamps">${lamps.length ? lamps.map((l) => {
+      const on = e.lys.has(l.id);
+      return `<button class="lamp ${on ? "on" : ""}" data-act="lp-lamp" data-id="${esc19(l.id)}" role="checkbox" aria-checked="${on}"><ha-icon icon="${on ? "mdi:checkbox-marked" : "mdi:checkbox-blank-outline"}"></ha-icon><span>${esc19(l.navn || l.id)}</span>${l.gruppe ? `<em>gruppe</em>` : ""}</button>`;
+    }).join("") : `<p class="lead">Ingen lamper i rummet.</p>`}</div>
+      <div class="lbl">Lysstyrke</div>
+      <div class="rng"><input type="range" min="1" max="100" step="1" value="${e.pct}" data-lp="pct" aria-label="Lysstyrke i procent"><b id="lpPct">${e.pct} %</b></div>
+      <div class="sws tight"><button class="sw ${e.mork ? "on" : ""}" data-act="lp-flag" data-flag="mork" role="switch" aria-checked="${!!e.mork}"><span><b>Kun n\xE5r det er m\xF8rkt</b></span><i></i></button>
+      <button class="sw ${e.altid ? "on" : ""}" data-act="lp-flag" data-flag="altid" role="switch" aria-checked="${!!e.altid}"><span><b>T\xE6nder altid svagt</b><small>Ogs\xE5 p\xE5 Fuld</small></span><i></i></button></div>
+      <div class="le-b"><button class="btn pri" data-act="lp-save">Gem</button><button class="btn" data-act="lp-cancel">Annull\xE9r</button>${r.profil ? `<button class="btn bad" data-act="lp-del">Slet profil</button>` : ""}</div></div>`;
+  }
+  _lpOpen(rum) {
+    const r = (this._rooms() || []).find((x) => x.rum === rum);
+    if (!r) return;
+    const p = r.profil || {};
+    this._ed = { rum, lys: new Set(Array.isArray(p.lys) ? p.lys : []), pct: Math.min(100, Math.max(1, Math.round(num5(p.pct) ?? 25))), mork: p.mork ?? true, altid: !!p.altid };
+    this._lightProfiles();
+  }
+  _lpSave() {
+    const e = this._ed;
+    if (!e) return;
+    const data = { area_id: e.rum, lys: [...e.lys], pct: e.pct, mork: !!e.mork, altid: !!e.altid };
+    this._call("sparetilstand", "set_lysprofil", data);
+    const old = (this._rooms() || []).find((x) => x.rum === e.rum)?.profil || {};
+    this._lpPend.set(e.rum, { v: { ...old, lys: data.lys, pct: data.pct, mork: data.mork, altid: data.altid }, t: Date.now() });
+    this._saved = { rum: e.rum, t: Date.now() };
+    this._ed = null;
+    this._lightProfiles();
+    clearTimeout(this._savedT);
+    this._savedT = setTimeout(() => this._update(), 4100);
+  }
+  _lpDelete() {
+    const e = this._ed;
+    if (!e) return;
+    this._call("sparetilstand", "slet_lysprofil", { area_id: e.rum });
+    this._lpPend.set(e.rum, { v: null, t: Date.now() });
+    this._ed = null;
+    this._lightProfiles();
+  }
+  _input(e) {
+    const el = e.target;
+    if (el?.dataset?.lp === "pct" && this._ed) {
+      this._ed.pct = Math.min(100, Math.max(1, Math.round(Number(el.value) || 1)));
+      const o = this.shadowRoot.getElementById("lpPct");
+      if (o) o.textContent = `${this._ed.pct} %`;
+      this._lightProfiles(true);
+    }
   }
   _hero(now) {
     const c2 = this._cfg, on = this._v(c2.entity) === "on", L = this._levels();
@@ -79001,7 +79117,23 @@ var HAPowerSaveCard = class extends HTMLElement {
     else if (a === "switch") this._set(el.dataset.entity, this._v(el.dataset.entity) === "on" ? "off" : "on");
     else if (a === "select") {
       if (this._v(el.dataset.entity) !== el.dataset.option) this._set(el.dataset.entity, el.dataset.option);
-    } else if (a === "mx") this._toggleMatrix(el.dataset.level, el.dataset.key);
+    } else if (a === "fn") {
+      const k3 = el.dataset.key, id = FN_SW[k3];
+      if (id) this._set(id, this._fnOn(k3) ? "off" : "on");
+    } else if (a === "lp-open") this._lpOpen(el.dataset.rum);
+    else if (a === "lp-lamp" && this._ed) {
+      const s = this._ed.lys;
+      s.has(el.dataset.id) ? s.delete(el.dataset.id) : s.add(el.dataset.id);
+      this._lightProfiles();
+    } else if (a === "lp-flag" && this._ed) {
+      this._ed[el.dataset.flag] = !this._ed[el.dataset.flag];
+      this._lightProfiles();
+    } else if (a === "lp-save") this._lpSave();
+    else if (a === "lp-cancel") {
+      this._ed = null;
+      this._lightProfiles();
+    } else if (a === "lp-del") this._lpDelete();
+    else if (a === "mx") this._toggleMatrix(el.dataset.level, el.dataset.key);
     else if (a === "step") this._step(el.dataset.entity, Number(el.dataset.dir));
   }
   _toggleMatrix(level2, key2) {
@@ -79082,6 +79214,12 @@ h3{margin:0 0 12px;font-size:17px;font-weight:850}.lead{margin:8px 0 0;font-size
 .ids{display:grid;gap:2px}.id{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--l)}.id:first-child{border-top:0}.id .pm small{font-size:13px;color:var(--primary-text-color)}
 .chip{max-width:100%;overflow-wrap:anywhere}
 [hidden]{display:none!important}
+.sws.tight{margin-top:10px}.lrs{display:grid;margin-top:8px}
+.lr{display:flex;align-items:center;gap:10px;width:100%;padding:11px 0;border:0;border-top:1px solid var(--l);background:none;text-align:left;cursor:pointer}.lr:first-child{border-top:0}.lr .pm{flex:1}.lr>ha-icon{flex:none;color:var(--m)}.lr .pill,.lr .chip{flex:none}.lr .pm small{overflow-wrap:anywhere}
+.le{display:grid;gap:8px;padding:12px;margin:8px 0;border-radius:16px;border:1px solid var(--ra);background:var(--in)}.le-h b{font-size:15px}.le .lbl{margin-top:4px}
+.lamps{display:grid;gap:4px}.lamp{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:6px 8px;border:1px solid var(--l);border-radius:12px;background:none;text-align:left;cursor:pointer;font-size:13.5px}.lamp.on{border-color:var(--ra)}.lamp span{flex:1;min-width:0;overflow-wrap:anywhere}.lamp em{flex:none;font-style:normal;font-size:11.5px;color:var(--m);border:1px solid var(--l);border-radius:999px;padding:1px 7px}.lamp ha-icon{flex:none;--mdc-icon-size:20px;color:var(--ra)}
+.rng{display:flex;align-items:center;gap:12px}.rng input{flex:1;min-width:0;accent-color:var(--ra);height:32px}.rng b{flex:none;min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
+.le-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.btn{min-height:40px;padding:8px 16px;border-radius:12px;border:1px solid var(--l);background:var(--in);font-weight:750;font-size:14px;cursor:pointer}.btn.pri{background:var(--ra);border-color:var(--ra);color:#06222f}.btn.bad{margin-left:auto;color:var(--rbad);border-color:color-mix(in srgb,var(--rbad) 60%,transparent)}
 @container(max-width:520px){.pr{grid-template-columns:36px minmax(0,1fr);row-gap:7px}.pi{width:36px;height:36px}.pc{grid-column:2;flex-direction:row;flex-wrap:wrap;justify-content:flex-start}}
 .price{margin:0 -4px 6px}.price>*{display:block}
 .pls{display:grid;gap:10px;margin-top:12px}.pl{padding:12px 14px;border-radius:15px;background:var(--in);border:1px solid var(--l)}
