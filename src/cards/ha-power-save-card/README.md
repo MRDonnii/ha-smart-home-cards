@@ -71,3 +71,17 @@ Each item of `dele`:
 each entity's own domain: `input_boolean`/`switch` `turn_on`/`turn_off`, `input_select`/`select` `select_option`,
 `input_text`/`text` and `input_number`/`number` `set_value`. `active_level` may be an `input_select` or a `sensor`.
 Extra attributes on the parts sensor (e.g. `valgt_niveau`, `lys_valg`) are ignored; the card reads those from the entities.
+
+## Optional: savings, suggestions and problems
+
+All optional – with none of them the card looks as before. Read from the `parts` sensor (else the `plan` sensor).
+
+| where | key | meaning |
+|---|---|---|
+| each `dele` item | `forventet_kwh`, `forventet_kr` | expected saving in the next/current period (number or null) |
+| | `sparet_kwh`, `sparet_kr` | saved today |
+| | `aktiv` | true while it counts – shows "sparet ca. 3,20 kr · 0,6 kWh", else "forventet …" (hidden when 0/null) |
+| | `sparet_i_alt_kr`, `sparet_i_alt_kwh`, `kilde`, `metode` | all-time total, meter entity and method text (carried, not shown per row) |
+| `besparelse` | `fase` (`forventet`/`sparet`), `dag`, `periode`, `forventet_kwh/kr`, `sparet_kwh/kr`, `sparet_i_alt_kr`, `metode` | one total line in the top block, `metode` as a small line under it |
+| `forslag` | `[{ navn, ikon, tekst, start, besparelse_kr }]` | the section "Gode tidspunkter" (hidden when empty) |
+| `fejl` | `["Mangler: sensor.x"]` | a small warning box under the top block |

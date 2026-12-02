@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.351 */
+/* MRDonnii Smart Home Cards v0.5.352 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -78604,6 +78604,33 @@ var num5 = (v) => {
   const n = parseFloat(v);
   return Number.isFinite(n) ? n : null;
 };
+function fmtKr2(v) {
+  const n = num5(v) ?? 0;
+  return `${kr5(n, n >= 100 || Number.isInteger(n) ? 0 : 2)} kr`;
+}
+function fmtKwh(v) {
+  const n = num5(v) ?? 0;
+  return `${kr5(n, n > 0 && n < 0.1 ? 2 : 1)} kWh`;
+}
+function rowSaving(p) {
+  const sk = num5(p?.sparet_kr), sw = num5(p?.sparet_kwh), fk = num5(p?.forventet_kr), fw = num5(p?.forventet_kwh);
+  const saved = p?.aktiv === true || sk != null && sk > 0;
+  const [k3, w, pre] = saved ? [sk, sw, "sparet"] : [fk, fw, "forventet"];
+  const parts = [k3 > 0 ? `ca. ${fmtKr2(k3)}` : "", w > 0 ? fmtKwh(w) : ""].filter(Boolean);
+  return parts.length ? `${pre} ${parts.join(" \xB7 ")}` : "";
+}
+function totalSaving(b, now = /* @__PURE__ */ new Date()) {
+  if (!b || typeof b !== "object") return "";
+  const join = (k3, w) => [num5(k3) > 0 ? `ca. ${fmtKr2(k3)}` : "", num5(w) > 0 ? fmtKwh(w) : ""].filter(Boolean).join(" \xB7 ");
+  const fc = join(b.forventet_kr, b.forventet_kwh), sv2 = join(b.sparet_kr, b.sparet_kwh);
+  if (b.fase === "sparet" && sv2 || !fc && sv2) return `Sparet i dag ${sv2}`;
+  if (!fc) return "";
+  let when2 = "";
+  const d = b.dag ? /* @__PURE__ */ new Date(`${b.dag}T12:00:00`) : null;
+  if (d && Number.isFinite(d.getTime())) when2 = dayWord3(now, d);
+  if (b.periode) when2 = `${when2} ${b.periode}`.trim();
+  return `Forventet besparelse ${fc}${when2 ? ` (${when2})` : ""}`;
+}
 function dayWord3(now, d) {
   if (sameDay3(now, d)) return "i dag";
   const t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -78743,10 +78770,11 @@ var HAPowerSaveCard = class extends HTMLElement {
     if (!this._cfg || !this.shadowRoot) return;
     const c2 = this._cfg;
     this.shadowRoot.innerHTML = `<style>${CSS6}</style><ha-card lang="da">
-      <div id="hero"></div>
+      <div id="hero"></div><div id="errs"></div>
       <div class="cols">
         <div class="col">
           <section class="panel"><h3>Valg</h3><div id="choose"></div></section>
+          <section class="panel" id="ideasP" hidden><div id="ideas"></div></section>
           <section class="panel"><div id="partsHead"></div><div id="parts"></div></section>
         </div>
         <div class="col">
@@ -78786,6 +78814,10 @@ var HAPowerSaveCard = class extends HTMLElement {
     if (!this._built || !this._hass) return;
     const now = /* @__PURE__ */ new Date();
     this._patch("hero", this._hero(now));
+    this._patch("errs", this._errors());
+    const ideas = this._ideas();
+    this.shadowRoot.getElementById("ideasP").hidden = !ideas;
+    this._patch("ideas", ideas);
     this._patch("choose", this._choose());
     const [head2, rows] = this._parts();
     this._patch("partsHead", head2);
@@ -78799,6 +78831,22 @@ var HAPowerSaveCard = class extends HTMLElement {
   _levels() {
     const c2 = this._cfg, chosen = this._v(c2.level), active2 = this._v(c2.active_level) || this._s(c2.parts)?.attributes?.aktivt_niveau;
     return { chosen, active: active2, shown: shownLevel(chosen, active2), auto: !!chosen && !LEVELS.includes(chosen) };
+  }
+  /** Optional top-level attribute (besparelse, forslag, fejl) of the parts sensor, else of the plan sensor. */
+  _extra(key2) {
+    const c2 = this._cfg;
+    return this._s(c2.parts)?.attributes?.[key2] ?? this._s(c2.plan)?.attributes?.[key2];
+  }
+  _errors() {
+    const f = this._extra("fejl");
+    const l = (Array.isArray(f) ? f : []).map((x) => String(x ?? "").trim()).filter(Boolean);
+    return l.length ? `<div class="warn" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><div>${l.map((x) => `<p>${esc19(x)}</p>`).join("")}</div></div>` : "";
+  }
+  _ideas() {
+    const f = this._extra("forslag");
+    const l = (Array.isArray(f) ? f : []).filter((x) => x && x.tekst);
+    if (!l.length) return "";
+    return `<h3>Gode tidspunkter</h3><div class="ids">${l.map((x) => `<div class="id"><span class="pi"><ha-icon icon="${esc19(x.ikon || "mdi:clock-outline")}"></ha-icon></span><div class="pm"><b>${esc19(x.navn || "")}</b><small>${esc19(x.tekst)}</small></div></div>`).join("")}</div>`;
   }
   _hero(now) {
     const c2 = this._cfg, on = this._v(c2.entity) === "on", L = this._levels();
@@ -78818,6 +78866,7 @@ var HAPowerSaveCard = class extends HTMLElement {
       if (p) sub2 = `Dyrt ${dayWord3(now, p.s)} ${span(p.s, p.e)}${p.maks != null ? ` (op til ${kr5(p.maks)} kr)` : ""} \xB7 ${p.kor ? "planen er ikke sl\xE5et til" : "ikke n\xF8dvendig"}`;
       else sub2 = "Ingen dyre timer i dag eller i morgen";
     }
+    const bs = this._extra("besparelse"), tot = totalSaving(bs, now);
     const pill = L.auto ? `Automatisk \xB7 ${L.shown}` : L.shown;
     const today2 = num5(this._s(c2.saved_today)?.state), total = num5(this._s(c2.saved_total)?.state), w = num5(this._s(c2.saved_power)?.state);
     const stats = [
@@ -78826,7 +78875,7 @@ var HAPowerSaveCard = class extends HTMLElement {
       c2.saved_power ? ["Sparer lige nu", w == null ? "\u2013" : `${Math.round(w)} W`] : null
     ].filter(Boolean);
     return `<div class="hero ${tone3}"><div class="h-top"><div class="h-txt"><div class="h-eye"><span class="leaf"><ha-icon icon="mdi:leaf"></ha-icon></span><span>${esc19(c2.title)}</span><em class="pill"><i></i>${esc19(pill)}</em></div>
-      <div class="h-big">${big}</div><div class="h-sub">${esc19(sub2)}</div></div>
+      <div class="h-big">${big}</div><div class="h-sub">${esc19(sub2)}</div>${tot ? `<div class="h-save"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon><span>${esc19(tot)}</span></div>${bs?.metode ? `<div class="h-how">${esc19(bs.metode)}</div>` : ""}` : ""}</div>
       <button class="pw ${on ? "on" : ""}" data-act="power" aria-pressed="${on}" aria-label="${on ? "Sl\xE5 sparetilstand fra" : "Sl\xE5 sparetilstand til"}"><ha-icon icon="mdi:power"></ha-icon><b>${on ? "Sl\xE5 fra" : "Sl\xE5 til"}</b></button></div>
       ${stats.length ? `<div class="h-stats n${stats.length}">${stats.map(([l, v]) => `<div class="h-stat"><small>${esc19(l)}</small><b>${esc19(v)}</b></div>`).join("")}</div>` : ""}</div>`;
   }
@@ -78873,9 +78922,10 @@ var HAPowerSaveCard = class extends HTMLElement {
     const rows = parts.map((p) => {
       const r = partOnLevel(p, L.shown, mx, p.del === "l" ? light : null);
       const st = live && r.on && p.status ? p.status : "";
+      const sv2 = rowSaving(p);
       const tone3 = st ? p.tone === "ok" ? "ok" : p.tone === "wait" ? "wait" : "info" : "";
       return `<div class="pr ${r.on ? "" : "off"}"><span class="pi"><ha-icon icon="${esc19(p.ikon || "mdi:power-plug-outline")}"></ha-icon></span>
-        <div class="pm"><b>${esc19(p.navn)}</b>${r.on && r.info ? `<small>${esc19(r.info)}</small>` : ""}</div>
+        <div class="pm"><b>${esc19(p.navn)}</b>${r.on && r.info ? `<small>${esc19(r.info)}</small>` : ""}${sv2 ? `<small class="sv">${esc19(sv2)}</small>` : ""}</div>
         <div class="pc"><span class="chip ${r.on ? "do" : "no"}">${esc19(r.text)}</span>${st ? `<span class="chip ${tone3}">${esc19(st)}</span>` : ""}</div></div>`;
     }).join("");
     return [head2, `<div class="prs">${rows}</div>`];
@@ -79025,6 +79075,13 @@ h3{margin:0 0 12px;font-size:17px;font-weight:850}.lead{margin:8px 0 0;font-size
 .chip.no{color:var(--m);font-weight:600}.chip.ok{background:var(--rok);border-color:var(--rok);color:#05291a}
 .chip.wait{border-color:color-mix(in srgb,var(--rwarn) 70%,transparent);background:color-mix(in srgb,var(--rwarn) 16%,transparent)}.chip.info{color:var(--m)}
 .pr.off .pi{background:color-mix(in srgb,var(--primary-text-color) 7%,transparent);color:var(--m)}.pr.off .pm b{color:var(--m);font-weight:600}
+.h-save{display:flex;align-items:flex-start;gap:7px;margin-top:10px;font-size:14.5px;font-weight:750;line-height:1.35;color:var(--primary-text-color)}.h-save ha-icon{--mdc-icon-size:18px;flex:none;margin-top:1px;color:var(--rok)}.h-save span{min-width:0;overflow-wrap:anywhere}
+.h-how{margin-top:3px;font-size:12px;line-height:1.35;color:var(--m);overflow-wrap:anywhere}
+.warn{display:flex;gap:10px;align-items:flex-start;margin:10px 0 0;padding:10px 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--rwarn) 70%,transparent);background:color-mix(in srgb,var(--rwarn) 14%,transparent);font-size:13px;line-height:1.4}.warn ha-icon{--mdc-icon-size:20px;flex:none;color:var(--rwarn)}.warn div{min-width:0}.warn p{margin:0;overflow-wrap:anywhere}.warn p+p{margin-top:3px}
+.pm small.sv{color:color-mix(in srgb,var(--rok) 55%,var(--primary-text-color));font-weight:650;font-variant-numeric:tabular-nums}
+.ids{display:grid;gap:2px}.id{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--l)}.id:first-child{border-top:0}.id .pm small{font-size:13px;color:var(--primary-text-color)}
+.chip{max-width:100%;overflow-wrap:anywhere}
+[hidden]{display:none!important}
 @container(max-width:520px){.pr{grid-template-columns:36px minmax(0,1fr);row-gap:7px}.pi{width:36px;height:36px}.pc{grid-column:2;flex-direction:row;flex-wrap:wrap;justify-content:flex-start}}
 .price{margin:0 -4px 6px}.price>*{display:block}
 .pls{display:grid;gap:10px;margin-top:12px}.pl{padding:12px 14px;border-radius:15px;background:var(--in);border:1px solid var(--l)}
