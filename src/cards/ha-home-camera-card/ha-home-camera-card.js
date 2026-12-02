@@ -1,5 +1,5 @@
 import { luxCss, LUX_ACCENT } from "../../shared/lux.js";
-const VERSION = "0.8.12";
+const VERSION = "0.9.0";
 
 // Shared by desktop/mobile card instances. This warms only still images;
 // live streams are still opened exclusively for the visible camera views.
@@ -29,6 +29,28 @@ const DETECTION_TYPES = [
   { key: "motion", label: "Bevægelse", icon: "mdi:motion-sensor", cls: "motion", patterns: ["motion detection", "motion"] },
 ];
 
+// Seen-on-camera edge (Claude AI, 2026-12-02; user: "en blød farvet kant, når et kamera ser en person eller en bil, og et
+// lille mærke med hvad det har set"): with `detection_glow: true` a tile whose camera sees one of these gets a soft
+// coloured edge and a small chip, kept `detection_hold_seconds` (30) after the detection ends. Only opacity/transform
+// animate, the overlay never takes taps, and the live video is not touched. First match wins.
+const GLOW_TYPES = [
+  { key: "smoke", label: "Røgalarm", icon: "mdi:smoke-detector-alert", color: "#f87171" },
+  { key: "co", label: "CO-alarm", icon: "mdi:molecule-co", color: "#f87171" },
+  { key: "glass_break", label: "Glasbrud", icon: "mdi:window-closed-variant", color: "#f87171" },
+  { key: "siren", label: "Sirene", icon: "mdi:alarm-light", color: "#f87171" },
+  { key: "car_alarm", label: "Bilalarm", icon: "mdi:car-emergency", color: "#f87171" },
+  { key: "doorbell", label: "Det ringer", icon: "mdi:doorbell-video", color: "#4ade80" },
+  { key: "person", label: "Person", icon: "mdi:account", color: "#fbbf24" },
+  { key: "face", label: "Person", icon: "mdi:account", color: "#fbbf24" },
+  { key: "vehicle", label: "Bil", icon: "mdi:car-side", color: "#60a5fa" },
+  { key: "car", label: "Bil", icon: "mdi:car-side", color: "#60a5fa" },
+  { key: "license_plate", label: "Bil", icon: "mdi:car-side", color: "#60a5fa" },
+  { key: "package", label: "Pakke", icon: "mdi:package-variant", color: "#c084fc" },
+  { key: "animal", label: "Dyr", icon: "mdi:paw", color: "#fb923c" },
+  { key: "pet", label: "Dyr", icon: "mdi:paw", color: "#fb923c" },
+];
+const GLOW_DEFAULT = ["smoke", "co", "glass_break", "siren", "car_alarm", "doorbell", "person", "face", "vehicle", "car", "license_plate", "package", "animal", "pet"];
+
 class HaHomeCameraCard extends HTMLElement {
   constructor() {
     super();
@@ -36,6 +58,8 @@ class HaHomeCameraCard extends HTMLElement {
     this._manual = {};
     this._feedEntities = {};
     this._generation = 0;
+    this._seenOn = {};
+    this._offAt = {};
   }
 
   static getStubConfig() {
@@ -259,6 +283,7 @@ class HaHomeCameraCard extends HTMLElement {
     };
     const configured = camera.detections || {};
     return {
+      ...configured,
       person: configured.person || defaults.person,
       animal: configured.animal || defaults.animal,
       vehicle: configured.vehicle || defaults.vehicle,
@@ -327,6 +352,39 @@ class HaHomeCameraCard extends HTMLElement {
     return newest;
   }
 
+  _glowTypes() {
+    const wanted = Array.isArray(this.config?.detection_glow_types) ? this.config.detection_glow_types : GLOW_DEFAULT;
+    return GLOW_TYPES.filter((type) => wanted.includes(type.key));
+  }
+
+  // A binary sensor counts for the hold time after it turns off, but only when this card saw it on (a sensor that was
+  // simply off when the page opened never glows).
+  _heldActive(value, key) {
+    if (this._detectionActive(value, key)) {
+      for (const item of (Array.isArray(value) ? value : [value])) {
+        const id = this._detectionValue(item).entity_id;
+        if (this._state(id)?.state === "on") { this._seenOn[id] = true; delete this._offAt[id]; }
+      }
+      return true;
+    }
+    const hold = Math.max(0, Number(this.config.detection_hold_seconds ?? 30)) * 1000;
+    return (Array.isArray(value) ? value : [value]).some((item) => {
+      const id = this._detectionValue(item).entity_id;
+      if (!id || String(id).startsWith("event.")) return false;
+      if (this._seenOn[id]) { delete this._seenOn[id]; this._offAt[id] = Date.parse(this._state(id)?.last_changed || "") || Date.now(); }
+      const left = (this._offAt[id] || 0) + hold - Date.now();
+      if (left <= 0) { delete this._offAt[id]; return false; }
+      this._nextActivityRefresh = Math.min(this._nextActivityRefresh, left + 50);
+      return true;
+    });
+  }
+
+  _glow(camera) {
+    if (!this.config.detection_glow) return null;
+    const ids = this._candidateIds(camera);
+    return this._glowTypes().find((type) => ids[type.key] && this._heldActive(ids[type.key], type.key)) || null;
+  }
+
   _allWatched() {
     return (this.config?.groups || []).flatMap((group) => [
       group.selector_entity,
@@ -334,7 +392,8 @@ class HaHomeCameraCard extends HTMLElement {
       ...this._groupCameras(group).flatMap((camera) => {
         const ids = this._candidateIds(camera);
         const enabled = this._enabledDetections(camera);
-        return [camera.entity, ...DETECTION_TYPES.filter((type) => !enabled || enabled.has(type.key)).flatMap((type) => (Array.isArray(ids[type.key]) ? ids[type.key] : [ids[type.key]]).map((value) => this._detectionValue(value).entity_id))];
+        const glow = this.config.detection_glow ? this._glowTypes().flatMap((type) => (Array.isArray(ids[type.key]) ? ids[type.key] : [ids[type.key]]).map((value) => this._detectionValue(value).entity_id)) : [];
+        return [camera.entity, ...glow, ...DETECTION_TYPES.filter((type) => !enabled || enabled.has(type.key)).flatMap((type) => (Array.isArray(ids[type.key]) ? ids[type.key] : [ids[type.key]]).map((value) => this._detectionValue(value).entity_id))];
       }),
     ]).filter(Boolean);
   }
@@ -361,7 +420,13 @@ class HaHomeCameraCard extends HTMLElement {
       .choose:active{transform:scale(.86);transition-duration:.08s}.choose:active ha-icon{animation:luxGum .5s ease-out}
       .panel:not(.quiet) .activity ha-icon{transform-origin:50% 90%;animation:luxGumLoop 1.8s ease-in-out infinite}
       @media (prefers-reduced-motion:reduce){.panel .activity ha-icon,.choose ha-icon{animation:none!important}}
-    </style><ha-card>${this.config.show_header ? `<header><div class="heading"><ha-icon icon="mdi:cctv"></ha-icon><div><h2>${this._escape(this.config.title)}</h2><div class="sub">Automatisk valg med manuel overstyring</div></div></div><button class="all" data-nav><ha-icon icon="mdi:view-dashboard-outline"></ha-icon><span>Alle kameraer</span></button></header>` : ""}<div class="grid" style="--columns:${Math.min(3, this.config.groups.length)}">${this.config.groups.map((group, index) => `<section class="panel quiet" data-panel="${index}"><div class="bar"><div class="name"><b data-name></b><span>${this._escape(group.name || `Felt ${index + 1}`)}</span></div><div class="activity"><ha-icon data-activity-icon></ha-icon><span data-activity-text></span></div><button class="choose" data-choose="${index}" aria-label="Vælg kamera"><ha-icon icon="mdi:camera-switch-outline"></ha-icon></button></div><div class="feed" data-feed="${index}"></div><div class="chips"><button class="chip" data-auto="${index}">Auto</button>${this._groupCameras(group).map((camera) => `<button class="chip" data-group="${index}" data-camera="${this._escape(camera.key)}">${this._escape(camera.name || camera.key)}</button>`).join("")}</div></section>`).join("")}</div></ha-card><dialog data-dialog><div class="sheet-head"><b data-dialog-title>Vælg kamera</b><button class="close" data-close aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="choices" data-choices></div></dialog>`;
+      .panel{position:relative}.panel::after{content:"";position:absolute;inset:0;z-index:3;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--glow,#fbbf24) 80%,transparent),inset 0 0 22px 2px color-mix(in srgb,var(--glow,#fbbf24) 42%,transparent);opacity:0;transition:opacity .45s ease}
+      .panel.glow::after{opacity:1;animation:seenGlow 2.6s ease-in-out infinite}@keyframes seenGlow{0%,100%{opacity:1}50%{opacity:.55}}
+      .seen{position:absolute;left:8px;bottom:8px;z-index:4;display:inline-flex;align-items:center;gap:4px;max-width:calc(100% - 16px);height:22px;padding:0 9px 0 6px;border-radius:999px;background:rgba(8,12,18,.72);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--glow,#fbbf24) 55%,transparent),0 4px 12px -6px rgba(0,0,0,.7);color:#f8fafc;font-size:11px;font-weight:750;line-height:1;white-space:nowrap;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .3s ease,transform .3s ease}
+      .seen ha-icon{flex:none;--mdc-icon-size:14px;color:var(--glow,#fbbf24)}.seen b{overflow:hidden;text-overflow:ellipsis;font-weight:inherit}.panel.glow .seen{opacity:1;transform:none}
+      @media(max-width:600px){.seen{left:5px;bottom:5px;height:19px;padding:0 7px 0 5px;font-size:9.5px;gap:3px}.seen ha-icon{--mdc-icon-size:12px}.panel::after{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--glow,#fbbf24) 80%,transparent),inset 0 0 14px 1px color-mix(in srgb,var(--glow,#fbbf24) 42%,transparent)}}
+      @media (prefers-reduced-motion:reduce){.panel.glow::after{animation:none}.panel::after,.seen{transition:none}}
+    </style><ha-card>${this.config.show_header ? `<header><div class="heading"><ha-icon icon="mdi:cctv"></ha-icon><div><h2>${this._escape(this.config.title)}</h2><div class="sub">Automatisk valg med manuel overstyring</div></div></div><button class="all" data-nav><ha-icon icon="mdi:view-dashboard-outline"></ha-icon><span>Alle kameraer</span></button></header>` : ""}<div class="grid" style="--columns:${Math.min(3, this.config.groups.length)}">${this.config.groups.map((group, index) => `<section class="panel quiet" data-panel="${index}"><div class="bar"><div class="name"><b data-name></b><span>${this._escape(group.name || `Felt ${index + 1}`)}</span></div><div class="activity"><ha-icon data-activity-icon></ha-icon><span data-activity-text></span></div><button class="choose" data-choose="${index}" aria-label="Vælg kamera"><ha-icon icon="mdi:camera-switch-outline"></ha-icon></button></div><div class="feed" data-feed="${index}"></div><span class="seen" aria-hidden="true"><ha-icon></ha-icon><b></b></span><div class="chips"><button class="chip" data-auto="${index}">Auto</button>${this._groupCameras(group).map((camera) => `<button class="chip" data-group="${index}" data-camera="${this._escape(camera.key)}">${this._escape(camera.name || camera.key)}</button>`).join("")}</div></section>`).join("")}</div></ha-card><dialog data-dialog><div class="sheet-head"><b data-dialog-title>Vælg kamera</b><button class="close" data-close aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="choices" data-choices></div></dialog>`;
     this.shadowRoot.querySelector("[data-nav]")?.addEventListener("click", () => this._navigate(this.config.navigation_path));
     this.shadowRoot.querySelectorAll("[data-camera]").forEach((button) => button.addEventListener("click", () => {
       this._manual[Number(button.dataset.group)] = button.dataset.camera;
@@ -446,7 +511,15 @@ class HaHomeCameraCard extends HTMLElement {
       if (!camera) return;
       const panel = this.shadowRoot.querySelector(`[data-panel="${index}"]`);
       const activity = this._activity(camera);
-      panel.className = `panel ${activity.cls}`;
+      const glow = this._glow(camera);
+      panel.className = `panel ${activity.cls}${glow ? " glow" : ""}`;
+      const seen = panel.querySelector(".seen");
+      if (glow && seen) {
+        panel.style.setProperty("--glow", glow.color);
+        const icon = seen.firstElementChild;
+        if (icon.getAttribute("icon") !== glow.icon) icon.setAttribute("icon", glow.icon);
+        if (seen.lastElementChild.textContent !== glow.label) seen.lastElementChild.textContent = glow.label;
+      }
       panel.querySelector("[data-name]").textContent = camera.name || camera.key;
       panel.querySelector("[data-activity-icon]").setAttribute("icon", activity.icon);
       panel.querySelector("[data-activity-text]").textContent = activity.text;

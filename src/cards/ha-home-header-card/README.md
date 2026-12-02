@@ -31,3 +31,27 @@ The decoration sits behind the text, alerts, clock and weather and never takes c
 only (no images, no network). With `animation: false` or the system's reduced-motion setting it is shown without
 animation, and the animations pause while the card is off screen or the browser tab is hidden. It works with both
 weather styles (`weather_style_v3`), in light and dark themes and at all widths.
+
+## The "næste" line (`next`)
+
+One calm line under the status with the next thing worth knowing. When several apply they take turns
+(`rotate_seconds`, default 8) with a soft fade, most important first: weather warning, rain, waste, car, appointment.
+On phones (≤ 430 px), where the status is hidden, the line stands alone between the clock and the weather. It never
+takes taps (a tap still opens the status). Leave `next` out and nothing changes.
+
+```yaml
+next:
+  warnings: sensor.example_weather_warnings   # attribute `varsler`: [{overskrift, niveau, start, slut}]
+  rain: true                                  # hourly forecast of `weather`: "Regn fra kl. 15" / "Tørt fra kl. 16"
+  rain_now: binary_sensor.example_raining     # optional: on while it rains
+  waste: sensor.example_waste_days            # days to pickup, attributes typer, kvitteret: "Affald i morgen: Rest/mad"
+  waste_path: /dashboard/waste
+  car_ready:                                  # the "Klar kl." helpers; shown only when a run is set within 24 h
+    name: Bilen
+    weekly: input_boolean.example_ready_weekly
+    time: input_datetime.example_ready_time
+    days: input_text.example_ready_days
+    once: input_text.example_ready_once
+    last_goal: input_text.example_ready_last
+  calendars: [calendar.example_family]        # next timed appointment later today ("Kl. 17.00 · Møde")
+```
