@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.350 */
+/* MRDonnii Smart Home Cards v0.5.351 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -78965,7 +78965,7 @@ var HAPowerSaveCard = class extends HTMLElement {
       return;
     }
     this._pend.set("matrix", { v: mx, t: Date.now() });
-    this._call("input_text", "set_value", { entity_id: this._cfg.parts_setup, value });
+    this._call(this._cfg.parts_setup.split(".")[0], "set_value", { entity_id: this._cfg.parts_setup, value });
     this._update();
   }
   _step(id, dir) {
@@ -78980,7 +78980,7 @@ var HAPowerSaveCard = class extends HTMLElement {
       for (const [eid, p] of this._num) if (p.sending) {
         p.sending = false;
         p.t = Date.now();
-        this._call("input_number", "set_value", { entity_id: eid, value: p.v });
+        this._call(eid.split(".")[0], "set_value", { entity_id: eid, value: p.v });
       }
     }, 700);
   }

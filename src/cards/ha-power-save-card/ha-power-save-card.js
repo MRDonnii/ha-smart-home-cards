@@ -2,7 +2,9 @@
 // big on/off button, the level, the light and "when" choices as buttons, what the chosen level switches off (and what each
 // part does right now), the plan with the price chart, which parts each level holds, and the limits.
 // The card holds no saving logic: everything comes from the entities in the config (see README.md for the attribute
-// shapes the card reads), so a YAML package and an integration can feed it the same way.
+// shapes the card reads), so a YAML package and an integration can feed it the same way. Services follow each entity's
+// domain: input_boolean/switch turn_on/off, input_select/select select_option, input_number/number and input_text/text
+// set_value; the level in use may be an input_select or a sensor.
 import { keepScroll } from "../shared/keep-scroll.js";
 
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -342,7 +344,7 @@ class HAPowerSaveCard extends HTMLElement {
     const value = JSON.stringify(mx);
     if (value.length > 255) { console.warn("ha-power-save-card: opsætningen er for lang til input_text"); return; }
     this._pend.set("matrix", { v: mx, t: Date.now() });
-    this._call("input_text", "set_value", { entity_id: this._cfg.parts_setup, value });
+    this._call(this._cfg.parts_setup.split(".")[0], "set_value", { entity_id: this._cfg.parts_setup, value }); // input_text or text
     this._update();
   }
   _step(id, dir) {
@@ -354,7 +356,7 @@ class HAPowerSaveCard extends HTMLElement {
     // Several quick taps become one change.
     clearTimeout(this._numTimer);
     this._numTimer = setTimeout(() => {
-      for (const [eid, p] of this._num) if (p.sending) { p.sending = false; p.t = Date.now(); this._call("input_number", "set_value", { entity_id: eid, value: p.v }); }
+      for (const [eid, p] of this._num) if (p.sending) { p.sending = false; p.t = Date.now(); this._call(eid.split(".")[0], "set_value", { entity_id: eid, value: p.v }); /* input_number or number */ }
     }, 700);
   }
 }

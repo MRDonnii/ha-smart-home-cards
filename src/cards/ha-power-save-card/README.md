@@ -67,5 +67,7 @@ Each item of `dele`:
 | `perioder` | `[{ "start": iso, "slut": iso, "maks": 10.26, "kor": true, "niveauer": [{ "start": iso, "slut": iso, "niveau": "Let" }] }]` – expensive periods today and tomorrow; `kor` = the day is expensive enough to run; `niveauer` = the level through the period (one item for a fixed level) |
 | `blocks` | `[{ "start": iso, "end": iso }]` – the periods that will actually run (also drawn by the price card) |
 
-`parts_setup` is written as compact JSON of `niveau_dele` (it must stay within 255 characters). Taps call
-`input_select.select_option`, `input_boolean.turn_on/turn_off`, `input_text.set_value` and `input_number.set_value`.
+`parts_setup` is written as compact JSON of `niveau_dele` (it must stay within 255 characters). Taps call the service of
+each entity's own domain: `input_boolean`/`switch` `turn_on`/`turn_off`, `input_select`/`select` `select_option`,
+`input_text`/`text` and `input_number`/`number` `set_value`. `active_level` may be an `input_select` or a `sensor`.
+Extra attributes on the parts sensor (e.g. `valgt_niveau`, `lys_valg`) are ignored; the card reads those from the entities.
