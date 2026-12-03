@@ -223,3 +223,18 @@ console.log("kategorier ok");
   assert.match(self._howHtml(dm), /Sådan virker det/); assert.doesNotMatch(self._howHtml(dm), /Når perioden/, "closed at first"); self._howOpen = true; assert.match(self._howHtml(dm), /Når perioden/); assert.equal(self._howHtml({}), "");
 }
 console.log("forklaringer ok");
+
+{
+  // integration 0.1.0b18: "Sådan regnes besparelsen" from the integration, and the lines under the totals.
+  const Card = customElements.get("ha-power-save-card");
+  const self = Object.create(Card.prototype);
+  self._cfg = { parts: "sensor.sparetilstand_dele", label_name: "sparetilstand_sluk" };
+  const bs = { forklaring: "Vi sammenligner med jeres almindelige hverdag.", linjer: ["Målt på 3 enheder i dag: 1,20 kr (0,30 kWh).", "Ikke talt med (ingen måler): Kompressor."] };
+  self._hass = { states: { "sensor.sparetilstand_dele": { state: "ok", attributes: { besparelse: bs } } } };
+  self._extra = (k) => (k === "besparelse" ? bs : null);
+  assert.match(self._about(), /Vi sammenligner med jeres almindelige hverdag/);
+  assert.doesNotMatch(self._about(), /fjernvarmen/, "no district heating text from the integration's own explanation");
+  self._extra = () => ({});
+  assert.match(self._about(), /for hver del/, "older integration: the old text");
+}
+console.log("besparelse-forklaring ok");

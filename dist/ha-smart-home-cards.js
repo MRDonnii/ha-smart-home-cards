@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.379 */
+/* MRDonnii Smart Home Cards v0.5.380 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -80540,7 +80540,9 @@ var HAPowerSaveCard = class extends HTMLElement {
     const tf = num7(bs.forventet_kr) ?? fk, tfw = num7(bs.forventet_kwh) ?? fw, ts = num7(bs.sparet_kr) ?? sk, tsw = num7(bs.sparet_kwh) ?? sw;
     const cell = (label2, k3, w, cls) => k3 >= 5e-3 || w >= 0.05 ? `<div class="pt ${cls}"><small>${label2}</small><b>${esc20(k3 >= 5e-3 ? `ca. ${money(k3)}` : fmtKwh(w))}</b>${k3 >= 5e-3 && w >= 0.05 ? `<small>${esc20(fmtKwh(w))}</small>` : ""}</div>` : "";
     const tot = [cell(on ? "Forventet i perioden" : "Forventet n\xE6ste gang", tf, tfw, "forventet"), cell("Sparet i dag", ts, tsw, "sparet")].filter(Boolean).join("");
-    return [head2, `<div class="prs">${html}</div>${tot ? `<div class="ptot">${tot}</div>` : ""}`];
+    const notes = Array.isArray(bs.linjer) ? bs.linjer.filter((x) => typeof x === "string" && x.trim()) : [];
+    const nl = notes.length ? `<ul class="pnote">${notes.map((x) => `<li>${esc20(x)}</li>`).join("")}</ul>` : "";
+    return [head2, `<div class="prs">${html}</div>${tot ? `<div class="ptot">${tot}</div>` : ""}${nl}`];
   }
   _timeline(p) {
     const tot = p.e - p.s;
@@ -80908,7 +80910,8 @@ var HAPowerSaveCard = class extends HTMLElement {
   }
   _about() {
     const c2 = this._cfg;
-    const how = this._extra("besparelse") ? "for hver del ser vi, hvad den plejer at bruge i de samme timer (de sidste 14 dage). Forventet = det \xD7 prisen i den planlagte periode. Sparet = det den plejer at bruge minus det, der faktisk blev m\xE5lt, \xD7 prisen. For varmepumper tr\xE6kkes prisen for fjernvarmen fra. Lyset er et sk\xF8n." : "det m\xE5lte forbrug p\xE5 det, der er slukket, gange elprisen. Varme fra fjernvarmen tr\xE6kkes fra, og lys der ikke blev t\xE6ndt, t\xE6lles ikke med.";
+    const bx = this._extra("besparelse");
+    const how = bx && typeof bx.forklaring === "string" && bx.forklaring.trim() ? esc20(bx.forklaring) : bx ? "for hver del ser vi, hvad den plejer at bruge i de samme timer (de sidste 14 dage). Forventet = det \xD7 prisen i den planlagte periode. Sparet = det den plejer at bruge minus det, der faktisk blev m\xE5lt, \xD7 prisen. For varmepumper tr\xE6kkes prisen for fjernvarmen fra. Lyset er et sk\xF8n." : "det m\xE5lte forbrug p\xE5 det, der er slukket, gange elprisen. Varme fra fjernvarmen tr\xE6kkes fra, og lys der ikke blev t\xE6ndt, t\xE6lles ikke med.";
     return `<div class="ab"><p><ha-icon icon="mdi:calculator-variant-outline"></ha-icon><span><b>S\xE5dan regnes besparelsen:</b> ${how}</span></p>
       <p><ha-icon icon="mdi:power-plug-outline"></ha-icon><span><b>Tilf\xF8j et stik:</b> giv stikkets kontakt m\xE6rket "${esc20(c2.label_name)}" (Indstillinger \u2192 Enheder og tjenester \u2192 Entiteter \u2192 stikket \u2192 tandhjulet \u2192 M\xE6rker).</span></p></div>`;
   }
@@ -81162,7 +81165,7 @@ h3{margin:0 0 12px;font-size:17px;font-weight:850}.lead{margin:8px 0 0;font-size
 .chip{max-width:100%;overflow-wrap:anywhere}
 [hidden]{display:none!important}
 .amt{display:flex;flex-direction:column;align-items:flex-end;min-width:0;padding-top:2px;text-align:right;font-variant-numeric:tabular-nums}.amt b{font-size:15px;font-weight:800;white-space:nowrap}.amt small{margin-top:1px;font-size:11.5px;color:var(--m);white-space:nowrap}.amt.sparet b{color:var(--rok)}
-.ptot{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px;padding-top:12px;border-top:1px solid var(--l)}.pt{min-width:0;padding:10px 12px;border-radius:14px;background:var(--in);border:1px solid var(--l)}.pt small{display:block;font-size:12px;color:var(--m)}.pt b{display:block;margin-top:2px;font-size:16px;font-weight:850;font-variant-numeric:tabular-nums}.pt.sparet b{color:var(--rok)}
+.pnote{margin:10px 0 0;padding:0 0 0 18px;display:grid;gap:4px;font-size:13px;line-height:1.4;color:var(--m)}.pnote li{overflow-wrap:anywhere}.ptot{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px;padding-top:12px;border-top:1px solid var(--l)}.pt{min-width:0;padding:10px 12px;border-radius:14px;background:var(--in);border:1px solid var(--l)}.pt small{display:block;font-size:12px;color:var(--m)}.pt b{display:block;margin-top:2px;font-size:16px;font-weight:850;font-variant-numeric:tabular-nums}.pt.sparet b{color:var(--rok)}
 .ph-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.srt{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 10px;border-radius:999px;border:1px solid var(--l);background:none;font-size:12.5px;font-weight:750;color:var(--m);cursor:pointer}.srt ha-icon{--mdc-icon-size:16px}.srt[aria-pressed="true"]{color:var(--primary-text-color);border-color:var(--ra);background:color-mix(in srgb,var(--ra) 16%,transparent)}
 .lvchip{display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:999px;font-style:normal;font-size:13px;font-weight:800;white-space:nowrap;border:1px solid color-mix(in srgb,var(--lvc) 70%,transparent);background:color-mix(in srgb,var(--lvc) 20%,transparent);transition:background-color .4s,border-color .4s}.lvchip i{width:8px;height:8px;border-radius:50%;background:var(--lvc);box-shadow:0 0 0 3px color-mix(in srgb,var(--lvc) 25%,transparent)}
 .pill.dry{--rt:var(--rwarn);font-size:12px}

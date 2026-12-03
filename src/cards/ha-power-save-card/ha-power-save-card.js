@@ -862,7 +862,10 @@ class HAPowerSaveCard extends HTMLElement {
     const tf = num(bs.forventet_kr) ?? fk, tfw = num(bs.forventet_kwh) ?? fw, ts = num(bs.sparet_kr) ?? sk, tsw = num(bs.sparet_kwh) ?? sw;
     const cell = (label, k, w, cls) => (k >= 0.005 || w >= 0.05 ? `<div class="pt ${cls}"><small>${label}</small><b>${esc(k >= 0.005 ? `ca. ${money(k)}` : fmtKwh(w))}</b>${k >= 0.005 && w >= 0.05 ? `<small>${esc(fmtKwh(w))}</small>` : ""}</div>` : "");
     const tot = [cell(on ? "Forventet i perioden" : "Forventet næste gang", tf, tfw, "forventet"), cell("Sparet i dag", ts, tsw, "sparet")].filter(Boolean).join("");
-    return [head, `<div class="prs">${html}</div>${tot ? `<div class="ptot">${tot}</div>` : ""}`];
+    // Sparetilstand 0.1.0b18 (Claude AI): what is measured, what is not counted, what was subtracted, the house meter.
+    const notes = Array.isArray(bs.linjer) ? bs.linjer.filter((x) => typeof x === "string" && x.trim()) : [];
+    const nl = notes.length ? `<ul class="pnote">${notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+    return [head, `<div class="prs">${html}</div>${tot ? `<div class="ptot">${tot}</div>` : ""}${nl}`];
   }
   _timeline(p) {
     const tot = p.e - p.s; if (!(tot > 0) || !p.niveauer.length) return "";
@@ -1156,7 +1159,8 @@ class HAPowerSaveCard extends HTMLElement {
   }
   _about() {
     const c = this._cfg;
-    const how = this._extra("besparelse")
+    const bx = this._extra("besparelse");
+    const how = bx && typeof bx.forklaring === "string" && bx.forklaring.trim() ? esc(bx.forklaring) : bx
       ? "for hver del ser vi, hvad den plejer at bruge i de samme timer (de sidste 14 dage). Forventet = det × prisen i den planlagte periode. Sparet = det den plejer at bruge minus det, der faktisk blev målt, × prisen. For varmepumper trækkes prisen for fjernvarmen fra. Lyset er et skøn."
       : "det målte forbrug på det, der er slukket, gange elprisen. Varme fra fjernvarmen trækkes fra, og lys der ikke blev tændt, tælles ikke med.";
     return `<div class="ab"><p><ha-icon icon="mdi:calculator-variant-outline"></ha-icon><span><b>Sådan regnes besparelsen:</b> ${how}</span></p>
@@ -1303,7 +1307,7 @@ h3{margin:0 0 12px;font-size:17px;font-weight:850}.lead{margin:8px 0 0;font-size
 .chip{max-width:100%;overflow-wrap:anywhere}
 [hidden]{display:none!important}
 .amt{display:flex;flex-direction:column;align-items:flex-end;min-width:0;padding-top:2px;text-align:right;font-variant-numeric:tabular-nums}.amt b{font-size:15px;font-weight:800;white-space:nowrap}.amt small{margin-top:1px;font-size:11.5px;color:var(--m);white-space:nowrap}.amt.sparet b{color:var(--rok)}
-.ptot{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px;padding-top:12px;border-top:1px solid var(--l)}.pt{min-width:0;padding:10px 12px;border-radius:14px;background:var(--in);border:1px solid var(--l)}.pt small{display:block;font-size:12px;color:var(--m)}.pt b{display:block;margin-top:2px;font-size:16px;font-weight:850;font-variant-numeric:tabular-nums}.pt.sparet b{color:var(--rok)}
+.pnote{margin:10px 0 0;padding:0 0 0 18px;display:grid;gap:4px;font-size:13px;line-height:1.4;color:var(--m)}.pnote li{overflow-wrap:anywhere}.ptot{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px;padding-top:12px;border-top:1px solid var(--l)}.pt{min-width:0;padding:10px 12px;border-radius:14px;background:var(--in);border:1px solid var(--l)}.pt small{display:block;font-size:12px;color:var(--m)}.pt b{display:block;margin-top:2px;font-size:16px;font-weight:850;font-variant-numeric:tabular-nums}.pt.sparet b{color:var(--rok)}
 .ph-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.srt{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 10px;border-radius:999px;border:1px solid var(--l);background:none;font-size:12.5px;font-weight:750;color:var(--m);cursor:pointer}.srt ha-icon{--mdc-icon-size:16px}.srt[aria-pressed="true"]{color:var(--primary-text-color);border-color:var(--ra);background:color-mix(in srgb,var(--ra) 16%,transparent)}
 .lvchip{display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:999px;font-style:normal;font-size:13px;font-weight:800;white-space:nowrap;border:1px solid color-mix(in srgb,var(--lvc) 70%,transparent);background:color-mix(in srgb,var(--lvc) 20%,transparent);transition:background-color .4s,border-color .4s}.lvchip i{width:8px;height:8px;border-radius:50%;background:var(--lvc);box-shadow:0 0 0 3px color-mix(in srgb,var(--lvc) 25%,transparent)}
 .pill.dry{--rt:var(--rwarn);font-size:12px}
