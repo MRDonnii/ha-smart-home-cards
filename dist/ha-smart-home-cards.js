@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.386 */
+/* MRDonnii Smart Home Cards v0.5.387 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -80973,13 +80973,21 @@ var HAPowerSaveCard = class extends HTMLElement {
     const V = r.vagt, msg = this._helpMsg?.id === r.id ? this._helpMsg.t : "";
     const num9 = (id, v, lab, ph) => `<label class="dmf"><span>${esc20(lab)}</span><input id="${id}" type="number" inputmode="decimal" min="0" step="any" value="${v ?? ""}" placeholder="${esc20(ph || "")}"></label>`;
     const edit = V ? `<div class="lbl">M\xE5ler og gr\xE6nser</div>
-      <p class="lead">Med en m\xE5ler slukkes den f\xF8rst, n\xE5r den ikke bruges. \xABH\xF8jst slukket\xBB er til k\xF8leskab og fryser: s\xE5 t\xE6ndes den et stykke tid og slukkes igen.</p>
+      <p class="lead">Med en m\xE5ler slukkes den f\xF8rst, n\xE5r den ikke bruges. \xABH\xF8jst slukket\xBB er til k\xF8leskab og fryser: s\xE5 t\xE6ndes den et stykke tid og slukkes igen. \xABIngen gr\xE6nse\xBB betyder, at den er slukket hele perioden og f\xF8rst t\xE6ndes, n\xE5r prisen er under gr\xE6nsen igen.</p>
       ${this._meterSelect("hvM", V.maaler || "", r.entity_id, false)}
-      <div class="dmfs">${num9("hvW", V.under_watt, "Under (W)", "5")}${num9("hvR", V.hvile_min, "Stille i (min)", "1")}${num9("hvX", V.max_slukket_min, "H\xF8jst slukket (min)", "Ingen gr\xE6nse")}${num9("hvO", V.taendt_min, "T\xE6ndt i (min)", "30")}</div>${"temp_maaler" in V ? this._tempEdit(V) : ""}
+      <div class="dmfs">${num9("hvW", V.under_watt, "Under (W)", "5")}${num9("hvR", V.hvile_min, "Stille i (min)", "1")}${this._maxOffSelect(V.max_slukket_min)}${num9("hvO", V.taendt_min, "T\xE6ndt i (min)", "30")}</div>${"temp_maaler" in V ? this._tempEdit(V) : ""}
       <div class="le-b"><button class="btn pri" data-act="dm-help-save" data-id="${esc20(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button></div>` : "";
     return `<div class="dmadv dmhelp"><div class="lbl">Hvad valgene g\xF8r \u2013 ${esc20(r.navn || r.id)}</div><dl class="dml2">${list}</dl>
       ${r.info ? `<p class="lead">${esc20(r.info)}</p>` : ""}${edit}${msg ? `<p class="lead">${esc20(msg)}</p>` : ""}
       <div class="le-b"><button class="btn" data-act="dm-help" data-id="${esc20(r.id)}">Luk</button></div></div>`;
+  }
+  /** b21: "Højst slukket" as a clear choice – "Ingen grænse" (0, the default) or 0,5–12 hours in half-hour steps (sent as minutes). */
+  _maxOffSelect(cur) {
+    const m = Number(cur) > 0 ? Number(cur) : 0, opts = [0];
+    for (let x = 30; x <= 720; x += 30) opts.push(x);
+    if (m && !opts.includes(m)) opts.push(m);
+    const lab = (x) => x ? `${String(x / 60).replace(".", ",")} t` : "Ingen gr\xE6nse";
+    return `<label class="dmf"><span>H\xF8jst slukket</span><select id="hvX" class="dmsel" aria-label="H\xF8jst slukket">${opts.sort((a, b) => a - b).map((x) => `<option value="${x}" ${x === m ? "selected" : ""}>${lab(x)}</option>`).join("")}</select></label>`;
   }
   /** b20 (forslag 4): fridge/freezer by temperature – a sensor inside it and the limit. */
   _tempEdit(V) {
@@ -80997,7 +81005,7 @@ var HAPowerSaveCard = class extends HTMLElement {
       const v = String(g(k3)).trim().replace(",", ".");
       return v === "" ? "" : Number(v);
     };
-    const data = { del: id, maaler: g("hvM"), under_watt: n("hvW"), hvile_min: n("hvR"), max_slukket_min: n("hvX") === "" ? 0 : n("hvX"), taendt_min: n("hvO") };
+    const data = { del: id, maaler: g("hvM"), under_watt: n("hvW"), hvile_min: n("hvR"), max_slukket_min: Number(g("hvX")) || 0, taendt_min: n("hvO") };
     if (this.shadowRoot.getElementById("hvT")) {
       data.temp_maaler = g("hvT");
       data.temp_graense = data.temp_maaler ? n("hvG") : "";

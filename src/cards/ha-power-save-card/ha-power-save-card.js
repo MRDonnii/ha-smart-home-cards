@@ -1191,13 +1191,19 @@ class HAPowerSaveCard extends HTMLElement {
     const V = r.vagt, msg = this._helpMsg?.id === r.id ? this._helpMsg.t : "";
     const num = (id, v, lab, ph) => `<label class="dmf"><span>${esc(lab)}</span><input id="${id}" type="number" inputmode="decimal" min="0" step="any" value="${v ?? ""}" placeholder="${esc(ph || "")}"></label>`;
     const edit = V ? `<div class="lbl">Måler og grænser</div>
-      <p class="lead">Med en måler slukkes den først, når den ikke bruges. «Højst slukket» er til køleskab og fryser: så tændes den et stykke tid og slukkes igen.</p>
+      <p class="lead">Med en måler slukkes den først, når den ikke bruges. «Højst slukket» er til køleskab og fryser: så tændes den et stykke tid og slukkes igen. «Ingen grænse» betyder, at den er slukket hele perioden og først tændes, når prisen er under grænsen igen.</p>
       ${this._meterSelect("hvM", V.maaler || "", r.entity_id, false)}
-      <div class="dmfs">${num("hvW", V.under_watt, "Under (W)", "5")}${num("hvR", V.hvile_min, "Stille i (min)", "1")}${num("hvX", V.max_slukket_min, "Højst slukket (min)", "Ingen grænse")}${num("hvO", V.taendt_min, "Tændt i (min)", "30")}</div>${"temp_maaler" in V ? this._tempEdit(V) : ""}
+      <div class="dmfs">${num("hvW", V.under_watt, "Under (W)", "5")}${num("hvR", V.hvile_min, "Stille i (min)", "1")}${this._maxOffSelect(V.max_slukket_min)}${num("hvO", V.taendt_min, "Tændt i (min)", "30")}</div>${"temp_maaler" in V ? this._tempEdit(V) : ""}
       <div class="le-b"><button class="btn pri" data-act="dm-help-save" data-id="${esc(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button></div>` : "";
     return `<div class="dmadv dmhelp"><div class="lbl">Hvad valgene gør – ${esc(r.navn || r.id)}</div><dl class="dml2">${list}</dl>
       ${r.info ? `<p class="lead">${esc(r.info)}</p>` : ""}${edit}${msg ? `<p class="lead">${esc(msg)}</p>` : ""}
       <div class="le-b"><button class="btn" data-act="dm-help" data-id="${esc(r.id)}">Luk</button></div></div>`;
+  }
+  /** b21: "Højst slukket" as a clear choice – "Ingen grænse" (0, the default) or 0,5–12 hours in half-hour steps (sent as minutes). */
+  _maxOffSelect(cur) {
+    const m = Number(cur) > 0 ? Number(cur) : 0, opts = [0]; for (let x = 30; x <= 720; x += 30) opts.push(x); if (m && !opts.includes(m)) opts.push(m);
+    const lab = (x) => (x ? `${String(x / 60).replace(".", ",")} t` : "Ingen grænse");
+    return `<label class="dmf"><span>Højst slukket</span><select id="hvX" class="dmsel" aria-label="Højst slukket">${opts.sort((a, b) => a - b).map((x) => `<option value="${x}" ${x === m ? "selected" : ""}>${lab(x)}</option>`).join("")}</select></label>`;
   }
   /** b20 (forslag 4): fridge/freezer by temperature – a sensor inside it and the limit. */
   _tempEdit(V) {
@@ -1212,7 +1218,7 @@ class HAPowerSaveCard extends HTMLElement {
   }
   async _helpSave(id) {
     const g = (k) => this.shadowRoot.getElementById(k)?.value ?? "", n = (k) => { const v = String(g(k)).trim().replace(",", "."); return v === "" ? "" : Number(v); };
-    const data = { del: id, maaler: g("hvM"), under_watt: n("hvW"), hvile_min: n("hvR"), max_slukket_min: n("hvX") === "" ? 0 : n("hvX"), taendt_min: n("hvO") };
+    const data = { del: id, maaler: g("hvM"), under_watt: n("hvW"), hvile_min: n("hvR"), max_slukket_min: Number(g("hvX")) || 0, taendt_min: n("hvO") };
     if (this.shadowRoot.getElementById("hvT")) { data.temp_maaler = g("hvT"); data.temp_graense = data.temp_maaler ? n("hvG") : ""; }
     if (Object.values(data).some((v) => typeof v === "number" && !Number.isFinite(v))) { this._helpMsg = { id, t: "Skriv tal i felterne." }; this._remx(); return; }
     try { await this._call("sparetilstand", "ret_enhed", data); this._helpMsg = { id, t: "Gemt." }; }

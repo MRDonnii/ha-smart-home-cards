@@ -408,4 +408,13 @@ console.log("b21 helpers ok");
   disconnect(card);
   globalThis.Date = RealDate;
 }
+{
+  // b21: "Højst slukket" is a choice – "Ingen grænse" (0) by default, else half hours sent as minutes
+  const c = new (customElements.get("ha-power-save-card"))();
+  const none = c._maxOffSelect(undefined), four = c._maxOffSelect(240);
+  assert.match(none, /<option value="0" selected>Ingen grænse<\/option>/);
+  assert.match(none, /<option value="30" >0,5 t<\/option>/);
+  assert.match(four, /<option value="240" selected>4 t<\/option>/);
+  assert.match(c._maxOffSelect(45), /<option value="45" selected>0,75 t<\/option>/, "an old value off the grid is kept");
+}
 console.log("b21 card ok");
