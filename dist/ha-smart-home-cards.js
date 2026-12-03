@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.367 */
+/* MRDonnii Smart Home Cards v0.5.368 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -11395,7 +11395,7 @@ window.customCards.push({ type: "ha-heat-insight-card", name: "HA Heat Insight C
 console.info(`%c HA-HEAT-INSIGHT-CARD %c ${VERSION8} `, "color:#111;background:#4fa3ff;font-weight:700", "color:#4fa3ff;background:#111");
 
 // src/cards/ha-ev-history-card/ha-ev-history-card.js
-var VERSION9 = "0.2.0";
+var VERSION9 = "0.3.0";
 var esc8 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var num2 = (v, d = 0) => v == null || !Number.isFinite(Number(v)) ? "\u2013" : Number(v).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });
 var icon = (name, cls = "") => `<ha-icon icon="${name}"${cls ? ` class="${cls}"` : ""}></ha-icon>`;
@@ -11404,6 +11404,25 @@ var MONTHS4 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "o
 var MONTHS_LONG = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
 var monthKey = (d) => `${d.getFullYear()}-${pad3(d.getMonth() + 1)}`;
 var dayKey2 = (d) => `${monthKey(d)}-${pad3(d.getDate())}`;
+var hourKey = (d) => `${dayKey2(d)}T${pad3(d.getHours())}`;
+var WEEKDAYS2 = ["man", "tir", "ons", "tor", "fre", "l\xF8r", "s\xF8n"];
+var LEVELS = [["year", "\xC5r"], ["month", "M\xE5ned"], ["week", "Uge"], ["day", "Dag"]];
+var isoWeek = (d) => {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day2 = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day2);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((t - y0) / 864e5 + 1) / 7);
+};
+var ratio = (a, b, k3 = 1) => b > 0 && a > 0 ? a / b * k3 : NaN;
+var METRICS = {
+  kwh: { label: "kWh", stack: true, v: (b) => b.kwh, total: (t) => t.kwh, fmt: (x) => `${num2(x, x < 100 ? 1 : 0)} kWh`, short: (x) => num2(x, x < 10 ? 1 : 0), hint: () => "Gr\xF8n er hjemme, orange er ude, gr\xE5 er perioden f\xF8r" },
+  cost: { label: "Kr", stack: true, v: (b) => b.cost, total: (t) => t.cost, fmt: (x) => `${num2(x)} kr`, short: (x) => num2(x), hint: () => "Hvad opladningen kostede \u2013 gr\xF8n hjemme, orange ude" },
+  km: { label: "Km", v: (b) => b.km, total: (t) => t.km, fmt: (x) => `${num2(x)} km`, short: (x) => num2(x), hint: () => "K\xF8rt distance fra bilens ture" },
+  per100: { label: "kWh/100 km", v: (b) => ratio(b.kwh, b.km, 100), total: (t) => ratio(t.bothKwh, t.bothKm, 100), fmt: (x) => `${num2(x, 1)} kWh/100 km`, short: (x) => num2(x, 0), hint: () => "Ladet energi pr. 100 k\xF8rte km (kun hvor begge er logget)" },
+  price: { label: "Kr/kWh", v: (b) => ratio(b.cost, b.kwh), total: (t) => ratio(t.cost, t.kwh), fmt: (x) => `${num2(x, 2)} kr/kWh`, short: (x) => num2(x, 2), hint: () => "Hvad str\xF8mmen i gennemsnit kostede" },
+  n: { label: "Antal", v: (b) => b.n, total: (t) => t.n, fmt: (x) => `${num2(x)} opladninger`, short: (x) => num2(x), hint: () => "Antal opladninger" }
+};
 var time = (d) => `${pad3(d.getHours())}.${pad3(d.getMinutes())}`;
 var dateLong = (d) => d.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" });
 var duration = (ms) => {
@@ -11440,7 +11459,7 @@ var HAEvHistoryCard = class extends HTMLElement {
   setConfig(config) {
     if (!config?.entity) throw new Error("entity mangler (sensor.<bil>_charges fra EV Ledger)");
     this._config = { title: "Forbrug", ...config };
-    this._view = this._view || { kind: "year", off: 0, list: "charges", shown: LIST_STEP, pick: null };
+    this._view = this._view || { kind: "year", at: Date.now(), list: "charges", shown: LIST_STEP, pick: null, metric: {} };
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (e) => this._click(e));
@@ -11521,17 +11540,65 @@ var HAEvHistoryCard = class extends HTMLElement {
     }).filter((t) => !Number.isNaN(t.start.getTime()));
     return { ...data, charges, trips };
   }
-  /** The period on show: a year or a month, `off` steps back from now. */
-  _range() {
-    const v = this._view, now = /* @__PURE__ */ new Date();
-    if (v.kind === "month") {
-      const from2 = new Date(now.getFullYear(), now.getMonth() - v.off, 1);
-      const to2 = new Date(from2.getFullYear(), from2.getMonth() + 1, 1);
-      const days = new Date(from2.getFullYear(), from2.getMonth() + 1, 0).getDate();
-      return { from: from2, to: to2, label: `${MONTHS_LONG[from2.getMonth()]} ${from2.getFullYear()}`, slots: Array.from({ length: days }, (_, i) => new Date(from2.getFullYear(), from2.getMonth(), i + 1)), key: dayKey2 };
+  /** The period on show. Levels: year → month → week → day; `at` is a date inside it. */
+  _range(kind = this._view.kind, at = this._view.at) {
+    const a = new Date(at);
+    if (kind === "day") {
+      const from2 = new Date(a.getFullYear(), a.getMonth(), a.getDate()), to2 = new Date(from2.getFullYear(), from2.getMonth(), from2.getDate() + 1);
+      return {
+        kind,
+        from: from2,
+        to: to2,
+        label: `${dateLong(from2)} ${from2.getFullYear()}`,
+        short: `${from2.getDate()}. ${MONTHS4[from2.getMonth()]}`,
+        slots: Array.from({ length: 24 }, (_, h) => new Date(from2.getFullYear(), from2.getMonth(), from2.getDate(), h)),
+        key: hourKey
+      };
     }
-    const from = new Date(now.getFullYear() - v.off, 0, 1), to = new Date(from.getFullYear() + 1, 0, 1);
-    return { from, to, label: String(from.getFullYear()), slots: Array.from({ length: 12 }, (_, i) => new Date(from.getFullYear(), i, 1)), key: monthKey };
+    if (kind === "week") {
+      const from2 = new Date(a.getFullYear(), a.getMonth(), a.getDate() - (a.getDay() + 6) % 7), to2 = new Date(from2.getFullYear(), from2.getMonth(), from2.getDate() + 7);
+      const last = new Date(to2.getFullYear(), to2.getMonth(), to2.getDate() - 1);
+      return {
+        kind,
+        from: from2,
+        to: to2,
+        label: `Uge ${isoWeek(from2)} \xB7 ${from2.getDate()}. ${MONTHS4[from2.getMonth()]} \u2013 ${last.getDate()}. ${MONTHS4[last.getMonth()]}`,
+        short: `uge ${isoWeek(from2)}`,
+        slots: Array.from({ length: 7 }, (_, i) => new Date(from2.getFullYear(), from2.getMonth(), from2.getDate() + i)),
+        key: dayKey2
+      };
+    }
+    if (kind === "month") {
+      const from2 = new Date(a.getFullYear(), a.getMonth(), 1), to2 = new Date(from2.getFullYear(), from2.getMonth() + 1, 1);
+      const days = new Date(from2.getFullYear(), from2.getMonth() + 1, 0).getDate();
+      return {
+        kind,
+        from: from2,
+        to: to2,
+        label: `${MONTHS_LONG[from2.getMonth()]} ${from2.getFullYear()}`,
+        short: MONTHS_LONG[from2.getMonth()],
+        slots: Array.from({ length: days }, (_, i) => new Date(from2.getFullYear(), from2.getMonth(), i + 1)),
+        key: dayKey2
+      };
+    }
+    const from = new Date(a.getFullYear(), 0, 1), to = new Date(from.getFullYear() + 1, 0, 1);
+    return {
+      kind: "year",
+      from,
+      to,
+      label: String(from.getFullYear()),
+      short: String(from.getFullYear()),
+      slots: Array.from({ length: 12 }, (_, i) => new Date(from.getFullYear(), i, 1)),
+      key: monthKey
+    };
+  }
+  /** The same level one step back (dir -1) or on (dir 1). */
+  _shift(kind, at, dir) {
+    const a = new Date(at);
+    if (kind === "day") return new Date(a.getFullYear(), a.getMonth(), a.getDate() + dir);
+    if (kind === "week") return new Date(a.getFullYear(), a.getMonth(), a.getDate() + 7 * dir);
+    if (kind === "month") return new Date(a.getFullYear(), a.getMonth() + dir, 1);
+    return new Date(a.getFullYear() + dir, 0, 1);
   }
   _inRange(list, r) {
     return list.filter((x) => (x.when || x.start) >= r.from && (x.when || x.start) < r.to);
@@ -11543,34 +11610,89 @@ var HAEvHistoryCard = class extends HTMLElement {
     for (const m of [...a?.months || [], ...a?.months_year_before || []]) if (m?.month) out.set(String(m.month), m);
     return out;
   }
-  _slots(r, charges) {
-    const now = /* @__PURE__ */ new Date(), byKey = /* @__PURE__ */ new Map();
-    for (const c2 of charges) {
-      const k3 = r.key(c2.when || c2.start), b = byKey.get(k3) || { kwh: 0, home: 0, away: 0, cost: 0, n: 0 };
-      b.kwh += c2.kwh;
-      b[c2.away ? "away" : "home"] += c2.kwh;
-      b.cost += Number.isFinite(c2.price) ? c2.price : 0;
-      b.n += 1;
-      byKey.set(k3, b);
-    }
-    if (!this._data.full && this._view.kind === "year") {
-      const months = this._sensorMonths();
-      for (const s of r.slots) {
-        const m = months.get(monthKey(s));
-        if (m && Number(m.charges) > 0) byKey.set(monthKey(s), { kwh: Number(m.kwh) || 0, home: Number(m.kwh) || 0, away: 0, cost: Number(m.cost) || 0, n: Number(m.charges) || 0 });
+  /**
+   * Everything per bar: kWh home/away, cost home/away, number of charges, km and trips. A charge counts where it
+   * finished (as in EV Ledger's month totals); on the day level it is spread over the hours it ran.
+   */
+  _buckets(r) {
+    const d = this._data, now = /* @__PURE__ */ new Date(), map = /* @__PURE__ */ new Map();
+    const get = (k3) => {
+      let b = map.get(k3);
+      if (!b) {
+        b = { kwh: 0, home: 0, away: 0, cost: 0, costHome: 0, costAway: 0, n: 0, km: 0, trips: 0 };
+        map.set(k3, b);
+      }
+      return b;
+    };
+    const add = (b, c2, share) => {
+      const kwh2 = c2.kwh * share, cost = (Number.isFinite(c2.price) ? c2.price : 0) * share;
+      b.kwh += kwh2;
+      b[c2.away ? "away" : "home"] += kwh2;
+      b.cost += cost;
+      b[c2.away ? "costAway" : "costHome"] += cost;
+    };
+    for (const c2 of d.charges) {
+      if (r.kind === "day") {
+        const s = c2.start, e = c2.end && c2.end > c2.start ? c2.end : new Date(c2.start.getTime() + 36e5), span2 = e - s;
+        if (e <= r.from || s >= r.to) continue;
+        for (const slot of r.slots) {
+          const a = Math.max(slot.getTime(), s.getTime()), z = Math.min(slot.getTime() + 36e5, e.getTime());
+          if (z > a) add(get(r.key(slot)), c2, (z - a) / span2);
+        }
+        if (s >= r.from && s < r.to) get(r.key(s)).n += 1;
+      } else {
+        const w = c2.when || c2.start;
+        if (w < r.from || w >= r.to) continue;
+        const b = get(r.key(w));
+        add(b, c2, 1);
+        b.n += 1;
       }
     }
-    return r.slots.map((s) => {
-      const k3 = r.key(s), b = byKey.get(k3);
-      return { start: s, key: k3, future: s > now, ...b || { kwh: 0, home: 0, away: 0, cost: 0, n: 0 } };
+    for (const t of d.trips) {
+      if (t.start < r.from || t.start >= r.to) continue;
+      const b = get(r.key(t.start));
+      b.km += t.km;
+      b.trips += 1;
+    }
+    if (r.kind === "year") {
+      const perf = this._perfMonths(), months = d.full ? null : this._sensorMonths();
+      for (const s of r.slots) {
+        const k3 = monthKey(s), b = get(k3), p = perf.get(k3);
+        if (b.km <= 0 && Number(p?.distance_km) > 0) {
+          b.km = Number(p.distance_km);
+          b.trips = Number(p.trip_count) || b.trips;
+        }
+        const m = months?.get(k3);
+        if (m && Number(m.charges) > 0) Object.assign(b, { kwh: Number(m.kwh) || 0, home: Number(m.kwh) || 0, away: 0, cost: Number(m.cost) || 0, costHome: Number(m.cost) || 0, costAway: 0, n: Number(m.charges) || 0 });
+      }
+    }
+    return r.slots.map((s, i) => {
+      const end = r.slots[i + 1] || r.to;
+      return { start: s, key: r.key(s), future: s > now, now: s <= now && end > now, ...get(r.key(s)) };
     });
+  }
+  _total(list, kind = "year") {
+    const t = { kwh: 0, home: 0, away: 0, cost: 0, costHome: 0, costAway: 0, n: 0, km: 0, trips: 0 };
+    for (const b of list) for (const k3 of Object.keys(t)) t[k3] += b[k3] || 0;
+    const both = list.filter((b) => b.km > 0 && b.kwh > 0);
+    t.bothKwh = both.reduce((a, b) => a + b.kwh, 0);
+    t.bothKm = both.reduce((a, b) => a + b.km, 0);
+    t.bothCost = both.reduce((a, b) => a + b.cost, 0);
+    if ((kind === "month" || kind === "week") && t.km > 0 && t.kwh > 0) Object.assign(t, { bothKwh: t.kwh, bothKm: t.km, bothCost: t.cost });
+    return t;
   }
   _click(e) {
     const q = (s) => e.target.closest?.(s), v = this._view;
     const kind = q("[data-kind]"), step = q("[data-step]"), list = q("[data-list]"), more = q("[data-more]"), bar = q("[data-bar]");
+    const metric = q("[data-metric]"), drill = q("[data-drill]"), crumb = q("[data-crumb]");
     if (kind) {
-      if (kind.dataset.kind !== v.kind) Object.assign(v, { kind: kind.dataset.kind, off: 0, pick: null, shown: LIST_STEP });
-    } else if (step) Object.assign(v, { off: Math.max(0, v.off + Number(step.dataset.step)), pick: null, shown: LIST_STEP });
+      if (kind.dataset.kind !== v.kind) Object.assign(v, { kind: kind.dataset.kind, pick: null, shown: LIST_STEP });
+    } else if (step) {
+      const next = this._shift(v.kind, v.at, Number(step.dataset.step));
+      if (Number(step.dataset.step) < 0 || this._range(v.kind, next).from <= /* @__PURE__ */ new Date()) Object.assign(v, { at: next.getTime(), pick: null, shown: LIST_STEP });
+    } else if (metric) v.metric = { ...v.metric, [v.kind]: metric.dataset.metric };
+    else if (drill) Object.assign(v, { kind: drill.dataset.drill, at: Number(drill.dataset.at), pick: null, shown: LIST_STEP });
+    else if (crumb) Object.assign(v, { kind: crumb.dataset.crumb, pick: null, shown: LIST_STEP });
     else if (list) Object.assign(v, { list: list.dataset.list, shown: LIST_STEP });
     else if (more) v.shown += LIST_STEP;
     else if (bar) v.pick = v.pick === bar.dataset.bar ? null : bar.dataset.bar;
@@ -11584,93 +11706,89 @@ var HAEvHistoryCard = class extends HTMLElement {
       this.shadowRoot.innerHTML = `<style>${STYLE2}${CSS2}</style><div class="hi"><section class="hero"><div class="aurora"></div><div class="empty">Henter bilens historik\u2026</div></section></div>`;
       return;
     }
-    const v = this._view, r = this._range(), charges = this._inRange(d.charges, r), trips = this._inRange(d.trips, r);
-    const slots = this._slots(r, charges);
-    const kwh2 = slots.reduce((a, s) => a + s.kwh, 0), cost = slots.reduce((a, s) => a + s.cost, 0);
-    const n = slots.reduce((a, s) => a + s.n, 0);
-    const perf = this._perfMonths(), months = v.kind === "year" ? r.slots.map(monthKey) : [monthKey(r.from)];
-    const perfKm = months.reduce((a, k3) => a + (Number(perf.get(k3)?.distance_km) || 0), 0);
-    const perfTrips = months.reduce((a, k3) => a + (Number(perf.get(k3)?.trip_count) || 0), 0);
-    const tripKm = trips.reduce((a, t) => a + t.km, 0);
-    const km = d.full || perfKm <= 0 ? Math.max(tripKm, perfKm) : perfKm;
-    const tripCount = d.full ? trips.length : Math.max(perfTrips, trips.length);
-    let both = { kwh: 0, cost: 0, km: 0 };
-    if (v.kind === "year") {
-      for (const sl of slots) {
-        const k3 = Number(perf.get(sl.key)?.distance_km) || 0;
-        if (k3 > 0 && sl.kwh > 0) both = { kwh: both.kwh + sl.kwh, cost: both.cost + sl.cost, km: both.km + k3 };
-      }
-    } else if (km > 0) both = { kwh: kwh2, cost, km };
-    const away = charges.reduce((a, x) => a + (x.away ? x.kwh : 0), 0);
-    const per100 = both.km > 20 && both.kwh > 0 ? both.kwh / both.km * 100 : NaN;
-    const krKm = both.km > 20 && both.cost > 0 ? both.cost / both.km : NaN;
-    const avgPrice = kwh2 > 0 && cost > 0 ? cost / kwh2 : NaN;
-    const prevView = { ...v, off: v.off + 1 }, keep = this._view;
-    this._view = prevView;
-    const pr = this._range();
-    const prevSlots = this._slots(pr, this._inRange(d.charges, pr));
-    this._view = keep;
-    const prevKwh = v.kind === "month" && v.off === 0 ? NaN : prevSlots.reduce((a, s, i) => a + (slots[i] && !slots[i].future ? s.kwh : 0), 0);
-    const canBack = d.charges.some((x) => x.start < r.from) || !d.full && v.kind === "year" && v.off < 1;
-    const diff = prevKwh > 0 && kwh2 > 0 && v.off >= 0 ? (kwh2 - prevKwh) / prevKwh * 100 : NaN;
-    const max = Math.max(1, ...slots.map((s) => s.kwh), ...v.kind === "year" ? prevSlots.map((s) => s.kwh) : []);
+    const v = this._view, r = this._range(), slots = this._buckets(r), T = this._total(slots, r.kind);
+    const charges = this._inRange(d.charges, r), trips = d.trips.filter((t) => t.start >= r.from && t.start < r.to);
+    const prevR = this._range(v.kind, this._shift(v.kind, v.at, -1)), prevSlots = this._buckets(prevR);
+    const P3 = this._total(prevSlots.filter((b, i) => slots[i] && !slots[i].future), r.kind);
+    const diff = P3.kwh > 0 && T.kwh > 0 && !(slots.some((s) => s.now) && v.kind !== "year") ? (T.kwh - P3.kwh) / P3.kwh * 100 : NaN;
+    const canBack = d.charges.some((x) => (x.when || x.start) < r.from) || d.trips.some((t) => t.start < r.from) || !d.full && v.kind === "year" && r.from.getFullYear() >= (/* @__PURE__ */ new Date()).getFullYear();
+    const canFwd = this._range(v.kind, this._shift(v.kind, v.at, 1)).from <= /* @__PURE__ */ new Date();
+    const per100 = T.bothKm > 2 && T.bothKwh > 0 ? T.bothKwh / T.bothKm * 100 : NaN;
+    const krKm = T.bothKm > 2 && T.bothCost > 0 ? T.bothCost / T.bothKm : NaN;
+    const avgPrice = T.kwh > 0 && T.cost > 0 ? T.cost / T.kwh : NaN;
+    const mk = v.metric && v.metric[v.kind] || "kwh", M = METRICS[mk];
+    const val = (b) => M.v(b);
+    const vals = slots.map(val), pvals = prevSlots.map(val);
+    const max = Math.max(1e-9, ...vals.filter(Number.isFinite), ...pvals.filter(Number.isFinite));
+    const h = (x) => `${Math.max(0, Math.min(100, x / max * 100)).toFixed(1)}%`;
     const pick2 = slots.find((s) => s.key === v.pick);
+    const lab = (s, i) => r.kind === "year" ? MONTHS4[s.start.getMonth()] : r.kind === "week" ? WEEKDAYS2[i] : r.kind === "day" ? i % 3 === 0 ? pad3(i) : "" : s.start.getDate() === 1 || s.start.getDate() % 5 === 0 ? String(s.start.getDate()) : "";
+    const showVal = r.slots.length <= 12;
     const bars = slots.map((s, i) => {
-      const prev = v.kind === "year" ? prevSlots[i]?.kwh || 0 : 0;
-      const h = (x) => `${Math.max(0, Math.min(100, x / max * 100)).toFixed(1)}%`;
-      const label2 = v.kind === "year" ? MONTHS4[s.start.getMonth()] : s.start.getDate() === 1 || s.start.getDate() % 5 === 0 ? String(s.start.getDate()) : "";
-      const value = s.kwh > 0 && (v.kind === "year" || s.kwh >= max * 0.25) ? num2(s.kwh, v.kind === "year" ? 0 : 0) : "";
-      return `<button type="button" class="bar ${s.future ? "fut" : ""} ${v.pick === s.key ? "on" : ""}" data-bar="${s.key}" aria-label="${esc8(v.kind === "year" ? MONTHS_LONG[s.start.getMonth()] : dateLong(s.start))}: ${num2(s.kwh, 1)} kWh">
-        <span class="bcol">${prev > 0 ? `<i class="ghost" style="height:${h(prev)}"></i>` : ""}<i class="home" style="height:${h(s.kwh)}"></i>${s.away > 0 ? `<i class="away" style="height:${h(s.away)}"></i>` : ""}${value ? `<b style="bottom:calc(${h(s.kwh)} + 3px)">${value}</b>` : ""}</span><span class="blab">${label2}</span></button>`;
+      const x = vals[i], p = pvals[i];
+      const stack = M.stack && Number.isFinite(x) && x > 0;
+      const awayPart = stack ? mk === "cost" ? s.costAway : s.away : 0;
+      const label2 = Number.isFinite(x) && x > 0 && (showVal || x >= max * 0.3) ? M.short(x) : "";
+      return `<button type="button" class="bar ${s.future ? "fut" : ""} ${v.pick === s.key ? "on" : ""}" data-bar="${s.key}" aria-label="${esc8(this._slotName(r, s))}: ${M.fmt(x)}">
+        <span class="bcol">${Number.isFinite(p) && p > 0 ? `<i class="ghost" style="height:${h(p)}"></i>` : ""}${Number.isFinite(x) && x > 0 ? `<i class="home ${M.stack ? "" : "solo"}" style="height:${h(x)}"></i>` : ""}${awayPart > 0 ? `<i class="away" style="height:${h(awayPart)}"></i>` : ""}${label2 ? `<b style="bottom:calc(${h(x)} + 3px)">${label2}</b>` : ""}</span><span class="blab">${lab(s, i)}</span></button>`;
     }).join("");
-    const readout = pick2 ? `<div class="read"><b>${esc8(v.kind === "year" ? `${MONTHS_LONG[pick2.start.getMonth()]} ${pick2.start.getFullYear()}` : dateLong(pick2.start))}</b><span>${num2(pick2.kwh, 1)} kWh \xB7 ${num2(pick2.cost)} kr \xB7 ${pick2.n} opladning${pick2.n === 1 ? "" : "er"}${pick2.away > 0 ? ` \xB7 ${num2(pick2.away, 1)} kWh ude` : ""}</span></div>` : `<div class="read muted">Tryk p\xE5 en s\xF8jle for detaljer.</div>`;
+    const down = { year: "month", month: "day", week: "day" }[r.kind];
+    const readout = pick2 ? `<div class="read"><b>${esc8(this._slotName(r, pick2))}</b><span>${num2(pick2.kwh, 1)} kWh \xB7 ${num2(pick2.cost)} kr${pick2.n ? ` \xB7 ${pick2.n} opladning${pick2.n === 1 ? "" : "er"}` : ""}${pick2.km > 0 ? ` \xB7 ${num2(pick2.km)} km` : ""}${pick2.km > 2 && pick2.kwh > 0 ? ` \xB7 ${num2(pick2.kwh / pick2.km * 100, 1)} kWh/100 km` : ""}${pick2.away > 0 ? ` \xB7 ${num2(pick2.away, 1)} kWh ude` : ""}</span>
+          ${down ? `<button type="button" class="drill" data-drill="${down}" data-at="${pick2.start.getTime()}">\xC5bn ${down === "month" ? MONTHS_LONG[pick2.start.getMonth()] : "dagen"} ${icon("mdi:chevron-right")}</button>` : ""}</div>` : `<div class="read muted">Tryk p\xE5 en s\xF8jle for detaljer${down ? " \u2013 og \xE5bn den for at g\xE5 et niveau ned" : ""}.</div>`;
     const hours = new Array(24).fill(0);
     for (const x of charges) hours[x.start.getHours()] += x.kwh;
-    const hMax = Math.max(1, ...hours);
-    const hourBars2 = hours.map((x, h) => `<i style="height:${(x / hMax * 100).toFixed(1)}%" title="kl. ${pad3(h)}: ${num2(x, 1)} kWh"></i>`).join("");
+    const hMax = Math.max(1, ...hours), hSum = hours.reduce((a, x) => a + x, 0);
+    const hourBars2 = hours.map((x, hh4) => `<i style="height:${(x / hMax * 100).toFixed(1)}%" title="kl. ${pad3(hh4)}: ${num2(x, 1)} kWh"></i>`).join("");
     const night = hours.slice(0, 6).reduce((a, x) => a + x, 0);
-    const homeKwh = Math.max(0, kwh2 - away), homePct = kwh2 > 0 ? homeKwh / kwh2 * 100 : NaN;
+    const homePct = T.kwh > 0 ? T.home / T.kwh * 100 : NaN;
     const R3 = 62, C4 = 2 * Math.PI * R3;
     let ring = `<circle class="bg" cx="75" cy="75" r="${R3}"/>`;
-    if (kwh2 > 0) {
+    if (T.kwh > 0) {
       let at = 0;
-      for (const [k3, color] of [[homeKwh / kwh2, "var(--h)"], [away / kwh2, "var(--away)"]]) {
+      for (const [k3, color] of [[T.home / T.kwh, "var(--h)"], [T.away / T.kwh, "var(--away)"]]) {
         if (k3 <= 0) continue;
-        const len = Math.max(0, k3 * C4 - (away > 0 ? 3 : 0));
-        ring += `<circle class="seg-a" cx="75" cy="75" r="${R3}" style="stroke:${color}" stroke-dasharray="${len.toFixed(1)} ${C4.toFixed(1)}" stroke-dashoffset="${(-at * C4).toFixed(1)}"/>`;
+        ring += `<circle class="seg-a" cx="75" cy="75" r="${R3}" style="stroke:${color}" stroke-dasharray="${Math.max(0, k3 * C4 - (T.away > 0 ? 3 : 0)).toFixed(1)} ${C4.toFixed(1)}" stroke-dashoffset="${(-at * C4).toFixed(1)}"/>`;
         at += k3;
       }
     }
-    const st = this._hass?.states?.[String(this._config.entity).replace(/_charges$/, "_charge_status")]?.state;
-    const status = { charging: "Lader nu", disconnected: "Ikke tilsluttet", connected: "Tilsluttet", waiting: "Venter p\xE5 billig str\xF8m", finished: "F\xE6rdig", idle: "Holder stille" }[st] || (st && st !== "unknown" && st !== "unavailable" ? st : r.label);
-    const diffChip = Number.isFinite(diff) ? `<span class="chip ${diff > 0 ? "up" : "down"}">${diff > 0 ? "\u25B2" : "\u25BC"} ${num2(Math.abs(diff))} % mod ${v.kind === "year" ? "samme tid \xE5ret f\xF8r" : "m\xE5neden f\xF8r"}</span>` : "";
-    const stat = (label2, value, unit, sub2 = "", dot = "") => `<div class="stat"${dot ? ` style="--dot:${dot}"` : ""}><small>${label2}</small><b>${value}<i>${unit}</i></b><em>${sub2 || "&nbsp;"}</em></div>`;
+    const st = this._hass?.states?.[String(c2.entity).replace(/_charges$/, "_charge_status")]?.state;
+    const status = { charging: "Lader nu", disconnected: "Ikke tilsluttet", connected: "Tilsluttet", waiting: "Venter p\xE5 billig str\xF8m", finished: "F\xE6rdig", idle: "Holder stille" }[st] || r.short;
+    const diffChip = Number.isFinite(diff) ? `<span class="chip ${diff > 0 ? "up" : "down"}">${diff > 0 ? "\u25B2" : "\u25BC"} ${num2(Math.abs(diff))} % mod ${{ year: "samme tid \xE5ret f\xF8r", month: "m\xE5neden f\xF8r", week: "ugen f\xF8r", day: "dagen f\xF8r" }[r.kind]}</span>` : "";
+    const stat = (label2, value, unit, sub2 = "") => `<div class="stat"><small>${label2}</small><b>${value}<i>${unit}</i></b><em>${sub2 || "&nbsp;"}</em></div>`;
     const stats = [
-      stat("Kostet", num2(cost), "kr", Number.isFinite(avgPrice) ? `snit ${num2(avgPrice, 2)} kr/kWh` : `${n} opladninger`),
-      stat("K\xF8rt", km > 0 ? num2(km) : "\u2013", "km", tripCount ? `${num2(tripCount)} ture` : "ture logges ikke endnu"),
-      stat("Forbrug", Number.isFinite(per100) ? num2(per100, 1) : "\u2013", "kWh/100 km", Number.isFinite(krKm) ? `${num2(krKm, 2)} kr/km` : ""),
-      stat("Opladninger", num2(n), "", away > 0 ? `${num2(away, 1)} kWh ude` : "alle hjemme")
+      stat("Kostet", num2(T.cost), "kr", Number.isFinite(avgPrice) ? `snit ${num2(avgPrice, 2)} kr/kWh` : `${T.n} opladninger`),
+      stat("K\xF8rt", T.km > 0 ? num2(T.km) : "\u2013", "km", T.trips ? `${num2(T.trips)} ture` : "ingen ture logget"),
+      stat("Forbrug", Number.isFinite(per100) ? num2(per100, 1) : "\u2013", "kWh/100 km", Number.isFinite(krKm) ? `${num2(krKm, 2)} kr/km` : r.kind === "day" ? "v\xE6lg uge, m\xE5ned eller \xE5r" : ""),
+      stat("Opladninger", num2(T.n), "", T.away > 0 ? `${num2(T.away, 1)} kWh ude` : "alle hjemme")
     ].join("");
-    const seg = `<div class="seg">${[["month", "M\xE5ned"], ["year", "\xC5r"]].map(([k3, l]) => `<button type="button" data-kind="${k3}" class="${v.kind === k3 ? "on" : ""}">${l}</button>`).join("")}</div>`;
-    const nav = `<div class="pnav"><button type="button" data-step="1" ${canBack ? "" : "disabled"} aria-label="Perioden f\xF8r">${icon("mdi:chevron-left")}</button><b>${esc8(r.label)}</b><button type="button" data-step="-1" ${v.off > 0 ? "" : "disabled"} aria-label="Perioden efter">${icon("mdi:chevron-right")}</button></div>`;
+    const seg = `<div class="seg lv">${LEVELS.map(([k3, l]) => `<button type="button" data-kind="${k3}" class="${v.kind === k3 ? "on" : ""}">${l}</button>`).join("")}</div>`;
+    const nav = `<div class="pnav"><button type="button" data-step="-1" ${canBack ? "" : "disabled"} aria-label="Perioden f\xF8r">${icon("mdi:chevron-left")}</button><b>${esc8(r.label)}</b><button type="button" data-step="1" ${canFwd ? "" : "disabled"} aria-label="Perioden efter">${icon("mdi:chevron-right")}</button></div>`;
+    const crumbs = LEVELS.slice(0, LEVELS.findIndex(([k3]) => k3 === r.kind)).filter(([k3]) => k3 !== "week" || r.kind === "day").map(([k3]) => `<button type="button" class="crumb" data-crumb="${k3}">${esc8(this._range(k3, v.at).short)}</button>`).join(`<span class="sep">\u203A</span>`);
     const head2 = (ic2, title, sub2, right = "") => `<div class="phx"><span class="pic">${icon(ic2)}</span><div class="pt"><h3>${title}</h3>${sub2 ? `<small>${sub2}</small>` : ""}</div>${right ? `<div class="pr">${right}</div>` : ""}</div>`;
+    const metrics = `<div class="mets">${Object.entries(METRICS).map(([k3, m]) => `<button type="button" data-metric="${k3}" class="${k3 === mk ? "on" : ""}">${m.label}</button>`).join("")}</div>`;
+    const totalM = M.total(T);
     const list = v.list === "trips" ? this._tripList(trips) : this._chargeList(charges);
     const note = d.full ? "" : `<p class="note">${icon("mdi:information-outline")}Viser kun de seneste 20 opladninger og ture. Hele historikken kommer, n\xE5r Home Assistant er genstartet med EV Ledger 0.16.3.</p>`;
-    const nightPct = hours.some((x) => x > 0) ? night / hours.reduce((a, x) => a + x, 0) * 100 : NaN;
+    const per = { year: "Pr. m\xE5ned", month: "Pr. dag", week: "Pr. dag", day: "Pr. time" }[r.kind];
     this.shadowRoot.innerHTML = `<style>${STYLE2}${CSS2}</style><div class="hi">
       <section class="hero"><div class="aurora"></div>
         <div class="top"><div class="now"><div class="eyebrow">${esc8(c2.title)}<span class="pill"><i class="${st === "charging" ? "live" : ""}"></i><span>${esc8(status)}</span></span></div>
-          <div class="mega"><b>${num2(kwh2, kwh2 < 100 ? 1 : 0)}</b><span>kWh</span></div><div class="sub">ladet i ${esc8(r.label)} \xB7 ${num2(cost)} kr</div>${diffChip ? `<div class="chips">${diffChip}</div>` : ""}</div>
+          <div class="mega"><b>${num2(T.kwh, T.kwh < 100 ? 1 : 0)}</b><span>kWh</span></div><div class="sub">ladet \xB7 ${esc8(r.label)} \xB7 ${num2(T.cost)} kr</div>${diffChip ? `<div class="chips">${diffChip}</div>` : ""}</div>
           <div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true">${ring}</svg><div class="ring-in"><b>${Number.isFinite(homePct) ? num2(homePct) : "\u2013"}</b><span>%</span><small>ladet hjemme</small></div></div></div>
-        <div class="pbar">${seg}${nav}</div>
+        <div class="pbar">${seg}${nav}</div>${crumbs ? `<div class="crumbs">${crumbs}<span class="sep">\u203A</span><b>${esc8(r.short)}</b></div>` : ""}
         <div class="stats">${stats}</div></section>
-      <section class="panel">${head2("mdi:chart-bar", v.kind === "year" ? "Pr. m\xE5ned" : "Pr. dag", "Gr\xF8n er hjemme, orange er ude" + (v.kind === "year" ? ", gr\xE5 er \xE5ret f\xF8r" : ""), `<b class="acc">${num2(kwh2, kwh2 < 100 ? 1 : 0)} kWh</b>`)}
-        <div class="chart ${v.kind}">${bars}</div>${readout}</section>
-      <section class="panel">${head2("mdi:clock-outline", "Hvorn\xE5r lader I", "Ladet energi fordelt p\xE5 d\xF8gnets timer", Number.isFinite(nightPct) ? `<b class="acc">${num2(nightPct)} %</b><small>om natten</small>` : "")}
-        <div class="hours">${hourBars2}</div><div class="hax"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></section>
+      <section class="panel">${head2("mdi:chart-bar", per, M.hint(r.kind), `<b class="acc">${M.fmt(totalM)}</b>`)}
+        ${metrics}<div class="chart k-${r.kind}">${bars}</div>${readout}</section>
+      ${r.kind === "day" ? "" : `<section class="panel">${head2("mdi:clock-outline", "Hvorn\xE5r lader I", "Ladet energi fordelt p\xE5 d\xF8gnets timer", hSum > 0 ? `<b class="acc">${num2(night / hSum * 100)} %</b><small>om natten</small>` : "")}
+        <div class="hours">${hourBars2}</div><div class="hax"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></section>`}
       <section class="panel">${head2(v.list === "trips" ? "mdi:car-side" : "mdi:ev-station", v.list === "trips" ? "Ture" : "Opladninger", `${esc8(r.label)} \xB7 nyeste f\xF8rst`)}
         <div class="seg ltabs">${[["charges", `Opladninger \xB7 ${charges.length}`], ["trips", `Ture \xB7 ${trips.length}`]].map(([k3, l]) => `<button type="button" data-list="${k3}" class="${v.list === k3 ? "on" : ""}">${l}</button>`).join("")}</div>${list}</section>
       ${note}</div>`;
+  }
+  _slotName(r, s) {
+    if (r.kind === "year") return `${MONTHS_LONG[s.start.getMonth()]} ${s.start.getFullYear()}`;
+    if (r.kind === "day") return `kl. ${pad3(s.start.getHours())}\u2013${pad3((s.start.getHours() + 1) % 24)}`;
+    return dateLong(s.start);
   }
   _grouped(items, row) {
     const shown = items.slice(0, this._view.shown);
@@ -11726,7 +11844,6 @@ var CSS2 = `
 .pt h3{margin:0;font-size:17px;font-weight:850}.pt small{display:block;font-size:12.5px;color:var(--secondary-text-color);line-height:1.4}
 .pr{display:grid;justify-items:end}.pr .acc{font-size:20px;font-weight:850;color:var(--h)}.pr small{font-size:11.5px;color:var(--secondary-text-color)}
 .chart{display:grid;gap:4px;align-items:end;height:190px;padding-top:18px}
-.chart.year{grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}.chart.month{grid-template-columns:repeat(31,minmax(0,1fr));gap:2px}
 .bar{position:relative;height:100%;min-width:0;padding:0;border:0;background:none;cursor:pointer;color:inherit;font:inherit}
 .bar .bcol{position:absolute;left:0;right:0;top:0;bottom:18px}
 .bar i{position:absolute;left:0;right:0;bottom:0;border-radius:6px 6px 2px 2px}
@@ -11736,7 +11853,15 @@ var CSS2 = `
 .bar.on .home{box-shadow:0 0 0 2px var(--primary-text-color)}.bar.fut{opacity:.35}
 .bar b{position:absolute;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;white-space:nowrap;pointer-events:none}
 .bar .blab{position:absolute;left:0;right:0;bottom:0;font-size:11px;color:var(--secondary-text-color);text-align:center;white-space:nowrap}
-.month .bar i{border-radius:3px 3px 1px 1px}
+.pbar .lv button{padding:8px 11px}
+.crumbs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--secondary-text-color)}.crumbs b{color:var(--primary-text-color);text-transform:capitalize}
+.crumb{padding:4px 10px;border-radius:999px;border:1px solid var(--l);font-weight:700;text-transform:capitalize}.sep{opacity:.6}
+.mets{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 6px}.mets button{padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:750;border:1px solid var(--l);color:var(--secondary-text-color)}
+.mets button.on{color:#fff;background:var(--h);border-color:transparent}
+.chart.k-week{grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}.chart.k-day{grid-template-columns:repeat(24,minmax(0,1fr));gap:3px}.chart.k-year{grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}.chart.k-month{grid-template-columns:repeat(31,minmax(0,1fr));gap:2px}
+.bar .home.solo{background:linear-gradient(180deg,color-mix(in srgb,var(--w) 65%,#fff),var(--w))}
+.read .drill{margin-left:auto;display:inline-flex;align-items:center;gap:2px;padding:7px 12px;border-radius:999px;background:var(--h);color:#fff;font-size:12.5px;font-weight:800}.read .drill ha-icon{--mdc-icon-size:16px}
+.k-day .bar i,.k-month .bar i{border-radius:3px 3px 1px 1px}
 .read{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-top:10px;font-size:13px}.read b{text-transform:capitalize}.read span{color:var(--secondary-text-color)}.read.muted{color:var(--secondary-text-color)}
 .hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;align-items:end;height:80px}
 .hours i{display:block;min-height:2px;border-radius:3px 3px 1px 1px;background:var(--h)}
@@ -11753,7 +11878,7 @@ var CSS2 = `
 .empty{padding:20px;text-align:center;color:var(--secondary-text-color)}
 .note{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:12.5px;color:var(--secondary-text-color)}.note ha-icon{--mdc-icon-size:18px;flex:none}
 @media (min-width:900px){.top{grid-template-columns:minmax(0,1fr) auto;gap:24px}}
-@media (max-width:620px){.chart{height:170px}.chart.year{gap:4px}.bar b{font-size:10px}.row .v span{white-space:normal}.pnav b{min-width:96px}}
+@media (max-width:620px){.chart{height:170px}.chart.k-year{gap:4px}.chart.k-week{gap:6px}.pbar{gap:8px}.pbar .lv button{padding:7px 9px;font-size:12.5px}.bar b{font-size:10px}.row .v span{white-space:normal}.pnav b{min-width:96px}}
 `;
 if (!customElements.get("ha-ev-history-card")) customElements.define("ha-ev-history-card", HAEvHistoryCard);
 window.customCards = window.customCards || [];
@@ -17503,8 +17628,8 @@ var HAElectricityPriceCard = class _HAElectricityPriceCard extends HTMLElement {
       const bar = bars[index];
       if (!bar) return;
       const span2 = Math.max(0.01, max - min);
-      const ratio = (point.price - min) / span2;
-      const height = 18 + ratio * 82;
+      const ratio2 = (point.price - min) / span2;
+      const height = 18 + ratio2 * 82;
       const hour = this._label(point);
       const state2 = this._barState(points, index, min, max, plan);
       bar.className = state2.cls;
@@ -32706,8 +32831,8 @@ var HRVCard = class extends HTMLElement {
       const to = stops[index + 1];
       if (value >= from.value && value <= to.value) {
         const span2 = Math.max(0.1, to.value - from.value);
-        const ratio = (value - from.value) / span2;
-        return from.color.map((channel, channelIndex) => Math.round(channel + (to.color[channelIndex] - channel) * ratio));
+        const ratio2 = (value - from.value) / span2;
+        return from.color.map((channel, channelIndex) => Math.round(channel + (to.color[channelIndex] - channel) * ratio2));
       }
     }
     return stops[2].color;
@@ -43523,9 +43648,9 @@ var HaHomeStatusCard = class extends HTMLElement {
       if (ok.length && !ok.includes(ctl)) add("warning", /hcp4|panel/i.test(ctl) ? "Panelet har styringen" : "Styringen venter");
     }
     if (String(raw(cfg.recovery_status_entity) || "").toLowerCase() === "low") add("warning", "Lav varmegenvinding");
-    const ratio = this.number(cfg.filter_ratio_entity);
+    const ratio2 = this.number(cfg.filter_ratio_entity);
     const max = Number(cfg.filter_ratio_max) || 0;
-    if (max > 0 && Number.isFinite(ratio) && ratio > max) add("warning", "Filteret stopper til");
+    if (max > 0 && Number.isFinite(ratio2) && ratio2 > max) add("warning", "Filteret stopper til");
     const staleMin = Number(cfg.stale_minutes) || 0;
     const stale = this.state(cfg.stale_entity);
     if (cfg.stale_entity && staleMin > 0 && stale?.last_updated && raw(cfg.fan_entity) !== "off") {
@@ -59494,9 +59619,9 @@ var HAAIUsageCard = class extends HTMLElement {
       return "good";
     }
     if (max !== void 0) {
-      const ratio = remaining / max;
-      if (ratio >= 0.9) return "danger";
-      if (ratio >= 0.6) return "warning";
+      const ratio2 = remaining / max;
+      if (ratio2 >= 0.9) return "danger";
+      if (ratio2 >= 0.6) return "warning";
       return "good";
     }
     return "good";
@@ -62575,7 +62700,7 @@ var RING = 276.46;
 var DAY3 = 864e5;
 var MONTHS5 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 var MONTHS_LONG2 = ["Januar", "Februar", "Marts", "April", "Maj", "Juni", "Juli", "August", "September", "Oktober", "November", "December"];
-var WEEKDAYS2 = ["S\xF8ndag", "Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "L\xF8rdag"];
+var WEEKDAYS3 = ["S\xF8ndag", "Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "L\xF8rdag"];
 var HINTS = [
   [/plast|glas|metal|madkarton|mdk/i, ["Plastflasker, b\xF8tter og bakker", "M\xE6lke- og juicekartoner", "D\xE5ser, l\xE5g og folie i metal", "Glas og flasker \u2013 skyllet"]],
   [/rest|madaffald/i, ["Madrester og skr\xE6ller", "Kaffegrums og teposer", "Bleer og hygiejneaffald", "Snavset emballage"]],
@@ -63066,7 +63191,7 @@ var HAWasteJourneyCard = class _HAWasteJourneyCard extends HTMLElement {
         const cls = ["cell", weekday > 4 ? "we" : "", offset < 0 ? "past" : "", offset === 0 ? "today" : "", items.length ? "has" : "", items.length && offset >= 0 && offset <= 1 ? "near" : ""].filter(Boolean).join(" ");
         const label2 = items.map((item2) => item2.name || item2.attrs.name || "Affald").join(" + ");
         const inner = `${date3.getDate() === 1 ? `<small>${MONTHS5[date3.getMonth()]}</small>` : ""}${date3.getDate()}<span class="dots">${items.map((item2) => `<i style="--c:${this._esc(item2.color || "#22c55e")}"></i>`).join("")}</span>`;
-        html += items.length ? `<button class="${cls}" type="button" data-entity="${this._esc(items[0].entity)}" title="${this._esc(`${WEEKDAYS2[date3.getDay()]} ${date3.getDate()}. ${MONTHS5[date3.getMonth()]}: ${label2}`)}" style="--k:${index};--c:${this._esc(items[0].color || "#22c55e")}">${inner}</button>` : `<span class="${cls}" style="--k:${index}">${inner}</span>`;
+        html += items.length ? `<button class="${cls}" type="button" data-entity="${this._esc(items[0].entity)}" title="${this._esc(`${WEEKDAYS3[date3.getDay()]} ${date3.getDate()}. ${MONTHS5[date3.getMonth()]}: ${label2}`)}" style="--k:${index};--c:${this._esc(items[0].color || "#22c55e")}">${inner}</button>` : `<span class="${cls}" style="--k:${index}">${inner}</span>`;
       }
     }
     const end = new Date(start);
@@ -63082,7 +63207,7 @@ var HAWasteJourneyCard = class _HAWasteJourneyCard extends HTMLElement {
   _type(item2, isNext) {
     const days = item2.days, fill = this._fill(item2), date3 = parseDate(item2.attrs.date), hints = this._hints(item2), n = Math.min(hints.length, 6);
     const chip = isNext ? `<em class="chip">${days === 0 ? "I dag" : days === 1 ? "I morgen" : "N\xE6ste"}</em>` : "";
-    const when2 = date3 ? `<strong>${WEEKDAYS2[date3.getDay()]} ${date3.getDate()}. ${MONTHS5[date3.getMonth()]}</strong> \xB7 ${this._esc(item2.attrs.description || "Planlagt afhentning")}` : this._esc(item2.attrs.date_short || "Dato ukendt");
+    const when2 = date3 ? `<strong>${WEEKDAYS3[date3.getDay()]} ${date3.getDate()}. ${MONTHS5[date3.getMonth()]}</strong> \xB7 ${this._esc(item2.attrs.description || "Planlagt afhentning")}` : this._esc(item2.attrs.date_short || "Dato ukendt");
     const ticker = !n ? "" : n === 1 ? `<span class="ticker"><em>H\xF8rer til</em><span class="tk"><i>${this._esc(hints[0])}</i></span></span>` : `<span class="ticker"><em>H\xF8rer til</em><span class="tk tk${n}">${[...hints.slice(0, n), hints[0]].map((text2) => `<i>${this._esc(text2)}</i>`).join("")}</span></span>`;
     return `<button class="waste${isNext ? " next" : ""}${days != null && days <= 3 ? " close" : ""}" type="button" data-entity="${this._esc(item2.entity)}" style="--c:${this._esc(item2.color || "#22c55e")};--fill:${fill.toFixed(3)};--i:${item2.index}"><span class="spot"></span><span class="can" aria-hidden="true"><i class="lid"></i><span class="tank"><i class="liquid"><i class="wave"></i></i><i class="bubble"></i><i class="bubble"></i></span><ha-icon icon="${this._esc(item2.icon || item2.attrs.icon || "mdi:trash-can-outline")}"></ha-icon><i class="wheels"></i></span><span class="waste-copy">${chip}<b>${this._esc(item2.name || item2.attrs.name || "Affald")}</b><span class="when">${when2}</span>${ticker}</span><span class="waste-days"><b data-count="${days ?? ""}" data-delay="${item2.index * 90 + 300}" data-duration="1000">${days ?? "\u2014"}</b><span>${days === 1 ? "dag" : "dage"}</span></span><span class="bar"><i></i></span></button>`;
   }
@@ -63334,7 +63459,7 @@ var OFF_WORDS = /* @__PURE__ */ new Set([
   "sommerstop",
   "summer"
 ]);
-var METRICS = {
+var METRICS2 = {
   fjv_supply: { label: "FJV frem", icon: "mdi:transmission-tower-import", tone: "supply", kind: "temperature" },
   fjv_return: { label: "FJV retur", icon: "mdi:transmission-tower-export", tone: "return", kind: "temperature" },
   heating_supply: { label: "Varme frem", icon: "mdi:radiator", tone: "heat", kind: "temperature" },
@@ -63915,7 +64040,7 @@ var HaCalefaFlowCard = class extends HTMLElement {
   }
   _tileMarkup(id) {
     if (!this._configured(id)) return "";
-    const metric = METRICS[id];
+    const metric = METRICS2[id];
     return `<button class="cf-tile" type="button" data-metric="${id}" data-tone="${metric.tone}" data-action="more-info" data-key="${id}"><span><small>${metric.label}</small><strong><b data-num>\u2013</b><em data-unit></em></strong><i data-sub></i></span></button>`;
   }
   _blockMarkup(spec) {
@@ -64062,7 +64187,7 @@ var HaCalefaFlowCard = class extends HTMLElement {
   }
   _markup() {
     const sides = Object.fromEntries(Object.entries(LAYOUT).map(([side, specs]) => [side, specs.map((spec) => this._blockMarkup(spec)).join("")]));
-    const callouts = Object.keys(ANCHORS).filter((id) => this._configured(id)).map((id) => `<g data-callout="${id}" data-tone="${METRICS[id].tone}"><path/><circle class="cf-callout-ring" r="5.5"/><circle class="cf-callout-dot" r="2.2"/></g>`).join("");
+    const callouts = Object.keys(ANCHORS).filter((id) => this._configured(id)).map((id) => `<g data-callout="${id}" data-tone="${METRICS2[id].tone}"><path/><circle class="cf-callout-ring" r="5.5"/><circle class="cf-callout-dot" r="2.2"/></g>`).join("");
     const mirrored = this._config.orientation === "right";
     return `<ha-card><div class="cf ${this._config.animations ? "" : "no-anim"} ${mirrored ? "cf-mirrored" : ""}" data-ref="root">
       <div class="cf-main" data-ref="main">
@@ -64179,7 +64304,7 @@ var HaCalefaFlowCard = class extends HTMLElement {
     if (this._displayOpen) this._renderDisplay();
   }
   _metricValue(id, model) {
-    const metric = METRICS[id];
+    const metric = METRICS2[id];
     if (metric.kind === "bypass") {
       const available = this._available("dhw_active");
       const text2 = !available ? "\u2013" : model.bypassFlow ? "K\xF8rer" : model.bypassArmed ? "Klar" : "Fra";
@@ -64215,11 +64340,11 @@ var HaCalefaFlowCard = class extends HTMLElement {
     return match ? [match[1], match[2]] : [text2, ""];
   }
   _applyMetrics(model) {
-    for (const id of Object.keys(METRICS)) {
+    for (const id of Object.keys(METRICS2)) {
       const nodes = this._metricNodes.get(id) || [];
       if (!nodes.length) continue;
       const value = this._metricValue(id, model);
-      const idle = METRICS[id].tone === "component" ? !value.on : METRICS[id].tone === "bypass" ? !value.on && !value.armed : false;
+      const idle = METRICS2[id].tone === "component" ? !value.on : METRICS2[id].tone === "bypass" ? !value.on && !value.armed : false;
       this._toggle(this._refs.callouts?.querySelector(`[data-callout="${id}"]`), "is-idle", idle);
       for (const node of nodes) {
         this._text(node.num, value.parts[0]);
@@ -70937,7 +71062,7 @@ function addMonths(ms, months) {
   d.setMonth(d.getMonth() + months);
   return d.getTime();
 }
-var hourKey = (ms = Date.now()) => Math.floor(ms / HOUR_MS2);
+var hourKey2 = (ms = Date.now()) => Math.floor(ms / HOUR_MS2);
 var timeFmt = new Intl.DateTimeFormat("da-DK", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 var dayFmt = new Intl.DateTimeFormat("da-DK", { weekday: "short", day: "numeric", month: "short" });
 var dateFmt = new Intl.DateTimeFormat("da-DK", { day: "numeric", month: "short" });
@@ -74066,11 +74191,11 @@ function nextMonthEstimate(attributes) {
   const dailyCost = Number(attributes?.dagligt_gennemsnit);
   const dailyKwh = Number(attributes?.dagligt_gennemsnit_kwh);
   const daysMeasured = Number(attributes?.gennemsnit_dage);
-  const ratio = Number(attributes?.forhold_regning_maaling);
+  const ratio2 = Number(attributes?.forhold_regning_maaling);
   if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12 || !Number.isFinite(dailyCost) || dailyCost < 0 || daysMeasured < 3) return null;
   const first = new Date(year, month, 1);
   const days = new Date(year, month + 1, 0).getDate();
-  const adjustment = Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+  const adjustment = Number.isFinite(ratio2) && ratio2 > 0 ? ratio2 : 1;
   return {
     month: first.toLocaleDateString("da-DK", { month: "long", year: "numeric" }),
     days,
@@ -74261,8 +74386,8 @@ var HAElectricityBillCard = class _HAElectricityBillCard extends HTMLElement {
     const a = fc.attributes, [y, m] = String(a.maaned || "").split("-").map(Number);
     const month = m ? MONTHS6[m - 1] : "m\xE5neden", bill = Number(fc.state), soFar = Number(a.maalt_indtil_nu);
     const pct7 = bill > 0 && Number.isFinite(soFar) ? Math.max(0, Math.min(100, soFar / bill * 100)) : 0;
-    const ratio = a.forhold_regning_maaling, n = a.regninger_i_forhold || 0;
-    const how = ratio ? `Rettet efter ${n === 1 ? "den seneste regning" : `de seneste ${n} regninger`}: de har ligget ${signed((ratio - 1) * 100, 1)} % i forhold til HA's beregning (${kr4(a.egen_beregning)}).` : "Ingen hele regninger endnu \u2013 prognosen er HA's egen beregning. Skriv regningerne ind, s\xE5 bliver den mere pr\xE6cis.";
+    const ratio2 = a.forhold_regning_maaling, n = a.regninger_i_forhold || 0;
+    const how = ratio2 ? `Rettet efter ${n === 1 ? "den seneste regning" : `de seneste ${n} regninger`}: de har ligget ${signed((ratio2 - 1) * 100, 1)} % i forhold til HA's beregning (${kr4(a.egen_beregning)}).` : "Ingen hele regninger endnu \u2013 prognosen er HA's egen beregning. Skriv regningerne ind, s\xE5 bliver den mere pr\xE6cis.";
     const R3 = 62, C4 = 2 * Math.PI * R3, left2 = bill - soFar;
     this.shadowRoot.querySelector("[data-hero]").innerHTML = `<div class="aurora"></div>
       <div class="hero-top"><div><div class="eyebrow">Elregning<span class="pill"><i></i>${num6(a.dage_tilbage, 0)} dage tilbage</span></div>
@@ -74792,7 +74917,7 @@ var HaEnergyCenterCard = class extends HTMLElement {
   }
   _checkHour(entry) {
     if (!entry?.built || !this._hass) return;
-    const hk = hourKey(Date.now() - 3 * MINUTE_MS2);
+    const hk = hourKey2(Date.now() - 3 * MINUTE_MS2);
     if (entry.hour === hk) return;
     const first = entry.hour === void 0;
     entry.hour = hk;
@@ -78078,7 +78203,7 @@ if (!window.customCards.some((c2) => c2.type === "ha-music-card")) {
 
 // src/cards/ha-elforbrug-kr-card/cost-series.js
 var key = (y, m) => `${y}-${String(m + 1).padStart(2, "0")}`;
-function buildCostSeries({ bills = [], cost = {}, kwh: kwh2 = {}, ratio = null, now = /* @__PURE__ */ new Date(), utility = "el" }) {
+function buildCostSeries({ bills = [], cost = {}, kwh: kwh2 = {}, ratio: ratio2 = null, now = /* @__PURE__ */ new Date(), utility = "el" }) {
   const billed = monthlyFromBills(bills);
   const years = {};
   const first = Object.keys(billed).sort()[0];
@@ -78109,7 +78234,7 @@ function buildCostSeries({ bills = [], cost = {}, kwh: kwh2 = {}, ratio = null, 
     const b = billed[k3];
     const cell = { bill: 0, measured: 0, estimate: 0, partial: k3 === nowKey };
     if (b && b.days >= b.monthDays * 0.9) cell.bill = b.amount;
-    else if (utility === "el" && cost[k3] != null && k3 !== costFirst) cell.measured = cost[k3] * (ratio || 1);
+    else if (utility === "el" && cost[k3] != null && k3 !== costFirst) cell.measured = cost[k3] * (ratio2 || 1);
     else if (utility === "el" && kwh2[k3] != null && avgPrice) cell.estimate = kwh2[k3] * priceAt(k3);
     else if (b) cell.bill = b.amount;
     cell.v = cell.bill + cell.measured + cell.estimate;
@@ -78544,9 +78669,9 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
       return { years };
     }
     this._heat = null;
-    const ratio = Number(h?.states[this.config.forecast_entity]?.attributes?.forhold_regning_maaling) || null;
+    const ratio2 = Number(h?.states[this.config.forecast_entity]?.attributes?.forhold_regning_maaling) || null;
     const s = this._stats || { cost: {}, kwh: {} };
-    return buildCostSeries({ bills: el, cost: s.cost, kwh: s.kwh, ratio });
+    return buildCostSeries({ bills: el, cost: s.cost, kwh: s.kwh, ratio: ratio2 });
   }
   _yearsAvailable() {
     return Object.keys(this._data?.years || {}).map(Number).sort((a, b) => a - b);
@@ -79405,7 +79530,7 @@ function span(a, b) {
   const s = clock4(a), e = clock4(b);
   return s === "00.00" && e === "00.00" ? "hele dagen" : `kl. ${s}\u2013${e}`;
 }
-var LEVELS = ["Let", "Mellem", "Fuld"];
+var LEVELS2 = ["Let", "Mellem", "Fuld"];
 var KEYS = ["l", "p", "s", "k", "u", "v", "e"];
 var KEY_NAMES = { l: "Lys i rummene", p: "Julelys og pynt", s: "Sk\xE6rm", k: "Standby-stik", u: "Udsugning", v: "Varmepumper", e: "Ventilation" };
 var SHORT = { l: "lys", p: "pynt", s: "sk\xE6rm", k: "stik", u: "udsugning", v: "varmepumper", e: "ventilation" };
@@ -79433,7 +79558,7 @@ function partOnLevel(part, level2, matrix, light) {
 function levelBlurb(matrix, level2) {
   const m = matrix?.[level2];
   if (!m) return "";
-  const i = LEVELS.indexOf(level2), prev = i > 0 ? matrix[LEVELS[i - 1]] : null;
+  const i = LEVELS2.indexOf(level2), prev = i > 0 ? matrix[LEVELS2[i - 1]] : null;
   const has = (x, k3) => k3 === "l" ? x?.l && x.l !== "Normalt" : Number(x?.[k3]) === 1;
   const light = (x) => x?.l === "Svagt" ? "svagt lys" : x?.l === "Slukket" ? "lys slukket" : "";
   if (!prev) {
@@ -79443,7 +79568,7 @@ function levelBlurb(matrix, level2) {
   }
   const add = KEYS.filter((k3) => k3 !== "l" && has(m, k3) && !has(prev, k3)).map((k3) => SHORT[k3]);
   if (m.l !== prev.l && light(m)) add.push(light(m));
-  return add.length ? `+ ${add.join(", ")}` : "Som " + levelName(LEVELS[i - 1]);
+  return add.length ? `+ ${add.join(", ")}` : "Som " + levelName(LEVELS2[i - 1]);
 }
 function planPeriods(plan, now = /* @__PURE__ */ new Date()) {
   const a = plan?.attributes || {};
@@ -80027,7 +80152,7 @@ var HAPowerSaveCard = class extends HTMLElement {
       opts.map((o) => ({ v: o, label: names2.includes(o) ? levelName(o) : "Automatisk" })),
       L.chosen,
       "Niveau",
-      (o) => names2.includes(o) ? LEVELS.includes(o) ? levelBlurb(mx, o) : "" : "Efter prisen",
+      (o) => names2.includes(o) ? LEVELS2.includes(o) ? levelBlurb(mx, o) : "" : "Efter prisen",
       opts.length > 3 ? "four" : ""
     );
     const autoLine = L.auto ? `<p class="lead">Niveauet f\xF8lger prisen \u2013 se <b>Automatik</b>.</p>` : "";
@@ -80082,7 +80207,7 @@ var HAPowerSaveCard = class extends HTMLElement {
   _autoBands(now, T, slots) {
     const c2 = this._cfg, L = this._levels(), periods = planPeriods(this._s(c2.plan), new Date(now.getTime() - 36 * 36e5));
     const I = this._autoIds(), pending = [I.let, I.mellem, I.fuld, I.hold].some((id) => id && this._num.has(id));
-    const three = this._names().length === 3 && this._names().every((n, i) => n === LEVELS[i]);
+    const three = this._names().length === 3 && this._names().every((n, i) => n === LEVELS2[i]);
     const own = !three || L.auto && !pending && this._s(c2.level)?.state === L.chosen;
     const out = [];
     for (const p of periods) {
@@ -80262,10 +80387,10 @@ var HAPowerSaveCard = class extends HTMLElement {
       const l = parts.filter((p) => p.del === k3);
       return l.length === 1 && k3 !== "k" ? l[0].navn : KEY_NAMES[k3];
     };
-    const keys = KEYS.filter((k3) => LEVELS.some((L) => mx[L] && k3 in mx[L]));
+    const keys = KEYS.filter((k3) => LEVELS2.some((L) => mx[L] && k3 in mx[L]));
     return `<p class="lead">Tryk for at sl\xE5 et punkt til eller fra p\xE5 et niveau. Lyset skifter mellem normalt, svagt og slukket.</p>
-      <div class="mx" role="table"><div class="mx-r mx-h" role="row"><span role="columnheader"></span>${LEVELS.map((L) => `<span role="columnheader">${levelName(L)}</span>`).join("")}</div>
-      ${keys.map((k3) => `<div class="mx-r" role="row"><span class="mx-n" role="rowheader">${esc20(name(k3))}</span>${LEVELS.map((L) => {
+      <div class="mx" role="table"><div class="mx-r mx-h" role="row"><span role="columnheader"></span>${LEVELS2.map((L) => `<span role="columnheader">${levelName(L)}</span>`).join("")}</div>
+      ${keys.map((k3) => `<div class="mx-r" role="row"><span class="mx-n" role="rowheader">${esc20(name(k3))}</span>${LEVELS2.map((L) => {
       const v = mx[L]?.[k3];
       if (k3 === "l") return `<button class="mx-c lt ${v !== "Normalt" ? "y" : ""}" data-act="mx" data-level="${L}" data-key="${k3}" aria-label="${esc20(`${name(k3)} p\xE5 ${levelName(L)}: ${v}`)}">${esc20(v || "Normalt")}</button>`;
       const y = Number(v) === 1;
@@ -86705,9 +86830,9 @@ function computeModel(series, now = /* @__PURE__ */ new Date(), forecastMonth = 
   const base = val(fy - 1, fm);
   const six = complete.slice(-6);
   const sixPrev = six.map((x) => val(x.y - 1, x.m));
-  let ratio = null;
-  if (six.length === 6 && sixPrev.every((v) => v != null)) ratio = sum2(six) / sixPrev.reduce((s, v) => s + v, 0);
-  model.forecast = base != null && ratio != null ? { m: fm, y: fy, base, ratio, value: base * ratio } : null;
+  let ratio2 = null;
+  if (six.length === 6 && sixPrev.every((v) => v != null)) ratio2 = sum2(six) / sixPrev.reduce((s, v) => s + v, 0);
+  model.forecast = base != null && ratio2 != null ? { m: fm, y: fy, base, ratio: ratio2, value: base * ratio2 } : null;
   return model;
 }
 function niceMax2(v) {
