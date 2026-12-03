@@ -50,6 +50,12 @@ history: true                                    # optional (default): a 7-day b
   plan on every number change. Those three numbers are left out of "Indstillinger". With a fixed level the section is folded and
   shows what the automatic level would do.
 - **Hold time** moves in 1-minute steps; holding − / + down repeats.
+- **Integration 0.1.0b10 (1–5 levels):** when the parts sensor has `niveau_liste` ([{ id, navn, fra_kr, graense_entity, farve, dele }])
+  and the service `sparetilstand.set_niveauer` exists, the price ladder has one row per level (name, colour, − / + on its
+  `graense_entity`), tapping a name renames the level (`set_niveauer { navne }`), "Tilpas niveauer" gets "Antal niveauer 1–5"
+  (`set_niveauer { antal }`) and one column per level; a cell is written with `set_niveauer { dele: { <id>: { <key>: value } } }`.
+  Names and colours come from `niveau_navne` / `niveau_farver`. The local graph uses b10's rule (any step up at once, a step down
+  waits for the hold time). Without these attributes (b9) the card works as before with the three numbers in the config.
 - **1–5 levels:** the level names come from the `niveauer` attribute (parts or plan sensor), else Let / Mellem / Fuld. Colours follow
   the number of levels (1 red; 2 yellow, red; 3 green, yellow, red; 4 green, yellow, orange, red; 5 + purple), shared with the header,
   the status tile and the price card. With other levels than the classic three the band is the integration's own plan.

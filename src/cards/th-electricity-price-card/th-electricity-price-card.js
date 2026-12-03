@@ -616,8 +616,10 @@ class ThElectricityPriceCard extends HTMLElement {
       const runs = []; for (const b of blocks) { const l = runs[runs.length - 1]; if (l && b.t - l.e < 20 * 6e4) l.e = Math.max(l.e, b.e); else runs.push({ ...b }); }
       // Sparetilstand (Claude AI, 2026-12-03): perioder[].niveauer = niveauet i hver del af perioden → båndet farves pr. niveau
       const lv = planLevels(this._h.states[id]?.attributes?.perioder), base = id.replace(/^sensor\./, '').replace(/_plan$/, '');
-      const col = levelColors(levelNames(this._h.states[id]?.attributes?.niveauer, this._h.states[`sensor.${base}_dele`]?.attributes?.niveauer));
-      if (runs.length) out.push({ id, name, icon, blocks, runs, lv, col, ...extra });
+      const da = this._h.states[`sensor.${base}_dele`]?.attributes || {};
+      const col = { ...levelColors(levelNames(this._h.states[id]?.attributes?.niveauer, da.niveauer)), ...(da.niveau_farver || {}) };
+      const lvName = (n) => da.niveau_navne?.[n] || psName(n);
+      if (runs.length) out.push({ id, name, icon, blocks, runs, lv, col, lvName, ...extra });
     };
     const ps = this.cfg.power_save === false ? null : typeof this.cfg.power_save === 'string' ? this.cfg.power_save : 'sensor.sparetilstand_plan';
     const psOn = ps && this._h.states[ps]?.attributes?.perioder && !(Array.isArray(P) && P.some(x => x?.entity === ps));
@@ -661,9 +663,9 @@ class ThElectricityPriceCard extends HTMLElement {
         h += `<span class="nc" style="--c:${LEVEL_COL[w.L]}" title="${LEVEL_NAME[w.L]} · snit ${tn(w.avg)} kr/kWh${w.f ? ' · prognose' : ''}">${ti('leaf', 12, 2)}<span>${txt}</span><b>${tn(w.avg)} kr</b></span>`; } }
     for (const p of plans) { const r = p.runs.find(x => x.e > now); if (!r) continue; const last = p.runs.filter(x => x.t < r.t + 24 * 36e5).pop();
       const when = `${r.t <= now ? 'nu' : `${this.dayWord(r.t, now).trim() ? this.dayWord(r.t, now).trim() + ' ' : ''}${tt(new Date(r.t))}`}–${tt(new Date(last.e))}`;
-      const segs = runPieces(Math.max(r.t, now), last.e, p.lv).filter(x => x.n), lvTxt = segs.map(x => `${psName(x.n).toLowerCase()} ${tt(new Date(x.t))}–${tt(new Date(x.e))}`).join(', ');
+      const segs = runPieces(Math.max(r.t, now), last.e, p.lv).filter(x => x.n), lvTxt = segs.map(x => `${p.lvName(x.n).toLowerCase()} ${tt(new Date(x.t))}–${tt(new Date(x.e))}`).join(', ');
       const bar = segs.length ? `<i class="plv" aria-hidden="true">${segs.map(x => `<i style="flex:${x.e - x.t};background:${p.col[x.n] || 'var(--ev)'}"></i>`).join('')}</i>` : '';
-      const lv0 = segs[0]?.n, lvB = lv0 ? ` <b style="color:${p.col[lv0] || 'var(--ev)'}">${psName(lv0).toLowerCase()}</b>` : '';
+      const lv0 = segs[0]?.n, lvB = lv0 ? ` <b style="color:${p.col[lv0] || 'var(--ev)'}">${this.esc(p.lvName(lv0).toLowerCase())}</b>` : '';
       h += `<span class="pl${p.car && !p.live ? ' wait' : ''}${segs.length ? ' lvl' : ''}" title="${this.esc(p.name)}: planlagt ${when}${lvTxt ? ` · ${this.esc(lvTxt)}` : ''}${p.car && !p.live ? ' · bilen er ikke sat til endnu' : ''}">${ti(p.icon, 12, 2)}<span>${this.esc(p.name)}${lvB} ${when}</span>${bar}</span>`; }
     if (el._v !== h) { el._v = h; el.innerHTML = h; } el.classList.toggle('on', !!h);
   }
@@ -845,7 +847,7 @@ class ThElectricityPriceCard extends HTMLElement {
     const tip = this.$('tip');
     pc.onpointermove = pc.onpointerdown = e => { const b = pc.getBoundingClientRect(), t = t0 + (e.clientX - b.left) / b.width * (t1 - t0), p = pts.find(q => q.t <= t && q.e > t); if (!p) { tip.style.opacity = 0; return; }
       tip.innerHTML = `${new Date(p.t).toLocaleString('da-DK', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}${p.f ? ' · prognose' : ''}<br><b>${tn(p.p)} kr</b> · ${LEVEL_NAME[this.level(p.p)].toLowerCase()}${inCh(p) ? ` · <em>bilen lader${dear(p) ? ' – dyrt' : ''}</em>` : ''}${plans.filter(q => !(q.car && q.live) && q.runs.some(b => b.t < p.e && b.e > p.t)).map(q => { const x = (q.lv || []).find(v => v.t <= Math.max(p.t, Math.min(t, p.e - 1)) && v.e > Math.max(p.t, Math.min(t, p.e - 1)));
-        return x ? `<br><em class="pt2" style="--ev:${q.col[x.n] || 'var(--ev)'}">${this.esc(q.name)}: ${psName(x.n).toLowerCase()} ${tt(new Date(x.t))}–${tt(new Date(x.e))}</em>` : `<br><em class="pt2">${this.esc(q.name)}${q.car ? ' lader' : ' kører'} (planlagt)</em>`; }).join('')}`;
+        return x ? `<br><em class="pt2" style="--ev:${q.col[x.n] || 'var(--ev)'}">${this.esc(q.name)}: ${this.esc(q.lvName(x.n).toLowerCase())} ${tt(new Date(x.t))}–${tt(new Date(x.e))}</em>` : `<br><em class="pt2">${this.esc(q.name)}${q.car ? ' lader' : ' kører'} (planlagt)</em>`; }).join('')}`;
       // Skiltet måles og holdes inde i kortet; er der ikke plads over punktet, står det under (Claude AI, 2026-10-18; den faste 70 px-klemme var for smal til lange skilte)
       const c = pc.closest('.c').getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight, py = Y(p.p) / H * (b.height - gb);
       tip.style.left = Math.max(c.left - b.left + tw / 2 + 4, Math.min(c.right - b.left - tw / 2 - 4, e.clientX - b.left)) + 'px'; tip.style.top = py + 'px';

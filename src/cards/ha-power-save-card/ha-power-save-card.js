@@ -7,7 +7,6 @@
 // set_value; the level in use may be an input_select or a sensor.
 import { keepScroll } from "../shared/keep-scroll.js";
 import { psNow, money, moneyRound, definite, left, levelName as LN, levelNames, levelColors } from "../shared/power-save.js";
-const lnLow = (x) => String(LN(x) || "").toLowerCase();
 
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const p2 = (n) => String(n).padStart(2, "0");
@@ -114,6 +113,7 @@ export function span(a, b) {
 }
 
 export const LEVELS = ["Let", "Mellem", "Fuld"];
+const ALL_LEVELS = ["Let", "Mellem", "Fuld", "Niveau4", "Niveau5"]; // the integration's fixed level ids (b10)
 // Matrix keys (see README): l light choice, p decorations, s screen, k standby plugs, u extractor fan, v heat pumps, e ventilation.
 export const KEYS = ["l", "p", "s", "k", "u", "v", "e"];
 const KEY_NAMES = { l: "Lys i rummene", p: "Julelys og pynt", s: "Skærm", k: "Standby-stik", u: "Udsugning", v: "Varmepumper", e: "Ventilation" };
@@ -152,9 +152,9 @@ export function partOnLevel(part, level, matrix, light) {
 }
 
 /** A short line for a level from the matrix: what it adds compared with the level below. */
-export function levelBlurb(matrix, level) {
+export function levelBlurb(matrix, level, order = LEVELS, name = LN) {
   const m = matrix?.[level]; if (!m) return "";
-  const i = LEVELS.indexOf(level), prev = i > 0 ? matrix[LEVELS[i - 1]] : null;
+  const i = order.indexOf(level), prev = i > 0 ? matrix[order[i - 1]] : null;
   const has = (x, k) => (k === "l" ? x?.l && x.l !== "Normalt" : Number(x?.[k]) === 1);
   const light = (x) => (x?.l === "Svagt" ? "svagt lys" : x?.l === "Slukket" ? "lys slukket" : "");
   if (!prev) {
@@ -164,7 +164,7 @@ export function levelBlurb(matrix, level) {
   }
   const add = KEYS.filter((k) => k !== "l" && has(m, k) && !has(prev, k)).map((k) => SHORT[k]);
   if (m.l !== prev.l && light(m)) add.push(light(m));
-  return add.length ? `+ ${add.join(", ")}` : "Som " + LN(LEVELS[i - 1]);
+  return add.length ? `+ ${add.join(", ")}` : "Som " + name(order[i - 1]);
 }
 
 /** The plan periods still to come: [{ s, e, maks, runs, kor, niveauer }]. blocks = periods that will run. */
@@ -203,29 +203,37 @@ export function toHours(slots) {
   for (const x of slots) { const k = x.s - (x.s % 36e5), v = by.get(k) || [0, 0]; v[0] += x.p; v[1]++; by.set(k, v); }
   return [...by].sort((a, b) => a[0] - b[0]).map(([k, [t, n]]) => ({ s: k, e: k + 36e5, p: t / n }));
 }
-export function levelForPrice(p, mellem, fuld) { return p >= fuld ? "Fuld" : p >= mellem ? "Mellem" : "Let"; }
-/** The level through one period (ms): by the price, a level held at least holdMs, except a jump up to Fuld. → [{ s, e, niveau }] */
-export function levelTimes(s0, e0, slots, mellem, fuld, holdMs) {
-  const out = []; let cur = null, since = s0;
+/** The highest level whose limit the price has reached (ids in order; lims = the limits of level 2..N; equal: the higher wins). */
+export function levelForPriceN(p, ids, lims) {
+  for (let i = Math.min(lims.length, ids.length - 1) - 1; i >= 0; i--) if (lims[i] != null && p >= lims[i]) return ids[i + 1];
+  return ids[0];
+}
+export function levelForPrice(p, mellem, fuld) { return levelForPriceN(p, LEVELS, [mellem, fuld]); }
+/**
+ * The level through one period (ms) by the price, the same rule as the integration: a level is held at least holdMs before it
+ * steps down; a step up comes at once (b10: any step up, upAny; b9: only the top level). → [{ s, e, niveau }]
+ */
+export function levelTimesN(s0, e0, slots, ids, lims, holdMs, upAny = false) {
+  const out = [], top = ids[ids.length - 1]; let cur = null, since = s0;
   for (const x of slots) {
     if (!(x.e > s0 && x.s < e0)) continue;
-    const t = levelForPrice(x.p, mellem, fuld), xs = Math.max(x.s, s0);
+    const t = levelForPriceN(x.p, ids, lims), xs = Math.max(x.s, s0);
     if (cur === null) { cur = t; since = s0; }
     else if (t !== cur) {
-      const at = t === "Fuld" || xs - since >= holdMs ? xs : since + holdMs;
+      const up = upAny ? ids.indexOf(t) > ids.indexOf(cur) : t === top;
+      const at = up || xs - since >= holdMs ? xs : since + holdMs;
       if (at < Math.min(x.e, e0)) { out.push({ s: since, e: at, niveau: cur }); cur = t; since = at; }
     }
   }
-  out.push({ s: since, e: e0, niveau: cur || "Let" });
+  out.push({ s: since, e: e0, niveau: cur || ids[0] });
   return out;
 }
-/** May a threshold move one step? Keeps Let < Mellem < Fuld (a move that repairs a wrong order is allowed). t = { let, mellem, fuld }. */
-export function stepAllowed(kind, dir, t, step) {
-  const v = t[kind]; if (v == null) return false;
+export function levelTimes(s0, e0, slots, mellem, fuld, holdMs) { return levelTimesN(s0, e0, slots, LEVELS, [mellem, fuld], holdMs, false); }
+/** May limit i move one step? The limits may not fall from one level to the next (equal is allowed, like the integration). */
+export function stepAllowed(i, dir, vals, step) {
+  const v = vals[i]; if (v == null) return false;
   const nv = v + dir * step;
-  if (kind === "let") return dir < 0 || t.mellem == null || nv < t.mellem;
-  if (kind === "mellem") return dir < 0 ? t.let == null || nv > t.let : t.fuld == null || nv < t.fuld;
-  return dir > 0 || t.mellem == null || nv > t.mellem;
+  return dir < 0 ? i === 0 || vals[i - 1] == null || nv >= vals[i - 1] - 1e-9 : i === vals.length - 1 || vals[i + 1] == null || nv <= vals[i + 1] + 1e-9;
 }
 /**
  * The status line of the automatic level: "Nu: Mellem (7,82 kr) · Næste: Fuld kl. 17.00–19.30".
@@ -251,6 +259,10 @@ class HAPowerSaveCard extends HTMLElement {
     this._sig = new Map(); this._pend = new Map(); this._num = new Map(); this._ed = null; this._lpPend = new Map(); this._saved = null;
     this.shadowRoot.addEventListener("input", (e) => this._input(e));
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
+    this.shadowRoot.addEventListener("keydown", (e) => {
+      if (e.target?.id !== "renIn") return;
+      if (e.key === "Enter") { e.preventDefault(); this._renSave(); } else if (e.key === "Escape") { this._ren = null; this._autoCache = null; this._update(); }
+    });
     // Hold time −/+ (1 min): a long press repeats (Claude AI, 2026-12-03). The buttons are redrawn while it runs, so the repeat
     // keeps the entity and direction, not the element, and stops on any release.
     this.shadowRoot.addEventListener("pointerdown", (e) => {
@@ -288,8 +300,19 @@ class HAPowerSaveCard extends HTMLElement {
   // --- state helpers -------------------------------------------------------------------------------------------
   _s(id) { return id ? this._hass?.states?.[id] : undefined; }
   /** Level names in order (the integration's `niveauer`, 1–5 of them) and their colours. */
-  _names() { const c = this._cfg; return levelNames(this._s(c.parts)?.attributes?.niveauer, this._s(c.plan)?.attributes?.niveauer); }
-  _col(n) { return levelColors(this._names())[n] || null; }
+  _names() {
+    const c = this._cfg, pc = this._pend.get("count");
+    if (pc && (Date.now() - pc.t > 8000 || num(this._pa().niveau_antal) === pc.v)) this._pend.delete("count");
+    if (this._pend.has("count")) return ALL_LEVELS.slice(0, this._pend.get("count").v);
+    return levelNames(this._pa().niveauer, this._s(c.plan)?.attributes?.niveauer);
+  }
+  _pa() { return this._s(this._cfg.parts)?.attributes || {}; }
+  /** b10: the integration has 1–5 levels with their own names, colours and limits (niveau_liste) and set_niveauer. */
+  _b10() { return Array.isArray(this._pa().niveau_liste) && !!this._hass?.services?.sparetilstand?.set_niveauer; }
+  _col(n) { return this._pa().niveau_farver?.[n] || (this._pa().niveau_liste || []).find((x) => x?.id === n)?.farve || levelColors(this._names())[n] || null; }
+  /** A level's name as shown: the integration's own name (b10), else Let / Mellem / Høj. */
+  _nm(n) { const a = this._pa(); return a.niveau_navne?.[n] || (a.niveau_liste || []).find((x) => x?.id === n)?.navn || LN(n); }
+  _nmLow(n) { return String(this._nm(n) || "").toLowerCase(); }
   /** State with a pending tap shown at once (until HA confirms it, at most 8 s). */
   _v(id) {
     const st = this._s(id)?.state, p = this._pend.get(id);
@@ -327,7 +350,7 @@ class HAPowerSaveCard extends HTMLElement {
         </div>
         <div class="col">
           <section class="panel"><h3>Plan</h3>${c.price_card ? `<div id="price" class="price"></div>` : ""}<div id="plan"></div></section>
-          ${c.parts_setup ? `<details class="panel" id="mx"><summary><h3>Tilpas niveauer</h3><span>Hvad hvert niveau slukker</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="matrix"></div></details>` : ""}
+          <details class="panel" id="mx" ${c.parts_setup ? "" : "hidden"}><summary><h3>Tilpas niveauer</h3><span>Hvad hvert niveau slukker</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="matrix"></div></details>
           ${(c.settings || []).length ? `<details class="panel" id="st"><summary><h3>Indstillinger</h3><span>Grænser og tider</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="settings"></div></details>` : ""}
           <details class="panel" id="lp" hidden><summary><h3>Lysprofiler</h3><span id="lpSub">Hvilke lamper tænder svagt</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="lpb"></div></details>
           <section class="panel" id="exP" hidden><div id="extra"></div></section>
@@ -362,11 +385,12 @@ class HAPowerSaveCard extends HTMLElement {
     this._patch("errs", this._errors());
     const ideas = this._ideas(); this.shadowRoot.getElementById("ideasP").hidden = !ideas; this._patch("ideas", ideas);
     this._patch("choose", this._choose());
-    const auto = this._autoOpt() ? this._autoHtml(now) : ""; this.shadowRoot.getElementById("autoP").hidden = !auto; if (auto) this._patch("auto", auto);
+    const auto = this._autoOpt() ? this._autoHtml(now) : ""; this.shadowRoot.getElementById("autoP").hidden = !auto; if (auto && !(this._ren && this._sig.has("auto"))) this._patch("auto", auto); // not while a name is typed
     const [head, rows] = this._parts();
     this._patch("partsHead", head); this._patch("parts", rows);
     this._patch("plan", this._plan(now));
-    if (this._cfg.parts_setup) this._patch("matrix", this._matrixHtml());
+    const mxOn = !!(this._cfg.parts_setup || this._b10()), mxEl = this.shadowRoot.getElementById("mx"); if (mxEl.hidden === mxOn) mxEl.hidden = !mxOn;
+    if (mxOn) this._patch("matrix", this._matrixHtml());
     if ((this._cfg.settings || []).length) this._patch("settings", this._settings());
     this._lightProfiles(); this._extras();
     this._patch("about", this._about());
@@ -580,7 +604,7 @@ class HAPowerSaveCard extends HTMLElement {
     if (on) {
       const end = period?.e || P.end;
       const sub = end ? `Til ${sameDay(now, end) ? "" : dayWord(now, end) + " "}kl. ${clock(end)}` : "Slået til i hånden – kører, til du slår den fra";
-      const chip = `<em class="lvchip"><i></i>${esc(L.auto ? `Automatisk ${lnLow(level)}` : LN(level))}</em>`;
+      const chip = `<em class="lvchip"><i></i>${esc(L.auto ? `Automatisk ${this._nmLow(level)}` : this._nm(level))}</em>`;
       const price = num(pa.pris_nu), limit = num(this._s(c.price_limit)?.state);
       const stats = [];
       if (price != null) stats.push(this._stat("Pris nu", `${kr(price)} kr`, limit != null ? `<em class="${price >= limit ? "up" : "dn"}">${price >= limit ? "over" : "under"} grænsen ${kr(limit)} kr</em>` : ""));
@@ -601,7 +625,7 @@ class HAPowerSaveCard extends HTMLElement {
       const p = periods[0];
       sub = p ? `Dyrt ${dayWord(now, p.s)} ${span(p.s, p.e)}${p.maks != null ? ` (op til ${kr(p.maks)} kr)` : ""} · ${p.kor ? "planen er ikke slået til" : "ikke nødvendig"}` : this._s(c.plan) && !["unavailable", "unknown"].includes(this._s(c.plan).state) ? "Ingen dyre timer i dag eller i morgen" : "Planen kan ikke hentes lige nu";
     }
-    const chip = `<em class="pill"><i></i>${esc(L.auto ? `Automatisk ${lnLow(L.shown)}` : LN(L.shown))}</em>`;
+    const chip = `<em class="pill"><i></i>${esc(L.auto ? `Automatisk ${this._nmLow(L.shown)}` : this._nm(L.shown))}</em>`;
     const bs = this._extra("besparelse"), tot = totalSaving(bs, now);
     const day = P.saved >= 0.5 ? `<div class="h-day"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon><div><b>Sparede ca. ${esc(moneyRound(P.saved))} i dag</b>${P.best ? `<small>Mest på ${esc(definite(P.best.name))}</small>` : ""}</div></div>` : "";
     const fc = tot && !/^Sparet/.test(tot) ? `<div class="h-save"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon><span>${esc(tot)}</span></div>` : "";
@@ -625,8 +649,8 @@ class HAPowerSaveCard extends HTMLElement {
   _choose() {
     const c = this._cfg, L = this._levels(), mx = this._matrix();
     const names = this._names(), opts = this._s(c.level)?.attributes?.options || names;
-    const levelSeg = this._seg(c.level, opts.map((o) => ({ v: o, label: names.includes(o) ? LN(o) : "Automatisk" })), L.chosen, "Niveau",
-      (o) => (names.includes(o) ? (LEVELS.includes(o) ? levelBlurb(mx, o) : "") : "Efter prisen"), opts.length > 3 ? "four" : "");
+    const levelSeg = this._seg(c.level, opts.map((o) => ({ v: o, label: names.includes(o) ? this._nm(o) : "Automatisk" })), L.chosen, "Niveau",
+      (o) => (names.includes(o) ? levelBlurb(mx, o, names, (y) => this._nm(y)) : "Efter prisen"), opts.length > 4 ? "many" : opts.length > 3 ? "four" : "");
     const autoLine = L.auto ? `<p class="lead">Niveauet følger prisen – se <b>Automatik</b>.</p>` : "";
     const light = this._v(c.light), when = this._v(c.when);
     const lightOpts = this._s(c.light)?.attributes?.options || LIGHTS;
@@ -642,6 +666,15 @@ class HAPowerSaveCard extends HTMLElement {
     const c = this._cfg, base = /_auto_mellem$/.test(c.auto_medium || "") ? c.auto_medium.replace(/_auto_mellem$/, "") : null;
     const hold = c.auto_hold || (base && this._s(`${base}_auto_hold_min`) ? `${base}_auto_hold_min` : null);
     return { let: c.price_limit, mellem: c.auto_medium, fuld: c.auto_full, hold };
+  }
+  /** The price ladder, lowest level first: [{ id, entity, v }] – b10 from niveau_liste, else the three configured numbers. */
+  _ladder() {
+    const ids = this._names(), I = this._autoIds(), list = this._pa().niveau_liste;
+    const ent = (id) => (Array.isArray(list) ? list.find((x) => x?.id === id)?.graense_entity : null) || { Let: I.let, Mellem: I.mellem, Fuld: I.fuld }[id] || null;
+    return ids.map((id) => {
+      const e = ent(id), fra = Array.isArray(list) ? num(list.find((x) => x?.id === id)?.fra_kr) : null;
+      return { id, entity: e && this._s(e) ? e : null, v: e && this._s(e) ? this._numVal(e) : fra };
+    });
   }
   /** Price entities: `prices` (one or a list), else the price card's Strømligning entities. */
   _priceIds() {
@@ -667,20 +700,20 @@ class HAPowerSaveCard extends HTMLElement {
     return v;
   }
   _autoNums() {
-    const I = this._autoIds(), g = (id) => (id ? this._numVal(id) : null);
-    return { let: g(I.let), mellem: g(I.mellem), fuld: g(I.fuld), hold: g(I.hold) };
+    const I = this._autoIds(), lad = this._ladder();
+    return { ids: lad.map((x) => x.id), lims: lad.map((x) => x.v), ents: lad.map((x) => x.entity), hold: I.hold ? this._numVal(I.hold) : null };
   }
   /** Bands [{ s, e, niveau, runs }] for the plan's periods: the integration's own while it runs automatic and nothing is being changed, else worked out here. */
   _autoBands(now, T, slots) {
     const c = this._cfg, L = this._levels(), periods = planPeriods(this._s(c.plan), new Date(now.getTime() - 36 * 36e5));
-    const I = this._autoIds(), pending = [I.let, I.mellem, I.fuld, I.hold].some((id) => id && this._num.has(id));
-    const three = this._names().length === 3 && this._names().every((n, i) => n === LEVELS[i]); // local maths knows the 3 classic limits only
-    const own = !three || (L.auto && !pending && this._s(c.level)?.state === L.chosen);
+    const I = this._autoIds(), pending = [...T.ents, I.hold].some((id) => id && this._num.has(id)) || this._pend.has("count");
+    const own = L.auto && !pending && this._s(c.level)?.state === L.chosen, upAny = this._pa().niveau_antal != null;
+    const known = T.lims.slice(1).every((v) => v != null);
     const out = [];
     for (const p of periods) {
       if (!p.runs && !p.kor) continue;
       const list = own && p.niveauer.length ? p.niveauer.map((x) => ({ s: x.s.getTime(), e: x.e.getTime(), niveau: x.niveau }))
-        : three && T.mellem != null && T.fuld != null && slots.length ? levelTimes(p.s.getTime(), p.e.getTime(), slots, T.mellem, T.fuld, (T.hold ?? 0) * 6e4) : [];
+        : known && slots.length ? levelTimesN(p.s.getTime(), p.e.getTime(), slots, T.ids, T.lims.slice(1), (T.hold ?? 0) * 6e4, upAny) : [];
       for (const b of list) if (b.e > b.s) out.push({ ...b, runs: p.runs });
     }
     return out.sort((a, b) => a.s - b.s);
@@ -690,24 +723,25 @@ class HAPowerSaveCard extends HTMLElement {
     const vis = slots.filter((x) => x.e > t0);
     if (!vis.length) return `<p class="lead">Priserne kan ikke hentes lige nu, så grafen mangler. Grænserne kan stadig ændres.</p>`;
     const t1 = Math.max(vis[vis.length - 1].e, t0 + 864e5), span = t1 - t0, X = (t) => ((Math.min(t1, Math.max(t0, t)) - t0) / span) * 100;
-    const maxP = Math.max(...vis.map((x) => x.p), (T.fuld ?? 0) + 0.5, 1), top = Math.ceil(maxP * 1.08), Y = (v) => 100 - (Math.max(0, v) / top) * 100;
-    const nowT = now.getTime();
-    const zone = (p) => (T.let != null && p < T.let ? "z0" : levelForPrice(p, T.mellem ?? Infinity, T.fuld ?? Infinity) === "Fuld" ? "z3" : levelForPrice(p, T.mellem ?? Infinity, T.fuld ?? Infinity) === "Mellem" ? "z2" : "z1");
-    const bars = vis.map((x) => `<rect class="${zone(x.p)}${x.e <= nowT ? " past" : ""}" x="${X(x.s).toFixed(3)}" width="${Math.max(0.05, X(x.e) - X(x.s) - 0.08).toFixed(3)}" y="${Y(x.p).toFixed(2)}" height="${(100 - Y(x.p)).toFixed(2)}"/>`).join("");
-    const line = (v, cls, name) => (v == null || v > top ? "" : `<i class="ac-th ${cls}" style="top:${Y(v).toFixed(2)}%"><span>${name} ${kr(v)}</span></i>`);
+    const hi = Math.max(...T.lims.filter((v) => v != null), 0);
+    const maxP = Math.max(...vis.map((x) => x.p), hi + 0.5, 1), top = Math.ceil(maxP * 1.08), Y = (v) => 100 - (Math.max(0, v) / top) * 100;
+    const nowT = now.getTime(), upper = T.lims.slice(1).map((v) => v ?? Infinity);
+    const fill = (p) => (T.lims[0] != null && p < T.lims[0] ? "" : ` style="fill:color-mix(in srgb,${this._col(levelForPriceN(p, T.ids, upper)) || "var(--m)"} 75%,transparent)"`);
+    const bars = vis.map((x) => `<rect${fill(x.p)}${x.e <= nowT ? ' class="past"' : ""} x="${X(x.s).toFixed(3)}" width="${Math.max(0.05, X(x.e) - X(x.s) - 0.08).toFixed(3)}" y="${Y(x.p).toFixed(2)}" height="${(100 - Y(x.p)).toFixed(2)}"/>`).join("");
+    const line = (v, i) => (v == null || v > top ? "" : `<i class="ac-th${i % 2 ? " l" : ""}" style="top:${Y(v).toFixed(2)}%;--tc:${this._col(T.ids[i]) || "var(--m)"}"><span>${esc(this._nm(T.ids[i]))} ${kr(v)}</span></i>`);
     const ticks = []; for (let t = t0; t < t1 - 2 * 36e5; t += 6 * 36e5) { const d = new Date(t); ticks.push(`<span style="left:${X(t).toFixed(2)}%">${t === t0 + 864e5 ? "i morgen" : p2(d.getHours())}</span>`); }
     const mid = t0 + 864e5 < t1 ? `<i class="ac-mid" style="left:${X(t0 + 864e5).toFixed(2)}%"></i>` : "";
     const strip = bands.filter((b) => b.e > t0 && b.s < t1).map((b) => `<i class="${b.runs ? "" : "nr"}" style="left:${X(b.s).toFixed(3)}%;width:${(X(b.e) - X(b.s)).toFixed(3)}%;background:${this._col(b.niveau) || "var(--m)"}"></i>`).join("");
-    const label = `Elpris i dag${t1 - t0 > 864e5 ? " og i morgen" : ""}. ${bands.map((b) => `${clock(new Date(b.s))}–${clock(new Date(b.e))} ${LN(b.niveau)}`).join(", ") || "Ingen planlagte niveauer"}`;
+    const label = `Elpris i dag${t1 - t0 > 864e5 ? " og i morgen" : ""}. ${bands.map((b) => `${clock(new Date(b.s))}–${clock(new Date(b.e))} ${this._nm(b.niveau)}`).join(", ") || "Ingen planlagte niveauer"}`;
     return `<div class="ac" role="img" aria-label="${esc(label)}"><div class="ac-plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${bars}</svg>
-      ${line(T.let, "t1", "Let")}${line(T.mellem, "t2", "Mellem")}${line(T.fuld, "t3", "Høj")}${mid}${nowT > t0 && nowT < t1 ? `<i class="ac-now" style="left:${X(nowT).toFixed(2)}%"></i>` : ""}</div>
+      ${T.lims.map(line).join("")}${mid}${nowT > t0 && nowT < t1 ? `<i class="ac-now" style="left:${X(nowT).toFixed(2)}%"></i>` : ""}</div>
       <div class="ac-strip" aria-hidden="true">${strip}</div><div class="ac-x" aria-hidden="true">${ticks.join("")}</div></div>
-      <div class="ac-leg">${this._names().map((n) => `<span><i style="background:${this._col(n)}"></i>${esc(LN(n))}</span>`).join("")}<span class="ac-lt">Søjler = prisen · bånd = niveauet i de dyre perioder</span></div>`;
+      <div class="ac-leg">${T.ids.map((n) => `<span><i style="background:${this._col(n)}"></i>${esc(this._nm(n))}</span>`).join("")}<span class="ac-lt">Søjler = prisen · bånd = niveauet i de dyre perioder</span></div>`;
   }
   _autoHtml(now) {
     const c = this._cfg, L = this._levels(), I = this._autoIds(), T = this._autoNums(), on = !!L.auto;
     const minute = Math.floor(now.getTime() / 6e4);
-    const key = JSON.stringify([on, L.chosen, this._autoOpen, T, this._v(c.entity), L.active, this._s(c.plan)?.last_updated, this._s(c.follow_plan) && this._v(c.follow_plan), this._s(c.parts)?.attributes?.pris_nu, this._priceIds().map((id) => this._s(id)?.last_updated), minute]);
+    const key = JSON.stringify([on, L.chosen, this._autoOpen, T, T.ids.map((x) => [this._nm(x), this._col(x)]), this._b10(), this._matrix(), this._v(c.entity), L.active, this._s(c.plan)?.last_updated, this._s(c.follow_plan) && this._v(c.follow_plan), this._s(c.parts)?.attributes?.pris_nu, this._priceIds().map((id) => this._s(id)?.last_updated), minute]);
     if (this._autoCache?.key === key) return this._autoCache.html;
     const slots = this._slots(), bands = this._autoBands(now, T, slots);
     const runBands = bands.filter((b) => b.runs);
@@ -715,44 +749,53 @@ class HAPowerSaveCard extends HTMLElement {
     const price = slotNow ?? num(this._s(c.parts)?.attributes?.pris_nu);
     const running = this._v(c.entity) === "on";
     let status;
-    const names = { now: (x) => `Automatisk ${lnLow(x)}`, next: LN };
+    const names = { now: (x) => `Automatisk ${this._nmLow(x)}`, next: (x) => this._nm(x) }, low = (x) => this._nmLow(x);
     if (on) status = autoStatus(runBands, now, running ? L.active || L.shown : null, price, names);
     else {
       const cur = runBands.find((b) => b.s <= now.getTime() && now.getTime() < b.e);
-      status = `Med automatik: ${autoStatus(runBands, now, cur ? cur.niveau : null, price, { now: lnLow, next: lnLow }).replace(/^Nu: /, "nu ")}`;
+      status = `Med automatik: ${autoStatus(runBands, now, cur ? cur.niveau : null, price, { now: low, next: low }).replace(/^Nu: /, "nu ")}`;
     }
-    const sw = `<button class="sw asw ${on ? "on" : ""}" data-act="auto-sw" role="switch" aria-checked="${on}"><span><b>Skift niveau efter pris</b><small>${on ? "Let, mellem eller høj – efter hvad strømmen koster" : `Slået fra – kører fast på ${esc(LN(L.shown))}`}</small></span><i></i></button>`;
+    const list = T.ids.map(low), which = list.length > 1 ? `${list.slice(0, -1).join(", ")} eller ${list[list.length - 1]}` : list[0] || "";
+    const sw = `<button class="sw asw ${on ? "on" : ""}" data-act="auto-sw" role="switch" aria-checked="${on}"><span><b>Skift niveau efter pris</b><small>${on ? `${esc(which.replace(/^./, (x) => x.toUpperCase()))} – efter hvad strømmen koster` : `Slået fra – kører fast på ${esc(this._nm(L.shown))}`}</small></span><i></i></button>`;
     const stat = `<div class="as ${on ? "on" : ""}"><ha-icon icon="mdi:clock-fast"></ha-icon><span>${esc(status)}</span></div>`;
     const open = on || this._autoOpen;
     let body = "";
     if (open) {
-      const row = (kind, id, name, info, lv) => {
-        const s = id ? this._s(id) : null; if (!s) return "";
-        const step = num(s.attributes?.step) || 0.25, v = T[kind];
-        const dn = v == null || v - step < (num(s.attributes?.min) ?? -Infinity) - 1e-9 || !stepAllowed(kind, -1, T, step);
-        const up = v == null || v + step > (num(s.attributes?.max) ?? Infinity) + 1e-9 || !stepAllowed(kind, 1, T, step);
-        return `<div class="ld-r" style="--lc:${this._col(lv) || "var(--ra)"}"><i class="ld-d"></i><div class="ld-n"><b>${esc(name)}</b><small>${esc(info)}</small></div>
-          <div class="st-c"><button class="stp" data-act="astep" data-kind="${kind}" data-entity="${esc(id)}" data-dir="-1" aria-label="${esc(name)} ned" ${dn ? "disabled" : ""}><ha-icon icon="mdi:minus"></ha-icon></button>
+      const mx = this._matrix(), canRename = this._b10();
+      const row = (x, i) => {
+        const st = x.entity ? this._s(x.entity) : null, step = num(st?.attributes?.step) || 0.25, v = x.v, nm = this._nm(x.id);
+        const dn = !st || v == null || v - step < (num(st.attributes?.min) ?? -Infinity) - 1e-9 || !stepAllowed(i, -1, T.lims, step);
+        const up = !st || v == null || v + step > (num(st.attributes?.max) ?? Infinity) + 1e-9 || !stepAllowed(i, 1, T.lims, step);
+        const info = (i === 0 ? "Første trin" : "") + (mx ? `${i === 0 ? ": " : ""}${levelBlurb(mx, x.id, T.ids, (y) => this._nm(y))}` : "");
+        const title = this._ren?.id === x.id
+          ? `<span class="ren"><input id="renIn" maxlength="40" value="${esc(this._ren.v)}" aria-label="Nyt navn til ${esc(nm)}"><button class="lnk" data-act="ren-save">Gem</button><button class="lnk" data-act="ren-cancel">Annullér</button></span>`
+          : canRename ? `<button class="ld-nb" data-act="ren" data-id="${esc(x.id)}" title="Tryk for at give niveauet et andet navn">Automatisk ${esc(nm.toLowerCase())} fra<ha-icon icon="mdi:pencil-outline"></ha-icon></button>` : `<b>Automatisk ${esc(nm.toLowerCase())} fra</b>`;
+        return `<div class="ld-r" style="--lc:${this._col(x.id) || "var(--ra)"}"><i class="ld-d"></i><div class="ld-n">${title}<small>${esc(info)}</small></div>
+          <div class="st-c"><button class="stp" data-act="astep" data-i="${i}" data-entity="${esc(x.entity || "")}" data-dir="-1" aria-label="${esc(nm)} ned" ${dn ? "disabled" : ""}><ha-icon icon="mdi:minus"></ha-icon></button>
           <span class="st-v ld-v">${v == null ? "–" : esc(kr(v))}<em>kr</em></span>
-          <button class="stp" data-act="astep" data-kind="${kind}" data-entity="${esc(id)}" data-dir="1" aria-label="${esc(name)} op" ${up ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon></button></div></div>`;
+          <button class="stp" data-act="astep" data-i="${i}" data-entity="${esc(x.entity || "")}" data-dir="1" aria-label="${esc(nm)} op" ${up ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon></button></div></div>`;
       };
-      const bad = T.let != null && T.mellem != null && T.fuld != null && !(T.let < T.mellem && T.mellem < T.fuld);
+      const lad = T.ids.map((id, i) => ({ id, entity: T.ents[i], v: T.lims[i] }));
+      const bi = T.lims.findIndex((v, i) => i < T.lims.length - 1 && v != null && T.lims[i + 1] != null && v >= T.lims[i + 1]);
+      const bad = bi >= 0 ? `${this._nm(T.ids[bi])} bruges ikke nu – ${low(T.ids[bi + 1])} starter allerede ved ${kr(T.lims[bi + 1])} kr. Sæt ${low(T.ids[bi])} lavere eller ${low(T.ids[bi + 1])} højere.` : "";
+      const upTxt = this._pa().niveau_antal != null ? "Et højere niveau kommer altid med det samme." : `${this._nm(T.ids[T.ids.length - 1])} kommer altid med det samme.`;
       const hs = I.hold ? this._s(I.hold) : null, hstep = 1, hv = T.hold;
-      const hold = hs ? `<div class="ld-r hold"><ha-icon icon="mdi:timer-lock-outline"></ha-icon><div class="ld-n"><b>Hold et niveau mindst</b><small>Så det ikke skifter frem og tilbage. Høj kommer altid med det samme. Hold knappen inde for at gå hurtigere.</small></div>
+      const hold = hs ? `<div class="ld-r hold"><ha-icon icon="mdi:timer-lock-outline"></ha-icon><div class="ld-n"><b>Hold et niveau mindst</b><small>Så det ikke skifter frem og tilbage. ${esc(upTxt)} Hold knappen inde for at gå hurtigere.</small></div>
         <div class="st-c"><button class="stp" data-act="hstep" data-entity="${esc(I.hold)}" data-dir="-1" aria-label="Hold kortere (hold inde for hurtigere)" ${hv == null || hv - hstep < (num(hs.attributes?.min) ?? 0) ? "disabled" : ""}><ha-icon icon="mdi:minus"></ha-icon></button>
         <span class="st-v ld-v">${hv == null ? "–" : esc(Number.isInteger(hv) ? String(hv) : hv.toLocaleString("da-DK", { maximumFractionDigits: 1 }))}<em>min</em></span>
         <button class="stp" data-act="hstep" data-entity="${esc(I.hold)}" data-dir="1" aria-label="Hold længere (hold inde for hurtigere)" ${hv == null || hv + hstep > (num(hs.attributes?.max) ?? Infinity) ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon></button></div></div>` : "";
       const fp = c.follow_plan && this._s(c.follow_plan) && this._v(c.follow_plan) !== "on" ? `<p class="lead ah"><ha-icon icon="mdi:information-outline"></ha-icon><span>Sparetilstanden starter ikke selv i de dyre perioder. Slå <b>Følg planen efter pris</b> til under Plan.</span></p>` : "";
       body = `${on ? "" : `<p class="lead">Sådan ville automatikken køre. Slå den til ovenfor for at bruge den.</p>`}
         <div class="lbl ld-l">Prisgrænser</div>
-        <div class="ld">${row("let", I.let, "Automatisk let fra", "Første trin – det mindste slukkes", "Let")}${row("mellem", I.mellem, "Automatisk mellem fra", "Også varme og ventilation skrues ned", "Mellem")}${row("fuld", I.fuld, "Automatisk høj fra", "Alt der kan slukkes, slukkes", "Fuld")}</div>
-        ${T.let != null ? `<p class="lead ld-u"><b>Under ${esc(kr(T.let))} kr: ingen sparing.</b> Grænsen bruges også til planen (hvornår strømmen er dyr).</p>` : ""}
-        ${bad ? `<p class="lead ah"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(T.let >= T.mellem ? `Let bruges ikke nu – mellem starter allerede ved ${kr(T.mellem)} kr. Sæt let lavere eller mellem højere.` : `Mellem bruges ikke nu – høj starter allerede ved ${kr(T.fuld)} kr. Sæt mellem lavere eller høj højere.`)}</span></p>` : ""}
+        <div class="ld" style="--grad:linear-gradient(180deg,${T.ids.map((x) => this._col(x) || "var(--m)").join(",")}${T.ids.length === 1 ? `,${this._col(T.ids[0]) || "var(--m)"}` : ""})">${lad.map(row).join("")}</div>
+        ${T.lims[0] != null ? `<p class="lead ld-u"><b>Under ${esc(kr(T.lims[0]))} kr: ingen sparing.</b> Grænsen bruges også til planen (hvornår strømmen er dyr).</p>` : ""}
+        ${bad ? `<p class="lead ah"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(bad)}</span></p>` : ""}
+        ${this._b10() ? `<p class="lead">Antal niveauer og hvad hvert niveau slukker ændres under <b>Tilpas niveauer</b>.</p>` : ""}
         ${hold}${fp}
         <div class="lbl ld-l">Sådan bliver det</div>${this._autoChart(now, T, slots, bands)}`;
     }
     const more = on ? "" : `<button class="lnk amore" data-act="auto-open" aria-expanded="${open}">${open ? "Skjul grænser og graf" : "Vis grænser og hvad den ville gøre"}<ha-icon icon="mdi:chevron-${open ? "up" : "down"}"></ha-icon></button>`;
-    const html = `<div class="ah-h"><h3>Automatik</h3>${on ? `<em class="pill sm" style="--rt:${this._col(L.shown) || "var(--ra)"}"><i></i>${esc(`Automatisk ${lnLow(L.shown)}`)} nu</em>` : ""}</div>${sw}${stat}${more}${body}`;
+    const html = `<div class="ah-h"><h3>Automatik</h3>${on ? `<em class="pill sm" style="--rt:${this._col(L.shown) || "var(--ra)"}"><i></i>${esc(`Automatisk ${this._nmLow(L.shown)}`)} nu</em>` : ""}</div>${sw}${stat}${more}${body}`;
     this._autoCache = { key, html };
     return html;
   }
@@ -777,8 +820,8 @@ class HAPowerSaveCard extends HTMLElement {
     const live = on && L.shown === L.active;
     const mode = this._sortMode();
     const sortBtn = Array.isArray(parts) && parts.length > 2 ? `<button class="srt" data-act="sort" aria-pressed="${mode === "impact"}" title="Sortér efter besparelse"><ha-icon icon="mdi:sort-descending"></ha-icon><span>Mest først</span></button>` : "";
-    const head = `<div class="ph"><h3>Det slukker</h3><div class="ph-r">${sortBtn}<span class="pill sm" style="--rt:${this._col(L.shown) || "var(--ra)"}"><i></i>${esc(L.auto ? `Automatisk ${lnLow(L.shown)}` : LN(L.shown))}</span></div></div>
-      <p class="lead">${on ? (live ? "Hvad hvert punkt gør lige nu, og hvad det har sparet." : "Sparetilstanden kører på et andet niveau lige nu.") : `Det her sker, når sparetilstanden kører på ${esc(LN(L.shown))}.`}</p>`;
+    const head = `<div class="ph"><h3>Det slukker</h3><div class="ph-r">${sortBtn}<span class="pill sm" style="--rt:${this._col(L.shown) || "var(--ra)"}"><i></i>${esc(L.auto ? `Automatisk ${this._nmLow(L.shown)}` : this._nm(L.shown))}</span></div></div>
+      <p class="lead">${on ? (live ? "Hvad hvert punkt gør lige nu, og hvad det har sparet." : "Sparetilstanden kører på et andet niveau lige nu.") : `Det her sker, når sparetilstanden kører på ${esc(this._nm(L.shown))}.`}</p>`;
     if (!Array.isArray(parts)) return [head, `<p class="lead">${!pst || ["unavailable", "unknown"].includes(pst.state) ? "Listen over dele kan ikke hentes lige nu. Den kommer, når sparetilstanden svarer igen." : "Der er ingen dele at vise."}</p>`];
     const light = L.shown === L.active || !L.active ? this._v(c.light) : null;
     const rows = sortRows(parts.filter((p) => p && typeof p === "object").map((p) => {
@@ -808,8 +851,8 @@ class HAPowerSaveCard extends HTMLElement {
   _timeline(p) {
     const tot = p.e - p.s; if (!(tot > 0) || !p.niveauer.length) return "";
     const segs = p.niveauer.filter((x) => x.e > x.s);
-    return `<div class="tl" role="img" aria-label="${esc(segs.map((x) => `${clock(x.s)}–${clock(x.e)} ${LN(x.niveau)}`).join(", "))}">${segs.map((x) => `<i style="flex:${(x.e - x.s) / tot};background:${this._col(x.niveau) || "var(--m)"}"></i>`).join("")}</div>
-      <div class="tlx">${segs.map((x) => `<span><i style="background:${this._col(x.niveau) || "var(--m)"}"></i>${clock(x.s)}–${clock(x.e)} ${esc(LN(x.niveau))}</span>`).join("")}</div>`;
+    return `<div class="tl" role="img" aria-label="${esc(segs.map((x) => `${clock(x.s)}–${clock(x.e)} ${this._nm(x.niveau)}`).join(", "))}">${segs.map((x) => `<i style="flex:${(x.e - x.s) / tot};background:${this._col(x.niveau) || "var(--m)"}"></i>`).join("")}</div>
+      <div class="tlx">${segs.map((x) => `<span><i style="background:${this._col(x.niveau) || "var(--m)"}"></i>${clock(x.s)}–${clock(x.e)} ${esc(this._nm(x.niveau))}</span>`).join("")}</div>`;
   }
   _plan(now) {
     const c = this._cfg, periods = planPeriods(this._s(c.plan), now), L = this._levels();
@@ -828,19 +871,34 @@ class HAPowerSaveCard extends HTMLElement {
     };
     return `${lead}<div class="pls">${rows}</div><div class="sws">${sw(c.follow_plan, "Følg planen efter pris", "Tænder og slukker selv i de dyre perioder")}${sw(c.notify, "Besked dagen før", "En besked, når morgendagens priser kommer")}</div>`;
   }
-  _matrixHtml() {
-    const c = this._cfg, mx = this._matrix(), parts = this._s(c.parts)?.attributes?.dele || [];
-    if (!mx) return `<p class="lead">Opsætningen mangler.</p>`;
+  /** The rows of "Tilpas niveauer": one per kind of part (later: one per single part, with more actions per cell). */
+  _matrixRows(mx, cols) {
+    const parts = this._s(this._cfg.parts)?.attributes?.dele || [];
     const name = (k) => { const l = parts.filter((p) => p.del === k); return l.length === 1 && k !== "k" ? l[0].navn : KEY_NAMES[k]; };
-    const keys = KEYS.filter((k) => LEVELS.some((L) => mx[L] && k in mx[L]));
-    return `<p class="lead">Tryk for at slå et punkt til eller fra på et niveau. Lyset skifter mellem normalt, svagt og slukket.</p>
-      <div class="mx" role="table"><div class="mx-r mx-h" role="row"><span role="columnheader"></span>${LEVELS.map((L) => `<span role="columnheader">${LN(L)}</span>`).join("")}</div>
-      ${keys.map((k) => `<div class="mx-r" role="row"><span class="mx-n" role="rowheader">${esc(name(k))}</span>${LEVELS.map((L) => {
-        const v = mx[L]?.[k];
-        if (k === "l") return `<button class="mx-c lt ${v !== "Normalt" ? "y" : ""}" data-act="mx" data-level="${L}" data-key="${k}" aria-label="${esc(`${name(k)} på ${LN(L)}: ${v}`)}">${esc(v || "Normalt")}</button>`;
-        const y = Number(v) === 1;
-        return `<button class="mx-c ${y ? "y" : ""}" data-act="mx" data-level="${L}" data-key="${k}" role="switch" aria-checked="${y}" aria-label="${esc(`${name(k)} på ${LN(L)}`)}"><ha-icon icon="${y ? "mdi:check-bold" : "mdi:minus"}"></ha-icon></button>`;
-      }).join("")}</div>`).join("")}</div>`;
+    return KEYS.filter((k) => cols.some((L) => mx[L] && k in mx[L])).map((k) => ({ key: k, name: name(k), type: k === "l" ? "light" : "onoff" }));
+  }
+  _matrixHtml() {
+    const mx = this._matrix(), b10 = this._b10();
+    const cols = b10 ? this._names() : LEVELS;
+    const count = b10 ? `<div class="lbl">Antal niveauer</div><div class="seg cnt" role="radiogroup" aria-label="Antal niveauer" style="--n:5">${[1, 2, 3, 4, 5].map((n) => `<button class="sg ${n === cols.length ? "on" : ""}" role="radio" aria-checked="${n === cols.length}" data-act="lvcount" data-n="${n}"><b>${n}</b></button>`).join("")}</div>
+      <p class="lead">${esc(cols.map((x) => this._nm(x)).join(" · "))}. Navnene ændres ved at trykke på dem under Automatik.</p>` : "";
+    if (!mx) return `${count}<p class="lead">Opsætningen mangler.</p>`;
+    const rows = this._matrixRows(mx, cols);
+    const cell = (r, L) => {
+      const v = mx[L]?.[r.key], lab = `${r.name} på ${this._nm(L)}`;
+      if (r.type === "light") return `<button class="mx-c lt ${v && v !== "Normalt" ? "y" : ""}" data-act="mx" data-level="${esc(L)}" data-key="${r.key}" aria-label="${esc(`${lab}: ${v || "Normalt"}`)}">${esc(v || "Normalt")}</button>`;
+      const y = Number(v) === 1;
+      return `<button class="mx-c ${y ? "y" : ""}" data-act="mx" data-level="${esc(L)}" data-key="${r.key}" role="switch" aria-checked="${y}" aria-label="${esc(lab)}"><ha-icon icon="${y ? "mdi:check-bold" : "mdi:minus"}"></ha-icon></button>`;
+    };
+    return `${count}<p class="lead">Tryk for at slå et punkt til eller fra på et niveau. Lyset skifter mellem normalt, svagt og slukket.</p>
+      <div class="mx" role="table" style="--n:${cols.length}"><div class="mx-r mx-h" role="row"><span role="columnheader"></span>${cols.map((L) => `<span role="columnheader"><i style="background:${this._col(L) || "var(--m)"}"></i>${esc(this._nm(L))}</span>`).join("")}</div>
+      ${rows.map((r) => `<div class="mx-r" role="row"><span class="mx-n" role="rowheader">${esc(r.name)}</span>${cols.map((L) => cell(r, L)).join("")}</div>`).join("")}</div>`;
+  }
+  _renSave() {
+    const r = this._ren; if (!r) return;
+    const v = String(this.shadowRoot.getElementById("renIn")?.value ?? r.v).trim().slice(0, 40);
+    if (v && v !== this._nm(r.id)) this._call("sparetilstand", "set_niveauer", { navne: { [r.id]: v } });
+    this._ren = null; this._autoCache = null; this._update();
   }
   _numVal(id) {
     const p = this._num.get(id), st = num(this._s(id)?.state);
@@ -848,7 +906,7 @@ class HAPowerSaveCard extends HTMLElement {
     return this._num.has(id) ? this._num.get(id).v : st;
   }
   _settings() {
-    const I = this._autoOpt() ? this._autoIds() : {}, inAuto = new Set([I.mellem, I.fuld, I.hold].filter(Boolean)); // shown under Automatik
+    const auto = !!this._autoOpt(), inAuto = new Set(auto ? [...this._ladder().slice(1).map((x) => x.entity), this._autoIds().hold].filter(Boolean) : []); // shown under Automatik
     return `<div class="sts">${(this._cfg.settings || []).map((x) => {
       const id = typeof x === "string" ? x : x.entity, s = this._s(id); if (!s || inAuto.has(id)) return "";
       const a = s.attributes || {}, v = this._numVal(id), step = num(a.step) || 1, dec = step < 1 ? (String(step).split(".")[1] || "").length : 0;
@@ -901,13 +959,23 @@ class HAPowerSaveCard extends HTMLElement {
     else if (a === "auto-open") { this._autoOpen = !this._autoOpen; this._update(); }
     else if (a === "astep") {
       const st = num(this._s(el.dataset.entity)?.attributes?.step) || 0.25, dir = Number(el.dataset.dir);
-      if (stepAllowed(el.dataset.kind, dir, this._autoNums(), st)) this._step(el.dataset.entity, dir);
+      if (el.dataset.entity && stepAllowed(Number(el.dataset.i), dir, this._autoNums().lims, st)) this._step(el.dataset.entity, dir);
     }
+    else if (a === "ren") { this._ren = { id: el.dataset.id, v: this._nm(el.dataset.id) }; this._autoCache = null; this._sig.delete("auto"); this._update(); this.shadowRoot.getElementById("renIn")?.focus(); }
+    else if (a === "ren-save") this._renSave();
+    else if (a === "ren-cancel") { this._ren = null; this._autoCache = null; this._update(); }
+    else if (a === "lvcount") { const n = Number(el.dataset.n); if (n >= 1 && n <= 5 && n !== this._names().length) { this._pend.set("count", { v: n, t: Date.now() }); this._call("sparetilstand", "set_niveauer", { antal: n }); this._autoCache = null; this._update(); } }
   }
   _toggleMatrix(level, key) {
-    const mx = JSON.parse(JSON.stringify(this._matrix() || {})); if (!mx[level]) return;
-    if (key === "l") mx[level].l = LIGHTS[(LIGHTS.indexOf(mx[level].l) + 1) % LIGHTS.length];
+    const mx = JSON.parse(JSON.stringify(this._matrix() || {})); if (!mx[level]) mx[level] = {};
+    if (key === "l") mx[level].l = LIGHTS[(LIGHTS.indexOf(mx[level].l || "Normalt") + 1) % LIGHTS.length];
     else mx[level][key] = Number(mx[level][key]) === 1 ? 0 : 1;
+    if (this._b10()) { // b10: one cell through set_niveauer (also level 4 and 5, which the text entity cannot hold)
+      this._pend.set("matrix", { v: mx, t: Date.now() });
+      this._call("sparetilstand", "set_niveauer", { dele: { [level]: { [key]: mx[level][key] } } });
+      this._update(); return;
+    }
+    if (!this._cfg.parts_setup) return;
     const value = JSON.stringify(mx);
     if (value.length > 255) { console.warn("ha-power-save-card: opsætningen er for lang til input_text"); return; }
     this._pend.set("matrix", { v: mx, t: Date.now() });
@@ -957,7 +1025,7 @@ h3{margin:0 0 12px;font-size:17px;font-weight:850}.lead{margin:8px 0 0;font-size
 .sg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:50px;padding:8px 6px;border:0;border-radius:12px;background:transparent;cursor:pointer;text-align:center;transition:background-color .18s}
 .sg b{font-size:14.5px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}.sg small{font-size:11.5px;line-height:1.25;color:var(--m);overflow-wrap:anywhere}
 .sg.on{background:color-mix(in srgb,var(--ra) 22%,transparent);box-shadow:inset 0 0 0 1.5px var(--ra)}.sg.on small{color:var(--primary-text-color)}.sg:active{transform:scale(.98)}
-@container(max-width:600px){.seg.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:600px){.seg.four{grid-template-columns:repeat(2,minmax(0,1fr))}}.seg.many{grid-template-columns:repeat(3,minmax(0,1fr))}@container(max-width:420px){.seg.many{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .prs{display:grid;margin-top:8px}
 .pr{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--l)}.pr:first-child{border-top:0}
 .pi{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--rok) 14%,transparent);color:var(--rok)}.pi ha-icon{--mdc-icon-size:22px}
@@ -1018,7 +1086,7 @@ h3{margin:0 0 12px;font-size:17px;font-weight:850}.lead{margin:8px 0 0;font-size
 .sw>i{position:relative;flex:none;width:44px;height:26px;border-radius:26px;background:color-mix(in srgb,var(--primary-text-color) 18%,transparent);transition:background-color .18s}.sw>i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .18s}
 .sw.on{border-color:color-mix(in srgb,var(--rok) 50%,transparent)}.sw.on>i{background:var(--rok)}.sw.on>i::after{transform:translateX(18px)}
 summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;min-height:28px}summary::-webkit-details-marker{display:none}summary h3{margin:0}summary span{flex:1;min-width:0;font-size:13px;color:var(--m)}summary ha-icon{flex:none;transition:transform .2s}details[open] summary{margin-bottom:6px}details[open] summary ha-icon{transform:rotate(180deg)}
-.mx{display:grid;gap:4px;margin-top:12px}.mx-r{display:grid;grid-template-columns:minmax(86px,1.4fr) repeat(3,minmax(0,1fr));gap:6px;align-items:center}
+.mx{display:grid;gap:4px;margin-top:12px}.mx-r{display:grid;grid-template-columns:minmax(86px,1.4fr) repeat(var(--n,3),minmax(0,1fr));gap:6px;align-items:center}.mx-h span{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;overflow-wrap:anywhere}.mx-h i{flex:none;width:8px;height:8px;border-radius:50%}.seg.cnt{margin-bottom:4px}
 .mx-h span{font-size:12.5px;font-weight:800;text-align:center;color:var(--m)}.mx-n{font-size:13.5px;font-weight:650;line-height:1.25;overflow-wrap:break-word;hyphens:auto}
 .mx-c{display:grid;place-items:center;min-width:0;min-height:42px;padding:4px;border-radius:12px;border:1px solid var(--l);background:var(--in);cursor:pointer;font-size:12.5px;font-weight:750;color:var(--m)}
 .mx-c ha-icon{--mdc-icon-size:20px}.mx-c.y{color:var(--primary-text-color);border-color:color-mix(in srgb,var(--rok) 60%,transparent);background:color-mix(in srgb,var(--rok) 16%,transparent)}.mx-c.y ha-icon{color:var(--rok)}
@@ -1033,7 +1101,9 @@ summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;
 .asw.on{background:color-mix(in srgb,var(--rok) 10%,var(--in))}
 .as{display:flex;align-items:flex-start;gap:8px;margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--in);border:1px solid var(--l);font-size:14px;font-weight:700;line-height:1.4;font-variant-numeric:tabular-nums}.as ha-icon{flex:none;--mdc-icon-size:19px;margin-top:1px;color:var(--m)}.as.on ha-icon{color:var(--ra)}.as span{min-width:0;overflow-wrap:anywhere}
 .amore{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:6px 4px;min-height:40px}.amore ha-icon{--mdc-icon-size:18px}
-.ld-l{margin-top:18px}.ld{position:relative;display:grid;padding-left:14px}.ld::before{content:"";position:absolute;left:3px;top:14px;bottom:14px;width:4px;border-radius:4px;background:linear-gradient(180deg,var(--lv-let),var(--lv-mellem),var(--lv-fuld))}
+.ld-l{margin-top:18px}.ld{position:relative;display:grid;padding-left:14px}.ld::before{content:"";position:absolute;left:3px;top:14px;bottom:14px;width:4px;border-radius:4px;background:var(--grad,linear-gradient(180deg,var(--lv-let),var(--lv-mellem),var(--lv-fuld)))}
+.ld-nb{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;font-size:14.5px;font-weight:750;text-align:left;cursor:pointer}.ld-nb ha-icon{--mdc-icon-size:15px;color:var(--m)}
+.ren{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ren input{flex:1 1 140px;min-width:0;min-height:36px;padding:6px 10px;border-radius:10px;border:1px solid var(--ra);background:var(--in);color:var(--primary-text-color);font:inherit;font-size:14.5px}
 .ld-r{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--l)}.ld .ld-r:first-child{border-top:0}
 .ld-d{position:absolute;left:-15px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--lc);box-shadow:0 0 0 3px color-mix(in srgb,var(--lc) 25%,transparent)}
 .ld-n{min-width:0}.ld-n b{display:block;font-size:14.5px;font-weight:750}.ld-n small{display:block;font-size:12px;line-height:1.35;color:var(--m)}.ld-v{min-width:76px;font-size:16px}
@@ -1044,14 +1114,14 @@ summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;
 .ac-plot svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .ac-plot rect{fill:color-mix(in srgb,var(--primary-text-color) 22%,transparent)}.ac-plot rect.z1{fill:color-mix(in srgb,var(--lv-let) 70%,transparent)}.ac-plot rect.z2{fill:color-mix(in srgb,var(--lv-mellem) 75%,transparent)}.ac-plot rect.z3{fill:color-mix(in srgb,var(--lv-fuld) 80%,transparent)}.ac-plot rect.past{opacity:.38}
 .ac-th{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed var(--tc);pointer-events:none}.ac-th span{position:absolute;right:4px;bottom:2px;padding:1px 6px;border-radius:6px;background:color-mix(in srgb,var(--card-background-color,#111) 78%,transparent);color:var(--primary-text-color);font-size:11px;font-weight:800;font-style:normal;white-space:nowrap;font-variant-numeric:tabular-nums;border:1px solid color-mix(in srgb,var(--tc) 60%,transparent)}
-.ac-th.t1{--tc:var(--lv-let)}.ac-th.t2{--tc:var(--lv-mellem)}.ac-th.t2 span{right:auto;left:4px}.ac-th.t3{--tc:var(--lv-fuld)}
+.ac-th.t1{--tc:var(--lv-let)}.ac-th.t2{--tc:var(--lv-mellem)}.ac-th.l span{right:auto;left:4px}.ac-th.t3{--tc:var(--lv-fuld)}
 .ac-now{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--primary-text-color);opacity:.85;pointer-events:none}.ac-now::before{content:"";position:absolute;top:2px;left:-3px;width:8px;height:8px;border-radius:50%;background:var(--primary-text-color)}
 .ac-mid{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed color-mix(in srgb,var(--primary-text-color) 30%,transparent);pointer-events:none}
 .ac-strip{position:relative;height:12px;border-radius:6px;background:color-mix(in srgb,var(--primary-text-color) 7%,transparent);overflow:hidden}.ac-strip i{position:absolute;top:0;bottom:0;min-width:2px}.ac-strip i.nr{opacity:.35}
 .ac-x{position:relative;height:16px;font-size:11.5px;color:var(--m);font-variant-numeric:tabular-nums}.ac-x span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}.ac-x span:first-child{transform:none}
 .ac-leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:12.5px;color:var(--m)}.ac-leg span{display:inline-flex;align-items:center;gap:6px}.ac-leg i{width:10px;height:10px;border-radius:3px}.ac-lt{flex-basis:100%}
 button:focus-visible,summary:focus-visible{outline:2px solid var(--ra);outline-offset:2px}
-@container(max-width:470px){ha-card{padding:12px;gap:12px}.panel{padding:14px}.hero{padding:16px}.h-top{grid-template-columns:minmax(0,1fr) auto}.pw{width:92px;height:92px}.pw ha-icon{--mdc-icon-size:30px}.h-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.h-stat{padding:9px 10px}.h-stat b{font-size:15px}.sg{padding:7px 4px}.sg b{font-size:13.5px}.st-v{min-width:66px}.mx-n{font-size:13px}.mx-c{font-size:11.5px;padding:4px 2px}.mx-r{grid-template-columns:minmax(96px,1.4fr) repeat(3,minmax(0,1fr));gap:5px}.stp{width:38px;height:38px}}
+@container(max-width:470px){ha-card{padding:12px;gap:12px}.panel{padding:14px}.hero{padding:16px}.h-top{grid-template-columns:minmax(0,1fr) auto}.pw{width:92px;height:92px}.pw ha-icon{--mdc-icon-size:30px}.h-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.h-stat{padding:9px 10px}.h-stat b{font-size:15px}.sg{padding:7px 4px}.sg b{font-size:13.5px}.st-v{min-width:66px}.mx-n{font-size:13px}.mx-c{font-size:11.5px;padding:4px 2px}.mx-r{grid-template-columns:minmax(84px,1.3fr) repeat(var(--n,3),minmax(0,1fr));gap:4px}.stp{width:38px;height:38px}}
 @container(max-width:360px){.h-top{grid-template-columns:minmax(0,1fr)}.pw{width:100%;height:56px;flex-direction:row;border-radius:16px}.h-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.h-stats.n3>:last-child{grid-column:1/-1}}
 @media (prefers-reduced-motion:reduce){.pw,.sg,.sw>i,.sw>i::after,summary ha-icon,.lvchip,.lamp{transition:none}.hero.on .leaf{animation:none}}
 `;

@@ -103,12 +103,14 @@ console.log("power save card tests passed");
   const b = levelTimes(at(16), at(17, 15), sl, 7.5, 10, 30 * 6e4);
   assert.deepEqual(b.map((x) => [new Date(x.s).getHours() + ":" + new Date(x.s).getMinutes(), x.niveau]), [["16:0", "Let"], ["16:30", "Fuld"], ["17:0", "Let"]]);
   assert.deepEqual(levelTimes(at(16), at(17), [], 7.5, 10, 0), [{ s: at(16), e: at(17), niveau: "Let" }], "no prices = Let");
-  const T = { let: 5, mellem: 7.5, fuld: 10 };
-  assert.equal(stepAllowed("let", 1, { ...T, let: 7.25 }, 0.25), false, "Let stays under Mellem");
-  assert.equal(stepAllowed("mellem", -1, { ...T, mellem: 5.25 }, 0.25), false);
-  assert.equal(stepAllowed("mellem", 1, { ...T, mellem: 9.75 }, 0.25), false);
-  assert.equal(stepAllowed("fuld", -1, { ...T, fuld: 7.75 }, 0.25), false);
-  assert.equal(stepAllowed("fuld", 1, T, 0.25), true); assert.equal(stepAllowed("let", -1, { ...T, let: 9 }, 0.25), true, "a wrong order can be repaired");
+  // limits may not fall from one level to the next (equal is allowed, like the integration)
+  assert.equal(stepAllowed(0, 1, [7.5, 7.5, 10], 0.25), false, "Let stays at or under Mellem");
+  assert.equal(stepAllowed(0, 1, [7.25, 7.5, 10], 0.25), true, "equal is allowed");
+  assert.equal(stepAllowed(1, -1, [5, 5, 10], 0.25), false);
+  assert.equal(stepAllowed(1, 1, [5, 10, 10], 0.25), false);
+  assert.equal(stepAllowed(2, -1, [5, 7.5, 7.5], 0.25), false);
+  assert.equal(stepAllowed(2, 1, [5, 7.5, 10], 0.25), true); assert.equal(stepAllowed(0, -1, [9, 7.5, 10], 0.25), true, "a wrong order can be repaired");
+  assert.equal(stepAllowed(4, -1, [5, 6, 8, 10, 12], 0.25), true); assert.equal(stepAllowed(3, 1, [5, 6, 8, 12, 12], 0.25), false, "5 levels");
   const bands = [{ s: at(7, 15), e: at(17), niveau: "Mellem" }, { s: at(17), e: at(19, 30), niveau: "Fuld" }, { s: at(19, 30), e: at(21, 15), niveau: "Mellem" }];
   const n = new Date(at(15, 10));
   assert.equal(autoStatus(bands, n, "Mellem", 7.82), "Nu: Mellem (7,82 kr) · Næste: Fuld kl. 17.00–19.30");
@@ -147,3 +149,18 @@ console.log("power-save automatik ok");
   assert.equal(levelColor("Fuld"), R);
 }
 console.log("level colours ok");
+
+{
+  // b10: 1–5 levels, any step up at once, a step down waits for the hold time
+  const { levelTimesN, levelForPriceN } = await import("../src/cards/ha-power-save-card/ha-power-save-card.js");
+  const ids = ["Let", "Mellem", "Fuld", "Niveau4", "Niveau5"], lims = [6.5, 8, 10, 12];
+  assert.equal(levelForPriceN(5, ids, lims), "Let"); assert.equal(levelForPriceN(10, ids, lims), "Niveau4"); assert.equal(levelForPriceN(99, ids, lims), "Niveau5");
+  assert.equal(levelForPriceN(99, ["Let"], []), "Let", "one level");
+  const at = (h, m = 0) => new Date(`2026-12-03T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00+01:00`).getTime();
+  const sl = [[16, 0, 7], [16, 15, 8.5], [16, 30, 7], [16, 45, 7], [17, 0, 7]].map(([h, m, p]) => ({ s: at(h, m), e: at(h, m) + 9e5, p }));
+  const b = levelTimesN(at(16), at(17, 15), sl, ids, lims, 30 * 6e4, true);
+  assert.deepEqual(b.map((x) => [new Date(x.s).getHours() + ":" + new Date(x.s).getMinutes(), x.niveau]), [["16:0", "Mellem"], ["16:15", "Fuld"], ["16:45", "Mellem"]], "up at once, down after 30 min");
+  const b9 = levelTimesN(at(16), at(17, 15), sl, ["Let", "Mellem", "Fuld"], [7.5, 10], 30 * 6e4, false);
+  assert.deepEqual(b9.map((x) => x.niveau), ["Let"], "b9: a short step up to Mellem waits");
+}
+console.log("levels 1-5 ok");

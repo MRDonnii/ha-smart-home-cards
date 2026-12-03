@@ -1,6 +1,6 @@
 {
   "name": "ha-smart-home-cards",
-  "version": "0.5.369",
+  "version": "0.5.370",
   "private": true,
   "type": "module",
   "scripts": {

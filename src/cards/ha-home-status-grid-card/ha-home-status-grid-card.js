@@ -778,10 +778,10 @@ class HaHomeStatusCard extends HTMLElement {
       if (!P.ok) {
         value = "Svarer ikke"; detail = "Sparetilstand kan ikke nås lige nu"; color = "var(--warning-color, #f59e0b)";
       } else if (P.on) {
-        value = levelName(P.level) || "Kører";
+        value = this._hass.states[psI.level]?.attributes?.navn || levelName(P.level) || "Kører";
         detail = `${P.end ? `Til ${day(P.end)}kl. ${psClock(P.end)}` : "Slået til"}${P.saved >= 1 ? ` · sparet ${moneyRound(P.saved)}` : ""}`;
         meter = P.progress != null ? Math.max(1, Math.ceil(P.progress * 5)) : 5;
-        color = levelColor(P.level, levelNames(this._hass.states[psI.parts]?.attributes?.niveauer, this._hass.states[psI.plan]?.attributes?.niveauer)) || "var(--success-color, #20e3a2)";
+        color = this._hass.states[psI.parts]?.attributes?.niveau_farver?.[P.level] || levelColor(P.level, levelNames(this._hass.states[psI.parts]?.attributes?.niveauer, this._hass.states[psI.plan]?.attributes?.niveauer)) || "var(--success-color, #20e3a2)";
       } else if (P.next && P.next.s - now < 36 * 36e5) {
         value = "Planlagt"; detail = `${day(P.next.s) || "i dag "}kl. ${psClock(P.next.s)}–${psClock(P.next.e)}`.replace(/^./, (c) => c.toUpperCase());
         // after a day with savings, say so first (the plan for tomorrow follows)
