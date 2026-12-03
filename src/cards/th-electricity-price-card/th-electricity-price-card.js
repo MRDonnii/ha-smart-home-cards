@@ -651,7 +651,7 @@ class ThElectricityPriceCard extends HTMLElement {
     if (!P && !psOn) return [];
     const c = this.cfg.charge;
     if (P && c?.plan) { const mode = (c.mode && this._h.states[c.mode]?.state) || this._h.states[c.plan]?.attributes?.mode;
-      if (mode && !['off', 'manual', 'unknown', 'unavailable'].includes(mode)) add(c.plan, c.name || 'Bilen', 'car', { car: true, live: !!ch && this.plugOn(ch) }); }
+      if (!!ch && this.plugOn(ch) && mode && !['off', 'manual', 'unknown', 'unavailable'].includes(mode)) add(c.plan, c.name || 'Bilen', 'car', { car: true, live: !!ch && this.plugOn(ch) }); }
     if (Array.isArray(P)) for (const x of P) if (x?.entity && x.entity !== c?.plan) add(x.entity, x.name || this._h.states[x.entity]?.attributes?.friendly_name || 'Plan', TI[x.icon] ? x.icon : 'bolt');
     if (psOn) add(ps, 'Sparetilstand', 'leaf');
     return out;

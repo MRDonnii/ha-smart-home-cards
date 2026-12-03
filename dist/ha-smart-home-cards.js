@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.385 */
+/* MRDonnii Smart Home Cards v0.5.386 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -18895,7 +18895,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
     const c2 = this.cfg.charge;
     if (P3 && c2?.plan) {
       const mode = c2.mode && this._h.states[c2.mode]?.state || this._h.states[c2.plan]?.attributes?.mode;
-      if (mode && !["off", "manual", "unknown", "unavailable"].includes(mode)) add(c2.plan, c2.name || "Bilen", "car", { car: true, live: !!ch && this.plugOn(ch) });
+      if (!!ch && this.plugOn(ch) && mode && !["off", "manual", "unknown", "unavailable"].includes(mode)) add(c2.plan, c2.name || "Bilen", "car", { car: true, live: !!ch && this.plugOn(ch) });
     }
     if (Array.isArray(P3)) {
       for (const x of P3) if (x?.entity && x.entity !== c2?.plan) add(x.entity, x.name || this._h.states[x.entity]?.attributes?.friendly_name || "Plan", TI[x.icon] ? x.icon : "bolt");

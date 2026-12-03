@@ -28,8 +28,10 @@ test("planned loads: the car's plan shows before it is plugged in, merged across
   const c = priceCard(); c.setConfig({ charge: { plan: "sensor.plan", mode: "select.mode", name: "Bil" }, planned: true });
   const iso = (h, m) => new Date(Date.now() + 864e5).setHours(h, m, 0, 0) && new Date(new Date(Date.now() + 864e5).setHours(h, m, 0, 0)).toISOString();
   c._h = { states: { "select.mode": { state: "smart" }, "sensor.plan": { state: "x", attributes: { blocks: [{ start: iso(2, 0), end: iso(2, 30) }, { start: iso(2, 45), end: iso(3, 0) }, { start: iso(5, 0), end: iso(5, 30) }] } } } };
-  const p = c.planned(null);
-  assert.equal(p.length, 1); assert.equal(p[0].runs.length, 2); assert.equal(p[0].live, false); assert.equal(p[0].icon, "car");
+  assert.equal(c.planned(null).length, 0); // not plugged in: nothing about the car is shown
+  c.cfg.charge.cable = "binary_sensor.plug"; c._h.states["binary_sensor.plug"] = { state: "on" };
+  const p = c.planned({});
+  assert.equal(p.length, 1); assert.equal(p[0].runs.length, 2); assert.equal(p[0].live, true); assert.equal(p[0].icon, "car");
   c._h.states["select.mode"].state = "off"; assert.equal(c.planned(null).length, 0);
   c.setConfig({ charge: { plan: "sensor.plan" } }); assert.equal(c.planned(null).length, 0); // off unless configured
 });
