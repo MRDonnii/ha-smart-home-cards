@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.382 */
+/* MRDonnii Smart Home Cards v0.5.383 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -18127,7 +18127,7 @@ var TEP_CSS = `
 .nx.on{display:flex}
 .nx>span{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;white-space:nowrap}.nx>span>span{overflow:hidden;text-overflow:ellipsis}.nx svg{flex:none}
 .nx .nc svg{color:var(--c)}.nx .nc>span{color:var(--ink);font-weight:600}.nx .nc b{font-weight:700;color:var(--c);font-variant-numeric:tabular-nums}
-.nx .pl svg{color:var(--ev)}.nx .pl b{font-weight:700}.nx .pl.wait svg{opacity:.7}
+.nx .pl svg{color:var(--ev)}.nx .pl b{font-weight:700}.nx .pl.wait svg{opacity:.55}.nx .pl.wait{opacity:.8;border-style:dashed}
 .pc .pln{position:absolute;z-index:1;top:0;bottom:var(--gb);pointer-events:none;background:linear-gradient(to top,color-mix(in srgb,var(--ev) 22%,transparent),transparent 28%)}
 .pc .pln::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px;background:var(--ev);box-shadow:0 0 8px color-mix(in srgb,var(--ev) 60%,transparent)}
 .pc .pln.wait{background:linear-gradient(to top,color-mix(in srgb,var(--ev) 14%,transparent),transparent 22%)}
@@ -18518,6 +18518,24 @@ var ThElectricityPriceCard = class extends HTMLElement {
     }
     return typeof c2.mode === "string" && c2.mode.endsWith("_charge_mode") ? c2.mode.replace(/^select\./, "switch.").replace(/_charge_mode$/, "_wait_above_the_price_limit") : "";
   }
+  // Stikket (Claude AI, 2026-12-03; bruger: "den skal kun vise, at den er planlagt, hvis bilen er sat til laderen"): kablet læses fra
+  // charge.cable, ellers findes EV Ledgers "<bil>_plugged_in" ved siden af planen (samme enhed i registret, ellers ud fra id'et).
+  // Ukendt/utilgængeligt tæller som ikke sat til.
+  plugId() {
+    const c2 = this.cfg.charge || {};
+    if (c2.cable) return c2.cable;
+    const reg = this._h?.entities, own = reg?.[c2.plan] || reg?.[c2.mode];
+    if (own?.device_id) {
+      const hit = Object.values(reg).find((e) => e.device_id === own.device_id && e.platform === own.platform && /^binary_sensor\..*_plugged_in$/.test(e.entity_id));
+      if (hit) return hit.entity_id;
+    }
+    const m = /^(?:sensor|select)\.(.+?)_(?:next_charge_start|charge_mode)$/.exec(c2.plan || "") || /^select\.(.+)_charge_mode$/.exec(c2.mode || "");
+    return m ? `binary_sensor.${m[1]}_plugged_in` : "";
+  }
+  plugOn(ch) {
+    const id = this.plugId();
+    return id && this._h?.states[id] ? this._h.states[id].state === "on" : !!ch;
+  }
   armed() {
     return !!this._armAt && Date.now() - this._armAt < 4e3;
   }
@@ -18864,7 +18882,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
     const c2 = this.cfg.charge;
     if (P3 && c2?.plan) {
       const mode = c2.mode && this._h.states[c2.mode]?.state || this._h.states[c2.plan]?.attributes?.mode;
-      if (mode && !["off", "manual", "unknown", "unavailable"].includes(mode)) add(c2.plan, c2.name || "Bilen", "car", { car: true, live: !!ch });
+      if (mode && !["off", "manual", "unknown", "unavailable"].includes(mode)) add(c2.plan, c2.name || "Bilen", "car", { car: true, live: !!ch && this.plugOn(ch) });
     }
     if (Array.isArray(P3)) {
       for (const x of P3) if (x?.entity && x.entity !== c2?.plan) add(x.entity, x.name || this._h.states[x.entity]?.attributes?.friendly_name || "Plan", TI[x.icon] ? x.icon : "bolt");
@@ -18945,7 +18963,8 @@ var ThElectricityPriceCard = class extends HTMLElement {
       const segs2 = runPieces(Math.max(r.t, now), last.e, p.lv).filter((x) => x.n), lvTxt = segs2.map((x) => `${p.lvName(x.n).toLowerCase()} ${tt(new Date(x.t))}\u2013${tt(new Date(x.e))}`).join(", ");
       const bar = segs2.length ? `<i class="plv" aria-hidden="true">${segs2.map((x) => `<i style="flex:${x.e - x.t};background:${p.col[x.n] || "var(--ev)"}"></i>`).join("")}</i>` : "";
       const lv0 = segs2[0]?.n, lvB = lv0 ? ` <b style="color:${p.col[lv0] || "var(--ev)"}">${this.esc(p.lvName(lv0).toLowerCase())}</b>` : "";
-      h += `<span class="pl${p.car && !p.live ? " wait" : ""}${segs2.length ? " lvl" : ""}" title="${this.esc(p.name)}: planlagt ${when2}${lvTxt ? ` \xB7 ${this.esc(lvTxt)}` : ""}${p.car && !p.live ? " \xB7 bilen er ikke sat til endnu" : ""}">${ti(p.icon, 12, 2)}<span>${this.esc(p.name)}${lvB} ${when2}</span>${bar}</span>`;
+      const idle = p.car && !p.live, nm2 = idle ? "Billigst at lade" : p.name;
+      h += `<span class="pl${idle ? " wait" : ""}${segs2.length ? " lvl" : ""}" title="${idle ? `${this.esc(p.name)}: billigst at lade ${when2} \u2013 bilen er ikke sat til, s\xE5 der er ingen ladning planlagt` : `${this.esc(p.name)}: ${p.car ? "ladning planlagt" : "planlagt"} ${when2}`}${lvTxt ? ` \xB7 ${this.esc(lvTxt)}` : ""}">${ti(p.icon, 12, 2)}<span>${this.esc(nm2)}${idle ? "" : lvB}${idle ? ":" : ""} ${when2}${idle ? " \u2013 bilen er ikke sat til" : ""}</span>${bar}</span>`;
     }
     if (el._v !== h) {
       el._v = h;
@@ -19270,7 +19289,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
       }
       tip.innerHTML = `${new Date(p.t).toLocaleString("da-DK", { weekday: "short", hour: "2-digit", minute: "2-digit" })}${p.f ? " \xB7 prognose" : ""}<br><b>${tn(p.p)} kr</b> \xB7 ${LEVEL_NAME[this.level(p.p)].toLowerCase()}${inCh(p) ? ` \xB7 <em>bilen lader${dear(p) ? " \u2013 dyrt" : ""}</em>` : ""}${plans.filter((q) => !(q.car && q.live) && q.runs.some((b2) => b2.t < p.e && b2.e > p.t)).map((q) => {
         const x = (q.lv || []).find((v) => v.t <= Math.max(p.t, Math.min(t, p.e - 1)) && v.e > Math.max(p.t, Math.min(t, p.e - 1)));
-        return x ? `<br><em class="pt2" style="--ev:${q.col[x.n] || "var(--ev)"}">${this.esc(q.name)}: ${this.esc(q.lvName(x.n).toLowerCase())} ${tt(new Date(x.t))}\u2013${tt(new Date(x.e))}</em>` : `<br><em class="pt2">${this.esc(q.name)}${q.car ? " lader" : " k\xF8rer"} (planlagt)</em>`;
+        return x ? `<br><em class="pt2" style="--ev:${q.col[x.n] || "var(--ev)"}">${this.esc(q.name)}: ${this.esc(q.lvName(x.n).toLowerCase())} ${tt(new Date(x.t))}\u2013${tt(new Date(x.e))}</em>` : `<br><em class="pt2">${this.esc(q.name)}${q.car ? ": billigst at lade (bilen er ikke sat til)" : " k\xF8rer (planlagt)"}</em>`;
       }).join("")}`;
       const c2 = pc.closest(".c").getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight, py = Y(p.p) / H4 * (b.height - gb);
       tip.style.left = Math.max(c2.left - b.left + tw / 2 + 4, Math.min(c2.right - b.left - tw / 2 - 4, e.clientX - b.left)) + "px";

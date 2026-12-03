@@ -89,7 +89,7 @@ decides whether the car charges; `charging` (the car's charging sensor) is only 
 Both are off unless set, so a card without them looks as before.
 
 ```yaml
-planned: true        # the car's EV Ledger plan (charge.plan) as a soft band with a small car icon, also before the car is plugged in (dashed then)
+planned: true        # the car's EV Ledger plan (charge.plan) as a soft band with a small car icon, also before the car is plugged in (dashed then; shown as "cheapest to charge – car not plugged in", never as planned; the plug sensor is `charge.cable` or auto-found as EV Ledger's `binary_sensor.<car>_plugged_in`, unknown = not plugged in)
 # planned:           # or extra real plans: any entity with a `blocks` attribute ([{start, end}])
 #   - { entity: sensor.example_plan, name: Opvasker, icon: dish }   # icon: car | bolt | wash | dry | dish | heat
 next_cheap: true     # a line over the chart: "Næste billige periode kl. 02–05" and its average price

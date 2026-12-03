@@ -155,7 +155,7 @@ const TEP_CSS = `
 .nx.on{display:flex}
 .nx>span{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;white-space:nowrap}.nx>span>span{overflow:hidden;text-overflow:ellipsis}.nx svg{flex:none}
 .nx .nc svg{color:var(--c)}.nx .nc>span{color:var(--ink);font-weight:600}.nx .nc b{font-weight:700;color:var(--c);font-variant-numeric:tabular-nums}
-.nx .pl svg{color:var(--ev)}.nx .pl b{font-weight:700}.nx .pl.wait svg{opacity:.7}
+.nx .pl svg{color:var(--ev)}.nx .pl b{font-weight:700}.nx .pl.wait svg{opacity:.55}.nx .pl.wait{opacity:.8;border-style:dashed}
 .pc .pln{position:absolute;z-index:1;top:0;bottom:var(--gb);pointer-events:none;background:linear-gradient(to top,color-mix(in srgb,var(--ev) 22%,transparent),transparent 28%)}
 .pc .pln::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px;background:var(--ev);box-shadow:0 0 8px color-mix(in srgb,var(--ev) 60%,transparent)}
 .pc .pln.wait{background:linear-gradient(to top,color-mix(in srgb,var(--ev) 14%,transparent),transparent 22%)}
@@ -407,6 +407,15 @@ class ThElectricityPriceCard extends HTMLElement {
     const reg = this._h?.entities, own = reg?.[c.mode];
     if (own?.device_id) { const hit = Object.values(reg).find(e => e.device_id === own.device_id && e.platform === own.platform && e.translation_key === 'price_limit_wait'); if (hit) return hit.entity_id; }
     return typeof c.mode === 'string' && c.mode.endsWith('_charge_mode') ? c.mode.replace(/^select\./, 'switch.').replace(/_charge_mode$/, '_wait_above_the_price_limit') : ''; }
+  // Stikket (Claude AI, 2026-12-03; bruger: "den skal kun vise, at den er planlagt, hvis bilen er sat til laderen"): kablet læses fra
+  // charge.cable, ellers findes EV Ledgers "<bil>_plugged_in" ved siden af planen (samme enhed i registret, ellers ud fra id'et).
+  // Ukendt/utilgængeligt tæller som ikke sat til.
+  plugId() { const c = this.cfg.charge || {}; if (c.cable) return c.cable;
+    const reg = this._h?.entities, own = reg?.[c.plan] || reg?.[c.mode];
+    if (own?.device_id) { const hit = Object.values(reg).find(e => e.device_id === own.device_id && e.platform === own.platform && /^binary_sensor\..*_plugged_in$/.test(e.entity_id)); if (hit) return hit.entity_id; }
+    const m = /^(?:sensor|select)\.(.+?)_(?:next_charge_start|charge_mode)$/.exec(c.plan || '') || /^select\.(.+)_charge_mode$/.exec(c.mode || '');
+    return m ? `binary_sensor.${m[1]}_plugged_in` : ''; }
+  plugOn(ch) { const id = this.plugId(); return id && this._h?.states[id] ? this._h.states[id].state === 'on' : !!ch; }
   armed() { return !!this._armAt && Date.now() - this._armAt < 4000; }
   // Svaret på EV Ledgers prisspørgsmål (bruger, 2026-10-15): vent med resten eller lad til målet; første tryk gør klar, andet sender
   chooseWait(on) {
@@ -642,7 +651,7 @@ class ThElectricityPriceCard extends HTMLElement {
     if (!P && !psOn) return [];
     const c = this.cfg.charge;
     if (P && c?.plan) { const mode = (c.mode && this._h.states[c.mode]?.state) || this._h.states[c.plan]?.attributes?.mode;
-      if (mode && !['off', 'manual', 'unknown', 'unavailable'].includes(mode)) add(c.plan, c.name || 'Bilen', 'car', { car: true, live: !!ch }); }
+      if (mode && !['off', 'manual', 'unknown', 'unavailable'].includes(mode)) add(c.plan, c.name || 'Bilen', 'car', { car: true, live: !!ch && this.plugOn(ch) }); }
     if (Array.isArray(P)) for (const x of P) if (x?.entity && x.entity !== c?.plan) add(x.entity, x.name || this._h.states[x.entity]?.attributes?.friendly_name || 'Plan', TI[x.icon] ? x.icon : 'bolt');
     if (psOn) add(ps, 'Sparetilstand', 'leaf');
     return out;
@@ -690,7 +699,8 @@ class ThElectricityPriceCard extends HTMLElement {
       const segs = runPieces(Math.max(r.t, now), last.e, p.lv).filter(x => x.n), lvTxt = segs.map(x => `${p.lvName(x.n).toLowerCase()} ${tt(new Date(x.t))}–${tt(new Date(x.e))}`).join(', ');
       const bar = segs.length ? `<i class="plv" aria-hidden="true">${segs.map(x => `<i style="flex:${x.e - x.t};background:${p.col[x.n] || 'var(--ev)'}"></i>`).join('')}</i>` : '';
       const lv0 = segs[0]?.n, lvB = lv0 ? ` <b style="color:${p.col[lv0] || 'var(--ev)'}">${this.esc(p.lvName(lv0).toLowerCase())}</b>` : '';
-      h += `<span class="pl${p.car && !p.live ? ' wait' : ''}${segs.length ? ' lvl' : ''}" title="${this.esc(p.name)}: planlagt ${when}${lvTxt ? ` · ${this.esc(lvTxt)}` : ''}${p.car && !p.live ? ' · bilen er ikke sat til endnu' : ''}">${ti(p.icon, 12, 2)}<span>${this.esc(p.name)}${lvB} ${when}</span>${bar}</span>`; }
+      const idle = p.car && !p.live, nm = idle ? 'Billigst at lade' : p.name;
+      h += `<span class="pl${idle ? ' wait' : ''}${segs.length ? ' lvl' : ''}" title="${idle ? `${this.esc(p.name)}: billigst at lade ${when} – bilen er ikke sat til, så der er ingen ladning planlagt` : `${this.esc(p.name)}: ${p.car ? 'ladning planlagt' : 'planlagt'} ${when}`}${lvTxt ? ` · ${this.esc(lvTxt)}` : ''}">${ti(p.icon, 12, 2)}<span>${this.esc(nm)}${idle ? '' : lvB}${idle ? ':' : ''} ${when}${idle ? ' – bilen er ikke sat til' : ''}</span>${bar}</span>`; }
     if (el._v !== h) { el._v = h; el.innerHTML = h; } el.classList.toggle('on', !!h);
   }
   chart(ch) {
@@ -880,7 +890,7 @@ class ThElectricityPriceCard extends HTMLElement {
     const tip = this.$('tip');
     pc.onpointermove = pc.onpointerdown = e => { const b = pc.getBoundingClientRect(), t = t0 + (e.clientX - b.left) / b.width * (t1 - t0), p = pts.find(q => q.t <= t && q.e > t); if (!p) { tip.style.opacity = 0; return; }
       tip.innerHTML = `${new Date(p.t).toLocaleString('da-DK', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}${p.f ? ' · prognose' : ''}<br><b>${tn(p.p)} kr</b> · ${LEVEL_NAME[this.level(p.p)].toLowerCase()}${inCh(p) ? ` · <em>bilen lader${dear(p) ? ' – dyrt' : ''}</em>` : ''}${plans.filter(q => !(q.car && q.live) && q.runs.some(b => b.t < p.e && b.e > p.t)).map(q => { const x = (q.lv || []).find(v => v.t <= Math.max(p.t, Math.min(t, p.e - 1)) && v.e > Math.max(p.t, Math.min(t, p.e - 1)));
-        return x ? `<br><em class="pt2" style="--ev:${q.col[x.n] || 'var(--ev)'}">${this.esc(q.name)}: ${this.esc(q.lvName(x.n).toLowerCase())} ${tt(new Date(x.t))}–${tt(new Date(x.e))}</em>` : `<br><em class="pt2">${this.esc(q.name)}${q.car ? ' lader' : ' kører'} (planlagt)</em>`; }).join('')}`;
+        return x ? `<br><em class="pt2" style="--ev:${q.col[x.n] || 'var(--ev)'}">${this.esc(q.name)}: ${this.esc(q.lvName(x.n).toLowerCase())} ${tt(new Date(x.t))}–${tt(new Date(x.e))}</em>` : `<br><em class="pt2">${this.esc(q.name)}${q.car ? ': billigst at lade (bilen er ikke sat til)' : ' kører (planlagt)'}</em>`; }).join('')}`;
       // Skiltet måles og holdes inde i kortet; er der ikke plads over punktet, står det under (Claude AI, 2026-10-18; den faste 70 px-klemme var for smal til lange skilte)
       const c = pc.closest('.c').getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight, py = Y(p.p) / H * (b.height - gb);
       tip.style.left = Math.max(c.left - b.left + tw / 2 + 4, Math.min(c.right - b.left - tw / 2 - 4, e.clientX - b.left)) + 'px'; tip.style.top = py + 'px';
