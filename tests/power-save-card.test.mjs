@@ -430,3 +430,59 @@ console.log("b21 helpers ok");
   assert.doesNotMatch(c._hero(new Date()), /ps-cheap/, "an older integration: no button");
 }
 console.log("b21 card ok");
+{
+  // b23: log book (who/why, grouped per day, filter per device via the service) and month report (Claude AI 2026-12-03)
+  const { logDay, logSub } = await import("../src/cards/ha-power-save-card/ha-power-save-card.js");
+  const { renderCard, disconnect } = await import("./helpers/fake-dom.mjs");
+  const now = new Date("2026-12-03T15:00:00+01:00");
+  assert.equal(logDay("2026-12-03", now), "I dag"); assert.equal(logDay("2026-12-02", now), "I går");
+  assert.equal(logDay("2026-11-28", now), "28. november"); assert.equal(logDay("2025-12-28", now), "28. december 2025");
+  assert.equal(logSub({ hvem: "Sparetilstand", hvorfor: "Sparer på niveau Mellem" }), "Sparetilstand · Sparer på niveau Mellem");
+  assert.equal(logSub({ hvem: "Eksempel", hvorfor: "", n: 3, sidst_tid: "14.40" }), "Eksempel · 3 gange, sidst 14.40");
+
+  const ws = [];
+  const entry = (t, type, af, hvem, tekst, enheder, dato = "2026-12-03") => ({ t, type, af, hvem, hvorfor: "Fordi", tekst, enheder, dato, klokken: "14.05" });
+  const log = { state: "3", last_updated: "2026-12-03T14:05:00+01:00", attributes: {
+    poster: [entry(3, "sat_tilbage", "integration", "Sparetilstand", "Sat tilbage som før: Printer", ["switch.printer"]),
+      entry(2, "overstyret", "person", "Eksempel", "Tændt i hånden: Konsol", ["switch.console"]),
+      entry(1, "slukket", "integration", "Sparetilstand", "Slukket: Printer", ["switch.printer"], "2026-12-02")],
+    enheder: [{ id: "switch.printer", navn: "Printer", antal: 2 }, { id: "switch.console", navn: "Konsol", antal: 1 }] } };
+  const month = { state: "13.5", attributes: {
+    denne_maaned: { maaned: "2026-12", navn: "december 2026", kr: 13.5, kwh: 5, enheder: [{ id: "a", navn: "Varmepumper", kr: 10, kwh: 3 }, { id: "b", navn: "Lys", kr: 3.5, kwh: 2, beregnet: true }],
+      linjer: ["Fra 3. december 2026 til nu har Sparetilstand sparet ca. 13,50 kr (5 kWh).", "Mest sparet: Varmepumper 10,00 kr og Lys 3,50 kr.", "Ikke talt med (ingen måler): Pynt."] },
+    tidligere: [{ maaned: "2026-11", navn: "november 2026", kr: 40, kwh: 12, enheder: [], linjer: ["I november 2026 har Sparetilstand sparet ca. 40,00 kr (12 kWh)."] }], push: true } };
+  const states = {
+    "switch.ex": { state: "off", attributes: {} },
+    "sensor.ex_dele": { state: "ok", attributes: { dele: [], funktioner: { maanedsrapport: true } } },
+    "sensor.sparetilstand_logbog": log, "sensor.sparetilstand_maanedsrapport": month,
+    "switch.sparetilstand_maanedsrapport": { state: "on", attributes: {} },
+  };
+  const hass = { states, services: { sparetilstand: { logbog: {} } }, callService: () => Promise.resolve(),
+    callWS: (m) => { ws.push(m); return Promise.resolve({ response: { poster: [log.attributes.poster[0], log.attributes.poster[2]] } }); } };
+  const card = await renderCard("ha-power-save-card", { entity: "switch.ex", parts: "sensor.ex_dele" }, hass);
+  const sig = (id) => card._sig.get(id) || "";
+  // month report
+  let mo = sig("month");
+  assert.match(mo, /Sparet denne måned/); assert.match(mo, /13,50 kr/); assert.match(mo, /5,0 kWh/);
+  assert.match(mo, /Varmepumper/); assert.match(mo, /\(regnet ud\)/); assert.doesNotMatch(mo, /Mest sparet:/, "the top line is shown as bars");
+  assert.match(mo, /Ikke talt med \(ingen måler\): Pynt\./); assert.match(mo, /data-act="mo-pick" data-m="2026-11"/);
+  card._click({ target: { closest: () => ({ dataset: { act: "mo-pick", m: "2026-11" }, disabled: false }) } });
+  mo = sig("month"); assert.match(mo, /Sparet i november 2026/); assert.match(mo, /40 kr/);
+  // log book: grouped per day, who and why, person lines marked
+  let lb = sig("lb");
+  assert.match(lb, /I dag/); assert.match(lb, /I går/); assert.match(lb, /Tændt i hånden: Konsol/); assert.match(lb, /Eksempel · Fordi/);
+  assert.match(lb, /class="lb-person"/); assert.match(lb, /<option value="switch.printer" >Printer<\/option>/);
+  // filter per device: all 7 days come from the service
+  card._lbDev = "switch.printer"; card._logbook();
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(ws.at(-1), { type: "call_service", domain: "sparetilstand", service: "logbog", service_data: { entity_id: "switch.printer" }, return_response: true });
+  lb = sig("lb"); assert.doesNotMatch(lb, /Konsol<\/b>|Tændt i hånden/); assert.match(lb, /Slukket: Printer/);
+  // the month message can be switched off under Ekstra
+  assert.match(sig("extra"), /data-key="maanedsrapport"/); assert.match(sig("extra"), /Månedsrapport/);
+  disconnect(card);
+  // an older integration without the sensors: no panels
+  const old = await renderCard("ha-power-save-card", { entity: "switch.ex", parts: "sensor.ex_dele" }, { states: { "switch.ex": states["switch.ex"], "sensor.ex_dele": states["sensor.ex_dele"] }, services: {}, callService: () => Promise.resolve(), callWS: () => Promise.resolve({}) });
+  assert.equal(old._sig.get("month"), undefined); assert.equal(old._sig.get("lb"), undefined);
+  disconnect(old);
+}
+console.log("b23 card ok");
