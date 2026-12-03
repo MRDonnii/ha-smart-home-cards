@@ -17,7 +17,7 @@
  *   rotate_seconds: 8
  */
 import { rsEpoch, rsNext } from "../../shared/ready-schedule.js";
-import { psIds, psNow, daySummary, levelName } from "../shared/power-save.js";
+import { psIds, psNow, daySummary, levelName, pauseWhen } from "../shared/power-save.js";
 
 const p2 = (n) => String(n).padStart(2, "0");
 const clock = (d) => `${p2(d.getHours())}.${p2(d.getMinutes())}`;
@@ -30,7 +30,7 @@ const wet = (h) => Number(h?.precipitation_probability) >= 50 || Number(h?.preci
 export function nextIds(cfg = {}) {
   const car = cfg.car_ready || {};
   const ps = cfg.power_save || {};
-  return [cfg.warnings, cfg.rain_now, cfg.waste, car.weekly, car.time, car.days, car.once, car.last_goal, ps.entity, ps.level, ps.plan, ps.plan_active, ps.saved_today].filter(Boolean);
+  return [cfg.warnings, cfg.rain_now, cfg.waste, car.weekly, car.time, car.days, car.once, car.last_goal, ps.entity, ps.level, ps.plan, ps.plan_active, ps.saved_today, ps.status].filter(Boolean);
 }
 
 /**
@@ -52,7 +52,9 @@ export function computeNext(hass, cfg = {}, hourly = [], events = [], now = new 
       const saved = P.saved >= 1 ? ` · sparet ${Math.round(P.saved).toLocaleString("da-DK")} kr` : ""; // whole kroner: the line is short
       add(0, { key: "save", icon: "mdi:leaf", tone: "save", text: `Sparetilstand${P.level ? ` · ${hass?.states?.[psIds(hass, ps).level]?.attributes?.navn || levelName(P.level)}` : ""}${until}${saved}`, path: ps.path, entity: ps.entity });
     } else {
-      if (P.next && P.next.s - now < 864e5) add(4.5, { key: "save", icon: "mdi:leaf", tone: "save", text: `Sparetilstand ${dayWord(now, P.next.s)}kl. ${clock(P.next.s)}–${clock(P.next.e)}`, path: ps.path });
+      // b21: a pause comes first and replaces the "planned" line (the plan only goes on when the pause ends)
+      if (P.pause) add(0, { key: "save", icon: "mdi:pause-circle-outline", tone: "save", text: `Sparetilstand · pause ${pauseWhen(now, P.pause)}`, path: ps.path, entity: ps.entity });
+      else if (P.next && P.next.s - now < 864e5) add(4.5, { key: "save", icon: "mdi:leaf", tone: "save", text: `Sparetilstand ${dayWord(now, P.next.s)}kl. ${clock(P.next.s)}–${clock(P.next.e)}`, path: ps.path });
       const sum = daySummary(P.saved, P.best);
       if (sum) add(6.5, { key: "save-day", icon: "mdi:piggy-bank-outline", tone: "save", text: sum, path: ps.path });
     }

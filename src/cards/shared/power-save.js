@@ -68,6 +68,7 @@ export function psIds(hass, cfg = {}) {
     plan_active: pick(cfg.plan_active, `binary_sensor.${base}_plan_aktiv_nu`),
     saved_today: pick(cfg.saved_today, `sensor.${base}_sparet_i_dag`),
     parts: pick(cfg.parts, `sensor.${base}_dele`),
+    status: pick(cfg.status, `sensor.${base}_status`),
   };
 }
 
@@ -109,7 +110,8 @@ export function runBlocks(planState) {
 /**
  * Everything the front needs in one object:
  * { ok, on, level, period: {s,e,niveauer}|null, end: Date|null, progress: 0..1|null, next: {s,e}|null,
- *   saved: kr|null (today), best: { name, kr }|null (the group that saved most today), dry: bool (test run) }
+ *   saved: kr|null (today), best: { name, kr }|null (the group that saved most today), dry: bool (test run),
+ *   pause: Date|null (integration b21: paused until then; only while the main switch is off) }
  */
 export function psNow(hass, ids, now = new Date()) {
   const S = (id) => (id ? hass?.states?.[id] : undefined);
@@ -129,7 +131,19 @@ export function psNow(hass, ids, now = new Date()) {
   const next = blocks.find((b) => b.s > now) || null;
   const { kr, best } = savedToday(S(ids.saved_today), now);
   const dry = !!(main?.attributes?.provekorsel ?? S(ids.parts)?.attributes?.provekorsel);
-  return { ok, on, level, period, end, progress, next, saved: kr, best, dry };
+  // b21 pause: main switch pause_til, else sensor.<base>_status, else the parts sensor's `pause` (all optional).
+  const later = (v) => { const d = v ? date(v) : null; return d && d > now ? d : null; };
+  const statusId = ids.status || (ids.entity ? `sensor.${String(ids.entity).split(".")[1]?.replace(/_status$/, "")}_status` : undefined);
+  const pause = ok && !on ? later(main?.attributes?.pause_til) || later(S(statusId)?.attributes?.pause_til) || later(S(ids.parts)?.attributes?.pause?.til) : null;
+  return { ok, on, level, period, end, progress, next, saved: kr, best, dry, pause };
+}
+
+/** A pause end as words: "til kl. 15.30", "til i morgen kl. 06.00" or "resten af dagen" (a pause to midnight). */
+export function pauseWhen(now, d) {
+  const mid = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  if (Math.abs(d - mid) <= 6e4) return "resten af dagen";
+  const day = sameDay(now, d) ? "" : sameDay(mid, d) ? "i morgen " : `${d.toLocaleDateString("da-DK", { weekday: "long" })} `;
+  return `til ${day}kl. ${clock(d)}`;
 }
 
 /** "5 t 20 min" / "12 min" – time left. */

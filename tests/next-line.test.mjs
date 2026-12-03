@@ -64,3 +64,32 @@ assert.equal(computeNext(S({ "switch.ps": "on", "sensor.ps_aktivt_niveau": "Fuld
 assert.equal(computeNext(S({ "switch.ps": "off", "sensor.ps_sparet_i_dag": today(21.4) }), { power_save: ps2 }, [], [], now)[0].text, "Sparede ca. 21 kr i dag – mest på varmepumperne");
 assert.equal(computeNext(S({ "switch.ps": "off", "sensor.ps_sparet_i_dag": today(21.4, "2026-12-01") }), { power_save: ps2 }, [], [], now).length, 0, "yesterday's saving is not today's");
 console.log("next-line power save ok");
+
+// b21 pause (Claude AI 2026-12-03): the header line and the front status tile
+{
+  const pz = (til, extra = {}) => S({ "switch.ps": { state: "off", attributes: { pause_til: til } },
+    "sensor.ps_plan": { state: "1", attributes: { blocks: [{ start: "2026-12-02T17:00:00+01:00", end: "2026-12-02T19:00:00+01:00" }] } }, ...extra });
+  const lines = computeNext(pz("2026-12-02T15:30:00+01:00"), { power_save: { entity: "switch.ps", path: "/x" } }, [], [], now);
+  assert.equal(lines.length, 1, "no planned line next to the pause");
+  assert.deepEqual({ text: lines[0].text, icon: lines[0].icon, prio: lines[0].prio, path: lines[0].path }, { text: "Sparetilstand · pause til kl. 15.30", icon: "mdi:pause-circle-outline", prio: 0, path: "/x" });
+  assert.equal(computeNext(pz("2026-12-03T00:00:00+01:00"), { power_save: { entity: "switch.ps" } }, [], [], now)[0].text, "Sparetilstand · pause resten af dagen");
+  assert.equal(computeNext(pz("2026-12-03T06:00:00+01:00"), { power_save: { entity: "switch.ps" } }, [], [], now)[0].text, "Sparetilstand · pause til i morgen kl. 06.00");
+  // from the status sensor when the switch has no pause_til; a past pause shows the plan again
+  const st = pz(null, { "sensor.ps_status": { state: "pause", attributes: { pause_til: "2026-12-02T16:00:00+01:00" } } });
+  assert.equal(computeNext(st, { power_save: { entity: "switch.ps" } }, [], [], now)[0].text, "Sparetilstand · pause til kl. 16.00");
+  assert.equal(computeNext(pz("2026-12-02T14:00:00+01:00"), { power_save: { entity: "switch.ps" } }, [], [], now)[0].text, "Sparetilstand kl. 17.00–19.00");
+}
+{
+  const { installFakeDom } = await import("./helpers/fake-dom.mjs");
+  installFakeDom();
+  await import("../src/cards/ha-home-status-grid-card/ha-home-status-grid-card.js");
+  const tile = Object.create(customElements.get("ha-home-status-card").prototype);
+  const til = new Date(Date.now() + 2 * 36e5), hm = `${String(til.getHours()).padStart(2, "0")}.${String(til.getMinutes()).padStart(2, "0")}`;
+  tile._hass = { states: { "switch.ps": { state: "off", attributes: { pause_til: til.toISOString() } }, "sensor.ps_plan": { state: "1", attributes: {} } } };
+  const v = tile.view({ type: "power_save", power_save: { entity: "switch.ps" } });
+  if (til.getDate() === new Date().getDate()) assert.equal(v.detail, `Til kl. ${hm} · så fortsætter planen`);
+  assert.equal(v.value, "Pause"); assert.equal(v.meter, 0); assert.match(v.color, /info/);
+  tile._hass.states["switch.ps"].attributes.pause_til = null;
+  assert.notEqual(tile.view({ type: "power_save", power_save: { entity: "switch.ps" } }).value, "Pause", "older integration: no pause");
+}
+console.log("next-line pause ok");

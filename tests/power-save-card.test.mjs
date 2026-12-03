@@ -260,3 +260,152 @@ console.log("besparelse-forklaring ok");
   assert.match(h, /value="sensor.koel_temp" selected/); assert.match(h, /placeholder="8"/); assert.match(h, /4,5 °C/);
 }
 console.log("tjek og temperatur ok");
+
+{
+  // integration b21 (Claude AI 2026-12-03): pause, questions on the card, plan for tomorrow, no estimated "Sparet indtil nu".
+  const { advStatus, unitList } = await import("../src/cards/ha-power-save-card/ha-power-save-card.js");
+  const { pauseWhen } = await import("../src/cards/shared/power-save.js");
+  const at = new Date("2026-12-03T13:00:00+01:00");
+  // status texts
+  assert.equal(advStatus({ status: "udsat", udsat_til: "2026-12-03T13:30:00+01:00" }), "Spørger igen kl. 13.30");
+  assert.equal(advStatus({ status: "udsat" }), "Spørger igen om lidt");
+  assert.equal(advStatus({ status: "slukket" }), "Slukket af sparetilstanden");
+  assert.equal(advStatus({}), undefined);
+  // level unit lines
+  assert.equal(unitList(["Pynt: slukkes", "Skærm: slukkes", "Varmepumper: slukkes"]), "Pynt, skærm og varmepumper");
+  assert.equal(unitList(["Pynt: a", "PlayStation: b"]), "Pynt og PlayStation", "a name with more capitals stays");
+  assert.equal(unitList(["A: x", "B: x", "C: x", "D: x", "E: x", "F: x", "G: x", "H: x"]), "A, b, c, d, e, f og 2 mere");
+  assert.equal(unitList(["Lys: tænder højst 20 %", "Lys: dæmpes"]), "Lys", "the same name once");
+  assert.equal(unitList(undefined), ""); assert.equal(unitList([]), "");
+  // plan periods carry id and sprunget_over (and stay without them)
+  const pp2 = planPeriods({ attributes: { blocks: [], perioder: [{ id: "2026-12-03T17:00:00+01:00", start: "2026-12-03T17:00:00+01:00", slut: "2026-12-03T20:00:00+01:00", kor: true, sprunget_over: true }, { start: "2026-12-03T21:00:00+01:00", slut: "2026-12-03T22:00:00+01:00", kor: true }] } }, at);
+  assert.equal(pp2[0].id, "2026-12-03T17:00:00+01:00"); assert.equal(pp2[0].skip, true);
+  assert.equal(pp2[1].id, null); assert.equal(pp2[1].skip, false);
+  // psNow pause: main switch first, then the status sensor; only in the future and only while off
+  const hs = (main, status) => ({ states: { "switch.ex": main, ...(status ? { "sensor.ex_status": status } : {}) } });
+  const off = (a = {}) => ({ state: "off", attributes: a });
+  assert.equal(psNow(hs(off({ pause_til: "2026-12-03T15:30:00+01:00" })), { entity: "switch.ex" }, at).pause.getHours(), 15);
+  assert.equal(psNow(hs(off({ pause_til: null }), { state: "pause", attributes: { pause_til: "2026-12-03T16:00:00+01:00" } }), { entity: "switch.ex" }, at).pause.getHours(), 16);
+  assert.equal(psNow(hs(off({ pause_til: "2026-12-03T12:00:00+01:00" })), { entity: "switch.ex" }, at).pause, null, "a pause in the past is over");
+  assert.equal(psNow(hs({ state: "on", attributes: { pause_til: "2026-12-03T15:30:00+01:00" } }), { entity: "switch.ex" }, at).pause, null);
+  assert.equal(psNow(hs(off()), { entity: "switch.ex" }, at).pause, null, "older integration: no pause");
+  assert.equal(psIds(hs(off(), { state: "x", attributes: {} }), { entity: "switch.ex" }).status, "sensor.ex_status");
+  assert.equal(pauseWhen(at, new Date("2026-12-03T15:30:00+01:00")), "til kl. 15.30");
+  assert.equal(pauseWhen(at, new Date("2026-12-04T00:00:00+01:00")), "resten af dagen");
+  assert.equal(pauseWhen(at, new Date("2026-12-04T06:00:00+01:00")), "til i morgen kl. 06.00");
+}
+{
+  const Card = customElements.get("ha-power-save-card"), self = Object.create(Card.prototype);
+  self._cellPend = new Map(); self._cfg = { parts: "sensor.ex_dele" }; self._hass = { states: { "sensor.ex_dele": { attributes: { del_matrix: {} } } } };
+  const html = self._advHtml({ id: "stik:switch.example", navn: "Example", celler: { Let: "sluk_bekraeft" }, advarsel: { status: "udsat", udsat_til: "2026-12-03T13:30:00+01:00" } });
+  assert.match(html, /\(Sluk nu \/ 30 min mere \/ Lad den køre\)/); assert.doesNotMatch(html, /Sluk når den er færdig/);
+  assert.match(html, /Spørger igen kl\. 13\.30/);
+}
+console.log("b21 helpers ok");
+
+{
+  // b21 rendered: the card's hero, questions and plan (sections are read back from the patch signatures)
+  const { renderCard, disconnect } = await import("./helpers/fake-dom.mjs");
+  const RealDate = Date, NOW = new RealDate("2026-12-03T13:00:00+01:00").getTime();
+  globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [NOW])); } static now() { return NOW; } };
+  const iso = (h, m = 0, d = 3) => `2026-12-0${d}T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00+01:00`;
+  const svc = { pause: {}, genoptag: {}, svar_spoergsmaal: {}, spring_periode: {}, laas_niveau: {} };
+  const calls = [];
+  const cfg = { entity: "switch.ex", level: "select.ex_niveau", parts: "sensor.ex_dele", plan: "sensor.ex_plan", saved_today: "sensor.ex_sparet_i_dag", saved_power: "sensor.ex_sparer_nu" };
+  const tomorrow = { dag: "2026-12-04", dato: "4. december", priser_klar: true, laast_niveau: null, laast_navn: null,
+    kan_laase: [{ id: "Let", navn: "Let", farve: "#4ade80" }, { id: "Fuld", navn: "Høj", farve: "#f87171" }],
+    perioder: [
+      { id: iso(7, 0, 4), start: iso(7, 0, 4), slut: iso(9, 0, 4), kor: true, korer: true, sprunget_over: false, maks: 4.1, forventet_kr: 3.4,
+        niveauer: [{ start: iso(7, 0, 4), slut: iso(8, 0, 4), niveau: "Let", navn: "Let", farve: "#4ade80" }, { start: iso(8, 0, 4), slut: iso(9, 0, 4), niveau: "Fuld", navn: "Høj", farve: "#f87171" }] },
+      { id: iso(17, 0, 4), start: iso(17, 0, 4), slut: iso(20, 0, 4), kor: true, korer: true, sprunget_over: true, maks: 5, forventet_kr: 0.2, niveauer: [{ start: iso(17, 0, 4), slut: iso(20, 0, 4), niveau: "Fuld", navn: "Høj", farve: "#f87171" }] }],
+    niveau_enheder: { Let: ["Pynt: slukkes", "Skærm: slukkes"], Fuld: ["Pynt: slukkes", "Skærm: slukkes", "Varmepumper: slukkes", "Lys: tænder højst 20 %"] },
+    forventet_kr: 3.6, tekst: "I morgen spares der to gange." };
+  const make = ({ main = "on", mainA = {}, parts = {}, plan = {}, services = svc } = {}) => {
+    const states = {
+      "switch.ex": { state: main, attributes: mainA },
+      "select.ex_niveau": { state: "Let", attributes: { options: ["Let", "Mellem", "Fuld"] } },
+      "sensor.ex_dele": { state: "ok", attributes: { dele: [], ...parts } },
+      "sensor.ex_plan": { state: "ok", attributes: { blocks: [{ start: iso(12), end: iso(14) }], perioder: [{ id: iso(12), start: iso(12), slut: iso(14), kor: true, maks: 3 }], ...plan } },
+      "sensor.ex_sparet_i_dag": { state: "2.5", last_updated: iso(12), attributes: { dato: "2026-12-03" } },
+      "sensor.ex_sparer_nu": { state: "400", attributes: { kr_pr_time: 1.2 } },
+    };
+    return { states, services: { sparetilstand: services }, callService: (d, s, x) => { calls.push([d, s, x]); return Promise.resolve(); }, callWS: () => Promise.resolve({}) };
+  };
+  const sig = (card, id) => card._sig.get(id) || "";
+  const click = (card, act, data = {}) => card._click({ target: { closest: () => ({ dataset: { act, ...data }, disabled: false }) } });
+
+  // running: pause chooser, measured saving only (no tick)
+  let card = await renderCard("ha-power-save-card", cfg, make());
+  let hero = sig(card, "hero");
+  assert.match(hero, /Kører nu/); assert.match(hero, /data-act="ps-pause" data-h="1"/); assert.match(hero, /Resten af dagen/);
+  assert.match(hero, /Sparet indtil nu/); assert.match(hero, /ca\. 2,50 kr/); assert.doesNotMatch(hero, /data-tick/, "no estimate on top of the measured value");
+  assert.match(hero, /Sparer lige nu/);
+  click(card, "ps-pause", { h: "2" });
+  assert.deepEqual(calls.at(-1), ["sparetilstand", "pause", { timer: 2 }]);
+  assert.match(sig(card, "hero"), /data-h="1" aria-label="Pause i 1 time" disabled/, "held until the state changes");
+  click(card, "ps-pause", { rest: "1" }); // ignored by the real DOM (disabled); the service shape is still right
+  assert.deepEqual(calls.at(-1), ["sparetilstand", "pause", { resten_af_dagen: true }]);
+  click(card, "ps-info", { k: "pause" }); assert.match(sig(card, "hero"), /Pausen gælder også efter en genstart/);
+  disconnect(card);
+  // older integration: no pause service, no chooser
+  card = await renderCard("ha-power-save-card", cfg, make({ services: {} }));
+  assert.doesNotMatch(sig(card, "hero"), /ps-pause/); assert.equal(sig(card, "qs"), ""); assert.doesNotMatch(sig(card, "plan"), /I morgen ·|ps-skip/);
+  disconnect(card);
+
+  // paused: big "Pause", until when, "Fortsæt nu"
+  card = await renderCard("ha-power-save-card", cfg, make({ main: "off", mainA: { pause_til: iso(15, 30) }, parts: { pause: { til: iso(15, 30), fra: iso(12, 30), resten_af_dagen: false, genoptager: "plan" } } }));
+  hero = sig(card, "hero");
+  assert.match(hero, /class="hero pause"/); assert.match(hero, />Pause</); assert.match(hero, /Til kl\. 15\.30 – så fortsætter planen af sig selv/);
+  assert.match(hero, /Fortsæt nu/); assert.doesNotMatch(hero, /data-act="ps-pause"/);
+  click(card, "ps-resume"); assert.deepEqual(calls.at(-1), ["sparetilstand", "genoptag", {}]);
+  disconnect(card);
+  card = await renderCard("ha-power-save-card", cfg, make({ main: "off", parts: { pause: { til: iso(0, 0, 4), resten_af_dagen: true, genoptager: "plan" } } }));
+  assert.match(sig(card, "hero"), /Resten af dagen – planen fortsætter i morgen/);
+  disconnect(card);
+  // off with a period later today: the chooser shows; off with nothing today: it does not
+  card = await renderCard("ha-power-save-card", cfg, make({ main: "off", plan: { blocks: [{ start: iso(17), end: iso(19) }], perioder: [{ id: iso(17), start: iso(17), slut: iso(19), kor: true }] } }));
+  assert.match(sig(card, "hero"), /Planlagt/); assert.match(sig(card, "hero"), /ps-pause/);
+  disconnect(card);
+  card = await renderCard("ha-power-save-card", cfg, make({ main: "off", plan: { blocks: [], perioder: [] } }));
+  assert.doesNotMatch(sig(card, "hero"), /ps-pause/);
+  disconnect(card);
+
+  // questions banner
+  const q = { del: "stik:switch.example", navn: "PlayStation", titel: "Skal PlayStation slukkes?", besked: "Strømmen er dyr lige nu.", spurgt: iso(12, 50), udsat_til: null,
+    knapper: [{ svar: "SLUKNU", titel: "Sluk nu" }, { svar: "UDSAET", titel: "30 min mere" }, { svar: "LADKOER", titel: "Lad den køre" }] };
+  card = await renderCard("ha-power-save-card", cfg, make({ parts: { spoergsmaal: [q] } }));
+  let qs = sig(card, "qs");
+  assert.match(qs, /Skal PlayStation slukkes\?/); assert.match(qs, /Strømmen er dyr lige nu/); assert.match(qs, /Spurgt kl\. 12\.50/);
+  assert.match(qs, /data-svar="UDSAET"[^>]*>30 min mere/); assert.doesNotMatch(qs, /disabled/);
+  click(card, "ps-svar", { del: q.del, svar: "UDSAET" });
+  assert.deepEqual(calls.at(-1), ["sparetilstand", "svar_spoergsmaal", { del: q.del, svar: "UDSAET" }]);
+  assert.match(sig(card, "qs"), /disabled/, "buttons wait for the answer");
+  card.hass = make({ parts: { spoergsmaal: [{ ...q, udsat_til: iso(13, 30) }] } });
+  qs = sig(card, "qs"); assert.doesNotMatch(qs, /disabled/, "the attribute changed: buttons again"); assert.match(qs, /Spørger igen kl\. 13\.30/);
+  disconnect(card);
+
+  // plan: today's skip button, tomorrow's block
+  card = await renderCard("ha-power-save-card", cfg, make({ plan: { i_morgen: tomorrow, perioder: [
+    { id: iso(12), start: iso(12), slut: iso(14), kor: true, maks: 3 }, { id: iso(7, 0, 4), start: iso(7, 0, 4), slut: iso(9, 0, 4), kor: true }] } }));
+  let plan = sig(card, "plan");
+  assert.match(plan, /data-act="ps-skip" data-id="2026-12-03T12:00:00\+01:00" data-v="1"/); assert.match(plan, /Spring over/);
+  assert.match(plan, /I morgen · 4\. december/); assert.match(plan, /I morgen spares der to gange/);
+  assert.equal((plan.match(/I morgen kl\. 07\.00/g) || []).length, 0, "tomorrow's periods are only in the I morgen block");
+  assert.match(plan, /class="db-p "[^>]*left:29\.17%;width:8\.33%/, "07–09 on the 24 hour bar");
+  assert.match(plan, /class="db-p sk"/); assert.match(plan, /Kør alligevel/); assert.match(plan, /sparer ca\. 3,40 kr/); assert.doesNotMatch(plan, /0,20 kr/);
+  assert.match(plan, /<b>Let:<\/b> Pynt og skærm/); assert.match(plan, /<b>Høj:<\/b> Pynt, skærm, varmepumper og lys/);
+  assert.match(plan, /Niveau i morgen/); assert.match(plan, /aria-checked="true" data-act="ps-lock" data-dag="2026-12-04" data-v=""><b>Som valgt/);
+  assert.match(plan, /Forventet besparelse i morgen: ca\. 3,60 kr/);
+  click(card, "ps-skip", { id: iso(12), v: "1" }); assert.deepEqual(calls.at(-1), ["sparetilstand", "spring_periode", { start: iso(12), spring: true }]);
+  assert.match(sig(card, "plan"), /Springes over/, "shown at once");
+  click(card, "ps-lock", { dag: "2026-12-04", v: "Fuld" }); assert.deepEqual(calls.at(-1), ["sparetilstand", "laas_niveau", { dato: "2026-12-04", niveau: "Fuld" }]);
+  assert.match(sig(card, "plan"), /I morgen bruges Høj i alle perioder/);
+  click(card, "ps-lock", { dag: "2026-12-04", v: "" }); assert.deepEqual(calls.at(-1), ["sparetilstand", "laas_niveau", { dato: "2026-12-04", niveau: "" }]);
+  disconnect(card);
+  // prices not ready yet
+  card = await renderCard("ha-power-save-card", cfg, make({ plan: { i_morgen: { dag: "2026-12-04", dato: "4. december", priser_klar: false, perioder: [], kan_laase: [] } } }));
+  assert.match(sig(card, "plan"), /Morgendagens priser kommer normalt ved 13-tiden/);
+  disconnect(card);
+  globalThis.Date = RealDate;
+}
+console.log("b21 card ok");

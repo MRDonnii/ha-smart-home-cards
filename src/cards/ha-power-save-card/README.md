@@ -77,8 +77,21 @@ history: true                                    # optional (default): a 7-day b
 
 - **Running:** "Kører nu", the level in use as a coloured chip (Let green, Mellem amber, Fuld red), a bar through the period
   (coloured by the period's `niveauer`, the elapsed part solid, a dot at now, time left), price now against `price_limit`,
-  "Sparet indtil nu" (saved_today, counting on between updates with `saved_power`'s attribute `kr_pr_time`, at most 15 min)
-  and "Sparer lige nu".
+  "Sparet indtil nu" (only the measured saved_today – no guess added between updates) and "Sparer lige nu".
+- **Pause (integration b21):** while it runs, or when a period is still ahead later today, a row "Pause: 1 t · 2 t · 3 t · 4 t ·
+  Resten af dagen" calls `sparetilstand.pause { timer }` or `{ resten_af_dagen: true }`. While paused the top shows "Pause",
+  until when ("Til kl. 15.30 – så fortsætter planen af sig selv") and a "Fortsæt nu" button (`sparetilstand.genoptag`). The (i)
+  says it plainly: a pause puts everything back at once, the plan goes on by itself afterwards, and the pause holds after a
+  restart. The header line and the front status tile show "pause til kl. 15.30" too.
+- **Questions on the card (b21):** when a device asks "Skal den slukkes?" ("Sluk med bekræft"), the question shows under the top
+  with one button per answer (e.g. "Sluk nu", "30 min mere", "Lad den køre"), so a wall tablet can answer
+  (`sparetilstand.svar_spoergsmaal { del, svar }`). The buttons wait after a tap until the answer is seen. "30 min mere" asks
+  again after half an hour; "Lad den køre" does not ask again until the device has been off and on again.
+- **Plan for tomorrow (b21):** "I morgen · 4. december" shows the day as a 24-hour bar (each period coloured by its levels,
+  skipped periods striped), one row per period with its levels and the expected saving, and "Spring over" / "Kør alligevel"
+  (`sparetilstand.spring_periode { start, spring }`; today's periods have the same button). Under it: what each level turns off,
+  "Niveau i morgen: Som valgt | Let | …" (`sparetilstand.laas_niveau { dato, niveau }`, empty = as chosen), and the expected
+  saving for the day. Before the prices are out it says they normally come around 13.
 - **Afterwards:** "Sparede ca. 21 kr i dag – mest på varmepumperne" from saved_today (attributes `dato` and `dele`
   `{ group: { kr } }`), and a 7-day bar chart from the recorder statistics of `saved_total` (`change` per day; fetched at most
   every 15 minutes, shared by all cards, hidden while it is all zero).
@@ -125,6 +138,13 @@ Each item of `dele`:
 |---|---|
 | `perioder` | `[{ "start": iso, "slut": iso, "maks": 10.26, "kor": true, "niveauer": [{ "start": iso, "slut": iso, "niveau": "Let" }] }]` – expensive periods today and tomorrow; `kor` = the day is expensive enough to run; `niveauer` = the level through the period (one item for a fixed level) |
 | `blocks` | `[{ "start": iso, "end": iso }]` – the periods that will actually run (also drawn by the price card) |
+| `perioder[].id`, `perioder[].sprunget_over` | b21: the period's id (its start) for `spring_periode`, and whether it is skipped |
+| `i_morgen` | b21, optional: `{ dag, dato, priser_klar, laast_niveau, laast_navn, kan_laase: [{ id, navn, farve }], perioder: [{ id, start, slut, kor, korer, sprunget_over, maks, niveauer: [{ start, slut, niveau, navn, farve }], forventet_kr }], niveau_enheder: { level: ["Pynt: slukkes", …] }, forventet_kr, tekst }` |
+
+b21 also reads, all optional: `pause` and `spoergsmaal` on the parts sensor (`pause: { til, fra, resten_af_dagen, genoptager }`,
+`spoergsmaal: [{ del, navn, titel, besked, spurgt, udsat_til, knapper: [{ svar, titel }] }]`) and `pause_til` on the main switch
+or `sensor.<name>_status`. The new buttons only show when the integration has the matching service, so an older integration
+looks as before.
 
 `parts_setup` is written as compact JSON of `niveau_dele` (it must stay within 255 characters). Taps call the service of
 each entity's own domain: `input_boolean`/`switch` `turn_on`/`turn_off`, `input_select`/`select` `select_option`,
