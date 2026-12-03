@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.377 */
+/* MRDonnii Smart Home Cards v0.5.378 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -65622,7 +65622,7 @@ if (!window.customCards.some((card) => card.type === "ha-calefa-flow-card")) {
 console.info(`%c HA CALEFA FLOW CARD %c v${CALEFA_FLOW_CARD_VERSION} `, "background:#087ea4;color:#fff;font-weight:700;padding:2px 5px", "background:#102631;color:#8fe7ff;padding:2px 5px");
 
 // src/cards/ha-home-front-layout-card/ha-home-front-layout-card.js
-var VERSION55 = "0.1.11";
+var VERSION55 = "0.1.12";
 var HaHomeDesktopLayoutCard2 = class extends HTMLElement {
   constructor() {
     super();
@@ -65864,7 +65864,7 @@ var HaHomeDesktopLayoutCard2 = class extends HTMLElement {
     const mobile = this.shadowRoot?.querySelector(".mobile"), surface = this.shadowRoot?.querySelector(".surface"), last = mobile?.lastElementChild;
     if (!last || !surface) return;
     const desktop = window.matchMedia(`(min-width:${(this._mobileBreakpoint || 1100) + 1}px)`).matches;
-    let next = 0, pad7 = 0;
+    let next = 0, pad7 = desktop ? this._deskPad || 0 : 0;
     if (!desktop) {
       const nav = this._navSpace();
       if (nav == null) {
@@ -65901,11 +65901,24 @@ var HaHomeDesktopLayoutCard2 = class extends HTMLElement {
   _fitViewport() {
     this._scheduleFill();
     const layout = this.shadowRoot?.querySelector(".layout");
-    if (!layout || !window.matchMedia(`(min-width:${(this._mobileBreakpoint || 1100) + 1}px)`).matches) return;
+    if (!layout || !window.matchMedia(`(min-width:${(this._mobileBreakpoint || 1100) + 1}px)`).matches) {
+      this._deskPad = 0;
+      return;
+    }
     const top = layout.getBoundingClientRect().top;
     const viewportHeight = window.visualViewport?.height || window.innerHeight;
     const bottomGap = Math.max(90, Number(this.config?.bottom_gap) || 110);
-    layout.style.setProperty("--desktop-height", `${Math.max(0, viewportHeight - top - bottomGap)}px`);
+    const minRaw = Number(this.config?.min_desktop_height);
+    const minHeight = Number.isFinite(minRaw) && minRaw >= 0 && this.config?.min_desktop_height !== "" && this.config?.min_desktop_height != null ? minRaw : 600;
+    const fit = viewportHeight - top - bottomGap;
+    const short2 = fit < minHeight;
+    layout.style.setProperty("--desktop-height", `${Math.max(0, short2 ? minHeight : fit)}px`);
+    const pad7 = short2 ? bottomGap : 0;
+    this._deskPad = pad7;
+    if (Math.abs(pad7 - (this._pad || 0)) >= 2) {
+      this._pad = pad7;
+      this.style.paddingBottom = pad7 ? `${pad7}px` : "";
+    }
   }
   getCardSize() {
     return 12;
