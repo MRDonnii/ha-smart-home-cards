@@ -8,6 +8,7 @@
 import { keepScroll } from "../shared/keep-scroll.js";
 import { countUp } from "../shared/count-up.js";
 import { PRICE_HERO_STYLE } from "../shared/price-hero.js";
+import { collectPlans, overlay, mountTick, keepInside, legendHtml, plugId, PLAN_CSS } from "../shared/price-plan.js";
 
 const VERSION = "1.3.0";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
@@ -68,7 +69,7 @@ class HAElectricityOverviewCard extends HTMLElement {
   set hass(h) {
     if (!h) return; // local-conditional-card clears hass when it hides the card
     const first = !this._hass; this._hass = h; const c = this._config;
-    const sig = [c.price, c.tomorrow].map((id) => (id ? `${h.states[id]?.state}|${h.states[id]?.last_updated}` : "")).join("|");
+    const sig = [c.price, c.tomorrow, ...this._planIds()].map((id) => (id ? `${h.states[id]?.state}|${h.states[id]?.last_updated}` : "")).join("|");
     if (!this._at || Date.now() - this._at > 600000) this._load();
     else if (sig !== this._sig || first) { this._sig = sig; this._render(); }
     else this._live();
@@ -79,6 +80,19 @@ class HAElectricityOverviewCard extends HTMLElement {
   disconnectedCallback() { this._ro?.disconnect(); this._ro = null; }
   _wide() { const l = this._config?.layout; return l === "wide" || (l !== "compact" && (this.clientWidth || 0) >= 1000); }
   getCardSize() { return 9; }
+  // Plans in the price graphs (Claude AI, 2026-12-03; bruger: "Det er alle steder, de grafer skal være de samme"): the shared layer
+  // from shared/price-plan.js. Sparetilstand shows by itself when its plan has periods (power_save: false turns it off); the car
+  // only with charge: { plan, mode, cable, name } and only when it is plugged in AND has a real plan (planned: false leaves it out).
+  _planCfg() { const c = this._config; return { planned: c.planned ?? true, power_save: c.power_save, charge: c.charge?.plan ? c.charge : null }; }
+  _planIds() {
+    const c = this._config, ch = c.charge?.plan ? c.charge : null, ps = c.power_save;
+    return [ch?.plan, ch?.mode, ch ? ch.cable || plugId(this._hass, ch) : null, ps === false ? null : typeof ps === "string" ? ps : "sensor.sparetilstand_plan"];
+  }
+  // One layer over a graph's time window [t0, t1] (ms); the overlay is kept so _render can start its "now" ticker.
+  _ppo(plans, t0, t1, style) {
+    const o = overlay(plans, t0, t1); const k = this._ppoO.push(o) - 1;
+    return `<div class="ppo" data-k="${k}" style="${style}">${o.html}</div>`;
+  }
   getGridOptions() { return { rows: "auto", columns: 12, min_columns: 6 }; }
   _num(id) { const s = this._hass?.states?.[id]; const n = parseFloat(String(s?.state ?? "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; }
   _kw(id) { const s = this._hass?.states?.[id]; const n = this._num(id); if (!Number.isFinite(n)) return NaN; return /^w$/i.test(s?.attributes?.unit_of_measurement || "") ? n / 1000 : n; }
@@ -104,7 +118,11 @@ class HAElectricityOverviewCard extends HTMLElement {
     this._render();
   }
 
-  _render() { if (this.shadowRoot && this._config) keepScroll(this, () => { this.shadowRoot.innerHTML = `<style>${STYLE}${PRICE_HERO_STYLE}.eo{--xa:var(--lv)}</style>${this._html()}`; this._liveAt = 0; this._live(); countUp(this.shadowRoot); }); }
+  _render() { if (this.shadowRoot && this._config) keepScroll(this, () => { this._ppoO = []; this.shadowRoot.innerHTML = `<style>${STYLE}${PRICE_HERO_STYLE}${PLAN_CSS}.eo{--xa:var(--lv)}</style>${this._html()}`; this._liveAt = 0; this._live(); countUp(this.shadowRoot); this._mountPlans(); }); }
+  _mountPlans() {
+    const layers = [...this.shadowRoot.querySelectorAll(".ppo")]; layers.forEach((l) => mountTick(l, this._ppoO?.[l.dataset.k]));
+    if (layers.length) requestAnimationFrame(() => layers.forEach((l) => keepInside(l, l.parentElement?.getBoundingClientRect())));
+  }
   // Live power without drawing the card again (the animations would start over every few seconds).
   _live() {
     if (Date.now() - (this._liveAt || 0) < 4000) return; this._liveAt = Date.now();
@@ -155,6 +173,7 @@ class HAElectricityOverviewCard extends HTMLElement {
     const prev = months.find((m) => m.month === ym(new Date(now.getFullYear(), now.getMonth() - 1, 1)));
     const R = 62, C = 2 * Math.PI * R; const ringPct = Math.max(2, Math.min(100, cheaperThan));
     const lvText = { cheap: "Billig", normal: "Normal pris", dear: "Dyr" }[lv];
+    const plans = collectPlans(h, this._planCfg());
     const winTxt = win ? `kl. ${hh(win.start)}–${hh(win.end)}${win.start.getDate() !== now.getDate() ? " i morgen" : ""}` : "";
     return `<div class="eo lv-${lv}">
   <section class="hero">
@@ -175,14 +194,14 @@ class HAElectricityOverviewCard extends HTMLElement {
   </section>
   <section class="panel">
     <div class="head"><span class="hicon amber"><ha-icon icon="mdi:chart-bar"></ha-icon></span><div><h3>Prisen ${tomorrow.length ? "i dag og i morgen" : "i dag"}</h3><p>Grøn er billig, gul er normal, rød er dyr. De billigste og dyreste ${c.window_hours} timer er markeret</p></div>${win ? `<span class="fsum pos">${winTxt}</span>` : ""}</div>
-    ${this._priceCurve(today, tomorrow, win, now, tAvg)}
+    ${this._priceCurve(today, tomorrow, win, now, tAvg, plans)}
   </section>
   ${this._smartHtml(all, pNow, now)}
   <section class="panel">
     <div class="head"><span class="hicon"><ha-icon icon="mdi:calendar-month"></ha-icon></span><div><h3>Måned for måned</h3><p>Hvad strømmen har kostet – huset og bilen hver for sig</p></div></div>
     ${this._monthsHtml(months, monthK)}
   </section>
-${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
+${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot, plans }) : ""}
 </div>`;
   }
 
@@ -202,7 +221,7 @@ ${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
   // Priskurven (Claude AI, 2026-11-24; bruger: "det er jo strøm, og det er jo priser … flot og sjovt og eksklusivt"):
   // en blød kurve over de kommende timer, hvis farve ER prisen (grøn nede, rød oppe), en lyspuls der løber langs den,
   // "nu" som en pulserende kugle, de billigste timer som et åndende grønt bånd og de dyreste som et rødt.
-  _priceCurve(today, tomorrow, win, now, tAvg) {
+  _priceCurve(today, tomorrow, win, now, tAvg, plans = []) {
     const all = [...today, ...tomorrow]; if (all.length < 3) return `<p class="muted">Ingen priser endnu.</p>`;
     const W = 1200, H = 240, PT = 38, PB = 30; const n = all.length; const step = W / n;
     const ps = all.map((x) => x.p); const lo = Math.min(...ps), hi = Math.max(...ps); const min = lo - (hi - lo) * 0.18, max = hi + (hi - lo) * 0.12 || hi + 1;
@@ -242,7 +261,8 @@ ${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
       ${nx > 0 ? `<div class="norb ${level(pv, tAvg)}" style="left:${pc(nx)};top:${tc(ny)}"><i></i><i></i><b>${fmt(pv, 2)}</b></div>` : ""}
       ${tomI > 0 ? `<div class="tomlab" style="left:${pc(tomI * step)}">i morgen</div>` : ""}
       <div class="hax">${all.map((x, i) => (x.t.getHours() % 3 === 0 ? `<span style="left:${pc(X(i))}">${hh(x.t)}</span>` : "")).join("")}</div>
-    </div>`;
+      ${this._ppo(plans, all[0].t.getTime(), all[n - 1].t.getTime() + 3600000, `--ppo-b:calc(20px + (100% - 20px) * ${(PB / H).toFixed(4)})`)}
+    </div>${this._planLegend(plans, all, now, tAvg)}`;
   }
 
   // Lad bilen smart og hvad apparaterne koster (Claude AI, 2026-11-24): start nu mod start i de billigste timer, i kr,
@@ -273,6 +293,13 @@ ${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
   </section>`;
   }
 
+  // The line under the price curve: next cheap period (the card's own cheap/normal/dear against the day's average) and the plans.
+  _planLegend(plans, all, now, tAvg) {
+    const L = { cheap: 0, normal: 1, dear: 2 };
+    const h = legendHtml(plans, now.getTime(), { cheap: { all: all.map((x) => ({ t: x.t.getTime(), e: x.t.getTime() + 3600000, p: x.p })), level: (p) => L[level(p, tAvg)] } });
+    return `<div class="ppo-lg${h ? " on" : ""}">${h}</div>`;
+  }
+
   _priceBars(today, tomorrow, win, now, tAvg) {
     const all = [...today, ...tomorrow]; if (!all.length) return `<p class="muted">Ingen priser endnu.</p>`;
     const max = Math.max(...all.map((x) => x.p)) * 1.05;
@@ -295,7 +322,7 @@ ${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
     <div class="legend"><span><i class="h"></i>Huset</span><span><i class="c"></i>Bilen (opladning hjemme)</span></div>`;
   }
 
-  _wideHtml({ today, now, months, mNow, pNow, spot }) {
+  _wideHtml({ today, now, months, mNow, pNow, spot, plans = [] }) {
     const c = this._config; const H = 180, WW = 1200, P = 34;
     // 1) Forbrug og pris time for time i dag.
     const hrs = this._hours || []; const kMax = Math.max(...hrs.map((x) => x.kwh), 0.5) * 1.1; const pMax = Math.max(...today.map((x) => x.p), 1) * 1.1;
@@ -316,12 +343,12 @@ ${this._wide() ? this._wideHtml({ today, now, months, mNow, pNow, spot }) : ""}
     const dMax = Math.max(...days.map((x) => x.kr), 1);
     return `<div class="wide">
   <section class="panel w2"><div class="head"><span class="hicon blue"><ha-icon icon="mdi:chart-timeline-variant"></ha-icon></span><div><h3>Forbrug og pris i dag</h3><p>Hvor meget strøm I har brugt hver time (huset blå, bilen lilla) – og prisen (gul linje)</p></div><span class="fsum">${fmt((this._days[ymd(now)] || {}).kwh, 1)} kWh</span></div>
-    <svg class="chart" viewBox="0 0 ${WW} ${H}" preserveAspectRatio="none">
+    <div class="ppw"><svg class="chart" viewBox="0 0 ${WW} ${H}" preserveAspectRatio="none">
       ${hrs.map((x, i) => { const car = Math.min(x.car, x.kwh); const yH = Yk(x.kwh), yC = Yk(car); return `<rect class="kh" style="--i:${i}" x="${(X(i) + 3).toFixed(1)}" y="${yH.toFixed(1)}" width="${(bw - 6).toFixed(1)}" height="${(H - 22 - yH).toFixed(1)}" rx="4"/>${car > 0.05 ? `<rect class="kc" style="--i:${i}" x="${(X(i) + 3).toFixed(1)}" y="${yC.toFixed(1)}" width="${(bw - 6).toFixed(1)}" height="${(H - 22 - yC).toFixed(1)}" rx="4"/>` : ""}`; }).join("")}
       <polyline class="pl" points="${line}"/>
       <line class="nowl" x1="${(X(0) + nh * bw).toFixed(1)}" x2="${(X(0) + nh * bw).toFixed(1)}" y1="8" y2="${H - 22}"/>
       ${[0, 3, 6, 9, 12, 15, 18, 21].map((i) => `<text class="lbl" x="${(X(i) + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${String(i).padStart(2, "0")}</text>`).join("")}
-    </svg></section>
+    </svg>${this._ppo(plans, new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime(), `left:${((P / WW) * 100).toFixed(3)}%;right:${((P / WW) * 100).toFixed(3)}%;--ppo-b:${((22 / H) * 100).toFixed(3)}%`)}</div></section>
   <section class="panel"><div class="head"><span class="hicon amber"><ha-icon icon="mdi:cash-multiple"></ha-icon></span><div><h3>Hvad koster 1 kWh nu?</h3><p>${fmt(pNow, 2)} kr/kWh med moms – her er hvad du betaler for</p></div></div>
     <div class="stack">${parts.map((x, i) => `<i style="width:${((x.v / pSum) * 100).toFixed(1)}%;background:${PAL[i % PAL.length]};--i:${i}"></i>`).join("")}</div>
     <div class="plist">${parts.map((x, i) => `<div><i style="background:${PAL[i % PAL.length]}"></i><span>${esc(x.n)}</span><b>${fmt(x.v, 2)} kr</b><em>${fmt((x.v / pSum) * 100)} %</em></div>`).join("")}</div>
@@ -401,7 +428,7 @@ const STYLE = `
 .plugged:not(.charging) .w2{background:color-mix(in srgb,var(--c) 22%,transparent)}
 @media(max-width:720px){.flowp{padding:18px 10px 14px}.node{width:92px}.orb{width:64px;height:64px}.orb ha-icon{--mdc-icon-size:28px}.wire{margin-top:28px;min-width:18px}.node b{font-size:13px}.wire em{font-size:11px}.bolt{width:22px;height:22px}.bolt ha-icon{--mdc-icon-size:13px}}
 
-.curve{position:relative;height:250px;margin-top:6px}.curve svg{position:absolute;inset:0 0 20px 0;width:100%;height:calc(100% - 20px);overflow:visible}
+.curve{position:relative;height:250px;margin-top:6px}.curve>svg{position:absolute;inset:0 0 20px 0;width:100%;height:calc(100% - 20px);overflow:visible}
 .curve .gridl{stroke:color-mix(in srgb,var(--primary-text-color) 7%,transparent);stroke-dasharray:2 8;vector-effect:non-scaling-stroke}
 .curve .area{opacity:.32;animation:fadein 1.4s .5s both}@keyframes fadein{from{opacity:0}}
 .curve .cl{fill:none;stroke-width:4;stroke-linecap:round;stroke-dasharray:1000;animation:cdraw 1.8s cubic-bezier(.4,.1,.2,1) both;filter:drop-shadow(0 0 7px color-mix(in srgb,var(--e) 45%,transparent))}@keyframes cdraw{from{stroke-dashoffset:1000}}
@@ -448,7 +475,7 @@ const STYLE = `
 .flow{display:inline-flex;gap:2px;margin-right:2px}.flow i{width:4px;height:4px;border-radius:50%;background:var(--h);animation:fl var(--spd,2s) ease-in-out infinite}.flow i:nth-child(2){animation-delay:calc(var(--spd,2s) / 3)}.flow i:nth-child(3){animation-delay:calc(var(--spd,2s) / 1.5)}@keyframes fl{0%,100%{opacity:.15;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
 .stat b.e{color:var(--e)}.hicon.amber{background:color-mix(in srgb,var(--e) 15%,transparent);color:var(--e)}.hicon.purple{background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
 .head .fsum{font-size:18px;color:var(--ok)}
-.pbars{display:flex;align-items:stretch;gap:3px;height:170px}
+.pbars{display:flex;align-items:stretch;gap:3px;height:170px}.ppw{position:relative}
 .pc{flex:1;min-width:0;display:grid;grid-template-rows:minmax(0,1fr) 16px;position:relative}
 .pc i{align-self:end;display:block;border-radius:5px 5px 2px 2px;animation:up .8s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 14ms)}
 .pc.cheap i{background:linear-gradient(180deg,var(--ok),color-mix(in srgb,var(--ok) 35%,transparent))}.pc.normal i{background:linear-gradient(180deg,var(--e),color-mix(in srgb,var(--e) 35%,transparent))}.pc.dear i{background:linear-gradient(180deg,var(--bad),color-mix(in srgb,var(--bad) 35%,transparent))}

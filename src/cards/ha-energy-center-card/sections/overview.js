@@ -1,6 +1,6 @@
 import { Section } from "./base.js";
 import { EnergyFlow } from "../components/flow.js";
-import { HeroPanel, miniBars, UsagePanel, SOURCES, TONES, priceStrip, monthFigures } from "../components/premium.js";
+import { HeroPanel, miniBars, UsagePanel, SOURCES, TONES, priceStrip, stripPlans, stripPlanKey, monthFigures } from "../components/premium.js";
 import { fmt as fmtN, fmtEnergy, fmtPower, fmtVolume, icon, startOfDay, toNumber, HOUR_MS } from "../utils/format.js";
 
 const fmt = (v, d = 0) => fmtN(v, d);
@@ -136,10 +136,10 @@ export class OverviewSection extends Section {
   }
 
   _price() {
-    const p = this.card.stateObj("grid_price"), now = new Date().getHours();
-    if (p === this._p && now === this._ph) return;
-    this._p = p; this._ph = now;
-    this.h?.strip(priceStrip(pricesToday(this.card), now));
+    const p = this.card.stateObj("grid_price"), now = new Date().getHours(), pk = stripPlanKey(this.card);
+    if (p === this._p && now === this._ph && pk === this._pk) return;
+    this._p = p; this._ph = now; this._pk = pk;
+    this.h?.strip(priceStrip(pricesToday(this.card), now, stripPlans(this.card)));
   }
 
   update() {

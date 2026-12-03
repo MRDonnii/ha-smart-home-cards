@@ -1,5 +1,5 @@
 import { Section } from "./base.js";
-import { HeroPanel, miniBars, UsagePanel, SOURCES, monthFigures, expectMonth, monthName, cap, priceStrip } from "../components/premium.js";
+import { HeroPanel, miniBars, UsagePanel, SOURCES, monthFigures, expectMonth, monthName, cap, priceStrip, stripPlans, stripPlanKey } from "../components/premium.js";
 import { pricesToday } from "./overview.js";
 import { PowerDetail } from "../components/power-detail.js";
 import { escapeHtml, fmt, fmtEnergy, fmtPower, icon } from "../utils/format.js";
@@ -187,7 +187,8 @@ export class PowerSection extends Section {
       const avg = this.m?.avg ? this.m.avg / 24 * 1000 : NaN;
       h.set("status", !Number.isFinite(grid) ? "Ingen data" : c.evStatus().charging ? "Bilen lader" : !Number.isFinite(avg) ? "Live" : grid > avg * 1.6 ? "Højt forbrug" : grid < avg * 0.6 ? "Lavt forbrug" : "Normalt forbrug");
       h.on(grid > 0);
-      if (po !== this._po || now !== this._ph) { this._po = po; this._ph = now; h.strip(priceStrip(pricesToday(c), now)); }
+      const pk = stripPlanKey(c);
+      if (po !== this._po || now !== this._ph || pk !== this._pk) { this._po = po; this._ph = now; this._pk = pk; h.strip(priceStrip(pricesToday(c), now, stripPlans(c))); }
     }
     const va = c.num("grid_apparent");
     this.text("mainVa", Number.isFinite(va) ? `${fmt(va, 0)} VA` : "—");

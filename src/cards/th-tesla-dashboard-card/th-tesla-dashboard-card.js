@@ -17,6 +17,7 @@
 
 import { CTL_CSS, ctlBattery, ctlLine, ctlParts, ctlStatus, ctlSummary, ctlTips, ctlTrack } from "../../shared/charge-timeline.js";
 import { chartHover } from "../../shared/chart-hover.js";
+import { collectPlans, overlay, mountTick, keepInside, legendHtml, plugOn, PLAN_CSS } from "../shared/price-plan.js";
 import { rsClock, rsDateInput, rsDays, rsEpoch, rsLabel, rsNearestAt, rsNext, rsOnceAt, rsQuickDate, rsTime } from "../../shared/ready-schedule.js";
 
 const TTD_VERSION = "1.23.2";
@@ -495,6 +496,8 @@ function ttdNormalizeConfig(raw) {
       ? { path: vehicle.photos.cable.path, width: Number(vehicle.photos.cable.width), height: Number(vehicle.photos.cable.height) } : null,
     smart_charge: typeof config.smart_charge === "string" && config.smart_charge.includes(".") ? config.smart_charge.trim()
       : typeof config.ev_ledger === "string" && config.ev_ledger.includes(".") ? config.ev_ledger.trim() : null,
+    // The shared plan layer of every price graph (sparetilstand, planned loads); power_save: false hides it (Claude AI, 2026-12-03).
+    power_save: config.power_save, planned: config.planned,
 
     charger_label: typeof config.charger_label === "string" && config.charger_label.trim() ? config.charger_label.trim() : null,
     confirm_mode_change: config.confirm_mode_change !== false,
@@ -645,7 +648,7 @@ ${cfg.smart_charge ? `<section class="panel plan sc" data-r="plan" aria-label="S
   <header class="ph">${ttdIcon("mdi:clock-outline", "ph-i")}<div class="ph-t"><h3>Smart opladning</h3><p data-r="scSub">${TTD_DASH}</p></div><span class="badge" data-r="scBadge"><span data-r="scBadgeText">${TTD_DASH}</span></span></header>
   <div class="sc-modes" role="radiogroup" aria-label="Ladeplan">${TTD_SC_MODES.map(([key, label, icon]) => `<button type="button" role="radio" aria-checked="false" data-scmode="${key}">${ttdIcon(icon)}<span>${label}</span>${ttdIcon("mdi:star", "sc-star")}</button>`).join("")}</div>
   <button type="button" class="btn go wide sc-confirm" data-scconfirm data-r="scConfirm" hidden>Bekræft billigst</button>
-  <div class="sc-time" data-r="scTime"><div class="sc-chart" data-r="scChart" hidden></div><div class="sc-track" data-r="scTrack"></div><div class="sc-axis"><span data-r="scAxisL">Nu</span><span data-r="scAxisM"></span><span data-r="scAxisR"></span></div><p class="sc-hint" data-r="scHint" hidden></p><p class="sc-hint sc-wait" data-r="scWait" hidden></p><p class="sc-hint sc-late" data-r="scLate" hidden></p></div>
+  <div class="sc-time" data-r="scTime"><div class="sc-chart" data-r="scChart" hidden></div><div class="sc-track" data-r="scTrack"></div><div class="sc-axis"><span data-r="scAxisL">Nu</span><span data-r="scAxisM"></span><span data-r="scAxisR"></span></div><div class="ppo-lg" data-r="scPlans"></div><p class="sc-hint" data-r="scHint" hidden></p><p class="sc-hint sc-wait" data-r="scWait" hidden></p><p class="sc-hint sc-late" data-r="scLate" hidden></p></div>
   <div class="sc-hold" data-r="scHold" hidden>${ttdIcon("mdi:cash-clock", "ic amber")}<span><b data-r="scHoldT"></b><small data-r="scHoldS"></small><small class="sc-later" data-r="scHoldW"></small></span>
     <div class="sc-choice" role="radiogroup" aria-label="Ladning over prisgrænsen"><button type="button" role="radio" aria-checked="false" data-scwait="on" data-r="scWaitOn">Vent med resten</button><button type="button" role="radio" aria-checked="false" data-scwait="off" data-r="scWaitOff">Lad til målet</button></div></div>
   <div class="box plan-top">${cell("sc:next_charge_start", "mdi:clock-start", "blue", "scStart", "Næste start", `<em data-r="scStartDay"></em>`)}${cell("sc:next_charge_end", "mdi:check-circle-outline", "green", "scEnd", "Forventet slut", `<em data-r="scEndDay"></em>`)}${cell("sc:planned_cost", "mdi:cash", "amber", "scCost", "Planlagt pris", `<em data-r="scKwh"></em>`)}</div>
@@ -2778,7 +2781,7 @@ class ThTeslaDashboardCard extends HTMLElement {
     })();
     const marks = [deadline && deadline.getTime() <= until ? { left: at(deadline), kind: "deadline" } : null, trip && trip.getTime() <= until ? { left: at(trip), kind: "trip" } : null].filter(Boolean);
     const next = blocks[0];
-    // The prices the plan chose from (EV Ledger): a small chart of when the car charges – also before it is plugged in.
+    // The prices the plan chose from (EV Ledger): a small chart of when the car charges (the prices also before it is plugged in, the charging only while it is).
     const minutes = Number(plan.slot_minutes) || 15;
     const slots = (Array.isArray(plan.prices) ? plan.prices : []).map((x) => ({ s: Date.parse(x?.t), p: Number(x?.p), est: !!x?.e }))
       .map((x) => ({ ...x, e: x.s + minutes * 60000 })).filter((x) => Number.isFinite(x.s) && Number.isFinite(x.p) && x.e > now && x.s < until);
@@ -2790,8 +2793,12 @@ class ThTeslaDashboardCard extends HTMLElement {
       && (plan.limit_ask == null || plan.limit_ask === true || this._sc("price_limit_wait")?.state === "on");
     const limitP = limitOn && plan.price_limit != null && Number.isFinite(Number(plan.price_limit)) ? Number(plan.price_limit) : null;
     const hOf = (p) => 0.22 + 0.78 * (hi > lo ? (p - lo) / (hi - lo) : 0.5);
+    // The car is drawn as charging only while it is plugged in (shared rule of every price graph, Claude AI 2026-12-03); unplugged the
+    // hint below says what would happen.
+    const ids = this._scIds();
+    const plugged = plugOn(this._hass, { plan: ids.next_charge_start, mode: ids.charge_mode }, statusKey !== "disconnected");
     const chart = slots.map((x) => {
-      const left = at(new Date(Math.max(x.s, now))); const on = blocks.some((b) => x.s < b.end.getTime() && x.e > b.start.getTime());
+      const left = at(new Date(Math.max(x.s, now))); const on = plugged && blocks.some((b) => x.s < b.end.getTime() && x.e > b.start.getTime());
       const over = limitP != null && x.p > limitP;
       return { left, width: at(new Date(Math.min(x.e, until))) - left, h: hOf(x.p), on, est: x.est, over: over && !on, dear: over && on, late: on && inLate(x.s, x.e),
         title: `${f.time(new Date(x.s))} · ${f.number(x.p, 2)} kr/kWh${on ? (over ? " · lader over grænsen" : " · lader") : over ? " · over grænsen" : ""}` };
@@ -2856,7 +2863,10 @@ class ThTeslaDashboardCard extends HTMLElement {
     return {
       badge: { text: label, tone }, sub: sub.join(" · ") || TTD_DASH,
       mode, modes: Array.isArray(modeObj?.attributes?.options) ? modeObj.attributes.options.map(String) : TTD_SC_MODES.map(([key]) => key),
-      segments, marks, chart, late, topUp: this._scTopUp(f, topA), axisRight: f.dayTime(new Date(until)), axisMid: next ? `${f.time(next.start)}–${f.time(blocks.length === 1 ? lastEnd : next.end)}` : "",
+      segments, marks, chart, late,
+      // Shared plan layer (sparetilstand etc.) over the price bars; the car itself is the green bars, never a second time.
+      plans: collectPlans(this._hass, { power_save: this._cfg.power_save, planned: this._cfg.planned }).filter((p) => !p.car), win: { t0: now, t1: until },
+      topUp: this._scTopUp(f, topA), axisRight: f.dayTime(new Date(until)), axisMid: next ? `${f.time(next.start)}–${f.time(blocks.length === 1 ? lastEnd : next.end)}` : "",
       hint: statusKey === "disconnected" && next ? `Sættes bilen til nu, lader den ${f.dayTime(next.start)}–${f.time(blocks.length === 1 ? lastEnd : next.end)}${blocks.length > 1 ? ` (+${blocks.length - 1} perioder)` : ""}${cost != null ? ` · ${ttdJoin(f.number(cost, 2), costUnit)}` : ""}` : "",
       // Unplugged the plan is only what would happen if it were plugged in now (the hint says so): no start or end
       // time that reads as if it will charge (user, 2026-10-16).
@@ -3522,7 +3532,7 @@ class ThTeslaDashboardCard extends HTMLElement {
   /* ------------------------------------------------------ DOM */
 
   _build() {
-    this.shadowRoot.innerHTML = `<style>${TTD_STYLES}</style>${ttdTemplate(this._cfg)}`;
+    this.shadowRoot.innerHTML = `<style>${TTD_STYLES}${PLAN_CSS}</style>${ttdTemplate(this._cfg)}`;
     this._r = {};
     for (const el of this.shadowRoot.querySelectorAll("[data-r]")) this._r[el.dataset.r] = el;
     this._moreEls = [...this.shadowRoot.querySelectorAll("[data-more]")];
@@ -3925,7 +3935,8 @@ class ThTeslaDashboardCard extends HTMLElement {
       }
     }
     this._scBars = sc.chart;
-    const chartSig = JSON.stringify([sc.chart, sc.marks, sc.limitLine]);
+    const po = overlay(sc.plans || [], sc.win.t0, sc.win.t1);
+    const chartSig = JSON.stringify([sc.chart, sc.marks, sc.limitLine, po.html]);
     if (r.scChart && r.scChart.dataset.sig !== chartSig) {
       r.scChart.dataset.sig = chartSig;
       const H = 60;
@@ -3933,9 +3944,13 @@ class ThTeslaDashboardCard extends HTMLElement {
       r.scChart.innerHTML = sc.chart.length ? `<svg viewBox="0 0 1000 ${H}" preserveAspectRatio="none" role="img" aria-label="Priser og ladetider">${sc.chart.map((b) => {
         const h = Math.max(3, b.h * (H - 4));
         return `<rect x="${(b.left * 10).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${Math.max(b.width * 10 - 1.5, 1).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" class="${b.on ? "on" : ""}${b.late ? " late" : ""}${b.over ? " over" : ""}${b.dear ? " dear" : ""}${b.est ? " est" : ""}"></rect>`;
-      }).join("")}${sc.marks.map((m) => `<line x1="${m.left * 10}" x2="${m.left * 10}" y1="0" y2="${H}" class="${m.kind}"/>`).join("")}${ly != null ? `<line x1="0" x2="1000" y1="${ly.toFixed(1)}" y2="${ly.toFixed(1)}" class="limit"/>` : ""}</svg>${ly != null ? `<span class="sc-lim" style="top:${((ly / H) * 100).toFixed(1)}%">Senere ca. ${ttdEsc(sc.limitLine.label)}</span>` : ""}` : "";
+      }).join("")}${sc.marks.map((m) => `<line x1="${m.left * 10}" x2="${m.left * 10}" y1="0" y2="${H}" class="${m.kind}"/>`).join("")}${ly != null ? `<line x1="0" x2="1000" y1="${ly.toFixed(1)}" y2="${ly.toFixed(1)}" class="limit"/>` : ""}</svg>${ly != null ? `<span class="sc-lim" style="top:${((ly / H) * 100).toFixed(1)}%">Senere ca. ${ttdEsc(sc.limitLine.label)}</span>` : ""}${po.html ? `<div class="ppo" style="--ppo-b:0px">${po.html}</div>` : ""}` : "";
+      const layer = r.scChart.querySelector(".ppo");
+      if (layer) mountTick(layer, po);
     }
+    if (r.scPlans) { const lg = legendHtml(sc.plans || [], Date.now()); if (r.scPlans._v !== lg) { r.scPlans._v = lg; r.scPlans.innerHTML = lg; } r.scPlans.classList.toggle("on", !!lg && !!sc.chart.length); }
     if (r.scChart) r.scChart.hidden = !sc.chart.length;
+    { const layer = r.scChart?.querySelector(".ppo"); if (layer) keepInside(layer, r.scChart.getBoundingClientRect()); }
     if (r.scTrack) r.scTrack.hidden = !!sc.chart.length;
     this._t("scHint", sc.hint);
     if (r.scHint) r.scHint.hidden = !sc.hint;

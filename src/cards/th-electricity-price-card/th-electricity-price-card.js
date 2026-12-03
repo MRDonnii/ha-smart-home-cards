@@ -17,44 +17,14 @@
  */
 import { isNewLook, lookFormSchema, LOOK_LABELS } from '../../shared/look.js';
 import { smilPause } from '../../shared/smil-pause.js';
-import { levelName as psName, levelNames, levelColors } from '../shared/power-save.js';
+import { planLevels, runPieces, ti, collectPlans, overlay, mountTick, plugId as sharedPlugId, plugOn as sharedPlugOn, nextCheap as sharedNextCheap, legendHtml, hoverHtml, PLAN_CSS } from '../shared/price-plan.js';
+export { planLevels, runPieces };
 
 const TEP_VER = '1.21.0';
 const LEVEL_NAME = ['Billig', 'Normal pris', 'Dyrt', 'Meget dyrt', 'Ekstremt dyrt'], LEVEL_COL = ['var(--good)', 'var(--warn)', 'var(--bad)', 'var(--bad)', 'var(--xbad,#ff4d8d)'];
 
 const tn = (v, d = 2) => (Number.isFinite(v) ? v : 0).toLocaleString('da-DK', { minimumFractionDigits: d, maximumFractionDigits: d });
 const tt = d => `${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
-/** Level parts of a sparetilstand plan (attribute perioder[].niveauer) → [{ t, e, n }] in ms; [] when there are none. */
-export function planLevels(perioder) {
-  if (!Array.isArray(perioder)) return [];
-  const out = [];
-  for (const p of perioder) for (const x of Array.isArray(p?.niveauer) ? p.niveauer : []) {
-    const t = Date.parse(x?.start), e = Date.parse(x?.slut);
-    if (Number.isFinite(t) && Number.isFinite(e) && e > t && x.niveau) out.push({ t, e, n: String(x.niveau) });
-  }
-  return out.sort((a, b) => a.t - b.t);
-}
-/** One run [a, z) cut into level pieces; parts without a level keep n = null (the plan's own colour). */
-export function runPieces(a, z, lv) {
-  const out = []; let c = a;
-  for (const x of lv || []) { if (x.e <= c || x.t >= z) continue; if (x.t > c) out.push({ t: c, e: x.t, n: null }); const e = Math.min(x.e, z); out.push({ t: Math.max(x.t, c), e, n: x.n }); c = e; if (c >= z) break; }
-  if (c < z) out.push({ t: c, e: z, n: null });
-  return out;
-}
-const TI = {
-  bolt: '<path d="M13 2.5 5.5 13.5H11L9.8 21.5 18.5 9.5H13l1-7Z"/>', line: '<path d="M3 17l5-6 4 3 6-8 3 3"/>', bars: '<path d="M5 20v-7M10 20V8M15 20v-5M20 20V5"/>',
-  car: '<path d="M5 16.5V12l2-5.2A2 2 0 0 1 8.9 5.5h6.2a2 2 0 0 1 1.9 1.3l2 5.2v4.5"/><path d="M3.5 16.5h17v2.5a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1v-1H7v1a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1Z"/><path d="M5 12h14M7.5 14.5h1M15.5 14.5h1"/>',
-  plug: '<path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0Z"/><path d="M12 17v4"/>',
-  wash: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><circle cx="12" cy="13.5" r="4.3"/><path d="M7.5 6.5h2M13 6.5h3.5"/>',
-  dry: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><circle cx="12" cy="13.5" r="4.3"/><path d="M9.7 13.8c.8-1.4 1.6-1.4 2.3 0s1.6 1.4 2.3 0"/><path d="M7.5 6.5h2M13 6.5h3.5"/>',
-  dish: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M4 8h16M7.5 5.5h.01M10.5 5.5h.01"/><circle cx="12" cy="14.5" r="3.4"/>',
-  heat: '<path d="M12 3.5c1 3-3.5 4.6-3.5 9a3.5 3.5 0 0 0 7 0c0-1.7-.7-2.7-1.4-3.7-.3 1-.9 1.6-1.6 1.7.5-2.5-.1-5-.5-7Z"/><path d="M8 20.5h8"/>',
-  tip: '<path d="M12 3.5a6 6 0 0 0-3.5 10.9c.7.6 1 1.3 1 2.1h5c0-.8.3-1.5 1-2.1A6 6 0 0 0 12 3.5Z"/><path d="M9.8 19.5h4.4M10.6 21.5h2.8"/>',
-  x: '<path d="M6 6l12 12M18 6 6 18"/>', chev: '<path d="M6.5 9.5l5.5 5.5 5.5-5.5"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-  leaf: '<path d="M5 19c0-8 5-13.5 14.5-14.5C18.5 14 13 19 5 19Z"/><path d="M5 19c3-4 6-7 9.5-9"/>',
-  peak: '<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17.2v.01"/>', leaf: '<path d="M5 19c0-9 5-14 15-14 0 10-5 15-14 15"/><path d="M5 19c3-5 6-7.5 10-9"/>',
-};
-const ti = (k, s = 16, sw = 1.7) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none" aria-hidden="true">${TI[k] || ''}</svg>`;
 const tm = m => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)} t${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
 // Standardenhederne i anbefalingerne: vises kun når deres pris-/kørselsføler eller running-sensor findes i HA. entity = sensor med kwh_pr_koersel og varighed_min som attributter.
 const TEP_DEV = [
@@ -63,7 +33,7 @@ const TEP_DEV = [
   { name: 'Opvaskemaskine', icon: 'dish', entity: 'sensor.opvaskemaskine_estimeret_pris', running: 'binary_sensor.opvaskemaskine_running', kwh: 1.3, minutes: 160 },
 ];
 
-const TEP_CSS = `
+const TEP_CSS = PLAN_CSS + `
 :host{display:block;--acc:var(--dashboard-accent,#e8c37e);--good:var(--dashboard-success,#6be3a8);--warn:var(--dashboard-warning,#e8c37e);--bad:var(--dashboard-danger,#ff9e7a);
   --ev:var(--dashboard-ev,#b7a4ff);--ink:var(--primary-text-color,#f4f1ea);--mut:var(--secondary-text-color,rgba(244,241,234,.58));--hair:var(--dashboard-border-neutral,rgba(127,145,165,.18));
   color:var(--ink);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
@@ -155,32 +125,14 @@ const TEP_CSS = `
 .nx.on{display:flex}
 .nx>span{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;white-space:nowrap}.nx>span>span{overflow:hidden;text-overflow:ellipsis}.nx svg{flex:none}
 .nx .nc svg{color:var(--c)}.nx .nc>span{color:var(--ink);font-weight:600}.nx .nc b{font-weight:700;color:var(--c);font-variant-numeric:tabular-nums}
-.nx .pl svg{color:var(--ev)}.nx .pl b{font-weight:700}
-.pc .pln{position:absolute;z-index:1;top:0;bottom:var(--gb);pointer-events:none;background:linear-gradient(to top,color-mix(in srgb,var(--ev) 22%,transparent),transparent 28%)}
-.pc .pln::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px;background:var(--ev);box-shadow:0 0 8px color-mix(in srgb,var(--ev) 60%,transparent)}
-.pc .pln.ico{background:none}.pc .pln.ico::after{display:none}
-.pc .pln span{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);display:grid;place-items:center;width:16px;height:16px;border-radius:50%;color:var(--ev);background:color-mix(in srgb,var(--ev) 22%,var(--surface,#0e1218));box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ev) 70%,transparent),0 2px 6px rgba(0,0,0,.4)}
-.pc .pln span svg{width:10px;height:10px}
-.pc .pln.pslv::after{border-radius:0;background:var(--lvc);box-shadow:0 0 8px color-mix(in srgb,var(--lvc) 60%,transparent)}
-.nx .plv{display:inline-flex;flex:none;gap:1px;width:38px;height:6px;border-radius:3px;overflow:hidden}.nx .plv i{display:block;min-width:2px}
 .pc .tip em.pt2{color:var(--ev)}
 .pc .chg{position:absolute;top:0;bottom:var(--gb);pointer-events:none}
 .pc .chg::after{content:"";position:absolute;left:12%;right:12%;bottom:0;height:3px;border-radius:3px;background:var(--ev);box-shadow:0 0 10px 1px color-mix(in srgb,var(--ev) 60%,transparent);opacity:.8}
 .pc .chg span{position:absolute;top:4px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:2px 6px;border-radius:99px;font-size:9px;font-weight:800;letter-spacing:.06em;color:var(--ev);background:color-mix(in srgb,var(--ev) 16%,rgba(10,12,18,.6));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ev) 40%,transparent);backdrop-filter:blur(4px);white-space:nowrap}
 /* Planmærker ovenpå søjlerne (Claude AI, 2026-12-03; bruger: "Det skal jo næsten ligge ovenpå og have en farve, som passer, så det kan ses på alle grafer"):
    alle bånd, linjer og ikoner ligger over søjlerne; ikonet har fuld planfarve med lys ring og mørk kant, så det kan ses på røde, blå og grønne søjler i både mørkt og lyst tema */
-.pc .pln,.pc .chg,.pc .band{z-index:3}
-.pc .pln::after{height:4px;bottom:0;box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 8px color-mix(in srgb,var(--ev) 60%,transparent)}
-.pc .pln.pslv::after{box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 8px color-mix(in srgb,var(--lvc) 60%,transparent)}
 .pc .chg::after{height:4px;opacity:1;box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 10px 1px color-mix(in srgb,var(--ev) 60%,transparent)}
 .pc .band.cheaper::after{height:4px;box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 10px 1px color-mix(in srgb,var(--good) 55%,transparent)}
-.pc .pln span{bottom:5px;width:19px;height:19px;color:#10131a;background:var(--ev);box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
-.pc .pln.pslv span{background:var(--lvc,var(--ev))}
-.pc .pln span svg{width:11px;height:11px}
-.pc .plm{position:absolute;z-index:4;bottom:5px;transform:translateX(-50%);pointer-events:none;transition:left 1.2s linear,opacity .6s;width:19px;height:19px}
-.pc .plm span{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;color:#10131a;background:var(--lvc,var(--ev));box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
-.pc .plm span svg{width:11px;height:11px}
-.pc .plpast{position:absolute;z-index:3;bottom:0;height:4px;pointer-events:none;background:color-mix(in srgb,var(--surface,#0e1218) 45%,transparent);transition:width 1.2s linear}
 .pc .chg span{color:#fff;background:color-mix(in srgb,var(--ev) 55%,rgba(10,12,18,.85));box-shadow:0 0 0 1px rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.45)}
 .pc .band.cheaper span{color:#fff;background:color-mix(in srgb,var(--good) 45%,rgba(10,12,18,.85));box-shadow:0 0 0 1px rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.45)}
 .pc .tip{position:absolute;top:0;padding:7px 10px;border-radius:11px;background:var(--surface,rgba(14,16,24,.95));box-shadow:0 10px 30px -8px rgba(0,0,0,.6),inset 0 0 0 1px var(--hair);font-size:11px;color:var(--mut);white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,-110%);transition:opacity .15s;z-index:3}
@@ -348,7 +300,7 @@ class ThElectricityPriceCard extends HTMLElement {
         <div class="ctl"><div class="seg" id="st"><button data-s="line" title="Linje" aria-label="Linje">${ti('line', 15)}</button><button data-s="bar" title="Søjler" aria-label="Søjler">${ti('bars', 15)}</button></div>
           <div class="seg m" id="md"><button data-m="24">24 t</button><button data-m="48">48 t</button><button data-m="7">7 dage</button></div></div>
         <div class="big"><span id="now">–</span><i class="lv" id="live" title="Strømligning"></i></div><div class="comp"><div class="bar" id="cbar"></div><div class="lg" id="clg"></div></div></div>
-      <div class="ev" id="ev"></div><div class="nx" id="nx"></div>
+      <div class="ev" id="ev"></div><div class="nx ppo-lg" id="nx"></div>
       <div class="pc" id="pc"><svg id="svg" preserveAspectRatio="none"></svg><div id="ov"></div><div class="tip" id="tip"></div></div>
       <div class="days" id="days"></div>
       <dialog class="adv" id="adv" aria-label="Anbefalinger ud fra elprisen"></dialog></ha-card>`;
@@ -369,7 +321,7 @@ class ThElectricityPriceCard extends HTMLElement {
   }
   // The chart's SVG animations (sweeps, rings, bubbles, glow) run only while the card can be seen and someone uses the
   // screen (Claude AI, 2026-10-27; optimisation round: they cost layout and paint every frame and never rested).
-  disconnectedCallback() { clearInterval(this._mkT); this._mkT = null; this._ro?.disconnect(); this.closeAdvice(); this._smil?.disconnect(); }
+  disconnectedCallback() { this._ro?.disconnect(); this.closeAdvice(); this._smil?.disconnect(); }
   connectedCallback() { if (this._ro && this.shadowRoot?.getElementById('pc')) this._ro.observe(this.shadowRoot.getElementById('pc')); (this._smil ||= smilPause(this, () => this.shadowRoot)).connect(); }
   $(id) { return this.shadowRoot.getElementById(id); }
   set(id, h) { const e = this.$(id); if (e && e._v !== h) { e.innerHTML = h; e._v = h; } }
@@ -409,12 +361,8 @@ class ThElectricityPriceCard extends HTMLElement {
   // Stikket (Claude AI, 2026-12-03; bruger: "den skal kun vise, at den er planlagt, hvis bilen er sat til laderen"): kablet læses fra
   // charge.cable, ellers findes EV Ledgers "<bil>_plugged_in" ved siden af planen (samme enhed i registret, ellers ud fra id'et).
   // Ukendt/utilgængeligt tæller som ikke sat til.
-  plugId() { const c = this.cfg.charge || {}; if (c.cable) return c.cable;
-    const reg = this._h?.entities, own = reg?.[c.plan] || reg?.[c.mode];
-    if (own?.device_id) { const hit = Object.values(reg).find(e => e.device_id === own.device_id && e.platform === own.platform && /^binary_sensor\..*_plugged_in$/.test(e.entity_id)); if (hit) return hit.entity_id; }
-    const m = /^(?:sensor|select)\.(.+?)_(?:next_charge_start|charge_mode)$/.exec(c.plan || '') || /^select\.(.+)_charge_mode$/.exec(c.mode || '');
-    return m ? `binary_sensor.${m[1]}_plugged_in` : ''; }
-  plugOn(ch) { const id = this.plugId(); return id && this._h?.states[id] ? this._h.states[id].state === 'on' : !!ch; }
+  plugId() { return sharedPlugId(this._h, this.cfg.charge); }
+  plugOn(ch) { return sharedPlugOn(this._h, this.cfg.charge, !!ch); }
   armed() { return !!this._armAt && Date.now() - this._armAt < 4000; }
   // Svaret på EV Ledgers prisspørgsmål (bruger, 2026-10-15): vent med resten eller lad til målet; første tryk gør klar, andet sender
   chooseWait(on) {
@@ -629,79 +577,14 @@ class ThElectricityPriceCard extends HTMLElement {
   // Planlagte store forbrugere (Claude AI, 2026-12-02; bruger: "marker i grafen, hvornår bilen og andre store planlagte forbrugere
   // kører"). Bilens plan fra EV Ledger (charge.plan) vises også før bilen er sat til – så er den svagere; andre forbrugere kun med
   // en rigtig plan (attributten blocks), aldrig gættet. Blokke med under 20 min imellem tegnes som ét bånd.
-  planned(ch) {
-    const P = this.cfg.planned; if (!this._h) return [];
-    const out = [], now = Date.now();
-    // Sparetilstand (Claude AI, 2026-12-03): its plan is shown by default when the integration is there (power_save: false hides it,
-    // power_save: <entity> picks another plan sensor).
-    const add = (id, name, icon, extra = {}) => {
-      const bl = this._h.states[id]?.attributes?.blocks; if (!Array.isArray(bl)) return;
-      const blocks = bl.map(b => ({ t: Date.parse(b.start), e: Date.parse(b.end) })).filter(b => Number.isFinite(b.t) && Number.isFinite(b.e) && b.e > now).sort((a, b) => a.t - b.t);
-      const runs = []; for (const b of blocks) { const l = runs[runs.length - 1]; if (l && b.t - l.e < 20 * 6e4) l.e = Math.max(l.e, b.e); else runs.push({ ...b }); }
-      // Sparetilstand (Claude AI, 2026-12-03): perioder[].niveauer = niveauet i hver del af perioden → båndet farves pr. niveau
-      const lv = planLevels(this._h.states[id]?.attributes?.perioder), base = id.replace(/^sensor\./, '').replace(/_plan$/, '');
-      const da = this._h.states[`sensor.${base}_dele`]?.attributes || {};
-      const col = { ...levelColors(levelNames(this._h.states[id]?.attributes?.niveauer, da.niveauer)), ...(da.niveau_farver || {}) };
-      const lvName = (n) => da.niveau_navne?.[n] || psName(n);
-      if (runs.length) out.push({ id, name, icon, blocks, runs, lv, col, lvName, ...extra });
-    };
-    const ps = this.cfg.power_save === false ? null : typeof this.cfg.power_save === 'string' ? this.cfg.power_save : 'sensor.sparetilstand_plan';
-    const psOn = ps && this._h.states[ps]?.attributes?.perioder && !(Array.isArray(P) && P.some(x => x?.entity === ps));
-    if (!P && !psOn) return [];
-    const c = this.cfg.charge;
-    if (P && c?.plan) { const mode = (c.mode && this._h.states[c.mode]?.state) || this._h.states[c.plan]?.attributes?.mode;
-      if (!!ch && this.plugOn(ch) && mode && !['off', 'manual', 'unknown', 'unavailable'].includes(mode)) add(c.plan, c.name || 'Bilen', 'car', { car: true, live: !!ch && this.plugOn(ch) }); }
-    if (Array.isArray(P)) for (const x of P) if (x?.entity && x.entity !== c?.plan) add(x.entity, x.name || this._h.states[x.entity]?.attributes?.friendly_name || 'Plan', TI[x.icon] ? x.icon : 'bolt');
-    if (psOn) add(ps, 'Sparetilstand', 'leaf');
-    return out;
-  }
+  planned(ch) { return collectPlans(this._h, this.cfg, !!ch); }
   // "Næste billige periode" (Claude AI, 2026-12-02): det næste sammenhængende stykke på mindst en time med de billigste priser de
   // næste 24 timer (hver pris med sin egen længde – kvarter eller time). Billigst = i det laveste prisniveau og højst 10 % (mindst
   // 15 øre) over den laveste pris; findes der ikke en hel time dér, vides grænsen lidt ad gangen op til niveauets loft. Er man
   // allerede i stykket, står der, hvor længe det varer.
-  nextCheap(all, now) {
-    const fut = all.filter(p => p.e > now && p.t < now + 24 * 36e5).sort((a, b) => a.t - b.t); if (!fut.length) return null;
-    const L = Math.min(...fut.map(p => this.level(p.p))), inL = fut.filter(p => this.level(p.p) === L), lo = Math.min(...inL.map(p => p.p)), top = Math.max(...inL.map(p => p.p));
-    const long = r => r && r.e - r.t >= 36e5 - 1000, fin = r => ({ ...r, L, avg: r.s / r.d, f: fut.some(q => q.f && q.t < r.e && q.e > r.t) });
-    for (let k = 0; k < 40; k++) {
-      const lim = Math.min(top, lo + Math.max(.15, lo * .1) * (1 + k * .5)); let run = null;
-      for (const p of fut) {
-        const a = Math.max(p.t, now), d = p.e - a;
-        if (this.level(p.p) !== L || p.p > lim + 1e-9) { if (long(run)) return fin(run); run = null; continue; }
-        if (run && p.t - run.e < 1000) { run.e = p.e; run.s += p.p * d; run.d += d; continue; }
-        if (long(run)) return fin(run);
-        run = { t: a, e: p.e, s: p.p * d, d };
-      }
-      if (long(run)) return fin(run);
-      if (lim >= top) break;
-    }
-    return null;
-  }
-  mkTick() {
-    const tw = this._tw, el = this.$('ov'); if (!tw || !el || !this._mk) return;
-    const now = Date.now(), pos = t => Math.max(0, Math.min(100, (t - tw.t0) / (tw.t1 - tw.t0) * 100));
-    this._mk.forEach((m, i) => { const c = Math.max(m.a, Math.min(m.z, now)), pm = el.querySelector(`.plm[data-i="${i}"]`), pp = el.querySelector(`.plpast[data-i="${i}"]`);
-      if (pm) { const pc2 = m.pieces.find(x => x.n && c >= x.t && c < x.e) || m.pieces.find(x => x.n && x.e >= c) || m.pieces.find(x => x.n);
-        pm.style.left = `${Math.max(1.5, Math.min(98.5, pos(c)))}%`; pm.style.opacity = now >= m.z ? 0 : 1; if (pc2?.n) pm.style.setProperty('--lvc', m.col[pc2.n] || 'var(--ev)'); }
-      if (pp) { const l = pos(m.a); pp.style.left = `${l}%`; pp.style.width = `${Math.max(0, pos(Math.min(now, m.z)) - l)}%`; } });
-  }
-  nxRow(all, plans, now) {
-    const el = this.$('nx'); if (!el) return;
-    const hm = d => (d.getMinutes() ? tt(d) : String(d.getHours()).padStart(2, '0'));
-    let h = '';
-    if (this.cfg.next_cheap) { const w = this.nextCheap(all, now);
-      if (w) { const a = new Date(w.t), b = new Date(w.e);
-        const txt = w.t <= now + 6e4 ? `Billigste strøm nu – til kl. ${hm(b)}` : `Næste billige periode${this.dayWord(w.t, now)} kl. ${hm(a)}–${hm(b)}`;
-        h += `<span class="nc" style="--c:${LEVEL_COL[w.L]}" title="${LEVEL_NAME[w.L]} · snit ${tn(w.avg)} kr/kWh${w.f ? ' · prognose' : ''}">${ti('leaf', 12, 2)}<span>${txt}</span><b>${tn(w.avg)} kr</b></span>`; } }
-    for (const p of plans) { const r = p.runs.find(x => x.e > now); if (!r) continue; const last = p.runs.filter(x => x.t < r.t + 24 * 36e5).pop();
-      const when = `${r.t <= now ? 'nu' : `${this.dayWord(r.t, now).trim() ? this.dayWord(r.t, now).trim() + ' ' : ''}${tt(new Date(r.t))}`}–${tt(new Date(last.e))}`;
-      const segs = runPieces(Math.max(r.t, now), last.e, p.lv).filter(x => x.n), lvTxt = segs.map(x => `${p.lvName(x.n).toLowerCase()} ${tt(new Date(x.t))}–${tt(new Date(x.e))}`).join(', ');
-      const bar = segs.length ? `<i class="plv" aria-hidden="true">${segs.map(x => `<i style="flex:${x.e - x.t};background:${p.col[x.n] || 'var(--ev)'}"></i>`).join('')}</i>` : '';
-      const lv0 = segs[0]?.n, lvB = lv0 ? ` <b style="color:${p.col[lv0] || 'var(--ev)'}">${this.esc(p.lvName(lv0).toLowerCase())}</b>` : '';
-      const nm = p.name;
-      h += `<span class="pl${segs.length ? ' lvl' : ''}" title="${this.esc(p.name)}: ${p.car ? 'ladning planlagt' : 'planlagt'} ${when}${lvTxt ? ` · ${this.esc(lvTxt)}` : ''}">${ti(p.icon, 12, 2)}<span>${this.esc(nm)}${lvB} ${when}</span>${bar}</span>`; }
-    if (el._v !== h) { el._v = h; el.innerHTML = h; } el.classList.toggle('on', !!h);
-  }
+  nextCheap(all, now) { return sharedNextCheap(all, now, p => this.level(p)); }
+  nxRow(all, plans, now) { const el = this.$('nx'); if (!el) return; const h = legendHtml(plans, now, this.cfg.next_cheap ? { cheap: { all, level: p => this.level(p) } } : {});
+    if (el._v !== h) { el._v = h; el.innerHTML = h; } el.classList.toggle('on', !!h); }
   chart(ch) {
     const C = this.cfg, { act, lastA, all } = this.slots(); const pc = this.$('pc');
     const plans = this.planned(ch); this.nxRow(all, plans, Date.now());
@@ -863,33 +746,19 @@ class ThElectricityPriceCard extends HTMLElement {
       if (big && big.t < t1) { const l = Math.max(0, X(big.t) / W * 100), r = Math.min(100, X(big.e) / W * 100);
         const top = Math.max(...all.filter(p => p.t < big.e && p.e > big.s).map(p => p.p)), xt = top >= LV.extreme;
         ov += `<div class="band hot${xt ? ' xt' : ''}" style="left:${l}%;width:${Math.max(.6, r - l)}%"><span>${ti('peak', 9, 2.4)}${xt ? 'EKSTREMT DYRT' : 'MEGET DYRT'}</span></div>`; } }
-    // planlagte forbrugere: et svagt bånd pr. kørsel og et lille ikon over den længste; bilen, der er sat til, har sin egen
-    // tegning ovenfor (lilla væske og LADER), så den får kun båndet, når den endnu ikke er sat til
-    // Sparetilstand-ikonet er en fremdriftsmarkør (Claude AI, 2026-12-03; bruger: "den skal følge med tiden"): midt i en igangværende
-    // periode står den ved nu og glider videre hvert 15. sekund; før perioden ved starten, efter den skjules den. Det passerede stykke
-    // af bundlinjen dæmpes let. Bilens ikon er uændret (midt over den længste kørsel).
-    this._mk = []; this._tw = { t0, t1 };
-    for (const p of plans) { const vis = p.runs.filter(r => r.e > t0 && r.t < t1); if (!vis.length) continue;
-      const prog = !p.car && p.lv.length > 0;
-      const big = prog ? (vis.find(r => r.t <= now && r.e > now) || vis[0]) : vis.reduce((m, r) => (r.e - r.t > m.e - m.t ? r : m));
-      for (const r of vis) { const a = Math.max(r.t, t0), z = Math.min(r.e, t1), mid = (r.t + r.e) / 2;
-        for (const pc2 of runPieces(a, z, p.lv)) { const l = Math.max(0, X(pc2.t) / W * 100), rr = Math.min(100, X(pc2.e) / W * 100), icon = !prog && r === big && pc2.t <= Math.max(a, Math.min(z, mid)) && pc2.e >= Math.max(a, Math.min(z, mid));
-          ov += `<div class="pln${p.car ? ' car' : ''}${p.car ? ' ico' : ''}${pc2.n ? ' pslv' : ''}" style="left:${l}%;width:${Math.max(.3, rr - l)}%${pc2.n ? `;--lvc:${p.col[pc2.n] || 'var(--ev)'}` : ''}">${icon ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ''}</div>`; } }
-      if (prog) { const i = this._mk.length, a = Math.max(big.t, t0), z = Math.min(big.e, t1);
-        this._mk.push({ a, z, pieces: runPieces(a, z, p.lv), col: p.col });
-        ov += `<div class="plpast" data-i="${i}"></div><div class="plm" data-i="${i}"><span>${ti(p.icon, 11, 2.2)}</span></div>`; } }
+    // Plan layer (shared with every price graph): bands, icons on top of the bars, the sparetilstand icon that follows now
+    const po = overlay(plans, t0, t1, now); ov += `<div class="ppo" style="--ppo-b:${gb}px">${po.html}</div>`;
     const nx = X(now) / W * 100, cp = all.find(p => p.t <= now && p.e > now);
     if (cp) ov += `<div class="now" style="left:${nx}%"></div><div class="nd" style="left:${nx}%;top:${Y(cp.p) / H * (pc.clientHeight - gb)}px"></div>`;
     this.$('ov').innerHTML = ov;
-    this.mkTick(); if (this._mk.length && !this._mkT) this._mkT = setInterval(() => this.mkTick(), 15000);
+    mountTick(this.$('ov').querySelector('.ppo'), po);
     // Mærkerne står midt over deres periode, men aldrig ude over grafens kanter (Claude AI, 2026-10-16; bruger: "billigst er uden for billedet")
-    { const box = pc.getBoundingClientRect(); if (box.width) for (const sp of this.$('ov').querySelectorAll('.band span, .chg.lbl span, .pln span')) {
+    { const box = pc.getBoundingClientRect(); if (box.width) for (const sp of this.$('ov').querySelectorAll('.band span, .chg.lbl span, .ppo .pb span')) {
       const b = sp.getBoundingClientRect(), over = b.right - (box.right - 4), under = box.left + 4 - b.left;
       if (over > 0) sp.style.marginLeft = `${-over}px`; else if (under > 0) sp.style.marginLeft = `${under}px`; } }
     const tip = this.$('tip');
     pc.onpointermove = pc.onpointerdown = e => { const b = pc.getBoundingClientRect(), t = t0 + (e.clientX - b.left) / b.width * (t1 - t0), p = pts.find(q => q.t <= t && q.e > t); if (!p) { tip.style.opacity = 0; return; }
-      tip.innerHTML = `${new Date(p.t).toLocaleString('da-DK', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}${p.f ? ' · prognose' : ''}<br><b>${tn(p.p)} kr</b> · ${LEVEL_NAME[this.level(p.p)].toLowerCase()}${inCh(p) ? ` · <em>bilen lader${dear(p) ? ' – dyrt' : ''}</em>` : ''}${plans.filter(q => !(q.car && q.live) && q.runs.some(b => b.t < p.e && b.e > p.t)).map(q => { const x = (q.lv || []).find(v => v.t <= Math.max(p.t, Math.min(t, p.e - 1)) && v.e > Math.max(p.t, Math.min(t, p.e - 1)));
-        return x ? `<br><em class="pt2" style="--ev:${q.col[x.n] || 'var(--ev)'}">${this.esc(q.name)}: ${this.esc(q.lvName(x.n).toLowerCase())} ${tt(new Date(x.t))}–${tt(new Date(x.e))}</em>` : `<br><em class="pt2">${this.esc(q.name)}${q.car ? ': ladning planlagt' : ' kører (planlagt)'}</em>`; }).join('')}`;
+      tip.innerHTML = `${new Date(p.t).toLocaleString('da-DK', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}${p.f ? ' · prognose' : ''}<br><b>${tn(p.p)} kr</b> · ${LEVEL_NAME[this.level(p.p)].toLowerCase()}${inCh(p) ? ` · <em>bilen lader${dear(p) ? ' – dyrt' : ''}</em>` : ''}${hoverHtml(plans.filter(q => !(q.car && q.live)), p.t, p.e)}`;
       // Skiltet måles og holdes inde i kortet; er der ikke plads over punktet, står det under (Claude AI, 2026-10-18; den faste 70 px-klemme var for smal til lange skilte)
       const c = pc.closest('.c').getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight, py = Y(p.p) / H * (b.height - gb);
       tip.style.left = Math.max(c.left - b.left + tw / 2 + 4, Math.min(c.right - b.left - tw / 2 - 4, e.clientX - b.left)) + 'px'; tip.style.top = py + 'px';

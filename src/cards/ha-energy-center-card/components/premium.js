@@ -5,6 +5,7 @@ import { keepScroll } from "../../shared/keep-scroll.js";
 import { fetchUsage, usageHtml, usageRange, USAGE_STYLE, KWH } from "../../shared/usage-chart.js";
 import { STYLE as BASE } from "../../ha-heat-insight-card/ha-heat-insight-card.js";
 import { escapeHtml, fmt as fmtN, startOfDay, addDays, startOfMonth, HOUR_MS } from "../utils/format.js";
+import { collectPlans, overlay, mountTick, legendHtml, PLAN_CSS } from "../../shared/price-plan.js";
 
 const fmt = (v, d = 0) => fmtN(v, d);
 
@@ -45,7 +46,7 @@ class EcHero extends HTMLElement {
       });
     }
     const ent = (id) => (id ? `data-entity="${escapeHtml(id)}"` : "");
-    this.shadowRoot.innerHTML = `<style>${BASE}${STYLE}:host{${vars(o.tone)}}</style><section class="hero"><div class="aurora"></div>
+    this.shadowRoot.innerHTML = `<style>${BASE}${STYLE}${PLAN_CSS}.sbars{position:relative}:host{${vars(o.tone)}}</style><section class="hero"><div class="aurora"></div>
 <div class="top"><div class="now" ${ent(o.entity)}><div class="eyebrow">${escapeHtml(o.title)}<span class="pill"><i></i><span data-live="status">—</span></span></div><div class="mega"><b data-live="mega">—</b><span data-live="unit">${o.unit || ""}</span></div><div class="sub">${escapeHtml(o.sub || "")}</div><div class="meta">${(o.metas || []).map(([k, l]) => `<span data-meta="${k}"><small>${l}</small><b data-live="${k}">—</b></span>`).join("")}</div></div>
 <div class="mini"></div><div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true"></svg><div class="ring-in"><b data-live="ringV">—</b><span data-live="ringU"></span><small data-live="ringS"></small></div></div></div>
 <div class="strip" ${o.strip ? "" : "hidden"}></div>
@@ -87,7 +88,8 @@ class EcHero extends HTMLElement {
     this._html(".ring svg", g);
   }
 
-  strip(html) { const e = this.shadowRoot?.querySelector(".strip"); if (e) e.hidden = !html; this._html(".strip", html || ""); }
+  strip(html) { const e = this.shadowRoot?.querySelector(".strip"); if (e) e.hidden = !html; this._html(".strip", html || "");
+    if (html && lastStrip?.html === html) mountTick(this.shadowRoot.querySelector(".strip .ppo"), lastStrip.po); }
 
   mini(html) { this._html(".mini", html || ""); }
 }
@@ -99,15 +101,32 @@ export function hourBars(values, classes, caption) {
   return `<div class="sbars">${values.map((v, i) => `<i class="${classes[i] || ""}" style="height:${Number.isFinite(v) ? Math.max(3, (v - min) / (max - min) * 100).toFixed(0) : 2}%"></i>`).join("")}</div><div class="sax"><span>0</span><span>6</span><span>12</span><span>18</span></div><div class="scap">${caption}</div>`;
 }
 
-/** Today's price hour by hour, with the cheapest and the dearest quarter of the hours marked. */
-export function priceStrip(prices, nowHour) {
+/** The plans on the price strip (shared layer of every price graph: sparetilstand, planned loads; Claude AI, 2026-12-03). */
+export function stripPlans(card) { return collectPlans(card?.hass, { power_save: card?.config?.power_save, planned: card?.config?.planned }); }
+/** Changes when a plan the strip shows changes (so the strip is redrawn). */
+export function stripPlanKey(card) {
+  const st = card?.hass?.states || {}, ps = card?.config?.power_save, P = card?.config?.planned;
+  const ids = [ps === false ? null : typeof ps === "string" ? ps : "sensor.sparetilstand_plan", ...(Array.isArray(P) ? P.map((x) => x?.entity) : [])];
+  return ids.filter(Boolean).map((id) => st[id]?.last_updated || "").join("|");
+}
+let lastStrip = null; // { html, po }: the plan layer of the strip just built, started by HeroPanel.strip
+
+/** Today's price hour by hour, with the cheapest and the dearest quarter of the hours marked; plans (stripPlans) on top. */
+export function priceStrip(prices, nowHour, plans = []) {
   const ok = prices.map((p, h) => [p, h]).filter(([p]) => Number.isFinite(p));
   if (ok.length < 12) return "";
   const s = ok.slice().sort((a, b) => a[0] - b[0]), n = Math.floor(ok.length / 4);
   const lo = new Set(s.slice(0, n).map((x) => x[1])), hi = new Set(s.slice(-n).map((x) => x[1]));
   const cls = prices.map((_, h) => `${lo.has(h) ? "lo" : hi.has(h) ? "hi" : ""} ${h < nowHour ? "past" : h === nowHour ? "now" : ""}`);
   const at = ([p, h]) => `kl. ${h} <b>${fmt(p, 2)} kr</b>`;
-  return hourBars(prices, cls, `<span>Elpris i dag</span><span><em style="background:var(--ok)"></em>Billigst ${at(s[0])}</span><span><em style="background:var(--bad)"></em>Dyrest ${at(s[s.length - 1])}</span>`);
+  let html = hourBars(prices, cls, `<span>Elpris i dag</span><span><em style="background:var(--ok)"></em>Billigst ${at(s[0])}</span><span><em style="background:var(--bad)"></em>Dyrest ${at(s[s.length - 1])}</span>`);
+  if (plans?.length) {
+    const t0 = startOfDay(Date.now()), po = overlay(plans, t0, t0 + 24 * HOUR_MS), lg = legendHtml(plans);
+    if (po.html) html = html.replace('<div class="sbars">', `<div class="sbars"><div class="ppo" style="--ppo-b:0px">${po.html}</div>`);
+    if (lg) html += `<div class="ppo-lg on">${lg}</div>`;
+    lastStrip = { html, po };
+  }
+  return html;
 }
 
 /** Wide screens: the last 30 days between the figure and the ring. */

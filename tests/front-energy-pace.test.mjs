@@ -67,6 +67,6 @@ test("price chart: the car's ring and legend show only when plugged in with a pl
   const out = {}; c.slots = () => ({ act: all.slice(0, 24), lastA: all[23], all }); c.set = (k, v) => { out[k] = v; };
   c.$ = (k) => ({ clientWidth: 800, clientHeight: 200, style: { setProperty() {} }, classList: { toggle() {} }, setAttribute() {}, getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 200 }; }, querySelector() { return null; }, querySelectorAll() { return []; }, addEventListener() {}, appendChild() {}, set innerHTML(v) { out[k] = v; }, get innerHTML() { return out[k] || ""; } });
   const render = (plug) => { for (const k of Object.keys(out)) delete out[k]; c._h = hass(plug); c._ps = ""; c._pk = ""; c.chart(c.charge()); return Object.values(out).join(""); };
-  for (const plug of ["off", "unknown", "unavailable"]) { const h = render(plug); assert.ok(!/class="pln|class="chg|class="pl[ "]/.test(h), plug); assert.ok(!/ikke sat til|Billigst at lade/.test(h), plug); }
-  const on = render("on"); assert.ok(/class="pln car ico/.test(on) && /<span><svg/.test(on), "ring when plugged in");
+  for (const plug of ["off", "unknown", "unavailable"]) { const h = render(plug); assert.ok(!/class="pb|class="chg|class="pl[ "]/.test(h), plug); assert.ok(!/ikke sat til|Billigst at lade/.test(h), plug); }
+  const on = render("on"); assert.ok(/class="pb car/.test(on) && /<span><svg/.test(on), "ring when plugged in");
 });

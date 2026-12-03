@@ -6,11 +6,21 @@ const filename = new URL("../src/cards/th-tesla-dashboard-card/th-tesla-dashboar
 // The card imports shared modules (the charge timeline): each is inlined as a closure that hands back its exports, so
 // the card's own top-level functions stay reachable on the test context.
 const raw = await readFile(filename, "utf8");
+// A shared module may itself import others (price-plan.js -> power-save.js): inline those first, recursively.
+async function inline(url) {
+  const text = await readFile(url, "utf8"); let pre = "";
+  for (const [, names, path] of text.matchAll(/^import \{([^}]+)\} from ["']([^"']+)["'];$/gm)) {
+    const list = names.split(",").map((name) => name.trim()).filter(Boolean).map((n) => n.replace(/\s+as\s+/, ": ")).join(", ");
+    const inner = await inline(new URL(path, url));
+    pre += `const { ${list} } = (() => {\n${inner.pre}${inner.body.replace(/^export /gm, "")}\nreturn { ${list.replace(/(\w+): (\w+)/g, "$1") .split(", ").map((n) => n).join(", ")} };\n})();\n`;
+  }
+  return { pre, body: text.replace(/^import .*$/gm, "") };
+}
 let prelude = "";
 for (const [, names, path] of raw.matchAll(/^import \{([^}]+)\} from "([^"]+)";$/gm)) {
-  const shared = await readFile(new URL(path, filename), "utf8");
   const list = names.split(",").map((name) => name.trim()).filter(Boolean).join(", ");
-  prelude += `const { ${list} } = (() => {\n${shared.replace(/^export /gm, "")}\nreturn { ${list} };\n})();\n`;
+  const inner = await inline(new URL(path, filename));
+  prelude += `const { ${list} } = (() => {\n${inner.pre}${inner.body.replace(/^export /gm, "")}\nreturn { ${list} };\n})();\n`;
 }
 const source = prelude + raw.replace(/^import .*$/gm, "");
 const registry = new Map();
