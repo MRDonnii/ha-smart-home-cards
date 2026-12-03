@@ -236,7 +236,7 @@ class HASettingsCenterCard extends HTMLElement {
     backdrop.style.cssText = "position:fixed;inset:0;z-index:999999;background:rgba(8,12,18,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px";
     const panel = document.createElement("section");
     panel.setAttribute("role", "dialog"); panel.setAttribute("aria-modal", "true"); panel.setAttribute("aria-label", `Spring ${item.name || ""} over`);
-    panel.style.cssText = "position:relative;width:min(100%,420px);max-height:92vh;overflow:auto;padding:22px;border:1px solid var(--dashboard-border-neutral,var(--divider-color,rgba(127,145,165,.24)));border-left:calc(var(--dashboard-left-accent-width, 1) * 4px) solid var(--warning-color,#f59e0b);border-radius:20px;background:#141b24;box-shadow:0 28px 70px rgba(0,0,0,.5);color:#f3f6fb;font-family:inherit";
+    panel.style.cssText = "position:relative;width:min(100%,420px);max-height:92vh;overflow:auto;padding:22px;border:1px solid var(--dashboard-border-neutral,var(--divider-color,rgba(127,145,165,.24)));border-left:calc(var(--dashboard-left-accent-width, 0) * 4px) solid var(--warning-color,#f59e0b);border-radius:20px;background:#141b24;box-shadow:0 28px 70px rgba(0,0,0,.5);color:#f3f6fb;font-family:inherit";
     const btn = "display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin-top:10px;padding:11px 14px;border:1px solid rgba(127,145,165,.26);border-radius:14px;background:rgba(255,255,255,.04);color:inherit;font:inherit;text-align:left;cursor:pointer";
     const render = (note) => {
       const until = this._pausedUntil(pause.entity);
@@ -810,7 +810,7 @@ class HASettingsCenterCard extends HTMLElement {
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-modal", "true");
     panel.setAttribute("aria-label", `${item.name || "Systemstatus"} detaljer`);
-    panel.style.cssText = "position:relative;width:min(100%,560px);max-height:92vh;overflow:auto;padding:22px;border:1px solid var(--dashboard-border-neutral,var(--divider-color,rgba(127,145,165,.24)));border-left:calc(var(--dashboard-left-accent-width, 1) * 4px) solid var(--dashboard-danger,var(--error-color,#ef4444));border-radius:20px;background:var(--surface,var(--ha-card-background,var(--card-background-color,#111820)));box-shadow:0 28px 70px rgba(0,0,0,.5);color:var(--primary-text-color,#fff)";
+    panel.style.cssText = "position:relative;width:min(100%,560px);max-height:92vh;overflow:auto;padding:22px;border:1px solid var(--dashboard-border-neutral,var(--divider-color,rgba(127,145,165,.24)));border-left:calc(var(--dashboard-left-accent-width, 0) * 4px) solid var(--dashboard-danger,var(--error-color,#ef4444));border-radius:20px;background:var(--surface,var(--ha-card-background,var(--card-background-color,#111820)));box-shadow:0 28px 70px rgba(0,0,0,.5);color:var(--primary-text-color,#fff)";
     const close = document.createElement("button");
     close.textContent = "Luk ✕";
     close.setAttribute("aria-label", "Luk problemoversigt");
@@ -919,13 +919,13 @@ class HASettingsCenterCard extends HTMLElement {
       .section{padding-top:14px;margin-top:14px;border-top:1px solid var(--edge)}
       .section:first-child{padding-top:0;margin-top:0;border-top:0}
       .subgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;align-items:start}
-      .subcard{min-width:0;border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid var(--accent);border-radius:13px;padding:11px;background:var(--settings-neutral);box-shadow:0 4px 14px rgba(0,0,0,.1)}
+      .subcard{min-width:0;border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--accent);border-radius:13px;padding:11px;background:var(--settings-neutral);box-shadow:0 4px 14px rgba(0,0,0,.1)}
       .panel-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
       .panel-head ha-icon{--mdc-icon-size:18px;color:var(--accent)}
       .panel-head b{display:block;font-size:13px}
       .panel-head small{display:block;margin-top:2px;color:var(--secondary-text-color);font-size:11px}
       .row-list{display:flex;flex-direction:column;gap:8px}
-      .row{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid var(--accent);border-radius:12px;background:var(--settings-neutral);box-shadow:0 4px 12px rgba(0,0,0,.1);width:100%;text-align:left;color:inherit;font:inherit}
+      .row{position:relative;display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--accent);border-radius:12px;background:var(--settings-neutral);box-shadow:0 4px 12px rgba(0,0,0,.1);width:100%;text-align:left;color:inherit;font:inherit}
       .row.interactive{cursor:pointer}
       .row.missing{opacity:.6}
       .row-icon{width:30px;height:30px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;background:color-mix(in srgb,var(--muted) 14%,transparent);color:var(--muted)}
@@ -939,7 +939,7 @@ class HASettingsCenterCard extends HTMLElement {
       .row[data-view="status"].problem .row-icon{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
       .row[data-view="status"] .dot{width:7px;height:7px;border-radius:50%;background:var(--good);flex:0 0 auto}
       .row[data-view="status"].problem .dot{background:var(--danger);box-shadow:0 0 6px var(--danger)}
-      .toggle-btn{border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid transparent}
+      .toggle-btn{border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid transparent}
       .toggle-btn .row-icon{color:var(--muted)}
       .toggle-btn > ha-icon:last-child{--mdc-icon-size:18px;color:var(--edge);flex:0 0 auto}
       .row.on.toggle-btn{background:var(--settings-positive);border-left-color:var(--good)}
@@ -948,7 +948,7 @@ class HASettingsCenterCard extends HTMLElement {
       .version-row .row-icon{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
       .version-select{flex:0 0 auto;width:min(46%,240px);min-width:130px;margin:0;font-weight:700;cursor:pointer}
       .toggle-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
-      .tile-btn{position:relative;display:flex;align-items:center;gap:10px;min-height:54px;padding:9px 12px;border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid var(--accent);border-radius:14px;background:var(--settings-neutral);box-shadow:0 4px 12px rgba(0,0,0,.1);cursor:pointer;min-width:0}
+      .tile-btn{position:relative;display:flex;align-items:center;gap:10px;min-height:54px;padding:9px 12px;border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--accent);border-radius:14px;background:var(--settings-neutral);box-shadow:0 4px 12px rgba(0,0,0,.1);cursor:pointer;min-width:0}
       .tile-btn ha-icon{--mdc-icon-size:20px;color:var(--muted);flex:0 0 auto}
       .tile-btn span{min-width:0;text-align:left}
       .tile-btn b{display:block;font-size:11.5px;font-weight:700;color:var(--primary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -986,7 +986,7 @@ class HASettingsCenterCard extends HTMLElement {
       button:hover{border-color:color-mix(in srgb,var(--accent) 35%,var(--edge))}
       button:active{transform:translateY(1px)}
       .delt-omraader{display:grid;gap:14px}
-      .delt-omraade{border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid var(--accent);border-radius:13px;padding:12px;background:var(--settings-neutral)}
+      .delt-omraade{border:1px solid color-mix(in srgb,var(--accent) 14%,transparent);border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--accent);border-radius:13px;padding:12px;background:var(--settings-neutral)}
       .delt-editor-holder{margin-top:8px}
       .delt-vaerktoej{display:flex;align-items:center;gap:12px;margin-top:12px}
       .delt-status{color:var(--secondary-text-color);font-size:11.5px}

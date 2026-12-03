@@ -223,7 +223,7 @@ class HAAlarmCenterCard extends HTMLElement {
       .section-title:first-of-type{margin-top:0}
       .empty{padding:22px 10px;text-align:center;color:var(--secondary-text-color);font-size:13px}
       .rows{display:flex;flex-direction:column;gap:8px}
-      .row{--tone:var(--edge);display:flex;align-items:center;gap:8px;border:1px solid color-mix(in srgb,var(--tone) 22%,var(--edge));border-radius:14px;padding:6px;border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid var(--tone);background:linear-gradient(145deg,color-mix(in srgb,var(--tone) 6%,transparent),transparent 55%);box-shadow:0 4px 12px rgba(0,0,0,.08)}
+      .row{--tone:var(--edge);display:flex;align-items:center;gap:8px;border:1px solid color-mix(in srgb,var(--tone) 22%,var(--edge));border-radius:14px;padding:6px;border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--tone);background:linear-gradient(145deg,color-mix(in srgb,var(--tone) 6%,transparent),transparent 55%);box-shadow:0 4px 12px rgba(0,0,0,.08)}
       .row.priority-1{--tone:var(--warn)}
       .row.priority-2,.row.priority-3{--tone:var(--danger)}
       .row.snoozed{opacity:.6}
@@ -245,7 +245,7 @@ class HAAlarmCenterCard extends HTMLElement {
       /* Tiles use the same design as the front page status buttons (custom:ha-home-status-card):
          accent edge, card surface, shadow, 15px corners, the alarm text first with detail and
          entity below, and the row icon as a large faint drifting background icon. */
-      .rows .row{--tile-accent:var(--state-info-icon,var(--info-color,#38bdf8));position:relative;isolation:isolate;overflow:hidden;min-height:72px;padding:10px 12px;gap:8px;border:0;border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid color-mix(in srgb,var(--tile-accent) 78%,transparent);border-radius:15px;background:var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.22)))}
+      .rows .row{--tile-accent:var(--state-info-icon,var(--info-color,#38bdf8));position:relative;isolation:isolate;overflow:hidden;min-height:72px;padding:10px 12px;gap:8px;border:0;border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid color-mix(in srgb,var(--tile-accent) 78%,transparent);border-radius:15px;background:var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.22)))}
       .rows .row.priority-1{--tile-accent:var(--warning-color,#f59e0b)}
       .rows .row.priority-2,.rows .row.priority-3{--tile-accent:var(--error-color,#ef4444)}
       .rows .row.snoozed{--tile-accent:var(--dashboard-icon-muted,var(--disabled-text-color,#64748b));opacity:.75}

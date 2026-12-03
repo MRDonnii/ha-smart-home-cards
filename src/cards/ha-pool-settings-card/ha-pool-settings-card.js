@@ -94,7 +94,7 @@ HAPoolSettingsCard.css=`
    accent edge that follows --dashboard-left-accent-width, card surface, shadow and a large faint
    drifting icon. Rows that only show a value put the big value first and the label last;
    rows with a control keep the control on the right. */
-.row{--tile-accent:var(--state-info-icon,var(--info-color,#38bdf8));position:relative;isolation:isolate;overflow:hidden;min-height:58px;padding:10px 12px;border:0;border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid color-mix(in srgb,var(--tile-accent) 78%,transparent);border-radius:15px;background:var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.22)));color:var(--gray800,var(--primary-text-color,#f8fafc))}
+.row{--tile-accent:var(--state-info-icon,var(--info-color,#38bdf8));position:relative;isolation:isolate;overflow:hidden;min-height:58px;padding:10px 12px;border:0;border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid color-mix(in srgb,var(--tile-accent) 78%,transparent);border-radius:15px;background:var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.22)));color:var(--gray800,var(--primary-text-color,#f8fafc))}
 .row:has(.toggle:not(.on)),.row:has(.badge:not(.on)),.row:has(.unavailable){--tile-accent:var(--dashboard-icon-muted,var(--disabled-text-color,#64748b))}
 .row:has(.toggle.on),.row:has(.badge.on){--tile-accent:var(--state-on-icon,var(--success-color,#20e3a2))}
 .panel.blocked .row,.panel.override .row{--tile-accent:var(--warning-color,#f59e0b)}

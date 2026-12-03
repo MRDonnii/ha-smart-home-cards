@@ -51,7 +51,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:
 .brand p{margin:3px 0 0;font-size:13px;color:var(--ec-muted)}
 .hero-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .hero-item{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:14px;position:relative;overflow:hidden;background:var(--ec-surface-2)}
-.hero-item::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--tone,var(--ec-muted));opacity:.85}
+.hero-item::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:calc(var(--dashboard-left-accent-width, 0) * 3px);border-radius:0 3px 3px 0;background:var(--tone,var(--ec-muted));opacity:.85}
 .hi-label{font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.07em;color:var(--ec-muted)}
 .hi-val{display:flex;align-items:baseline;gap:6px}
 .hi-val b{font-size:26px;font-weight:700;line-height:1.05}

@@ -1,11 +1,11 @@
 // Dashboard-wide settings from helpers, as CSS custom properties on <html> (they inherit through shadow DOM), so every
 // card and theme can read them without knowing hass. Part of the package since 2026-10-14 (Claude AI; was the /local
 // resources ha-dashboard-accent-bridge.js and fonts/load-fonts.js on each HA).
-//   input_boolean.dashboard_venstre_accent → --dashboard-left-accent-width (1 = the left accent stripe, 0 = none)
+//   input_boolean.dashboard_venstre_accent → --dashboard-left-accent-width (1 = the left accent stripe, 0 = none; no helper = none since 2026-12-03)
 //   input_boolean.dashboard_kort_highlight → --dashboard-card-highlight (1 = hover highlight, 0 = off)
 //   input_select.dashboard_font           → the dashboard font, from /local/fonts/<Name>-VariableFont[_wght].ttf, <Name>-Regular.ttf
 //                                            or <Name>.ttf (only when the helper exists)
-// A missing helper leaves the default (on / the theme's font).
+// A missing helper leaves the default (left accent off, highlight on, the theme's font).
 (() => {
   if (window.__smartHomeDashboardGlobals) return;
   window.__smartHomeDashboardGlobals = true;

@@ -237,7 +237,7 @@ export class UnitsDialog {
 export const UNITS_STYLE = `
 dialog.detail.wide{width:min(1000px,calc(100vw - 24px));max-height:min(86vh,900px)}
 .dlg-rows.u-wrap{display:block;columns:2 330px;column-gap:14px;padding:12px 14px 16px}
-.u-grp{break-inside:avoid;display:flex;flex-direction:column;margin:0 0 12px;padding:6px;border-radius:14px;background:var(--ec-surface-2);border:1px solid var(--ec-border);border-left:3px solid var(--gc)}
+.u-grp{break-inside:avoid;display:flex;flex-direction:column;margin:0 0 12px;padding:6px;border-radius:14px;background:var(--ec-surface-2);border:1px solid var(--ec-border);border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--gc)}
 .u-gh{display:grid;grid-template-columns:10px minmax(0,1fr) auto 18px;gap:10px;align-items:center;padding:8px 8px;border-radius:10px;font-size:14px;font-weight:650;text-align:left}
 .u-gh:hover{background:var(--ec-surface-2)}
 .u-dot{width:10px;height:10px;border-radius:3px;background:var(--gc)}

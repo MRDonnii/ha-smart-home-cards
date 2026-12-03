@@ -33,7 +33,7 @@ const morph = (from, to) => {
 const STYLE = `
 :host{display:block;--a:var(--dashboard-accent,var(--info-color,#38bdf8));--ok:var(--dashboard-success,var(--success-color,#5bc99a));--amber:#ffb454;--warm:#ffc46b;--danger:var(--dashboard-danger,var(--error-color,#ef4444));--violet:#a78bfa;
   --ink:var(--primary-text-color,#eef3f8);--mut:var(--secondary-text-color,#8d9baa);--edge:var(--dashboard-border-neutral,var(--divider-color,rgba(255,255,255,.11)));
-  --surf:var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));--tint:color-mix(in srgb,var(--ink) 6%,transparent);--tile:linear-gradient(var(--tint),var(--tint)),var(--surf);--left:calc(var(--dashboard-left-accent-width,1) * 3px)}
+  --surf:var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));--tint:color-mix(in srgb,var(--ink) 6%,transparent);--tile:linear-gradient(var(--tint),var(--tint)),var(--surf);--left:calc(var(--dashboard-left-accent-width, 0) * 3px)}
 *{box-sizing:border-box}button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
 .wrap{display:flex;flex-direction:column;gap:18px}
 .sec{display:flex;flex-direction:column;gap:9px}

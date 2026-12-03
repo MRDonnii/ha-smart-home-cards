@@ -42,7 +42,7 @@ const STYLE = `
 *{box-sizing:border-box}[hidden]{display:none!important}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:inherit;cursor:pointer}button:focus-visible{outline:2px solid var(--h);outline-offset:2px}
 .ek{display:grid;gap:14px}
-.hero,.panel{position:relative;border-radius:24px;background:var(--s);border:1px solid var(--l);border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid var(--ok);box-shadow:var(--ec-shadow);animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+.hero,.panel{position:relative;border-radius:24px;background:var(--s);border:1px solid var(--l);border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--ok);box-shadow:var(--ec-shadow);animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
 .hero{isolation:isolate;overflow:hidden}
 .aurora{position:absolute;inset:-40%;z-index:-1;background:radial-gradient(38% 34% at 18% 35%,color-mix(in srgb,var(--xa) 22%,transparent),transparent 70%),radial-gradient(34% 30% at 78% 28%,color-mix(in srgb,var(--h) 18%,transparent),transparent 70%),radial-gradient(36% 36% at 60% 90%,color-mix(in srgb,var(--g) 14%,transparent),transparent 70%);filter:blur(10px);animation:au 24s ease-in-out infinite alternate}

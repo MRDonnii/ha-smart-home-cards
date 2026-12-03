@@ -19,7 +19,7 @@ export const TONES = {
 const vars = (t) => { const [m, l, d, w] = TONES[t] || TONES.el; return `--h:${m};--u:${m};--u1:${l};--u2:${d};--w:${w}`; };
 
 const STYLE = `
-.stat[data-goto],.stat[data-entity]{cursor:pointer}.stat{position:relative;overflow:hidden}.stat[style*="--dot"]::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;background:var(--dot)}
+.stat[data-goto],.stat[data-entity]{cursor:pointer}.stat{position:relative;overflow:hidden}.stat[style*="--dot"]::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:calc(var(--dashboard-left-accent-width, 0) * 4px);border-radius:0 4px 4px 0;background:var(--dot)}
 .stat small{display:flex;align-items:center;justify-content:space-between;gap:6px}.stat small svg{flex:none;opacity:.6}.stat[hidden]{display:none}
 .stats.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.stats.n2{grid-template-columns:repeat(2,minmax(0,1fr))}.stats.n1{grid-template-columns:1fr}
 .ring .seg-a{fill:none;stroke-width:12}.ring .over{stroke:var(--bad)}.ring circle.arc{stroke:var(--h)}.ring-in b{font-size:32px}.ring-in span{font-size:12.5px}

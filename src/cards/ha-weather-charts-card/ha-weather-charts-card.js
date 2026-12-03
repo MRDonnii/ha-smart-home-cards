@@ -472,7 +472,7 @@ ha-card{background:none;border:0;box-shadow:none}
 .t{margin:0;font-size:18px;font-weight:750;color:var(--wc-ink)}
 .grid{display:grid;gap:14px}
 .p{position:relative;min-width:0;padding:14px 14px 10px;border-radius:var(--ha-card-border-radius,16px);background:var(--ha-card-background,var(--card-background-color,#151a22));
-  border:1px solid var(--wc-line);border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid ${LUX_ACCENT};box-shadow:var(--ha-card-box-shadow,none);color:var(--wc-ink);overflow:hidden}
+  border:1px solid var(--wc-line);border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid ${LUX_ACCENT};box-shadow:var(--ha-card-box-shadow,none);color:var(--wc-ink);overflow:hidden}
 .p header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px}
 .p h3{margin:0;font-size:15px;font-weight:750;letter-spacing:-.005em}
 .p header p{margin:2px 0 0;font-size:12px;color:var(--wc-mut)}

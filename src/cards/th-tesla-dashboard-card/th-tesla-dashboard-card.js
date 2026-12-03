@@ -1041,7 +1041,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .ctl2 input,.sc-f input{min-height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--tdc-line);background:var(--tdc-tile);color:var(--tdc-text);font-size:15px;min-width:0}
 .ctl2 input[type=number]{width:86px}
 .sc-trip{margin-top:14px;border-radius:12px;background:color-mix(in srgb,var(--primary-text-color,#fff) 5%,var(--surface,var(--ha-card-background,var(--card-background-color,#172536))));
-  border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid color-mix(in srgb,var(--tdc-blue) 70%,transparent)}
+  border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid color-mix(in srgb,var(--tdc-blue) 70%,transparent)}
 .sc-trip[data-active]{background:color-mix(in srgb,var(--tdc-blue) 12%,var(--surface,var(--ha-card-background,var(--card-background-color,#172536))))}
 .sc-trip-h{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px}
 .sc-trip-h:hover{background:var(--tdc-hover)}
@@ -1350,7 +1350,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .dash .kpis.box,.dash .plan-top.box,.dash .plan-mid.box{border:0;border-radius:0;background:none;gap:10px}
 .dash .stat,.dash .kpi,.dash .cell,.dash .tire,.dash .lc{--tile-accent:var(--ttd-info);position:relative;isolation:isolate;overflow:hidden;
   display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:0;min-width:0;padding:10px 12px;text-align:left;
-  border:0;border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid color-mix(in srgb,var(--tile-accent) 78%,transparent);border-radius:12px;
+  border:0;border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid color-mix(in srgb,var(--tile-accent) 78%,transparent);border-radius:12px;
   background:color-mix(in srgb,var(--primary-text-color,#fff) 5%,var(--surface,var(--ha-card-background,var(--card-background-color,#172536))));
   box-shadow:0 4px 12px rgba(0,0,0,.14)}
 .dash .stat:hover,.dash .kpi:hover,.dash .cell:hover,.dash .tire:hover{background:color-mix(in srgb,var(--primary-text-color,#fff) 9%,var(--surface,var(--ha-card-background,var(--card-background-color,#172536))))}
@@ -1385,7 +1385,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .dash .tire em::before{display:none}
 .dash .tpms-body>.tire:nth-child(2) em,.dash .tpms-body>.tire:nth-child(5) em{align-self:flex-end;justify-self:end;margin-left:auto}
 .dash .tpms-body{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
-.dash .tpms-body>.tire:nth-child(2),.dash .tpms-body>.tire:nth-child(5){border-left:0;border-right:calc(var(--dashboard-left-accent-width, 1) * 3px) solid color-mix(in srgb,var(--tile-accent) 78%,transparent)}
+.dash .tpms-body>.tire:nth-child(2),.dash .tpms-body>.tire:nth-child(5){border-left:0;border-right:calc(var(--dashboard-left-accent-width, 0) * 3px) solid color-mix(in srgb,var(--tile-accent) 78%,transparent)}
 @container panel (max-width:360px){.dash .tire{padding:9px}.dash .tire b{font-size:16px;line-height:19px}}
 .dash .lc:nth-child(1){--tile-accent:var(--ttd-ok)}
 .dash .lc:nth-child(2){--tile-accent:var(--ttd-warm)}

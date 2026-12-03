@@ -223,7 +223,7 @@ const STYLE = `
   --tone:var(--pn-accent);display:grid;gap:14px;color:var(--primary-text-color)}
 .pn.good{--tone:var(--pn-good)}.pn.warn{--tone:var(--pn-warn)}.pn.danger{--tone:var(--pn-danger)}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.hero,.panel,.banner{position:relative;border-radius:24px;background:var(--pn-surface);border:1px solid var(--pn-line);border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid var(--pn-accent);box-shadow:var(--dashboard-shadow-strong,0 12px 32px rgba(0,0,0,.22));animation:pnRise .6s cubic-bezier(.2,.8,.2,1) both}
+.hero,.panel,.banner{position:relative;border-radius:24px;background:var(--pn-surface);border:1px solid var(--pn-line);border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--pn-accent);box-shadow:var(--dashboard-shadow-strong,0 12px 32px rgba(0,0,0,.22));animation:pnRise .6s cubic-bezier(.2,.8,.2,1) both}
 .hero{isolation:isolate;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;padding:22px 24px;border-left-color:var(--tone);background:linear-gradient(135deg,color-mix(in srgb,var(--pn-surface) 90%,#000),var(--pn-surface))}
 .aurora{position:absolute;inset:-40%;z-index:-1;background:radial-gradient(38% 34% at 18% 35%,color-mix(in srgb,var(--pn-accent) 26%,transparent),transparent 70%),radial-gradient(34% 30% at 78% 28%,color-mix(in srgb,var(--tone) 22%,transparent),transparent 70%),radial-gradient(36% 36% at 60% 88%,color-mix(in srgb,var(--pn-blue) 14%,transparent),transparent 70%);filter:blur(10px);animation:pnAurora 24s ease-in-out infinite alternate}
 @keyframes pnAurora{50%{transform:translate(4%,-3%) rotate(8deg)}100%{transform:translate(-3%,4%) rotate(-6deg)}}

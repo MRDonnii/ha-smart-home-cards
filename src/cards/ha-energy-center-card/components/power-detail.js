@@ -815,7 +815,7 @@ export class PowerDetail {
 
 export const POWER_DETAIL_STYLE = `
 .pd-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
-.pd-kpi{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border-radius:15px;background:var(--ect-surface);box-shadow:var(--ect-shadow);border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid color-mix(in srgb,var(--c-el) 78%,transparent);min-width:0}
+.pd-kpi{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border-radius:15px;background:var(--ect-surface);box-shadow:var(--ect-shadow);border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid color-mix(in srgb,var(--c-el) 78%,transparent);min-width:0}
 .pd-kpi[hidden]{display:none}
 .pd-bdg{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:var(--ec-accent);background:color-mix(in srgb,var(--ec-accent) 12%,transparent);border:1px solid color-mix(in srgb,var(--ec-accent) 26%,transparent)}
 .pd-kv{min-width:0}.pd-kv small{display:block;font-size:12px;color:var(--ec-muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

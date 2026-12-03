@@ -388,7 +388,7 @@ const STYLE = `
 .card{
   position:relative;min-width:0;border-radius:var(--energy-radius);padding:18px;
   background:var(--energy-card);border:1px solid var(--energy-border);box-shadow:var(--energy-shadow);
-  border-left:calc(var(--dashboard-left-accent-width,1) * 3px) solid var(--energy-accent-bar);
+  border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--energy-accent-bar);
 }
 .card-head{display:flex;align-items:center;gap:10px;min-width:0}
 .card-head h3{margin:0;font-size:15px;font-weight:600;line-height:1.25;letter-spacing:.005em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -683,11 +683,11 @@ const STYLE = `
    accent edge (follows --dashboard-left-accent-width), card surface, shadow, value first, then meter,
    detail and label, and a large faint drifting background icon. Charts, the ring, the donut, the
    charger drawing, pills and chips keep their own look; only the panels get surface/shadow/radius. ---------- */
-.dash .card{border:0;border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid var(--energy-accent-bar);border-radius:15px;background:var(--surface,var(--energy-card));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.22)))}
+.dash .card{border:0;border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--energy-accent-bar);border-radius:15px;background:var(--surface,var(--energy-card));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.22)))}
 .dash .chip,.dash .card.a-price,.dash .card.a-house,.dash .mini,.dash .leg,.dash .fact,.dash .erow,.dash .ext,.dash .range>div,.dash .advice-box{
   --tile-accent:var(--tone,var(--state-info-icon,var(--info-color,#38bdf8)));
   position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:0;min-width:0;
-  padding:10px 12px;border:0;border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid color-mix(in srgb,var(--tile-accent) 78%,transparent);
+  padding:10px 12px;border:0;border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid color-mix(in srgb,var(--tile-accent) 78%,transparent);
   border-radius:12px;background:color-mix(in srgb,var(--primary-text-color,#fff) 5%,var(--surface,var(--ha-card-background,var(--card-background-color,#172536))));
   box-shadow:0 4px 12px rgba(0,0,0,.14);color:var(--gray800,var(--primary-text-color,#f8fafc));text-align:left;filter:none
 }

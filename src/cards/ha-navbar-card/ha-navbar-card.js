@@ -952,7 +952,7 @@ class HaNavbarCard extends HTMLElement {
   width:max-content;max-width:min(92vw, var(--nb-maxbredde, 900px));
   margin:0 auto;box-sizing:border-box;
   height:var(--nb-hoejde);padding:0 10px;border-radius:var(--nb-radius);
-  border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid var(--nb-accent);
+  border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--nb-accent);
   background:none;isolation:isolate;
   box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.18)));
   overflow:hidden}
@@ -1035,7 +1035,7 @@ svg.nbikon{display:block;fill:currentColor}
   transform:translate(-50%,16px) scale(.97);opacity:0;
   transition:transform .32s cubic-bezier(.34,1.56,.64,1),opacity .22s ease;
   border-radius:var(--nb-radius);padding:14px;background:var(--nb-flade);
-  border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid var(--nb-accent);
+  border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--nb-accent);
   box-shadow:var(--dashboard-shadow-deep,0 18px 44px rgba(0,0,0,.5))}
 .ark.vis{transform:translate(-50%,0) scale(1);opacity:1}
 .ark-hoved{display:flex;align-items:center;gap:10px;margin:2px 2px 12px}
@@ -1190,7 +1190,7 @@ class HaNavbarCardEditor extends HTMLElement {
       this._config.routes = ruter;
       delete this._config.routes_url;
       delete this._config.config_url;
-      this._besked = "Importerede " + ruter.length + " ruter. Rutefilen bruges ikke laengere.";
+      this._besked = "Importerede " + ruter.length + " ruter. Rutefilen bruges ikke længere.";
       this._emit();
       this._render();
     } catch (e) {
@@ -1259,7 +1259,7 @@ class HaNavbarCardEditor extends HTMLElement {
           ${this._tekst("Farve", "color", b.color, "badge", ri, pi, "var(--error-color)")}
           ${this._tekst("Tekstfarve", "textColor", b.textColor, "badge", ri, pi, "var(--white, #fff)")}
         </div>
-        <p class="hj">Tomt <b>Tal</b> giver en prik. Roed eller orange farve pulserer automatisk.</p>` : ""}
+        <p class="hj">Tomt <b>Tal</b> giver en prik. Rød eller orange farve pulserer automatisk.</p>` : ""}
     </div>`;
   }
 
@@ -1278,7 +1278,7 @@ class HaNavbarCardEditor extends HTMLElement {
         ${this._tekst("Navn", "label", p.label, "field", ri, pj)}
         ${this._tekst("URL", "url", p.url, "field", ri, pj, "/hjem-overblik/side")}
         ${this._ikonVaelger("Ikon", "icon", p.icon, "field", ri, pj)}
-        ${this._ikonVaelger("Ikon naar valgt", "icon_selected", p.icon_selected, "field", ri, pj)}
+        ${this._ikonVaelger("Ikon når valgt", "icon_selected", p.icon_selected, "field", ri, pj)}
       </div>
       ${this._udtryk("Statuslinje (udtryk)", "status", p.status, "field", ri, pj, "[[[ return 'Tekst under navnet'; ]]]")}
       ${this._badgeBlok(p, ri, pj)}
@@ -1304,9 +1304,9 @@ class HaNavbarCardEditor extends HTMLElement {
           ${this._tekst("Navn", "label", rute.label, "field", i, -1)}
           ${this._tekst("URL", "url", rute.url, "field", i, -1, "/hjem-overblik/side")}
           ${this._ikonVaelger("Ikon", "icon", rute.icon, "field", i, -1)}
-          ${this._ikonVaelger("Ikon naar valgt", "icon_selected", rute.icon_selected, "field", i, -1)}
+          ${this._ikonVaelger("Ikon når valgt", "icon_selected", rute.icon_selected, "field", i, -1)}
         </div>
-        ${pop.length ? `<p class="hj">Ruten har en undermenu, saa dens egen URL bruges ikke ved klik.</p>` : ""}
+        ${pop.length ? `<p class="hj">Ruten har en undermenu, så dens egen URL bruges ikke ved klik.</p>` : ""}
         ${this._badgeBlok(rute, i, -1)}
         <div class="under">
           <div class="hoved"><h4>Undermenu (${pop.length})</h4>
@@ -1328,11 +1328,11 @@ class HaNavbarCardEditor extends HTMLElement {
           <h3>Generelt</h3>
           <div class="gitter">
             ${this._valg("Placering", "position", c.position,
-              [["bottom", "Bund"], ["left", "Venstre"], ["right", "Hoejre"]], "root")}
+              [["bottom", "Bund"], ["left", "Venstre"], ["right", "Højre"]], "root")}
             ${this._tal("Afstand fra kant (px)", "bottom_offset", c.bottom_offset, "root")}
-            ${this._tekst("Faelles opsaetning (fil)", "config_url", c.config_url, "root", -1, -1, "/local/ha-navbar-card/navbar.json")}
+            ${this._tekst("Fælles opsætning (fil)", "config_url", c.config_url, "root", -1, -1, "/local/ha-navbar-card/navbar.json")}
             ${this._tekst("Rutefil (gammelt format)", "routes_url", c.routes_url, "root", -1, -1, "/local/ha-navbar-card/routes.json")}
-            ${this._tal("Maks laengde (px)", "max_width", c.max_width, "root")}
+            ${this._tal("Maks længde (px)", "max_width", c.max_width, "root")}
             ${this._tal("Bredde som en bar med N ruter (holder Hjem og klokke samme sted)", "slots", c.slots, "root")}
           </div>
           <div class="tjekrk">
@@ -1340,26 +1340,26 @@ class HaNavbarCardEditor extends HTMLElement {
             ${this._bool("Fastgjort til kanten", "fixed", c.fixed !== false, "root")}
           </div>
           ${harFil ? `<div class="note">
-              <b>Opsaetningen kommer fra den faelles fil.</b>
-              Alt du saetter her paa kortet overstyrer filen - tomme felter foelger den.
-              Vil du redigere selve ruterne her i GUI'en, skal de hentes ind i kortet foerst;
-              saa bruger denne side ikke laengere den faelles fil.
+              <b>Opsætningen kommer fra den fælles fil.</b>
+              Alt du sætter her på kortet overstyrer filen - tomme felter følger den.
+              Vil du redigere selve ruterne her i GUI'en, skal de hentes ind i kortet først;
+              så bruger denne side ikke længere den fælles fil.
               <button class="knap" data-handling="importer">Hent ruter ind i kortet</button>
             </div>` : ""}
         </section>
         <section class="kort">
-          <h3>Stoerrelse og udseende</h3>
+          <h3>Størrelse og udseende</h3>
           <div class="tjekrk">
-            ${this._bool("Automatisk stoerrelse (knapper og ikoner fylder altid pladsen ud)", "auto_size", c.auto_size === true, "root")}
+            ${this._bool("Automatisk størrelse (knapper og ikoner fylder altid pladsen ud)", "auto_size", c.auto_size === true, "root")}
           </div>
           <div class="gitter">
             ${this._tal("Barens tykkelse (px)", "height", c.height, "root")}
-            ${this._tal("Ikonstoerrelse (px)", "icon_size", c.icon_size, "root", -1, -1, c.auto_size === true)}
-            ${this._tal("Hjoerneradius (px)", "radius", c.radius, "root")}
+            ${this._tal("Ikonstørrelse (px)", "icon_size", c.icon_size, "root", -1, -1, c.auto_size === true)}
+            ${this._tal("Hjørneradius (px)", "radius", c.radius, "root")}
             ${this._tal("Knapbredde, min. (px)", "item_min_width", c.item_min_width, "root", -1, -1, c.auto_size === true)}
             ${this._tal("Mellemrum mellem knapper (px)", "gap", c.gap, "root")}
-            ${this._tal("Badge-stoerrelse (px)", "badge_size", c.badge_size, "root")}
-            ${this._tal("Tekststoerrelse (px)", "label_size", c.label_size, "root")}
+            ${this._tal("Badge-størrelse (px)", "badge_size", c.badge_size, "root")}
+            ${this._tal("Tekststørrelse (px)", "label_size", c.label_size, "root")}
             ${this._tekst("Accentfarve (aktiv fane)", "accent", c.accent, "root", -1, -1, "var(--dashboard-accent)")}
             ${this._tekst("Baggrundsfarve", "background_color", c.background_color, "root", -1, -1, "var(--card-background-color)")}
             ${this._tekst("Ikonfarve (inaktiv)", "icon_color", c.icon_color, "root", -1, -1, "var(--secondary-text-color)")}
@@ -1368,14 +1368,14 @@ class HaNavbarCardEditor extends HTMLElement {
           <div class="tjekrk">
             ${this._bool("Vis notifikationsklokke", "show_notifications", c.show_notifications !== false, "root")}${this._bool("Klokke på mobil", "mobile_notifications", c.mobile_notifications !== false, "root")}
           </div>
-          <p class="hj">Tomme felter bruger kortets standard. En vaerdi her gaelder ogsaa
-            paa mobil og tilsidesaetter den automatiske nedskalering. Naar "Automatisk stoerrelse"
-            er slaaet til, ignoreres knapbredde og ikonstoerrelse, og knapperne/ikonerne fylder
+          <p class="hj">Tomme felter bruger kortets standard. En værdi her gælder også
+            på mobil og tilsidesætter den automatiske nedskalering. Når "Automatisk størrelse"
+            er slået til, ignoreres knapbredde og ikonstørrelse, og knapperne/ikonerne fylder
             altid den ledige plads ud i stedet.</p>
         </section>
         <section class="kort">
           <div class="hoved"><h3>Ruter (${c.routes.length})</h3>
-            <button class="knap" data-handling="rute-tilfoej">+ Tilfoej rute</button></div>
+            <button class="knap" data-handling="rute-tilfoej">+ Tilføj rute</button></div>
           ${c.routes.length ? c.routes.map((r, i) => this._rute(r, i)).join("")
             : `<p class="hj">Ingen ruter endnu.</p>`}
         </section>

@@ -37,7 +37,7 @@ h2{margin:5px 0 0;font-size:23px;line-height:1.08;letter-spacing:-.03em}
 .pill strong{color:var(--tone);font-size:16px;line-height:1}.pill span{color:var(--muted);font-size:10px;font-weight:700}
 .advice{margin:-4px 0 14px;color:color-mix(in srgb,var(--tone) 70%,var(--primary-text-color));font-size:12px;font-weight:650}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-bottom:14px}
-.tile{--t:var(--offline);min-width:0;padding:11px 12px;border:1px solid color-mix(in srgb,var(--t) 30%,var(--edge));border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid var(--t);border-radius:14px;background:linear-gradient(145deg,color-mix(in srgb,var(--t) 8%,transparent),rgba(0,0,0,.06));color:inherit;font:inherit;text-align:left;cursor:pointer}
+.tile{--t:var(--offline);min-width:0;padding:11px 12px;border:1px solid color-mix(in srgb,var(--t) 30%,var(--edge));border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--t);border-radius:14px;background:linear-gradient(145deg,color-mix(in srgb,var(--t) 8%,transparent),rgba(0,0,0,.06));color:inherit;font:inherit;text-align:left;cursor:pointer}
 .tile:disabled{cursor:default;opacity:.55}
 .tile.good{--t:var(--good)}.tile.fair{--t:var(--fair)}.tile.moderate{--t:var(--moderate)}.tile.poor{--t:var(--poor)}.tile.bad{--t:var(--bad)}
 .tile span{display:block;overflow:hidden;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;text-overflow:ellipsis}

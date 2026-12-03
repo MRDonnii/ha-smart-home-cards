@@ -19,7 +19,7 @@ const CSS = `.fvr-over, .fvr-over * { pointer-events: auto; }
 .fvr-clab { font-size: 12px; color: var(--secondary-text-color); margin-top: 4px; }
 .fvr-list, .fvr-list * { pointer-events: auto; }
 .fvr-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
-.fvr-block { border-left: calc(var(--dashboard-left-accent-width, 1) * 4px) solid var(--fvr-color); }
+.fvr-block { border-left: calc(var(--dashboard-left-accent-width, 0) * 4px) solid var(--fvr-color); }
 .fvr-root { position: relative; border-radius: 20px; padding: 18px; white-space: normal; text-align: left; box-sizing: border-box; background: linear-gradient(165deg, rgba(217,119,87,.13), color-mix(in srgb, var(--primary-text-color) 4%, transparent) 45%); border: 1px solid color-mix(in srgb, var(--primary-text-color) 10%, transparent); }
 .fvr-root, .fvr-root * { box-sizing: border-box; pointer-events: auto; }
 .fvr-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
