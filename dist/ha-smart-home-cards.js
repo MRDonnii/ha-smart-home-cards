@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.384 */
+/* MRDonnii Smart Home Cards v0.5.385 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -43019,7 +43019,7 @@ console.info(`%c HA HOME HEADER CARD %c v${VERSION31} `, "color:white;background
 init_chart_hover();
 var AC_MODES = { off: ["Fra", "mdi:power"], heat: ["Varme", "mdi:heat-pump-outline"], cool: ["K\xF8l", "mdi:snowflake"], heat_cool: ["Auto", "mdi:sun-snowflake-variant"], auto: ["Auto", "mdi:thermostat-auto"], dry: ["T\xF8r", "mdi:water-percent"], fan_only: ["Bl\xE6s", "mdi:fan"] };
 var AC_FANS = { auto: "Auto", low: "Lav", medium: "Mellem", high: "H\xF8j", silent: "Stille", turbo: "Turbo", quiet: "Stille" };
-var VERSION32 = "1.9.0";
+var VERSION32 = "1.9.1";
 var PRESETS = {
   "home_energy": {
     "name": "Hus",
@@ -43247,33 +43247,52 @@ function setMarqueeContent(el, html) {
   el._marqueeHtml = html;
   el.innerHTML = `<span class="marquee-track">${html}</span>`;
 }
-function updateMarquees(root, selector) {
-  root.querySelectorAll(selector).forEach((el) => {
-    if (el.classList.contains("marquee-track")) return;
-    let track2 = el.firstElementChild;
-    if (!track2?.classList.contains("marquee-track") || el.childNodes.length !== 1) {
-      const html = el.innerHTML;
-      el._marqueeHtml = void 0;
-      setMarqueeContent(el, html);
-      track2 = el.firstElementChild;
+var marqueeQueue = /* @__PURE__ */ new Map();
+var marqueeFrame = 0;
+function flushMarquees() {
+  marqueeFrame = 0;
+  const jobs = [...marqueeQueue];
+  marqueeQueue.clear();
+  const boxes = [];
+  for (const [root, selectors] of jobs) {
+    for (const selector of selectors) {
+      root.querySelectorAll(selector).forEach((el) => {
+        if (el.classList.contains("marquee-track") || !el.isConnected) return;
+        let track2 = el.firstElementChild;
+        if (!track2?.classList.contains("marquee-track") || el.childNodes.length !== 1) {
+          const html = el.innerHTML;
+          el._marqueeHtml = void 0;
+          setMarqueeContent(el, html);
+          track2 = el.firstElementChild;
+        }
+        boxes.push([el, track2]);
+      });
     }
+  }
+  const sizes = boxes.map(([el, track2]) => {
     const style = getComputedStyle(el);
     const available = el.clientWidth - parseFloat(style.paddingLeft || 0) - parseFloat(style.paddingRight || 0);
-    const distance = Math.ceil(track2.scrollWidth - available);
-    const bleed = parseFloat(style.getPropertyValue("--bleed")) || 0;
+    return [available, Math.ceil(track2.scrollWidth - available), parseFloat(style.getPropertyValue("--bleed")) || 0];
+  });
+  boxes.forEach(([el], i) => {
+    const [available, distance, bleed] = sizes[i];
     const scroll = available > 0 && distance > Math.max(1, bleed * 0.5);
-    el.classList.toggle("marquee", scroll);
+    if (el.classList.contains("marquee") !== scroll) el.classList.toggle("marquee", scroll);
     if (scroll) {
-      el.style.setProperty("--marquee-distance", `${distance}px`);
-      el.style.setProperty("--marquee-duration", `${Math.max(6, 4 + distance / 20).toFixed(1)}s`);
+      const d = `${distance}px`;
+      const t = `${Math.max(6, 4 + distance / 20).toFixed(1)}s`;
+      if (el.style.getPropertyValue("--marquee-distance") !== d) el.style.setProperty("--marquee-distance", d);
+      if (el.style.getPropertyValue("--marquee-duration") !== t) el.style.setProperty("--marquee-duration", t);
     }
   });
 }
+function updateMarquees(root, selector) {
+  if (!marqueeQueue.has(root)) marqueeQueue.set(root, /* @__PURE__ */ new Set());
+  marqueeQueue.get(root).add(selector);
+  if (!marqueeFrame) marqueeFrame = requestAnimationFrame(flushMarquees);
+}
 function observeMarquees(host, root, selector) {
-  const run = () => {
-    cancelAnimationFrame(host._marqueeFrame);
-    host._marqueeFrame = requestAnimationFrame(() => updateMarquees(root, selector));
-  };
+  const run = () => updateMarquees(root, selector);
   if (!host._marqueeObserver && typeof ResizeObserver !== "undefined") {
     host._marqueeObserver = new ResizeObserver(run);
     host._marqueeObserver.observe(host);

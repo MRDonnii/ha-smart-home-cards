@@ -7,7 +7,7 @@ import { psIds, psNow, clock as psClock, sameDay as psSameDay, moneyRound, daySu
 
 const AC_MODES = { off: ["Fra", "mdi:power"], heat: ["Varme", "mdi:heat-pump-outline"], cool: ["Køl", "mdi:snowflake"], heat_cool: ["Auto", "mdi:sun-snowflake-variant"], auto: ["Auto", "mdi:thermostat-auto"], dry: ["Tør", "mdi:water-percent"], fan_only: ["Blæs", "mdi:fan"] };
 const AC_FANS = { auto: "Auto", low: "Lav", medium: "Mellem", high: "Høj", silent: "Stille", turbo: "Turbo", quiet: "Stille" };
-const VERSION = "1.9.0";
+const VERSION = "1.9.1";
 
 const PRESETS = {
   "home_energy": {
@@ -240,36 +240,60 @@ function setMarqueeContent(el, html) {
   el.innerHTML = `<span class="marquee-track">${html}</span>`;
 }
 
-function updateMarquees(root, selector) {
-  root.querySelectorAll(selector).forEach((el) => {
-    // A selector can also match the track spans themselves; wrapping those again nests forever.
-    if (el.classList.contains("marquee-track")) return;
-    let track = el.firstElementChild;
-    if (!track?.classList.contains("marquee-track") || el.childNodes.length !== 1) {
-      const html = el.innerHTML;
-      el._marqueeHtml = undefined;
-      setMarqueeContent(el, html);
-      track = el.firstElementChild;
+// All tiles are measured together, once per frame: first every track is put in place, then every box is read, then
+// written. Measuring tile by tile forced a fresh layout of the whole page for each of the ~50 boxes and cost about
+// 1.2 s of main thread while the front page loaded (Claude AI, 2026-12-03).
+const marqueeQueue = new Map(); // shadow root -> selectors
+let marqueeFrame = 0;
+
+function flushMarquees() {
+  marqueeFrame = 0;
+  const jobs = [...marqueeQueue];
+  marqueeQueue.clear();
+  const boxes = [];
+  for (const [root, selectors] of jobs) {
+    for (const selector of selectors) {
+      root.querySelectorAll(selector).forEach((el) => {
+        // A selector can also match the track spans themselves; wrapping those again nests forever.
+        if (el.classList.contains("marquee-track") || !el.isConnected) return;
+        let track = el.firstElementChild;
+        if (!track?.classList.contains("marquee-track") || el.childNodes.length !== 1) {
+          const html = el.innerHTML;
+          el._marqueeHtml = undefined;
+          setMarqueeContent(el, html);
+          track = el.firstElementChild;
+        }
+        boxes.push([el, track]);
+      });
     }
+  }
+  const sizes = boxes.map(([el, track]) => {
     const style = getComputedStyle(el);
     const available = el.clientWidth - parseFloat(style.paddingLeft || 0) - parseFloat(style.paddingRight || 0);
-    const distance = Math.ceil(track.scrollWidth - available);
     // Boxes that bleed into the padding (--bleed) let a few px of overflow show instead of scrolling.
-    const bleed = parseFloat(style.getPropertyValue("--bleed")) || 0;
+    return [available, Math.ceil(track.scrollWidth - available), parseFloat(style.getPropertyValue("--bleed")) || 0];
+  });
+  boxes.forEach(([el], i) => {
+    const [available, distance, bleed] = sizes[i];
     const scroll = available > 0 && distance > Math.max(1, bleed * 0.5);
-    el.classList.toggle("marquee", scroll);
+    if (el.classList.contains("marquee") !== scroll) el.classList.toggle("marquee", scroll);
     if (scroll) {
-      el.style.setProperty("--marquee-distance", `${distance}px`);
-      el.style.setProperty("--marquee-duration", `${Math.max(6, 4 + distance / 20).toFixed(1)}s`);
+      const d = `${distance}px`;
+      const t = `${Math.max(6, 4 + distance / 20).toFixed(1)}s`;
+      if (el.style.getPropertyValue("--marquee-distance") !== d) el.style.setProperty("--marquee-distance", d);
+      if (el.style.getPropertyValue("--marquee-duration") !== t) el.style.setProperty("--marquee-duration", t);
     }
   });
 }
 
+function updateMarquees(root, selector) {
+  if (!marqueeQueue.has(root)) marqueeQueue.set(root, new Set());
+  marqueeQueue.get(root).add(selector);
+  if (!marqueeFrame) marqueeFrame = requestAnimationFrame(flushMarquees);
+}
+
 function observeMarquees(host, root, selector) {
-  const run = () => {
-    cancelAnimationFrame(host._marqueeFrame);
-    host._marqueeFrame = requestAnimationFrame(() => updateMarquees(root, selector));
-  };
+  const run = () => updateMarquees(root, selector);
   if (!host._marqueeObserver && typeof ResizeObserver !== "undefined") {
     host._marqueeObserver = new ResizeObserver(run);
     host._marqueeObserver.observe(host);
