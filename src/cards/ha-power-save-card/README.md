@@ -178,3 +178,16 @@ Found by the main entity's base name (`switch.sparetilstand` → `sensor.spareti
 - **Besparelse over tid** – `sensor.<base>_besparelse_historik`: `dage` (`[[date, kr, kWh], …]`, up to 400 days), `maaneder` (the last 12 months), `aar_kr`, `top_maaned`, `top_aar`. Month view (one bar per day, ‹ › between months) and year view (12 months); tap a bar to read it.
 - **Front card** `custom:ha-power-save-off-card` (`entity`, `max` = 3, `navigation_path`): a small "Slukket lige nu" list that only takes space while Sparetilstand saves and something is held.
 - The shared price charts (`shared/price-plan.js`) read the plan attribute `forventet_pr_time` (`[{ start, slut, kr, kwh }]` per price slot): the tooltip says "sparer ca. X kr" for the hovered hour and the plan line under the chart ends with the expected total for the period.
+
+## Optional: Sundhedstjek, Prøv i morgen, Kopiér opsætning (Sparetilstand 0.1.0b26)
+
+Shown only when the parts sensor has a `sundhed` attribute (the integration from 0.1.0b26):
+
+- `sundhed`: `{ ok, tid, antal, tjekket, problemer: [{ entity_id, navn, tekst, slags }], besked_sendt_for }`. The panel
+  "Sundhedstjek" shows "Alt klar" or the list, and a warning at the top of the card lists what must be looked at.
+  "Tjek nu" calls `sparetilstand.sundhedstjek`.
+- "Prøv i morgen" calls `sparetilstand.proev_i_morgen` (response only, touches nothing) and shows the levels, a
+  timeline of what is switched and put back, and a table per part.
+- "Kopiér opsætning": `sparetilstand.eksporter_opsaetning` (download as a file or copy as text, or the backup from
+  before the last import) and `sparetilstand.importer_opsaetning` (check first, then map or skip each device or room
+  this Home Assistant does not have, then import; the phones only when ticked).
