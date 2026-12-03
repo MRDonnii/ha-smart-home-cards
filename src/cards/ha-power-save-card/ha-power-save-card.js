@@ -325,8 +325,8 @@ class HAPowerSaveCard extends HTMLElement {
     const rows = rooms.map((r) => {
       if (this._ed?.rum === r.rum) return this._editor(r);
       const active = r.aktiv ? `<em class="pill sm"><i></i>i brug nu</em>` : "";
-      const saved = this._saved?.rum === r.rum && Date.now() - this._saved.t < 4000 ? `<em class="chip ok sv2">Gemt</em>` : "";
-      return `<button class="lr ${r.profil ? "has" : ""}" data-act="lp-open" data-rum="${esc(r.rum)}" aria-label="${esc(`Redigér lysprofil for ${r.navn || r.rum}`)}"><span class="lri"><ha-icon icon="${r.profil ? "mdi:lightbulb-on-outline" : "mdi:lightbulb-outline"}"></ha-icon></span><span class="pm"><b>${esc(r.navn || r.rum)}</b><small>${esc(profilResume(r.profil))}</small></span>${saved}${active}<ha-icon icon="mdi:chevron-right"></ha-icon></button>`;
+      const saved = this._saved?.rum === r.rum && Date.now() - this._saved.t < 4000 ? `<em class="chip ok sv2">${esc(this._saved.msg || "Gemt")}</em>` : "";
+      return `<div class="lw"><button class="lr ${r.profil ? "has" : ""}" data-act="lp-open" data-rum="${esc(r.rum)}" aria-label="${esc(`Redigér lysprofil for ${r.navn || r.rum}`)}"><span class="lri"><ha-icon icon="${r.profil ? "mdi:lightbulb-on-outline" : "mdi:lightbulb-outline"}"></ha-icon></span><span class="pm"><b>${esc(r.navn || r.rum)}</b><small>${esc(profilResume(r.profil))}</small></span>${saved}${active}<ha-icon icon="mdi:chevron-right"></ha-icon></button><button class="lsv" data-act="lp-now" data-rum="${esc(r.rum)}"><ha-icon icon="mdi:content-save-outline"></ha-icon>Gem det lys der er tændt nu</button></div>`;
     }).join("");
     const sub = this.shadowRoot.getElementById("lpSub"), subTxt = `${rooms.filter((r) => r.profil).length} af ${rooms.length} rum har en profil`;
     if (sub.textContent !== subTxt) sub.textContent = subTxt;
@@ -365,6 +365,23 @@ class HAPowerSaveCard extends HTMLElement {
     const old = (this._rooms() || []).find((x) => x.rum === e.rum)?.profil || {};
     this._lpPend.set(e.rum, { v: { ...old, lys: data.lys, pct: data.pct, mork: data.mork, altid: data.altid }, t: Date.now() });
     this._saved = { rum: e.rum, t: Date.now() }; this._ed = null;
+    this._lightProfiles();
+    clearTimeout(this._savedT); this._savedT = setTimeout(() => this._update(), 4100);
+  }
+  /** Saves the lamps that are on right now as the room's profile (integration service, else the script). */
+  async _lpNow(rum) {
+    const h = this._hass, data = { area_id: rum }; if (!h) return;
+    let msg = "Gemt";
+    try {
+      if (h.services?.sparetilstand?.gem_rum_preset) {
+        let res = null;
+        try { res = (await h.callWS({ type: "call_service", domain: "sparetilstand", service: "gem_rum_preset", service_data: data, return_response: true }))?.response; }
+        catch (err) { await this._call("sparetilstand", "gem_rum_preset", data); }
+        const n = Array.isArray(res?.lamper) ? res.lamper.length : Number(res?.lamper ?? res?.antal ?? res?.gemt);
+        if (Number.isFinite(n)) msg = n === 0 ? "Ingen lamper tændt i rummet" : n === 1 ? "Gemt: 1 lampe" : `Gemt: ${n} lamper`;
+      } else await this._call("script", "sparetilstand_gem_rum_preset", data);
+    } catch (err) { msg = "Kunne ikke gemme"; }
+    this._saved = { rum, t: Date.now(), msg };
     this._lightProfiles();
     clearTimeout(this._savedT); this._savedT = setTimeout(() => this._update(), 4100);
   }
@@ -644,6 +661,7 @@ class HAPowerSaveCard extends HTMLElement {
       const r = (this._rooms() || []).find((x) => x.rum === this._ed.rum);
       this._ed.lys = new Set(a === "lp-all" ? (r?.lamper || []).filter((l) => l && l.id).map((l) => l.id) : []); this._lightProfiles();
     }
+    else if (a === "lp-now") this._lpNow(el.dataset.rum);
     else if (a === "lp-save") this._lpSave();
     else if (a === "lp-cancel") { this._ed = null; this._lightProfiles(); }
     else if (a === "lp-del") this._lpDelete();
@@ -736,6 +754,7 @@ h3{margin:0 0 12px;font-size:17px;font-weight:850}.lead{margin:8px 0 0;font-size
 .spark svg{display:block;max-width:100%;height:26px;margin-top:6px}.spark rect{fill:color-mix(in srgb,var(--rok) 70%,transparent)}.spark rect.td{fill:var(--rok)}.spark rect.z{fill:color-mix(in srgb,var(--primary-text-color) 16%,transparent)}
 .h-day{display:flex;align-items:flex-start;gap:10px;margin-top:12px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--rok) 12%,transparent);border:1px solid color-mix(in srgb,var(--rok) 35%,transparent)}.h-day ha-icon{flex:none;--mdc-icon-size:22px;color:var(--rok)}.h-day b{display:block;font-size:15px;line-height:1.3}.h-day small{display:block;margin-top:1px;font-size:12.5px;color:var(--m)}.h-day div{min-width:0}
 .sws.tight{margin-top:10px}.lrs{display:grid;margin-top:8px}
+.lw{border-top:1px solid var(--l);padding-bottom:8px}.lw:first-child{border-top:0}.lw .lr{border-top:0;padding-bottom:6px}.lsv{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 0 44px;padding:5px 12px;border:1px solid var(--l);border-radius:999px;background:var(--s);color:var(--ra);font-size:13px;font-weight:700;cursor:pointer}.lsv ha-icon{--mdc-icon-size:18px}
 .lr{display:flex;align-items:center;gap:10px;width:100%;padding:11px 0;border:0;border-top:1px solid var(--l);background:none;text-align:left;cursor:pointer}.lr:first-child{border-top:0}.lr .pm{flex:1}.lr>ha-icon{flex:none;color:var(--m)}.lr .pill,.lr .chip{flex:none}.lr .pm small{overflow-wrap:anywhere}
 .le{display:grid;gap:10px;padding:14px;margin:8px 0;border-radius:18px;border:1px solid color-mix(in srgb,var(--ra) 70%,transparent);background:var(--in);box-shadow:0 8px 24px -14px color-mix(in srgb,var(--ra) 60%,transparent)}.le-h b{display:block;font-size:16px;font-weight:850}.le-h small{display:block;margin-top:2px;font-size:12.5px;color:var(--m)}.le .lbl{margin:6px 0 0}
 .lbl2{display:flex;align-items:center;justify-content:space-between;gap:8px}.lnks{display:flex;gap:4px;text-transform:none;letter-spacing:0}.lnk{min-height:32px;padding:4px 10px;border:0;border-radius:9px;background:none;color:var(--ra);font-size:13px;font-weight:750;cursor:pointer}
