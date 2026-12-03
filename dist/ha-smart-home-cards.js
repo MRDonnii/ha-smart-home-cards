@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.368 */
+/* MRDonnii Smart Home Cards v0.5.369 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -11395,10 +11395,21 @@ window.customCards.push({ type: "ha-heat-insight-card", name: "HA Heat Insight C
 console.info(`%c HA-HEAT-INSIGHT-CARD %c ${VERSION8} `, "color:#111;background:#4fa3ff;font-weight:700", "color:#4fa3ff;background:#111");
 
 // src/cards/ha-ev-history-card/ha-ev-history-card.js
-var VERSION9 = "0.3.0";
+var VERSION9 = "0.3.1";
 var esc8 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var num2 = (v, d = 0) => v == null || !Number.isFinite(Number(v)) ? "\u2013" : Number(v).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });
-var icon = (name, cls = "") => `<ha-icon icon="${name}"${cls ? ` class="${cls}"` : ""}></ha-icon>`;
+var SVG_ICONS = {
+  "mdi:chevron-left": '<path d="M15 18l-6-6 6-6"/>',
+  "mdi:chevron-right": '<path d="M9 18l6-6-6-6"/>',
+  "mdi:chart-bar": '<path d="M5 20V11M11 20V5M17 20v-7M3 20h18"/>',
+  "mdi:clock-outline": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  "mdi:ev-station": '<rect x="4" y="3" width="10" height="18" rx="2"/><path d="M14 9h2a2 2 0 0 1 2 2v5a2 2 0 0 0 4 0V8l-3-3M10 7l-2 4h3l-2 4"/>',
+  "mdi:car-side": '<path d="M3 16v-3l2-5h10l4 5h2v3h-2M7 16h8"/><circle cx="6" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/>',
+  "mdi:home-lightning-bolt": '<path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M13 9l-3 5h4l-3 5"/>',
+  "mdi:information-outline": '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  "mdi:car-electric": '<path d="M3 16v-3l2-5h10l4 5h2v3h-2M7 16h8"/><circle cx="6" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/>'
+};
+var icon = (name, cls = "") => typeof customElements !== "undefined" && !customElements.get("ha-icon") && SVG_ICONS[name] ? `<svg class="svgi ${cls}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SVG_ICONS[name]}</svg>` : `<ha-icon icon="${name}"${cls ? ` class="${cls}"` : ""}></ha-icon>`;
 var pad3 = (n) => String(n).padStart(2, "0");
 var MONTHS4 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 var MONTHS_LONG = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
@@ -11840,6 +11851,7 @@ var CSS2 = `
 .pnav button:disabled{opacity:.3;cursor:default}
 .stat{position:relative;overflow:hidden}.stat>b i{margin-left:2px}
 .phx{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;margin-bottom:12px}
+.svgi{width:var(--mdc-icon-size,22px);height:var(--mdc-icon-size,22px);flex:none}.pnav .svgi,.drill .svgi{width:18px;height:18px}.row .ic.svgi{box-sizing:border-box;padding:8px;width:34px;height:34px}.note .svgi{width:18px;height:18px}
 .pic{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;color:var(--h);background:color-mix(in srgb,var(--h) 16%,transparent)}.pic ha-icon{--mdc-icon-size:22px}
 .pt h3{margin:0;font-size:17px;font-weight:850}.pt small{display:block;font-size:12.5px;color:var(--secondary-text-color);line-height:1.4}
 .pr{display:grid;justify-items:end}.pr .acc{font-size:20px;font-weight:850;color:var(--h)}.pr small{font-size:11.5px;color:var(--secondary-text-color)}
