@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.378 */
+/* MRDonnii Smart Home Cards v0.5.379 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -17979,7 +17979,7 @@ function left(ms) {
 }
 
 // src/cards/th-electricity-price-card/th-electricity-price-card.js
-var TEP_VER = "1.20.0";
+var TEP_VER = "1.21.0";
 var LEVEL_NAME = ["Billig", "Normal pris", "Dyrt", "Meget dyrt", "Ekstremt dyrt"];
 var LEVEL_COL = ["var(--good)", "var(--warn)", "var(--bad)", "var(--bad)", "var(--xbad,#ff4d8d)"];
 var tn = (v, d = 2) => (Number.isFinite(v) ? v : 0).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -18150,6 +18150,10 @@ var TEP_CSS = `
 .pc .pln span{bottom:5px;width:19px;height:19px;color:#10131a;background:var(--ev);box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
 .pc .pln.pslv span{background:var(--lvc,var(--ev))}
 .pc .pln span svg{width:11px;height:11px}
+.pc .plm{position:absolute;z-index:4;bottom:5px;transform:translateX(-50%);pointer-events:none;transition:left 1.2s linear,opacity .6s;width:19px;height:19px}
+.pc .plm span{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;color:#10131a;background:var(--lvc,var(--ev));box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
+.pc .plm span svg{width:11px;height:11px}
+.pc .plpast{position:absolute;z-index:3;bottom:0;height:4px;pointer-events:none;background:color-mix(in srgb,var(--surface,#0e1218) 45%,transparent);transition:width 1.2s linear}
 .pc .chg span{color:#fff;background:color-mix(in srgb,var(--ev) 55%,rgba(10,12,18,.85));box-shadow:0 0 0 1px rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.45)}
 .pc .band.cheaper span{color:#fff;background:color-mix(in srgb,var(--good) 45%,rgba(10,12,18,.85));box-shadow:0 0 0 1px rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.45)}
 .pc .tip{position:absolute;top:0;padding:7px 10px;border-radius:11px;background:var(--surface,rgba(14,16,24,.95));box-shadow:0 10px 30px -8px rgba(0,0,0,.6),inset 0 0 0 1px var(--hair);font-size:11px;color:var(--mut);white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,-110%);transition:opacity .15s;z-index:3}
@@ -18427,6 +18431,8 @@ var ThElectricityPriceCard = class extends HTMLElement {
   // The chart's SVG animations (sweeps, rings, bubbles, glow) run only while the card can be seen and someone uses the
   // screen (Claude AI, 2026-10-27; optimisation round: they cost layout and paint every frame and never rested).
   disconnectedCallback() {
+    clearInterval(this._mkT);
+    this._mkT = null;
     this._ro?.disconnect();
     this.closeAdvice();
     this._smil?.disconnect();
@@ -18899,6 +18905,25 @@ var ThElectricityPriceCard = class extends HTMLElement {
     }
     return null;
   }
+  mkTick() {
+    const tw = this._tw, el = this.$("ov");
+    if (!tw || !el || !this._mk) return;
+    const now = Date.now(), pos = (t) => Math.max(0, Math.min(100, (t - tw.t0) / (tw.t1 - tw.t0) * 100));
+    this._mk.forEach((m, i) => {
+      const c2 = Math.max(m.a, Math.min(m.z, now)), pm = el.querySelector(`.plm[data-i="${i}"]`), pp = el.querySelector(`.plpast[data-i="${i}"]`);
+      if (pm) {
+        const pc2 = m.pieces.find((x) => x.n && c2 >= x.t && c2 < x.e) || m.pieces.find((x) => x.n && x.e >= c2) || m.pieces.find((x) => x.n);
+        pm.style.left = `${Math.max(1.5, Math.min(98.5, pos(c2)))}%`;
+        pm.style.opacity = now >= m.z ? 0 : 1;
+        if (pc2?.n) pm.style.setProperty("--lvc", m.col[pc2.n] || "var(--ev)");
+      }
+      if (pp) {
+        const l = pos(m.a);
+        pp.style.left = `${l}%`;
+        pp.style.width = `${Math.max(0, pos(Math.min(now, m.z)) - l)}%`;
+      }
+    });
+  }
   nxRow(all, plans, now) {
     const el = this.$("nx");
     if (!el) return;
@@ -19202,22 +19227,32 @@ var ThElectricityPriceCard = class extends HTMLElement {
         ov2 += `<div class="band hot${xt ? " xt" : ""}" style="left:${l}%;width:${Math.max(0.6, r - l)}%"><span>${ti("peak", 9, 2.4)}${xt ? "EKSTREMT DYRT" : "MEGET DYRT"}</span></div>`;
       }
     }
+    this._mk = [];
+    this._tw = { t0, t1 };
     for (const p of plans) {
       if (p.car && p.live) continue;
       const vis = p.runs.filter((r) => r.e > t0 && r.t < t1);
       if (!vis.length) continue;
-      const big = vis.reduce((m, r) => r.e - r.t > m.e - m.t ? r : m);
+      const prog = !p.car && p.lv.length > 0;
+      const big = prog ? vis.find((r) => r.t <= now && r.e > now) || vis[0] : vis.reduce((m, r) => r.e - r.t > m.e - m.t ? r : m);
       for (const r of vis) {
         const a = Math.max(r.t, t0), z = Math.min(r.e, t1), mid = (r.t + r.e) / 2;
         for (const pc2 of runPieces(a, z, p.lv)) {
-          const l = Math.max(0, X3(pc2.t) / W3 * 100), rr = Math.min(100, X3(pc2.e) / W3 * 100), icon7 = r === big && pc2.t <= Math.max(a, Math.min(z, mid)) && pc2.e >= Math.max(a, Math.min(z, mid));
+          const l = Math.max(0, X3(pc2.t) / W3 * 100), rr = Math.min(100, X3(pc2.e) / W3 * 100), icon7 = !prog && r === big && pc2.t <= Math.max(a, Math.min(z, mid)) && pc2.e >= Math.max(a, Math.min(z, mid));
           ov2 += `<div class="pln${p.car ? " car" : ""}${p.car && !p.live ? " wait" : ""}${pc2.n ? " pslv" : ""}" style="left:${l}%;width:${Math.max(0.3, rr - l)}%${pc2.n ? `;--lvc:${p.col[pc2.n] || "var(--ev)"}` : ""}">${icon7 ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ""}</div>`;
         }
+      }
+      if (prog) {
+        const i = this._mk.length, a = Math.max(big.t, t0), z = Math.min(big.e, t1);
+        this._mk.push({ a, z, pieces: runPieces(a, z, p.lv), col: p.col });
+        ov2 += `<div class="plpast" data-i="${i}"></div><div class="plm" data-i="${i}"><span>${ti(p.icon, 11, 2.2)}</span></div>`;
       }
     }
     const nx = X3(now) / W3 * 100, cp = all.find((p) => p.t <= now && p.e > now);
     if (cp) ov2 += `<div class="now" style="left:${nx}%"></div><div class="nd" style="left:${nx}%;top:${Y(cp.p) / H4 * (pc.clientHeight - gb)}px"></div>`;
     this.$("ov").innerHTML = ov2;
+    this.mkTick();
+    if (this._mk.length && !this._mkT) this._mkT = setInterval(() => this.mkTick(), 15e3);
     {
       const box = pc.getBoundingClientRect();
       if (box.width) for (const sp of this.$("ov").querySelectorAll(".band span, .chg.lbl span, .pln span")) {

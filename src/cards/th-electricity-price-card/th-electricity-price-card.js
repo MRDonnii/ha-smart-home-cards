@@ -19,7 +19,7 @@ import { isNewLook, lookFormSchema, LOOK_LABELS } from '../../shared/look.js';
 import { smilPause } from '../../shared/smil-pause.js';
 import { levelName as psName, levelNames, levelColors } from '../shared/power-save.js';
 
-const TEP_VER = '1.20.0';
+const TEP_VER = '1.21.0';
 const LEVEL_NAME = ['Billig', 'Normal pris', 'Dyrt', 'Meget dyrt', 'Ekstremt dyrt'], LEVEL_COL = ['var(--good)', 'var(--warn)', 'var(--bad)', 'var(--bad)', 'var(--xbad,#ff4d8d)'];
 
 const tn = (v, d = 2) => (Number.isFinite(v) ? v : 0).toLocaleString('da-DK', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -178,6 +178,10 @@ const TEP_CSS = `
 .pc .pln span{bottom:5px;width:19px;height:19px;color:#10131a;background:var(--ev);box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
 .pc .pln.pslv span{background:var(--lvc,var(--ev))}
 .pc .pln span svg{width:11px;height:11px}
+.pc .plm{position:absolute;z-index:4;bottom:5px;transform:translateX(-50%);pointer-events:none;transition:left 1.2s linear,opacity .6s;width:19px;height:19px}
+.pc .plm span{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;color:#10131a;background:var(--lvc,var(--ev));box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
+.pc .plm span svg{width:11px;height:11px}
+.pc .plpast{position:absolute;z-index:3;bottom:0;height:4px;pointer-events:none;background:color-mix(in srgb,var(--surface,#0e1218) 45%,transparent);transition:width 1.2s linear}
 .pc .chg span{color:#fff;background:color-mix(in srgb,var(--ev) 55%,rgba(10,12,18,.85));box-shadow:0 0 0 1px rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.45)}
 .pc .band.cheaper span{color:#fff;background:color-mix(in srgb,var(--good) 45%,rgba(10,12,18,.85));box-shadow:0 0 0 1px rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.45)}
 .pc .tip{position:absolute;top:0;padding:7px 10px;border-radius:11px;background:var(--surface,rgba(14,16,24,.95));box-shadow:0 10px 30px -8px rgba(0,0,0,.6),inset 0 0 0 1px var(--hair);font-size:11px;color:var(--mut);white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,-110%);transition:opacity .15s;z-index:3}
@@ -366,7 +370,7 @@ class ThElectricityPriceCard extends HTMLElement {
   }
   // The chart's SVG animations (sweeps, rings, bubbles, glow) run only while the card can be seen and someone uses the
   // screen (Claude AI, 2026-10-27; optimisation round: they cost layout and paint every frame and never rested).
-  disconnectedCallback() { this._ro?.disconnect(); this.closeAdvice(); this._smil?.disconnect(); }
+  disconnectedCallback() { clearInterval(this._mkT); this._mkT = null; this._ro?.disconnect(); this.closeAdvice(); this._smil?.disconnect(); }
   connectedCallback() { if (this._ro && this.shadowRoot?.getElementById('pc')) this._ro.observe(this.shadowRoot.getElementById('pc')); (this._smil ||= smilPause(this, () => this.shadowRoot)).connect(); }
   $(id) { return this.shadowRoot.getElementById(id); }
   set(id, h) { const e = this.$(id); if (e && e._v !== h) { e.innerHTML = h; e._v = h; } }
@@ -665,6 +669,14 @@ class ThElectricityPriceCard extends HTMLElement {
     }
     return null;
   }
+  mkTick() {
+    const tw = this._tw, el = this.$('ov'); if (!tw || !el || !this._mk) return;
+    const now = Date.now(), pos = t => Math.max(0, Math.min(100, (t - tw.t0) / (tw.t1 - tw.t0) * 100));
+    this._mk.forEach((m, i) => { const c = Math.max(m.a, Math.min(m.z, now)), pm = el.querySelector(`.plm[data-i="${i}"]`), pp = el.querySelector(`.plpast[data-i="${i}"]`);
+      if (pm) { const pc2 = m.pieces.find(x => x.n && c >= x.t && c < x.e) || m.pieces.find(x => x.n && x.e >= c) || m.pieces.find(x => x.n);
+        pm.style.left = `${Math.max(1.5, Math.min(98.5, pos(c)))}%`; pm.style.opacity = now >= m.z ? 0 : 1; if (pc2?.n) pm.style.setProperty('--lvc', m.col[pc2.n] || 'var(--ev)'); }
+      if (pp) { const l = pos(m.a); pp.style.left = `${l}%`; pp.style.width = `${Math.max(0, pos(Math.min(now, m.z)) - l)}%`; } });
+  }
   nxRow(all, plans, now) {
     const el = this.$('nx'); if (!el) return;
     const hm = d => (d.getMinutes() ? tt(d) : String(d.getHours()).padStart(2, '0'));
@@ -844,14 +856,23 @@ class ThElectricityPriceCard extends HTMLElement {
         ov += `<div class="band hot${xt ? ' xt' : ''}" style="left:${l}%;width:${Math.max(.6, r - l)}%"><span>${ti('peak', 9, 2.4)}${xt ? 'EKSTREMT DYRT' : 'MEGET DYRT'}</span></div>`; } }
     // planlagte forbrugere: et svagt bånd pr. kørsel og et lille ikon over den længste; bilen, der er sat til, har sin egen
     // tegning ovenfor (lilla væske og LADER), så den får kun båndet, når den endnu ikke er sat til
+    // Sparetilstand-ikonet er en fremdriftsmarkør (Claude AI, 2026-12-03; bruger: "den skal følge med tiden"): midt i en igangværende
+    // periode står den ved nu og glider videre hvert 15. sekund; før perioden ved starten, efter den skjules den. Det passerede stykke
+    // af bundlinjen dæmpes let. Bilens ikon er uændret (midt over den længste kørsel).
+    this._mk = []; this._tw = { t0, t1 };
     for (const p of plans) { if (p.car && p.live) continue; const vis = p.runs.filter(r => r.e > t0 && r.t < t1); if (!vis.length) continue;
-      const big = vis.reduce((m, r) => (r.e - r.t > m.e - m.t ? r : m));
+      const prog = !p.car && p.lv.length > 0;
+      const big = prog ? (vis.find(r => r.t <= now && r.e > now) || vis[0]) : vis.reduce((m, r) => (r.e - r.t > m.e - m.t ? r : m));
       for (const r of vis) { const a = Math.max(r.t, t0), z = Math.min(r.e, t1), mid = (r.t + r.e) / 2;
-        for (const pc2 of runPieces(a, z, p.lv)) { const l = Math.max(0, X(pc2.t) / W * 100), rr = Math.min(100, X(pc2.e) / W * 100), icon = r === big && pc2.t <= Math.max(a, Math.min(z, mid)) && pc2.e >= Math.max(a, Math.min(z, mid));
-          ov += `<div class="pln${p.car ? ' car' : ''}${p.car && !p.live ? ' wait' : ''}${pc2.n ? ' pslv' : ''}" style="left:${l}%;width:${Math.max(.3, rr - l)}%${pc2.n ? `;--lvc:${p.col[pc2.n] || 'var(--ev)'}` : ''}">${icon ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ''}</div>`; } } }
+        for (const pc2 of runPieces(a, z, p.lv)) { const l = Math.max(0, X(pc2.t) / W * 100), rr = Math.min(100, X(pc2.e) / W * 100), icon = !prog && r === big && pc2.t <= Math.max(a, Math.min(z, mid)) && pc2.e >= Math.max(a, Math.min(z, mid));
+          ov += `<div class="pln${p.car ? ' car' : ''}${p.car && !p.live ? ' wait' : ''}${pc2.n ? ' pslv' : ''}" style="left:${l}%;width:${Math.max(.3, rr - l)}%${pc2.n ? `;--lvc:${p.col[pc2.n] || 'var(--ev)'}` : ''}">${icon ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ''}</div>`; } }
+      if (prog) { const i = this._mk.length, a = Math.max(big.t, t0), z = Math.min(big.e, t1);
+        this._mk.push({ a, z, pieces: runPieces(a, z, p.lv), col: p.col });
+        ov += `<div class="plpast" data-i="${i}"></div><div class="plm" data-i="${i}"><span>${ti(p.icon, 11, 2.2)}</span></div>`; } }
     const nx = X(now) / W * 100, cp = all.find(p => p.t <= now && p.e > now);
     if (cp) ov += `<div class="now" style="left:${nx}%"></div><div class="nd" style="left:${nx}%;top:${Y(cp.p) / H * (pc.clientHeight - gb)}px"></div>`;
     this.$('ov').innerHTML = ov;
+    this.mkTick(); if (this._mk.length && !this._mkT) this._mkT = setInterval(() => this.mkTick(), 15000);
     // Mærkerne står midt over deres periode, men aldrig ude over grafens kanter (Claude AI, 2026-10-16; bruger: "billigst er uden for billedet")
     { const box = pc.getBoundingClientRect(); if (box.width) for (const sp of this.$('ov').querySelectorAll('.band span, .chg.lbl span, .pln span')) {
       const b = sp.getBoundingClientRect(), over = b.right - (box.right - 4), under = box.left + 4 - b.left;
