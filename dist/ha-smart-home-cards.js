@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.363 */
+/* MRDonnii Smart Home Cards v0.5.364 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -10764,7 +10764,7 @@ window.customCards.push({ type: "ha-text-input-card", name: "HA Text Input Card"
 console.info(`%c HA TEXT INPUT %c v${VERSION7} `, "color:white;background:#3b82f6;font-weight:700", "color:#bfdbfe;background:#111827");
 
 // src/cards/ha-ev-history-card/ha-ev-history-card.js
-var VERSION8 = "0.1.0";
+var VERSION8 = "0.1.1";
 var esc7 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var num2 = (v, d = 0) => v == null || !Number.isFinite(Number(v)) ? "\u2013" : Number(v).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });
 var icon = (name, cls = "") => `<ha-icon icon="${name}"${cls ? ` class="${cls}"` : ""}></ha-icon>`;
@@ -10874,9 +10874,11 @@ var HAEvHistoryCard = class extends HTMLElement {
     const charges = data.charges.map((c2) => {
       const start = new Date(c2.started_at), end = c2.ended_at ? new Date(c2.ended_at) : null;
       return {
+        // A charge counts in the period it finished, as in EV Ledger's own month totals
         ...c2,
         start,
         end,
+        when: end && !Number.isNaN(end.getTime()) ? end : start,
         kwh: Number(c2.kwh) || 0,
         price: Number.isFinite(Number(c2.price)) ? Number(c2.price) : NaN,
         away: c2.location_kind === "public" || c2.location_kind === "away"
@@ -10901,7 +10903,7 @@ var HAEvHistoryCard = class extends HTMLElement {
     return { from, to, label: String(from.getFullYear()), slots: Array.from({ length: 12 }, (_, i) => new Date(from.getFullYear(), i, 1)), key: monthKey };
   }
   _inRange(list, r) {
-    return list.filter((x) => x.start >= r.from && x.start < r.to);
+    return list.filter((x) => (x.when || x.start) >= r.from && (x.when || x.start) < r.to);
   }
   /** Months from the year sensor (older EV Ledger): {month: {kwh, cost}} for this year and the year before. */
   _sensorMonths() {
@@ -10913,7 +10915,7 @@ var HAEvHistoryCard = class extends HTMLElement {
   _slots(r, charges) {
     const now = /* @__PURE__ */ new Date(), byKey = /* @__PURE__ */ new Map();
     for (const c2 of charges) {
-      const k3 = r.key(c2.start), b = byKey.get(k3) || { kwh: 0, home: 0, away: 0, cost: 0, n: 0 };
+      const k3 = r.key(c2.when || c2.start), b = byKey.get(k3) || { kwh: 0, home: 0, away: 0, cost: 0, n: 0 };
       b.kwh += c2.kwh;
       b[c2.away ? "away" : "home"] += c2.kwh;
       b.cost += Number.isFinite(c2.price) ? c2.price : 0;

@@ -6,7 +6,7 @@
 // Data: EV Ledger's `evledger/history` (0.16.3+, every charge and trip). Older EV Ledger: the sensors' latest 20 and the
 // year sensor's month list, with a note.
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const num = (v, d = 0) => (v == null || !Number.isFinite(Number(v)) ? "–"
@@ -124,7 +124,8 @@ class HAEvHistoryCard extends HTMLElement {
     const charges = data.charges.map((c) => {
       const start = new Date(c.started_at), end = c.ended_at ? new Date(c.ended_at) : null;
       return {
-        ...c, start, end, kwh: Number(c.kwh) || 0, price: Number.isFinite(Number(c.price)) ? Number(c.price) : NaN,
+        // A charge counts in the period it finished, as in EV Ledger's own month totals
+        ...c, start, end, when: end && !Number.isNaN(end.getTime()) ? end : start, kwh: Number(c.kwh) || 0, price: Number.isFinite(Number(c.price)) ? Number(c.price) : NaN,
         away: c.location_kind === "public" || c.location_kind === "away",
       };
     }).filter((c) => !Number.isNaN(c.start.getTime()));
@@ -148,7 +149,7 @@ class HAEvHistoryCard extends HTMLElement {
     return { from, to, label: String(from.getFullYear()), slots: Array.from({ length: 12 }, (_, i) => new Date(from.getFullYear(), i, 1)), key: monthKey };
   }
 
-  _inRange(list, r) { return list.filter((x) => x.start >= r.from && x.start < r.to); }
+  _inRange(list, r) { return list.filter((x) => (x.when || x.start) >= r.from && (x.when || x.start) < r.to); }
 
   /** Months from the year sensor (older EV Ledger): {month: {kwh, cost}} for this year and the year before. */
   _sensorMonths() {
@@ -161,7 +162,7 @@ class HAEvHistoryCard extends HTMLElement {
   _slots(r, charges) {
     const now = new Date(), byKey = new Map();
     for (const c of charges) {
-      const k = r.key(c.start), b = byKey.get(k) || { kwh: 0, home: 0, away: 0, cost: 0, n: 0 };
+      const k = r.key(c.when || c.start), b = byKey.get(k) || { kwh: 0, home: 0, away: 0, cost: 0, n: 0 };
       b.kwh += c.kwh; b[c.away ? "away" : "home"] += c.kwh; b.cost += Number.isFinite(c.price) ? c.price : 0; b.n += 1;
       byKey.set(k, b);
     }
