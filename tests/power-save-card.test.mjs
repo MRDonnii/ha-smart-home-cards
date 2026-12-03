@@ -164,3 +164,24 @@ console.log("level colours ok");
   assert.deepEqual(b9.map((x) => x.niveau), ["Let"], "b9: a short step up to Mellem waits");
 }
 console.log("levels 1-5 ok");
+
+{
+  // b11 "Sluk med bekræft": bell on rows the integration marks with `advarsel`, panel with speaker/text/test; b10 (no
+  // `advarsel`) shows nothing new.
+  const Card = customElements.get("ha-power-save-card");
+  const self = Object.create(Card.prototype);
+  self._cellPend = new Map(); self._adv = null; self._advMsg = null; self._cfg = { parts: "sensor.sparetilstand_dele" };
+  const dm = { advarsel_stille: { fra: 21, til: 7 } };
+  self._hass = { states: { "sensor.sparetilstand_dele": { attributes: { del_matrix: dm } },
+    "media_player.room": { entity_id: "media_player.room", attributes: { friendly_name: "Room" } } } };
+  const row = { id: "stik:switch.ps", navn: "PlayStation", celler: { Let: "sluk_bekraeft" }, advarsel: { hoejttaler: null, status: "spurgt" } };
+  assert.match(self._advBell(row), /data-act="dm-adv"/); assert.match(self._advBell(row), /bell-ring/);
+  assert.equal(self._advBell({ ...row, advarsel: undefined }), "", "b10: no bell");
+  assert.equal(self._advBell({ ...row, celler: { Let: "sluk" }, advarsel: {} }), "", "not used and no speaker: no bell");
+  const html = self._advHtml(row);
+  assert.match(html, /Ingen højttaler/); assert.match(html, /value="media_player.room"/); assert.match(html, /Prøv beskeden/);
+  assert.match(html, /Stille tid 21–7/); assert.match(html, /Spurgt på telefonen/);
+  assert.doesNotMatch(html, /Vælg "Sluk med bekræft"/);
+  assert.match(self._advHtml({ ...row, celler: { Let: "sluk" } }), /Vælg "Sluk med bekræft"/);
+}
+console.log("sluk med bekræft ok");

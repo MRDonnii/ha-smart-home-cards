@@ -116,6 +116,8 @@ export const LEVELS = ["Let", "Mellem", "Fuld"];
 const ALL_LEVELS = ["Let", "Mellem", "Fuld", "Niveau4", "Niveau5"]; // the integration's fixed level ids (b10)
 // Matrix keys (see README): l light choice, p decorations, s screen, k standby plugs, u extractor fan, v heat pumps, e ventilation.
 export const KEYS = ["l", "p", "s", "k", "u", "v", "e"];
+const ADV_STATUS = { spurgt: "Spurgt på telefonen – venter til den er færdig", slukket: "Slukket af sparetilstanden", slukkes_nu: "Slukkes nu",
+  koerer_i_dag: "Kører i dag (slukkes ikke)", taendt_i_haanden: "Tændt i hånden – slukkes ikke i hvile" };
 const KEY_NAMES = { l: "Lys i rummene", p: "Julelys og pynt", s: "Skærm", k: "Standby-stik", u: "Udsugning", v: "Varmepumper", e: "Ventilation" };
 const SHORT = { l: "lys", p: "pynt", s: "skærm", k: "stik", u: "udsugning", v: "varmepumper", e: "ventilation" };
 const LIGHTS = ["Normalt", "Svagt", "Slukket"];
@@ -397,7 +399,7 @@ class HAPowerSaveCard extends HTMLElement {
     this._patch("partsHead", head); this._patch("parts", rows);
     this._patch("plan", this._plan(now));
     const mxOn = !!(this._cfg.parts_setup || this._b10()), mxEl = this.shadowRoot.getElementById("mx"); if (mxEl.hidden === mxOn) mxEl.hidden = !mxOn;
-    if (mxOn && !(this._add && this._sig.has("matrix"))) this._patch("matrix", this._matrixHtml()); // held still while a device is being added
+    if (mxOn && !((this._add || this._adv) && this._sig.has("matrix"))) this._patch("matrix", this._matrixHtml()); // held still while a device is being added or "Sluk med bekræft" is open
     if ((this._cfg.settings || []).length) this._patch("settings", this._settings());
     this._lightProfiles(); this._extras();
     this._patch("about", this._about());
@@ -922,15 +924,53 @@ class HAPowerSaveCard extends HTMLElement {
     const lvs = (dm.niveauer || []).map((x) => x.id).filter(Boolean), an = dm.handling_navne || {};
     const GR = { rum: "Lys i rummene", pynt: "Pynt og udendørslys", skaerm: "Skærm", varme: "Varmepumper", ventilation: "Ventilation", stik: "Standby-stik", udsugning: "Udsugning", udelys: "Udelys", egne: "Egne enheder" };
     const groups = []; for (const r of dm.raekker.filter((x) => x && x.id)) { const g = r.gruppe || "egne"; let G = groups.find((x) => x.g === g); if (!G) groups.push(G = { g, rows: [] }); G.rows.push(r); }
-    const head = (r) => `<span class="dmn"><ha-icon icon="${esc(r.ikon || "mdi:power-plug-outline")}"></ha-icon><span>${esc(r.navn || r.id)}</span>${r.kan_fjernes ? `<button class="dmx ${this._rm === r.id ? "sure" : ""}" data-act="dm-rm" data-id="${esc(r.id)}" aria-label="${esc(`Fjern ${r.navn || r.id}`)}">${this._rm === r.id ? "Fjern?" : `<ha-icon icon="mdi:close"></ha-icon>`}</button>` : ""}</span>`;
+    const head = (r) => `<span class="dmn"><ha-icon icon="${esc(r.ikon || "mdi:power-plug-outline")}"></ha-icon><span>${esc(r.navn || r.id)}</span>${this._advBell(r)}${r.kan_fjernes ? `<button class="dmx ${this._rm === r.id ? "sure" : ""}" data-act="dm-rm" data-id="${esc(r.id)}" aria-label="${esc(`Fjern ${r.navn || r.id}`)}">${this._rm === r.id ? "Fjern?" : `<ha-icon icon="mdi:close"></ha-icon>`}</button>` : ""}</span>`;
     const cur = lvs.includes(this._mxLv) ? this._mxLv : lvs.includes(this._levels().shown) ? this._levels().shown : lvs[0];
     const table = `<div class="dmt" role="table" style="--n:${lvs.length}"><div class="dmr dmh" role="row"><span role="columnheader">Enhed</span>${lvs.map((lv) => `<span role="columnheader"><i style="background:${this._col(lv) || "var(--m)"}"></i>${esc(this._nm(lv))}</span>`).join("")}</div>
-      ${groups.map((G) => `<div class="dmg" role="row"><span role="rowheader">${esc(GR[G.g] || G.g)}</span></div>${G.rows.map((r) => `<div class="dmr" role="row">${head(r)}${lvs.map((lv) => this._dmSelect(r, lv, an)).join("")}</div>`).join("")}`).join("")}</div>`;
+      ${groups.map((G) => `<div class="dmg" role="row"><span role="rowheader">${esc(GR[G.g] || G.g)}</span></div>${G.rows.map((r) => `<div class="dmr" role="row">${head(r)}${lvs.map((lv) => this._dmSelect(r, lv, an)).join("")}</div>${this._adv === r.id ? `<div class="dmr" role="row"><div class="dmaw">${this._advHtml(r)}</div></div>` : ""}`).join("")}`).join("")}</div>`;
     const perLevel = `<div class="dml"><div class="seg dmlv" role="radiogroup" aria-label="Niveau" style="--n:${lvs.length}">${lvs.map((lv) => `<button class="sg ${lv === cur ? "on" : ""}" role="radio" aria-checked="${lv === cur}" data-act="dm-lv" data-lv="${esc(lv)}" style="--ra:${this._col(lv) || "var(--ra)"}"><b>${esc(this._nm(lv))}</b></button>`).join("")}</div>
-      ${groups.map((G) => `<div class="dmg"><span>${esc(GR[G.g] || G.g)}</span></div>${G.rows.map((r) => `<div class="dmr1">${head(r)}${this._dmSelect(r, cur, an)}</div>`).join("")}`).join("")}</div>`;
+      ${groups.map((G) => `<div class="dmg"><span>${esc(GR[G.g] || G.g)}</span></div>${G.rows.map((r) => `<div class="dmr1">${head(r)}${this._dmSelect(r, cur, an)}${this._adv === r.id ? `<div class="dmaw">${this._advHtml(r)}</div>` : ""}</div>`).join("")}`).join("")}</div>`;
     return `<p class="lead">Vælg for hver enhed, hvad den gør på hvert niveau. <i class="dmo in"></i> = dit eget valg (vælg "↺ Standard" for at nulstille).</p>
       <div class="dmw">${table}</div>${perLevel}
       <div id="dmAdd">${this._addHtml(dm)}</div>`;
+  }
+  /** b11 "Sluk med bekræft": a bell on rows that can ask first (only when the integration sends `advarsel`). Shown when
+   *  a level uses it or a speaker is set; tinted while a question is open. */
+  _advBell(r) {
+    const A = r?.advarsel; if (!A || typeof A !== "object") return "";
+    const used = Object.values(r.celler || {}).includes("sluk_bekraeft") || [...this._cellPend.entries()].some(([k, p]) => k.startsWith(`${r.id}|`) && p.v === "sluk_bekraeft");
+    if (!used && !A.hoejttaler && this._adv !== r.id) return "";
+    const st = ADV_STATUS[A.status], on = this._adv === r.id;
+    return `<button class="dmx dmb ${A.status ? "act" : ""} ${on ? "open" : ""}" data-act="dm-adv" data-id="${esc(r.id)}" aria-expanded="${on}" aria-label="${esc(`Sluk med bekræft for ${r.navn || r.id}${st ? `: ${st}` : ""}`)}" title="${esc(st || "Sluk med bekræft")}"><ha-icon icon="${A.status === "spurgt" ? "mdi:bell-ring" : "mdi:bell-outline"}"></ha-icon></button>`;
+  }
+  _advHtml(r) {
+    const A = r.advarsel || {}, q = this._pa().del_matrix?.advarsel_stille || { fra: 21, til: 7 }, nm = r.navn || r.id;
+    const used = Object.values(r.celler || {}).includes("sluk_bekraeft");
+    const spk = Object.entries(this._hass?.states || {}).filter(([id]) => id.startsWith("media_player."))
+      .map(([id, x]) => ({ id, n: x?.attributes?.friendly_name || id })).sort((x, y) => x.n.localeCompare(y.n, "da"));
+    if (A.hoejttaler && !spk.some((x) => x.id === A.hoejttaler)) spk.unshift({ id: A.hoejttaler, n: A.hoejttaler });
+    const st = ADV_STATUS[A.status], msg = this._advMsg?.id === r.id ? this._advMsg.t : "";
+    return `<div class="dmadv"><div class="lbl">Sluk med bekræft – ${esc(nm)}</div>
+      <p class="lead">Er den i gang, når der skal spares, spørger telefonen, om den skal slukkes (Sluk nu / Sluk når den er færdig / Lad den køre i dag). Den slukkes ikke, mens den bruges – først når den er færdig. Står den bare tændt, slukkes den med det samme.</p>
+      ${used ? "" : `<p class="lead warnl">Vælg "Sluk med bekræft" i tabellen på de niveauer, hvor den skal spørge først.</p>`}
+      ${st ? `<p class="lead"><b>Nu:</b> ${esc(st)}</p>` : ""}
+      <div class="lbl">Højttaler i rummet (valgfri)</div>
+      <select class="dmsel advS" aria-label="Højttaler"><option value="">Ingen højttaler</option>${spk.map((x) => `<option value="${esc(x.id)}" ${x.id === A.hoejttaler ? "selected" : ""}>${esc(x.n)}</option>`).join("")}</select>
+      <div class="lbl">Det siges i højttaleren</div>
+      <input class="advT" maxlength="200" value="${esc(A.tekst || "")}" placeholder="${esc(`Strømmen er dyr lige nu. Sluk gerne ${nm}, når du er færdig.`)}" aria-label="Tekst i højttaleren (tom = standard)">
+      <p class="lead">Stille tid ${esc(String(q.fra))}–${esc(String(q.til))}: intet i højttaleren, kun besked på telefonen.</p>
+      <div class="le-b"><button class="btn pri" data-act="dm-adv-save" data-id="${esc(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button><button class="btn" data-act="dm-adv-test" data-id="${esc(r.id)}"><ha-icon icon="mdi:bullhorn-outline"></ha-icon>Prøv beskeden</button><button class="btn" data-act="dm-adv" data-id="${esc(r.id)}">Luk</button></div>
+      ${msg ? `<p class="lead">${esc(msg)}</p>` : ""}</div>`;
+  }
+  async _advAct(el, test) {
+    const id = el.dataset.id, box = el.closest(".dmadv");
+    const data = { del: id, hoejttaler: box?.querySelector(".advS")?.value || "", tekst: String(box?.querySelector(".advT")?.value || "").trim() };
+    try {
+      await this._call("sparetilstand", "set_advarsel", data);
+      if (test) await this._call("sparetilstand", "proev_advarsel", { del: id });
+      this._advMsg = { id, t: test ? (data.hoejttaler ? "Prøven er sendt til telefonen og højttaleren." : "Prøven er sendt til telefonen.") : "Gemt." };
+    } catch (err) { this._advMsg = { id, t: `Det lykkedes ikke: ${err?.message || err}` }; }
+    this._remx();
   }
   /** "+ Tilføj enhed": a small search over the entities the integration accepts (kan_tilfoejes), then a value when needed. */
   _addHtml(dm) {
@@ -1046,6 +1086,9 @@ class HAPowerSaveCard extends HTMLElement {
     else if (a === "ren-save") this._renSave();
     else if (a === "dm-lv") { this._mxLv = el.dataset.lv; this._remx(); }
     else if (a === "dm-rm") { const id = el.dataset.id; if (this._rm === id) { this._rm = null; this._call("sparetilstand", "fjern_enhed", { del: id }); } else { this._rm = id; clearTimeout(this._rmT); this._rmT = setTimeout(() => { this._rm = null; this._remx(); }, 4000); } this._remx(); }
+    else if (a === "dm-adv") { this._adv = this._adv === el.dataset.id ? null : el.dataset.id; this._advMsg = null; this._remx(); }
+    else if (a === "dm-adv-save") this._advAct(el, false);
+    else if (a === "dm-adv-test") this._advAct(el, true);
     else if (a === "dm-add") { this._add = { q: "" }; this._remx(); this.shadowRoot.getElementById("dmQ")?.focus(); }
     else if (a === "dm-add-cancel") { this._add = null; this._remx(); }
     else if (a === "dm-pick") { this._add = { id: el.dataset.id }; this._remx(); }
@@ -1198,11 +1241,13 @@ summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;
 .dmc{position:relative;display:block;min-width:0}.dmc select{width:100%;min-height:38px;padding:6px 22px 6px 9px;border-radius:11px;border:1px solid var(--l);background:var(--in);color:var(--primary-text-color);font:inherit;font-size:12.5px;font-weight:700;-webkit-appearance:none;appearance:none;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--m) 50%),linear-gradient(135deg,var(--m) 50%,transparent 50%);background-position:calc(100% - 12px) 50%,calc(100% - 8px) 50%;background-size:4px 4px;background-repeat:no-repeat}
 .dmc.do select{border-color:color-mix(in srgb,var(--lvc) 70%,transparent);background-color:color-mix(in srgb,var(--lvc) 16%,var(--in))}.dmc.mid select{border-color:color-mix(in srgb,var(--lvc) 45%,transparent);background-color:color-mix(in srgb,var(--lvc) 8%,var(--in))}.dmc.no select{color:var(--m);font-weight:600}
 .dmc.own select{box-shadow:inset 0 0 0 1.5px var(--ra)}.dmo{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--ra);box-shadow:0 0 0 2px var(--card-background-color,#111);pointer-events:none}.dmo.in{position:static;display:inline-block;vertical-align:middle;box-shadow:none}
+.dmb{margin-left:auto}.dmb+.dmx{margin-left:4px}.dmb.act{color:var(--ra,#16a34a);border-color:currentColor}.dmb.open{background:var(--l)}
+.dmaw{grid-column:1/-1}.dmadv{margin:2px 0 8px;padding:12px;border:1px solid var(--l);border-radius:12px;display:grid;gap:6px}.dmadv input,.dmadv select{width:100%;box-sizing:border-box}
 .dml{display:none;margin-top:10px}.dmr1{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,44%);gap:10px;align-items:center;padding:6px 0}
 @container(max-width:640px){.dmw{display:none}.dml{display:block}}
 .dmlv .sg{min-height:40px}.dmlv .sg.on{background:color-mix(in srgb,var(--ra) 26%,transparent)}
 .dmadd{margin-top:14px}.dma{display:grid;gap:8px;margin-top:14px;padding:14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--ra) 60%,transparent);background:var(--in)}.dma .lbl{margin:2px 0 0}
-.dma input,.dmsel{width:100%;min-height:40px;padding:8px 11px;border-radius:11px;border:1px solid var(--l);background:var(--s);color:var(--primary-text-color);font:inherit;font-size:14px}
+.dma input,.dmadv input,.dmsel{width:100%;min-height:40px;padding:8px 11px;border-radius:11px;border:1px solid var(--l);background:var(--s);color:var(--primary-text-color);font:inherit;font-size:14px}
 .dmres{display:grid;gap:4px}.dmhit{display:grid;gap:1px;width:100%;padding:8px 11px;border-radius:11px;border:1px solid var(--l);background:var(--s);text-align:left;cursor:pointer}.dmhit b{font-size:13.5px}.dmhit small,.dmpick small{font-size:12px;color:var(--m);overflow-wrap:anywhere}.dmpick{display:grid}
 .ld-nb{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;font-size:14.5px;font-weight:750;text-align:left;cursor:pointer}.ld-nb ha-icon{--mdc-icon-size:15px;color:var(--m)}
 .ren{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ren input{flex:1 1 140px;min-width:0;min-height:36px;padding:6px 10px;border-radius:10px;border:1px solid var(--ra);background:var(--in);color:var(--primary-text-color);font:inherit;font-size:14.5px}

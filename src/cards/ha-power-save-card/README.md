@@ -56,6 +56,11 @@ history: true                                    # optional (default): a 7-day b
   (`set_niveauer { antal }`) and one column per level; a cell is written with `set_niveauer { dele: { <id>: { <key>: value } } }`.
   Names and colours come from `niveau_navne` / `niveau_farver`. The local graph uses b10's rule (any step up at once, a step down
   waits for the hold time). Without these attributes (b9) the card works as before with the three numbers in the config.
+- **Sluk med bekræft (integration b11):** rows the integration marks with `advarsel` get a bell next to the name
+  (shown when a level uses "Sluk med bekræft" or a speaker is set; tinted while a question is open). It opens a small
+  panel: speaker in the room (any `media_player`), the spoken text, quiet hours, Gem and "Prøv beskeden" (calls
+  `sparetilstand.proev_advarsel` only when pressed). The choice itself is the action "Sluk med bekræft" in the table.
+  Without `advarsel` (b10) nothing changes.
 - **Table per device (b10 `del_matrix`):** "Tilpas niveauer" shows one row per device (sections by `gruppe`: rooms, decorations,
   screen, heat pumps, ventilation, plugs, extractor, outdoor lights, own devices) and one column per level with a small choice of
   the row's `handlinger`; own cells (`egne`) are marked and offer "↺ Standard". A change calls `sparetilstand.set_del_niveau
