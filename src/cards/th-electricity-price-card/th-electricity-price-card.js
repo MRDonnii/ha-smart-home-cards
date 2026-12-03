@@ -168,6 +168,18 @@ const TEP_CSS = `
 .pc .chg{position:absolute;top:0;bottom:var(--gb);pointer-events:none}
 .pc .chg::after{content:"";position:absolute;left:12%;right:12%;bottom:0;height:3px;border-radius:3px;background:var(--ev);box-shadow:0 0 10px 1px color-mix(in srgb,var(--ev) 60%,transparent);opacity:.8}
 .pc .chg span{position:absolute;top:4px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:2px 6px;border-radius:99px;font-size:9px;font-weight:800;letter-spacing:.06em;color:var(--ev);background:color-mix(in srgb,var(--ev) 16%,rgba(10,12,18,.6));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ev) 40%,transparent);backdrop-filter:blur(4px);white-space:nowrap}
+/* Planmærker ovenpå søjlerne (Claude AI, 2026-12-03; bruger: "Det skal jo næsten ligge ovenpå og have en farve, som passer, så det kan ses på alle grafer"):
+   alle bånd, linjer og ikoner ligger over søjlerne; ikonet har fuld planfarve med lys ring og mørk kant, så det kan ses på røde, blå og grønne søjler i både mørkt og lyst tema */
+.pc .pln,.pc .chg,.pc .band{z-index:3}
+.pc .pln::after{height:4px;bottom:0;box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 8px color-mix(in srgb,var(--ev) 60%,transparent)}
+.pc .pln.pslv::after{box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 8px color-mix(in srgb,var(--lvc) 60%,transparent)}
+.pc .chg::after{height:4px;opacity:1;box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 10px 1px color-mix(in srgb,var(--ev) 60%,transparent)}
+.pc .band.cheaper::after{height:4px;box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 10px 1px color-mix(in srgb,var(--good) 55%,transparent)}
+.pc .pln span{bottom:5px;width:19px;height:19px;color:#10131a;background:var(--ev);box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
+.pc .pln.pslv span{background:var(--lvc,var(--ev))}
+.pc .pln span svg{width:11px;height:11px}
+.pc .chg span{color:#fff;background:color-mix(in srgb,var(--ev) 55%,rgba(10,12,18,.85));box-shadow:0 0 0 1px rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.45)}
+.pc .band.cheaper span{color:#fff;background:color-mix(in srgb,var(--good) 45%,rgba(10,12,18,.85));box-shadow:0 0 0 1px rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.45)}
 .pc .tip{position:absolute;top:0;padding:7px 10px;border-radius:11px;background:var(--surface,rgba(14,16,24,.95));box-shadow:0 10px 30px -8px rgba(0,0,0,.6),inset 0 0 0 1px var(--hair);font-size:11px;color:var(--mut);white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,-110%);transition:opacity .15s;z-index:3}
 .pc .tip b{font-size:14px;color:var(--ink)}.pc .tip em{font-style:normal;color:var(--ev);font-weight:700}
 /* Anbefalinger: modal <dialog> i browserens top-lag, centreret midt på skærmen (ligger over navbar og uden for kortets afklipning) */

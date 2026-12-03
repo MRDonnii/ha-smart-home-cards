@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.375 */
+/* MRDonnii Smart Home Cards v0.5.376 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -18140,6 +18140,18 @@ var TEP_CSS = `
 .pc .chg{position:absolute;top:0;bottom:var(--gb);pointer-events:none}
 .pc .chg::after{content:"";position:absolute;left:12%;right:12%;bottom:0;height:3px;border-radius:3px;background:var(--ev);box-shadow:0 0 10px 1px color-mix(in srgb,var(--ev) 60%,transparent);opacity:.8}
 .pc .chg span{position:absolute;top:4px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:2px 6px;border-radius:99px;font-size:9px;font-weight:800;letter-spacing:.06em;color:var(--ev);background:color-mix(in srgb,var(--ev) 16%,rgba(10,12,18,.6));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ev) 40%,transparent);backdrop-filter:blur(4px);white-space:nowrap}
+/* Planm\xE6rker ovenp\xE5 s\xF8jlerne (Claude AI, 2026-12-03; bruger: "Det skal jo n\xE6sten ligge ovenp\xE5 og have en farve, som passer, s\xE5 det kan ses p\xE5 alle grafer"):
+   alle b\xE5nd, linjer og ikoner ligger over s\xF8jlerne; ikonet har fuld planfarve med lys ring og m\xF8rk kant, s\xE5 det kan ses p\xE5 r\xF8de, bl\xE5 og gr\xF8nne s\xF8jler i b\xE5de m\xF8rkt og lyst tema */
+.pc .pln,.pc .chg,.pc .band{z-index:3}
+.pc .pln::after{height:4px;bottom:0;box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 8px color-mix(in srgb,var(--ev) 60%,transparent)}
+.pc .pln.pslv::after{box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 8px color-mix(in srgb,var(--lvc) 60%,transparent)}
+.pc .chg::after{height:4px;opacity:1;box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 10px 1px color-mix(in srgb,var(--ev) 60%,transparent)}
+.pc .band.cheaper::after{height:4px;box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 10px 1px color-mix(in srgb,var(--good) 55%,transparent)}
+.pc .pln span{bottom:5px;width:19px;height:19px;color:#10131a;background:var(--ev);box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
+.pc .pln.pslv span{background:var(--lvc,var(--ev))}
+.pc .pln span svg{width:11px;height:11px}
+.pc .chg span{color:#fff;background:color-mix(in srgb,var(--ev) 55%,rgba(10,12,18,.85));box-shadow:0 0 0 1px rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.45)}
+.pc .band.cheaper span{color:#fff;background:color-mix(in srgb,var(--good) 45%,rgba(10,12,18,.85));box-shadow:0 0 0 1px rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.45)}
 .pc .tip{position:absolute;top:0;padding:7px 10px;border-radius:11px;background:var(--surface,rgba(14,16,24,.95));box-shadow:0 10px 30px -8px rgba(0,0,0,.6),inset 0 0 0 1px var(--hair);font-size:11px;color:var(--mut);white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,-110%);transition:opacity .15s;z-index:3}
 .pc .tip b{font-size:14px;color:var(--ink)}.pc .tip em{font-style:normal;color:var(--ev);font-weight:700}
 /* Anbefalinger: modal <dialog> i browserens top-lag, centreret midt p\xE5 sk\xE6rmen (ligger over navbar og uden for kortets afklipning) */
@@ -82397,7 +82409,7 @@ var STYLE18 = `
 .curve .beam{stroke:var(--lv);stroke-width:2;vector-effect:non-scaling-stroke;stroke-dasharray:3 5;opacity:.75}
 .curve .tom{stroke:color-mix(in srgb,var(--primary-text-color) 30%,transparent);stroke-width:1.5;stroke-dasharray:4 6;vector-effect:non-scaling-stroke}
 .curve .band{animation:breathe 3.2s ease-in-out infinite}.curve .band.cheap{fill:color-mix(in srgb,var(--ok) 14%,transparent);stroke:color-mix(in srgb,var(--ok) 45%,transparent);stroke-dasharray:4 6;vector-effect:non-scaling-stroke}.curve .band.dear{fill:color-mix(in srgb,var(--bad) 11%,transparent);stroke:color-mix(in srgb,var(--bad) 40%,transparent);stroke-dasharray:4 6;vector-effect:non-scaling-stroke;animation-delay:1.6s}@keyframes breathe{50%{opacity:.45}}
-.clab{position:absolute;transform:translate(-50%,0);display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:850;white-space:nowrap;backdrop-filter:blur(6px);animation:rise .6s 1.2s both}.clab ha-icon{--mdc-icon-size:14px}
+.clab{position:absolute;z-index:3;transform:translate(-50%,0);display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:850;white-space:nowrap;backdrop-filter:blur(6px);animation:rise .6s 1.2s both}.clab ha-icon{--mdc-icon-size:14px}
 .clab.cheap{background:color-mix(in srgb,var(--ok) 20%,transparent);color:var(--ok);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 45%,transparent)}.clab.dear{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 40%,transparent)}
 .norb{position:absolute;width:0;height:0;z-index:2;--oc:var(--e)}.norb.cheap{--oc:var(--ok)}.norb.dear{--oc:var(--bad)}
 .norb::after{content:"";position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--oc);box-shadow:0 0 0 3px color-mix(in srgb,var(--oc) 35%,transparent),0 0 22px var(--oc)}
