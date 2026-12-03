@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.394 */
+/* MRDonnii Smart Home Cards v0.5.395 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -78461,6 +78461,22 @@ if (!window.customCards.some((c2) => c2.type === "ha-music-card")) {
   window.customCards.push({ type: "ha-music-card", name: "HA Music Card", description: "Musik-app til Music Assistant: bibliotek, s\xF8gning, k\xF8 og h\xF8jttalere", preview: false });
 }
 
+// src/cards/shared/price-hero.js
+var PRICE_HERO_STYLE = `
+.hero,.panel{border-radius:20px}
+.hero,.eo .hero,.gs .hero{display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;text-align:left;gap:18px;padding:20px;background:linear-gradient(160deg,color-mix(in srgb,var(--xa) 14%,transparent),color-mix(in srgb,var(--primary-text-color) 4%,transparent) 45%,rgba(51,140,237,.12)),var(--s)}
+.xtop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;min-width:0}.xeye{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:17px;font-weight:850}
+.xpill{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:750;padding:4px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--xa) 65%,transparent);background:color-mix(in srgb,var(--primary-text-color) 6%,transparent)}.xpill i{width:8px;height:8px;border-radius:50%;background:var(--xa)}
+.xmega{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-top:10px}.xmega b{font-size:clamp(42px,10.5vw,62px);line-height:1;font-weight:850;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.xmega span{font-size:19px;font-weight:750;color:var(--secondary-text-color)}
+.xsub{margin-top:6px;font-size:13px;line-height:1.4;color:var(--secondary-text-color)}.xmeta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px}.xmeta small{display:block;font-size:11.5px;color:var(--secondary-text-color)}.xmeta b{font-size:15px;font-variant-numeric:tabular-nums}
+.xstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.xstat{min-width:0;padding:12px 14px;border-radius:15px;background:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);border:1px solid var(--l)}.xstat.ok{border-color:color-mix(in srgb,var(--ok) 65%,transparent)}.xstat.bad{border-color:color-mix(in srgb,var(--bad) 65%,transparent)}
+.xstat small{display:block;font-size:12px;color:var(--secondary-text-color)}.xstat b{display:block;margin:3px 0 2px;font-size:21px;font-weight:850;line-height:1.2;font-variant-numeric:tabular-nums}.xstat em{display:block;font-style:normal;font-size:12px;line-height:1.35;color:var(--secondary-text-color)}
+.ring .arc{filter:none!important}.hero .fl{margin:0}
+.head h3{font-size:17px;font-weight:850}
+@media(max-width:720px){.hero,.eo .hero,.gs .hero{grid-template-columns:minmax(0,1fr);justify-items:stretch;text-align:left;padding:16px}.xstats{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .ring{width:132px;height:132px}.duel{grid-template-columns:repeat(2,minmax(0,1fr))!important}.duel>.vs{display:none}.dt b{font-size:22px!important}.scen{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}}
+@media(max-width:470px){.hero .ring{width:112px;height:112px}.ring-in b{font-size:22px!important}.ring-in small{font-size:9px!important;max-width:78px!important}.hero .wire em{display:none}.xstat{padding:10px}.xstat b{font-size:18px}.scen,.duel{grid-template-columns:minmax(0,1fr)!important}}
+`;
+
 // src/cards/ha-elforbrug-kr-card/cost-series.js
 var key = (y, m) => `${y}-${String(m + 1).padStart(2, "0")}`;
 function buildCostSeries({ bills = [], cost = {}, kwh: kwh2 = {}, ratio: ratio2 = null, now = /* @__PURE__ */ new Date(), utility = "el" }) {
@@ -78680,10 +78696,10 @@ function heatingCompare(months, { tariffs, m2 = 0, now = /* @__PURE__ */ new Dat
 
 // src/cards/ha-elforbrug-kr-card/ha-elforbrug-kr-card.js
 var CARD_TAG3 = "ha-elforbrug-kr-card";
-var VERSION61 = "1.2.1";
+var VERSION61 = "2.0.0";
 var MONTHS7 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 var MONTHS_LONG3 = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
-var PALETTE = ["var(--ec-accent)", "var(--c-heat)", "var(--c-ev)", "var(--c-water)", "var(--c-price)", "var(--ec-muted)"];
+var PALETTE = ["var(--h)", "var(--g)", "var(--ok)", "#a78bfa", "var(--c-price)", "var(--ec-muted)"];
 var KIND = { bill: "faktureret", measured: "m\xE5lt i HA", estimate: "ansl\xE5et" };
 var nf = (d = 0) => new Intl.NumberFormat("da-DK", { maximumFractionDigits: d, minimumFractionDigits: d });
 var fmt12 = (n, d = 0) => n == null || !Number.isFinite(n) ? "\u2013" : nf(d).format(n);
@@ -78697,108 +78713,81 @@ function niceMax(v) {
   return 10 * e;
 }
 var STYLE15 = `
-:host{
-  --c-gas:var(--amber,#f59e0b);
-  --c-fv:var(--deep-orange,#ef5350);
-  --ec-text:var(--primary-text-color,#e8eef8);
-  --ec-muted:var(--secondary-text-color,#8e9cb4);
-  --ec-faint:color-mix(in srgb,var(--ec-muted) 78%,transparent);
-  --ec-surface:var(--ha-card-background,var(--card-background-color,#161f33));
-  --ec-surface-2:var(--contrast1,color-mix(in srgb,var(--ec-text) 4%,transparent));
-  --ec-border:var(--divider-color,rgba(148,163,194,.14));
-  --ec-line:color-mix(in srgb,var(--ec-text) 9%,transparent);
-  --ec-accent:var(--dashboard-accent,var(--primary-color,#4f8cff));
-  --ec-shadow:var(--ha-card-box-shadow,0 8px 24px -12px rgba(0,0,0,.5));
-  --c-el:var(--energy-grid-consumption-color,var(--blue-dark,#4f8cff));
-  --c-heat:var(--orange,#ff8a3d);
-  --c-water:var(--energy-water-color,#26c6da);
-  --c-ev:var(--energy-ev-charging,var(--green,#2fd3a0));
-  --c-warn:var(--dashboard-warning,var(--warning-color,#f4b740));
-  --c-bad:var(--dashboard-danger,var(--error-color,#ff5d6c));
-  --c-ok:var(--dashboard-success,var(--success-color,#34d399));
-  --c-price:var(--yellow,#ffd400);
-  --r:var(--ha-card-border-radius,18px);
-  display:block;container-type:inline-size;color:var(--ec-text);
-  font-family:var(--primary-font-family,var(--ha-font-family-body,system-ui,sans-serif));
-  -webkit-tap-highlight-color:transparent;
-}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:inherit;cursor:pointer}
-.ic{--mdc-icon-size:20px;display:inline-flex;flex:none}
+:host{--g:#ff8a3d;--h:#4cc9ff;--ok:var(--dashboard-success,#4fe0a6);--bad:var(--dashboard-danger,#ff667a);--s:var(--surface,var(--ha-card-background,var(--card-background-color,#141c27)));--l:color-mix(in srgb,var(--primary-text-color) 9%,transparent);--xa:var(--h);
+  --c-gas:var(--amber,#f59e0b);--c-fv:var(--deep-orange,#ef5350);--ec-text:var(--primary-text-color,#e8eef8);--ec-muted:var(--secondary-text-color,#8e9cb4);--ec-line:color-mix(in srgb,var(--ec-text) 8%,transparent);--ec-accent:var(--h);--ec-shadow:var(--dashboard-shadow-strong,0 12px 32px rgba(0,0,0,.22));
+  --c-el:var(--h);--c-heat:var(--g);--c-ev:var(--ok);--c-warn:var(--dashboard-warning,#f4b740);--c-ok:var(--ok);--c-bad:var(--bad);--c-price:var(--yellow,#ffd400);
+  display:block;container-type:inline-size;color:var(--ec-text);-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box}[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:inherit;cursor:pointer}button:focus-visible{outline:2px solid var(--h);outline-offset:2px}
+.ek{display:grid;gap:14px}
+.hero,.panel{position:relative;border-radius:24px;background:var(--s);border:1px solid var(--l);border-left:calc(var(--dashboard-left-accent-width, 1) * 3px) solid var(--ok);box-shadow:var(--ec-shadow);animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.hero{isolation:isolate;overflow:hidden}
+.aurora{position:absolute;inset:-40%;z-index:-1;background:radial-gradient(38% 34% at 18% 35%,color-mix(in srgb,var(--xa) 22%,transparent),transparent 70%),radial-gradient(34% 30% at 78% 28%,color-mix(in srgb,var(--h) 18%,transparent),transparent 70%),radial-gradient(36% 36% at 60% 90%,color-mix(in srgb,var(--g) 14%,transparent),transparent 70%);filter:blur(10px);animation:au 24s ease-in-out infinite alternate}
+@keyframes au{50%{transform:translate(4%,-3%) rotate(8deg)}100%{transform:translate(-3%,4%) rotate(-6deg)}}
+.ring{position:relative;width:150px;height:150px}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .bg{fill:none;stroke:color-mix(in srgb,var(--primary-text-color) 8%,transparent);stroke-width:11}
+.ring .arc{fill:none;stroke:var(--xa);stroke-width:11;stroke-linecap:round;animation:arc0 1.4s cubic-bezier(.2,.8,.2,1) both}@keyframes arc0{from{stroke-dasharray:0 999}}
+.ring-in{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1.05}.ring-in b{font-size:32px;font-weight:850}.ring-in span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--secondary-text-color)}.ring-in small{margin-top:5px;font-size:12px;font-weight:800;color:var(--xa)}
+.panel{padding:18px}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:12px}.head>div{flex:1;min-width:0}.head>.seg{flex:0 0 auto}.head h3{margin:0;font-size:16px;font-weight:800}.head p{margin:2px 0 0;font-size:12.5px;color:var(--secondary-text-color)}
+.hicon{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}.hicon.blue{background:color-mix(in srgb,var(--h) 15%,transparent);color:var(--h)}
+.fsum{font-size:22px;font-weight:850;white-space:nowrap}
+.seg{flex:none;display:flex;gap:2px;padding:3px;border-radius:12px;background:color-mix(in srgb,var(--primary-text-color) 5%,transparent);border:1px solid var(--l)}
+.seg button{padding:6px 12px;border-radius:9px;font-size:12.5px;font-weight:750;color:var(--secondary-text-color);transition:color .15s ease,background-color .15s ease}.seg button:hover{color:var(--ec-text)}
+.seg button.on{color:var(--ec-text);background:color-mix(in srgb,var(--h) 22%,transparent)}
+.ctrl{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}.ctrl:empty{display:none}
+.years{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;max-width:100%}.years::-webkit-scrollbar{display:none}
+.yr{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:750;color:var(--secondary-text-color);background:color-mix(in srgb,var(--primary-text-color) 5%,transparent);border:1px solid var(--l);white-space:nowrap;transition:color .15s ease,background-color .15s ease,border-color .15s ease}
+.yr i{width:9px;height:9px;border-radius:50%;background:var(--yc);opacity:.35}.yr.on{color:var(--ec-text);background:color-mix(in srgb,var(--yc) 14%,transparent);border-color:color-mix(in srgb,var(--yc) 50%,transparent)}.yr.on i{opacity:1}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.hero-item{display:flex;flex-direction:column;gap:3px;min-width:0;padding:12px 14px;border-radius:15px;background:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);border:1px solid var(--l)}
+.hi-label{font-size:12px;color:var(--secondary-text-color)}.hi-val{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}.hi-val b{font-size:21px;font-weight:850;line-height:1.2}.hi-val small{font-size:12px;font-weight:700;color:var(--secondary-text-color)}
+.hi-sub{font-size:12px;line-height:1.35;color:var(--secondary-text-color)}.hi-sub .d{font-weight:800;color:var(--tone,var(--ec-muted))}
+.tone-ok{--tone:var(--ok)}.tone-bad{--tone:var(--bad)}.tone-muted{--tone:var(--ec-muted)}.tone-el,.tone-heat,.tone-ev,.tone-warn{--tone:var(--ec-muted)}
 .num{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.tone-el{--tone:var(--c-el)}.tone-heat{--tone:var(--c-heat)}.tone-ev{--tone:var(--c-ev)}.tone-ok{--tone:var(--c-ok)}
-.tone-bad{--tone:var(--c-bad)}.tone-warn{--tone:var(--c-warn)}.tone-muted{--tone:var(--ec-muted)}
-.shell{position:relative;display:flex;flex-direction:column;gap:18px;min-width:0;padding:16px;border-radius:var(--r);background:var(--dashboard-card-bg,var(--ec-surface));border:var(--ha-card-border-width,1px) solid var(--ec-border);box-shadow:var(--ec-shadow)}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:14px;min-width:0}
-.brand-mark{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;color:var(--ec-accent);background:color-mix(in srgb,var(--ec-accent) 12%,transparent);border:1px solid color-mix(in srgb,var(--ec-accent) 32%,transparent)}
-.brand-mark .ic{--mdc-icon-size:26px}
-.brand h2{margin:0;font-size:22px;line-height:1.15;font-weight:700;letter-spacing:-.015em}
-.brand p{margin:3px 0 0;font-size:13px;color:var(--ec-muted)}
-.hero-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.hero-item{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:14px;position:relative;overflow:hidden;background:var(--ec-surface-2)}
-.hero-item::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--tone,var(--ec-muted));opacity:.85}
-.hi-label{font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.07em;color:var(--ec-muted)}
-.hi-val{display:flex;align-items:baseline;gap:6px}
-.hi-val b{font-size:26px;font-weight:700;line-height:1.05}
-.hi-val small{font-size:14px;font-weight:600;color:var(--ec-muted)}
-.hi-sub{font-size:12.5px;color:var(--ec-muted)}
-.hi-sub .d{font-weight:700;color:var(--tone,var(--ec-muted))}
-.ctrl{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.seg{display:flex;gap:2px;padding:3px;border-radius:10px;background:var(--ec-surface-2);border:1px solid var(--ec-border)}
-.seg button{padding:6px 12px;border-radius:7px;font-size:12.5px;font-weight:600;color:var(--ec-muted);transition:color .15s ease,background-color .15s ease}
-.seg button:hover{color:var(--ec-text)}
-.seg button.on{color:var(--ec-text);background:color-mix(in srgb,var(--ec-accent) 24%,transparent)}
-.years{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;max-width:100%}
-.years::-webkit-scrollbar{display:none}
-.yr{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:9px;font-size:12.5px;font-weight:650;color:var(--ec-muted);background:transparent;border:1px solid var(--ec-border);white-space:nowrap;transition:color .15s ease,background-color .15s ease,border-color .15s ease}
-.yr i{width:9px;height:9px;border-radius:3px;background:var(--yc);opacity:.35}
-.yr.on{color:var(--ec-text);background:color-mix(in srgb,var(--yc) 14%,transparent);border-color:color-mix(in srgb,var(--yc) 45%,transparent)}
-.yr.on i{opacity:1}
-button:focus-visible{outline:2px solid var(--ec-accent);outline-offset:2px}
-.chart{position:relative;min-width:0}
-.chart svg{display:block;width:100%;height:auto;overflow:visible}
-.grid line{stroke:var(--ec-line);stroke-width:1}
-.axis text{fill:var(--ec-muted);font-size:11px}
-.bar{transition:opacity .15s ease}
-.hit{fill:transparent}
-.hit:hover,.hit.sel{fill:color-mix(in srgb,var(--ec-text) 5%,transparent)}
-.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--ec-muted)}.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:12px;height:12px;border-radius:3px;background:var(--ec-accent)}.legend i.h{background:repeating-linear-gradient(45deg,var(--ec-accent) 0 2px,color-mix(in srgb,var(--ec-accent) 45%,transparent) 2px 5px)}.legend i.e{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--ec-accent) 55%,transparent) 0 2px,transparent 2px 5px);border:1px dashed var(--ec-accent)}
-.tip .kinds{margin-top:4px;font-size:11.5px;color:var(--ec-muted)}
-.vlabel{fill:var(--ec-text);font-size:11.5px;font-weight:650}
-.tip{position:absolute;z-index:2;min-width:150px;max-width:230px;padding:10px 12px;border-radius:12px;background:var(--ha-card-background,var(--ec-surface));border:1px solid var(--ec-border);box-shadow:var(--ec-shadow);font-size:12.5px;pointer-events:none}
-.tip h4{margin:0 0 6px;font-size:13px;font-weight:700}
-.tip .row{display:flex;align-items:center;gap:8px;padding:2px 0}
-.tip .row i{width:9px;height:9px;border-radius:3px;background:var(--yc)}
-.tip .row .nm{color:var(--ec-muted)}
-.tip .row .v{margin-left:auto;font-weight:650}
-.tip .row .dd{font-size:11.5px;color:var(--ec-muted);min-width:44px;text-align:right}
-.note{font-size:12px;color:var(--ec-muted);line-height:1.5}
+.chart{position:relative;min-width:0}.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.gl line{stroke:var(--ec-line);stroke-width:1}.ax text{fill:var(--ec-muted);font-size:11px;font-weight:700}
+.sb{transition:opacity .15s ease}.hit{fill:transparent;cursor:pointer}.hit:hover,.hit.sel{fill:color-mix(in srgb,var(--ec-text) 5%,transparent)}
+.vlabel{fill:var(--ec-text);font-size:11.5px;font-weight:800}
+.tip{position:absolute;z-index:2;min-width:150px;max-width:230px;padding:10px 12px;border-radius:14px;background:var(--s);border:1px solid var(--l);box-shadow:var(--ec-shadow);font-size:12.5px;pointer-events:none}
+.tip h4{margin:0 0 6px;font-size:13px;font-weight:800}.tip .row{display:flex;align-items:center;gap:8px;padding:2px 0}.tip .row i{width:9px;height:9px;border-radius:50%;background:var(--yc)}
+.tip .row .nm{color:var(--ec-muted)}.tip .row .v{margin-left:auto;font-weight:750}.tip .kinds{margin-top:4px;font-size:11.5px;color:var(--ec-muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:12px;color:var(--secondary-text-color)}.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--lc,var(--h))}.legend i.m{background:repeating-linear-gradient(45deg,var(--lc,var(--h)) 0 2px,color-mix(in srgb,var(--lc,var(--h)) 40%,transparent) 2px 5px)}.legend i.e{background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--lc,var(--h)) 55%,transparent) 0 2px,transparent 2px 5px);outline:1px dashed var(--lc,var(--h));outline-offset:-1px}
+.foot{margin:10px 2px 0;font-size:11.5px;line-height:1.5;color:var(--secondary-text-color)}
 .state{padding:28px 8px;text-align:center;color:var(--ec-muted);font-size:13.5px}
-@container (max-width:760px){.hero-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container (max-width:420px){.hi-val b{font-size:22px}.brand h2{font-size:19px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.months{display:grid;gap:10px}
+.mrow{display:grid;grid-template-columns:70px minmax(0,1fr) 86px;gap:12px;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--l);animation:rise .45s both;animation-delay:calc(var(--i) * 60ms)}.mrow:last-child{border-bottom:0;padding-bottom:0}
+.mrow .m{font-weight:850;font-size:14px;display:flex;flex-direction:column}.mrow .m em{font-style:normal;font-size:9.5px;font-weight:850;letter-spacing:.08em;text-transform:uppercase;color:var(--h)}
+.bars{display:grid;gap:4px}.bar{position:relative;height:24px;border-radius:8px;background:color-mix(in srgb,var(--primary-text-color) 4%,transparent);overflow:hidden;display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
+.bar i{position:absolute;inset:0 auto 0 0;border-radius:8px;animation:grow .9s cubic-bezier(.2,.8,.2,1) both}@keyframes grow{from{width:0}}
+.bar.k i{background:linear-gradient(90deg,color-mix(in srgb,var(--h) 30%,transparent),color-mix(in srgb,var(--h) 75%,transparent))}.bar.w i{background:linear-gradient(90deg,color-mix(in srgb,var(--ok) 22%,transparent),color-mix(in srgb,var(--ok) 55%,transparent))}
+.bar i.ghost{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--h) 22%,transparent) 0 6px,color-mix(in srgb,var(--h) 8%,transparent) 6px 11px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--h) 35%,transparent)}
+.bar b,.bar small{position:relative;white-space:nowrap}.bar b{padding-left:9px;font-size:12.5px;font-weight:850}.bar small{font-size:11px;font-weight:700;color:var(--secondary-text-color);overflow:hidden;text-overflow:ellipsis}
+.mrow .s{text-align:right;font-weight:850;font-size:15px;font-variant-numeric:tabular-nums}.mrow .s small{display:block;font-size:11px;font-weight:700;color:var(--secondary-text-color)}.s.pos{color:var(--ok)}.s.neg{color:var(--bad)}.s.na{color:var(--secondary-text-color)}
+.yrs .now .m em{color:var(--ok)}
+@container (max-width:720px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.mrow{grid-template-columns:52px minmax(0,1fr) 70px;gap:8px}.bar small{display:none}.head{flex-wrap:wrap}.fsum{font-size:18px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
 var TEMPLATE = `
-<style>${STYLE15}</style>
-<section class="shell" part="shell">
-  <div class="top">
-    <div class="brand">
-      <span class="brand-mark"><ha-icon class="ic" icon="mdi:cash-multiple"></ha-icon></span>
-      <div><h2 data-ref="title"></h2><p data-ref="subtitle"></p></div>
+<style>${STYLE15}${PRICE_HERO_STYLE}</style>
+<div class="ek" part="shell">
+  <section class="hero" data-ref="hero" hidden></section>
+  <section class="panel">
+    <div class="head"><span class="hicon blue"><ha-icon data-ref="icon" icon="mdi:chart-bar"></ha-icon></span><div><h3 data-ref="title"></h3><p data-ref="subtitle"></p></div>
+      <div class="seg" data-ref="util" role="tablist" aria-label="Forsyning" hidden><button type="button" data-util="el" class="on">El</button><button type="button" data-util="heat">Opvarmning</button></div></div>
+    <div class="kpis" data-ref="kpis" hidden></div>
+    <div class="ctrl">
+      <div class="seg" data-ref="view" role="tablist" aria-label="Visning" hidden><button type="button" data-view="month" class="on">M\xE5ned for m\xE5ned</button><button type="button" data-view="year">\xC5r for \xE5r</button></div>
+      <div class="years" data-ref="years" role="group" aria-label="V\xE6lg \xE5r"></div>
     </div>
-    <div class="seg" data-ref="util" role="tablist" aria-label="Forsyning" hidden><button type="button" data-util="el" class="on">El</button><button type="button" data-util="heat">Opvarmning</button></div>
-  </div>
-  <div class="hero-grid" data-ref="kpis"></div>
-  <div class="ctrl">
-    <div class="seg" role="tablist" aria-label="Visning"><button type="button" data-view="month" class="on">M\xE5ned for m\xE5ned</button><button type="button" data-view="year">\xC5r for \xE5r</button></div>
-    <div class="years swiper" data-ref="years" role="group" aria-label="V\xE6lg \xE5r"></div>
-  </div>
-  <div class="chart" data-ref="chart"><div class="state">Henter \u2026</div></div>
-  <div class="legend" data-ref="legend"></div>
-  <p class="note" data-ref="note"></p>
-</section>`;
+    <div class="chart" data-ref="chart"><div class="state">Henter \u2026</div></div>
+    <div class="legend" data-ref="legend"></div>
+    <p class="foot" data-ref="note"></p>
+  </section>
+  <section class="panel yrs" data-ref="yrs" hidden></section>
+</div>`;
 var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
   constructor() {
     super();
@@ -78942,9 +78931,13 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
     const chart = this._ref("chart");
     const years = this._yearsAvailable();
     if (!years.length) {
-      this._ref("kpis").innerHTML = "";
+      this._ref("hero").hidden = true;
+      this._ref("yrs").hidden = true;
+      this._ref("kpis").hidden = true;
       this._ref("years").innerHTML = "";
       this._ref("legend").innerHTML = "";
+      this._ref("title").textContent = this.config.title;
+      this._ref("subtitle").textContent = this.config.subtitle;
       chart.innerHTML = `<div class="state">${this._stats ? `Ingen regninger endnu i <b>${esc19(this.config.bills_entity)}</b>.` : "Henter \u2026"}</div>`;
       return;
     }
@@ -78953,19 +78946,22 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
       this._renderHeat();
       return;
     }
-    this._ref("title").textContent = this.config.title;
-    this._ref("subtitle").textContent = this.config.subtitle;
-    this._ref("kpis").classList.remove("heat");
-    this._renderKpis();
+    this._ref("icon").setAttribute("icon", "mdi:chart-bar");
+    this._ref("title").textContent = "M\xE5ned for m\xE5ned";
+    this._ref("subtitle").textContent = "Hvad str\xF8mmen har kostet hver m\xE5ned \u2013 v\xE6lg de \xE5r, der skal sammenlignes";
+    this._ref("kpis").hidden = true;
+    this._ref("view").hidden = true;
+    this._renderHero();
     this._renderYears(years);
     this._drawChart();
-    this._ref("legend").innerHTML = `<span><i></i>Faktureret</span><span><i class="h"></i>M\xE5lt i HA</span><span><i class="e"></i>Ansl\xE5et</span>`;
+    this._renderYearRows(years);
+    this._ref("legend").innerHTML = `<span><i></i>Faktureret</span><span><i class="m"></i>M\xE5lt i HA</span><span><i class="e"></i>Ansl\xE5et</span>`;
     this._ref("note").textContent = `Faktureret = regningerne i Elregning, fordelt p\xE5 m\xE5neder efter dage. M\xE5lt = HA's egen m\xE5ling \xD7 forholdet regning/m\xE5ling. Ansl\xE5et = netselskabets kWh \xD7 kr/kWh lagt mellem de n\xE6rmeste regninger f\xF8r og efter, for m\xE5neder uden regning eller m\xE5ling. Den igangv\xE6rende m\xE5ned er forel\xF8big.`;
   }
-  _renderKpis() {
+  // Nøgletal til hero og år for år (2.0.0).
+  _figures() {
     const now = /* @__PURE__ */ new Date();
-    const cy = now.getFullYear();
-    const cm = now.getMonth();
+    const cy = now.getFullYear(), cm = now.getMonth();
     const yrs = this._data.years;
     const cells = [];
     for (const y of this._yearsAvailable()) (yrs[y] || []).forEach((c2, m) => {
@@ -78973,18 +78969,107 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
     });
     const last12 = cells.slice(-12);
     const s12 = last12.length === 12 ? last12.reduce((s, c2) => s + c2.v, 0) : null;
-    const ytd = sumYear(yrs[cy], cm);
-    const ytdPrev = sumYear(yrs[cy - 1], cm);
-    const prevFull = sumYear(yrs[cy - 1]);
-    const tone3 = (d) => d == null ? "tone-muted" : d > 3 ? "tone-bad" : d < -3 ? "tone-ok" : "tone-muted";
+    const ytd = sumYear(yrs[cy], cm), ytdPrev = sumYear(yrs[cy - 1], cm), prevFull = sumYear(yrs[cy - 1]);
     const dYtd = ytd && ytdPrev && ytdPrev.n === ytd.n ? pct5(ytd.v, ytdPrev.v) : null;
     const peak = last12.length ? last12.reduce((a, b) => b.v > a.v ? b : a) : null;
-    const items = [];
-    items.push(`<div class="hero-item tone-el"><span class="hi-label">I \xE5r hidtil</span><span class="hi-val num"><b>${fmt12(ytd?.v)}</b><small>kr</small></span><span class="hi-sub ${tone3(dYtd)}">${dYtd != null ? `<span class="d">${fmtPct2(dYtd)}</span> mod samme periode sidste \xE5r` : ytd ? `${ytd.n} hele m\xE5neder` : "\u2013"}</span></div>`);
-    items.push(`<div class="hero-item tone-heat"><span class="hi-label">Seneste 12 mdr</span><span class="hi-val num"><b>${fmt12(s12)}</b><small>kr</small></span><span class="hi-sub">${s12 != null ? `ca. ${fmt12(s12 / 12)} kr pr. m\xE5ned` : "Under 12 m\xE5neder"}</span></div>`);
-    items.push(`<div class="hero-item tone-ev"><span class="hi-label">Hele ${cy - 1}</span><span class="hi-val num"><b>${fmt12(prevFull?.v)}</b><small>kr</small></span><span class="hi-sub">${prevFull ? `${prevFull.n} m\xE5neder${prevFull.measured + prevFull.estimate > 1 ? ` \xB7 ${fmt12((prevFull.measured + prevFull.estimate) / prevFull.v * 100)} % m\xE5lt/ansl\xE5et` : " \xB7 alt faktureret"}` : "\u2013"}</span></div>`);
-    items.push(`<div class="hero-item tone-warn"><span class="hi-label">Dyreste m\xE5ned (12 mdr)</span><span class="hi-val num"><b>${fmt12(peak?.v)}</b><small>kr</small></span><span class="hi-sub">${peak ? `${MONTHS_LONG3[peak.m]} ${peak.y}` : "\u2013"}</span></div>`);
-    this._ref("kpis").innerHTML = items.join("");
+    const fc = ytd && ytdPrev && prevFull && ytdPrev.n === ytd.n && prevFull.n === 12 && ytdPrev.v > 0 ? ytd.v + (prevFull.v - ytdPrev.v) * (ytd.v / ytdPrev.v) : null;
+    const kw2 = this._stats?.kwh || {};
+    const kwh12 = last12.length === 12 && last12.every((c2) => kw2[key(c2.y, c2.m)] > 0) ? last12.reduce((s, c2) => s + kw2[key(c2.y, c2.m)], 0) : null;
+    const cur = yrs[cy]?.[cm] || null;
+    return { cy, cm, yrs, last12, s12, ytd, ytdPrev, prevFull, dYtd, peak, fc, price12: s12 && kwh12 ? s12 / kwh12 : null, cur };
+  }
+  _renderHero() {
+    const hero = this._ref("hero");
+    const f = this._figures();
+    const { cy, cm, ytd, ytdPrev, prevFull, dYtd, s12, peak, fc, cur } = f;
+    const main = ytd || (s12 != null ? { v: s12, n: 12 } : null);
+    if (!main) {
+      hero.hidden = true;
+      return;
+    }
+    hero.hidden = false;
+    hero.style.setProperty("--xa", dYtd == null ? "var(--h)" : dYtd <= 0 ? "var(--ok)" : "var(--bad)");
+    const period = ytd ? `${cm > 1 ? `januar\u2013${MONTHS_LONG3[cm - 1]}` : "januar"} ${cy}` : "de seneste 12 m\xE5neder";
+    const share = ytd && prevFull ? ytd.v / prevFull.v * 100 : null;
+    const R3 = 62, C4 = 2 * Math.PI * R3;
+    const prevNote = prevFull ? `${prevFull.n} m\xE5neder${prevFull.measured + prevFull.estimate > 1 ? ` \xB7 ${fmt12((prevFull.measured + prevFull.estimate) / prevFull.v * 100)} % m\xE5lt/ansl\xE5et` : " \xB7 alt faktureret"}` : "&nbsp;";
+    hero.innerHTML = `<div class="aurora"></div>
+    <div class="xtop"><div>
+      <div class="xeye">${esc19(this.config.title)}${dYtd != null ? `<span class="xpill"><i></i>${dYtd <= 0 ? "Billigere" : "Dyrere"} end sidste \xE5r</span>` : ""}</div>
+      <div class="xmega"><b data-count="${Math.round(main.v)}">${fmt12(main.v)}</b><span>${ytd ? "kr i \xE5r" : "kr p\xE5 12 mdr."}</span></div>
+      <div class="xsub">${period}${dYtd != null ? ` \xB7 samme periode sidste \xE5r ${fmt12(ytdPrev.v)} kr (${fmtPct2(dYtd)})` : ""}</div>
+      <div class="xmeta"><span><small>I snit pr. m\xE5ned</small><b>${fmt12(main.v / main.n)} kr</b></span>${f.price12 ? `<span><small>Pr. kWh (12 mdr.)</small><b>${fmt12(f.price12, 2)} kr</b></span>` : ""}${cur ? `<span><small>${MONTHS_LONG3[cm][0].toUpperCase()}${MONTHS_LONG3[cm].slice(1)} indtil nu</small><b>${fmt12(cur.v)} kr</b></span>` : ""}</div></div>
+      ${share != null ? `<div class="ring"><svg viewBox="0 0 150 150"><circle class="bg" cx="75" cy="75" r="${R3}"/><circle class="arc" cx="75" cy="75" r="${R3}" stroke-dasharray="${(C4 * Math.min(100, share) / 100).toFixed(1)} ${C4.toFixed(1)}"/></svg>
+      <div class="ring-in"><b data-count="${Math.round(share)}" data-suf="%">${fmt12(share)}%</b><span>af hele ${cy - 1}</span><small>${fmt12(prevFull.v)} kr</small></div></div>` : ""}</div>
+    <div class="xstats">
+      <div class="xstat"><small>Seneste 12 mdr.</small><b data-count="${Math.round(s12 || 0)}" data-suf=" kr">${fmt12(s12)} kr</b><em>${s12 != null ? `ca. ${fmt12(s12 / 12)} kr pr. m\xE5ned` : "Under 12 m\xE5neder"}</em></div>
+      <div class="xstat"><small>Hele ${cy - 1}</small><b data-count="${Math.round(prevFull?.v || 0)}" data-suf=" kr">${fmt12(prevFull?.v)} kr</b><em>${prevNote}</em></div>
+      <div class="xstat"><small>Dyreste m\xE5ned (12 mdr.)</small><b>${fmt12(peak?.v)} kr</b><em>${peak ? `${MONTHS_LONG3[peak.m]} ${peak.y}` : "&nbsp;"}</em></div>
+      <div class="xstat ${fc != null && prevFull ? fc <= prevFull.v ? "ok" : "bad" : ""}"><small>Bud p\xE5 hele ${cy}</small><b>${fc != null ? `ca. ${fmt12(fc)} kr` : "\u2013"}</b><em>${fc != null && prevFull ? `${fc <= prevFull.v ? "\u2212" : "+"}${fmt12(Math.abs(fc - prevFull.v))} kr mod ${cy - 1}` : "&nbsp;"}</em></div>
+    </div>`;
+    const sig = `${Math.round(main.v)}|${Math.round(share || 0)}`;
+    if (sig !== this._heroSig) {
+      this._heroSig = sig;
+      countUp(hero);
+    }
+  }
+  // kWh for et år fra netselskabets historik, kun for de måneder der også har kroner.
+  _kwhYear(y, cy) {
+    const kw2 = this._stats?.kwh || {};
+    const arr2 = this._data.years[y] || [];
+    let n = 0, cover = 0, kwh2 = 0, cost = 0;
+    arr2.forEach((c2, m) => {
+      if (!c2) return;
+      n++;
+      const k3 = kw2[key(y, m)];
+      if (k3 > 0) {
+        cover++;
+        kwh2 += k3;
+        cost += c2.v;
+      }
+    });
+    if (!cover || cover < n && !(y === cy && cover >= n - 1)) return null;
+    return { kwh: kwh2, price: cost / kwh2 };
+  }
+  _renderYearRows(years) {
+    const box = this._ref("yrs");
+    const f = this._figures();
+    const { cy, cm, yrs } = f;
+    const rows = years.map((y) => {
+      const t = sumYear(yrs[y]);
+      if (!t) return null;
+      let a = null, b = null;
+      if (y === cy) {
+        a = sumYear(yrs[cy], cm);
+        b = sumYear(yrs[cy - 1], cm);
+        if (!(a && b && a.n === b.n)) a = b = null;
+      } else {
+        const p = sumYear(yrs[y - 1]);
+        if (t.n === 12 && p && p.n === 12) {
+          a = t;
+          b = p;
+        }
+      }
+      return { y, ...t, kw: this._kwhYear(y, cy), d: a && b ? a.v - b.v : null, dp: a && b ? pct5(a.v, b.v) : null, fc: y === cy ? f.fc : null };
+    }).filter(Boolean);
+    if (!rows.length) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    const max = Math.max(1, ...rows.map((r) => Math.max(r.v, r.fc || 0)));
+    const kwMax = Math.max(1, ...rows.map((r) => r.kw?.kwh || 0));
+    const full = rows.filter((r) => r.y < cy && r.n === 12);
+    const avg2 = full.length ? full.reduce((s, r) => s + r.v, 0) / full.length : null;
+    const w = (v, m) => (v / m * 100).toFixed(1);
+    box.innerHTML = `<div class="head"><span class="hicon"><ha-icon icon="mdi:calendar-multiple"></ha-icon></span><div><h3>\xC5r for \xE5r</h3><p>Hvad str\xF8mmen har kostet hvert \xE5r \u2013 og hvor mange kWh det var</p></div>${avg2 != null ? `<span class="fsum">ca. ${fmt12(avg2)} kr om \xE5ret</span>` : ""}</div>
+    <div class="months">${rows.map((r, i) => `<div class="mrow${r.y === cy ? " now" : ""}" style="--i:${i}">
+      <span class="m">${r.y}${r.y === cy ? "<em>indtil nu</em>" : r.n < 12 ? `<em>${r.n} mdr.</em>` : ""}</span>
+      <div class="bars"><div class="bar k">${r.fc ? `<i class="ghost" style="width:${w(r.fc, max)}%"></i>` : ""}<i style="width:${w(r.v, max)}%"></i><b>${fmt12(r.v)} kr</b><small>${r.fc ? `bud ca. ${fmt12(r.fc)} kr for hele \xE5ret` : r.measured + r.estimate > 1 ? `${fmt12((r.measured + r.estimate) / r.v * 100)} % m\xE5lt/ansl\xE5et` : "faktureret"}</small></div>
+      ${r.kw ? `<div class="bar w"><i style="width:${w(r.kw.kwh, kwMax)}%"></i><b>${fmt12(r.kw.kwh)} kWh</b><small>${fmt12(r.kw.price, 2)} kr/kWh</small></div>` : ""}</div>
+      <span class="s ${r.d == null ? "na" : r.d <= 0 ? "pos" : "neg"}">${r.d == null ? "\u2013" : `${r.d > 0 ? "+" : "\u2212"}${fmt12(Math.abs(r.d))}<small>${fmtPct2(r.dp)}</small>`}</span></div>`).join("")}</div>
+    <div class="legend"><span><i></i>Kroner</span><span><i style="--lc:var(--ok)"></i>kWh</span>${f.fc ? `<span><i class="e"></i>Bud for resten af \xE5ret</span>` : ""}</div>
+    <p class="foot">Tallet til h\xF8jre er forskellen til \xE5ret f\xF8r \u2013 gr\xF8n er billigere, r\xF8d er dyrere. I \xE5r sammenlignes med de samme m\xE5neder sidste \xE5r. Buddet regner resten af \xE5ret som sidste \xE5r, justeret til \xE5rets niveau.</p>`;
   }
   _color(year) {
     const maxY = Math.max(...this._yearsAvailable());
@@ -78992,7 +79077,7 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
   }
   _renderYears(years) {
     const box = this._ref("years");
-    box.hidden = this._view !== "month" || !!this._heat;
+    box.hidden = !!this._heat;
     box.innerHTML = [...years].reverse().map((y) => `<button type="button" class="yr ${this._sel.has(y) ? "on" : ""}" data-year="${y}" style="--yc:${this._color(y)}" aria-pressed="${this._sel.has(y)}"><i></i>${y}</button>`).join("");
   }
   _onClick(e) {
@@ -79041,7 +79126,7 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
     const ph = h - pad7.t - pad7.b;
     const now = /* @__PURE__ */ new Date();
     const cy = now.getFullYear();
-    const month = this._view === "month";
+    const month = true;
     const sel = month ? [...this._sel].sort((a, b) => a - b) : years;
     const groups = month ? 12 : years.length;
     const values = month ? Array.from({ length: 12 }, (_, m) => sel.map((y2) => ({ y: y2, ...this._data.years[y2]?.[m] || { v: null } }))) : years.map((y2) => {
@@ -79054,14 +79139,14 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
     const bw = Math.max(3, Math.min(34, gw * 0.78 / per));
     const y = (v) => pad7.t + ph - v / max * ph;
     let s = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${month ? "Elforbrug i kr pr. m\xE5ned" : "Elforbrug i kr pr. \xE5r"}">`;
-    s += `<defs><pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="none"/><line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="2" opacity=".5"/></pattern></defs>`;
-    s += `<g class="grid axis">`;
+    s += `<defs><pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="none"/><line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="2" opacity=".5"/></pattern>${sel.map((yy) => `<linearGradient id="gy${yy}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${this._color(yy)}"/><stop offset="1" style="stop-color:${this._color(yy)};stop-opacity:.45"/></linearGradient>`).join("")}</defs>`;
+    s += `<g class="gl ax">`;
     for (let i = 0; i <= 4; i++) {
       const gv2 = max / 4 * i;
       const gy = y(gv2);
       s += `<line x1="${pad7.l}" x2="${w - pad7.r}" y1="${gy}" y2="${gy}"/><text x="${pad7.l - 8}" y="${gy + 4}" text-anchor="end">${fmt12(gv2)}</text>`;
     }
-    s += `</g><g class="axis">`;
+    s += `</g><g class="ax">`;
     for (let g = 0; g < groups; g++) {
       const cx = pad7.l + gw * g + gw / 2;
       const label2 = month ? MONTHS7[g] : `${years[g]}${years[g] === cy ? "*" : ""}`;
@@ -79082,7 +79167,7 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
           if (!(v > 0)) continue;
           const top = y(base + v);
           const bh = Math.max(1, v / max * ph);
-          s += `<rect class="bar" x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bwx}" height="${bh.toFixed(1)}" rx="3" style="fill:${col};color:${col};opacity:${op}"/>`;
+          s += `<rect class="sb" x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bwx}" height="${bh.toFixed(1)}" rx="4" style="fill:url(#gy${d.y});color:${col};opacity:${op}"/>`;
           if (hatch2) s += `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bwx}" height="${bh.toFixed(1)}" rx="3" fill="url(#hatch)" style="color:var(--ec-text)" opacity="${k3 === "estimate" ? 0.5 : 0.35}"/>`;
           base += v;
         }
@@ -79108,6 +79193,11 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
   /* ---------- Opvarmning ---------- */
   _renderHeat() {
     const { cmp, opts } = this._heat;
+    this._ref("hero").hidden = true;
+    this._ref("yrs").hidden = true;
+    this._ref("kpis").hidden = false;
+    this._ref("view").hidden = false;
+    this._ref("icon").setAttribute("icon", "mdi:fire");
     this._ref("title").textContent = "Opvarmning i kr";
     this._ref("subtitle").textContent = "Naturgas og fjernvarme p\xE5 samme skala";
     const kr0 = (v) => v == null ? "\u2013" : `${fmt12(v)} kr`;
@@ -79136,7 +79226,7 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
     this._ref("years").innerHTML = "";
     this._ref("years").hidden = true;
     this._drawChart();
-    this._ref("legend").innerHTML = `<span><i style="background:var(--c-gas)"></i>Naturgas (regning)</span><span><i class="h" style="--ec-accent:var(--c-gas)"></i>Evida + afgifter</span><span><i class="h" style="--ec-accent:var(--c-fv)"></i>Fjernvarme m\xE5lt</span><span><i class="e" style="--ec-accent:var(--c-fv)"></i>Fjernvarme sk\xF8nnet</span><span><i style="background:none;border:2px solid var(--ec-text);height:2px;border-radius:0"></i>A conto</span>`;
+    this._ref("legend").innerHTML = `<span><i style="background:var(--c-gas)"></i>Naturgas (regning)</span><span><i class="m" style="--lc:var(--c-gas)"></i>Evida + afgifter</span><span><i class="m" style="--lc:var(--c-fv)"></i>Fjernvarme m\xE5lt</span><span><i class="e" style="--lc:var(--c-fv)"></i>Fjernvarme sk\xF8nnet</span><span><i style="background:none;border:2px solid var(--ec-text);height:2px;border-radius:0"></i>A conto</span>`;
     this._ref("note").textContent = `Alle bel\xF8b er inkl. moms og alle afgifter og till\xE6g. Naturgas: Norlys-regningerne (gaspris, transmission, abonnement) + den del, Evida fakturerer selv fra maj 2023 \u2013 distribution, fast grundpris/kapacitet/m\xE5ler, n\xF8dforsyningstarif og statens energi-, CO2- og NOx-afgift \u2013 fra Evidas egne regninger; kun hvor en Evida-regning mangler, beregnet ud fra officielle satser for perioden (kilder: Skattestyrelsen, Juridisk vejledning E.A.4.4.7.1, E.A.4.5.6 og E.A.7.20.6; Evida "Historiske tariffer" Evida Nord og tarifblad 01.01.2025; administrationsbidrag 2023\u201324 fra husets egen Evida-regning). Varmen = m\xB3 \xD7 ${fmt12(opts.kwhPerM3)} kWh \xD7 ${fmt12(opts.efficiency * 100)} % kedelvirkningsgrad (antagelse). Fjernvarme: HA's varmem\xE5ler \xD7 Verdos takst inkl. moms + abonnement, m\xB2-bidrag og konverteringstill\xE6g pr. dag (2027-taksten fra 1. februar 2027; konverteringstill\xE6gget antaget u\xE6ndret). Dagene f\xF8r HA's statistik er sk\xF8nnet ud fra m\xE5lerstanden. Ingen graddagekorrektion \u2013 HA har ingen udetemperatur fra f\xF8r 30.05.2026.`;
   }
   _drawHeat(host) {
@@ -79171,12 +79261,12 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
     const gw = pw2 / groups.length;
     const bw = Math.max(3, Math.min(34, gw * 0.72));
     const y = (v) => pad7.t + ph - v / max * ph;
-    let s = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Opvarmning i kr"><defs><pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="none"/><line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="2" opacity=".5"/></pattern></defs><g class="grid axis">`;
+    let s = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Opvarmning i kr"><defs><pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="none"/><line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="2" opacity=".5"/></pattern></defs><g class="gl ax">`;
     for (let i = 0; i <= 4; i++) {
       const gv2 = max / 4 * i;
       s += `<line x1="${pad7.l}" x2="${w - pad7.r}" y1="${y(gv2)}" y2="${y(gv2)}"/><text x="${pad7.l - 8}" y="${y(gv2) + 4}" text-anchor="end">${fmt12(gv2)}</text>`;
     }
-    s += `</g><g class="axis">`;
+    s += `</g><g class="ax">`;
     const every = month ? Math.max(1, Math.ceil(groups.length / (w < 520 ? 7 : 14))) : 1;
     groups.forEach((g, i) => {
       if (i % every) return;
@@ -79191,7 +79281,7 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
         const v = g[f];
         if (!(v > 0)) continue;
         const top = y(base + v), bh = Math.max(1, v / max * ph);
-        s += `<rect class="bar" x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" style="fill:${col};color:${col};opacity:${g.partial && month ? op * 0.6 : op}"/>`;
+        s += `<rect class="sb" x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" style="fill:${col};color:${col};opacity:${g.partial && month ? op * 0.6 : op}"/>`;
         if (hatch2) s += `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="url(#hatch)" style="color:var(--ec-text)" opacity=".35"/>`;
         base += v;
       }
@@ -79247,22 +79337,6 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some((c2) => c2.type === CARD_TAG3)) {
   window.customCards.push({ type: CARD_TAG3, name: "Elforbrug i kr", description: `Elforbruget i kroner m\xE5ned for m\xE5ned og \xE5r for \xE5r, fra regningerne og HA's m\xE5ling (v${VERSION61}).`, preview: false });
 }
-
-// src/cards/shared/price-hero.js
-var PRICE_HERO_STYLE = `
-.hero,.panel{border-radius:20px}
-.hero,.eo .hero,.gs .hero{display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;text-align:left;gap:18px;padding:20px;background:linear-gradient(160deg,color-mix(in srgb,var(--xa) 14%,transparent),color-mix(in srgb,var(--primary-text-color) 4%,transparent) 45%,rgba(51,140,237,.12)),var(--s)}
-.xtop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;min-width:0}.xeye{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:17px;font-weight:850}
-.xpill{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:750;padding:4px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--xa) 65%,transparent);background:color-mix(in srgb,var(--primary-text-color) 6%,transparent)}.xpill i{width:8px;height:8px;border-radius:50%;background:var(--xa)}
-.xmega{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-top:10px}.xmega b{font-size:clamp(42px,10.5vw,62px);line-height:1;font-weight:850;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.xmega span{font-size:19px;font-weight:750;color:var(--secondary-text-color)}
-.xsub{margin-top:6px;font-size:13px;line-height:1.4;color:var(--secondary-text-color)}.xmeta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px}.xmeta small{display:block;font-size:11.5px;color:var(--secondary-text-color)}.xmeta b{font-size:15px;font-variant-numeric:tabular-nums}
-.xstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.xstat{min-width:0;padding:12px 14px;border-radius:15px;background:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);border:1px solid var(--l)}.xstat.ok{border-color:color-mix(in srgb,var(--ok) 65%,transparent)}.xstat.bad{border-color:color-mix(in srgb,var(--bad) 65%,transparent)}
-.xstat small{display:block;font-size:12px;color:var(--secondary-text-color)}.xstat b{display:block;margin:3px 0 2px;font-size:21px;font-weight:850;line-height:1.2;font-variant-numeric:tabular-nums}.xstat em{display:block;font-style:normal;font-size:12px;line-height:1.35;color:var(--secondary-text-color)}
-.ring .arc{filter:none!important}.hero .fl{margin:0}
-.head h3{font-size:17px;font-weight:850}
-@media(max-width:720px){.hero,.eo .hero,.gs .hero{grid-template-columns:minmax(0,1fr);justify-items:stretch;text-align:left;padding:16px}.xstats{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .ring{width:132px;height:132px}.duel{grid-template-columns:repeat(2,minmax(0,1fr))!important}.duel>.vs{display:none}.dt b{font-size:22px!important}.scen{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}}
-@media(max-width:470px){.hero .ring{width:112px;height:112px}.ring-in b{font-size:22px!important}.ring-in small{font-size:9px!important;max-width:78px!important}.hero .wire em{display:none}.xstat{padding:10px}.xstat b{font-size:18px}.scen,.duel{grid-template-columns:minmax(0,1fr)!important}}
-`;
 
 // src/cards/ha-gas-savings-card/ha-gas-savings-card.js
 var VERSION62 = "1.5.0";
