@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.392 */
+/* MRDonnii Smart Home Cards v0.5.393 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -4545,7 +4545,7 @@ function overlay2(plans, t0, t1, now = Date.now()) {
       const a = Math.max(r.t, t0), z = Math.min(r.e, t1), mid = (r.t + r.e) / 2;
       for (const pc of runPieces(a, z, p.lv)) {
         const l = pos(pc.t), rr = pos(pc.e), icon7 = !prog && r === big && pc.t <= Math.max(a, Math.min(z, mid)) && pc.e >= Math.max(a, Math.min(z, mid));
-        h += `<div class="ppb${p.car ? " car" : ""}${pc.n ? " lv" : ""}" style="left:${l}%;width:${Math.max(0.3, rr - l)}%${pc.n ? `;--lvc:${p.col[pc.n] || "var(--ppo-ev)"}` : ""}">${icon7 ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ""}</div>`;
+        h += `<div class="ppb${p.car ? " ppcar" : ""}${pc.n ? " ppsv" : ""}" style="left:${l}%;width:${Math.max(0.3, rr - l)}%${pc.n ? `;--lvc:${p.col[pc.n] || "var(--ppo-ev)"}` : ""}">${icon7 ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ""}</div>`;
       }
     }
     if (prog) {
@@ -4646,7 +4646,7 @@ function legendHtml(plans, now = Date.now(), opts = {}) {
     const segs2 = runPieces(Math.max(r.t, now), last.e, p.lv).filter((x) => x.n), lvTxt = segs2.map((x) => `${p.lvName(x.n).toLowerCase()} ${clockTxt(new Date(x.t))}\u2013${clockTxt(new Date(x.e))}`).join(", ");
     const bar = segs2.length ? `<i class="pplv" aria-hidden="true">${segs2.map((x) => `<i style="flex:${x.e - x.t};background:${p.col[x.n] || "var(--ppo-ev)"}"></i>`).join("")}</i>` : "";
     const lv0 = segs2[0]?.n, lvB = lv0 ? ` <b style="color:${p.col[lv0] || "var(--ppo-ev)"}">${esc4(p.lvName(lv0).toLowerCase())}</b>` : "";
-    h += `<span class="ppl${segs2.length ? " lvl" : ""}" title="${esc4(p.name)}: ${p.car ? "ladning planlagt" : "planlagt"} ${when2}${lvTxt ? ` \xB7 ${esc4(lvTxt)}` : ""}">${ti(p.icon, 12, 2)}<span>${esc4(p.name)}${lvB} ${when2}</span>${bar}</span>`;
+    h += `<span class="ppl${segs2.length ? " ppsl" : ""}" title="${esc4(p.name)}: ${p.car ? "ladning planlagt" : "planlagt"} ${when2}${lvTxt ? ` \xB7 ${esc4(lvTxt)}` : ""}">${ti(p.icon, 12, 2)}<span>${esc4(p.name)}${lvB} ${when2}</span>${bar}</span>`;
   }
   return h;
 }
@@ -4660,10 +4660,10 @@ var PLAN_CSS = `
 .ppo{--ppo-ev:var(--ev,#b7a4ff);position:absolute;left:0;right:0;top:0;bottom:var(--ppo-b,0);pointer-events:none;z-index:3}
 .ppo .ppb{position:absolute;top:0;bottom:0;background:linear-gradient(to top,color-mix(in srgb,var(--ppo-ev) 22%,transparent),transparent 28%)}
 .ppo .ppb::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;border-radius:3px;background:var(--ppo-ev);box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 8px color-mix(in srgb,var(--ppo-ev) 60%,transparent)}
-.ppo .ppb.lv::after{border-radius:0;background:var(--lvc);box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 8px color-mix(in srgb,var(--lvc) 60%,transparent)}
-.ppo .ppb.car{background:none}.ppo .ppb.car::after{display:none}
+.ppo .ppb.ppsv::after{border-radius:0;background:var(--lvc);box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 8px color-mix(in srgb,var(--lvc) 60%,transparent)}
+.ppo .ppb.ppcar{background:none}.ppo .ppb.ppcar::after{display:none}
 .ppo .ppb span{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);display:grid;place-items:center;width:19px;height:19px;border-radius:50%;color:#10131a;background:var(--ppo-ev);box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
-.ppo .ppb.lv span{background:var(--lvc,var(--ppo-ev))}
+.ppo .ppb.ppsv span{background:var(--lvc,var(--ppo-ev))}
 .ppo svg{display:block}.ppo .ppb span svg,.ppo .ppm span svg{width:11px;height:11px}
 .ppo .ppm{position:absolute;z-index:4;bottom:5px;transform:translateX(-50%);transition:left 1.2s linear,opacity .6s;width:19px;height:19px}
 .ppo .ppm span{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;color:#10131a;background:var(--lvc,var(--ppo-ev));box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
