@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.391 */
+/* MRDonnii Smart Home Cards v0.5.392 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -18109,7 +18109,7 @@ var HAElectricityPriceCard = class _HAElectricityPriceCard extends HTMLElement {
       /* Telefon: s\xF8jlerne g\xE5r helt ned til kortets kant, s\xE5 de yderste f\xF8lger hj\xF8rnernes bue. */
       /* Plan layer (shared with every price graph) lies over the bars; its legend line sits under the chart. */
       .chart{position:relative}.chart .bar-wrap .tip em.pt2{position:static;display:inline;padding:0;border:0;background:none;box-shadow:none;font-size:inherit;font-weight:600;letter-spacing:0;white-space:nowrap;color:var(--ev,#b7a4ff)}ha-card>.ppo-lg{flex:none;margin-top:16px}
-      @media(max-width:600px){ha-card>.ppo-lg{margin:8px 0 10px}ha-card{padding-bottom:0}.chart{border-bottom:0}.bar-wrap i{margin-bottom:0;border-radius:5px 5px 0 0}}
+      @media(max-width:600px){ha-card>.ppo-lg{margin:10px 0}ha-card{padding-bottom:0}.chart{border-bottom:0}.bar-wrap i{margin-bottom:0;border-radius:5px 5px 0 0}}
       /* Mobil: rammen slutter t\xE6t om periodeknapperne uden luft, baggrund eller skygge, og den valgte knaps kant ligger oven p\xE5 rammen. */
       @media(max-width:700px){.tabs{gap:0;padding:0;overflow:hidden;border:0;background:transparent;box-shadow:inset 0 0 0 1px var(--divider-color,var(--edge))}.tabs button{border-radius:0}.tabs button:first-child{border-radius:14px 0 0 14px}.tabs button:last-child{border-radius:0 14px 14px 0}}
       /* Telefon: fanerne rykker op, s\xE5 der er lige langt fra rammen til kortets top og sider. */
@@ -18586,8 +18586,8 @@ var ThElectricityPriceCard = class extends HTMLElement {
         <div class="ctl"><div class="seg" id="st"><button data-s="line" title="Linje" aria-label="Linje">${ti("line", 15)}</button><button data-s="bar" title="S\xF8jler" aria-label="S\xF8jler">${ti("bars", 15)}</button></div>
           <div class="seg m" id="md"><button data-m="24">24 t</button><button data-m="48">48 t</button><button data-m="7">7 dage</button></div></div>
         <div class="big"><span id="now">\u2013</span><i class="lv" id="live" title="Str\xF8mligning"></i></div><div class="comp"><div class="bar" id="cbar"></div><div class="lg" id="clg"></div></div></div>
-      <div class="ev" id="ev"></div><div class="nx ppo-lg" id="nx"></div>
-      <div class="pc" id="pc"><svg id="svg" preserveAspectRatio="none"></svg><div id="ov"></div><div class="tip" id="tip"></div></div>
+      <div class="ev" id="ev"></div>
+      <div class="pc" id="pc"><svg id="svg" preserveAspectRatio="none"></svg><div id="ov"></div><div class="tip" id="tip"></div></div><div class="nx ppo-lg" id="nx"></div>
       <div class="days" id="days"></div>
       <dialog class="adv" id="adv" aria-label="Anbefalinger ud fra elprisen"></dialog></ha-card>`;
     this.closeAdvice();

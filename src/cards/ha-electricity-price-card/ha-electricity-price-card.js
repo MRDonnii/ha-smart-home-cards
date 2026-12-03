@@ -642,7 +642,7 @@ class HAElectricityPriceCard extends HTMLElement {
       /* Telefon: søjlerne går helt ned til kortets kant, så de yderste følger hjørnernes bue. */
       /* Plan layer (shared with every price graph) lies over the bars; its legend line sits under the chart. */
       .chart{position:relative}.chart .bar-wrap .tip em.pt2{position:static;display:inline;padding:0;border:0;background:none;box-shadow:none;font-size:inherit;font-weight:600;letter-spacing:0;white-space:nowrap;color:var(--ev,#b7a4ff)}ha-card>.ppo-lg{flex:none;margin-top:16px}
-      @media(max-width:600px){ha-card>.ppo-lg{margin:8px 0 10px}ha-card{padding-bottom:0}.chart{border-bottom:0}.bar-wrap i{margin-bottom:0;border-radius:5px 5px 0 0}}
+      @media(max-width:600px){ha-card>.ppo-lg{margin:10px 0}ha-card{padding-bottom:0}.chart{border-bottom:0}.bar-wrap i{margin-bottom:0;border-radius:5px 5px 0 0}}
       /* Mobil: rammen slutter tæt om periodeknapperne uden luft, baggrund eller skygge, og den valgte knaps kant ligger oven på rammen. */
       @media(max-width:700px){.tabs{gap:0;padding:0;overflow:hidden;border:0;background:transparent;box-shadow:inset 0 0 0 1px var(--divider-color,var(--edge))}.tabs button{border-radius:0}.tabs button:first-child{border-radius:14px 0 0 14px}.tabs button:last-child{border-radius:0 14px 14px 0}}
       /* Telefon: fanerne rykker op, så der er lige langt fra rammen til kortets top og sider. */
