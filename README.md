@@ -1,298 +1,225 @@
 # MRDonnii Smart Home Cards
 
-One organized Home Assistant card collection instead of dozens of separate HACS installations.
+**111 custom cards for Home Assistant in one HACS install** – home overview, rooms and climate, energy and electricity prices, heating and ventilation, weather, security and cameras, cars, robots, music and more.
 
-The collection keeps every card as an independent source module, but publishes one tested JavaScript bundle and one HACS update. Existing custom element names and Lovelace YAML remain unchanged.
+Every card is its own source module, but they ship as one tested JavaScript bundle and one HACS update. Most cards have a visual editor, and most card text is in Danish.
 
-## Status
+<p align="center">
+  <a href="#ha-energy-center-card"><img src="docs/gallery/ha-energy-center-card-big.webp" alt="Energy Center" height="300"></a>
+  <a href="#ha-room-climate-card"><img src="docs/gallery/ha-room-climate-card-big.webp" alt="Room Climate Card" height="300"></a>
+  <a href="#ha-security-center-card"><img src="docs/gallery/ha-security-center-card-big.webp" alt="Security Center" height="300"></a>
+  <a href="#ha-music-card"><img src="docs/gallery/ha-music-card-big.webp" alt="Music Card" height="300"></a>
+  <a href="#th-tesla-dashboard-card"><img src="docs/gallery/th-tesla-dashboard-card-big.webp" alt="Tesla Dashboard" height="300"></a>
+  <a href="#mr-weather-studio-card"><img src="docs/gallery/mr-weather-studio-card-big.webp" alt="Weather Studio" height="300"></a>
+</p>
 
-This repository is the single, canonical home for all cards. New cards are developed, committed, pushed and released here — never as new standalone repositories. The old standalone card repositories are archived migration history and receive no new development. Do not remove an existing standalone HACS installation until the corresponding card is confirmed here.
+## Contents
 
-
-## New or classic look (all cards with two looks)
-
-Cards that have a new and a classic look can switch between them the same way:
-
-| Card | Choice in the card editor | Helper switch (input_boolean, on = new, off = classic) |
-|---|---|---|
-| `ha-home-status-card` | `style: new / classic` | `style_entity` |
-| `ha-person-overview-card` | `style: new / classic` | `style_entity` |
-| `ha-tesla-glance-card` | `style: new / classic` | `style_entity` |
-| `ha-home-summary-card` (room tiles) | `room_tiles: premium / new / classic` | `room_tiles_entity` (input_boolean on = new, or an input_select with Premium / Nye / Klassiske) |
-| `th-electricity-price-card` (new) / `ha-electricity-price-card` (classic, configured under `classic:`) | `style: new / classic` | `style_entity` (or `switch_entity`) |
-| `ha-room-climate-card` (new = premium: glass tiles, thermostat dial, Udendørs with the day's weather) | `style: new / classic` | `style_entity` |
-
-`ha-home-status-card` also takes `premium: true` (new look only): glass depth, a glowing icon chip with a small live light
-(house power; amber from 7 kW), a ring that runs from pale to the full colour with a bright end, and a lighter unit after the number.
-
-`ha-room-climate-card`'s premium Udendørs room takes optional `weather` (a `weather.*` entity with an hourly forecast),
-`observed` (text sensor for the observed weather), `rain_today` and `degree_days`; sunrise and sunset come from the home
-location. It also gets the light, buttons and Styring of the rooms page's outdoor room (`controls_room`, default "Udenfor").
-
-Premium room tiles (front page) and the premium measuring points in `ha-room-climate-card` judge rooms without a thermostat by
-their kind (`src/cards/shared/comfort.js`): bedroom 16–19 °C, bathroom 22–26 °C, WC 19–23 °C, utility rooms 17–24 °C, others
-20–23 °C, humidity 40–60 % (bathroom up to 70 %), CO₂ from the air-quality limits. Override per room with `comfort_min`,
-`comfort_max`, `humidity_min`, `humidity_max` or `comfort_profile` (e.g. "sove").
-
-Without a helper the editor's choice applies. With a helper (e.g. `input_boolean.dashboard_nye_statuskort`, created under
-Settings → Devices & services → Helpers → Toggle) the helper decides as long as it exists, so a button in a settings page
-can switch every card at once.
-
-## Screenshots
-
-Rendered from the neutral demo dashboard used for compatibility testing — animated synthetic camera feeds and placeholder names only, no household data. The mobile preview is captured at the iPhone 17 Pro logical viewport (402 × 874) with Home Assistant Companion page zoom set to 75%.
-
-| Desktop | Mobile |
-|---|---|
-| ![Animated desktop dashboard preview](docs/screenshots/dashboard-pc-animated.gif) | ![Animated iPhone 17 Pro dashboard preview](docs/screenshots/dashboard-iphone-17-pro.gif) |
-
-### Tesla dashboard
-
-The full Tesla page (`custom:th-tesla-dashboard-card`) with example data. The car images and the complete view YAML are in the [card's README](src/cards/th-tesla-dashboard-card#hele-tesla-siden).
-
-| Desktop | Mobile |
-|---|---|
-| ![Tesla dashboard on desktop](docs/screenshots/tesla-dashboard-desktop.webp) | <img src="docs/screenshots/tesla-dashboard-mobile.webp" alt="Tesla dashboard on mobile" width="260"> |
-
-### Tesla glance
-
-A small front page card for one car (`custom:ha-tesla-glance-card`): battery, range, charging and consumption. See the [card's README](src/cards/ha-tesla-glance-card).
-
-Tyre sets from EV Ledger 0.7+ (`custom:ha-ev-tyre-card`, `entity: sensor.<car>_tyres`): which set is on the car, tyre and rim size, use per set and season, the sets compared at the same outside temperature, tread wear and a change reminder; change tyres, log tread depth and add sets in the card. The Tesla dashboard card shows it as its own panel (`tyres: false` hides it). See the [card's README](src/cards/ha-ev-tyre-card).
-
-![Tesla glance card, parked and charging](docs/screenshots/tesla-glance-card.webp)
+- [Install with HACS](#install-with-hacs)
+- [🏠 Home overview and people](#-home-overview-and-people) (13)
+- [🛋️ Rooms, lights and climate](#-rooms-lights-and-climate) (14)
+- [🔥 Heating, ventilation and water](#-heating-ventilation-and-water) (15)
+- [⚡ Energy and electricity](#-energy-and-electricity) (17)
+- [🌦️ Weather](#-weather) (6)
+- [🛡️ Security and cameras](#-security-and-cameras) (10)
+- [🚗 Cars and charging](#-cars-and-charging) (5)
+- [🤖 Robots, pool and devices](#-robots-pool-and-devices) (12)
+- [🎵 Music and speech](#-music-and-speech) (2)
+- [🖥️ System and servers](#-system-and-servers) (8)
+- [🧩 Dashboard building blocks](#-dashboard-building-blocks) (9)
+- [Good to know](#good-to-know) · [Development](#development) · [Detailed card notes](docs/FEATURES.md) · [Full card list](docs/CARDS.md)
 
 ## Install with HACS
 
 1. Open HACS.
-2. Add `https://github.com/MRDonnii/ha-smart-home-cards` as a custom Dashboard repository.
+2. Add `https://github.com/MRDonnii/ha-smart-home-cards` as a custom repository of type **Dashboard**.
 3. Install **MRDonnii Smart Home Cards**.
 4. Reload the browser.
 
-HACS adds the bundled resource `ha-smart-home-cards.js`. Do not load a standalone resource for the same card at the same time after migration.
+HACS adds the bundled resource `ha-smart-home-cards.js`. Every card in the list below is then available as `custom:<card-name>` – add it from the card picker or in YAML.
 
-## Card catalog
+The pictures below are made with neutral example data.
 
-The generated [catalog](docs/CARDS.md) groups all cards by purpose. Entries for cards migrated from standalone repositories still link to the archived original repositories for detailed configuration examples.
+## 🏠 Home overview and people
 
-Recent additions include the Huawei Solar card, the TH home/energy/battery/flow cards and TH pages (weather, security, tech), the FB energy cards, Weather Studio, the electricity history card, the scroll stack, and two opt-in dashboard modules (TH theme and kiosk mode), as well as the Tesla glance card, the Tesla dashboard, TTS center, light automation, family calendar, waste journey and battery status cards. The Home Status module also provides `custom:ha-home-desktop-layout-card` for separate desktop, mobile and portrait compositions.
+<table>
+<tr id="ha-home-header-card"><td width="280" align="center"><img src="docs/gallery/ha-home-header-card.webp" width="260" alt="Home Header Card"></td><td><b>Home Header Card</b><br><code>custom:ha-home-header-card</code><br><br>A wide header with the date and time, the house mode, the current weather and outdoor temperature, and alerts or running robots. Optional layers add animated weather effects, a sky background, seasonal decorations, quick buttons and a 'next up' line.<br><br><sub><b>Needs:</b> A `weather` entity; optional mode select, alert rules, robot/vacuum activities and calendars</sub></td></tr>
+<tr id="ha-home-status-card"><td width="280" align="center"><img src="docs/gallery/ha-home-status-card.webp" width="260" alt="Home Status Card"></td><td><b>Home Status Card</b><br><code>custom:ha-home-status-card</code><br><br>A single status tile for one topic such as house energy, car, electricity price, ventilation, pet feeder, security or heating. This example shows house power with a three-phase load bar and today's energy use.<br><br><sub><b>Needs:</b> Depends on the preset; for the energy preset a power sensor, phase sensors and a daily energy sensor</sub></td></tr>
+<tr id="ha-home-summary-card"><td width="280" align="center"><img src="docs/gallery/ha-home-summary-card.webp" width="260" alt="Home Summary Card"></td><td><b>Home Summary Card</b><br><code>custom:ha-home-summary-card</code><br><br>A full house overview for a wall tablet: month-to-date electricity, water and heat use with small day bars, cost and a forecast, room tiles with temperature, humidity and presence, a calendar of upcoming events, and optional robot vacuum icons that move through the rooms.<br><br><sub><b>Needs:</b> Monthly energy/water/heat sensors with recorder statistics, climate and temperature sensors per room, calendar entities</sub></td></tr>
+<tr id="ha-person-overview-card"><td width="280" align="center"><img src="docs/gallery/ha-person-overview-card.webp" width="260" alt="Person Overview Card"></td><td><b>Person Overview Card</b><br><code>custom:ha-person-overview-card</code><br><br>Small tiles for each person showing home or away, where they are (city), phone battery, and how far away and how long until they are home. Tapping a tile opens the configured page.<br><br><sub><b>Needs:</b> `person` entities with device trackers; optional battery, city, distance and travel-time sensors</sub></td></tr>
+<tr id="ha-house-mode-card"><td width="280" align="center"><img src="docs/gallery/ha-house-mode-card.webp" width="260" alt="House Mode"></td><td><b>House Mode</b><br><code>custom:ha-house-mode-card</code><br><br>Shows and changes the house mode (for example Normal, Quiet, Night, Away, Holiday, Guests) with one button per mode. It also shows the notification level, an automatic-away switch and extra override toggles.<br><br><sub><b>Needs:</b> An input_select for the mode, plus optional notification level, auto-away and override entities</sub></td></tr>
+<tr id="ha-kid-tracker-card"><td width="280" align="center"><img src="docs/gallery/ha-kid-tracker-card.webp" width="260" alt="Person Tracker"></td><td><b>Person Tracker</b><br><code>custom:ha-kid-tracker-card</code><br><br>A full person card with home or away status, current location, distance and travel time, battery level, a step-goal ring, daily and weekly distance and calories, GPS freshness with a refresh button, and phone details such as activity, connection and Wi-Fi.<br><br><sub><b>Needs:</b> A person entity plus optional sensors from a fitness watch and the Home Assistant companion app</sub></td></tr>
+<tr id="smart-home-overview-card"><td width="280" align="center"><img src="docs/gallery/smart-home-overview-card.webp" width="260" alt="Smart Home Overview"></td><td><b>Smart Home Overview</b><br><code>custom:smart-home-overview-card</code><br><br>A full home overview page in one card: header with clock and weather, an alert ticker, tiles for power, car, electricity price and pool, security and heating status, live camera tiles, family presence and an electricity price bar chart with today, tomorrow and week views.<br><br><sub><b>Needs:</b> Many optional entities: house power, EV sensors, electricity price sensor with a prices attribute, locks, door contacts, persons, cameras, weather</sub></td></tr>
+<tr id="ha-family-calendar-card"><td width="280" align="center"><img src="docs/gallery/ha-family-calendar-card.webp" width="260" alt="Family Calendar"></td><td><b>Family Calendar</b><br><code>custom:ha-family-calendar-card</code><br><br>A family calendar with a next-up panel, a today timeline, an agenda view, a week view and an optional school timetable. Calendars have colours and groups you can filter, event details open in a sheet, and a small weather chip shows current conditions.<br><br><sub><b>Needs:</b> One or more calendar entities; optional weather entity</sub></td></tr>
+<tr id="ha-waste-journey-card"><td width="280" align="center"><img src="docs/gallery/ha-waste-journey-card.webp" width="260" alt="Waste Journey"></td><td><b>Waste Journey</b><br><code>custom:ha-waste-journey-card</code><br><br>An animated waste collection card: toy garbage trucks drive along a road towards the house and the countdown shows days left. Includes a month calendar, a tile per waste type with a bin graphic and a button to mark the bin as put out.<br><br><sub><b>Needs:</b> Sensors with days until next collection per waste type (date and name attributes), optionally a calendar entity</sub></td></tr>
+<tr id="th-home-card"><td width="280" align="center"><img src="docs/gallery/th-home-card.webp" width="260" alt="TH Home Page"></td><td><b>TH Home Page</b><br><code>custom:th-home-card</code><br><br>A front page in one card: solar and battery today with a sun curve, electricity prices with a chart, climate, security (alarm, lock, doors) and a room list with lights. Tapping a tile opens a sheet with details and controls.<br><br><sub><b>Needs:</b> Alarm, lock, door, room, light, temperature and price entities from the card config; Huawei Solar for the solar tile</sub></td></tr>
+<tr id="ha-pet-care-card"><td width="280" align="center"><img src="docs/gallery/ha-pet-care-card.webp" width="260" alt="Pet Care Card"></td><td><b>Pet Care Card</b><br><code>custom:ha-pet-care-card</code><br><br>An overview of a pet's automatic feeder and water bowl: water status and battery, feeder mode, daily amount, food container level, and a list of today's meals with status. You can feed now, skip a meal, switch mode or reset after a refill.<br><br><sub><b>Needs:</b> Feeder and water sensors, a feeder mode select and per-meal helper entities and buttons</sub></td></tr>
+<tr id="ha-pet-nutrition-card"><td width="280" align="center"><img src="docs/gallery/ha-pet-nutrition-card.webp" width="260" alt="Pet Nutrition Card"></td><td><b>Pet Nutrition Card</b><br><code>custom:ha-pet-nutrition-card</code><br><br>Works out how much food a dog should get per day from its weight, goal and food type. It shows calories per day against the recommendation, portions per meal, a weight graph with a goal weight, food choices and a feeding table by body weight.<br><br><sub><b>Needs:</b> Input helpers for food, portions, goal and birthday, a weight sensor with history, optional meal toggles and a food container sensor</sub></td></tr>
+<tr id="ha-control-center-card"><td width="280" align="center"><img src="docs/gallery/ha-control-center-card.webp" width="260" alt="Control Center"></td><td><b>Control Center</b><br><code>custom:ha-control-center-card</code><br><br>A compact status board for the house: configurable status tiles that show OK or a problem count, plus next waste collection, ambient light switch and backup status. Tiles can open details or more-info dialogs.<br><br><sub><b>Needs:</b> Any count or binary sensors for status tiles, optionally a waste sensor, an input_boolean and a backup state sensor</sub></td></tr>
+</table>
 
-### Room Overview V2
+## 🛋️ Rooms, lights and climate
 
-`custom:ha-home-room-overview-card-v2` is the new compact room overview. Each room keeps only temperature, humidity, one status line and a single room-light action visible. Pressing the room opens a solid, lightly blurred control dialog for climate, covers, media, openings and optional extra entities. An existing Bubble Card room popup can remain linked as the advanced fallback.
+<table>
+<tr id="ha-home-room-overview-card"><td width="280" align="center"><img src="docs/gallery/ha-home-room-overview-card.webp" width="260" alt="Room Overview (classic)"></td><td><b>Room Overview (classic)</b><br><code>custom:ha-home-room-overview-card</code><br><br>A grid of room tiles with temperature, humidity, a small 24-hour temperature trend, and quick light and popup buttons. A header summarises average temperature, active rooms, lights on and open doors or windows. Tapping a room opens its popup.<br><br><sub><b>Needs:</b> Temperature and humidity sensors, lights and optional presence/opening sensors per room</sub></td></tr>
+<tr id="ha-home-room-overview-card-v2"><td width="280" align="center"><img src="docs/gallery/ha-home-room-overview-card-v2.webp" width="260" alt="Room Overview V2"></td><td><b>Room Overview V2</b><br><code>custom:ha-home-room-overview-card-v2</code><br><br>Compact room tiles with temperature, humidity, presence status and a one-tap light button. A room popup lets you toggle the light, adjust the thermostat target and control covers or media players. A summary line shows average temperature, lights on and open windows.<br><br><sub><b>Needs:</b> Sensors, lights, and optionally climate, cover, media player and opening entities per room</sub></td></tr>
+<tr id="ha-home-room-overview-card-v3"><td width="280" align="center"><img src="docs/gallery/ha-home-room-overview-card-v3.webp" width="260" alt="Room Overview V3"></td><td><b>Room Overview V3</b><br><code>custom:ha-home-room-overview-card-v3</code><br><br>Large room tiles with a glowing background that reacts to light and presence, a brightness slider for the room light, action buttons for extras such as a TV, and a header with house-wide totals. Rooms can also show air quality, batteries, weather for outdoor areas and alerts, and each tile can open a popup.<br><br><sub><b>Needs:</b> Temperature, humidity, light and presence entities per room; media players, air quality or battery sensors are optional</sub></td></tr>
+<tr id="ha-room-climate-card"><td width="280" align="center"><img src="docs/gallery/ha-room-climate-card.webp" width="260" alt="Room Climate Card"></td><td><b>Room Climate Card</b><br><code>custom:ha-room-climate-card</code><br><br>The premium room climate view: one tile per room with temperature, target slider, humidity, valve, battery and CO2, a temperature history curve, and summary tiles for average temperature and humidity. Tapping a room opens a room popup.<br><br><sub><b>Needs:</b> Climate entities and per-room temperature, humidity, CO2 sensors; recorder statistics for the curves</sub></td></tr>
+<tr id="ha-radiator-overview-card"><td width="280" align="center"><img src="docs/gallery/ha-radiator-overview-card.webp" width="260" alt="Radiator Overview Card"></td><td><b>Radiator Overview Card</b><br><code>custom:ha-radiator-overview-card</code><br><br>Lists rooms with a radiator illustration, current and target temperature, humidity, valve opening and thermostat battery. Cards are coloured by whether the room is cold, on target or too warm, and tapping a room opens controls and history.<br><br><sub><b>Needs:</b> Climate entities (valve and battery values come from Better Thermostat style attributes), plus temperature and humidity sensors</sub></td></tr>
+<tr id="ha-radiator-overview-card-v2"><td width="280" align="center"><img src="docs/gallery/ha-radiator-overview-card-v2.webp" width="260" alt="Radiator and Room Climate Overview v2"></td><td><b>Radiator and Room Climate Overview v2</b><br><code>custom:ha-radiator-overview-card-v2</code><br><br>Dial tiles per room showing temperature, target, humidity, valve, battery and air quality with a small history curve, plus a whole-house summary of average temperature and how many rooms are heating or have open windows.<br><br><sub><b>Needs:</b> Climate entities and per-room temperature, humidity, CO2 sensors; recorder statistics for the mini charts</sub></td></tr>
+<tr id="ha-temperature-target-card"><td width="280" align="center"><img src="docs/gallery/ha-temperature-target-card.webp" width="260" alt="Temperature and Target Card"></td><td><b>Temperature and Target Card</b><br><code>custom:ha-temperature-target-card</code><br><br>One panel per room with the current temperature, the target set on the thermostat, a 24 hour history graph and quick buttons to change the target or heating mode.<br><br><sub><b>Needs:</b> Climate entities and temperature sensors; history from the recorder</sub></td></tr>
+<tr id="ha-air-quality-card"><td width="280" align="center"><img src="docs/gallery/ha-air-quality-card.webp" width="260" alt="Air Quality Card"></td><td><b>Air Quality Card</b><br><code>custom:ha-air-quality-card</code><br><br>Shows CO2 and PM2.5 with a combined rating, a short advice line, 24 hour charts with limit lines, and average and peak values. Colours change from green to red as air quality worsens.<br><br><sub><b>Needs:</b> A CO2 sensor and/or PM2.5 sensor (optionally an air-quality index sensor); history from the recorder</sub></td></tr>
+<tr id="ha-light-scene-card"><td width="280" align="center"><img src="docs/gallery/ha-light-scene-card.webp" width="260" alt="Light Scene"></td><td><b>Light Scene</b><br><code>custom:ha-light-scene-card</code><br><br>Card for a lighting scene built from helpers: an on/off toggle and, for each lamp, a brightness slider and a colour/preset selector.<br><br><sub><b>Needs:</b> input_boolean, input_number (brightness) and input_select (colour) helpers</sub></td></tr>
+<tr id="ha-light-automation-card"><td width="280" align="center"><img src="docs/gallery/ha-light-automation-card.webp" width="260" alt="Light Automation"></td><td><b>Light Automation</b><br><code>custom:ha-light-automation-card</code><br><br>Controls room-based automatic lighting in one place: a daylight window (mode, planned start and end, sunrise and sunset offsets, manual times) and, per room, presence hold, lux threshold, turn-on delay and dim-before-off settings.<br><br><sub><b>Needs:</b> Input helpers for the daylight window and each room (booleans, numbers, select, datetime)</sub></td></tr>
+<tr id="ha-ac-climate-card"><td width="280" align="center"><img src="docs/gallery/ha-ac-climate-card.webp" width="260" alt="AC and Heat Pumps"></td><td><b>AC and Heat Pumps</b><br><code>custom:ha-ac-climate-card</code><br><br>Card for air conditioners and heat pumps with an animated unit picture, current and target temperature, mode and fan selection, power, heat output, COP, outdoor temperature, humidity and daily energy and cost. Extra settings open under 'more'.<br><br><sub><b>Needs:</b> climate entities, plus optional power/energy/COP sensors per unit</sub></td></tr>
+<tr id="ac-temperature-control-card"><td width="280" align="center"><img src="docs/gallery/ac-temperature-control-card.webp" width="260" alt="AC Temperature Control"></td><td><b>AC Temperature Control</b><br><code>custom:ac-temperature-control-card</code><br><br>Tiny up/down control for the target temperature of a climate entity, showing the current set point.<br><br><sub><b>Needs:</b> A climate entity</sub></td></tr>
+<tr id="ha-heat-pump-overview-card"><td width="280" align="center"><img src="docs/gallery/ha-heat-pump-overview-card.webp" width="260" alt="Heat Pump Overview Card"></td><td><b>Heat Pump Overview Card</b><br><code>custom:ha-heat-pump-overview-card</code><br><br>An animated overview of several heat pumps or air conditioners. Each pump gets its own panel with status, room temperature, output, electrical input, COP, daily energy and cost, and an overall summary strip at the top.<br><br><sub><b>Needs:</b> One `climate` entity plus output, input, COP, daily energy and cost sensors per heat pump</sub></td></tr>
+<tr id="ha-heating-diagnostics-card"><td width="280" align="center"><img src="docs/gallery/ha-heating-diagnostics-card.webp" width="260" alt="Heating Diagnostics Card"></td><td><b>Heating Diagnostics Card</b><br><code>custom:ha-heating-diagnostics-card</code><br><br>A per-room diagnosis of the heating system: valve opening, heat output, capacity use, heat loss and cost, with a clear status such as normal, learning or deviating from normal. Rooms that need attention are pulled up to a banner.<br><br><sub><b>Needs:</b> Climate entities plus valve/output/loss sensors; works best with a demand-learning integration (Room Energy Optimizer) that provides a demand status sensor</sub></td></tr>
+</table>
 
-V2 uses a separate custom-element name, so it can be tested next to the original room card without replacing it. State updates change existing nodes in place and do not rebuild open dialogs or restart their contents.
+## 🔥 Heating, ventilation and water
 
-```yaml
-type: custom:ha-home-room-overview-card-v2
-title: All rooms
-desktop_columns: 4
-rooms:
-  - name: Living room
-    icon: mdi:sofa-outline
-    temperature: sensor.living_room_temperature
-    humidity: sensor.living_room_humidity
-    light: light.living_room
-    presence: binary_sensor.living_room_presence
-    opening: binary_sensor.living_room_window
-    climate: climate.living_room
-    cover: cover.living_room
-    media_player: media_player.living_room
-    extra_entities: switch.living_room_air_cleaner
-    popup: '#living-room'
-```
+<table>
+<tr id="ha-calefa-flow-card"><td width="280" align="center"><img src="docs/gallery/ha-calefa-flow-card.webp" width="260" alt="District Heating Unit (Calefa)"></td><td><b>District Heating Unit (Calefa)</b><br><code>custom:ha-calefa-flow-card</code><br><br>An animated diagram of a Calefa II district heating unit with live temperatures, flow, valve positions and pump state laid over the unit picture, plus indoor and outdoor temperature, power, pressure, today's energy and cost, a heating versus hot water split and an hourly consumption chart.<br><br><sub><b>Needs:</b> Calefa integration (or equivalent sensors) and optionally an energy meter with long-term statistics</sub></td></tr>
+<tr id="ha-calefa-details-card"><td width="280" align="center"><img src="docs/gallery/ha-calefa-details-card.webp" width="260" alt="Calefa Heating Control"></td><td><b>Calefa Heating Control</b><br><code>custom:ha-calefa-details-card</code><br><br>Control and data page for a Calefa district-heating unit: standby, heating curve, return limiter, room comfort profile, advanced switches, meter data and history tabs.<br><br><sub><b>Needs:</b> Calefa integration entities (all mapped in the card config)</sub></td></tr>
+<tr id="calefa-number-control-card"><td width="280" align="center"><img src="docs/gallery/calefa-number-control-card.webp" width="260" alt="Number Control (Calefa)"></td><td><b>Number Control (Calefa)</b><br><code>custom:calefa-number-control-card</code><br><br>Large minus/plus control for one number entity with a name, description and icon. Made for heating controller settings but works with any number or input_number.<br><br><sub><b>Needs:</b> A number or input_number entity</sub></td></tr>
+<tr id="ha-fjernvarme-house-card-v2"><td width="280" align="center"><img src="docs/gallery/ha-fjernvarme-house-card-v2.webp" width="260" alt="District Heating House Card"></td><td><b>District Heating House Card</b><br><code>custom:ha-fjernvarme-house-card-v2</code><br><br>An animated house diagram of a district-heating substation: supply and return pipes, the radiator circuit, domestic hot water, valves, flow, power and cooling are drawn with live values. Below the diagram, grouped tiles list the details, and an optional details popup shows more settings.<br><br><sub><b>Needs:</b> District-heating meter and substation sensors (supply/return temperature, flow, power, valves, pump), mapped one by one under `entities`</sub></td></tr>
+<tr id="ha-heat-center-header-card"><td width="280" align="center"><img src="docs/gallery/ha-heat-center-header-card.webp" width="260" alt="Heat Center Header Card"></td><td><b>Heat Center Header Card</b><br><code>custom:ha-heat-center-header-card</code><br><br>A header with a title and tab buttons (Temperature, Air, District heating and optional extra tabs) that switch between heating dashboard views. It can also show three small stat tiles such as district-heating power, ventilation level and cost today.<br><br><sub><b>Needs:</b> Optional sensors for the stat tiles; the tabs are driven by the dashboard views</sub></td></tr>
+<tr id="ha-heat-economy-card"><td width="280" align="center"><img src="docs/gallery/ha-heat-economy-card.webp" width="260" alt="Heat Economy Card"></td><td><b>Heat Economy Card</b><br><code>custom:ha-heat-economy-card</code><br><br>Compares the price of one kWh of heat from a heat pump with district heating and tells which is cheaper right now, with the price difference, break-even price, current COP and outdoor temperature. It also lists the best hours today and tomorrow to run the heat pump.<br><br><sub><b>Needs:</b> Sensors for heat-pump price, district-heating price, COP, outdoor temperature and a price sensor with a `prices` attribute</sub></td></tr>
+<tr id="ha-heat-insight-card"><td width="280" align="center"><img src="docs/gallery/ha-heat-insight-card.webp" width="260" alt="Heat Insight (District Heating)"></td><td><b>Heat Insight (District Heating)</b><br><code>custom:ha-heat-insight-card</code><br><br>Shows how well a district heating installation cools the water: supply and return temperatures, daily cooling against a target, usage so far and an expected total for the month. Optional parts show usage per day/week/month/year and a month-by-month table.<br><br><sub><b>Needs:</b> A heat meter with energy, volume, supply and return sensors in long-term statistics; optionally outdoor temperature and a weather entity</sub></td></tr>
+<tr id="ha-heat-report-card"><td width="280" align="center"><img src="docs/gallery/ha-heat-report-card.webp" width="260" alt="Heat Reports"></td><td><b>Heat Reports</b><br><code>custom:ha-heat-report-card</code><br><br>Lists monthly heating reports written by an AI as to-do items, newest first as an expandable card with a status chip and key figure, older months in a collapsible overview. A button asks for a new report.<br><br><sub><b>Needs:</b> A to-do entity holding the reports (text, then #DATA# and JSON figures); an AI Task integration to write new ones</sub></td></tr>
+<tr id="ha-gas-savings-card"><td width="280" align="center"><img src="docs/gallery/ha-gas-savings-card.webp" width="260" alt="Gas vs District Heating"></td><td><b>Gas vs District Heating</b><br><code>custom:ha-gas-savings-card</code><br><br>Calculates what switching from gas to district heating has saved: heat used from the meter priced as if it still ran on gas, minus what district heating cost. Also shows a 12-month forecast, a gas price outlook, a what-if table and the payback time of the installation.<br><br><sub><b>Needs:</b> A heat meter energy sensor with long-term statistics, gas price and district heating price (entities or numbers)</sub></td></tr>
+<tr id="ha-ventilation-card"><td width="280" align="center"><img src="docs/gallery/ha-ventilation-card.webp" width="260" alt="Ventilation Card"></td><td><b>Ventilation Card</b><br><code>custom:ha-ventilation-card</code><br><br>Draws a house with a heat-recovery ventilation unit and shows the four air temperatures, fan speeds, heat recovery efficiency, bypass state, CO2, humidity, ventilation level and filter days. The air-flow animation follows the fan speed.<br><br><sub><b>Needs:</b> A heat-recovery ventilation unit exposing temperature, fan and status sensors (for example Dantherm), mapped under `entities`</sub></td></tr>
+<tr id="ha-ventilation-details-card"><td width="280" align="center"><img src="docs/gallery/ha-ventilation-details-card.webp" width="260" alt="Ventilation Details Card"></td><td><b>Ventilation Details Card</b><br><code>custom:ha-ventilation-details-card</code><br><br>A tabbed detail view for a ventilation unit: overview, fans, afterheater, system and history. Each tab shows tiles with values, status colours and controls such as night mode and filter reset.<br><br><sub><b>Needs:</b> Ventilation unit sensors/switches (temperatures, fan balance, filter dates, afterheater, RS485 diagnostics), mapped under `entities`</sub></td></tr>
+<tr id="ha-ventilation-insight-card"><td width="280" align="center"><img src="docs/gallery/ha-ventilation-insight-card.webp" width="260" alt="Ventilation Insight"></td><td><b>Ventilation Insight</b><br><code>custom:ha-ventilation-insight-card</code><br><br>Shows how a heat-recovery ventilation unit performs: heat recovered and saved, air paths with temperatures, CO2 and humidity against limits, a week of temperatures, filter and bypass state, and month-by-month savings.<br><br><sub><b>Needs:</b> Sensors from a heat-recovery ventilation unit (supply/extract temperatures, recovered energy, etc.); only supply and extract are required</sub></td></tr>
+<tr id="ha-dantherm-live-card"><td width="280" align="center"><img src="docs/gallery/ha-dantherm-live-card.webp" width="260" alt="Ventilation Live Card"></td><td><b>Ventilation Live Card</b><br><code>custom:ha-dantherm-live-card</code><br><br>A live overview of a Dantherm-type ventilation unit: an illustrated unit with air temperatures, heat recovery and bypass, plus fan speeds, ventilation level buttons, indoor climate (CO2, humidity, filter life) and power use. You can change the fan level and bypass mode from the card.<br><br><sub><b>Needs:</b> Dantherm ventilation integration (or HCH5 Control) entities; set `integration: dantherm` and map `entities`</sub></td></tr>
+<tr id="hrv-card"><td width="280" align="center"><img src="docs/gallery/hrv-card.webp" width="260" alt="HRV Card"></td><td><b>HRV Card</b><br><code>custom:hrv-card</code><br><br>A compact animated diagram of a heat-recovery ventilation unit with the four air temperatures (outdoor, supply, extract, exhaust) and small status tiles for efficiency, CO2, room temperature, power, mode, bypass and filter days.<br><br><sub><b>Needs:</b> Heat-recovery ventilation sensors mapped under `entities`</sub></td></tr>
+<tr id="ha-water-meter-card"><td width="280" align="center"><img src="docs/gallery/ha-water-meter-card.webp" width="260" alt="Water Meter Card"></td><td><b>Water Meter Card</b><br><code>custom:ha-water-meter-card</code><br><br>Shows a water meter with the total reading, an animated gauge of current flow, a 'water is running' message, today's and this month's use and cost, water and meter temperature, heat/cooling energy and gateway info (Wi-Fi signal, firmware).<br><br><sub><b>Needs:</b> Water meter sensors (Kamstrup-style: total, flow, temperatures, daily/monthly usage and price)</sub></td></tr>
+</table>
 
-## Repository layout
+## ⚡ Energy and electricity
 
-```text
-src/cards/<card>/   Independent card source and local assets
-src/index.js        Generated bundle entry
-scripts/            Build and validation
-docs/CARDS.md       Searchable card catalog
-dist/               Generated HACS bundle, not committed
-```
+<table>
+<tr id="ha-energy-center-card"><td width="280" align="center"><img src="docs/gallery/ha-energy-center-card.webp" width="260" alt="Energy Center"></td><td><b>Energy Center</b><br><code>custom:ha-energy-center-card</code><br><br>A multi-tab energy page: right-now overview with a power ring and cost, a live flow diagram, and tabs for electricity, district heating, water and EV charging with day/week/month/year bar charts. Groups, phases and tariffs can be configured.<br><br><sub><b>Needs:</b> Energy and power sensors (grid, heat meter, water, EV) with long-term statistics; tabs appear only for the data you configure</sub></td></tr>
+<tr id="ha-electricity-overview-card"><td width="280" align="center"><img src="docs/gallery/ha-electricity-overview-card.webp" width="260" alt="Electricity Overview"></td><td><b>Electricity Overview</b><br><code>custom:ha-electricity-overview-card</code><br><br>Current price with a cheap/normal/expensive chip, what the house has cost today and this month, a power flow with house and car, the cheapest hours, a smart-charging suggestion for the car, appliance timing tips and a month-by-month cost list.<br><br><sub><b>Needs:</b> A price sensor with a prices attribute; optional grid energy and cost statistics, house and charger power, car battery</sub></td></tr>
+<tr id="ha-electricity-dashboard-card"><td width="280" align="center"><img src="docs/gallery/ha-electricity-dashboard-card.webp" width="260" alt="Electricity Dashboard"></td><td><b>Electricity Dashboard</b><br><code>custom:ha-electricity-dashboard-card</code><br><br>A complete electricity page in one card: current price, today's and tomorrow's price curves, a charging recommendation, live split between house and EV charger, daily energy bars and charging status. Everything is read from existing entities and hidden when an entity is missing.<br><br><sub><b>Needs:</b> A price sensor with a prices attribute ([{start, end, price}]); optionally house power, EV charger and energy sensors</sub></td></tr>
+<tr id="ha-electricity-price-card"><td width="280" align="center"><img src="docs/gallery/ha-electricity-price-card.webp" width="260" alt="Electricity Price Card"></td><td><b>Electricity Price Card</b><br><code>custom:ha-electricity-price-card</code><br><br>Shows today's, tomorrow's and the coming week's electricity price as a bar chart, with the current price, low/average/high chips and a bar that turns red when prices are very high. Tabs switch between days, and it can show EV charging plans and power-save periods when those entities are configured.<br><br><sub><b>Needs:</b> Energi Data Service or Strømligning price sensors (hourly or quarter-hour prices in an attribute); optional EV Ledger / power-save entities</sub></td></tr>
+<tr id="th-electricity-price-card"><td width="280" align="center"><img src="docs/gallery/th-electricity-price-card.webp" width="260" alt="Electricity Price Card (new look)"></td><td><b>Electricity Price Card (new look)</b><br><code>custom:th-electricity-price-card</code><br><br>A compact price card with the current price, a price-level badge versus the daily average, a 24 h / 48 h / 7 day curve or bar chart, and a breakdown of the price into spot price, grid tariff, taxes and surcharges. Tapping the badge opens advice on cheap and expensive hours.<br><br><sub><b>Needs:</b> Strømligning sensors (current price with a `prices` attribute, tomorrow, forecast, mean and tariff components)</sub></td></tr>
+<tr id="ha-power-flow-card"><td width="280" align="center"><img src="docs/gallery/ha-power-flow-card.webp" width="260" alt="Electricity Price and Power Flow Card"></td><td><b>Electricity Price and Power Flow Card</b><br><code>custom:ha-power-flow-card</code><br><br>Shows the current electricity price with a price-level badge and the day's price bars, plus a small animated flow from grid to house to car with the house and EV power. Footer tiles show today's use, estimated cost, whether tomorrow's prices are in, and CO2 intensity.<br><br><sub><b>Needs:</b> A price sensor with a `prices` attribute plus house power, EV power, daily usage and optional CO2 sensors</sub></td></tr>
+<tr id="ha-electricity-bill-card"><td width="280" align="center"><img src="docs/gallery/ha-electricity-bill-card.webp" width="260" alt="Electricity Bill Card"></td><td><b>Electricity Bill Card</b><br><code>custom:ha-electricity-bill-card</code><br><br>Compares a forecast of this month's electricity bill with what you actually paid. Shows the forecast, next month's estimate, a year overview, and lists of entered bills for electricity, gas and district heating, with a form to add a bill.<br><br><sub><b>Needs:</b> The 'Elregning' companion integration (forecast and bills sensors; provider sensor optional)</sub></td></tr>
+<tr id="ha-elforbrug-kr-card"><td width="280" align="center"><img src="docs/gallery/ha-elforbrug-kr-card.webp" width="260" alt="Electricity Cost per Month"></td><td><b>Electricity Cost per Month</b><br><code>custom:ha-elforbrug-kr-card</code><br><br>Shows what electricity has cost month by month and year by year in kroner, mixing real bills, measured cost and estimates. Compare years, see a yearly total and a full-year estimate.<br><br><sub><b>Needs:</b> The 'Elregning' integration bills sensor plus a monthly cost and energy statistic</sub></td></tr>
+<tr id="ha-elforbrug-historik-card"><td width="280" align="center"><img src="docs/gallery/ha-elforbrug-historik-card.webp" width="260" alt="Electricity History"></td><td><b>Electricity History</b><br><code>custom:ha-elforbrug-historik-card</code><br><br>Month by month and year by year electricity use for one energy sensor, with key figures (last 12 months, year to date, average, expected next month), a year comparison chart and a year-by-year view.<br><br><sub><b>Needs:</b> One energy sensor with long-term statistics</sub></td></tr>
+<tr id="ha-power-save-card"><td width="280" align="center"><img src="docs/gallery/ha-power-save-card.webp" width="260" alt="Power Save Mode"></td><td><b>Power Save Mode</b><br><code>custom:ha-power-save-card</code><br><br>One page for an electricity-saving mode: an on/off button, level choice (light, medium, high or automatic by price), what each level switches off, a price-based plan with today's and tomorrow's periods, and how much has been saved.<br><br><sub><b>Needs:</b> A saving integration or YAML package exposing the main switch, level select, parts and plan sensors (the author's Sparetilstand setup)</sub></td></tr>
+<tr id="huawei-solar-card"><td width="280" align="center"><img src="docs/gallery/huawei-solar-card.webp" width="260" alt="Huawei Solar Card"></td><td><b>Huawei Solar Card</b><br><code>custom:huawei-solar-card</code><br><br>A live solar overview in one card: an animated flow between panels, grid, battery, house and EV, string power, today's figures and a 24-hour history, with a second panel for battery status, inverter and charger. Optional 3D diorama and controls.<br><br><sub><b>Needs:</b> Huawei Solar integration (EMMA, SUN2000 inverter, LUNA2000 battery)</sub></td></tr>
+<tr id="th-energy-card"><td width="280" align="center"><img src="docs/gallery/th-energy-card.webp" width="260" alt="TH Energy Page"></td><td><b>TH Energy Page</b><br><code>custom:th-energy-card</code><br><br>A full energy dashboard page: live house consumption ring, solar, battery and EV tiles, today's costs and savings, sun path and weather tiles, an energy-flow card, battery towers, inverter status and a 24-hour history.<br><br><sub><b>Needs:</b> Huawei Solar integration entities; optional price and weather sensors</sub></td></tr>
+<tr id="th-energy-flow-card"><td width="280" align="center"><img src="docs/gallery/th-energy-flow-card.webp" width="260" alt="TH Energy Flow"></td><td><b>TH Energy Flow</b><br><code>custom:th-energy-flow-card</code><br><br>Medallions for solar, grid, battery, home and EV charger connected by lines with moving comets that show where power flows. Switch between live power (kW) and today's energy (kWh); summary tiles show solar coverage and price.<br><br><sub><b>Needs:</b> Huawei Solar integration entities (EMMA, battery, optional charger); price sensors optional</sub></td></tr>
+<tr id="th-battery-card"><td width="280" align="center"><img src="docs/gallery/th-battery-card.webp" width="260" alt="TH Battery"></td><td><b>TH Battery</b><br><code>custom:th-battery-card</code><br><br>Battery system page with a big charge percentage, estimated time to full or empty, towers of battery modules with their own level and temperature, per-unit details, balance hints and key settings. A button emits an event for a control dialog.<br><br><sub><b>Needs:</b> Huawei Solar LUNA2000 battery entities (per-unit and per-module sensors)</sub></td></tr>
+<tr id="fb-energy-flow-card"><td width="280" align="center"><img src="docs/gallery/fb-energy-flow-card.webp" width="260" alt="Simple Energy Flow"></td><td><b>Simple Energy Flow</b><br><code>custom:fb-energy-flow-card</code><br><br>A plain-language version of the power flow for non-technical users: solar, grid, house and battery boxes with arrows and a sentence that explains what is happening, plus a collapsible help text.<br><br><sub><b>Needs:</b> Huawei Solar (EMMA) entities for solar, load, grid and battery power</sub></td></tr>
+<tr id="fb-energy-battery-card"><td width="280" align="center"><img src="docs/gallery/fb-energy-battery-card.webp" width="260" alt="Simple Battery Card"></td><td><b>Simple Battery Card</b><br><code>custom:fb-energy-battery-card</code><br><br>Explains the home battery in everyday words: a battery icon with the charge level, whether it is charging or being used, and how much energy was stored and used today.<br><br><sub><b>Needs:</b> Huawei Solar (EMMA) battery state of capacity and charge/discharge sensors</sub></td></tr>
+<tr id="fb-energy-today-card"><td width="280" align="center"><img src="docs/gallery/fb-energy-today-card.webp" width="260" alt="Simple Energy Today"></td><td><b>Simple Energy Today</b><br><code>custom:fb-energy-today-card</code><br><br>Today's energy in four bars: produced by solar, used in the house, bought from the grid and sent to the grid, with short explanations.<br><br><sub><b>Needs:</b> Huawei Solar (EMMA) daily energy sensors</sub></td></tr>
+</table>
 
-## Development
+## 🌦️ Weather
 
-```bash
-npm ci
-npm test
-```
+<table>
+<tr id="ha-weather-card"><td width="280" align="center"><img src="docs/gallery/ha-weather-card.webp" width="260" alt="Weather Card"></td><td><b>Weather Card</b><br><code>custom:ha-weather-card</code><br><br>A weather page with current conditions, hourly and 7 day forecast, warnings, pollen levels, sun times and UV index, and tabs for radar, wind and lightning maps. Tapping opens the full weather entity.<br><br><sub><b>Needs:</b> Any `weather` entity (forecast service), a sun entity; optional warning sensor and pollen sensors</sub></td></tr>
+<tr id="th-weather-card"><td width="280" align="center"><img src="docs/gallery/th-weather-card.webp" width="260" alt="Weather Card (new look)"></td><td><b>Weather Card (new look)</b><br><code>custom:th-weather-card</code><br><br>A detailed weather card with a sky-themed background, current temperature and conditions, warnings, rain nowcast, tiles for wind, gusts, humidity, pressure, dew point, visibility and UV, a time-by-time chart for 24 or 48 hours, and detail tabs for pollen and radar.<br><br><sub><b>Needs:</b> A `weather` entity with hourly/daily forecast; designed for the DMI Vejr integration sensors (prefix `sensor.dmi_vejr_`)</sub></td></tr>
+<tr id="th-weather-page-card"><td width="280" align="center"><sub><i>No picture – needs Home Assistant itself to draw</i></sub></td><td><b>TH Weather Page</b><br><code>custom:th-weather-page-card</code><br><br>A weather page with an animated hero, radar and satellite images, a 7-day forecast and a grid of current measurements (wind, gusts, humidity, pressure, UV and more).<br><br><sub><b>Needs:</b> A weather entity; optionally the DMI Vejr integration or your own measurement sensors</sub></td></tr>
+<tr id="ha-weather-charts-card"><td width="280" align="center"><img src="docs/gallery/ha-weather-charts-card.webp" width="260" alt="Weather Charts Card"></td><td><b>Weather Charts Card</b><br><code>custom:ha-weather-charts-card</code><br><br>A set of weather charts: temperature, precipitation, wind with direction arrows, cloud cover, atmosphere, water level, pressure with humidity, and a 30 day temperature range. Each chart combines measured history with a forecast.<br><br><sub><b>Needs:</b> DMI Vejr sensors (`prefix`) and a `weather` entity for the forecast; history and statistics from the recorder</sub></td></tr>
+<tr id="hourly-weather-scroll-card"><td width="280" align="center"><img src="docs/gallery/hourly-weather-scroll-card.webp" width="260" alt="Hourly Weather Scroll"></td><td><b>Hourly Weather Scroll</b><br><code>custom:hourly-weather-scroll-card</code><br><br>A horizontally scrollable strip of the next 24 hours of forecast with icon, temperature, rain chance and wind speed. You drag it sideways with the mouse or finger; it is display only.<br><br><sub><b>Needs:</b> A sensor or weather entity with an hourly_forecast attribute (datetime, condition, temperature, precipitation_probability, wind_speed)</sub></td></tr>
+<tr id="mr-weather-studio-card"><td width="280" align="center"><img src="docs/gallery/mr-weather-studio-card.webp" width="260" alt="Weather Studio"></td><td><b>Weather Studio</b><br><code>custom:mr-weather-studio-card</code><br><br>A large weather card with an animated scene, current conditions and short insights, plus tabs for an overview (24-hour chart, hourly strip, 7 days), hour by hour, radar and detailed readings.<br><br><sub><b>Needs:</b> A weather entity that supports weather.get_forecasts; optional DMI-style sensors, radar and warnings</sub></td></tr>
+</table>
 
-## Adding a new card
+## 🛡️ Security and cameras
 
-Always create new cards inside this repository:
+<table>
+<tr id="ha-security-center-card"><td width="280" align="center"><img src="docs/gallery/ha-security-center-card.webp" width="260" alt="Security Center"></td><td><b>Security Center</b><br><code>custom:ha-security-center-card</code><br><br>A security overview with an alarm panel showing disarmed, home or away mode (hold a button to switch), lock cards with slide-to-unlock, contact sensors, a count of open windows and doors and an overall secure score.<br><br><sub><b>Needs:</b> An alarm_control_panel, lock entities and door/window binary sensors</sub></td></tr>
+<tr id="th-security-card"><td width="280" align="center"><img src="docs/gallery/th-security-card.webp" width="260" alt="TH Security Page"></td><td><b>TH Security Page</b><br><code>custom:th-security-card</code><br><br>Security page with alarm arm/disarm via a code pad, a lock tile, door contacts and a list of warnings such as an open door, a warm freezer or low printer ink.<br><br><sub><b>Needs:</b> alarm_control_panel, lock, door binary sensors; optional freezer and printer ink sensors</sub></td></tr>
+<tr id="ha-alarm-center-card"><td width="280" align="center"><img src="docs/gallery/ha-alarm-center-card.webp" width="260" alt="Alarm Center"></td><td><b>Alarm Center</b><br><code>custom:ha-alarm-center-card</code><br><br>A list of currently active house alarms and faults, built from rules you define (entity, state or numeric comparison, text, priority). Each alarm can be hidden for 12 hours, until tomorrow or for a week, and the card shows an all-clear message when nothing is wrong.<br><br><sub><b>Needs:</b> Any entities you want to monitor, plus an input_text to store snoozes</sub></td></tr>
+<tr id="ha-trueguard-status-card"><td width="280" align="center"><img src="docs/gallery/ha-trueguard-status-card.webp" width="260" alt="Trueguard Status Tile"></td><td><b>Trueguard Status Tile</b><br><code>custom:ha-trueguard-status-card</code><br><br>A small status tile for one alarm system: shows if locks are secure, how many doors and windows are open, and the alarm state, in the same style as the home status grid.<br><br><sub><b>Needs:</b> Lock, door, window and alarm entities (security preset of the status grid card)</sub></td></tr>
+<tr id="ha-door-window-card"><td width="280" align="center"><img src="docs/gallery/ha-door-window-card.webp" width="260" alt="Doors and Windows"></td><td><b>Doors and Windows</b><br><code>custom:ha-door-window-card</code><br><br>Shows every door and window as a card with open or closed state, how often it was opened today, the last opening, how long it has been open and battery level. Totals at the top show how many are open now and the longest open time, and long-open items are highlighted.<br><br><sub><b>Needs:</b> Binary sensors (door/window contacts), optional battery sensors</sub></td></tr>
+<tr id="ha-camera-hub-card"><td width="280" align="center"><sub><i>No picture – needs Home Assistant itself to draw</i></sub></td><td><b>Camera Hub</b><br><code>custom:ha-camera-hub-card</code><br><br>A camera hub with three tabs: a live grid of cameras with detection badges, an event log with thumbnails and video playback, and an NVR system tab with storage, CPU, memory, temperature and disk health.<br><br><sub><b>Needs:</b> UniFi Protect integration (camera, event and motion entities, NVR sensors)</sub></td></tr>
+<tr id="ha-home-camera-card"><td width="280" align="center"><sub><i>No picture – needs Home Assistant itself to draw</i></sub></td><td><b>Home Camera</b><br><code>custom:ha-home-camera-card</code><br><br>A responsive camera overview that shows one camera feed at a time, with groups that switch automatically (for example when motion is detected) or manually, plus an all-cameras view. Snapshots are shown instantly while the live stream starts.<br><br><sub><b>Needs:</b> One or more camera entities, optionally a selector entity and motion/detection sensors</sub></td></tr>
+<tr id="ha-license-plate-card"><td width="280" align="center"><img src="docs/gallery/ha-license-plate-card.webp" width="260" alt="Licence Plate Guard"></td><td><b>Licence Plate Guard</b><br><code>custom:ha-license-plate-card</code><br><br>A 14-day history of licence plates seen by a driveway camera, with a large image of the selected event, plate text, confidence, time and a list of the latest events. You can filter known and unknown vehicles and play the event video.<br><br><sub><b>Needs:</b> UniFi Protect licence plate history sensor with an events attribute, plus a Protect camera</sub></td></tr>
+<tr id="ha-person-detection-card"><td width="280" align="center"><img src="docs/gallery/ha-person-detection-card.webp" width="260" alt="Person Guard"></td><td><b>Person Guard</b><br><code>custom:ha-person-detection-card</code><br><br>A 14-day history of people and vehicles detected by outdoor cameras, with a large snapshot, camera name, time and a list of the latest detections. Known persons are labelled and you can filter known and unknown.<br><br><sub><b>Needs:</b> A sensor with an events attribute (camera, class, time, snapshot_url, known_name), for example built from UniFi Protect</sub></td></tr>
+<tr id="locked-map-card"><td width="280" align="center"><sub><i>No picture – needs Home Assistant itself to draw</i></sub></td><td><b>Locked Map</b><br><code>custom:locked-map-card</code><br><br>A wrapper around Home Assistant's built-in map card that keeps the map at a fixed position, so you cannot pan it by accident, while zoom controls still work. Useful on touch dashboards where scrolling the page would otherwise move the map.<br><br><sub><b>Needs:</b> Entities to show on the map (same options as the standard map card)</sub></td></tr>
+</table>
 
-1. Create `src/cards/<card-name>/` with the card source and local assets.
-2. Register the card in `cards.json` (slug, name, filename, category).
-3. Run `npm test` to regenerate the bundle entry and validate.
-4. Commit, push to `main` and publish a release from this repository.
+## 🚗 Cars and charging
 
-Never create a new standalone `ha-*-card` repository on GitHub, and never push new card development to the archived standalone repositories.
+<table>
+<tr id="th-tesla-dashboard-card"><td width="280" align="center"><img src="docs/gallery/th-tesla-dashboard-card.webp" width="260" alt="Tesla Dashboard"></td><td><b>Tesla Dashboard</b><br><code>custom:th-tesla-dashboard-card</code><br><br>Full dashboard for a Tesla: hero image with battery ring, charging status and plan, location map with history, tyre pressures, trips, economy and last charge, plus a daily consumption chart. Charging can be started, stopped and planned.<br><br><sub><b>Needs:</b> Tesla integration entities; optional charger and EV Ledger</sub></td></tr>
+<tr id="ha-tesla-vehicle-card"><td width="280" align="center"><img src="docs/gallery/ha-tesla-vehicle-card.webp" width="260" alt="Tesla Vehicle Center"></td><td><b>Tesla Vehicle Center</b><br><code>custom:ha-tesla-vehicle-card</code><br><br>Car centre with tabs for charging, overview, vehicle info, trips and history. Shows battery, range, charging power and time left, doors, tyres, climate and trip statistics, and offers a smart-charging plan with target and deadline.<br><br><sub><b>Needs:</b> Tesla integration (Fleet or Custom), optionally a charger integration and EV Ledger for trips, charges and prices</sub></td></tr>
+<tr id="ha-tesla-glance-card"><td width="280" align="center"><img src="docs/gallery/ha-tesla-glance-card.webp" width="260" alt="Tesla Glance"></td><td><b>Tesla Glance</b><br><code>custom:ha-tesla-glance-card</code><br><br>Small card for a front page showing battery level, range, charging state and power, lock, sentry and cabin temperature. Display only; a tap opens the car page.<br><br><sub><b>Needs:</b> Tesla integration entities</sub></td></tr>
+<tr id="ha-ev-history-card"><td width="280" align="center"><img src="docs/gallery/ha-ev-history-card.webp" width="260" alt="EV History"></td><td><b>EV History</b><br><code>custom:ha-ev-history-card</code><br><br>Consumption history of an electric car from EV Ledger: energy and cost per year, month, week and day, when charging happens, and a list of all charges and trips. Tap a bar to drill down.<br><br><sub><b>Needs:</b> EV Ledger integration (charges sensor and the evledger/history websocket call)</sub></td></tr>
+<tr id="ha-ev-tyre-card"><td width="280" align="center"><img src="docs/gallery/ha-ev-tyre-card.webp" width="260" alt="EV Tyre Sets"></td><td><b>EV Tyre Sets</b><br><code>custom:ha-ev-tyre-card</code><br><br>Tracks tyre sets (summer, winter, all-season): which set is mounted, kilometres, consumption per set compared at the same outdoor temperature, tread depth and wear. Offers forms to change tyres and record tread measurements, and a reminder when it is time to switch.<br><br><sub><b>Needs:</b> EV Ledger integration (tyres sensor)</sub></td></tr>
+</table>
 
-## Compatibility promise
+## 🤖 Robots, pool and devices
 
-- Existing `custom:...` card types stay unchanged.
-- Existing Lovelace configuration remains valid.
-- Cards remain separated internally and can be maintained independently.
-- The old standalone repositories are archived migration history; all new development and releases happen here.
+<table>
+<tr id="ha-robot-fleet-card"><td width="280" align="center"><img src="docs/gallery/ha-robot-fleet-card.webp" width="260" alt="Robot Fleet"></td><td><b>Robot Fleet</b><br><code>custom:ha-robot-fleet-card</code><br><br>Tabbed hub that puts several robots (vacuum, mower and others) in one card. Each robot gets a tile with state and battery, and the selected robot's own card is shown below.<br><br><sub><b>Needs:</b> Any robot entities plus the card configs of the individual robot cards to embed</sub></td></tr>
+<tr id="ha-roborock-vacuum-card"><td width="280" align="center"><img src="docs/gallery/ha-roborock-vacuum-card.webp" width="260" alt="Roborock Vacuum"></td><td><b>Roborock Vacuum</b><br><code>custom:ha-roborock-vacuum-card</code><br><br>Detailed control card for a Roborock vacuum: status, battery, area/time/progress of the current clean, consumable life, dock settings, fan speed, mop options and quick-clean buttons. Also has start, pause, stop, dock and locate buttons.<br><br><sub><b>Needs:</b> Roborock integration (vacuum, sensors, selects, switches, buttons)</sub></td></tr>
+<tr id="ha-roborock-room-map-card"><td width="280" align="center"><img src="docs/gallery/ha-roborock-room-map-card.webp" width="260" alt="Roborock Room Map"></td><td><b>Roborock Room Map</b><br><code>custom:ha-roborock-room-map-card</code><br><br>Shows the Roborock integration's live map and lets you tap rooms to pick which ones to clean and in what order. A side panel shows robot status, battery, suction and water settings, and buttons for start, pause, stop and return to dock.<br><br><sub><b>Needs:</b> Home Assistant core Roborock integration (a vacuum entity plus its map image entity)</sub></td></tr>
+<tr id="ha-dreame-vacuum-card"><td width="280" align="center"><img src="docs/gallery/ha-dreame-vacuum-card.webp" width="260" alt="Dreame Vacuum"></td><td><b>Dreame Vacuum</b><br><code>custom:ha-dreame-vacuum-card</code><br><br>Control card for a Dreame robot: live status over a map, battery ring, room selection, cleaning mode choices and tabs for settings, maintenance and statistics. Start whole-home or selected-room cleaning, pause or send it home.<br><br><sub><b>Needs:</b> Dreame vacuum integration (vacuum entity plus its sensors, selects and map camera)</sub></td></tr>
+<tr id="ha-simple-vacuum-card"><td width="280" align="center"><img src="docs/gallery/ha-simple-vacuum-card.webp" width="260" alt="Simple Vacuum"></td><td><b>Simple Vacuum</b><br><code>custom:ha-simple-vacuum-card</code><br><br>Statistics card for a robot vacuum: battery, bin and tank levels, missions total/successful/failed, success rate, average mission time and battery cycles, with start, pause, stop, dock and locate buttons.<br><br><sub><b>Needs:</b> A vacuum entity plus optional statistics sensors (e.g. Roomba/iRobot integration)</sub></td></tr>
+<tr id="ha-lawn-mower-card"><td width="280" align="center"><img src="docs/gallery/ha-lawn-mower-card.webp" width="260" alt="Lawn Mower"></td><td><b>Lawn Mower</b><br><code>custom:ha-lawn-mower-card</code><br><br>Control card for a robotic mower: state, battery, daily progress, next schedule, rain delay, battery and blade statistics, settings and actions. Start, pause or send the mower home, edge cut and change zone or schedule options.<br><br><sub><b>Needs:</b> A lawn_mower entity with related sensors, switches and numbers (e.g. Mammotion/Husqvarna-style integrations)</sub></td></tr>
+<tr id="ha-bambulab-dashboard-card"><td width="280" align="center"><img src="docs/gallery/ha-bambulab-dashboard-card.webp" width="260" alt="Bambu Lab Printer Dashboard"></td><td><b>Bambu Lab Printer Dashboard</b><br><code>custom:ha-bambulab-dashboard-card</code><br><br>One page for a Bambu Lab 3D printer: current print, progress, layers, nozzle and bed temperatures, filament trays, fan speeds, power and energy use. Buttons pause, resume or stop the print, toggle the chamber light and switch the printer power.<br><br><sub><b>Needs:</b> Bambu Lab integration entities (all entity ids are set in the card config); optional power plug for energy</sub></td></tr>
+<tr id="ha-pool-card"><td width="280" align="center"><img src="docs/gallery/ha-pool-card.webp" width="260" alt="Pool Dashboard"></td><td><b>Pool Dashboard</b><br><code>custom:ha-pool-card</code><br><br>Overview of a pool pump setup: water temperature, pump state and runtime, energy and cost, 7-day history and a temperature forecast. Lets you switch the pump, set manual run time, pause it, and run backwash/rinse steps. Also shows winter-lock status and advice.<br><br><sub><b>Needs:</b> Pool entities (temperature sensor, pump switch, helper inputs/timers, scripts); camera optional</sub></td></tr>
+<tr id="ha-pool-settings-card"><td width="280" align="center"><img src="docs/gallery/ha-pool-settings-card.webp" width="260" alt="Pool Settings"></td><td><b>Pool Settings</b><br><code>custom:ha-pool-settings-card</code><br><br>Settings page for the pool pump: filter run times, automation switches, comfort temperature, maintenance intervals and the winter blocking period. Values are edited in place with sliders, toggles and date fields.<br><br><sub><b>Needs:</b> The same pool helper entities (input_number, input_boolean, input_datetime, timers) used by the pool card</sub></td></tr>
+<tr id="pool-forecast-card"><td width="280" align="center"><img src="docs/gallery/pool-forecast-card.webp" width="260" alt="Pool Temperature Forecast"></td><td><b>Pool Temperature Forecast</b><br><code>custom:pool-forecast-card</code><br><br>Chart of the expected pool water temperature with an uncertainty band, plus today's and the coming days' weather. Tiles summarise today, tomorrow and the four-day change.<br><br><sub><b>Needs:</b> A forecast sensor with a forecast_points attribute, a water temperature sensor, and a weather sensor with forc1..5 attributes</sub></td></tr>
+<tr id="pool-history-card"><td width="280" align="center"><img src="docs/gallery/pool-history-card.webp" width="260" alt="Pool History"></td><td><b>Pool History</b><br><code>custom:pool-history-card</code><br><br>Daily high and low pool temperature for the last days with the filter pump runtime as bars. Summary tiles show high, low and total filter hours.<br><br><sub><b>Needs:</b> Water temperature sensor and pump runtime sensor in the recorder history</sub></td></tr>
+<tr id="pool-water-quality-card"><td width="280" align="center"><img src="docs/gallery/pool-water-quality-card.webp" width="260" alt="Pool Water Quality"></td><td><b>Pool Water Quality</b><br><code>custom:pool-water-quality-card</code><br><br>Tracks pH and chlorine measurements per day with target ranges and OK/low/high status. Shows the latest values and a chart over the chosen number of days.<br><br><sub><b>Needs:</b> Helpers or sensors holding pH and chlorine values and their history</sub></td></tr>
+</table>
 
-## Music card: a music app for Music Assistant
+## 🎵 Music and speech
 
-`custom:ha-music-card` is a full music app for [Music Assistant](https://music-assistant.io) inside Home Assistant, in the
-style of Spotify and the Music Assistant web app (Danish UI): home with recently played, your playlists, radio and
-recommendations; library pages with infinite scroll, sort, filter and favourites; search with a best result; detail pages for
-albums, playlists, artists and podcasts; a queue you can edit; and a speakers panel where you pick the speaker the card
-controls, add other speakers to its group, set each volume or the group volume, and move the music to another speaker.
-Wide cards get a sidebar, a now-playing bar and a side panel; phones get bottom tabs, a mini player and a full-screen player.
+<table>
+<tr id="ha-music-card"><td width="280" align="center"><img src="docs/gallery/ha-music-card.webp" width="260" alt="Music Card"></td><td><b>Music Card</b><br><code>custom:ha-music-card</code><br><br>A Spotify-style music app inside Home Assistant for Music Assistant: home shelves, library, search, album and artist pages, queue, speaker picker and grouping, plus a now-playing bar and full-screen player.<br><br><sub><b>Needs:</b> Music Assistant integration with media_player entities (the optional mass_queue integration adds recommendations and queue editing)</sub></td></tr>
+<tr id="ha-tts-center-card"><td width="280" align="center"><img src="docs/gallery/ha-tts-center-card.webp" width="260" alt="Announcement Center"></td><td><b>Announcement Center</b><br><code>custom:ha-tts-center-card</code><br><br>Send text-to-speech announcements now or on a schedule. Write a message, pick a speaker and volume, or use quick preset buttons. Three plans can each have their own message, time, volume, speakers and weekdays.<br><br><sub><b>Needs:</b> input_text, input_number and input_select helpers, a script that sends the message, and per-plan helper entities</sub></td></tr>
+</table>
 
-```yaml
-type: custom:ha-music-card
-entities:                      # empty or left out = every Music Assistant player
-  - media_player.living_room
-  - entity_id: media_player.kids
-    name: Kids
-    icon: mdi:speaker-multiple
-ma_url: https://music.example.com   # Music Assistant as the browser can reach it (album art through its image proxy)
-default_player: media_player.living_room
-fill_height: true              # card height = screen height minus top position and bottom_offset
-bottom_offset: 110             # room for a floating bottom navbar
-```
+## 🖥️ System and servers
 
-Requirements: the `music_assistant` integration. Track lists, the full queue, recommendations and favourites use the
-[`mass_queue`](https://github.com/droans/mass_queue) custom integration (services only); without it the card still browses,
-searches, plays and groups, but album/playlist pages show no tracks and the queue shows only the current and next item.
-Grouping uses `media_player.join`/`unjoin` and is offered only for players that support it. Options: `config_entry_id`
-(when there is more than one Music Assistant), `ma_internal_url` (the server's own address, if it isn't a private
-`:8095` address), `accent` (a fixed accent colour instead of the colour of the album art), `top_offset`, and
-`fill_height: false` with `height`.
+<table>
+<tr id="ha-settings-center-card"><td width="280" align="center"><img src="docs/gallery/ha-settings-center-card.webp" width="260" alt="Settings Center"></td><td><b>Settings Center</b><br><code>custom:ha-settings-center-card</code><br><br>One settings page with tabs for home, light automation, routines, equipment, operations and dashboard. It groups switches, number sliders and mode buttons for rooms and routines, and can embed the navbar editor.<br><br><sub><b>Needs:</b> Input helpers, switches and numbers you want to expose; entities are listed in the card config</sub></td></tr>
+<tr id="ha-ai-usage-card"><td width="280" align="center"><img src="docs/gallery/ha-ai-usage-card.webp" width="260" alt="AI Usage"></td><td><b>AI Usage</b><br><code>custom:ha-ai-usage-card</code><br><br>Shows how much of your AI subscription quota is left per account: remaining percentage for the short session window and the weekly window, reset times, plan, connection state, last update and a refresh button.<br><br><sub><b>Needs:</b> Sensors for remaining session and weekly quota, reset timestamps and connection state (for example from an AI-usage integration)</sub></td></tr>
+<tr id="ai-usage-dashboard-card"><td width="280" align="center"><img src="docs/gallery/ai-usage-dashboard-card.webp" width="260" alt="AI Usage Dashboard"></td><td><b>AI Usage Dashboard</b><br><code>custom:ai-usage-dashboard-card</code><br><br>Overview of the 5-hour and weekly usage quotas for one to four ChatGPT or Claude usage accounts, with a ring gauge per account, a detail panel and a comparison row. Refresh buttons trigger an update of the usage sensors.<br><br><sub><b>Needs:</b> A usage integration that exposes sensor.&lt;prefix&gt;5_hour_remaining, weekly_remaining and related sensors plus a refresh button per account</sub></td></tr>
+<tr id="ha-kiosk-server-card"><td width="280" align="center"><img src="docs/gallery/ha-kiosk-server-card.webp" width="260" alt="Kiosk PC"></td><td><b>Kiosk PC</b><br><code>custom:ha-kiosk-server-card</code><br><br>Status card for a wall-mounted kiosk computer: online state, CPU, RAM, temperature, uptime, browser status, power use, action buttons (reload, restart, screenshot), and switches for the screen and on-screen keyboard. It can also show Glances metrics.<br><br><sub><b>Needs:</b> Sensors for the kiosk PC (for example Glances or a kiosk integration) and optional switches and buttons</sub></td></tr>
+<tr id="ha-unraid-server-card"><td width="280" align="center"><img src="docs/gallery/ha-unraid-server-card.webp" width="260" alt="Unraid Server"></td><td><b>Unraid Server</b><br><code>custom:ha-unraid-server-card</code><br><br>Status card for an Unraid server: array and disk health, running Docker containers and VMs, power use, CPU, RAM, temperature, array usage, versions and parity state, a per-disk usage list, and toggles to start or stop containers and VMs.<br><br><sub><b>Needs:</b> An Unraid integration or equivalent sensors and switches</sub></td></tr>
+<tr id="ha-ops-status-card"><td width="280" align="center"><img src="docs/gallery/ha-ops-status-card.webp" width="260" alt="Ops Status"></td><td><b>Ops Status</b><br><code>custom:ha-ops-status-card</code><br><br>A short operations summary for Home Assistant: uptime and core/supervisor version, kiosk CPU and memory, last backup state, action buttons and a row of health tiles for things like database, NAS, internet and Zigbee.<br><br><sub><b>Needs:</b> Sensors for HA uptime, update entities, a backup state sensor and any binary sensors for health tiles</sub></td></tr>
+<tr id="th-tech-card"><td width="280" align="center"><img src="docs/gallery/th-tech-card.webp" width="260" alt="TH Tech Page"></td><td><b>TH Tech Page</b><br><code>custom:th-tech-card</code><br><br>Technical page with power switches for equipment (asking before switching off critical ones), Home Assistant CPU, memory and temperature gauges, a list of relays, printer ink levels and last/next backup.<br><br><sub><b>Needs:</b> Switches; System Monitor and Backup integrations; optional printer ink sensors</sub></td></tr>
+<tr id="ha-battery-status-card"><td width="280" align="center"><img src="docs/gallery/ha-battery-status-card.webp" width="260" alt="Battery Status"></td><td><b>Battery Status</b><br><code>custom:ha-battery-status-card</code><br><br>Automatically finds every battery sensor (device class battery) and lists them with level bars, sorted by urgency. Summary tiles count devices that need attention, are critical or offline, and filter buttons narrow the list. Thresholds for warning and critical are configurable.<br><br><sub><b>Needs:</b> Any sensors or binary sensors with device_class battery</sub></td></tr>
+</table>
 
-## Header card: robots only drive while they work
+## 🧩 Dashboard building blocks
 
-A robot in the header's `activities` drives across the card only in a working state: mowers `mowing`, `edgecut`,
-`starting`, `leaving`, `returning`; vacuums `cleaning`, `segment_cleaning`, `zoned_cleaning`, `spot_cleaning`, `mopping`,
-`returning`. `paused` no longer counts (Mammotion mowers report it while standing ready off the charger). Other models can
-set `active_states` per activity, for example `active_states: [mowing, returning]`.
+<table>
+<tr id="ha-navbar-card"><td width="280" align="center"><img src="docs/gallery/ha-navbar-card.webp" width="260" alt="Navigation Bar"><br><img src="docs/gallery/ha-navbar-card-editor.webp" width="260" alt="Navigation bar editor"></td><td><b>Navigation Bar</b><br><code>custom:ha-navbar-card</code><br><br>A bottom navigation bar for dashboards with icon, label and optional badge per route, optional sub-menus per route, and a notification centre. It has a full visual editor for general settings, routes (icon, label, url, badge), per-route sub-menus and size and appearance, and it can load a shared set of routes from a URL so several dashboards use the same menu.<br><br><sub><b>Needs:</b> No special entities; badges can use any entity or template</sub></td></tr>
+<tr id="scroll-stack-card"><td width="280" align="center"><sub><i>No picture – needs Home Assistant itself to draw</i></sub></td><td><b>Scroll Stack</b><br><code>custom:scroll-stack-card</code><br><br>Stacks several cards vertically and scrolls the stack inside its area when it does not fit, with a configurable gap and padding; on narrow screens it simply grows and the page scrolls.<br><br><sub><b>Needs:</b> Any cards to put inside it</sub></td></tr>
+<tr id="ha-home-desktop-layout-card"><td width="280" align="center"><sub><i>No picture – needs Home Assistant itself to draw</i></sub></td><td><b>Home Desktop Layout</b><br><code>custom:ha-home-desktop-layout-card</code><br><br>A responsive layout card that places other cards in separate compositions for desktop, mobile and portrait screens, so one dashboard view can look right on every device.<br><br><sub><b>Needs:</b> Other cards to place; no entities</sub></td></tr>
+<tr id="ha-home-desktop-layout-card-front"><td width="280" align="center"><sub><i>No picture – needs Home Assistant itself to draw</i></sub></td><td><b>Home Desktop Layout (front page)</b><br><code>custom:ha-home-desktop-layout-card-front</code><br><br>The front page variant of the desktop layout card, with the same desktop, mobile and portrait compositions.<br><br><sub><b>Needs:</b> Other cards to place; no entities</sub></td></tr>
+<tr id="ha-toggle-grid-card"><td width="280" align="center"><img src="docs/gallery/ha-toggle-grid-card.webp" width="260" alt="Toggle Grid"></td><td><b>Toggle Grid</b><br><code>custom:ha-toggle-grid-card</code><br><br>Compact grid of on/off switches with icons and state labels, arranged in one or more columns.<br><br><sub><b>Needs:</b> switch, input_boolean or light entities</sub></td></tr>
+<tr id="ha-number-grid-card"><td width="280" align="center"><img src="docs/gallery/ha-number-grid-card.webp" width="260" alt="Number Grid"></td><td><b>Number Grid</b><br><code>custom:ha-number-grid-card</code><br><br>Compact grid of number controls with minus/plus buttons, one per entity, with optional units. Good for many small adjustments in one card.<br><br><sub><b>Needs:</b> input_number or number entities</sub></td></tr>
+<tr id="ha-text-input-card"><td width="280" align="center"><img src="docs/gallery/ha-text-input-card.webp" width="260" alt="Text Input"></td><td><b>Text Input</b><br><code>custom:ha-text-input-card</code><br><br>Compact one-line card for editing an input_text or text entity. Type and press enter to update the value.<br><br><sub><b>Needs:</b> An input_text or text entity</sub></td></tr>
+<tr id="th-theme-card"><td width="280" align="center"><sub><i>No picture – not a visible card</i></sub></td><td><b>TH Theme</b><br><code>custom:th-theme-card</code><br><br>An opt-in dashboard module, not a visible card: a glass look with a gold accent for the navigation bar and a dark glass surface for standard cards on all views.<br><br><sub><b>Needs:</b> Nothing; add it once to a view</sub></td></tr>
+<tr id="ha-dashboard-kiosk-card"><td width="280" align="center"><sub><i>No picture – not a visible card</i></sub></td><td><b>Dashboard Kiosk Mode</b><br><code>custom:ha-dashboard-kiosk-card</code><br><br>An opt-in dashboard module, not a visible card: hides the Home Assistant header and sidebar for wall tablets and kiosk screens.<br><br><sub><b>Needs:</b> Nothing; add it once to a view</sub></td></tr>
+</table>
 
-## Header card: sidebar as a drawer on desktop
+## Demo dashboard
 
-`ha-home-header-card` takes `desktop_sidebar: drawer`. It sets Home Assistant's sidebar to "always hidden" in that browser,
-so on a PC the dashboard gets the full width and the header's menu button opens the sidebar as an overlay drawer, as on a
-phone. `desktop_sidebar: docked` puts the docked sidebar back; without the option the user's own choice is left alone.
+Rendered from the neutral demo dashboard used for compatibility testing – animated synthetic camera feeds and placeholder names only.
 
-## Weather card: radar image, warnings and extra measurements
-
-v0.4.80 redesigns the card: a hero with key figures, a 7-day list with temperature range bars, the radar beside it on
-wide screens, and the extra measurements as compact panels in up to three columns. v0.4.81 fills very wide screens: from 1300 px
-everything below the hourly forecast flows as three balanced columns.
-
-`ha-weather-card` can show an `image` entity in its radar section (`radar_image_entity`, for example a national radar
-with lightning) and a satellite map as its own tab (`satellite_image_entity`, v0.5.19), warnings from a sensor's attribute list (`warnings_entity`, yellow/orange/red banners at the top) and
-any sensors as groups of tiles (`detail_sections`). Tiles and the radar image update in place, so the card is not rebuilt
-and the wind map is not reloaded on every sensor update. See the
-[card docs](https://github.com/MRDonnii/ha-smart-home-cards/blob/main/src/cards/ha-weather-card).
-
-## Electricity price card: fixed price levels
-
-`th-electricity-price-card` (v1.18.0) colours its bars, badge and summary by fixed price levels in kr/kWh instead of
-the day's own range: cheap below `cheap`, dear from `dear`, very dear from `very_dear`, extremely dear from `extreme`.
-Each is a number or an entity (e.g. `input_number`), default 1.50 / 3.00 / 3.75 / 5.00. See the
-[card docs](https://github.com/MRDonnii/ha-smart-home-cards/blob/main/src/cards/th-electricity-price-card) for the
-helper package and the config.
-
-## Home header card: sky clouds
-
-v0.4.82 (v0.4.83: keeps drawing when the dashboard moves the card) draws the clouds of the V3 weather backdrop (`weather_style_v3: true`) as a soft, drifting cloud layer (WebGL,
-value-noise clouds as in a 3D sky) instead of the drawn cloud shapes. The amount follows the weather entity's
-`cloud_coverage` (or the condition), the clouds drift with `wind_bearing`/`wind_speed`, and they are lit white by day,
-warm at dusk and dark at night (`sun_entity` elevation). They are drawn at a third of the card's size at most ~20 times
-a second, stop while the card is off screen or the page is hidden, and stand still with `animation: false` or reduced
-motion. Set `weather_v3_clouds: css` to keep the drawn clouds; without WebGL the drawn clouds are used automatically.
-
-## Home header card: rain, snow, hail, wind and lightning
-
-v0.4.84 draws the V3 weather's precipitation as particles (as in HA Smartdash): slanting rain streaks that lean with
-`wind_bearing`/`wind_speed` and splash on the card's lower edge over a wet sheen, heavier and denser when pouring;
-swaying snowflakes that settle along the lower edge; hail as quick icy streaks that bounce; sleet as rain and snow
-together; streaks of wind when windy; and soft lightning flashes (sometimes a double flicker) during thunder. They are
-drawn on one canvas at most 30 times a second (about 0.2 ms per frame), stop while the card is off screen or the page
-is hidden, and stand still with `animation: false` or reduced motion. Set `weather_v3_fx: css` to keep the previous
-CSS effects.
-
-Snow lying on the ground can stay along the card's lower edge as a soft, uneven drift for as long as it lies, whatever
-the weather is now: set `snow_ground_entity` (a binary sensor that is on while snow lies, or a depth sensor in cm, from
-1 cm) and optionally `snow_depth_entity` (cm; the drift grows a little with the depth). It is bright by day and a cool
-blue-white at night (`sun_entity`), is painted once and does not animate unless something is falling on it.
-
-```yaml
-snow_ground_entity: binary_sensor.snow_on_ground
-snow_depth_entity: sensor.snow_depth
-```
-
-## Home header card: stars, moon and mist
-
-v0.4.85 (v0.4.86: softer earthshine, fewer star spikes, no stars behind the moon, grey mist at night) replaces the V3 weather's drawn star pattern with a sky of crisp stars of different brightness and a faint
-tint, each twinkling on its own, the brightest with a soft glow. They come out one by one in the dusk (`sun_entity`
-elevation), only as far as the cloud cover leaves the sky open (behind the drifting clouds, none in fog, rain or snow),
-and now and then a shooting star crosses. The moon is drawn in its real phase (with its seas and the earthshine on the
-dark side) and only while it is above the horizon, computed for Home Assistant's home location; by day it can stand
-pale in a clear sky. It sits in the free space next to the weather (the drawn moon stays where the card has none). Fog
-is drawn as long, low banks of mist drifting past, thickest near the ground. The sky is drawn about 14 times a second
-(about 0.2 ms per frame), stops while the card is off screen or the page is hidden, and stands still with
-`animation: false` or reduced motion. Set `weather_v3_stars: css` to keep the drawn stars and moon.
-
-## Animations rest when nobody uses the screen
-
-The cards' endless animations (drifting tile icons, breathing glows, flowing lines) run while someone uses the screen and
-stand still after 30 seconds without a touch, click, key or scroll; the next one wakes them. A running animation makes
-the browser redraw the page on every frame: on a wall display this took views from 30–55 % GPU to 0–5 % at rest.
-Alarm, error, warning and critical animations always keep moving. To keep every animation running on one device, set
-`localStorage.setItem("shc-motion", "always")` in that browser.
-
-## Huawei Solar cards
-
-`custom:huawei-solar-card`, `custom:th-energy-card` (with `custom:th-energy-flow-card` and `custom:th-battery-card`
-inside), the three `custom:fb-energy-*-card`s and the solar parts of `custom:th-home-card` read the
-[Huawei Solar integration](https://github.com/wlcrs/huawei_solar). Its entity ids are `<domain>.<device>_<name>`, so the
-cards build them from the device names and work without listing entities when the devices keep the integration's
-standard names. Other device names, or single values from elsewhere, are set per card:
-
-```yaml
-huawei:                 # the device part of the entity ids (these are the defaults)
-  inverter: inverter
-  batteries: batteries
-  emma: emma
-  meter: power_meter
-  charger: charger
-  battery: battery      # th-battery-card only: the per-unit sensors sensor.<battery>_1_…
-entities:               # any single value by the card's key (see the card's README); null hides it
-  pv: sensor.my_pv_power
-```
-
-Values that do not come from the integration (prices, weather, rooms, cameras …) have no default and are only shown
-when configured. `huawei: false` turns the derived ids off.
-
-## Opt-in dashboard modules: TH theme and kiosk mode
-
-Two dashboard-wide modules are part of the bundle but do **nothing** until a dashboard asks for them with an
-invisible card. Put the card once, anywhere on the dashboard (in a panel view after the first card, which is never
-rendered); it then applies to every view of that dashboard, and leaving the dashboard undoes it. Other dashboards and
-other Home Assistant installations using the bundle are never touched. Outside edit mode the cards render nothing.
-
-| Card | What it does |
+| Desktop | Mobile |
 |---|---|
-| `custom:th-theme-card` | Glass look with a gold accent for `ha-navbar-card` (`navbar: true`) and a dark glass surface for standard cards on all views (`cards: true`). |
-| `custom:ha-dashboard-kiosk-card` | Hides the top bar (`hide_header`) and the docked sidebar (`hide_sidebar`, restored when you leave); a long press on a header card's menu button shows/hides the top bar per device (`header_toggle`). The top bar always shows in edit mode. |
+| ![Animated desktop dashboard preview](docs/screenshots/dashboard-pc-animated.gif) | ![Animated phone dashboard preview](docs/screenshots/dashboard-iphone-17-pro.gif) |
 
-```yaml
-# e.g. as the second card of a panel view
-type: custom:ha-dashboard-kiosk-card
-hide_header: true
-hide_sidebar: true
-```
+## Good to know
 
-Remove the card to switch the module off. See [th-theme-card](src/cards/th-theme-card) and
-[ha-dashboard-kiosk-card](src/cards/ha-dashboard-kiosk-card).
+- **New or classic look.** Cards with two looks switch the same way: `style: new / classic` in the editor, or a helper (`style_entity`) so one button can switch every card at once. See [Detailed card notes](docs/FEATURES.md#new-or-classic-look-all-cards-with-two-looks).
+- **Dashboard-wide helpers.** `input_boolean.dashboard_venstre_accent` adds a coloured stripe on the left edge of the cards (off when the helper is missing), `input_boolean.dashboard_kort_highlight` turns the hover highlight on or off, and `input_select.dashboard_font` picks the dashboard font.
+- **One bundle.** Do not load a standalone resource for a card that is also in this bundle.
+- **Danish text.** Most cards show their labels in Danish.
 
 ## Privacy
 
@@ -302,6 +229,33 @@ The collection ships with neutral example values. Personal names, addresses, pri
 
 Backend integrations such as Wavin Calefa, [Dantherm Control](https://github.com/MRDonnii/dantherm-control-ha) and Room Energy Optimizer are not part of this frontend bundle and continue in their own repositories.
 
+## Compatibility promise
+
+- Existing `custom:...` card types stay unchanged.
+- Existing Lovelace configuration remains valid.
+- Cards remain separated internally and can be maintained independently.
+
+## Repository layout
+
+```text
+src/cards/<card>/   Independent card source and local assets
+src/index.js        Generated bundle entry
+scripts/            Build and validation
+docs/CARDS.md       Card list
+docs/FEATURES.md    Detailed card notes
+docs/gallery/       Card pictures for this README
+dist/               Generated HACS bundle
+```
+
+## Development
+
+```bash
+npm ci
+npm test
+```
+
+New cards are always made in this repository: create `src/cards/<card-name>/`, register it in `cards.json`, run `npm test`, then commit and push to `main`.
+
 ## License
 
 Starting with the version after v0.5.284, the code is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE) (SPDX: `PolyForm-Noncommercial-1.0.0`). It is free for non-commercial use: private, home and hobby use, teaching and non-profit associations. Commercial use requires written permission from the author, [MRDonnii](https://github.com/MRDonnii).
@@ -309,20 +263,3 @@ Starting with the version after v0.5.284, the code is licensed under the [PolyFo
 Versions released before this change (up to and including v0.5.284) remain under their previous licence (MIT) for those exact versions.
 
 Bundled files from other projects keep their own licence and copyright; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-
-## Icicles when it freezes (opt-in)
-
-The bundle can draw small, discreet icicles along the top edge of the dashboard cards when it is below freezing. Nothing
-happens until you create the helpers:
-
-| Helper | Meaning |
-| --- | --- |
-| `input_boolean.dashboard_istapper` | On/off |
-| `input_number.dashboard_istapper_til` | Icicles appear below this outdoor temperature (°C, default 0) |
-| `input_number.dashboard_istapper_fra` | …and disappear again at or above this (°C, default 1) |
-| `input_text.dashboard_istapper_sensor` | Optional outdoor temperature sensor id (default: the first `weather` entity) |
-
-`ha-settings-center-card` can show them: add the switch to `overview.dashboard_items` and the two limits to
-`overview.dashboard_number_items`, or give them their own block with a description in `overview.dashboard_sections`
-(`[{title, icon, note, toggles, numbers, entities}]`; numbers get −/+, entities open the helper's dialog). Add
-`?istapper=1` to a dashboard URL to preview (only while it is in the address).
