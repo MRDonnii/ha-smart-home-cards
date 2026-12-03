@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.387 */
+/* MRDonnii Smart Home Cards v0.5.388 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -18140,11 +18140,10 @@ var TEP_CSS = `
 .nx.on{display:flex}
 .nx>span{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;white-space:nowrap}.nx>span>span{overflow:hidden;text-overflow:ellipsis}.nx svg{flex:none}
 .nx .nc svg{color:var(--c)}.nx .nc>span{color:var(--ink);font-weight:600}.nx .nc b{font-weight:700;color:var(--c);font-variant-numeric:tabular-nums}
-.nx .pl svg{color:var(--ev)}.nx .pl b{font-weight:700}.nx .pl.wait svg{opacity:.55}.nx .pl.wait{opacity:.8;border-style:dashed}
+.nx .pl svg{color:var(--ev)}.nx .pl b{font-weight:700}
 .pc .pln{position:absolute;z-index:1;top:0;bottom:var(--gb);pointer-events:none;background:linear-gradient(to top,color-mix(in srgb,var(--ev) 22%,transparent),transparent 28%)}
 .pc .pln::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;border-radius:3px;background:var(--ev);box-shadow:0 0 8px color-mix(in srgb,var(--ev) 60%,transparent)}
-.pc .pln.wait{background:linear-gradient(to top,color-mix(in srgb,var(--ev) 14%,transparent),transparent 22%)}
-.pc .pln.wait::after{background:repeating-linear-gradient(90deg,var(--ev) 0 5px,transparent 5px 8px);box-shadow:none}
+.pc .pln.ico{background:none}.pc .pln.ico::after{display:none}
 .pc .pln span{position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);display:grid;place-items:center;width:16px;height:16px;border-radius:50%;color:var(--ev);background:color-mix(in srgb,var(--ev) 22%,var(--surface,#0e1218));box-shadow:0 0 0 1.5px color-mix(in srgb,var(--ev) 70%,transparent),0 2px 6px rgba(0,0,0,.4)}
 .pc .pln span svg{width:10px;height:10px}
 .pc .pln.pslv::after{border-radius:0;background:var(--lvc);box-shadow:0 0 8px color-mix(in srgb,var(--lvc) 60%,transparent)}
@@ -18976,8 +18975,8 @@ var ThElectricityPriceCard = class extends HTMLElement {
       const segs2 = runPieces(Math.max(r.t, now), last.e, p.lv).filter((x) => x.n), lvTxt = segs2.map((x) => `${p.lvName(x.n).toLowerCase()} ${tt(new Date(x.t))}\u2013${tt(new Date(x.e))}`).join(", ");
       const bar = segs2.length ? `<i class="plv" aria-hidden="true">${segs2.map((x) => `<i style="flex:${x.e - x.t};background:${p.col[x.n] || "var(--ev)"}"></i>`).join("")}</i>` : "";
       const lv0 = segs2[0]?.n, lvB = lv0 ? ` <b style="color:${p.col[lv0] || "var(--ev)"}">${this.esc(p.lvName(lv0).toLowerCase())}</b>` : "";
-      const idle = p.car && !p.live, nm2 = idle ? "Billigst at lade" : p.name;
-      h += `<span class="pl${idle ? " wait" : ""}${segs2.length ? " lvl" : ""}" title="${idle ? `${this.esc(p.name)}: billigst at lade ${when2} \u2013 bilen er ikke sat til, s\xE5 der er ingen ladning planlagt` : `${this.esc(p.name)}: ${p.car ? "ladning planlagt" : "planlagt"} ${when2}`}${lvTxt ? ` \xB7 ${this.esc(lvTxt)}` : ""}">${ti(p.icon, 12, 2)}<span>${this.esc(nm2)}${idle ? "" : lvB}${idle ? ":" : ""} ${when2}${idle ? " \u2013 bilen er ikke sat til" : ""}</span>${bar}</span>`;
+      const nm2 = p.name;
+      h += `<span class="pl${segs2.length ? " lvl" : ""}" title="${this.esc(p.name)}: ${p.car ? "ladning planlagt" : "planlagt"} ${when2}${lvTxt ? ` \xB7 ${this.esc(lvTxt)}` : ""}">${ti(p.icon, 12, 2)}<span>${this.esc(nm2)}${lvB} ${when2}</span>${bar}</span>`;
     }
     if (el._v !== h) {
       el._v = h;
@@ -19262,7 +19261,6 @@ var ThElectricityPriceCard = class extends HTMLElement {
     this._mk = [];
     this._tw = { t0, t1 };
     for (const p of plans) {
-      if (p.car && p.live) continue;
       const vis = p.runs.filter((r) => r.e > t0 && r.t < t1);
       if (!vis.length) continue;
       const prog = !p.car && p.lv.length > 0;
@@ -19271,7 +19269,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
         const a = Math.max(r.t, t0), z = Math.min(r.e, t1), mid = (r.t + r.e) / 2;
         for (const pc2 of runPieces(a, z, p.lv)) {
           const l = Math.max(0, X3(pc2.t) / W3 * 100), rr = Math.min(100, X3(pc2.e) / W3 * 100), icon7 = !prog && r === big && pc2.t <= Math.max(a, Math.min(z, mid)) && pc2.e >= Math.max(a, Math.min(z, mid));
-          ov2 += `<div class="pln${p.car ? " car" : ""}${p.car && !p.live ? " wait" : ""}${pc2.n ? " pslv" : ""}" style="left:${l}%;width:${Math.max(0.3, rr - l)}%${pc2.n ? `;--lvc:${p.col[pc2.n] || "var(--ev)"}` : ""}">${icon7 ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ""}</div>`;
+          ov2 += `<div class="pln${p.car ? " car" : ""}${p.car ? " ico" : ""}${pc2.n ? " pslv" : ""}" style="left:${l}%;width:${Math.max(0.3, rr - l)}%${pc2.n ? `;--lvc:${p.col[pc2.n] || "var(--ev)"}` : ""}">${icon7 ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ""}</div>`;
         }
       }
       if (prog) {
@@ -19302,7 +19300,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
       }
       tip.innerHTML = `${new Date(p.t).toLocaleString("da-DK", { weekday: "short", hour: "2-digit", minute: "2-digit" })}${p.f ? " \xB7 prognose" : ""}<br><b>${tn(p.p)} kr</b> \xB7 ${LEVEL_NAME[this.level(p.p)].toLowerCase()}${inCh(p) ? ` \xB7 <em>bilen lader${dear(p) ? " \u2013 dyrt" : ""}</em>` : ""}${plans.filter((q) => !(q.car && q.live) && q.runs.some((b2) => b2.t < p.e && b2.e > p.t)).map((q) => {
         const x = (q.lv || []).find((v) => v.t <= Math.max(p.t, Math.min(t, p.e - 1)) && v.e > Math.max(p.t, Math.min(t, p.e - 1)));
-        return x ? `<br><em class="pt2" style="--ev:${q.col[x.n] || "var(--ev)"}">${this.esc(q.name)}: ${this.esc(q.lvName(x.n).toLowerCase())} ${tt(new Date(x.t))}\u2013${tt(new Date(x.e))}</em>` : `<br><em class="pt2">${this.esc(q.name)}${q.car ? ": billigst at lade (bilen er ikke sat til)" : " k\xF8rer (planlagt)"}</em>`;
+        return x ? `<br><em class="pt2" style="--ev:${q.col[x.n] || "var(--ev)"}">${this.esc(q.name)}: ${this.esc(q.lvName(x.n).toLowerCase())} ${tt(new Date(x.t))}\u2013${tt(new Date(x.e))}</em>` : `<br><em class="pt2">${this.esc(q.name)}${q.car ? ": ladning planlagt" : " k\xF8rer (planlagt)"}</em>`;
       }).join("")}`;
       const c2 = pc.closest(".c").getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight, py = Y(p.p) / H4 * (b.height - gb);
       tip.style.left = Math.max(c2.left - b.left + tw / 2 + 4, Math.min(c2.right - b.left - tw / 2 - 4, e.clientX - b.left)) + "px";
