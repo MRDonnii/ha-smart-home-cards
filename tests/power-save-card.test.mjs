@@ -220,6 +220,14 @@ console.log("kategorier ok");
   const h = self._helpHtml(row);
   assert.match(h, /<dt>Sluk<\/dt><dd>Slukkes kun/); assert.match(h, /id="hvM"/); assert.match(h, /value="sensor.vask_power" selected/); assert.match(h, /dm-help-save/);
   assert.doesNotMatch(self._helpHtml({ ...row, vagt: undefined }), /hvM/, "only own devices can be edited");
+  // b27: Forbered før perioden – off by default, choices from the integration.
+  assert.doesNotMatch(h, /Forbered før perioden/, "only rows the integration offers it for");
+  const pf = self._helpHtml({ ...row, forbered: { valg: [{ id: "koldere", navn: "Koldere" }, { id: "varmere", navn: "Varmere" }], enhed: "°C", minutter: [15, 30, 60], min: 0, maal: "koldere", vaerdi: null, nu: "" } });
+  assert.match(pf, /Forbered før perioden/); assert.match(pf, /<option value="0" selected>Fra<\/option>/); assert.match(pf, /id="pfV"/); assert.match(pf, /dm-prep-save/);
+  const pv = self._helpHtml({ ...row, forbered: { valg: [{ id: "trin", navn: "Højere trin" }], enhed: "trin", minutter: [30], min: 30, maal: "trin", vaerdi: 5, nu: "Forbereder nu – perioden starter kl. 17.00" } });
+  assert.match(pv, /value="30" selected>30 min før/); assert.match(pv, /type="hidden" value="trin"/); assert.match(pv, /Forbereder nu/);
+  const pt = self._helpHtml({ ...row, forbered: { valg: [{ id: "taendt", navn: "Hold tændt" }], enhed: "", minutter: [30], min: 0 } });
+  assert.doesNotMatch(pt, /id="pfV"/, "keep on has no value");
   assert.match(self._howHtml(dm), /Sådan virker det/); assert.doesNotMatch(self._howHtml(dm), /Når perioden/, "closed at first"); self._howOpen = true; assert.match(self._howHtml(dm), /Når perioden/); assert.equal(self._howHtml({}), "");
 }
 console.log("forklaringer ok");

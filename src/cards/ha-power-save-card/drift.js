@@ -44,7 +44,7 @@ export function healthHtml(h, st = {}) {
   return `<ul class="wlist hc-l">${rows}</ul>${when}${sent}${msg}${run}`;
 }
 
-const KIND_ICON = { start: "mdi:play-circle-outline", niveau: "mdi:stairs", til: "mdi:power-plug-off-outline", tilbage: "mdi:restore", slut: "mdi:flag-checkered" };
+const KIND_ICON = { forbered: "mdi:snowflake-thermometer", start: "mdi:play-circle-outline", niveau: "mdi:stairs", til: "mdi:power-plug-off-outline", tilbage: "mdi:restore", slut: "mdi:flag-checkered" };
 
 /** "Prøv i morgen": the result of the service (or a hint when there is none yet). */
 export function tryHtml(r, st = {}) {
@@ -60,8 +60,9 @@ export function tryHtml(r, st = {}) {
   const line = (x) => `<li class="tr-${esc(x.slags)}"><span class="tr-t">${esc(x.tid)}</span><ha-icon icon="${KIND_ICON[x.slags] || "mdi:circle-small"}"></ha-icon><span>${x.navn ? `<b>${esc(x.navn)}:</b> ` : ""}${esc(x.tekst)}</span></li>`;
   const tl = (r.tidslinje || []).length ? `<h4 class="sg-h">Hvad sker der hvornår</h4><ul class="tr-tl">${r.tidslinje.map(line).join("")}</ul>` : "";
   const parts = (r.dele || []).length ? `<h4 class="sg-h">Det der slukkes</h4><div class="sg-t"><table><thead><tr><th>Del</th><th>Hvornår</th><th>Hvad</th></tr></thead><tbody>${r.dele.map((d) => `<tr><th>${esc(d.navn)}</th><td>${(d.gange || []).map((g) => `${esc(g.fra)}–${esc(g.til || "")}`).join("<br>")}</td><td>${esc(d.gange?.[0]?.gor || "")}${d.gange?.[0]?.enheder?.length > 1 ? `<br><small>${esc(d.gange[0].enheder.join(", "))}</small>` : ""}</td></tr>`).join("")}</tbody></table></div>` : "";
+  const prep = (r.forbered || []).length ? `<h4 class="sg-h">Forberedes før perioden</h4><div class="sg-t"><table><thead><tr><th>Enhed</th><th>Hvornår</th><th>Hvad</th></tr></thead><tbody>${r.forbered.map((x) => `<tr><th>${esc(x.navn)}</th><td>${esc(x.fra)}–${esc(x.til)}</td><td>${esc(x.tekst)}</td></tr>`).join("")}</tbody></table></div><p class="lead">Kun hvis enheden kører på det tidspunkt. Bagefter sættes den tilbage, som den var før.</p>` : "";
   const calc = r.beregnet ? `<p class="lead">Regnet ud ${esc(whenText(r.beregnet))}.</p>` : "";
-  return head + notes + periods + tl + parts + calc + err + btn;
+  return head + notes + periods + tl + parts + prep + calc + err + btn;
 }
 
 /** The mapping row for one device or room the file names that this Home Assistant does not have. */
@@ -117,7 +118,7 @@ export const DRIFT_CSS = `
 .hc-ok{display:flex;align-items:center;gap:8px;margin:0;font-size:15px}.hc-ok ha-icon{color:var(--rok)}.hc-l li{margin:2px 0}.hc-l small{opacity:.7}
 .tr-p{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-top:1px solid var(--l)}.tr-p small{color:var(--m)}.tr-lv{display:flex;flex-wrap:wrap;gap:6px}
 .tr-tl{list-style:none;margin:4px 0 0;padding:0}.tr-tl li{display:grid;grid-template-columns:44px 20px 1fr;gap:6px;align-items:start;padding:5px 0;border-top:1px solid var(--l);font-size:13px;line-height:1.4}.tr-tl ha-icon{--mdc-icon-size:18px;color:var(--m)}.tr-t{font-variant-numeric:tabular-nums;font-weight:700}
-.tr-tl .tr-til ha-icon{color:var(--rwarn)}.tr-tl .tr-tilbage ha-icon,.tr-tl .tr-slut ha-icon{color:var(--rok)}
+.tr-tl .tr-til ha-icon{color:var(--rwarn)}.tr-tl .tr-forbered ha-icon{color:var(--rinfo,#3b82f6)}.tr-tl .tr-tilbage ha-icon,.tr-tl .tr-slut ha-icon{color:var(--rok)}
 .cp-t{box-sizing:border-box;width:100%;margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--l);background:var(--in);color:var(--primary-text-color);font:12px/1.4 ui-monospace,monospace;resize:vertical}
 .cp-up{position:relative}.cp-m{display:grid;grid-template-columns:1fr minmax(140px,48%);gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--l);font-size:13px}.cp-m small{display:block;color:var(--m)}.cp-m b{overflow-wrap:anywhere}
 .cp-m select{min-height:40px;border-radius:10px;border:1px solid var(--l);background:var(--in);color:var(--primary-text-color);padding:0 8px;max-width:100%}

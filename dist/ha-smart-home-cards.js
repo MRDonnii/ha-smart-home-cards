@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.396 */
+/* MRDonnii Smart Home Cards v0.5.397 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -79829,7 +79829,7 @@ function healthHtml(h, st = {}) {
   const sent = h.besked_sendt_for ? `<p class="lead">Der er sendt besked om det til telefonerne.</p>` : "";
   return `<ul class="wlist hc-l">${rows}</ul>${when2}${sent}${msg}${run}`;
 }
-var KIND_ICON = { start: "mdi:play-circle-outline", niveau: "mdi:stairs", til: "mdi:power-plug-off-outline", tilbage: "mdi:restore", slut: "mdi:flag-checkered" };
+var KIND_ICON = { forbered: "mdi:snowflake-thermometer", start: "mdi:play-circle-outline", niveau: "mdi:stairs", til: "mdi:power-plug-off-outline", tilbage: "mdi:restore", slut: "mdi:flag-checkered" };
 function tryHtml(r, st = {}) {
   const btn = `<div class="le-b"><button class="btn sm pri" data-act="tr-run" ${st.busy ? "disabled" : ""}><ha-icon icon="mdi:calendar-search"></ha-icon>${st.busy ? "Regner \u2026" : r ? "Pr\xF8v igen" : "Pr\xF8v i morgen"}</button>${r && !r.priser && !st.today ? `<button class="btn sm" data-act="tr-today">Pr\xF8v resten af i dag</button>` : ""}</div>`;
   const err = st.msg ? `<p class="it">${esc21(st.msg)}</p>` : "";
@@ -79843,8 +79843,9 @@ function tryHtml(r, st = {}) {
   const line = (x) => `<li class="tr-${esc21(x.slags)}"><span class="tr-t">${esc21(x.tid)}</span><ha-icon icon="${KIND_ICON[x.slags] || "mdi:circle-small"}"></ha-icon><span>${x.navn ? `<b>${esc21(x.navn)}:</b> ` : ""}${esc21(x.tekst)}</span></li>`;
   const tl = (r.tidslinje || []).length ? `<h4 class="sg-h">Hvad sker der hvorn\xE5r</h4><ul class="tr-tl">${r.tidslinje.map(line).join("")}</ul>` : "";
   const parts = (r.dele || []).length ? `<h4 class="sg-h">Det der slukkes</h4><div class="sg-t"><table><thead><tr><th>Del</th><th>Hvorn\xE5r</th><th>Hvad</th></tr></thead><tbody>${r.dele.map((d) => `<tr><th>${esc21(d.navn)}</th><td>${(d.gange || []).map((g) => `${esc21(g.fra)}\u2013${esc21(g.til || "")}`).join("<br>")}</td><td>${esc21(d.gange?.[0]?.gor || "")}${d.gange?.[0]?.enheder?.length > 1 ? `<br><small>${esc21(d.gange[0].enheder.join(", "))}</small>` : ""}</td></tr>`).join("")}</tbody></table></div>` : "";
+  const prep = (r.forbered || []).length ? `<h4 class="sg-h">Forberedes f\xF8r perioden</h4><div class="sg-t"><table><thead><tr><th>Enhed</th><th>Hvorn\xE5r</th><th>Hvad</th></tr></thead><tbody>${r.forbered.map((x) => `<tr><th>${esc21(x.navn)}</th><td>${esc21(x.fra)}\u2013${esc21(x.til)}</td><td>${esc21(x.tekst)}</td></tr>`).join("")}</tbody></table></div><p class="lead">Kun hvis enheden k\xF8rer p\xE5 det tidspunkt. Bagefter s\xE6ttes den tilbage, som den var f\xF8r.</p>` : "";
   const calc = r.beregnet ? `<p class="lead">Regnet ud ${esc21(whenText(r.beregnet))}.</p>` : "";
-  return head2 + notes + periods + tl + parts + calc + err + btn;
+  return head2 + notes + periods + tl + parts + prep + calc + err + btn;
 }
 function mapRow(m, opts, chosen) {
   const id = m.entity_id || m.id;
@@ -79891,7 +79892,7 @@ var DRIFT_CSS = `
 .hc-ok{display:flex;align-items:center;gap:8px;margin:0;font-size:15px}.hc-ok ha-icon{color:var(--rok)}.hc-l li{margin:2px 0}.hc-l small{opacity:.7}
 .tr-p{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-top:1px solid var(--l)}.tr-p small{color:var(--m)}.tr-lv{display:flex;flex-wrap:wrap;gap:6px}
 .tr-tl{list-style:none;margin:4px 0 0;padding:0}.tr-tl li{display:grid;grid-template-columns:44px 20px 1fr;gap:6px;align-items:start;padding:5px 0;border-top:1px solid var(--l);font-size:13px;line-height:1.4}.tr-tl ha-icon{--mdc-icon-size:18px;color:var(--m)}.tr-t{font-variant-numeric:tabular-nums;font-weight:700}
-.tr-tl .tr-til ha-icon{color:var(--rwarn)}.tr-tl .tr-tilbage ha-icon,.tr-tl .tr-slut ha-icon{color:var(--rok)}
+.tr-tl .tr-til ha-icon{color:var(--rwarn)}.tr-tl .tr-forbered ha-icon{color:var(--rinfo,#3b82f6)}.tr-tl .tr-tilbage ha-icon,.tr-tl .tr-slut ha-icon{color:var(--rok)}
 .cp-t{box-sizing:border-box;width:100%;margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--l);background:var(--in);color:var(--primary-text-color);font:12px/1.4 ui-monospace,monospace;resize:vertical}
 .cp-up{position:relative}.cp-m{display:grid;grid-template-columns:1fr minmax(140px,48%);gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--l);font-size:13px}.cp-m small{display:block;color:var(--m)}.cp-m b{overflow-wrap:anywhere}
 .cp-m select{min-height:40px;border-radius:10px;border:1px solid var(--l);background:var(--in);color:var(--primary-text-color);padding:0 8px;max-width:100%}
@@ -81905,8 +81906,46 @@ var HAPowerSaveCard = class extends HTMLElement {
       <div class="dmfs">${num10("hvW", V.under_watt, "Under (W)", "5")}${num10("hvR", V.hvile_min, "Stille i (min)", "1")}${this._maxOffSelect(V.max_slukket_min)}${num10("hvO", V.taendt_min, "T\xE6ndt i (min)", "30")}</div>${"temp_maaler" in V ? this._tempEdit(V) : ""}
       <div class="le-b"><button class="btn pri" data-act="dm-help-save" data-id="${esc23(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button></div>` : "";
     return `<div class="dmadv dmhelp"><div class="lbl">Hvad valgene g\xF8r \u2013 ${esc23(r.navn || r.id)}</div><dl class="dml2">${list}</dl>
-      ${r.info ? `<p class="lead">${esc23(r.info)}</p>` : ""}${edit}${msg ? `<p class="lead">${esc23(msg)}</p>` : ""}
+      ${r.info ? `<p class="lead">${esc23(r.info)}</p>` : ""}${edit}${this._prepEdit(r)}${msg ? `<p class="lead">${esc23(msg)}</p>` : ""}
       <div class="le-b"><button class="btn" data-act="dm-help" data-id="${esc23(r.id)}">Luk</button></div></div>`;
+  }
+  /** b27: "Forbered før perioden" – minutes before the start (Fra = off), what, and how much. */
+  _prepEdit(r) {
+    const F3 = r?.forbered;
+    if (!F3 || !Array.isArray(F3.valg) || !F3.valg.length) return "";
+    const mins = [0, ...F3.minutter || [15, 30, 45, 60, 90, 120]];
+    if (F3.min && !mins.includes(F3.min)) mins.push(F3.min);
+    const lab = (m) => m ? m < 60 ? `${m} min f\xF8r` : `${String(m / 60).replace(".", ",")} t f\xF8r` : "Fra";
+    const step = F3.enhed === "trin", deg = F3.enhed === "\xB0C", needV = step || deg;
+    const v = F3.vaerdi ?? (step ? 3 : 1);
+    return `<div class="lbl">Forbered f\xF8r perioden</div>
+      <p class="lead">Giv den et forspring i de billige minutter lige f\xF8r en dyr periode, s\xE5 den kan v\xE6re slukket l\xE6ngere. ${deg ? "Et k\xF8leskab eller en fryser k\xF8les lidt ekstra, en varmepumpe varmer lidt mere." : step ? "Ventilationen k\xF8rer et trin h\xF8jere." : "Den holdes t\xE6ndt lige f\xF8r."} Det sker kun, n\xE5r prisen er lav lige f\xF8r, og n\xE5r den faktisk bliver slukket i perioden. Bagefter s\xE6ttes den tilbage, som den var f\xF8r. \xC6ndrer nogen den selv imens, f\xE5r den lov at blive.</p>
+      ${F3.nu ? `<p class="lead"><b>${esc23(F3.nu)}</b></p>` : ""}
+      <div class="dmfs"><label class="dmf"><span>Hvorn\xE5r</span><select id="pfM" class="dmsel" aria-label="Hvor l\xE6nge f\xF8r perioden">${mins.sort((a, b) => a - b).map((m) => `<option value="${m}" ${m === (F3.min || 0) ? "selected" : ""}>${lab(m)}</option>`).join("")}</select></label>
+      ${F3.valg.length > 1 ? `<label class="dmf"><span>Hvad</span><select id="pfA" class="dmsel" aria-label="Hvad">${F3.valg.map((x) => `<option value="${esc23(x.id)}" ${x.id === F3.maal ? "selected" : ""}>${esc23(x.navn)}</option>`).join("")}</select></label>` : `<input id="pfA" type="hidden" value="${esc23(F3.valg[0].id)}">`}
+      ${needV ? `<label class="dmf"><span>${step ? "Trin" : "Grader"}</span><input id="pfV" type="number" inputmode="decimal" min="${step ? 1 : 0.5}" max="${step ? 10 : 5}" step="${step ? 1 : 0.5}" value="${esc23(String(v))}"></label>` : ""}</div>
+      <div class="le-b"><button class="btn pri" data-act="dm-prep-save" data-id="${esc23(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button></div>`;
+  }
+  async _prepSave(id) {
+    const g = (k3) => this.shadowRoot.getElementById(k3)?.value ?? "";
+    const data = { del: id, minutter: Number(g("pfM")) || 0 };
+    if (data.minutter) {
+      data.maal = g("pfA");
+      const v = String(g("pfV")).trim().replace(",", ".");
+      if (v !== "") data.vaerdi = Number(v);
+    }
+    if (data.vaerdi !== void 0 && !Number.isFinite(data.vaerdi)) {
+      this._helpMsg = { id, t: "Skriv et tal." };
+      this._remx();
+      return;
+    }
+    try {
+      await this._call("sparetilstand", "set_forbered", data);
+      this._helpMsg = { id, t: data.minutter ? "Gemt." : "Sl\xE5et fra." };
+    } catch (err) {
+      this._helpMsg = { id, t: `Det lykkedes ikke: ${err?.message || err}` };
+    }
+    this._remx();
   }
   /** b21: "Højst slukket" as a clear choice – "Ingen grænse" (0, the default) or 0,5–12 hours in half-hour steps (sent as minutes). */
   _maxOffSelect(cur) {
@@ -82315,6 +82354,7 @@ var HAPowerSaveCard = class extends HTMLElement {
       this._helpMsg = null;
       this._remx();
     } else if (a === "dm-help-save") this._helpSave(el.dataset.id);
+    else if (a === "dm-prep-save") this._prepSave(el.dataset.id);
     else if (a === "dm-how") {
       this._howOpen = !this._howOpen;
       this._remx();

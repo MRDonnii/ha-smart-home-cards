@@ -1360,8 +1360,32 @@ class HAPowerSaveCard extends HTMLElement {
       <div class="dmfs">${num("hvW", V.under_watt, "Under (W)", "5")}${num("hvR", V.hvile_min, "Stille i (min)", "1")}${this._maxOffSelect(V.max_slukket_min)}${num("hvO", V.taendt_min, "Tændt i (min)", "30")}</div>${"temp_maaler" in V ? this._tempEdit(V) : ""}
       <div class="le-b"><button class="btn pri" data-act="dm-help-save" data-id="${esc(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button></div>` : "";
     return `<div class="dmadv dmhelp"><div class="lbl">Hvad valgene gør – ${esc(r.navn || r.id)}</div><dl class="dml2">${list}</dl>
-      ${r.info ? `<p class="lead">${esc(r.info)}</p>` : ""}${edit}${msg ? `<p class="lead">${esc(msg)}</p>` : ""}
+      ${r.info ? `<p class="lead">${esc(r.info)}</p>` : ""}${edit}${this._prepEdit(r)}${msg ? `<p class="lead">${esc(msg)}</p>` : ""}
       <div class="le-b"><button class="btn" data-act="dm-help" data-id="${esc(r.id)}">Luk</button></div></div>`;
+  }
+  /** b27: "Forbered før perioden" – minutes before the start (Fra = off), what, and how much. */
+  _prepEdit(r) {
+    const F = r?.forbered; if (!F || !Array.isArray(F.valg) || !F.valg.length) return "";
+    const mins = [0, ...(F.minutter || [15, 30, 45, 60, 90, 120])]; if (F.min && !mins.includes(F.min)) mins.push(F.min);
+    const lab = (m) => (m ? (m < 60 ? `${m} min før` : `${String(m / 60).replace(".", ",")} t før`) : "Fra");
+    const step = F.enhed === "trin", deg = F.enhed === "°C", needV = step || deg;
+    const v = F.vaerdi ?? (step ? 3 : 1);
+    return `<div class="lbl">Forbered før perioden</div>
+      <p class="lead">Giv den et forspring i de billige minutter lige før en dyr periode, så den kan være slukket længere. ${deg ? "Et køleskab eller en fryser køles lidt ekstra, en varmepumpe varmer lidt mere." : step ? "Ventilationen kører et trin højere." : "Den holdes tændt lige før."} Det sker kun, når prisen er lav lige før, og når den faktisk bliver slukket i perioden. Bagefter sættes den tilbage, som den var før. Ændrer nogen den selv imens, får den lov at blive.</p>
+      ${F.nu ? `<p class="lead"><b>${esc(F.nu)}</b></p>` : ""}
+      <div class="dmfs"><label class="dmf"><span>Hvornår</span><select id="pfM" class="dmsel" aria-label="Hvor længe før perioden">${mins.sort((a, b) => a - b).map((m) => `<option value="${m}" ${m === (F.min || 0) ? "selected" : ""}>${lab(m)}</option>`).join("")}</select></label>
+      ${F.valg.length > 1 ? `<label class="dmf"><span>Hvad</span><select id="pfA" class="dmsel" aria-label="Hvad">${F.valg.map((x) => `<option value="${esc(x.id)}" ${x.id === F.maal ? "selected" : ""}>${esc(x.navn)}</option>`).join("")}</select></label>` : `<input id="pfA" type="hidden" value="${esc(F.valg[0].id)}">`}
+      ${needV ? `<label class="dmf"><span>${step ? "Trin" : "Grader"}</span><input id="pfV" type="number" inputmode="decimal" min="${step ? 1 : 0.5}" max="${step ? 10 : 5}" step="${step ? 1 : 0.5}" value="${esc(String(v))}"></label>` : ""}</div>
+      <div class="le-b"><button class="btn pri" data-act="dm-prep-save" data-id="${esc(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button></div>`;
+  }
+  async _prepSave(id) {
+    const g = (k) => this.shadowRoot.getElementById(k)?.value ?? "";
+    const data = { del: id, minutter: Number(g("pfM")) || 0 };
+    if (data.minutter) { data.maal = g("pfA"); const v = String(g("pfV")).trim().replace(",", "."); if (v !== "") data.vaerdi = Number(v); }
+    if (data.vaerdi !== undefined && !Number.isFinite(data.vaerdi)) { this._helpMsg = { id, t: "Skriv et tal." }; this._remx(); return; }
+    try { await this._call("sparetilstand", "set_forbered", data); this._helpMsg = { id, t: data.minutter ? "Gemt." : "Slået fra." }; }
+    catch (err) { this._helpMsg = { id, t: `Det lykkedes ikke: ${err?.message || err}` }; }
+    this._remx();
   }
   /** b21: "Højst slukket" as a clear choice – "Ingen grænse" (0, the default) or 0,5–12 hours in half-hour steps (sent as minutes). */
   _maxOffSelect(cur) {
@@ -1629,6 +1653,7 @@ class HAPowerSaveCard extends HTMLElement {
     else if (a === "dm-fold") this._foldToggle(el.dataset.k);
     else if (a === "dm-help") { this._help = this._help === el.dataset.id ? null : el.dataset.id; this._helpMsg = null; this._remx(); }
     else if (a === "dm-help-save") this._helpSave(el.dataset.id);
+    else if (a === "dm-prep-save") this._prepSave(el.dataset.id);
     else if (a === "dm-how") { this._howOpen = !this._howOpen; this._remx(); }
     else if (a === "dm-arr") { this._arr = !this._arr; this._kEdit = null; this._kdel = null; this._kMsg = null; this._remx(); }
     else if (a === "dm-up" || a === "dm-dn") this._kCall("flyt_enhed", { del: el.dataset.id, retning: a === "dm-up" ? "op" : "ned" });

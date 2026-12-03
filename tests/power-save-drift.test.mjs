@@ -31,6 +31,11 @@ const r = { dag: "2026-12-04", dato_tekst: "4. december 2026", priser: true, koe
 const h = D.tryHtml(r);
 assert.match(h, /4\. december 2026/); assert.match(h, /Høj fra 17\.00/); assert.match(h, /Tilbage som nu/); assert.match(h, /12\.00–21\.00/);
 assert.match(h, /tr-tilbage/);
+const rp = { ...r, forbered: [{ del: "custom_frz", navn: "Fryser", fra: "16.30", til: "17.00", tekst: "2 grader koldere i 30 min" }],
+  tidslinje: [{ tid: "16.30", slags: "forbered", navn: "Fryser", tekst: "Forbereder: 2 grader koldere" }, ...r.tidslinje] };
+const hp = D.tryHtml(rp);
+assert.match(hp, /Forberedes før perioden/); assert.match(hp, /16\.30–17\.00/); assert.match(hp, /tr-forbered/); assert.match(hp, /mdi:snowflake-thermometer/);
+assert.doesNotMatch(h, /Forberedes før perioden/, "nothing when no row is prepared");
 const np = D.tryHtml({ ...r, priser: false, perioder: [], tidslinje: [], dele: [], noter: ["Priserne for i morgen er ikke kommet endnu."] });
 assert.match(np, /tr-today/, "without tomorrow's prices: try the rest of today");
 assert.match(D.tryHtml(null, { busy: true }), /Regner/);

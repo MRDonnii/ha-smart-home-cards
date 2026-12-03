@@ -191,3 +191,10 @@ Shown only when the parts sensor has a `sundhed` attribute (the integration from
 - "Kopiér opsætning": `sparetilstand.eksporter_opsaetning` (download as a file or copy as text, or the backup from
   before the last import) and `sparetilstand.importer_opsaetning` (check first, then map or skip each device or room
   this Home Assistant does not have, then import; the phones only when ticked).
+
+## Optional: Forbered før perioden (Sparetilstand 0.1.0b27)
+
+Rows the integration can prepare carry `forbered`: `{ valg: [{ id, navn }], enhed: "°C"|"trin"|"", minutter, min, maal, vaerdi, tekst, nu }`
+(`min` 0 = off, the default). The row's (i) shows "Forbered før perioden" (when, what, degrees/step) and saves with
+`sparetilstand.set_forbered { del, minutter, maal, vaerdi }`. "Prøv i morgen" shows the result's `forbered` list
+(`[{ del, navn, fra, til, tekst }]`) and the timeline kind `forbered`.
