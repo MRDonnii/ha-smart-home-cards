@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.389 */
+/* MRDonnii Smart Home Cards v0.5.390 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -80486,7 +80486,8 @@ var HAPowerSaveCard = class extends HTMLElement {
     const powerSt = this._s(c2.saved_power);
     if (on) {
       const end = period?.e || P3.end;
-      const sub3 = end ? `Til ${sameDay4(now, end) ? "" : dayWord4(now, end) + " "}kl. ${clock4(end)}` : "Sl\xE5et til i h\xE5nden \u2013 k\xF8rer, til du sl\xE5r den fra";
+      const cheapOn = !!(main?.attributes?.til_billig || pa2.til_billig);
+      const sub3 = end ? `Til ${sameDay4(now, end) ? "" : dayWord4(now, end) + " "}kl. ${clock4(end)}` : cheapOn ? "K\xF8rer til str\xF8mmen er billig \u2013 sl\xE5r selv fra, n\xE5r prisen er under gr\xE6nsen" : "Sl\xE5et til i h\xE5nden \u2013 k\xF8rer, til du sl\xE5r den fra";
       const chip2 = `<em class="lvchip"><i></i>${esc21(L.auto ? `Automatisk ${this._nmLow(level2)}` : this._nm(level2))}</em>`;
       const price = num7(pa2.pris_nu), limit = num7(this._s(c2.price_limit)?.state);
       const stats2 = [];
@@ -80526,6 +80527,7 @@ var HAPowerSaveCard = class extends HTMLElement {
     return `<div class="hero ${tone3}"><div class="h-top"><div class="h-txt">${eye(chip)}
       <div class="h-big">${big}</div><div class="h-sub">${esc21(sub2)}${pz ? this._infoBtn("pause", "Hvad g\xF8r pause?") : ""}</div>${pz ? this._infoText("pause", PAUSE_INFO) : ""}${day2}${fc}${fc && bs?.metode ? `<div class="h-how">${esc21(bs.metode)}</div>` : ""}</div>${pw2}</div>
       ${!pz && next && sameDay4(now, next.s) ? this._pauseBar() : ""}
+      ${!pz && this._svc("start_til_billig") ? `<div class="pz"><button class="pzb cheap" data-act="ps-cheap" aria-label="Start sparetilstand nu, til str\xF8mmen er billig"><ha-icon icon="mdi:clock-fast"></ha-icon>Start nu \u2013 til str\xF8mmen er billig</button></div>` : ""}
       ${stats.length ? `<div class="h-stats n${stats.length}">${stats.join("")}</div>` : ""}</div>`;
   }
   _svc(name) {
@@ -81294,7 +81296,10 @@ var HAPowerSaveCard = class extends HTMLElement {
     const c2 = this._cfg, a = el.dataset.act;
     if (a === "power") this._set(c2.entity, this._v(c2.entity) === "on" ? "off" : "on");
     else if (a === "ps-pause") this._send("pause", this._pauseSig(), "pause", el.dataset.rest ? { resten_af_dagen: true } : { timer: Number(el.dataset.h) });
-    else if (a === "ps-resume") this._send("pause", this._pauseSig(), "genoptag", {});
+    else if (a === "ps-cheap") {
+      el.disabled = true;
+      this._call("sparetilstand", "start_til_billig", {});
+    } else if (a === "ps-resume") this._send("pause", this._pauseSig(), "genoptag", {});
     else if (a === "ps-svar") {
       const q = (this._pa().spoergsmaal || []).find((x) => x?.del === el.dataset.del);
       this._send(`q:${el.dataset.del}`, JSON.stringify(q), "svar_spoergsmaal", { del: el.dataset.del, svar: el.dataset.svar });
@@ -81676,6 +81681,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid var(--ra);outline-o
 .it{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--in);border:1px solid var(--l);font-size:13.5px;line-height:1.45;color:var(--primary-text-color)}
 .pz{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pz-l{font-size:13px;font-weight:800;color:var(--m)}.pz-b{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0}.pz .ib{margin-left:0}
 .pzb{min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--l);background:var(--in);font:inherit;font-size:13.5px;font-weight:750;color:inherit;cursor:pointer;font-variant-numeric:tabular-nums}.pzb:active{transform:scale(.97)}
+.pzb.cheap{display:inline-flex;align-items:center;gap:6px}.pzb.cheap ha-icon{--mdc-icon-size:18px}
 .pzb:disabled,.btn:disabled{opacity:.5;cursor:default;transform:none}
 .qs{display:grid;gap:10px}
 .qb{display:grid;gap:12px;padding:14px;border-radius:18px;border:1px solid color-mix(in srgb,var(--rwarn) 65%,transparent);background:color-mix(in srgb,var(--rwarn) 12%,transparent)}

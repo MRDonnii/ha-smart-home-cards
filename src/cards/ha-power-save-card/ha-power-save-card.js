@@ -667,7 +667,8 @@ class HAPowerSaveCard extends HTMLElement {
     const powerSt = this._s(c.saved_power);
     if (on) {
       const end = period?.e || P.end;
-      const sub = end ? `Til ${sameDay(now, end) ? "" : dayWord(now, end) + " "}kl. ${clock(end)}` : "Slået til i hånden – kører, til du slår den fra";
+      const cheapOn = !!(main?.attributes?.til_billig || pa.til_billig);
+      const sub = end ? `Til ${sameDay(now, end) ? "" : dayWord(now, end) + " "}kl. ${clock(end)}` : cheapOn ? "Kører til strømmen er billig – slår selv fra, når prisen er under grænsen" : "Slået til i hånden – kører, til du slår den fra";
       const chip = `<em class="lvchip"><i></i>${esc(L.auto ? `Automatisk ${this._nmLow(level)}` : this._nm(level))}</em>`;
       const price = num(pa.pris_nu), limit = num(this._s(c.price_limit)?.state);
       const stats = [];
@@ -706,6 +707,7 @@ class HAPowerSaveCard extends HTMLElement {
     return `<div class="hero ${tone}"><div class="h-top"><div class="h-txt">${eye(chip)}
       <div class="h-big">${big}</div><div class="h-sub">${esc(sub)}${pz ? this._infoBtn("pause", "Hvad gør pause?") : ""}</div>${pz ? this._infoText("pause", PAUSE_INFO) : ""}${day}${fc}${fc && bs?.metode ? `<div class="h-how">${esc(bs.metode)}</div>` : ""}</div>${pw}</div>
       ${!pz && next && sameDay(now, next.s) ? this._pauseBar() : ""}
+      ${!pz && this._svc("start_til_billig") ? `<div class="pz"><button class="pzb cheap" data-act="ps-cheap" aria-label="Start sparetilstand nu, til strømmen er billig"><ha-icon icon="mdi:clock-fast"></ha-icon>Start nu – til strømmen er billig</button></div>` : ""}
       ${stats.length ? `<div class="h-stats n${stats.length}">${stats.join("")}</div>` : ""}</div>`;
   }
   _svc(name) { return !!this._hass?.services?.sparetilstand?.[name]; }
@@ -1358,6 +1360,7 @@ class HAPowerSaveCard extends HTMLElement {
     const c = this._cfg, a = el.dataset.act;
     if (a === "power") this._set(c.entity, this._v(c.entity) === "on" ? "off" : "on");
     else if (a === "ps-pause") this._send("pause", this._pauseSig(), "pause", el.dataset.rest ? { resten_af_dagen: true } : { timer: Number(el.dataset.h) });
+    else if (a === "ps-cheap") { el.disabled = true; this._call("sparetilstand", "start_til_billig", {}); }
     else if (a === "ps-resume") this._send("pause", this._pauseSig(), "genoptag", {});
     else if (a === "ps-svar") {
       const q = (this._pa().spoergsmaal || []).find((x) => x?.del === el.dataset.del);
@@ -1619,6 +1622,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid var(--ra);outline-o
 .it{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:var(--in);border:1px solid var(--l);font-size:13.5px;line-height:1.45;color:var(--primary-text-color)}
 .pz{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pz-l{font-size:13px;font-weight:800;color:var(--m)}.pz-b{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0}.pz .ib{margin-left:0}
 .pzb{min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--l);background:var(--in);font:inherit;font-size:13.5px;font-weight:750;color:inherit;cursor:pointer;font-variant-numeric:tabular-nums}.pzb:active{transform:scale(.97)}
+.pzb.cheap{display:inline-flex;align-items:center;gap:6px}.pzb.cheap ha-icon{--mdc-icon-size:18px}
 .pzb:disabled,.btn:disabled{opacity:.5;cursor:default;transform:none}
 .qs{display:grid;gap:10px}
 .qb{display:grid;gap:12px;padding:14px;border-radius:18px;border:1px solid color-mix(in srgb,var(--rwarn) 65%,transparent);background:color-mix(in srgb,var(--rwarn) 12%,transparent)}

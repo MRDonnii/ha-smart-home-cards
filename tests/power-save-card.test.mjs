@@ -417,4 +417,16 @@ console.log("b21 helpers ok");
   assert.match(four, /<option value="240" selected>4 t<\/option>/);
   assert.match(c._maxOffSelect(45), /<option value="45" selected>0,75 t<\/option>/, "an old value off the grid is kept");
 }
+{
+  // b21: "Start nu – til strømmen er billig" when the integration has the service; the sub text while it runs
+  const c = new (customElements.get("ha-power-save-card"))();
+  c.setConfig({ entity: "switch.ps", parts: "sensor.ps_dele" });
+  const st = (on, cheap) => ({ "switch.ps": { state: on ? "on" : "off", attributes: { til_billig: cheap } }, "sensor.ps_dele": { state: "0", attributes: {} } });
+  c._hass = { states: st(false, false), services: { sparetilstand: { start_til_billig: {} } } };
+  assert.match(c._hero(new Date()), /data-act="ps-cheap"/);
+  c._hass = { states: st(true, true), services: { sparetilstand: { start_til_billig: {} } } };
+  assert.match(c._hero(new Date()), /Kører til strømmen er billig/);
+  c._hass = { states: st(false, false), services: { sparetilstand: {} } };
+  assert.doesNotMatch(c._hero(new Date()), /ps-cheap/, "an older integration: no button");
+}
 console.log("b21 card ok");
