@@ -77,6 +77,13 @@
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   },
   {
+    "slug": "ha-ev-history-card",
+    "name": "HA EV History Card",
+    "filename": "ha-ev-history-card.js",
+    "category": "Devices and controls",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
     "slug": "ha-ev-tyre-card",
     "name": "HA EV Tyre Card",
     "filename": "ha-ev-tyre-card.js",
