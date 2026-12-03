@@ -185,3 +185,24 @@ console.log("levels 1-5 ok");
   assert.match(self._advHtml({ ...row, celler: { Let: "sluk" } }), /Vælg "Sluk med bekræft"/);
 }
 console.log("sluk med bekræft ok");
+
+{
+  // integration 0.1.0b15: categories (only how the table is shown), fold, "Ordne og kategorier"; without kategorier
+  // the table is grouped by the kind of part as before.
+  const Card = customElements.get("ha-power-save-card");
+  const self = Object.create(Card.prototype);
+  self._fold = new Set(["lys"]); self._arr = false;
+  const rows = [{ id: "rum:stue", navn: "Stue", gruppe: "rum", kategori: "lys" }, { id: "custom_opvask", navn: "Opvask", gruppe: "egne", kategori: "hvidevarer", kategori_forslag: "hvidevarer" },
+    { id: "custom_vask", navn: "Vask", gruppe: "egne", kategori: "hvidevarer", kategori_egen: true, kategori_forslag: "andet" }];
+  const dm = { raekker: rows, kategorier: [{ id: "lys", navn: "Lys" }, { id: "hvidevarer", navn: "Hvidevarer" }, { id: "andet", navn: "Andet" }] };
+  const g = self._dmGroups(dm);
+  assert.equal(g.cats, true); assert.deepEqual(g.groups.map((x) => [x.g, x.rows.length]), [["lys", 1], ["hvidevarer", 2], ["andet", 0]]);
+  assert.deepEqual(self._dmGroups({ raekker: rows }).groups.map((x) => x.name), ["Lys i rummene", "Egne enheder"], "old integration");
+  const head = self._dmGroupHead(g.groups[0], true);
+  assert.match(head, /aria-expanded="false"/); assert.match(head, /chevron-right/);
+  const arr = self._arrHtml(dm, g.groups);
+  assert.match(arr, /data-dmk="custom_vask"/); assert.match(arr, /↺ Foreslået: Andet/); assert.match(arr, /data-act="dm-kdel" data-k="andet"/);
+  assert.match(arr, /data-act="dm-up" data-id="custom_opvask" disabled/, "first in its category cannot go up");
+  assert.match(arr, /Ingen enheder endnu/, "an empty category is shown while arranging");
+}
+console.log("kategorier ok");
