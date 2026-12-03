@@ -7,6 +7,7 @@
 // set_value; the level in use may be an input_select or a sensor.
 import { keepScroll } from "../shared/keep-scroll.js";
 import { psNow, money, moneyRound, definite, left, pauseWhen, levelName as LN, levelNames, levelColors } from "../shared/power-save.js";
+import { OV_CSS, ovIds, offRows, offListHtml, offCount, histHtml, OFF_INFO, HIST_INFO } from "./overview.js"; // b25
 
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const p2 = (n) => String(n).padStart(2, "0");
@@ -406,10 +407,11 @@ class HAPowerSaveCard extends HTMLElement {
   _mount() {
     if (!this._cfg || !this.shadowRoot) return;
     const c = this._cfg;
-    this.shadowRoot.innerHTML = `<style>${CSS}</style><ha-card lang="da">
+    this.shadowRoot.innerHTML = `<style>${CSS}${OV_CSS}</style><ha-card lang="da">
       <div id="hero"></div><div id="qs" hidden></div><div id="errs"></div>
       <div class="cols">
         <div class="col">
+          <section class="panel" id="ovP" hidden><div id="ov"></div></section>
           <section class="panel"><h3>Valg</h3><div id="choose"></div></section>
           <section class="panel ap" id="autoP" hidden><div id="auto"></div></section>
           <section class="panel" id="ideasP" hidden><div id="ideas"></div></section>
@@ -421,6 +423,7 @@ class HAPowerSaveCard extends HTMLElement {
           ${(c.settings || []).length ? `<details class="panel" id="st"><summary><h3>Indstillinger</h3><span>Grænser og tider</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="settings"></div></details>` : ""}
           <details class="panel" id="sg" hidden><summary><h3>Forslag</h3><span id="sgSub">Flere enheder og bedre grænser</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="sgb"></div></details>
           <details class="panel" id="lp" hidden><summary><h3>Lysprofiler</h3><span id="lpSub">Hvilke lamper tænder svagt</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="lpb"></div></details>
+          <section class="panel" id="hsP" hidden><div id="hs"></div></section>
           <section class="panel" id="moP" hidden><div id="month"></div></section>
           <details class="panel" id="lbP" hidden><summary><h3>Logbog</h3><span id="lbSub">Hvad der er sket de sidste 7 dage</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="lb"></div></details>
           <section class="panel" id="exP" hidden><div id="extra"></div></section>
@@ -464,7 +467,7 @@ class HAPowerSaveCard extends HTMLElement {
     if (mxOn && !((this._add || this._adv || this._kEdit || this._help) && this._sig.has("matrix"))) this._patch("matrix", this._matrixHtml()); // held still while a device is being added or "Sluk med bekræft" is open
     if ((this._cfg.settings || []).length) this._patch("settings", this._settings());
     const sg = this._sugHtml(), sgEl = this.shadowRoot.getElementById("sg"); if (sgEl && sgEl.hidden !== !sg) sgEl.hidden = !sg; if (sg) { this._patch("sgb", sg); this._patch("sgSub", this._sugSub()); }
-    this._lightProfiles(); this._month(); this._logbook(); this._extras();
+    this._lightProfiles(); this._month(); this._logbook(); this._extras(); this._overview(now);
     this._patch("about", this._about());
   }
 
@@ -531,6 +534,20 @@ class HAPowerSaveCard extends HTMLElement {
     this._patch("extra", `<h3>Ekstra</h3><div class="sws tight">${keys.map((k) => { const on = this._fnOn(k), info = FN_INFO[k], open = this._fnInfo === k; return `<div class="fnr"><button class="sw ${on ? "on" : ""}" data-act="fn" data-key="${k}" role="switch" aria-checked="${on}"><span><b>${esc(FN_NAMES[k][0])}</b><small>${esc(FN_NAMES[k][1])}</small></span><i></i></button>${info ? `<button class="dmx fni ${open ? "open" : ""}" data-act="fn-info" data-key="${k}" aria-expanded="${open}" aria-label="${esc(`Hvad ${FN_NAMES[k][0]} gør`)}"><ha-icon icon="mdi:information-outline"></ha-icon></button>` : ""}</div>${info && open ? `<p class="lead fnt">${esc(info)}</p>` : ""}`; }).join("")}</div>${this._checkInfo()}`);
   }
   // --- b23: month report and log book --------------------------------------------------------------------------
+  /** b25: "Det er slukket lige nu" (with "Tænd igen") and "Besparelse over tid" – see overview.js. */
+  _overview(now) {
+    const ids = ovIds(this._cfg), rows = offRows(this._hass, ids.off), on = !!this._s(ids.off)?.attributes?.aktiv;
+    const ovEl = this.shadowRoot.getElementById("ovP"), showOv = !!rows && (on || rows.length > 0);
+    if (ovEl && ovEl.hidden === showOv) ovEl.hidden = !showOv;
+    if (showOv) {
+      for (const [id, t] of this._ovPend || []) if (Date.now() - t > 20000 || !rows.some((r) => r.id === id && r.kan_taendes)) this._ovPend.delete(id);
+      const cnt = offCount(rows);
+      this._patch("ov", `<div class="hrow"><h3>Slukket lige nu</h3>${this._infoBtn("ov", "Hvad betyder listen?")}</div>${this._infoText("ov", OFF_INFO)}${cnt ? `<p class="ov-sum">${esc(cnt)}</p>` : ""}${offListHtml(rows, { pend: new Set((this._ovPend || new Map()).keys()) })}`);
+    }
+    const ha = this._s(ids.hist)?.attributes, hsEl = this.shadowRoot.getElementById("hsP"), showHs = !!(ha && Array.isArray(ha.dage));
+    if (hsEl && hsEl.hidden === showHs) hsEl.hidden = !showHs;
+    if (showHs) this._patch("hs", `<div class="hrow"><h3>Besparelse over tid</h3>${this._infoBtn("hs", "Hvordan regnes det?")}</div>${this._infoText("hs", HIST_INFO)}${histHtml(ha, this._hs || {}, now)}`);
+  }
   _moId() { return this._cfg.month || "sensor.sparetilstand_maanedsrapport"; }
   _lbId() { return this._cfg.logbook || "sensor.sparetilstand_logbog"; }
   /** "Sparet denne måned": the month so far (or a finished month picked in the chips), top devices, not counted. */
@@ -1552,6 +1569,11 @@ class HAPowerSaveCard extends HTMLElement {
     else if (a === "ps-lock") { const v = el.dataset.v || ""; this._pend.set(`lock:${el.dataset.dag}`, { v, t: Date.now() }); this._call("sparetilstand", "laas_niveau", { dato: el.dataset.dag, niveau: v }); this._update(); }
     else if (a === "lb-more") { this._lbN = (this._lbN || LOG_STEP) + LOG_STEP; this._logbook(); }
     else if (a === "mo-pick") { this._moPick = el.dataset.m || null; this._month(); }
+    else if (a === "ov-rel") { (this._ovPend ||= new Map()).set(el.dataset.id, Date.now()); this._call("sparetilstand", "taend_igen", { del: el.dataset.id })?.catch?.((err) => { this._ovPend.delete(el.dataset.id); this._sig.delete("ov"); this._update(); console.warn("ha-power-save-card", err); }); this._sig.delete("ov"); this._update(); }
+    else if (a === "hs-mode") { this._hs = { mode: el.dataset.v }; this._update(); }
+    else if (a === "hs-m") { if (el.dataset.m) { this._hs = { mode: "maaned", m: el.dataset.m }; this._update(); } }
+    else if (a === "hs-open") { e.preventDefault(); this._hs = { mode: "maaned", m: el.dataset.m }; this._update(); }
+    else if (a === "hs-pick") { const i = Number(el.dataset.i); this._hs = { ...(this._hs || {}), i: this._hs?.i === i ? undefined : i }; this._update(); }
     else if (a === "sg-add") this._sugAct("tilfoej_forslag", { entity_id: el.dataset.id }, el.dataset.id, "Tilføjet – den står nu i listen under Tilpas niveauer.");
     else if (a === "sg-no") this._sugAct("afvis_forslag", { entity_id: el.dataset.id }, el.dataset.id, "Den bliver ikke foreslået igen.");
     else if (a === "sg-undo") this._sugAct("afvis_forslag", { entity_id: "*", fortryd: true }, "undo", "De afviste kan blive foreslået igen ved næste gennemgang.");

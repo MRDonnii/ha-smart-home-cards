@@ -74,7 +74,7 @@ export function collectPlans(hass, cfg = {}, carFallback = false) {
     const live = plugOn(hass, c, carFallback);
     if (live && mode && !['off', 'manual', 'unknown', 'unavailable'].includes(mode)) add(c.plan, c.name || 'Bilen', 'car', { car: true, live: true }); }
   if (Array.isArray(P)) for (const x of P) if (x?.entity && x.entity !== c?.plan) add(x.entity, x.name || st[x.entity]?.attributes?.friendly_name || 'Plan', TI[x.icon] ? x.icon : 'bolt');
-  if (psOn) add(ps, 'Sparetilstand', 'leaf');
+  if (psOn) add(ps, 'Sparetilstand', 'leaf', { sav: slotSavings(st[ps]?.attributes?.forventet_pr_time) });
   // b22: machines planned with "Start når det er billigst" (sparetilstand plan sensor, attribute hvidevare_start)
   const hv = ps && st[ps]?.attributes?.hvidevare_start;
   if (Array.isArray(hv)) for (const j of hv) { const t = Date.parse(j?.start), e = Date.parse(j?.slut);
@@ -83,6 +83,19 @@ export function collectPlans(hass, cfg = {}, carFallback = false) {
   return out;
 }
 
+/** b25: the integration's expected saving per price slot (plan attribute forventet_pr_time) → [{ t, e, kr }] in ms. */
+export function slotSavings(list) {
+  if (!Array.isArray(list)) return null;
+  const out = list.map((x) => ({ t: Date.parse(x?.start), e: Date.parse(x?.slut), kr: Number(x?.kr) })).filter((x) => Number.isFinite(x.t) && Number.isFinite(x.e) && x.e > x.t && Number.isFinite(x.kr));
+  return out.length ? out.sort((a, b) => a.t - b.t) : null;
+}
+/** Expected saving (kr) in [t, e): the slots that overlap, each by the part that overlaps. null without data. */
+export function savingIn(sav, t, e) {
+  if (!Array.isArray(sav) || !sav.length) return null;
+  let s = 0; for (const x of sav) { const a = Math.max(x.t, t), z = Math.min(x.e, e); if (z > a) s += x.kr * (z - a) / (x.e - x.t); }
+  return s;
+}
+const savTxt = (v) => (v >= 10 ? Math.round(v).toLocaleString('da-DK') : v.toLocaleString('da-DK', { minimumFractionDigits: v < 1 ? 2 : 1, maximumFractionDigits: v < 1 ? 2 : 1 }));
 /** Layer html for the time window [t0,t1] (ms): band per run (level colours), icon on the longest run, and for sparetilstand a
     progress marker that follows "now" (+ the dimmed passed stretch). The car ring is full colour on top of the bars. Returns { html, mk, tw }. */
 export function overlay(plans, t0, t1, now = Date.now()) {
@@ -146,13 +159,15 @@ export function legendHtml(plans, now = Date.now(), opts = {}) {
     const segs = runPieces(Math.max(r.t, now), last.e, p.lv).filter((x) => x.n), lvTxt = segs.map((x) => `${p.lvName(x.n).toLowerCase()} ${clockTxt(new Date(x.t))}–${clockTxt(new Date(x.e))}`).join(', ');
     const bar = segs.length ? `<i class="pplv" aria-hidden="true">${segs.map((x) => `<i style="flex:${x.e - x.t};background:${p.col[x.n] || 'var(--ppo-ev)'}"></i>`).join('')}</i>` : '';
     const lv0 = segs[0]?.n, lvB = lv0 ? ` <b style="color:${p.col[lv0] || 'var(--ppo-ev)'}">${esc(p.lvName(lv0).toLowerCase())}</b>` : '';
-    h += `<span class="ppl${segs.length ? ' ppsl' : ''}" title="${esc(p.name)}: ${p.car ? 'ladning planlagt' : 'planlagt'} ${when}${lvTxt ? ` · ${esc(lvTxt)}` : ''}">${ti(p.icon, 12, 2)}<span>${esc(p.name)}${lvB} ${when}</span>${bar}</span>`; }
+    const sv = savingIn(p.sav, r.t, last.e), svB = sv != null && sv >= 0.05 ? `<em class="ppsk">sparer ca. ${savTxt(sv)} kr</em>` : '';
+    h += `<span class="ppl${segs.length ? ' ppsl' : ''}" title="${esc(p.name)}: ${p.car ? 'ladning planlagt' : 'planlagt'} ${when}${lvTxt ? ` · ${esc(lvTxt)}` : ''}${svB ? ` · forventet besparelse ca. ${savTxt(sv)} kr` : ''}">${ti(p.icon, 12, 2)}<span>${esc(p.name)}${lvB} ${when}</span>${bar}${svB}</span>`; }
   return h;
 }
 /** Hover text lines for the plans that cover [t,e). */
 export function hoverHtml(plans, t, e) {
   return plans.filter((q) => q.runs.some((b) => b.t < e && b.e > t)).map((q) => { const x = (q.lv || []).find((v) => v.t < e && v.e > t);
-    return x ? `<br><em class="pt2" style="--ev:${q.col[x.n] || 'var(--ppo-ev)'}">${esc(q.name)}: ${esc(q.lvName(x.n).toLowerCase())} ${clockTxt(new Date(x.t))}–${clockTxt(new Date(x.e))}</em>` : `<br><em class="pt2">${esc(q.name)}${q.car ? ': ladning planlagt' : ' kører (planlagt)'}</em>`; }).join(''); }
+    const sv = savingIn(q.sav, t, e), svT = sv != null && sv >= 0.005 ? ` · sparer ca. ${savTxt(sv)} kr` : '';
+    return x ? `<br><em class="pt2" style="--ev:${q.col[x.n] || 'var(--ppo-ev)'}">${esc(q.name)}: ${esc(q.lvName(x.n).toLowerCase())} ${clockTxt(new Date(x.t))}–${clockTxt(new Date(x.e))}${svT}</em>` : `<br><em class="pt2">${esc(q.name)}${q.car ? ': ladning planlagt' : ' kører (planlagt)'}${svT}</em>`; }).join(''); }
 
 /** CSS for the layer (.ppo, put it as a child of a position:relative chart wrapper; --ppo-b = bottom inset) and the legend (.ppo-lg). */
 export const PLAN_CSS = `
@@ -172,5 +187,6 @@ export const PLAN_CSS = `
 .ppo-lg>span{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;white-space:nowrap}.ppo-lg>span>span{overflow:hidden;text-overflow:ellipsis}.ppo-lg svg{flex:none}
 .ppo-lg .ppn svg{color:var(--c)}.ppo-lg .ppn>span{color:var(--primary-text-color,#f4f1ea);font-weight:600}.ppo-lg .ppn b{font-weight:700;color:var(--c);font-variant-numeric:tabular-nums}
 .ppo-lg .ppl svg{color:var(--ev,#b7a4ff)}.ppo-lg .ppl b{font-weight:700}
+.ppo-lg .ppsk{font-style:normal;font-variant-numeric:tabular-nums;opacity:.85}
 .ppo-lg .pplv{display:inline-flex;flex:none;gap:1px;width:38px;height:6px;border-radius:3px;overflow:hidden}.ppo-lg .pplv i{display:block;min-width:2px}
 `;

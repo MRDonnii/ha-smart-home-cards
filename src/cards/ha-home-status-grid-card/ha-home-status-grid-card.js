@@ -804,6 +804,8 @@ class HaHomeStatusCard extends HTMLElement {
       } else if (P.on) {
         value = this._hass.states[psI.level]?.attributes?.navn || levelName(P.level) || "Kører";
         detail = `${P.end ? `Til ${day(P.end)}kl. ${psClock(P.end)}` : "Slået til"}${P.saved >= 1 ? ` · sparet ${moneyRound(P.saved)}` : ""}`;
+        const offN = Number(this._hass.states[psI.off_now]?.state); // b25: how many devices are off right now
+        if (offN > 0) detail += ` · ${offN} slukket`;
         meter = P.progress != null ? Math.max(1, Math.ceil(P.progress * 5)) : 5;
         color = this._hass.states[psI.parts]?.attributes?.niveau_farver?.[P.level] || levelColor(P.level, levelNames(this._hass.states[psI.parts]?.attributes?.niveauer, this._hass.states[psI.plan]?.attributes?.niveauer)) || "var(--success-color, #20e3a2)";
       } else if (P.pause) { // b21: paused – the plan goes on by itself when the pause ends

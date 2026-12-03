@@ -169,3 +169,12 @@ All optional – with none of them the card looks as before. Read from the `part
 ## Optional: light profiles and extras
 
 Read from the `parts` sensor; all optional. `lysprofiler` (list of rooms `{ rum, navn, aktiv, lamper: [{ id, navn, gruppe }], profil: null | { lys, pct, mork, altid, niveauer, lux, lux_max } }`) gives the collapsed section "Lysprofiler"; tapping a room edits it inline (lamps, brightness, "only when dark", "always dim") and calls `sparetilstand.set_lysprofil` `{ area_id, lys, pct, mork, altid }` or `sparetilstand.slet_lysprofil` `{ area_id }`. `funktioner` (`lysprofiler`, `dagsrapport`, `tomt_hus_fuld`, `maskineforslag`, `forvarmning`, booleans) gives the "Ekstra" switches, which toggle `switch.sparetilstand_<name>`.
+
+## Optional: overview (Sparetilstand 0.1.0b25)
+
+Found by the main entity's base name (`switch.sparetilstand` → `sensor.sparetilstand_…`), or set `off_now` / `history`.
+
+- **Slukket lige nu** – `sensor.<base>_slukket_nu`, attribute `liste`: `[{ id, navn, ikon, status: slukket|billig|venter|fejl|overstyret, tekst, siden, kan_taendes }]` and `aktiv`. Each row that can be switched on gets "Tænd igen" (a waiting device "Lad være"), which calls `sparetilstand.taend_igen { del: id }`.
+- **Besparelse over tid** – `sensor.<base>_besparelse_historik`: `dage` (`[[date, kr, kWh], …]`, up to 400 days), `maaneder` (the last 12 months), `aar_kr`, `top_maaned`, `top_aar`. Month view (one bar per day, ‹ › between months) and year view (12 months); tap a bar to read it.
+- **Front card** `custom:ha-power-save-off-card` (`entity`, `max` = 3, `navigation_path`): a small "Slukket lige nu" list that only takes space while Sparetilstand saves and something is held.
+- The shared price charts (`shared/price-plan.js`) read the plan attribute `forventet_pr_time` (`[{ start, slut, kr, kwh }]` per price slot): the tooltip says "sparer ca. X kr" for the hovered hour and the plan line under the chart ends with the expected total for the period.

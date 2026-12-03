@@ -69,6 +69,7 @@ export function psIds(hass, cfg = {}) {
     saved_today: pick(cfg.saved_today, `sensor.${base}_sparet_i_dag`),
     parts: pick(cfg.parts, `sensor.${base}_dele`),
     status: pick(cfg.status, `sensor.${base}_status`),
+    off_now: pick(cfg.off_now, `sensor.${base}_slukket_nu`), // b25: what is switched off right now (count)
   };
 }
 
