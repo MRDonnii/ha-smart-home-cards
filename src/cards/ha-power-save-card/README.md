@@ -164,6 +164,7 @@ All optional – with none of them the card looks as before. Read from the `part
 | `besparelse` | `fase` (`forventet`/`sparet`), `dag`, `periode`, `forventet_kwh/kr`, `sparet_kwh/kr`, `sparet_i_alt_kr`, `metode` | one total line in the top block, `metode` as a small line under it |
 | `forslag` | `[{ navn, ikon, tekst, start, besparelse_kr }]` | the section "Gode tidspunkter" (hidden when empty) |
 | `fejl` | `["Mangler: sensor.x"]` | a small warning box under the top block |
+| `forslag_nye` | `{ tid, status, afviste, enheder: [...], standby: [...], graenser: { dage, niveauer: [{ id, navn, nu, forslag, top_pct, timer_om_ugen }] } }` | b24: the panel "Forslag" – suggested devices (`navn`, `tekst`, `kategori_navn`, `handling_tekst`, `kr_aar`, `forsigtig`) with "Tilføj"/"Afvis", the high standby section and the limit table with "Brug forslaget" (hidden when absent) |
 
 ## Optional: light profiles and extras
 

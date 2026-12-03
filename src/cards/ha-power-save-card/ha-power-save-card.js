@@ -394,6 +394,7 @@ class HAPowerSaveCard extends HTMLElement {
           <section class="panel"><h3>Plan</h3>${c.price_card ? `<div id="price" class="price"></div>` : ""}<div id="plan"></div></section>
           <details class="panel" id="mx" ${c.parts_setup ? "" : "hidden"}><summary><h3>Tilpas niveauer</h3><span>Hvad hvert niveau slukker</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="matrix"></div></details>
           ${(c.settings || []).length ? `<details class="panel" id="st"><summary><h3>Indstillinger</h3><span>Grænser og tider</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="settings"></div></details>` : ""}
+          <details class="panel" id="sg" hidden><summary><h3>Forslag</h3><span id="sgSub">Flere enheder og bedre grænser</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="sgb"></div></details>
           <details class="panel" id="lp" hidden><summary><h3>Lysprofiler</h3><span id="lpSub">Hvilke lamper tænder svagt</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="lpb"></div></details>
           <section class="panel" id="exP" hidden><div id="extra"></div></section>
           <section class="panel"><div id="about"></div></section>
@@ -435,6 +436,7 @@ class HAPowerSaveCard extends HTMLElement {
     const mxOn = !!(this._cfg.parts_setup || this._b10()), mxEl = this.shadowRoot.getElementById("mx"); if (mxEl.hidden === mxOn) mxEl.hidden = !mxOn;
     if (mxOn && !((this._add || this._adv || this._kEdit || this._help) && this._sig.has("matrix"))) this._patch("matrix", this._matrixHtml()); // held still while a device is being added or "Sluk med bekræft" is open
     if ((this._cfg.settings || []).length) this._patch("settings", this._settings());
+    const sg = this._sugHtml(), sgEl = this.shadowRoot.getElementById("sg"); if (sgEl && sgEl.hidden !== !sg) sgEl.hidden = !sg; if (sg) { this._patch("sgb", sg); this._patch("sgSub", this._sugSub()); }
     this._lightProfiles(); this._extras();
     this._patch("about", this._about());
   }
@@ -1344,6 +1346,50 @@ class HAPowerSaveCard extends HTMLElement {
         <button class="stp" data-act="step" data-entity="${esc(id)}" data-dir="1" aria-label="${esc(name)} op" ${v != null && v >= num(a.max) ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon></button></div></div>`;
     }).join("")}</div>`;
   }
+  // --- b24: suggestions (new devices, own section for high standby, level limits) --------------------------------
+  _sug() { const f = this._extra("forslag_nye"); return f && typeof f === "object" && !Array.isArray(f) ? f : null; }
+  _sugSub() {
+    const f = this._sug(); if (!f) return "";
+    const n = (f.enheder || []).length + (f.standby || []).length;
+    return n ? `${n} ${n === 1 ? "forslag" : "forslag"} til flere enheder` : "Flere enheder og bedre grænser";
+  }
+  _sugRow(x) {
+    const id = esc(x.entity_id), busy = this._sgBusy === x.entity_id;
+    const safe = x.forsigtig ? `<small class="sg-s"><ha-icon icon="mdi:shield-check-outline"></ha-icon>Slukkes aldrig, mens den bruges</small>` : "";
+    return `<div class="sg-r"><div class="pm"><b>${esc(x.navn || x.entity_id)}</b><small>${esc(x.tekst || "")}</small>
+      <small class="sg-m"><span class="chip info">${esc(x.kategori_navn || "Andet")}</span>Anbefaling: <b>${esc(x.handling_tekst || "")}</b></small>${safe}</div>
+      <div class="sg-k"><b>${psKr0(x.kr_aar)} kr</b><small>om året</small></div>
+      <div class="le-b sg-b"><button class="btn sm pri" data-act="sg-add" data-id="${id}" ${busy ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon>Tilføj</button><button class="btn sm" data-act="sg-no" data-id="${id}" ${busy ? "disabled" : ""}>Afvis</button></div></div>`;
+  }
+  _sugHtml() {
+    const f = this._sug(); if (!f) return "";
+    const dev = Array.isArray(f.enheder) ? f.enheder.filter((x) => x && x.entity_id) : [];
+    const sb = Array.isArray(f.standby) ? f.standby.filter((x) => x && x.entity_id) : [];
+    const when = f.tid ? psDate(f.tid) : "";
+    const head = `<p class="lead">${when ? `Sidst gennemgået ${esc(when)}. ` : "Gennemgås én gang om ugen. "}${this._infoBtn("sg", "Sådan virker forslagene")}</p>${this._infoText("sg", SG_HELP)}`;
+    const msg = this._sgMsg ? `<p class="it">${esc(this._sgMsg)}</p>` : "";
+    const run = `<div class="le-b"><button class="btn sm" data-act="sg-run" ${this._sgRun ? "disabled" : ""}><ha-icon icon="mdi:magnify"></ha-icon>${this._sgRun ? "Ser efter …" : "Se efter nu"}</button>${f.afviste ? `<button class="btn sm" data-act="sg-undo">Vis ${f.afviste} afviste igen</button>` : ""}</div>`;
+    let body = "";
+    if (f.status === "fejl") body += `<p class="lead">Målerne kunne ikke læses denne gang. Der prøves igen i morgen.</p>`;
+    body += `<h4 class="sg-h">Nye enheder</h4>` + (dev.length ? dev.map((x) => this._sugRow(x)).join("") : `<p class="lead">${f.tid ? "Ingen nye forslag lige nu – det der kan spare noget, er allerede med." : "Der er ikke set efter endnu."}</p>`);
+    if (sb.length) body += `<h4 class="sg-h">Bruger strøm hele tiden</h4><p class="lead">Disse står og bruger strøm, også når de ikke bruges.</p>` + sb.map((x) => this._sugRow(x)).join("");
+    return head + msg + body + this._sugLimits(f.graenser) + run;
+  }
+  _sugLimits(g) {
+    if (!g || !Array.isArray(g.niveauer) || !g.niveauer.length) return "";
+    const same = g.niveauer.every((r) => Math.abs(Number(r.nu) - Number(r.forslag)) < 0.005);
+    const rows = g.niveauer.map((r) => `<tr><th>${esc(r.navn)}</th><td>${psKr(r.nu)} kr</td><td><b>${psKr(r.forslag)} kr</b></td><td>de ${esc(String(r.top_pct).replace(".", ","))} % dyreste timer<br><small>ca. ${esc(String(Math.round(r.timer_om_ugen)))} timer om ugen</small></td></tr>`).join("");
+    return `<h4 class="sg-h">Forslag til grænser</h4><p class="lead">Ud fra priserne de sidste ${esc(String(g.dage || ""))} dage.</p>
+      <div class="sg-t"><table><thead><tr><th>Niveau</th><th>Nu</th><th>Forslag</th><th>Bruges i</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${same ? `<p class="lead">Grænserne passer allerede med forslaget.</p>` : `<div class="le-b"><button class="btn sm pri" data-act="sg-limits" ${this._sgBusy === "limits" ? "disabled" : ""}><ha-icon icon="mdi:check"></ha-icon>Brug forslaget</button></div>`}`;
+  }
+  async _sugAct(service, data, busyKey, ok) {
+    this._sgBusy = busyKey; this._sgMsg = null; if (service === "analyser_forslag") this._sgRun = true; this._update();
+    try { await this._call("sparetilstand", service, data); this._sgMsg = ok; }
+    catch (err) { this._sgMsg = `Det lykkedes ikke: ${err?.message || err}`; }
+    this._sgBusy = null; this._sgRun = false; this._update();
+  }
+
   _about() {
     const c = this._cfg;
     const bx = this._extra("besparelse");
@@ -1368,6 +1414,11 @@ class HAPowerSaveCard extends HTMLElement {
     }
     else if (a === "ps-skip") { const v = el.dataset.v === "1"; this._pend.set(`skip:${el.dataset.id}`, { v, t: Date.now() }); this._call("sparetilstand", "spring_periode", { start: el.dataset.id, spring: v }); this._update(); }
     else if (a === "ps-lock") { const v = el.dataset.v || ""; this._pend.set(`lock:${el.dataset.dag}`, { v, t: Date.now() }); this._call("sparetilstand", "laas_niveau", { dato: el.dataset.dag, niveau: v }); this._update(); }
+    else if (a === "sg-add") this._sugAct("tilfoej_forslag", { entity_id: el.dataset.id }, el.dataset.id, "Tilføjet – den står nu i listen under Tilpas niveauer.");
+    else if (a === "sg-no") this._sugAct("afvis_forslag", { entity_id: el.dataset.id }, el.dataset.id, "Den bliver ikke foreslået igen.");
+    else if (a === "sg-undo") this._sugAct("afvis_forslag", { entity_id: "*", fortryd: true }, "undo", "De afviste kan blive foreslået igen ved næste gennemgang.");
+    else if (a === "sg-run") this._sugAct("analyser_forslag", {}, "run", "Færdig – listen er opdateret.");
+    else if (a === "sg-limits") this._sugAct("brug_graenseforslag", {}, "limits", "Grænserne er sat til forslaget.");
     else if (a === "ps-info") { this._info = this._info === el.dataset.k ? null : el.dataset.k; this._update(); }
     else if (a === "sort") {
       this._sortPick = this._sortMode() === "impact" ? "order" : "impact";
@@ -1458,6 +1509,11 @@ class HAPowerSaveCard extends HTMLElement {
   }
 }
 
+const SG_HELP = "Én gang om ugen ser Sparetilstand på alle strømmålere i huset og sammenligner med elprisen time for time. Forslagene er kun enheder, der kan tændes og slukkes, som ikke allerede er med, og som ikke står under «Rør aldrig disse». Beløbet er, hvad I cirka sparer om året. Køleskabe, frysere, netværk, alarm og computere slukkes aldrig bare: de får «Sluk med bekræft», så de aldrig slukkes, mens de bruges, og et køleskab højst en time ad gangen. Vaskemaskine, opvaskemaskine og tørretumbler får et forslag om at starte, når strømmen er billigst. Grænserne foreslås ud fra de sidste måneders priser.";
+const MONTHS = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
+function psDate(t) { const d = new Date(Number(t) * 1000); return Number.isNaN(d.getTime()) ? "" : `${d.getDate()}. ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; }
+function psKr0(v) { return Math.round(Number(v) || 0).toLocaleString("da-DK"); }
+function psKr(v) { return (Number(v) || 0).toLocaleString("da-DK", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 const CSS = `
 :host{display:block;container-type:inline-size;--ra:var(--dashboard-accent,var(--primary-color,#38bdf8));--rok:var(--dashboard-success,var(--success-color,#20e3a2));--rwarn:var(--dashboard-warning,var(--warning-color,#f59e0b));--rbad:var(--dashboard-danger,var(--error-color,#ff5d7a));--l:var(--divider-color,rgba(255,255,255,.12));--s:color-mix(in srgb,var(--primary-text-color) 4%,transparent);--in:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);--m:var(--secondary-text-color);--lv-let:#4ade80;--lv-mellem:#fbbf24;--lv-fuld:#f87171;color:var(--primary-text-color);font-family:var(--primary-font-family,inherit)}
 *{box-sizing:border-box}button{font:inherit;color:inherit;margin:0}
@@ -1627,6 +1683,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid var(--ra);outline-o
 .qs{display:grid;gap:10px}
 .qb{display:grid;gap:12px;padding:14px;border-radius:18px;border:1px solid color-mix(in srgb,var(--rwarn) 65%,transparent);background:color-mix(in srgb,var(--rwarn) 12%,transparent)}
 .qh{display:flex;gap:10px;align-items:flex-start}.qh>ha-icon{flex:none;--mdc-icon-size:24px;margin-top:1px;color:var(--rwarn)}.qt{min-width:0}.qt b{display:block;font-size:16px;font-weight:800}.qt p{margin:3px 0 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}.qt small{display:block;margin-top:4px;font-size:12.5px;color:var(--m)}
+.sg-r{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:10px 0;border-top:1px solid var(--l)}.sg-r .pm small{display:block}.sg-m{display:flex!important;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.sg-s{display:flex!important;align-items:center;gap:4px;margin-top:2px}.sg-s ha-icon{--mdc-icon-size:15px}.sg-k{text-align:right;white-space:nowrap}.sg-k small{display:block;opacity:.7}.sg-b{grid-column:1/-1;margin-top:0}.sg-h{margin:14px 0 4px;font-size:14px}.sg-t{overflow-x:auto}.sg-t table{width:100%;border-collapse:collapse;font-size:13px}.sg-t th,.sg-t td{text-align:left;padding:6px 6px;border-top:1px solid var(--l);vertical-align:top}.sg-t thead th{opacity:.7;font-weight:600}
 .qk{display:flex;flex-wrap:wrap;gap:8px}.qk .btn{flex:1 1 130px;min-height:48px}
 .pl-r{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .btn.sm{min-height:36px;padding:5px 12px;border-radius:11px;font-size:13px}.btn.sm ha-icon{--mdc-icon-size:16px}
