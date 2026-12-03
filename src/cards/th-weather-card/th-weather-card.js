@@ -176,7 +176,7 @@ const CSS = `
   .cel{padding:10px 12px}.mn svg{width:52px!important}.mn small{display:inline;margin-right:8px}.cast small{display:none}.bi{width:80px}}
 /* detaljer */
 .c{border-left:calc(var(--dashboard-left-accent-width,0) * 4px) solid var(--dashboard-accent,var(--ice))}
-.warns{display:grid;gap:6px;margin:14px 22px 0}
+.warns{display:grid;gap:6px;margin:14px 22px 0}.warns:empty{display:none}
 .wn{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;font-size:12px;color:var(--mut);background:color-mix(in srgb,var(--c) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 32%,transparent)}
 .wn svg{color:var(--c);margin-top:1px}.wn b{display:block;color:var(--ink);font-size:13px;font-weight:600}
 .dt{border-top:1px solid var(--hair);margin-top:4px;padding:14px 22px 20px;background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,.05))}
@@ -258,6 +258,7 @@ class ThWeatherCard extends HTMLElement {
     const spark = `<div class="vis rr"><svg viewBox="0 0 44 44" id="rr-sp" style="display:block;width:100%;height:100%;overflow:visible"></svg></div>`;
     this._r.innerHTML = `<style>${CSS}</style><div class="c" id="c"><div class="sky" id="sky"></div>
       <div class="top"><div class="loc"><i></i><span id="loc">Vejret nu</span></div><div class="r" id="chips"></div></div>
+      <div class="warns" id="warns"></div>
       <div class="main"><div class="now"><div id="bi"></div><div><div class="big" id="temp">–</div></div><div style="min-width:0"><div class="cd" id="cd">–</div><div class="meta" id="meta"></div></div></div>
         <div class="cel" id="cel"></div></div>
       <div class="cast" id="cast"></div>
@@ -265,7 +266,7 @@ class ThWeatherCard extends HTMLElement {
         ${tile('pres', 'Lufttryk', 'gauge', '#b7a4ff', baro)}${tile('dew', 'Dugpunkt', 'dew', '#6be3a8', '', '<div class="meter"><i></i></div>')}${tile('vis', 'Sigtbarhed', 'eye', '#6be3a8', '', '<div class="meter"><i></i></div>')}${tile('uv', 'UV‑indeks', 'uv', '#ffd27a', '', '<div class="meter uv"><em></em></div>')}</div>
       <div class="hh"><span>Time for time</span><span class="sum" id="hsum"></span><div class="tabs" id="tabs"><button data-h="24">24 t</button><button data-h="48">48 t</button></div></div>
       <div class="hs" id="hs"><div class="in" id="hin"><svg id="hsvg"></svg><div class="tip" id="tip"></div></div></div>
-      <div class="warns" id="warns"></div><div class="dt" id="dt" hidden><div class="dtabs" id="dtabs"></div><div class="dbody" id="dbody"></div></div></div>`;
+      <div class="dt" id="dt" hidden><div class="dtabs" id="dtabs"></div><div class="dbody" id="dbody"></div></div></div>`;
     this._r.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', +b.dataset.h === this._hrs); b.onclick = () => { this._hrs = +b.dataset.h; this._r.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); this._hk = null; this.hourly(); }; });
     const svg = this.$('hsvg'), tip = this.$('tip');
     // Touch: et tryk viser også skiltet, og det skjules igen efter lidt tid (Claude AI, 2026-10-18)
@@ -312,9 +313,9 @@ class ThWeatherCard extends HTMLElement {
     const st = this.s(this.PX + 'temperatur');
     this.set('loc', `Vejret nu${st?.attributes?.station ? ' · ' + st.attributes.station : ''}${st?.attributes?.målt ? ' · målt ' + hhmm(new Date(st.attributes.målt)) : ''}`);
     const nw = this.d('varsler'), lyn = this.d('lyn_sidste_30_min');
-    this.set('chips', (nw > 0 ? `<span class="chip pl" style="--c:var(--coral)"><i></i>${nw} varsel${nw > 1 ? 'er' : ''}</span>` : '')
-      + (lyn > 0 ? `<span class="chip pl" style="--c:var(--amber)">${ico('flash', 12, 2)}${fmt(lyn, 0)} lyn · 30 min</span>` : '')
-      + (!nw && !(lyn > 0) ? `<span class="chip" style="--c:var(--emer)">Ingen varsler</span>` : ''));
+    // Warnings are shown in full at the top of the card, so no warning chip here (user, 2026-12-03)
+    this.set('chips', (lyn > 0 ? `<span class="chip pl" style="--c:var(--amber)">${ico('flash', 12, 2)}${fmt(lyn, 0)} lyn · 30 min</span>` : '')
+      );
     // ikon + temperatur (tæller op)
     const ik = ic + (ic === 'moon' || ic === 'pmoon' ? Math.round(moonPhase() * 28) : '');
     if (this._ik !== ik) { this._ik = ik; this.$('bi').innerHTML = bigIcon(ic); }
