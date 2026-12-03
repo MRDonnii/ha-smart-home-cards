@@ -169,3 +169,16 @@ All optional – with none of them the card looks as before. Read from the `part
 ## Optional: light profiles and extras
 
 Read from the `parts` sensor; all optional. `lysprofiler` (list of rooms `{ rum, navn, aktiv, lamper: [{ id, navn, gruppe }], profil: null | { lys, pct, mork, altid, niveauer, lux, lux_max } }`) gives the collapsed section "Lysprofiler"; tapping a room edits it inline (lamps, brightness, "only when dark", "always dim") and calls `sparetilstand.set_lysprofil` `{ area_id, lys, pct, mork, altid }` or `sparetilstand.slet_lysprofil` `{ area_id }`. `funktioner` (`lysprofiler`, `dagsrapport`, `tomt_hus_fuld`, `maskineforslag`, `forvarmning`, booleans) gives the "Ekstra" switches, which toggle `switch.sparetilstand_<name>`.
+
+## Optional: Sundhedstjek, Prøv i morgen, Kopiér opsætning (Sparetilstand 0.1.0b26)
+
+Shown only when the parts sensor has a `sundhed` attribute (the integration from 0.1.0b26):
+
+- `sundhed`: `{ ok, tid, antal, tjekket, problemer: [{ entity_id, navn, tekst, slags }], besked_sendt_for }`. The panel
+  "Sundhedstjek" shows "Alt klar" or the list, and a warning at the top of the card lists what must be looked at.
+  "Tjek nu" calls `sparetilstand.sundhedstjek`.
+- "Prøv i morgen" calls `sparetilstand.proev_i_morgen` (response only, touches nothing) and shows the levels, a
+  timeline of what is switched and put back, and a table per part.
+- "Kopiér opsætning": `sparetilstand.eksporter_opsaetning` (download as a file or copy as text, or the backup from
+  before the last import) and `sparetilstand.importer_opsaetning` (check first, then map or skip each device or room
+  this Home Assistant does not have, then import; the phones only when ticked).

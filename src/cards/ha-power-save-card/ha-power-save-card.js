@@ -6,6 +6,7 @@
 // domain: input_boolean/switch turn_on/off, input_select/select select_option, input_number/number and input_text/text
 // set_value; the level in use may be an input_select or a sensor.
 import { keepScroll } from "../shared/keep-scroll.js";
+import { Drift, DRIFT_CSS, healthWarn } from "./drift.js";
 import { psNow, money, moneyRound, definite, left, pauseWhen, levelName as LN, levelNames, levelColors } from "../shared/power-save.js";
 
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -314,6 +315,7 @@ class HAPowerSaveCard extends HTMLElement {
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
     this.shadowRoot.addEventListener("change", (e) => {
       const el = e.target;
+      if (Drift.change(this, el)) return; // b26 (drift.js)
       if (el?.id === "lbDev") { this._lbDev = el.value || ""; this._lbN = LOG_STEP; this._lbRows = null; this._lbKey = null; this._logbook(); return; }
       if (el?.dataset?.dmk) { this._kCall("set_kategori", { del: el.dataset.dmk, kategori: el.value || null }); return; }
       if (el?.dataset?.dmv) { this._cellPend.set(`${el.dataset.dmv}|${VAEK}`, { v: el.value, t: Date.now() }); this._call("sparetilstand", "set_vaek", { del: el.dataset.dmv, handling: el.value }); this._remx(); return; }
@@ -406,7 +408,7 @@ class HAPowerSaveCard extends HTMLElement {
   _mount() {
     if (!this._cfg || !this.shadowRoot) return;
     const c = this._cfg;
-    this.shadowRoot.innerHTML = `<style>${CSS}</style><ha-card lang="da">
+    this.shadowRoot.innerHTML = `<style>${CSS}${DRIFT_CSS}</style><ha-card lang="da">
       <div id="hero"></div><div id="qs" hidden></div><div id="errs"></div>
       <div class="cols">
         <div class="col">
@@ -420,6 +422,9 @@ class HAPowerSaveCard extends HTMLElement {
           <details class="panel" id="mx" ${c.parts_setup ? "" : "hidden"}><summary><h3>Tilpas niveauer</h3><span>Hvad hvert niveau slukker</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="matrix"></div></details>
           ${(c.settings || []).length ? `<details class="panel" id="st"><summary><h3>Indstillinger</h3><span>Grænser og tider</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="settings"></div></details>` : ""}
           <details class="panel" id="sg" hidden><summary><h3>Forslag</h3><span id="sgSub">Flere enheder og bedre grænser</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="sgb"></div></details>
+          <details class="panel" id="hc" hidden><summary><h3>Sundhedstjek</h3><span id="hcSub">Virker alt?</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="hcb"></div></details>
+          <details class="panel" id="tr" hidden><summary><h3>Prøv i morgen</h3><span>Se hvad der sker – uden at røre noget</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="trb"></div></details>
+          <details class="panel" id="cp" hidden><summary><h3>Kopiér opsætning</h3><span>Gem som fil eller indlæs</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="cpb"></div></details>
           <details class="panel" id="lp" hidden><summary><h3>Lysprofiler</h3><span id="lpSub">Hvilke lamper tænder svagt</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="lpb"></div></details>
           <section class="panel" id="moP" hidden><div id="month"></div></section>
           <details class="panel" id="lbP" hidden><summary><h3>Logbog</h3><span id="lbSub">Hvad der er sket de sidste 7 dage</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="lb"></div></details>
@@ -464,6 +469,7 @@ class HAPowerSaveCard extends HTMLElement {
     if (mxOn && !((this._add || this._adv || this._kEdit || this._help) && this._sig.has("matrix"))) this._patch("matrix", this._matrixHtml()); // held still while a device is being added or "Sluk med bekræft" is open
     if ((this._cfg.settings || []).length) this._patch("settings", this._settings());
     const sg = this._sugHtml(), sgEl = this.shadowRoot.getElementById("sg"); if (sgEl && sgEl.hidden !== !sg) sgEl.hidden = !sg; if (sg) { this._patch("sgb", sg); this._patch("sgSub", this._sugSub()); }
+    Drift.render(this, this._s(this._cfg.parts)); // b26: Sundhedstjek, Prøv i morgen, Kopiér opsætning (drift.js)
     this._lightProfiles(); this._month(); this._logbook(); this._extras();
     this._patch("about", this._about());
   }
@@ -509,7 +515,7 @@ class HAPowerSaveCard extends HTMLElement {
       const open = !!this._nmOpen, txt = nm.length === 1 ? "1 del uden måler – ingen besparelse vises for den" : `${nm.length} dele uden måler – ingen besparelse vises for dem`;
       return `<p><button class="wl" data-act="nm-open" aria-expanded="${open}">${esc(txt)}<ha-icon icon="mdi:chevron-${open ? "up" : "down"}"></ha-icon></button></p>${open ? `<ul class="wlist">${nm.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}`;
     }).filter(Boolean);
-    return this._checks() + (items.length ? `<div class="warn" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><div>${items.join("")}</div></div>` : "");
+    return healthWarn(this._extra("sundhed")) + this._checks() + (items.length ? `<div class="warn" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><div>${items.join("")}</div></div>` : "");
   }
   _ideas() {
     const f = this._extra("forslag");
@@ -672,6 +678,7 @@ class HAPowerSaveCard extends HTMLElement {
   }
   _input(e) {
     const el = e.target;
+    if (Drift.input(this, el)) return; // b26 (drift.js)
     if ((el?.id === "kNew" || el?.id === "kRen") && this._kEdit) { this._kEdit.v = el.value; return; }
     if (el?.id === "dmQ" && this._add) { this._add.q = el.value; const box = this.shadowRoot.getElementById("dmRes"); if (box) box.innerHTML = this._addResults(this._pa().del_matrix, el.value); return; }
     if (el?.dataset?.lp === "pct" && this._ed) {
@@ -1540,6 +1547,7 @@ class HAPowerSaveCard extends HTMLElement {
   _click(e) {
     const el = e.target.closest("[data-act]"); if (!el || el.disabled) return;
     const c = this._cfg, a = el.dataset.act;
+    if (Drift.click(this, a, el)) return; // b26 (drift.js)
     if (a === "power") this._set(c.entity, this._v(c.entity) === "on" ? "off" : "on");
     else if (a === "ps-pause") this._send("pause", this._pauseSig(), "pause", el.dataset.rest ? { resten_af_dagen: true } : { timer: Number(el.dataset.h) });
     else if (a === "ps-cheap") { el.disabled = true; this._call("sparetilstand", "start_til_billig", {}); }
