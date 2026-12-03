@@ -91,10 +91,11 @@ export function totalSaving(b, now = new Date()) {
   return `Forventet besparelse ${fc}${when ? ` (${when})` : ""}`;
 }
 
-const FN_SW = { lysprofiler: "switch.sparetilstand_lysprofiler", dagsrapport: "switch.sparetilstand_dagsrapport", tomt_hus_fuld: "switch.sparetilstand_tomt_hus_fuld", maskineforslag: "switch.sparetilstand_maskineforslag", forvarmning: "switch.sparetilstand_forvarmning", tjek: "switch.sparetilstand_tjek", slutrapport: "switch.sparetilstand_slutrapport" };
-const FN_NAMES = { lysprofiler: ["Lysprofiler", "Bestemmer hvilke lamper der tænder svagt"], dagsrapport: ["Dagsrapport", "En kort opsummering af dagens besparelse"], tomt_hus_fuld: ["Høj når alle er væk", "Højeste niveau, mens ingen er hjemme"], maskineforslag: ["Starttids-forslag til maskiner", "Foreslår billige tidspunkter"], forvarmning: ["Forvarm før dyre perioder", "Varmer lidt ekstra op, før det bliver dyrt"], tjek: ["Tjek efter hver handling", "Ser efter, at enheden faktisk slukkede eller tændte"], slutrapport: ["Besked hvis noget ikke kom tilbage", "Tjekker alt, når perioden slutter"] };
+const FN_SW = { lysprofiler: "switch.sparetilstand_lysprofiler", dagsrapport: "switch.sparetilstand_dagsrapport", tomt_hus_fuld: "switch.sparetilstand_tomt_hus_fuld", maskineforslag: "switch.sparetilstand_maskineforslag", forvarmning: "switch.sparetilstand_forvarmning", tjek: "switch.sparetilstand_tjek", slutrapport: "switch.sparetilstand_slutrapport", maanedsrapport: "switch.sparetilstand_maanedsrapport" };
+const FN_NAMES = { lysprofiler: ["Lysprofiler", "Bestemmer hvilke lamper der tænder svagt"], dagsrapport: ["Dagsrapport", "En kort opsummering af dagens besparelse"], tomt_hus_fuld: ["Høj når alle er væk", "Højeste niveau, mens ingen er hjemme"], maskineforslag: ["Starttids-forslag til maskiner", "Foreslår billige tidspunkter"], forvarmning: ["Forvarm før dyre perioder", "Varmer lidt ekstra op, før det bliver dyrt"], tjek: ["Tjek efter hver handling", "Ser efter, at enheden faktisk slukkede eller tændte"], slutrapport: ["Besked hvis noget ikke kom tilbage", "Tjekker alt, når perioden slutter"], maanedsrapport: ["Månedsrapport", "En besked den 1. med sidste måneds besparelse"] };
 /** b20: the longer plain-Danish explanation behind the (i) of a switch under "Ekstra". */
 const FN_INFO = {
+  maanedsrapport: "Den 1. i hver måned kommer en kort besked på telefonen om, hvad der blev sparet i måneden før, og hvad der sparede mest. Rapporten kan altid ses her i kortet under Månedsrapport, også når beskeden er slået fra.",
   tjek: "Når Sparetilstand slukker, tænder eller indstiller noget, ser den efter et par sekunder, om det skete. Er det ikke sket, prøver den igen op til tre gange, med længere pause hver gang. Virker det stadig ikke, får I én samlet besked. Ændrer en person selv enheden imens, prøver den ikke igen.",
   slutrapport: "Når perioden er slut, og alt er sat tilbage, tjekkes hver enhed. Er alt i orden, kommer der ingen besked – det står bare her i kortet. Er noget ikke kommet tilbage, kommer der en besked på telefonen med listen og en knap «Prøv igen».",
 };
@@ -123,6 +124,26 @@ export function span(a, b) {
 }
 
 export const LEVELS = ["Let", "Mellem", "Fuld"];
+// b23: log book and month report (Claude AI, 2026-12-03)
+const LOG_INFO = "Her kan du se, hvad Sparetilstand har gjort de sidste 7 dage: hvad der blev slukket, tændt og sat tilbage, hvad den spurgte om, og hvad der blev svaret. Står der «Sparetilstand», skete det af sig selv. Står der et navn, var det en person. Vælg en enhed for kun at se den.";
+const MONTH_INFO = "Det, der er sparet i måneden, lagt sammen dag for dag – på samme måde som «Sparet i dag». Kun enheder med en måler tælles med. Den 1. i måneden kommer en kort besked på telefonen (kan slås fra under Ekstra).";
+const LOG_ICON = { slukket: "mdi:power-off", taendt: "mdi:power", skruet_ned: "mdi:arrow-down-circle-outline", aendret: "mdi:tune-variant", sat_tilbage: "mdi:restore", overstyret: "mdi:hand-back-right-outline", spurgt: "mdi:help-circle-outline", svaret: "mdi:message-reply-text-outline", til: "mdi:leaf", fra: "mdi:leaf-off", pause: "mdi:pause-circle-outline", fortsat: "mdi:play-circle-outline" };
+const MONTHS = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
+const LOG_STEP = 25;
+/** "I dag", "I går" or "3. december" for an ISO date (yyyy-mm-dd), seen from `now`. */
+export function logDay(iso, now) {
+  const [y, m, d] = String(iso || "").split("-").map(Number); if (!y || !m || !d) return String(iso || "");
+  const day = new Date(y, m - 1, d), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((today - day) / 864e5);
+  return diff === 0 ? "I dag" : diff === 1 ? "I går" : `${d}. ${MONTHS[m - 1]}${y !== now.getFullYear() ? ` ${y}` : ""}`;
+}
+/** The small line under a log entry: who, why and how many times ("Sparetilstand · Sparer på niveau Mellem · 3 gange, sidst 14.40"). */
+export function logSub(e) {
+  const out = [e?.hvem, e?.hvorfor].filter(Boolean).map(String);
+  const n = Number(e?.n) || 1;
+  if (n > 1) out.push(`${n} gange${e?.sidst_tid ? `, sidst ${e.sidst_tid}` : ""}`);
+  return out.join(" · ");
+}
 const ALL_LEVELS = ["Let", "Mellem", "Fuld", "Niveau4", "Niveau5"]; // the integration's fixed level ids (b10)
 // Matrix keys (see README): l light choice, p decorations, s screen, k standby plugs, u extractor fan, v heat pumps, e ventilation.
 export const KEYS = ["l", "p", "s", "k", "u", "v", "e"];
@@ -293,6 +314,7 @@ class HAPowerSaveCard extends HTMLElement {
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
     this.shadowRoot.addEventListener("change", (e) => {
       const el = e.target;
+      if (el?.id === "lbDev") { this._lbDev = el.value || ""; this._lbN = LOG_STEP; this._lbRows = null; this._lbKey = null; this._logbook(); return; }
       if (el?.dataset?.dmk) { this._kCall("set_kategori", { del: el.dataset.dmk, kategori: el.value || null }); return; }
       if (el?.dataset?.dmv) { this._cellPend.set(`${el.dataset.dmv}|${VAEK}`, { v: el.value, t: Date.now() }); this._call("sparetilstand", "set_vaek", { del: el.dataset.dmv, handling: el.value }); this._remx(); return; }
       if (el?.dataset?.vkd != null) { this._call("sparetilstand", "vaek_forsinkelse", { minutter: Number(el.value) }); return; }
@@ -398,6 +420,8 @@ class HAPowerSaveCard extends HTMLElement {
           <details class="panel" id="mx" ${c.parts_setup ? "" : "hidden"}><summary><h3>Tilpas niveauer</h3><span>Hvad hvert niveau slukker</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="matrix"></div></details>
           ${(c.settings || []).length ? `<details class="panel" id="st"><summary><h3>Indstillinger</h3><span>Grænser og tider</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="settings"></div></details>` : ""}
           <details class="panel" id="lp" hidden><summary><h3>Lysprofiler</h3><span id="lpSub">Hvilke lamper tænder svagt</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="lpb"></div></details>
+          <section class="panel" id="moP" hidden><div id="month"></div></section>
+          <details class="panel" id="lbP" hidden><summary><h3>Logbog</h3><span id="lbSub">Hvad der er sket de sidste 7 dage</span><ha-icon icon="mdi:chevron-down"></ha-icon></summary><div id="lb"></div></details>
           <section class="panel" id="exP" hidden><div id="extra"></div></section>
           <section class="panel"><div id="about"></div></section>
         </div>
@@ -438,7 +462,7 @@ class HAPowerSaveCard extends HTMLElement {
     const mxOn = !!(this._cfg.parts_setup || this._b10()), mxEl = this.shadowRoot.getElementById("mx"); if (mxEl.hidden === mxOn) mxEl.hidden = !mxOn;
     if (mxOn && !((this._add || this._adv || this._kEdit || this._help) && this._sig.has("matrix"))) this._patch("matrix", this._matrixHtml()); // held still while a device is being added or "Sluk med bekræft" is open
     if ((this._cfg.settings || []).length) this._patch("settings", this._settings());
-    this._lightProfiles(); this._extras();
+    this._lightProfiles(); this._month(); this._logbook(); this._extras();
     this._patch("about", this._about());
   }
 
@@ -503,6 +527,63 @@ class HAPowerSaveCard extends HTMLElement {
     host.hidden = !ok; if (!ok) return;
     const keys = Object.keys(FN_NAMES).filter((k) => k in f);
     this._patch("extra", `<h3>Ekstra</h3><div class="sws tight">${keys.map((k) => { const on = this._fnOn(k), info = FN_INFO[k], open = this._fnInfo === k; return `<div class="fnr"><button class="sw ${on ? "on" : ""}" data-act="fn" data-key="${k}" role="switch" aria-checked="${on}"><span><b>${esc(FN_NAMES[k][0])}</b><small>${esc(FN_NAMES[k][1])}</small></span><i></i></button>${info ? `<button class="dmx fni ${open ? "open" : ""}" data-act="fn-info" data-key="${k}" aria-expanded="${open}" aria-label="${esc(`Hvad ${FN_NAMES[k][0]} gør`)}"><ha-icon icon="mdi:information-outline"></ha-icon></button>` : ""}</div>${info && open ? `<p class="lead fnt">${esc(info)}</p>` : ""}`; }).join("")}</div>${this._checkInfo()}`);
+  }
+  // --- b23: month report and log book --------------------------------------------------------------------------
+  _moId() { return this._cfg.month || "sensor.sparetilstand_maanedsrapport"; }
+  _lbId() { return this._cfg.logbook || "sensor.sparetilstand_logbog"; }
+  /** "Sparet denne måned": the month so far (or a finished month picked in the chips), top devices, not counted. */
+  _month() {
+    const host = this.shadowRoot.getElementById("moP"), a = this._s(this._moId())?.attributes;
+    const cur = a?.denne_maaned, ok = !!(cur && typeof cur === "object");
+    if (host && host.hidden === ok) host.hidden = !ok; if (!ok) return;
+    const past = (Array.isArray(a.tidligere) ? a.tidligere : []).filter((m) => m && m.maaned);
+    const list = [cur, ...past.filter((m) => m.maaned !== cur.maaned)].slice(0, 13);
+    const sel = list.find((m) => m.maaned === this._moPick) || cur;
+    const chips = list.length > 1 ? `<div class="pc mo-c">${list.map((m, i) => `<button class="chip ${m === sel ? "ok" : ""}" data-act="mo-pick" data-m="${esc(m.maaned)}" aria-pressed="${m === sel}">${esc(i === 0 ? "Denne måned" : up(m.navn))}</button>`).join("")}</div>` : "";
+    const top = (Array.isArray(sel.enheder) ? sel.enheder : []).filter((x) => x && Number(x.kr) > 0).slice(0, 5);
+    const max = Math.max(...top.map((x) => Number(x.kr)), 0.01);
+    const bars = top.length ? `<ul class="mo-t">${top.map((x) => `<li><span class="mo-n">${esc(x.navn)}${x.beregnet ? ` <small>(regnet ud)</small>` : ""}</span><span class="mo-b"><i style="width:${Math.max(4, Math.round((Number(x.kr) / max) * 100))}%"></i></span><b>${esc(fmtKr(x.kr))}</b></li>`).join("")}</ul>` : "";
+    const lines = (Array.isArray(sel.linjer) ? sel.linjer : []).filter((l, i) => i !== 1 || !top.length); // the "Mest sparet" line is shown as bars
+    const title = sel === cur ? "Sparet denne måned" : `Sparet i ${sel.navn}`;
+    this._patch("month", `<div class="hrow"><h3>${esc(title)}</h3>${this._infoBtn("month", "Hvordan regnes månedsrapporten?")}</div>${this._infoText("month", MONTH_INFO)}
+      <p class="mo-big"><b>${esc(fmtKr(sel.kr || 0))}</b><span>${esc(fmtKwh(sel.kwh || 0))}</span></p>${chips}${bars}
+      ${lines.map((l) => `<p class="lead">${esc(l)}</p>`).join("")}`);
+  }
+  /** Every entry of one device for the filter: the service `logbog` (all 7 days), fetched again when the sensor changes. */
+  async _lbFetch(dev) {
+    const key = `${dev}|${this._s(this._lbId())?.last_updated || ""}`;
+    if (this._lbKey === key || !this._hass?.callWS) return; this._lbKey = key;
+    try {
+      const r = await this._hass.callWS({ type: "call_service", domain: "sparetilstand", service: "logbog", service_data: { entity_id: dev }, return_response: true });
+      if (this._lbDev !== dev) return;
+      this._lbRows = Array.isArray(r?.response?.poster) ? r.response.poster : [];
+    } catch (err) { console.warn("ha-power-save-card", err); this._lbRows = null; this._lbKey = null; }
+    this._logbook();
+  }
+  /** b23 log book: what was switched off/on/put back/asked/answered, when, by whom and why – newest first, grouped per day. */
+  _logbook() {
+    const host = this.shadowRoot.getElementById("lbP"), st = this._s(this._lbId()), a = st?.attributes;
+    const ok = !!(a && Array.isArray(a.poster));
+    if (host && host.hidden === ok) host.hidden = !ok; if (!ok) return;
+    const devs = (Array.isArray(a.enheder) ? a.enheder : []).filter((d) => d && d.id);
+    const dev = devs.some((d) => d.id === this._lbDev) ? this._lbDev : "";
+    let rows = a.poster;
+    if (dev) {
+      if (this._svc("logbog")) { this._lbFetch(dev); rows = this._lbRows || a.poster.filter((e) => (e.enheder || []).includes(dev)); }
+      else rows = a.poster.filter((e) => (e.enheder || []).includes(dev));
+    }
+    const n = this._lbN || LOG_STEP, shown = rows.slice(0, n), now = new Date();
+    const sub = this.shadowRoot.getElementById("lbSub"); if (sub) sub.textContent = st.state && st.state !== "0" ? `${st.state} ${st.state === "1" ? "hændelse" : "hændelser"} det seneste døgn` : "Hvad der er sket de sidste 7 dage";
+    let day = "", body = "";
+    for (const e of shown) {
+      if (e.dato !== day) { if (day) body += "</ul>"; day = e.dato; body += `<p class="lb-d">${esc(logDay(day, now))}</p><ul class="lb">`; }
+      body += `<li class="lb-${esc(e.af || "")}"><span class="lb-t">${esc(e.klokken || "")}</span><ha-icon icon="${esc(LOG_ICON[e.type] || "mdi:circle-small")}"></ha-icon><span class="lb-x"><b>${esc(e.tekst || e.slags || "")}</b><small>${esc(logSub(e))}</small></span></li>`;
+    }
+    if (day) body += "</ul>";
+    const sel = devs.length ? `<label class="lb-f"><span>Enhed</span><select id="lbDev"><option value="">Alle enheder</option>${devs.map((d) => `<option value="${esc(d.id)}" ${d.id === dev ? "selected" : ""}>${esc(d.navn || d.id)}</option>`).join("")}</select></label>` : "";
+    const empty = shown.length ? "" : `<p class="lead">${dev ? "Intet for denne enhed de sidste 7 dage." : "Der er ikke sket noget endnu."}</p>`;
+    const more = rows.length > n ? `<button class="btn" data-act="lb-more">Vis flere (${rows.length - n} mere)</button>` : "";
+    this._patch("lb", `<div class="hrow">${sel}${this._infoBtn("log", "Hvad viser logbogen?")}</div>${this._infoText("log", LOG_INFO)}${empty}${body}${more}`);
   }
   /** Rooms with the optimistic (just saved) profile applied until HA confirms it. */
   _rooms() {
@@ -1423,6 +1504,8 @@ class HAPowerSaveCard extends HTMLElement {
     }
     else if (a === "ps-skip") { const v = el.dataset.v === "1"; this._pend.set(`skip:${el.dataset.id}`, { v, t: Date.now() }); this._call("sparetilstand", "spring_periode", { start: el.dataset.id, spring: v }); this._update(); }
     else if (a === "ps-lock") { const v = el.dataset.v || ""; this._pend.set(`lock:${el.dataset.dag}`, { v, t: Date.now() }); this._call("sparetilstand", "laas_niveau", { dato: el.dataset.dag, niveau: v }); this._update(); }
+    else if (a === "lb-more") { this._lbN = (this._lbN || LOG_STEP) + LOG_STEP; this._logbook(); }
+    else if (a === "mo-pick") { this._moPick = el.dataset.m || null; this._month(); }
     else if (a === "ps-info") { this._info = this._info === el.dataset.k ? null : el.dataset.k; this._update(); }
     else if (a === "sort") {
       this._sortPick = this._sortMode() === "impact" ? "order" : "impact";
@@ -1517,6 +1600,17 @@ class HAPowerSaveCard extends HTMLElement {
 }
 
 const CSS = `
+.hrow{display:flex;align-items:center;gap:8px;justify-content:space-between}.hrow h3{margin:0}
+.mo-big{display:flex;align-items:baseline;gap:10px;margin:10px 0 4px}.mo-big b{font-size:26px;font-weight:850}.mo-big span{color:var(--m);font-size:14px}
+.mo-c{margin:6px 0 4px}.mo-c .chip{cursor:pointer;font:inherit;font-size:12px;color:inherit}
+.mo-t{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:7px}.mo-t li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:8px;font-size:13.5px}
+.mo-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mo-n small{color:var(--m)}.mo-b{height:8px;border-radius:99px;background:var(--in);overflow:hidden}.mo-b i{display:block;height:100%;border-radius:99px;background:var(--rok)}
+.lb-f{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--m);min-width:0}.lb-f select{min-width:0;max-width:100%;font:inherit;color:var(--primary-text-color);background:var(--in);border:1px solid var(--l);border-radius:10px;padding:6px 8px}
+.lb-d{margin:12px 0 4px;font-size:12.5px;font-weight:800;color:var(--m);text-transform:none}
+.lb{list-style:none;margin:0;padding:0;display:grid;gap:2px}.lb li{display:grid;grid-template-columns:42px 22px minmax(0,1fr);align-items:start;gap:6px;padding:6px 0;border-bottom:1px solid var(--l)}
+.lb li:last-child{border-bottom:0}.lb-t{font-size:12.5px;color:var(--m);font-variant-numeric:tabular-nums;padding-top:2px}.lb ha-icon{--mdc-icon-size:18px;color:var(--m)}
+.lb-person ha-icon{color:var(--rwarn)}.lb-x{display:grid;min-width:0}.lb-x b{font-size:13.5px;font-weight:700;overflow-wrap:anywhere}.lb-x small{font-size:12px;color:var(--m);overflow-wrap:anywhere}
+#lbP .btn{margin-top:10px}
 :host{display:block;container-type:inline-size;--ra:var(--dashboard-accent,var(--primary-color,#38bdf8));--rok:var(--dashboard-success,var(--success-color,#20e3a2));--rwarn:var(--dashboard-warning,var(--warning-color,#f59e0b));--rbad:var(--dashboard-danger,var(--error-color,#ff5d7a));--l:var(--divider-color,rgba(255,255,255,.12));--s:color-mix(in srgb,var(--primary-text-color) 4%,transparent);--in:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);--m:var(--secondary-text-color);--lv-let:#4ade80;--lv-mellem:#fbbf24;--lv-fuld:#f87171;color:var(--primary-text-color);font-family:var(--primary-font-family,inherit)}
 *{box-sizing:border-box}button{font:inherit;color:inherit;margin:0}
 ha-card{display:flex;flex-direction:column;gap:16px;padding:16px;background:var(--dashboard-card-bg,var(--ha-card-background,var(--card-background-color)));border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--l));border-radius:var(--ha-card-border-radius,18px);box-shadow:var(--ha-card-box-shadow,none);overflow:hidden}
