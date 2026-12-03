@@ -87,17 +87,17 @@ export function overlay(plans, t0, t1, now = Date.now()) {
     const big = prog ? (vis.find((r) => r.t <= now && r.e > now) || vis[0]) : vis.reduce((m, r) => (r.e - r.t > m.e - m.t ? r : m));
     for (const r of vis) { const a = Math.max(r.t, t0), z = Math.min(r.e, t1), mid = (r.t + r.e) / 2;
       for (const pc of runPieces(a, z, p.lv)) { const l = pos(pc.t), rr = pos(pc.e), icon = !prog && r === big && pc.t <= Math.max(a, Math.min(z, mid)) && pc.e >= Math.max(a, Math.min(z, mid));
-        h += `<div class="pb${p.car ? ' car' : ''}${pc.n ? ' lv' : ''}" style="left:${l}%;width:${Math.max(.3, rr - l)}%${pc.n ? `;--lvc:${p.col[pc.n] || 'var(--ppo-ev)'}` : ''}">${icon ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ''}</div>`; } }
+        h += `<div class="ppb${p.car ? ' car' : ''}${pc.n ? ' lv' : ''}" style="left:${l}%;width:${Math.max(.3, rr - l)}%${pc.n ? `;--lvc:${p.col[pc.n] || 'var(--ppo-ev)'}` : ''}">${icon ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ''}</div>`; } }
     if (prog) { const i = mk.length, a = Math.max(big.t, t0), z = Math.min(big.e, t1);
       mk.push({ a, z, pieces: runPieces(a, z, p.lv), col: p.col });
-      h += `<div class="pp" data-i="${i}"></div><div class="pm" data-i="${i}"><span>${ti(p.icon, 11, 2.2)}</span></div>`; } }
+      h += `<div class="ppp" data-i="${i}"></div><div class="ppm" data-i="${i}"><span>${ti(p.icon, 11, 2.2)}</span></div>`; } }
   return { html: h, mk, tw: { t0, t1 } };
 }
 /** Moves the sparetilstand icon to "now" every 15 s (and once now). Safe to call after each render; the timer dies with the element. */
 export function mountTick(layer, o) {
   if (!layer) return; layer._ppo = o;
   const tick = () => { const s = layer._ppo; if (!s) return; const now = Date.now(), pos = (t) => Math.max(0, Math.min(100, (t - s.tw.t0) / (s.tw.t1 - s.tw.t0) * 100));
-    s.mk.forEach((m, i) => { const c = Math.max(m.a, Math.min(m.z, now)), pm = layer.querySelector(`.pm[data-i="${i}"]`), pp = layer.querySelector(`.pp[data-i="${i}"]`);
+    s.mk.forEach((m, i) => { const c = Math.max(m.a, Math.min(m.z, now)), pm = layer.querySelector(`.ppm[data-i="${i}"]`), pp = layer.querySelector(`.ppp[data-i="${i}"]`);
       if (pm) { const pc = m.pieces.find((x) => x.n && c >= x.t && c < x.e) || m.pieces.find((x) => x.n && x.e >= c) || m.pieces.find((x) => x.n);
         pm.style.left = `${Math.max(1.5, Math.min(98.5, pos(c)))}%`; pm.style.opacity = now >= m.z ? 0 : 1; if (pc?.n) pm.style.setProperty('--lvc', m.col[pc.n] || 'var(--ppo-ev)'); }
       if (pp) { const l = pos(m.a); pp.style.left = `${l}%`; pp.style.width = `${Math.max(0, pos(Math.min(now, m.z)) - l)}%`; } }); };
@@ -105,7 +105,7 @@ export function mountTick(layer, o) {
   if (!layer._ppoT) layer._ppoT = setInterval(() => { if (!layer.isConnected) { clearInterval(layer._ppoT); layer._ppoT = 0; return; } tick(); }, 15000);
 }
 /** Keeps icons inside the chart's edges (same rule as the price card). */
-export function keepInside(layer, box) { if (!layer || !box?.width) return; for (const sp of layer.querySelectorAll('.pb span')) { const b = sp.getBoundingClientRect(), over = b.right - (box.right - 4), under = box.left + 4 - b.left;
+export function keepInside(layer, box) { if (!layer || !box?.width) return; for (const sp of layer.querySelectorAll('.ppb span')) { const b = sp.getBoundingClientRect(), over = b.right - (box.right - 4), under = box.left + 4 - b.left;
   if (over > 0) sp.style.marginLeft = `${-over}px`; else if (under > 0) sp.style.marginLeft = `${under}px`; } }
 
 /** The cheapest stretch (>= 1 h) of the next 24 h: all = [{t,e,p,f?}], level = (price) => 0..4. */
@@ -135,13 +135,13 @@ export function legendHtml(plans, now = Date.now(), opts = {}) {
   if (opts.cheap) { const w = nextCheap(opts.cheap.all, now, opts.cheap.level);
     if (w) { const hm = (d) => (d.getMinutes() ? clockTxt(d) : p2(d.getHours())), a = new Date(w.t), b = new Date(w.e);
       const txt = w.t <= now + 6e4 ? `Billigste strøm nu – til kl. ${hm(b)}` : `Næste billige periode${dayWord(w.t, now)} kl. ${hm(a)}–${hm(b)}`;
-      h += `<span class="nc" style="--c:${LEVEL_COL[w.L]}" title="${LEVEL_NAME[w.L]} · snit ${tn(w.avg)} kr/kWh${w.f ? ' · prognose' : ''}">${ti('leaf', 12, 2)}<span>${txt}</span><b>${tn(w.avg)} kr</b></span>`; } }
+      h += `<span class="ppn" style="--c:${LEVEL_COL[w.L]}" title="${LEVEL_NAME[w.L]} · snit ${tn(w.avg)} kr/kWh${w.f ? ' · prognose' : ''}">${ti('leaf', 12, 2)}<span>${txt}</span><b>${tn(w.avg)} kr</b></span>`; } }
   for (const p of plans) { const r = p.runs.find((x) => x.e > now); if (!r) continue; const last = p.runs.filter((x) => x.t < r.t + 24 * 36e5).pop();
     const when = `${r.t <= now ? 'nu' : `${dayWord(r.t, now).trim() ? dayWord(r.t, now).trim() + ' ' : ''}${clockTxt(new Date(r.t))}`}–${clockTxt(new Date(last.e))}`;
     const segs = runPieces(Math.max(r.t, now), last.e, p.lv).filter((x) => x.n), lvTxt = segs.map((x) => `${p.lvName(x.n).toLowerCase()} ${clockTxt(new Date(x.t))}–${clockTxt(new Date(x.e))}`).join(', ');
-    const bar = segs.length ? `<i class="plv" aria-hidden="true">${segs.map((x) => `<i style="flex:${x.e - x.t};background:${p.col[x.n] || 'var(--ppo-ev)'}"></i>`).join('')}</i>` : '';
+    const bar = segs.length ? `<i class="pplv" aria-hidden="true">${segs.map((x) => `<i style="flex:${x.e - x.t};background:${p.col[x.n] || 'var(--ppo-ev)'}"></i>`).join('')}</i>` : '';
     const lv0 = segs[0]?.n, lvB = lv0 ? ` <b style="color:${p.col[lv0] || 'var(--ppo-ev)'}">${esc(p.lvName(lv0).toLowerCase())}</b>` : '';
-    h += `<span class="pl${segs.length ? ' lvl' : ''}" title="${esc(p.name)}: ${p.car ? 'ladning planlagt' : 'planlagt'} ${when}${lvTxt ? ` · ${esc(lvTxt)}` : ''}">${ti(p.icon, 12, 2)}<span>${esc(p.name)}${lvB} ${when}</span>${bar}</span>`; }
+    h += `<span class="ppl${segs.length ? ' lvl' : ''}" title="${esc(p.name)}: ${p.car ? 'ladning planlagt' : 'planlagt'} ${when}${lvTxt ? ` · ${esc(lvTxt)}` : ''}">${ti(p.icon, 12, 2)}<span>${esc(p.name)}${lvB} ${when}</span>${bar}</span>`; }
   return h;
 }
 /** Hover text lines for the plans that cover [t,e). */
@@ -152,20 +152,20 @@ export function hoverHtml(plans, t, e) {
 /** CSS for the layer (.ppo, put it as a child of a position:relative chart wrapper; --ppo-b = bottom inset) and the legend (.ppo-lg). */
 export const PLAN_CSS = `
 .ppo{--ppo-ev:var(--ev,#b7a4ff);position:absolute;left:0;right:0;top:0;bottom:var(--ppo-b,0);pointer-events:none;z-index:3}
-.ppo .pb{position:absolute;top:0;bottom:0;background:linear-gradient(to top,color-mix(in srgb,var(--ppo-ev) 22%,transparent),transparent 28%)}
-.ppo .pb::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;border-radius:3px;background:var(--ppo-ev);box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 8px color-mix(in srgb,var(--ppo-ev) 60%,transparent)}
-.ppo .pb.lv::after{border-radius:0;background:var(--lvc);box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 8px color-mix(in srgb,var(--lvc) 60%,transparent)}
-.ppo .pb.car{background:none}.ppo .pb.car::after{display:none}
-.ppo .pb span{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);display:grid;place-items:center;width:19px;height:19px;border-radius:50%;color:#10131a;background:var(--ppo-ev);box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
-.ppo .pb.lv span{background:var(--lvc,var(--ppo-ev))}
-.ppo svg{display:block}.ppo .pb span svg,.ppo .pm span svg{width:11px;height:11px}
-.ppo .pm{position:absolute;z-index:4;bottom:5px;transform:translateX(-50%);transition:left 1.2s linear,opacity .6s;width:19px;height:19px}
-.ppo .pm span{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;color:#10131a;background:var(--lvc,var(--ppo-ev));box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
-.ppo .pp{position:absolute;bottom:0;height:4px;background:color-mix(in srgb,var(--surface,#0e1218) 45%,transparent);transition:width 1.2s linear}
+.ppo .ppb{position:absolute;top:0;bottom:0;background:linear-gradient(to top,color-mix(in srgb,var(--ppo-ev) 22%,transparent),transparent 28%)}
+.ppo .ppb::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;border-radius:3px;background:var(--ppo-ev);box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 8px color-mix(in srgb,var(--ppo-ev) 60%,transparent)}
+.ppo .ppb.lv::after{border-radius:0;background:var(--lvc);box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 8px color-mix(in srgb,var(--lvc) 60%,transparent)}
+.ppo .ppb.car{background:none}.ppo .ppb.car::after{display:none}
+.ppo .ppb span{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);display:grid;place-items:center;width:19px;height:19px;border-radius:50%;color:#10131a;background:var(--ppo-ev);box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
+.ppo .ppb.lv span{background:var(--lvc,var(--ppo-ev))}
+.ppo svg{display:block}.ppo .ppb span svg,.ppo .ppm span svg{width:11px;height:11px}
+.ppo .ppm{position:absolute;z-index:4;bottom:5px;transform:translateX(-50%);transition:left 1.2s linear,opacity .6s;width:19px;height:19px}
+.ppo .ppm span{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;color:#10131a;background:var(--lvc,var(--ppo-ev));box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
+.ppo .ppp{position:absolute;bottom:0;height:4px;background:color-mix(in srgb,var(--surface,#0e1218) 45%,transparent);transition:width 1.2s linear}
 .ppo-lg{display:none;align-items:center;gap:5px 16px;flex-wrap:wrap;margin-top:10px;font-size:11px;line-height:14px;color:var(--secondary-text-color,rgba(244,241,234,.58));min-width:0}
 .ppo-lg.on{display:flex}
 .ppo-lg>span{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;white-space:nowrap}.ppo-lg>span>span{overflow:hidden;text-overflow:ellipsis}.ppo-lg svg{flex:none}
-.ppo-lg .nc svg{color:var(--c)}.ppo-lg .nc>span{color:var(--primary-text-color,#f4f1ea);font-weight:600}.ppo-lg .nc b{font-weight:700;color:var(--c);font-variant-numeric:tabular-nums}
-.ppo-lg .pl svg{color:var(--ev,#b7a4ff)}.ppo-lg .pl b{font-weight:700}
-.ppo-lg .plv{display:inline-flex;flex:none;gap:1px;width:38px;height:6px;border-radius:3px;overflow:hidden}.ppo-lg .plv i{display:block;min-width:2px}
+.ppo-lg .ppn svg{color:var(--c)}.ppo-lg .ppn>span{color:var(--primary-text-color,#f4f1ea);font-weight:600}.ppo-lg .ppn b{font-weight:700;color:var(--c);font-variant-numeric:tabular-nums}
+.ppo-lg .ppl svg{color:var(--ev,#b7a4ff)}.ppo-lg .ppl b{font-weight:700}
+.ppo-lg .pplv{display:inline-flex;flex:none;gap:1px;width:38px;height:6px;border-radius:3px;overflow:hidden}.ppo-lg .pplv i{display:block;min-width:2px}
 `;

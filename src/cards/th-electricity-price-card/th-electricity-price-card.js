@@ -753,7 +753,7 @@ class ThElectricityPriceCard extends HTMLElement {
     this.$('ov').innerHTML = ov;
     mountTick(this.$('ov').querySelector('.ppo'), po);
     // Mærkerne står midt over deres periode, men aldrig ude over grafens kanter (Claude AI, 2026-10-16; bruger: "billigst er uden for billedet")
-    { const box = pc.getBoundingClientRect(); if (box.width) for (const sp of this.$('ov').querySelectorAll('.band span, .chg.lbl span, .ppo .pb span')) {
+    { const box = pc.getBoundingClientRect(); if (box.width) for (const sp of this.$('ov').querySelectorAll('.band span, .chg.lbl span, .ppo .ppb span')) {
       const b = sp.getBoundingClientRect(), over = b.right - (box.right - 4), under = box.left + 4 - b.left;
       if (over > 0) sp.style.marginLeft = `${-over}px`; else if (under > 0) sp.style.marginLeft = `${under}px`; } }
     const tip = this.$('tip');
