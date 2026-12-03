@@ -1041,7 +1041,8 @@ class HAPowerSaveCard extends HTMLElement {
   _howHtml(dm) {
     const H = Array.isArray(dm?.hjaelp) ? dm.hjaelp.filter((h) => h && h.titel) : [];
     if (!H.length) return "";
-    return `<details class="dmhow"><summary><ha-icon icon="mdi:help-circle-outline"></ha-icon>Sådan virker det</summary><dl class="dml2">${H.map((h) => `<dt>${esc(h.titel)}</dt><dd>${esc(h.tekst || "")}</dd>`).join("")}</dl></details>`;
+    const on = !!this._howOpen; // kept in the card (a <details> would close each time the table is drawn again)
+    return `<div class="dmhow"><button class="dmhs" data-act="dm-how" aria-expanded="${on}"><ha-icon icon="mdi:help-circle-outline"></ha-icon><span>Sådan virker det</span><ha-icon class="chev" icon="mdi:chevron-${on ? "up" : "down"}"></ha-icon></button>${on ? `<dl class="dml2">${H.map((h) => `<dt>${esc(h.titel)}</dt><dd>${esc(h.tekst || "")}</dd>`).join("")}</dl>` : ""}</div>`;
   }
   /** b11 "Sluk med bekræft": a bell on rows that can ask first (only when the integration sends `advarsel`). Shown when
    *  a level uses it or a speaker is set; tinted while a question is open. */
@@ -1203,6 +1204,7 @@ class HAPowerSaveCard extends HTMLElement {
     else if (a === "dm-fold") this._foldToggle(el.dataset.k);
     else if (a === "dm-help") { this._help = this._help === el.dataset.id ? null : el.dataset.id; this._helpMsg = null; this._remx(); }
     else if (a === "dm-help-save") this._helpSave(el.dataset.id);
+    else if (a === "dm-how") { this._howOpen = !this._howOpen; this._remx(); }
     else if (a === "dm-arr") { this._arr = !this._arr; this._kEdit = null; this._kdel = null; this._kMsg = null; this._remx(); }
     else if (a === "dm-up" || a === "dm-dn") this._kCall("flyt_enhed", { del: el.dataset.id, retning: a === "dm-up" ? "op" : "ned" });
     else if (a === "dm-kup" || a === "dm-kdn") this._kCall("flyt_kategori", { kategori: el.dataset.k, retning: a === "dm-kup" ? "op" : "ned" });
@@ -1381,7 +1383,7 @@ summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;
 @container(max-width:430px){.dmar{grid-template-columns:minmax(0,1fr) auto}.dmar .dmks{grid-column:1/-1;grid-row:2}}
 .dmi{margin-left:auto}.dmi~.dmx{margin-left:4px}.dmi.open{background:var(--l)}
 .dml2{margin:4px 0 0;display:grid;gap:2px}.dml2 dt{font-weight:800;font-size:13px;margin-top:6px}.dml2 dd{margin:0;font-size:13px;line-height:1.45;color:var(--primary-text-color)}
-.dmhow{margin-top:10px;padding:10px 12px;border:1px solid var(--l);border-radius:14px;background:var(--in)}.dmhow summary{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:800;font-size:14px;min-height:32px;list-style:none}.dmhow summary::-webkit-details-marker{display:none}.dmhow summary ha-icon{--mdc-icon-size:19px;color:var(--ra)}
+.dmhow{margin-top:10px;padding:10px 12px;border:1px solid var(--l);border-radius:14px;background:var(--in)}.dmhs{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0;border:0;background:none;color:inherit;cursor:pointer;font:inherit;font-weight:800;font-size:14px;text-align:left}.dmhs ha-icon{--mdc-icon-size:19px;color:var(--ra)}.dmhs .chev{margin-left:auto;color:var(--m)}
 .dmfs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.dmf{display:grid;gap:4px;font-size:12.5px;font-weight:700;color:var(--m)}.dmf input{width:100%;box-sizing:border-box;min-height:40px;padding:8px 11px;border-radius:11px;border:1px solid var(--l);background:var(--s);color:var(--primary-text-color);font:inherit;font-size:14px}
 .dml{display:none;margin-top:10px}.dmr1{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,44%);gap:10px;align-items:center;padding:6px 0}
 @container(max-width:640px){.dmw{display:none}.dml{display:block}}

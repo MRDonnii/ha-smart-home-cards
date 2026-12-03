@@ -220,6 +220,6 @@ console.log("kategorier ok");
   const h = self._helpHtml(row);
   assert.match(h, /<dt>Sluk<\/dt><dd>Slukkes kun/); assert.match(h, /id="hvM"/); assert.match(h, /value="sensor.vask_power" selected/); assert.match(h, /dm-help-save/);
   assert.doesNotMatch(self._helpHtml({ ...row, vagt: undefined }), /hvM/, "only own devices can be edited");
-  assert.match(self._howHtml(dm), /Sådan virker det/); assert.equal(self._howHtml({}), "");
+  assert.match(self._howHtml(dm), /Sådan virker det/); assert.doesNotMatch(self._howHtml(dm), /Når perioden/, "closed at first"); self._howOpen = true; assert.match(self._howHtml(dm), /Når perioden/); assert.equal(self._howHtml({}), "");
 }
 console.log("forklaringer ok");
