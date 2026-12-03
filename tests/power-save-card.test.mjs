@@ -238,3 +238,25 @@ console.log("forklaringer ok");
   assert.match(self._about(), /for hver del/, "older integration: the old text");
 }
 console.log("besparelse-forklaring ok");
+
+{
+  // integration 0.1.0b20: what did not follow (with «Prøv igen»), the end report line, the switches' (i), temperature.
+  const Card = customElements.get("ha-power-save-card");
+  const self = Object.create(Card.prototype);
+  self._cfg = { parts: "sensor.sparetilstand_dele", label_name: "sparetilstand_sluk" };
+  let tj = { til: true, fejl: [{ navn: "Stik A", tekst: "skulle være slukket, men er tændt" }], slut: null };
+  self._extra = (k) => (k === "tjek" ? tj : null);
+  assert.match(self._checks(), /prøvede tre gange/); assert.match(self._checks(), /Stik A skulle være slukket/); assert.match(self._checks(), /chk-retry/);
+  tj = { fejl: [], slut: { status: "fejl", tid: "03/12 21.20", fejl: [{ navn: "Køleskab", tekst: "skulle være tændt, men svarer ikke" }] } };
+  assert.match(self._checks(), /Perioden er slut, men ikke alt kom tilbage \(03\/12 21.20\)/);
+  tj = { fejl: [], slut: { status: "ok", ok: 12, tid: "03/12 21.20", venter: [{ navn: "Køleskab", tekst: "tændes kl. 01.00 (billigste time)" }] } };
+  assert.equal(self._checks(), "", "all OK: no warning");
+  assert.match(self._checkInfo(), /alt kom tilbage \(12 enheder\)/); assert.match(self._checkInfo(), /tændes kl. 01.00/);
+  self._extra = () => null;
+  assert.equal(self._checks(), ""); assert.equal(self._checkInfo(), "", "older integration: nothing");
+  self._hass = { states: { "sensor.koel_temp": { state: "4", attributes: { device_class: "temperature", friendly_name: "Køl temp" } } } };
+  const V = { maaler: "", temp_maaler: "sensor.koel_temp", temp_graense: null, temp_standard: 8, temp_nu: 4.5, temp_margen: 2 };
+  const h = self._tempEdit(V);
+  assert.match(h, /value="sensor.koel_temp" selected/); assert.match(h, /placeholder="8"/); assert.match(h, /4,5 °C/);
+}
+console.log("tjek og temperatur ok");
