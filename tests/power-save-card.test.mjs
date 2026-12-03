@@ -459,6 +459,7 @@ console.log("b21 card ok");
   assert.equal(collectPlans(hass, { power_save: false }).length, 0);
 }
 console.log("b22 card ok");
+{
   // b23: log book (who/why, grouped per day, filter per device via the service) and month report (Claude AI 2026-12-03)
   const { logDay, logSub } = await import("../src/cards/ha-power-save-card/ha-power-save-card.js");
   const { renderCard, disconnect } = await import("./helpers/fake-dom.mjs");
@@ -514,3 +515,38 @@ console.log("b22 card ok");
   disconnect(old);
 }
 console.log("b23 card ok");
+{
+  // b24: suggested new devices (own section for constant use), "Tilføj"/"Afvis" and suggested level limits
+  const c = new (customElements.get("ha-power-save-card"))();
+  c.setConfig({ entity: "switch.ps", parts: "sensor.ps_dele" });
+  const dev = (id, extra = {}) => ({ entity_id: id, navn: "Example plug", tekst: "Slukket i de dyre timer, når den ikke bruges, spares ca. 120 kr om året.", kategori_navn: "Andet", handling_tekst: "Sluk i de dyre timer", kr_aar: 1234, ...extra });
+  const sug = {
+    tid: new Date("2026-12-03T12:00:00+01:00").getTime() / 1000, status: "ok", afviste: 2,
+    enheder: [dev("switch.example_plug"), dev("switch.example_fridge", { navn: "Fridge", forsigtig: true, handling_tekst: "Sluk med bekræft – højst 1 time ad gangen" })],
+    standby: [dev("switch.example_router", { navn: "Router", forsigtig: true })],
+    graenser: { dage: 90, niveauer: [{ id: "Let", navn: "Let", nu: 4, forslag: 3.4, top_pct: 10, timer_om_ugen: 17 }, { id: "Mellem", navn: "Mellem", nu: 5, forslag: 3.95, top_pct: 5, timer_om_ugen: 8.2 }] },
+  };
+  c._hass = { states: { "switch.ps": { state: "off", attributes: {} }, "sensor.ps_dele": { state: "0", attributes: { forslag_nye: sug } } } };
+  const h = c._sugHtml();
+  assert.match(h, /Sidst gennemgået 3\. december 2026/);
+  assert.match(h, /Nye enheder/); assert.match(h, /Bruger strøm hele tiden/);
+  assert.match(h, /1\.234 kr<\/b><small>om året/);
+  assert.equal((h.match(/data-act="sg-add"/g) || []).length, 3); assert.equal((h.match(/data-act="sg-no"/g) || []).length, 3);
+  assert.equal((h.match(/Slukkes aldrig, mens den bruges/g) || []).length, 2, "careful kinds say so");
+  assert.match(h, /Forslag til grænser/); assert.match(h, /3,40 kr/); assert.match(h, /de 10 % dyreste timer/); assert.match(h, /ca\. 17 timer om ugen/);
+  assert.match(h, /data-act="sg-limits"/); assert.match(h, /Vis 2 afviste igen/);
+  assert.equal(c._sugSub(), "3 forslag til flere enheder");
+  const same = { ...sug, enheder: [], standby: [], afviste: 0, graenser: { ...sug.graenser, niveauer: sug.graenser.niveauer.map((r) => ({ ...r, nu: r.forslag })) } };
+  c._hass.states["sensor.ps_dele"].attributes.forslag_nye = same;
+  const s2 = c._sugHtml();
+  assert.match(s2, /Ingen nye forslag lige nu/); assert.match(s2, /passer allerede med forslaget/); assert.doesNotMatch(s2, /sg-limits|Bruger strøm hele tiden|afviste igen/);
+  const sent = []; c._call = async (...a) => { sent.push(a); };
+  const tap = (act, data = {}) => c._click({ target: { closest: () => ({ dataset: { act, ...data }, disabled: false }) } });
+  tap("sg-add", { id: "switch.example_plug" }); tap("sg-no", { id: "switch.example_router" }); tap("sg-limits"); tap("sg-run"); tap("sg-undo");
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(sent, [["sparetilstand", "tilfoej_forslag", { entity_id: "switch.example_plug" }], ["sparetilstand", "afvis_forslag", { entity_id: "switch.example_router" }],
+    ["sparetilstand", "brug_graenseforslag", {}], ["sparetilstand", "analyser_forslag", {}], ["sparetilstand", "afvis_forslag", { entity_id: "*", fortryd: true }]]);
+  c._hass.states["sensor.ps_dele"].attributes = {};
+  assert.equal(c._sugHtml(), "", "an older integration: no section");
+}
+console.log("b24 card ok");
