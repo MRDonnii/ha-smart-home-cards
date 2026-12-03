@@ -461,6 +461,10 @@ function ttdNormalizeConfig(raw) {
   map.style = map.style === "satellite" ? "satellite" : "default";
   map.ranges = Array.isArray(map.ranges) && map.ranges.length ? map.ranges.map(Number).filter((hours) => Number.isFinite(hours) && hours >= 0) : TTD_MAP_RANGES;
   map.hours_to_show = Number.isFinite(Number(map.hours_to_show)) ? Number(map.hours_to_show) : 6;
+  // Live while driving: map.driving_entity, map.live_hours (default 0 = "Nu"), map.parked_hours (default hours_to_show)
+  map.driving_entity = typeof map.driving_entity === "string" && map.driving_entity.includes(".") ? map.driving_entity.trim() : null;
+  map.live_hours = Number.isFinite(Number(map.live_hours)) ? Number(map.live_hours) : 0;
+  map.parked_hours = Number.isFinite(Number(map.parked_hours)) ? Number(map.parked_hours) : map.hours_to_show;
   const chart = { range: "today", ...(config.chart || {}) };
   if (!TTD_CHART_RANGES[chart.range]) chart.range = "today";
   chart.distance_entity = chart.distance_entity || entities.odometer || null;
@@ -3523,7 +3527,7 @@ class ThTeslaDashboardCard extends HTMLElement {
     this._watch = [...new Set([
       ...Object.values(cfg.entities), ...Object.values(cfg.controls).map((control) => control.entity),
       this._loc(), cfg.chart.distance_entity, cfg.chart.energy_entity, ...Object.values(this._scIds()),
-      ...Object.values(cfg.readySchedule || {}),
+      ...Object.values(cfg.readySchedule || {}), cfg.map.driving_entity,
     ].filter(Boolean))];
     this._seen.clear();
     this._force = true;
@@ -3846,6 +3850,7 @@ class ThTeslaDashboardCard extends HTMLElement {
     this._t("mapEmpty", m.map.empty || "");
     this._hide("mapHost", !!m.map.empty);
     this._hide("mapSeg", !!m.map.empty);
+    this._autoMapHours();
     for (const el of this._rangeEls) this._attrSet(el, "aria-pressed", String(Number(el.dataset.range) === this._mapHours));
     this._attrSet("styleBtn", "aria-pressed", String(this._mapStyle === "satellite"));
     this._attrSet("chargersBtn", "aria-pressed", String(!!this._chargersOn));
@@ -4140,6 +4145,30 @@ class ThTeslaDashboardCard extends HTMLElement {
     } finally {
       this._mapLoading = false;
     }
+  }
+
+  /**
+   * Live while driving (Claude AI, 2026-12-03; user: "kortet altid starter på nu, så det er live, når bilen den kører. Når
+   * den så holder stille … de sidste 6 timer"). map.driving_entity: a gear/shift sensor (D, R, N = driving), a binary
+   * sensor (on = driving) or a speed sensor (> 0). A time button the user taps is kept until the car starts or stops.
+   */
+  _isDriving() {
+    const id = this._cfg.map.driving_entity, st = id ? this._hass?.states?.[id] : null;
+    if (!st || ["unknown", "unavailable", ""].includes(st.state)) return null;
+    const v = String(st.state).trim().toLowerCase();
+    if (id.startsWith("binary_sensor.")) return v === "on";
+    if (["d", "r", "n", "drive", "reverse", "neutral"].includes(v)) return true;
+    const n = Number(v);
+    return Number.isFinite(n) ? n > 0 : false;
+  }
+
+  _autoMapHours() {
+    const driving = this._isDriving();
+    if (driving === null) return;
+    if (driving !== this._lastDriving) { this._lastDriving = driving; this._mapHoursManual = false; }
+    if (this._mapHoursManual) return;
+    const want = driving ? this._cfg.map.live_hours : this._cfg.map.parked_hours;
+    if (Number.isFinite(want) && want !== this._mapHours) this._setMapHours(want);
   }
 
   _setMapHours(hours) {
@@ -4750,7 +4779,7 @@ class ThTeslaDashboardCard extends HTMLElement {
     else if (target.dataset.nav != null) this._navigate();
     else if (target.dataset.mapstyle != null) this._toggleMapStyle();
     else if (target.dataset.chargers != null) this._toggleChargers();
-    else if (target.dataset.range != null) this._setMapHours(Number(target.dataset.range));
+    else if (target.dataset.range != null) { this._mapHoursManual = true; this._setMapHours(Number(target.dataset.range)); }
     else if (target.dataset.action) this._action(target.dataset.action);
     else if (target.dataset.more) {
       const entityId = this._moreId(target.dataset.more);

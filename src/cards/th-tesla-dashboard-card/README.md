@@ -400,6 +400,9 @@ Er ingen af de fem sensorer eller kontrollerne `apply_plan`, `target_soc` og
 | Nøgle | Standard | Betydning |
 |---|---|---|
 | `map.hours_to_show` | `6` | Rute der vises fra start. Knapperne `Nu/1t/6t/12t/24t` skifter den. |
+| `map.driving_entity` | – | Gear-/kørselssensor (D, R, N), binær sensor (on = kører) eller hastighed (> 0). Når den er sat, viser kortet live (`Nu`), mens bilen kører, og ruten for `map.parked_hours`, når den holder stille. En knap, man selv trykker på, gælder til bilen starter eller stopper. |
+| `map.live_hours` | `0` | Rute mens bilen kører (`0` = `Nu`). |
+| `map.parked_hours` | `map.hours_to_show` | Rute når bilen holder stille. |
 | `map.ranges` | `[0, 1, 6, 12, 24]` | Tilgængelige ruteintervaller i timer. |
 | `map.default_zoom`, `map.auto_fit` | `14`, – | Sendes videre til HA's map-kort. |
 | `map.style` | `default` | `satellite` viser satellitfotos; kan skiftes med knappen i kortets hoved. |
