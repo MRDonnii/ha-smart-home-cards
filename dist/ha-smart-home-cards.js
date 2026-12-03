@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.370 */
+/* MRDonnii Smart Home Cards v0.5.371 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -79683,6 +79683,7 @@ var HAPowerSaveCard = class extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
+    this._cellPend = /* @__PURE__ */ new Map();
     this._sig = /* @__PURE__ */ new Map();
     this._pend = /* @__PURE__ */ new Map();
     this._num = /* @__PURE__ */ new Map();
@@ -79691,6 +79692,14 @@ var HAPowerSaveCard = class extends HTMLElement {
     this._saved = null;
     this.shadowRoot.addEventListener("input", (e) => this._input(e));
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
+    this.shadowRoot.addEventListener("change", (e) => {
+      const el = e.target;
+      if (!el?.dataset?.dm) return;
+      const r = el.dataset.dm, lv2 = el.dataset.lv, v = el.value;
+      this._cellPend.set(`${r}|${lv2}`, { v, t: Date.now() });
+      this._call("sparetilstand", "set_del_niveau", { del: r, niveau: lv2, handling: v });
+      this._remx();
+    });
     this.shadowRoot.addEventListener("keydown", (e) => {
       if (e.target?.id !== "renIn") return;
       if (e.key === "Enter") {
@@ -79893,7 +79902,7 @@ var HAPowerSaveCard = class extends HTMLElement {
     this._patch("plan", this._plan(now));
     const mxOn = !!(this._cfg.parts_setup || this._b10()), mxEl = this.shadowRoot.getElementById("mx");
     if (mxEl.hidden === mxOn) mxEl.hidden = !mxOn;
-    if (mxOn) this._patch("matrix", this._matrixHtml());
+    if (mxOn && !(this._add && this._sig.has("matrix"))) this._patch("matrix", this._matrixHtml());
     if ((this._cfg.settings || []).length) this._patch("settings", this._settings());
     this._lightProfiles();
     this._extras();
@@ -80046,6 +80055,12 @@ var HAPowerSaveCard = class extends HTMLElement {
   }
   _input(e) {
     const el = e.target;
+    if (el?.id === "dmQ" && this._add) {
+      this._add.q = el.value;
+      const box = this.shadowRoot.getElementById("dmRes");
+      if (box) box.innerHTML = this._addResults(this._pa().del_matrix, el.value);
+      return;
+    }
     if (el?.dataset?.lp === "pct" && this._ed) {
       this._ed.pct = Math.min(100, Math.max(1, Math.round(Number(el.value) || 1)));
       const o = this.shadowRoot.getElementById("lpPct");
@@ -80454,6 +80469,8 @@ var HAPowerSaveCard = class extends HTMLElement {
     const cols = b10 ? this._names() : LEVELS2;
     const count2 = b10 ? `<div class="lbl">Antal niveauer</div><div class="seg cnt" role="radiogroup" aria-label="Antal niveauer" style="--n:5">${[1, 2, 3, 4, 5].map((n) => `<button class="sg ${n === cols.length ? "on" : ""}" role="radio" aria-checked="${n === cols.length}" data-act="lvcount" data-n="${n}"><b>${n}</b></button>`).join("")}</div>
       <p class="lead">${esc20(cols.map((x) => this._nm(x)).join(" \xB7 "))}. Navnene \xE6ndres ved at trykke p\xE5 dem under Automatik.</p>` : "";
+    const dm2 = this._pa().del_matrix;
+    if (b10 && dm2 && Array.isArray(dm2.raekker)) return count2 + this._dmHtml(dm2);
     if (!mx) return `${count2}<p class="lead">Ops\xE6tningen mangler.</p>`;
     const rows = this._matrixRows(mx, cols);
     const cell = (r, L) => {
@@ -80465,6 +80482,103 @@ var HAPowerSaveCard = class extends HTMLElement {
     return `${count2}<p class="lead">Tryk for at sl\xE5 et punkt til eller fra p\xE5 et niveau. Lyset skifter mellem normalt, svagt og slukket.</p>
       <div class="mx" role="table" style="--n:${cols.length}"><div class="mx-r mx-h" role="row"><span role="columnheader"></span>${cols.map((L) => `<span role="columnheader"><i style="background:${this._col(L) || "var(--m)"}"></i>${esc20(this._nm(L))}</span>`).join("")}</div>
       ${rows.map((r) => `<div class="mx-r" role="row"><span class="mx-n" role="rowheader">${esc20(r.name)}</span>${cols.map((L) => cell(r, L)).join("")}</div>`).join("")}</div>`;
+  }
+  // --- b10: one row per device (del_matrix), a choice per level, own cells marked, add and remove devices ----------
+  _dmCell(r, lv2) {
+    const k3 = `${r.id}|${lv2}`, p = this._cellPend.get(k3), cur = r.celler?.[lv2];
+    if (p && (Date.now() - p.t > 8e3 || (p.v === "standard" ? !(r.egne || []).includes(lv2) : cur === p.v))) this._cellPend.delete(k3);
+    const pv2 = this._cellPend.get(k3)?.v;
+    return { v: pv2 && pv2 !== "standard" ? pv2 : cur, own: pv2 ? pv2 !== "standard" : (r.egne || []).includes(lv2) };
+  }
+  _dmSelect(r, lv2, an2) {
+    const c2 = this._dmCell(r, lv2), acts = Array.isArray(r.handlinger) ? r.handlinger : [];
+    const tone3 = ["ror_ikke", "normalt"].includes(c2.v) ? "no" : ["taend"].includes(c2.v) ? "on" : ["svagt", "trin_ned", "preset", "vaerdi", "bevaegelse"].includes(c2.v) ? "mid" : "do";
+    const opts = acts.map((x) => `<option value="${esc20(x.id)}" ${x.id === c2.v ? "selected" : ""}>${esc20(x.navn || an2[x.id] || x.id)}</option>`).join("") + (c2.own ? `<option value="standard">\u21BA Standard</option>` : "");
+    return `<label class="dmc ${tone3}${c2.own ? " own" : ""}" style="--lvc:${this._col(lv2) || "var(--ra)"}"><select data-dm="${esc20(r.id)}" data-lv="${esc20(lv2)}" aria-label="${esc20(`${r.navn} p\xE5 ${this._nm(lv2)}`)}${c2.own ? " (eget valg)" : ""}">${opts}</select>${c2.own ? `<i class="dmo" title="Eget valg"></i>` : ""}</label>`;
+  }
+  _dmHtml(dm2) {
+    const lvs = (dm2.niveauer || []).map((x) => x.id).filter(Boolean), an2 = dm2.handling_navne || {};
+    const GR = { rum: "Lys i rummene", pynt: "Pynt og udend\xF8rslys", skaerm: "Sk\xE6rm", varme: "Varmepumper", ventilation: "Ventilation", stik: "Standby-stik", udsugning: "Udsugning", udelys: "Udelys", egne: "Egne enheder" };
+    const groups = [];
+    for (const r of dm2.raekker.filter((x) => x && x.id)) {
+      const g = r.gruppe || "egne";
+      let G = groups.find((x) => x.g === g);
+      if (!G) groups.push(G = { g, rows: [] });
+      G.rows.push(r);
+    }
+    const head2 = (r) => `<span class="dmn"><ha-icon icon="${esc20(r.ikon || "mdi:power-plug-outline")}"></ha-icon><span>${esc20(r.navn || r.id)}</span>${r.kan_fjernes ? `<button class="dmx ${this._rm === r.id ? "sure" : ""}" data-act="dm-rm" data-id="${esc20(r.id)}" aria-label="${esc20(`Fjern ${r.navn || r.id}`)}">${this._rm === r.id ? "Fjern?" : `<ha-icon icon="mdi:close"></ha-icon>`}</button>` : ""}</span>`;
+    const cur = lvs.includes(this._mxLv) ? this._mxLv : lvs.includes(this._levels().shown) ? this._levels().shown : lvs[0];
+    const table = `<div class="dmt" role="table" style="--n:${lvs.length}"><div class="dmr dmh" role="row"><span role="columnheader">Enhed</span>${lvs.map((lv2) => `<span role="columnheader"><i style="background:${this._col(lv2) || "var(--m)"}"></i>${esc20(this._nm(lv2))}</span>`).join("")}</div>
+      ${groups.map((G) => `<div class="dmg" role="row"><span role="rowheader">${esc20(GR[G.g] || G.g)}</span></div>${G.rows.map((r) => `<div class="dmr" role="row">${head2(r)}${lvs.map((lv2) => this._dmSelect(r, lv2, an2)).join("")}</div>`).join("")}`).join("")}</div>`;
+    const perLevel = `<div class="dml"><div class="seg dmlv" role="radiogroup" aria-label="Niveau" style="--n:${lvs.length}">${lvs.map((lv2) => `<button class="sg ${lv2 === cur ? "on" : ""}" role="radio" aria-checked="${lv2 === cur}" data-act="dm-lv" data-lv="${esc20(lv2)}" style="--ra:${this._col(lv2) || "var(--ra)"}"><b>${esc20(this._nm(lv2))}</b></button>`).join("")}</div>
+      ${groups.map((G) => `<div class="dmg"><span>${esc20(GR[G.g] || G.g)}</span></div>${G.rows.map((r) => `<div class="dmr1">${head2(r)}${this._dmSelect(r, cur, an2)}</div>`).join("")}`).join("")}</div>`;
+    return `<p class="lead">V\xE6lg for hver enhed, hvad den g\xF8r p\xE5 hvert niveau. <i class="dmo in"></i> = dit eget valg (v\xE6lg "\u21BA Standard" for at nulstille).</p>
+      <div class="dmw">${table}</div>${perLevel}
+      <div id="dmAdd">${this._addHtml(dm2)}</div>`;
+  }
+  /** "+ Tilføj enhed": a small search over the entities the integration accepts (kan_tilfoejes), then a value when needed. */
+  _addHtml(dm2) {
+    const A = this._add;
+    if (!A) return `<button class="btn dmadd" data-act="dm-add"><ha-icon icon="mdi:plus"></ha-icon>Tilf\xF8j enhed</button>`;
+    if (!A.id) return `<div class="dma"><div class="lbl">Tilf\xF8j enhed</div><input id="dmQ" type="search" placeholder="S\xF8g efter navn eller id" value="${esc20(A.q || "")}" aria-label="S\xF8g efter en enhed" autocomplete="off">
+      <div id="dmRes" class="dmres">${this._addResults(dm2, A.q || "")}</div><div class="le-b"><button class="btn" data-act="dm-add-cancel">Annull\xE9r</button></div></div>`;
+    const st = this._s(A.id), d = A.id.split(".")[0], fn = st?.attributes?.friendly_name || A.id;
+    let val = "";
+    if (["select", "input_select"].includes(d)) val = `<div class="lbl">Mens der spares</div><select id="dmV" class="dmsel">${(st?.attributes?.options || []).map((o) => `<option ${o === A.v ? "selected" : ""}>${esc20(o)}</option>`).join("")}</select>`;
+    else if (["number", "input_number"].includes(d)) val = `<div class="lbl">Mens der spares</div><input id="dmV" type="number" step="${esc20(st?.attributes?.step ?? "any")}" min="${esc20(st?.attributes?.min ?? "")}" max="${esc20(st?.attributes?.max ?? "")}" value="${esc20(A.v ?? st?.state ?? "")}" aria-label="V\xE6rdi mens der spares">`;
+    else if (d === "climate") val = `<div class="lbl">Mens der spares</div><input id="dmV" type="number" step="0.5" placeholder="Tom = slukket" value="${esc20(A.v ?? "")}" aria-label="Temperatur mens der spares (tom = slukket)"><p class="lead">Skriv en temperatur, eller lad feltet st\xE5 tomt for at slukke den.</p>`;
+    return `<div class="dma"><div class="lbl">Tilf\xF8j enhed</div><div class="dmpick"><b>${esc20(fn)}</b><small>${esc20(A.id)}</small></div>
+      <div class="lbl">Navn</div><input id="dmN" maxlength="40" value="${esc20(A.n ?? fn)}" aria-label="Navn">${val}
+      <p class="lead">Den spares p\xE5 alle niveauer \u2013 det kan \xE6ndres i tabellen bagefter.</p>
+      <div class="le-b"><button class="btn pri" data-act="dm-add-save"><ha-icon icon="mdi:check"></ha-icon>Tilf\xF8j</button><button class="btn" data-act="dm-add-cancel">Annull\xE9r</button></div>${A.err ? `<p class="lead warnl">${esc20(A.err)}</p>` : ""}</div>`;
+  }
+  _addResults(dm2, q) {
+    const ok = dm2?.kan_tilfoejes || {}, doms = Array.isArray(ok.domains) ? ok.domains : [], bad = Array.isArray(ok.forbudte) ? ok.forbudte : [];
+    const have = new Set((dm2?.raekker || []).flatMap((r) => [r.entity_id, r.dele_id, String(r.id).split(":")[1]]).filter(Boolean));
+    const t = q.trim().toLowerCase();
+    if (t.length < 2) return `<p class="lead">Skriv mindst to bogstaver.</p>`;
+    const hits = Object.values(this._hass?.states || {}).filter((st) => {
+      const id = st.entity_id, d = id.split(".")[0];
+      return (!doms.length || doms.includes(d)) && !bad.includes(d) && !bad.includes(id) && !have.has(id) && !/^(sensor|binary_sensor)\.sparetilstand|^(switch|select|number|text)\.sparetilstand/.test(id) && (id.toLowerCase().includes(t) || String(st.attributes?.friendly_name || "").toLowerCase().includes(t));
+    }).sort((x, y) => doms.indexOf(x.entity_id.split(".")[0]) - doms.indexOf(y.entity_id.split(".")[0]) || x.entity_id.localeCompare(y.entity_id)).slice(0, 8);
+    return hits.length ? hits.map((st) => `<button class="dmhit" data-act="dm-pick" data-id="${esc20(st.entity_id)}"><b>${esc20(st.attributes?.friendly_name || st.entity_id)}</b><small>${esc20(st.entity_id)}</small></button>`).join("") : `<p class="lead">Ingen enheder der kan tilf\xF8jes.</p>`;
+  }
+  async _addSave() {
+    const A = this._add;
+    if (!A?.id) return;
+    const n = String(this.shadowRoot.getElementById("dmN")?.value || "").trim(), vEl = this.shadowRoot.getElementById("dmV");
+    const d = A.id.split(".")[0], data = { entity_id: A.id };
+    if (n) data.navn = n.slice(0, 40);
+    if (vEl) {
+      const raw = String(vEl.value ?? "").trim();
+      if (["number", "input_number", "climate"].includes(d)) {
+        if (raw !== "") {
+          const x = Number(raw.replace(",", "."));
+          if (!Number.isFinite(x)) {
+            A.err = "Skriv et tal.";
+            this._remx();
+            return;
+          }
+          data.vaerdi = x;
+        } else if (d !== "climate") {
+          A.err = "Skriv den v\xE6rdi, den skal have.";
+          this._remx();
+          return;
+        }
+      } else if (raw) data.vaerdi = raw;
+    }
+    try {
+      await this._call("sparetilstand", "tilfoej_enhed", data);
+      this._add = null;
+    } catch (err) {
+      A.err = `Kunne ikke tilf\xF8jes: ${err?.message || err}`;
+    }
+    this._remx();
+  }
+  /** Draws "Tilpas niveauer" again now (it is held still while something is typed in it). */
+  _remx() {
+    this._sig.delete("matrix");
+    this._update();
   }
   _renSave() {
     const r = this._ren;
@@ -80562,6 +80676,34 @@ var HAPowerSaveCard = class extends HTMLElement {
       this._update();
       this.shadowRoot.getElementById("renIn")?.focus();
     } else if (a === "ren-save") this._renSave();
+    else if (a === "dm-lv") {
+      this._mxLv = el.dataset.lv;
+      this._remx();
+    } else if (a === "dm-rm") {
+      const id = el.dataset.id;
+      if (this._rm === id) {
+        this._rm = null;
+        this._call("sparetilstand", "fjern_enhed", { del: id });
+      } else {
+        this._rm = id;
+        clearTimeout(this._rmT);
+        this._rmT = setTimeout(() => {
+          this._rm = null;
+          this._remx();
+        }, 4e3);
+      }
+      this._remx();
+    } else if (a === "dm-add") {
+      this._add = { q: "" };
+      this._remx();
+      this.shadowRoot.getElementById("dmQ")?.focus();
+    } else if (a === "dm-add-cancel") {
+      this._add = null;
+      this._remx();
+    } else if (a === "dm-pick") {
+      this._add = { id: el.dataset.id };
+      this._remx();
+    } else if (a === "dm-add-save") this._addSave();
     else if (a === "ren-cancel") {
       this._ren = null;
       this._autoCache = null;
@@ -80720,6 +80862,21 @@ summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;
 .as{display:flex;align-items:flex-start;gap:8px;margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--in);border:1px solid var(--l);font-size:14px;font-weight:700;line-height:1.4;font-variant-numeric:tabular-nums}.as ha-icon{flex:none;--mdc-icon-size:19px;margin-top:1px;color:var(--m)}.as.on ha-icon{color:var(--ra)}.as span{min-width:0;overflow-wrap:anywhere}
 .amore{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:6px 4px;min-height:40px}.amore ha-icon{--mdc-icon-size:18px}
 .ld-l{margin-top:18px}.ld{position:relative;display:grid;padding-left:14px}.ld::before{content:"";position:absolute;left:3px;top:14px;bottom:14px;width:4px;border-radius:4px;background:var(--grad,linear-gradient(180deg,var(--lv-let),var(--lv-mellem),var(--lv-fuld)))}
+.dmw{overflow-x:auto;margin-top:10px;-webkit-overflow-scrolling:touch}.dmt{display:grid;gap:4px;min-width:min-content}
+.dmr{display:grid;grid-template-columns:minmax(170px,1.8fr) repeat(var(--n,3),minmax(88px,1fr));gap:6px;align-items:center}
+.dmh span{display:flex;align-items:center;justify-content:center;gap:5px;font-size:12.5px;font-weight:800;color:var(--m);text-align:center}.dmh span:first-child{justify-content:flex-start}.dmh i{flex:none;width:8px;height:8px;border-radius:50%}
+.dmg{margin-top:10px;padding-top:8px;border-top:1px solid var(--l);font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--m)}.dmg:first-of-type{border-top:0}
+.dmn{display:flex;align-items:center;gap:8px;min-width:0;font-size:13.5px;font-weight:650;line-height:1.25}.dmn>ha-icon{flex:none;--mdc-icon-size:19px;color:var(--m)}.dmn>span{min-width:0;overflow-wrap:break-word;hyphens:auto}
+.dmx{flex:none;display:grid;place-items:center;min-width:30px;height:30px;margin-left:auto;padding:0 6px;border-radius:9px;border:1px solid var(--l);background:none;color:var(--m);font-size:12px;font-weight:750;cursor:pointer}.dmx ha-icon{--mdc-icon-size:16px}.dmx.sure{color:#fff;background:var(--rbad);border-color:var(--rbad)}
+.dmc{position:relative;display:block;min-width:0}.dmc select{width:100%;min-height:38px;padding:6px 22px 6px 9px;border-radius:11px;border:1px solid var(--l);background:var(--in);color:var(--primary-text-color);font:inherit;font-size:12.5px;font-weight:700;-webkit-appearance:none;appearance:none;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--m) 50%),linear-gradient(135deg,var(--m) 50%,transparent 50%);background-position:calc(100% - 12px) 50%,calc(100% - 8px) 50%;background-size:4px 4px;background-repeat:no-repeat}
+.dmc.do select{border-color:color-mix(in srgb,var(--lvc) 70%,transparent);background-color:color-mix(in srgb,var(--lvc) 16%,var(--in))}.dmc.mid select{border-color:color-mix(in srgb,var(--lvc) 45%,transparent);background-color:color-mix(in srgb,var(--lvc) 8%,var(--in))}.dmc.no select{color:var(--m);font-weight:600}
+.dmc.own select{box-shadow:inset 0 0 0 1.5px var(--ra)}.dmo{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--ra);box-shadow:0 0 0 2px var(--card-background-color,#111);pointer-events:none}.dmo.in{position:static;display:inline-block;vertical-align:middle;box-shadow:none}
+.dml{display:none;margin-top:10px}.dmr1{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,44%);gap:10px;align-items:center;padding:6px 0}
+@container(max-width:640px){.dmw{display:none}.dml{display:block}}
+.dmlv .sg{min-height:40px}.dmlv .sg.on{background:color-mix(in srgb,var(--ra) 26%,transparent)}
+.dmadd{margin-top:14px}.dma{display:grid;gap:8px;margin-top:14px;padding:14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--ra) 60%,transparent);background:var(--in)}.dma .lbl{margin:2px 0 0}
+.dma input,.dmsel{width:100%;min-height:40px;padding:8px 11px;border-radius:11px;border:1px solid var(--l);background:var(--s);color:var(--primary-text-color);font:inherit;font-size:14px}
+.dmres{display:grid;gap:4px}.dmhit{display:grid;gap:1px;width:100%;padding:8px 11px;border-radius:11px;border:1px solid var(--l);background:var(--s);text-align:left;cursor:pointer}.dmhit b{font-size:13.5px}.dmhit small,.dmpick small{font-size:12px;color:var(--m);overflow-wrap:anywhere}.dmpick{display:grid}
 .ld-nb{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;font-size:14.5px;font-weight:750;text-align:left;cursor:pointer}.ld-nb ha-icon{--mdc-icon-size:15px;color:var(--m)}
 .ren{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ren input{flex:1 1 140px;min-width:0;min-height:36px;padding:6px 10px;border-radius:10px;border:1px solid var(--ra);background:var(--in);color:var(--primary-text-color);font:inherit;font-size:14.5px}
 .ld-r{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--l)}.ld .ld-r:first-child{border-top:0}

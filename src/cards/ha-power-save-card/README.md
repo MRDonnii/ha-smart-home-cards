@@ -56,6 +56,13 @@ history: true                                    # optional (default): a 7-day b
   (`set_niveauer { antal }`) and one column per level; a cell is written with `set_niveauer { dele: { <id>: { <key>: value } } }`.
   Names and colours come from `niveau_navne` / `niveau_farver`. The local graph uses b10's rule (any step up at once, a step down
   waits for the hold time). Without these attributes (b9) the card works as before with the three numbers in the config.
+- **Table per device (b10 `del_matrix`):** "Tilpas niveauer" shows one row per device (sections by `gruppe`: rooms, decorations,
+  screen, heat pumps, ventilation, plugs, extractor, outdoor lights, own devices) and one column per level with a small choice of
+  the row's `handlinger`; own cells (`egne`) are marked and offer "↺ Standard". A change calls `sparetilstand.set_del_niveau
+  { del, niveau, handling | "standard" }`. "Fjern" (tap twice) on rows with `kan_fjernes` calls `fjern_enhed { del }`;
+  "Tilføj enhed" searches the entities in `kan_tilfoejes.domains` (not `forbudte`, not already in the list), asks for a value for
+  select/number (and a temperature or off for climate) and calls `tilfoej_enhed { entity_id, navn, vaerdi }`. On a phone the table
+  becomes one level at a time (level buttons on top). Without `del_matrix` the old table per kind of part is shown.
 - **1–5 levels:** the level names come from the `niveauer` attribute (parts or plan sensor), else Let / Mellem / Fuld. Colours follow
   the number of levels (1 red; 2 yellow, red; 3 green, yellow, red; 4 green, yellow, orange, red; 5 + purple), shared with the header,
   the status tile and the price card. With other levels than the classic three the band is the integration's own plan.

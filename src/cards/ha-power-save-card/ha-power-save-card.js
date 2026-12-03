@@ -256,9 +256,16 @@ class HAPowerSaveCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this._sig = new Map(); this._pend = new Map(); this._num = new Map(); this._ed = null; this._lpPend = new Map(); this._saved = null;
+    this._cellPend = new Map(); this._sig = new Map(); this._pend = new Map(); this._num = new Map(); this._ed = null; this._lpPend = new Map(); this._saved = null;
     this.shadowRoot.addEventListener("input", (e) => this._input(e));
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
+    this.shadowRoot.addEventListener("change", (e) => {
+      const el = e.target; if (!el?.dataset?.dm) return;
+      const r = el.dataset.dm, lv = el.dataset.lv, v = el.value;
+      this._cellPend.set(`${r}|${lv}`, { v, t: Date.now() });
+      this._call("sparetilstand", "set_del_niveau", { del: r, niveau: lv, handling: v });
+      this._remx();
+    });
     this.shadowRoot.addEventListener("keydown", (e) => {
       if (e.target?.id !== "renIn") return;
       if (e.key === "Enter") { e.preventDefault(); this._renSave(); } else if (e.key === "Escape") { this._ren = null; this._autoCache = null; this._update(); }
@@ -390,7 +397,7 @@ class HAPowerSaveCard extends HTMLElement {
     this._patch("partsHead", head); this._patch("parts", rows);
     this._patch("plan", this._plan(now));
     const mxOn = !!(this._cfg.parts_setup || this._b10()), mxEl = this.shadowRoot.getElementById("mx"); if (mxEl.hidden === mxOn) mxEl.hidden = !mxOn;
-    if (mxOn) this._patch("matrix", this._matrixHtml());
+    if (mxOn && !(this._add && this._sig.has("matrix"))) this._patch("matrix", this._matrixHtml()); // held still while a device is being added
     if ((this._cfg.settings || []).length) this._patch("settings", this._settings());
     this._lightProfiles(); this._extras();
     this._patch("about", this._about());
@@ -519,6 +526,7 @@ class HAPowerSaveCard extends HTMLElement {
   }
   _input(e) {
     const el = e.target;
+    if (el?.id === "dmQ" && this._add) { this._add.q = el.value; const box = this.shadowRoot.getElementById("dmRes"); if (box) box.innerHTML = this._addResults(this._pa().del_matrix, el.value); return; }
     if (el?.dataset?.lp === "pct" && this._ed) {
       this._ed.pct = Math.min(100, Math.max(1, Math.round(Number(el.value) || 1)));
       const o = this.shadowRoot.getElementById("lpPct"); if (o) o.textContent = `${this._ed.pct} %`;
@@ -882,6 +890,8 @@ class HAPowerSaveCard extends HTMLElement {
     const cols = b10 ? this._names() : LEVELS;
     const count = b10 ? `<div class="lbl">Antal niveauer</div><div class="seg cnt" role="radiogroup" aria-label="Antal niveauer" style="--n:5">${[1, 2, 3, 4, 5].map((n) => `<button class="sg ${n === cols.length ? "on" : ""}" role="radio" aria-checked="${n === cols.length}" data-act="lvcount" data-n="${n}"><b>${n}</b></button>`).join("")}</div>
       <p class="lead">${esc(cols.map((x) => this._nm(x)).join(" · "))}. Navnene ændres ved at trykke på dem under Automatik.</p>` : "";
+    const dm = this._pa().del_matrix;
+    if (b10 && dm && Array.isArray(dm.raekker)) return count + this._dmHtml(dm);
     if (!mx) return `${count}<p class="lead">Opsætningen mangler.</p>`;
     const rows = this._matrixRows(mx, cols);
     const cell = (r, L) => {
@@ -894,6 +904,77 @@ class HAPowerSaveCard extends HTMLElement {
       <div class="mx" role="table" style="--n:${cols.length}"><div class="mx-r mx-h" role="row"><span role="columnheader"></span>${cols.map((L) => `<span role="columnheader"><i style="background:${this._col(L) || "var(--m)"}"></i>${esc(this._nm(L))}</span>`).join("")}</div>
       ${rows.map((r) => `<div class="mx-r" role="row"><span class="mx-n" role="rowheader">${esc(r.name)}</span>${cols.map((L) => cell(r, L)).join("")}</div>`).join("")}</div>`;
   }
+  // --- b10: one row per device (del_matrix), a choice per level, own cells marked, add and remove devices ----------
+  _dmCell(r, lv) {
+    const k = `${r.id}|${lv}`, p = this._cellPend.get(k), cur = r.celler?.[lv];
+    if (p && (Date.now() - p.t > 8000 || (p.v === "standard" ? !(r.egne || []).includes(lv) : cur === p.v))) this._cellPend.delete(k);
+    const pv = this._cellPend.get(k)?.v;
+    return { v: pv && pv !== "standard" ? pv : cur, own: pv ? pv !== "standard" : (r.egne || []).includes(lv) };
+  }
+  _dmSelect(r, lv, an) {
+    const c = this._dmCell(r, lv), acts = Array.isArray(r.handlinger) ? r.handlinger : [];
+    const tone = ["ror_ikke", "normalt"].includes(c.v) ? "no" : ["taend"].includes(c.v) ? "on" : ["svagt", "trin_ned", "preset", "vaerdi", "bevaegelse"].includes(c.v) ? "mid" : "do";
+    const opts = acts.map((x) => `<option value="${esc(x.id)}" ${x.id === c.v ? "selected" : ""}>${esc(x.navn || an[x.id] || x.id)}</option>`).join("")
+      + (c.own ? `<option value="standard">↺ Standard</option>` : "");
+    return `<label class="dmc ${tone}${c.own ? " own" : ""}" style="--lvc:${this._col(lv) || "var(--ra)"}"><select data-dm="${esc(r.id)}" data-lv="${esc(lv)}" aria-label="${esc(`${r.navn} på ${this._nm(lv)}`)}${c.own ? " (eget valg)" : ""}">${opts}</select>${c.own ? `<i class="dmo" title="Eget valg"></i>` : ""}</label>`;
+  }
+  _dmHtml(dm) {
+    const lvs = (dm.niveauer || []).map((x) => x.id).filter(Boolean), an = dm.handling_navne || {};
+    const GR = { rum: "Lys i rummene", pynt: "Pynt og udendørslys", skaerm: "Skærm", varme: "Varmepumper", ventilation: "Ventilation", stik: "Standby-stik", udsugning: "Udsugning", udelys: "Udelys", egne: "Egne enheder" };
+    const groups = []; for (const r of dm.raekker.filter((x) => x && x.id)) { const g = r.gruppe || "egne"; let G = groups.find((x) => x.g === g); if (!G) groups.push(G = { g, rows: [] }); G.rows.push(r); }
+    const head = (r) => `<span class="dmn"><ha-icon icon="${esc(r.ikon || "mdi:power-plug-outline")}"></ha-icon><span>${esc(r.navn || r.id)}</span>${r.kan_fjernes ? `<button class="dmx ${this._rm === r.id ? "sure" : ""}" data-act="dm-rm" data-id="${esc(r.id)}" aria-label="${esc(`Fjern ${r.navn || r.id}`)}">${this._rm === r.id ? "Fjern?" : `<ha-icon icon="mdi:close"></ha-icon>`}</button>` : ""}</span>`;
+    const cur = lvs.includes(this._mxLv) ? this._mxLv : lvs.includes(this._levels().shown) ? this._levels().shown : lvs[0];
+    const table = `<div class="dmt" role="table" style="--n:${lvs.length}"><div class="dmr dmh" role="row"><span role="columnheader">Enhed</span>${lvs.map((lv) => `<span role="columnheader"><i style="background:${this._col(lv) || "var(--m)"}"></i>${esc(this._nm(lv))}</span>`).join("")}</div>
+      ${groups.map((G) => `<div class="dmg" role="row"><span role="rowheader">${esc(GR[G.g] || G.g)}</span></div>${G.rows.map((r) => `<div class="dmr" role="row">${head(r)}${lvs.map((lv) => this._dmSelect(r, lv, an)).join("")}</div>`).join("")}`).join("")}</div>`;
+    const perLevel = `<div class="dml"><div class="seg dmlv" role="radiogroup" aria-label="Niveau" style="--n:${lvs.length}">${lvs.map((lv) => `<button class="sg ${lv === cur ? "on" : ""}" role="radio" aria-checked="${lv === cur}" data-act="dm-lv" data-lv="${esc(lv)}" style="--ra:${this._col(lv) || "var(--ra)"}"><b>${esc(this._nm(lv))}</b></button>`).join("")}</div>
+      ${groups.map((G) => `<div class="dmg"><span>${esc(GR[G.g] || G.g)}</span></div>${G.rows.map((r) => `<div class="dmr1">${head(r)}${this._dmSelect(r, cur, an)}</div>`).join("")}`).join("")}</div>`;
+    return `<p class="lead">Vælg for hver enhed, hvad den gør på hvert niveau. <i class="dmo in"></i> = dit eget valg (vælg "↺ Standard" for at nulstille).</p>
+      <div class="dmw">${table}</div>${perLevel}
+      <div id="dmAdd">${this._addHtml(dm)}</div>`;
+  }
+  /** "+ Tilføj enhed": a small search over the entities the integration accepts (kan_tilfoejes), then a value when needed. */
+  _addHtml(dm) {
+    const A = this._add;
+    if (!A) return `<button class="btn dmadd" data-act="dm-add"><ha-icon icon="mdi:plus"></ha-icon>Tilføj enhed</button>`;
+    if (!A.id) return `<div class="dma"><div class="lbl">Tilføj enhed</div><input id="dmQ" type="search" placeholder="Søg efter navn eller id" value="${esc(A.q || "")}" aria-label="Søg efter en enhed" autocomplete="off">
+      <div id="dmRes" class="dmres">${this._addResults(dm, A.q || "")}</div><div class="le-b"><button class="btn" data-act="dm-add-cancel">Annullér</button></div></div>`;
+    const st = this._s(A.id), d = A.id.split(".")[0], fn = st?.attributes?.friendly_name || A.id;
+    let val = "";
+    if (["select", "input_select"].includes(d)) val = `<div class="lbl">Mens der spares</div><select id="dmV" class="dmsel">${(st?.attributes?.options || []).map((o) => `<option ${o === A.v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+    else if (["number", "input_number"].includes(d)) val = `<div class="lbl">Mens der spares</div><input id="dmV" type="number" step="${esc(st?.attributes?.step ?? "any")}" min="${esc(st?.attributes?.min ?? "")}" max="${esc(st?.attributes?.max ?? "")}" value="${esc(A.v ?? st?.state ?? "")}" aria-label="Værdi mens der spares">`;
+    else if (d === "climate") val = `<div class="lbl">Mens der spares</div><input id="dmV" type="number" step="0.5" placeholder="Tom = slukket" value="${esc(A.v ?? "")}" aria-label="Temperatur mens der spares (tom = slukket)"><p class="lead">Skriv en temperatur, eller lad feltet stå tomt for at slukke den.</p>`;
+    return `<div class="dma"><div class="lbl">Tilføj enhed</div><div class="dmpick"><b>${esc(fn)}</b><small>${esc(A.id)}</small></div>
+      <div class="lbl">Navn</div><input id="dmN" maxlength="40" value="${esc(A.n ?? fn)}" aria-label="Navn">${val}
+      <p class="lead">Den spares på alle niveauer – det kan ændres i tabellen bagefter.</p>
+      <div class="le-b"><button class="btn pri" data-act="dm-add-save"><ha-icon icon="mdi:check"></ha-icon>Tilføj</button><button class="btn" data-act="dm-add-cancel">Annullér</button></div>${A.err ? `<p class="lead warnl">${esc(A.err)}</p>` : ""}</div>`;
+  }
+  _addResults(dm, q) {
+    const ok = dm?.kan_tilfoejes || {}, doms = Array.isArray(ok.domains) ? ok.domains : [], bad = Array.isArray(ok.forbudte) ? ok.forbudte : [];
+    const have = new Set((dm?.raekker || []).flatMap((r) => [r.entity_id, r.dele_id, String(r.id).split(":")[1]]).filter(Boolean));
+    const t = q.trim().toLowerCase(); if (t.length < 2) return `<p class="lead">Skriv mindst to bogstaver.</p>`;
+    const hits = Object.values(this._hass?.states || {}).filter((st) => {
+      const id = st.entity_id, d = id.split(".")[0];
+      return (!doms.length || doms.includes(d)) && !bad.includes(d) && !bad.includes(id) && !have.has(id) && !/^(sensor|binary_sensor)\.sparetilstand|^(switch|select|number|text)\.sparetilstand/.test(id)
+        && (id.toLowerCase().includes(t) || String(st.attributes?.friendly_name || "").toLowerCase().includes(t));
+    }).sort((x, y) => (doms.indexOf(x.entity_id.split(".")[0]) - doms.indexOf(y.entity_id.split(".")[0])) || x.entity_id.localeCompare(y.entity_id)).slice(0, 8);
+    return hits.length ? hits.map((st) => `<button class="dmhit" data-act="dm-pick" data-id="${esc(st.entity_id)}"><b>${esc(st.attributes?.friendly_name || st.entity_id)}</b><small>${esc(st.entity_id)}</small></button>`).join("") : `<p class="lead">Ingen enheder der kan tilføjes.</p>`;
+  }
+  async _addSave() {
+    const A = this._add; if (!A?.id) return;
+    const n = String(this.shadowRoot.getElementById("dmN")?.value || "").trim(), vEl = this.shadowRoot.getElementById("dmV");
+    const d = A.id.split(".")[0], data = { entity_id: A.id };
+    if (n) data.navn = n.slice(0, 40);
+    if (vEl) {
+      const raw = String(vEl.value ?? "").trim();
+      if (["number", "input_number", "climate"].includes(d)) { if (raw !== "") { const x = Number(raw.replace(",", ".")); if (!Number.isFinite(x)) { A.err = "Skriv et tal."; this._remx(); return; } data.vaerdi = x; } else if (d !== "climate") { A.err = "Skriv den værdi, den skal have."; this._remx(); return; } }
+      else if (raw) data.vaerdi = raw;
+    }
+    try { await this._call("sparetilstand", "tilfoej_enhed", data); this._add = null; }
+    catch (err) { A.err = `Kunne ikke tilføjes: ${err?.message || err}`; }
+    this._remx();
+  }
+  /** Draws "Tilpas niveauer" again now (it is held still while something is typed in it). */
+  _remx() { this._sig.delete("matrix"); this._update(); }
   _renSave() {
     const r = this._ren; if (!r) return;
     const v = String(this.shadowRoot.getElementById("renIn")?.value ?? r.v).trim().slice(0, 40);
@@ -963,6 +1044,12 @@ class HAPowerSaveCard extends HTMLElement {
     }
     else if (a === "ren") { this._ren = { id: el.dataset.id, v: this._nm(el.dataset.id) }; this._autoCache = null; this._sig.delete("auto"); this._update(); this.shadowRoot.getElementById("renIn")?.focus(); }
     else if (a === "ren-save") this._renSave();
+    else if (a === "dm-lv") { this._mxLv = el.dataset.lv; this._remx(); }
+    else if (a === "dm-rm") { const id = el.dataset.id; if (this._rm === id) { this._rm = null; this._call("sparetilstand", "fjern_enhed", { del: id }); } else { this._rm = id; clearTimeout(this._rmT); this._rmT = setTimeout(() => { this._rm = null; this._remx(); }, 4000); } this._remx(); }
+    else if (a === "dm-add") { this._add = { q: "" }; this._remx(); this.shadowRoot.getElementById("dmQ")?.focus(); }
+    else if (a === "dm-add-cancel") { this._add = null; this._remx(); }
+    else if (a === "dm-pick") { this._add = { id: el.dataset.id }; this._remx(); }
+    else if (a === "dm-add-save") this._addSave();
     else if (a === "ren-cancel") { this._ren = null; this._autoCache = null; this._update(); }
     else if (a === "lvcount") { const n = Number(el.dataset.n); if (n >= 1 && n <= 5 && n !== this._names().length) { this._pend.set("count", { v: n, t: Date.now() }); this._call("sparetilstand", "set_niveauer", { antal: n }); this._autoCache = null; this._update(); } }
   }
@@ -1102,6 +1189,21 @@ summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;
 .as{display:flex;align-items:flex-start;gap:8px;margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--in);border:1px solid var(--l);font-size:14px;font-weight:700;line-height:1.4;font-variant-numeric:tabular-nums}.as ha-icon{flex:none;--mdc-icon-size:19px;margin-top:1px;color:var(--m)}.as.on ha-icon{color:var(--ra)}.as span{min-width:0;overflow-wrap:anywhere}
 .amore{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:6px 4px;min-height:40px}.amore ha-icon{--mdc-icon-size:18px}
 .ld-l{margin-top:18px}.ld{position:relative;display:grid;padding-left:14px}.ld::before{content:"";position:absolute;left:3px;top:14px;bottom:14px;width:4px;border-radius:4px;background:var(--grad,linear-gradient(180deg,var(--lv-let),var(--lv-mellem),var(--lv-fuld)))}
+.dmw{overflow-x:auto;margin-top:10px;-webkit-overflow-scrolling:touch}.dmt{display:grid;gap:4px;min-width:min-content}
+.dmr{display:grid;grid-template-columns:minmax(170px,1.8fr) repeat(var(--n,3),minmax(88px,1fr));gap:6px;align-items:center}
+.dmh span{display:flex;align-items:center;justify-content:center;gap:5px;font-size:12.5px;font-weight:800;color:var(--m);text-align:center}.dmh span:first-child{justify-content:flex-start}.dmh i{flex:none;width:8px;height:8px;border-radius:50%}
+.dmg{margin-top:10px;padding-top:8px;border-top:1px solid var(--l);font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--m)}.dmg:first-of-type{border-top:0}
+.dmn{display:flex;align-items:center;gap:8px;min-width:0;font-size:13.5px;font-weight:650;line-height:1.25}.dmn>ha-icon{flex:none;--mdc-icon-size:19px;color:var(--m)}.dmn>span{min-width:0;overflow-wrap:break-word;hyphens:auto}
+.dmx{flex:none;display:grid;place-items:center;min-width:30px;height:30px;margin-left:auto;padding:0 6px;border-radius:9px;border:1px solid var(--l);background:none;color:var(--m);font-size:12px;font-weight:750;cursor:pointer}.dmx ha-icon{--mdc-icon-size:16px}.dmx.sure{color:#fff;background:var(--rbad);border-color:var(--rbad)}
+.dmc{position:relative;display:block;min-width:0}.dmc select{width:100%;min-height:38px;padding:6px 22px 6px 9px;border-radius:11px;border:1px solid var(--l);background:var(--in);color:var(--primary-text-color);font:inherit;font-size:12.5px;font-weight:700;-webkit-appearance:none;appearance:none;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--m) 50%),linear-gradient(135deg,var(--m) 50%,transparent 50%);background-position:calc(100% - 12px) 50%,calc(100% - 8px) 50%;background-size:4px 4px;background-repeat:no-repeat}
+.dmc.do select{border-color:color-mix(in srgb,var(--lvc) 70%,transparent);background-color:color-mix(in srgb,var(--lvc) 16%,var(--in))}.dmc.mid select{border-color:color-mix(in srgb,var(--lvc) 45%,transparent);background-color:color-mix(in srgb,var(--lvc) 8%,var(--in))}.dmc.no select{color:var(--m);font-weight:600}
+.dmc.own select{box-shadow:inset 0 0 0 1.5px var(--ra)}.dmo{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--ra);box-shadow:0 0 0 2px var(--card-background-color,#111);pointer-events:none}.dmo.in{position:static;display:inline-block;vertical-align:middle;box-shadow:none}
+.dml{display:none;margin-top:10px}.dmr1{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,44%);gap:10px;align-items:center;padding:6px 0}
+@container(max-width:640px){.dmw{display:none}.dml{display:block}}
+.dmlv .sg{min-height:40px}.dmlv .sg.on{background:color-mix(in srgb,var(--ra) 26%,transparent)}
+.dmadd{margin-top:14px}.dma{display:grid;gap:8px;margin-top:14px;padding:14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--ra) 60%,transparent);background:var(--in)}.dma .lbl{margin:2px 0 0}
+.dma input,.dmsel{width:100%;min-height:40px;padding:8px 11px;border-radius:11px;border:1px solid var(--l);background:var(--s);color:var(--primary-text-color);font:inherit;font-size:14px}
+.dmres{display:grid;gap:4px}.dmhit{display:grid;gap:1px;width:100%;padding:8px 11px;border-radius:11px;border:1px solid var(--l);background:var(--s);text-align:left;cursor:pointer}.dmhit b{font-size:13.5px}.dmhit small,.dmpick small{font-size:12px;color:var(--m);overflow-wrap:anywhere}.dmpick{display:grid}
 .ld-nb{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;font-size:14.5px;font-weight:750;text-align:left;cursor:pointer}.ld-nb ha-icon{--mdc-icon-size:15px;color:var(--m)}
 .ren{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ren input{flex:1 1 140px;min-width:0;min-height:36px;padding:6px 10px;border-radius:10px;border:1px solid var(--ra);background:var(--in);color:var(--primary-text-color);font:inherit;font-size:14.5px}
 .ld-r{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--l)}.ld .ld-r:first-child{border-top:0}
