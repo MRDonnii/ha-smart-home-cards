@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.356 */
+/* MRDonnii Smart Home Cards v0.5.357 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -5645,7 +5645,9 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 /* mobile */
 @container ttd (max-width:699px){
   .wrap{--tdc-gap:12px;--tdc-pad:16px}
-  .dash{grid-template-columns:minmax(0,1fr);grid-template-areas:"hero" "charge" "plan" "map" "tpms" "drive" "econ" "last" "daily"}
+  /* The map right under the car (user, 2026-12-03: "skal rykkes op \u2026 under den f\xF8rste informationsfane"), and taller */
+  .dash{grid-template-columns:minmax(0,1fr);grid-template-areas:"hero" "map" "charge" "plan" "tpms" "drive" "econ" "last" "daily"}
+  .map{min-height:480px}.map-body{min-height:400px}
   .hero{padding:18px;grid-template-rows:auto auto auto}
   .hero-title{flex-wrap:wrap;row-gap:2px}
   .name{font-size:28px;white-space:normal;overflow-wrap:anywhere}
@@ -5946,6 +5948,10 @@ var ThTeslaDashboardCard = class extends HTMLElement {
   }
   disconnectedCallback() {
     this._connected = false;
+    if (this._visHandler) {
+      document.removeEventListener("visibilitychange", this._visHandler);
+      this._visHandler = null;
+    }
     clearInterval(this._tick);
     this._tick = null;
     this._io?.disconnect();
@@ -8761,6 +8767,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     const engine = haMap?._engine;
     if (engine?._map?.project && engine?._maplibre?.Marker) {
       this._hide("styleBtn", true);
+      this._watchMapTiles(engine._map);
       this._applyChargers({ kind: "maplibre", map: engine._map, lib: engine._maplibre });
       return;
     }
@@ -8789,6 +8796,42 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     if (!satellite && map.hasLayer(this._sat)) map.removeLayer(this._sat);
     this._syncBaseLayers(map);
     this._applyChargers({ kind: "leaflet", map, lib: L });
+  }
+  /**
+   * Claude AI, 2026-12-03 (user: "bilen er bare placeret på en blå baggrund"): Home Assistant's map tiles need an access
+   * token that changes every 30 minutes, and only the last two are accepted. A dashboard left open in the phone app keeps
+   * the old one, so new tiles get 403 and only the map's background colour shows. Build the map again then: the new map
+   * fetches a fresh token. Also when the card is shown again after more than 25 minutes.
+   */
+  _watchMapTiles(map) {
+    if (!map || this._tileWatched === map) return;
+    this._tileWatched = map;
+    this._mapBuiltAt = this._mapBuiltAt || Date.now();
+    map.on("error", (event) => {
+      const status = event?.error?.status ?? event?.status;
+      if (status === 401 || status === 403) this._rebuildMap("tiles");
+    });
+    if (!this._visHandler) {
+      this._visHandler = () => {
+        if (document.visibilityState === "visible" && this._map && Date.now() - (this._mapBuiltAt || 0) > 25 * 6e4) this._rebuildMap("stale");
+      };
+      document.addEventListener("visibilitychange", this._visHandler);
+    }
+  }
+  _rebuildMap(reason) {
+    if (Date.now() - (this._mapRebuiltAt || 0) < 6e4) return;
+    this._mapRebuiltAt = Date.now();
+    clearTimeout(this._rebuildTimer);
+    this._rebuildTimer = setTimeout(() => {
+      if (!this._connected) return;
+      this._map = null;
+      this._tileWatched = null;
+      this._mapBuiltAt = Date.now();
+      this._clearChargers();
+      this._chargerKey = null;
+      this._chargerView = null;
+      this._ensureMap();
+    }, reason === "tiles" ? 1500 : 0);
   }
   /* ------------------------------------------------------ charging stations on the map */
   /**
