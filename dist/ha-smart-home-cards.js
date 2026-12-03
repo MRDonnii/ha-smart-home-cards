@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.361 */
+/* MRDonnii Smart Home Cards v0.5.362 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -69758,6 +69758,7 @@ var DEFAULT_ENTITIES2 = {
   ev_energy_today: "sensor.ev_energy_today",
   ev_energy_month: "sensor.ev_energy_month",
   ev_energy_total: "sensor.ev_energy_total",
+  ev_year: "sensor.ev_charging_cost_this_year",
   ev_session: "sensor.ev_session",
   ev_cost_today: "sensor.ev_cost_today",
   ev_mode: "sensor.ev_mode"
@@ -72694,7 +72695,7 @@ var EcUsage = class extends HTMLElement {
     const ids = { energy: c2.id(stat), cost: cost ? c2.id(cost) : void 0, outdoor: s.outdoor, reset: s.reset, live: { energy: c2.statLive(stat, s.volume ? "volume" : "energy"), cost: cost ? c2.statLive(cost, "monetary") : void 0 } };
     let data = null;
     try {
-      data = await fetchUsage(c2.hass, ids, u2.kind, u2.off);
+      data = u2.kind === "year" && s.ledger && ledgerYear(c2, s.ledger, u2.off) || await fetchUsage(c2.hass, ids, u2.kind, u2.off);
     } catch {
     }
     if (want !== `${this.source.key}${this.u.kind}${this.u.off}`) return;
@@ -72740,6 +72741,28 @@ var EcUsage = class extends HTMLElement {
     }
   }
 };
+function ledgerYear(card, key2, off) {
+  const st = card.has(key2) ? card.hass.states[card.id(key2)] : null;
+  const a = st?.attributes;
+  if (!a || !Array.isArray(a.months) || off > 1) return null;
+  const lists = [a.months, Array.isArray(a.months_year_before) ? a.months_year_before : []];
+  const rows = (range, list) => {
+    const first = list.filter((m) => m && m.month && (Number(m.charges) > 0 || Number(m.kwh) > 0)).map((m) => String(m.month)).sort()[0];
+    const byMonth = new Map(list.filter((m) => m && m.month && first && String(m.month) >= first).map((m) => [String(m.month), m]));
+    const now = Date.now();
+    return range.slots.map((s, i) => {
+      const start = s.getTime(), end = (range.slots[i + 1] || range.to).getTime();
+      const m = byMonth.get(`${s.getFullYear()}-${String(s.getMonth() + 1).padStart(2, "0")}`);
+      const state2 = start > now ? "future" : end > now ? "now" : "done";
+      const known = first && `${s.getFullYear()}-${String(s.getMonth() + 1).padStart(2, "0")}` >= first;
+      const kwh2 = state2 === "future" || !known ? NaN : Number(m?.kwh ?? 0);
+      const cost = state2 === "future" || !known ? NaN : Number(m?.cost ?? 0);
+      return { start, kwh: kwh2, cost, temp: NaN, state: state2 };
+    });
+  };
+  const cur = usageRange("year", off), prev = usageRange("year", off + 1);
+  return { range: cur, rows: rows(cur, lists[off]), prev: rows(prev, off === 0 ? lists[1] : []) };
+}
 var UsagePanel = class {
   constructor(card, key2, sources, o = {}) {
     this.card = card;
@@ -72772,7 +72795,7 @@ var SOURCES = {
   el: { key: "el", tone: "el", title: "Elforbrug", label: "Str\xF8m", stat: "grid_energy", cost: "grid_cost", price: "grid_price", figures: POWER },
   heat: { key: "heat", tone: "heat", title: "Fjernvarmeforbrug", label: "Fjernvarme", stat: "heat_energy", cost: "heat_cost", price: "heat_price", figures: KWH },
   water: { key: "water", tone: "water", title: "Vandforbrug", label: "Vand", stat: "water_total", price: "water_price", figures: WATER2, volume: true },
-  ev: { key: "ev", tone: "ev", title: "Opladning", label: "Billader", stat: "ev_energy_today", yearStat: "ev_energy_month", cost: "ev_cost_today", reset: true, kinds: ["week", "month", "year"], figures: POWER }
+  ev: { key: "ev", tone: "ev", title: "Opladning", label: "Billader", stat: "ev_energy_today", yearStat: "ev_energy_month", ledger: "ev_year", cost: "ev_cost_today", reset: true, kinds: ["week", "month", "year"], figures: POWER }
 };
 async function hoursToday(card, key2, kind) {
   const sod = startOfDay2(), map = await card.stats.get([card.id(key2)], "hour", sod - HOUR_MS2, addDays2(sod, 1));

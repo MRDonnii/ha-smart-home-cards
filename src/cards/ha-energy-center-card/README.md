@@ -67,7 +67,7 @@ no group section without `groups`.
 | Electricity | `grid_power` (W), `grid_energy` (kWh), `grid_cost`, `grid_price`, `grid_returned` (kWh exported), `grid_apparent` (VA), `meter_temperature`, `measured_power` (sum of measured consumers, W), `unmeasured_power` (W) |
 | District heating | `heat_power`, `heat_energy`, `heat_cost`, `heat_price`, `heat_flow`, `heat_supply`, `heat_return`, `heat_cooling` |
 | Water | `water_flow` (L/min), `water_total` (m³), `water_cost_today`, `water_price` |
-| EV charger | `ev_power`, `ev_energy_today`, `ev_energy_month`, `ev_energy_total`, `ev_session`, `ev_cost_today`, `ev_mode` |
+| EV charger | `ev_power`, `ev_energy_today`, `ev_energy_month`, `ev_energy_total`, `ev_year` (EV Ledger's *charging cost this year*: the year view uses its month list), `ev_session`, `ev_cost_today`, `ev_mode` |
 
 ## Tabs
 

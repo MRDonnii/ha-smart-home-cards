@@ -2,7 +2,7 @@
 // overskuelige som den her"). Both live in their own shadow root and borrow the heat insight card's style, so all tabs
 // look the same. Live figures are written into the existing DOM; nothing is redrawn while you read.
 import { keepScroll } from "../../shared/keep-scroll.js";
-import { fetchUsage, usageHtml, USAGE_STYLE, KWH } from "../../shared/usage-chart.js";
+import { fetchUsage, usageHtml, usageRange, USAGE_STYLE, KWH } from "../../shared/usage-chart.js";
 import { STYLE as BASE } from "../../ha-heat-insight-card/ha-heat-insight-card.js";
 import { escapeHtml, fmt as fmtN, startOfDay, addDays, startOfMonth, HOUR_MS } from "../utils/format.js";
 
@@ -186,7 +186,7 @@ class EcUsage extends HTMLElement {
     const stat = (u.kind === "year" && s.yearStat) || s.stat, cost = s.cost && c.has(s.cost) && !(u.kind === "year" && s.reset) ? s.cost : undefined;
     const ids = { energy: c.id(stat), cost: cost ? c.id(cost) : undefined, outdoor: s.outdoor, reset: s.reset, live: { energy: c.statLive(stat, s.volume ? "volume" : "energy"), cost: cost ? c.statLive(cost, "monetary") : undefined } };
     let data = null;
-    try { data = await fetchUsage(c.hass, ids, u.kind, u.off); } catch { /* the old chart stays */ }
+    try { data = (u.kind === "year" && s.ledger && ledgerYear(c, s.ledger, u.off)) || await fetchUsage(c.hass, ids, u.kind, u.off); } catch { /* the old chart stays */ }
     if (want !== `${this.source.key}${this.u.kind}${this.u.off}`) return;
     if (data) u.data = data; else u.failed = !u.data;
     u.busy = false;
@@ -200,6 +200,36 @@ class EcUsage extends HTMLElement {
     if (step) { if (!u.busy) { u.off = Math.max(0, u.off + Number(step.dataset.step)); u.pick = null; this.load(true); } return; }
     if (slot) { const t = Number(slot.dataset.slot); u.pick = u.pick === t ? null : t; this.draw(true); }
   }
+}
+
+/**
+ * A year from EV Ledger's month list instead of recorder statistics (Claude AI, 2026-12-03; user: "når jeg vælger år, så
+ * skal den vise mit årlige forbrug for hele året"). The charger's own month sensor only has statistics since it was added,
+ * while EV Ledger knows every logged charge: its "charging cost this year" sensor carries `months` (this year) and
+ * `months_year_before`, each {month: "YYYY-MM", kwh, cost}. Offsets beyond the year before fall back to statistics.
+ */
+export function ledgerYear(card, key, off) {
+  const st = card.has(key) ? card.hass.states[card.id(key)] : null;
+  const a = st?.attributes;
+  if (!a || !Array.isArray(a.months) || off > 1) return null;
+  const lists = [a.months, Array.isArray(a.months_year_before) ? a.months_year_before : []];
+  const rows = (range, list) => {
+    // Months before the first logged charge are "no data" (the ledger had not started), not 0
+    const first = list.filter((m) => m && m.month && (Number(m.charges) > 0 || Number(m.kwh) > 0)).map((m) => String(m.month)).sort()[0];
+    const byMonth = new Map(list.filter((m) => m && m.month && first && String(m.month) >= first).map((m) => [String(m.month), m]));
+    const now = Date.now();
+    return range.slots.map((s, i) => {
+      const start = s.getTime(), end = (range.slots[i + 1] || range.to).getTime();
+      const m = byMonth.get(`${s.getFullYear()}-${String(s.getMonth() + 1).padStart(2, "0")}`);
+      const state = start > now ? "future" : end > now ? "now" : "done";
+      const known = first && `${s.getFullYear()}-${String(s.getMonth() + 1).padStart(2, "0")}` >= first;
+      const kwh = state === "future" || !known ? NaN : Number(m?.kwh ?? 0);
+      const cost = state === "future" || !known ? NaN : Number(m?.cost ?? 0);
+      return { start, kwh, cost, temp: NaN, state };
+    });
+  };
+  const cur = usageRange("year", off), prev = usageRange("year", off + 1);
+  return { range: cur, rows: rows(cur, lists[off]), prev: rows(prev, off === 0 ? lists[1] : []) };
 }
 
 /** Same interface as the old history panel, so a section can list it in `panels`. */
@@ -217,7 +247,7 @@ export const SOURCES = {
   el: { key: "el", tone: "el", title: "Elforbrug", label: "Strøm", stat: "grid_energy", cost: "grid_cost", price: "grid_price", figures: POWER },
   heat: { key: "heat", tone: "heat", title: "Fjernvarmeforbrug", label: "Fjernvarme", stat: "heat_energy", cost: "heat_cost", price: "heat_price", figures: KWH },
   water: { key: "water", tone: "water", title: "Vandforbrug", label: "Vand", stat: "water_total", price: "water_price", figures: WATER, volume: true },
-  ev: { key: "ev", tone: "ev", title: "Opladning", label: "Billader", stat: "ev_energy_today", yearStat: "ev_energy_month", cost: "ev_cost_today", reset: true, kinds: ["week", "month", "year"], figures: POWER },
+  ev: { key: "ev", tone: "ev", title: "Opladning", label: "Billader", stat: "ev_energy_today", yearStat: "ev_energy_month", ledger: "ev_year", cost: "ev_cost_today", reset: true, kinds: ["week", "month", "year"], figures: POWER },
 };
 
 /** Hourly values today from a total that keeps growing. */

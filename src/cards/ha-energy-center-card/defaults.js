@@ -38,6 +38,7 @@ export const DEFAULT_ENTITIES = {
   ev_energy_today: "sensor.ev_energy_today",
   ev_energy_month: "sensor.ev_energy_month",
   ev_energy_total: "sensor.ev_energy_total",
+  ev_year: "sensor.ev_charging_cost_this_year",
   ev_session: "sensor.ev_session",
   ev_cost_today: "sensor.ev_cost_today",
   ev_mode: "sensor.ev_mode",
