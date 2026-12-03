@@ -404,7 +404,7 @@ class HAPowerSaveCard extends HTMLElement {
     this._patch("partsHead", head); this._patch("parts", rows);
     this._patch("plan", this._plan(now));
     const mxOn = !!(this._cfg.parts_setup || this._b10()), mxEl = this.shadowRoot.getElementById("mx"); if (mxEl.hidden === mxOn) mxEl.hidden = !mxOn;
-    if (mxOn && !((this._add || this._adv || this._kEdit) && this._sig.has("matrix"))) this._patch("matrix", this._matrixHtml()); // held still while a device is being added or "Sluk med bekræft" is open
+    if (mxOn && !((this._add || this._adv || this._kEdit || this._help) && this._sig.has("matrix"))) this._patch("matrix", this._matrixHtml()); // held still while a device is being added or "Sluk med bekræft" is open
     if ((this._cfg.settings || []).length) this._patch("settings", this._settings());
     this._lightProfiles(); this._extras();
     this._patch("about", this._about());
@@ -924,7 +924,8 @@ class HAPowerSaveCard extends HTMLElement {
     const tone = ["ror_ikke", "normalt"].includes(c.v) ? "no" : ["taend"].includes(c.v) ? "on" : ["svagt", "trin_ned", "preset", "vaerdi", "bevaegelse"].includes(c.v) ? "mid" : "do";
     const opts = acts.map((x) => `<option value="${esc(x.id)}" ${x.id === c.v ? "selected" : ""}>${esc(x.navn || an[x.id] || x.id)}</option>`).join("")
       + (c.own ? `<option value="standard">↺ Standard</option>` : "");
-    return `<label class="dmc ${tone}${c.own ? " own" : ""}" style="--lvc:${this._col(lv) || "var(--ra)"}"><select data-dm="${esc(r.id)}" data-lv="${esc(lv)}" aria-label="${esc(`${r.navn} på ${this._nm(lv)}`)}${c.own ? " (eget valg)" : ""}">${opts}</select>${c.own ? `<i class="dmo" title="Eget valg"></i>` : ""}</label>`;
+    const tip = r.forklaring?.[c.v] ? ` title="${esc(r.forklaring[c.v])}"` : "";
+    return `<label class="dmc ${tone}${c.own ? " own" : ""}" style="--lvc:${this._col(lv) || "var(--ra)"}"${tip}><select data-dm="${esc(r.id)}" data-lv="${esc(lv)}" aria-label="${esc(`${r.navn} på ${this._nm(lv)}`)}${c.own ? " (eget valg)" : ""}">${opts}</select>${c.own ? `<i class="dmo" title="Eget valg"></i>` : ""}</label>`;
   }
   /** Rows grouped for the table. 0.1.0b15 sends categories (kategorier + kategori per row, in the user's order);
    *  older versions group by the kind of part. */
@@ -958,13 +959,14 @@ class HAPowerSaveCard extends HTMLElement {
     const { cats, groups } = this._dmGroups(dm);
     if (cats && this._arr) return this._arrHtml(dm, groups);
     const shown = groups.filter((G) => G.rows.length), open = (G) => !this._foldSet().has(G.g);
-    const head = (r) => `<span class="dmn"><ha-icon icon="${esc(r.ikon || "mdi:power-plug-outline")}"></ha-icon><span>${esc(r.navn || r.id)}</span>${this._advBell(r)}${r.kan_fjernes ? `<button class="dmx ${this._rm === r.id ? "sure" : ""}" data-act="dm-rm" data-id="${esc(r.id)}" aria-label="${esc(`Fjern ${r.navn || r.id}`)}">${this._rm === r.id ? "Fjern?" : `<ha-icon icon="mdi:close"></ha-icon>`}</button>` : ""}</span>`;
+    const head = (r) => `<span class="dmn"><ha-icon icon="${esc(r.ikon || "mdi:power-plug-outline")}"></ha-icon><span>${esc(r.navn || r.id)}</span>${this._helpBtn(r)}${this._advBell(r)}${r.kan_fjernes ? `<button class="dmx ${this._rm === r.id ? "sure" : ""}" data-act="dm-rm" data-id="${esc(r.id)}" aria-label="${esc(`Fjern ${r.navn || r.id}`)}">${this._rm === r.id ? "Fjern?" : `<ha-icon icon="mdi:close"></ha-icon>`}</button>` : ""}</span>`;
     const cur = lvs.includes(this._mxLv) ? this._mxLv : lvs.includes(this._levels().shown) ? this._levels().shown : lvs[0];
     const table = `<div class="dmt" role="table" style="--n:${lvs.length}"><div class="dmr dmh" role="row"><span role="columnheader">Enhed</span>${lvs.map((lv) => `<span role="columnheader"><i style="background:${this._col(lv) || "var(--m)"}"></i>${esc(this._nm(lv))}</span>`).join("")}</div>
-      ${shown.map((G) => `${this._dmGroupHead(G, true)}${open(G) ? G.rows.map((r) => `<div class="dmr" role="row">${head(r)}${lvs.map((lv) => this._dmSelect(r, lv, an)).join("")}</div>${this._adv === r.id ? `<div class="dmr" role="row"><div class="dmaw">${this._advHtml(r)}</div></div>` : ""}`).join("") : ""}`).join("")}</div>`;
+      ${shown.map((G) => `${this._dmGroupHead(G, true)}${open(G) ? G.rows.map((r) => `<div class="dmr" role="row">${head(r)}${lvs.map((lv) => this._dmSelect(r, lv, an)).join("")}</div>${this._adv === r.id ? `<div class="dmr" role="row"><div class="dmaw">${this._advHtml(r)}</div></div>` : ""}${this._help === r.id ? `<div class="dmr" role="row"><div class="dmaw">${this._helpHtml(r)}</div></div>` : ""}`).join("") : ""}`).join("")}</div>`;
     const perLevel = `<div class="dml"><div class="seg dmlv" role="radiogroup" aria-label="Niveau" style="--n:${lvs.length}">${lvs.map((lv) => `<button class="sg ${lv === cur ? "on" : ""}" role="radio" aria-checked="${lv === cur}" data-act="dm-lv" data-lv="${esc(lv)}" style="--ra:${this._col(lv) || "var(--ra)"}"><b>${esc(this._nm(lv))}</b></button>`).join("")}</div>
-      ${shown.map((G) => `${this._dmGroupHead(G, false)}${open(G) ? G.rows.map((r) => `<div class="dmr1">${head(r)}${this._dmSelect(r, cur, an)}${this._adv === r.id ? `<div class="dmaw">${this._advHtml(r)}</div>` : ""}</div>`).join("") : ""}`).join("")}</div>`;
+      ${shown.map((G) => `${this._dmGroupHead(G, false)}${open(G) ? G.rows.map((r) => `<div class="dmr1">${head(r)}${this._dmSelect(r, cur, an)}${this._adv === r.id ? `<div class="dmaw">${this._advHtml(r)}</div>` : ""}${this._help === r.id ? `<div class="dmaw">${this._helpHtml(r)}</div>` : ""}</div>`).join("") : ""}`).join("")}</div>`;
     return `<p class="lead">Vælg for hver enhed, hvad den gør på hvert niveau. <i class="dmo in"></i> = dit eget valg (vælg "↺ Standard" for at nulstille).</p>
+      ${this._howHtml(dm)}
       ${cats ? `<div class="dmtb"><button class="btn" data-act="dm-arr"><ha-icon icon="mdi:sort"></ha-icon>Ordne og kategorier</button></div>` : ""}
       <div class="dmw">${table}</div>${perLevel}
       <div id="dmAdd">${this._addHtml(dm)}</div>`;
@@ -996,6 +998,50 @@ class HAPowerSaveCard extends HTMLElement {
     try { await this._call("sparetilstand", service, data); }
     catch (err) { this._kMsg = `Det lykkedes ikke: ${err?.message || err}`; }
     this._remx();
+  }
+  /** 0.1.0b15: (i) on every row the integration explains (forklaring per choice). */
+  _helpBtn(r) {
+    if (!r?.forklaring || typeof r.forklaring !== "object" || !Object.keys(r.forklaring).length) return "";
+    const on = this._help === r.id;
+    return `<button class="dmx dmi ${on ? "open" : ""}" data-act="dm-help" data-id="${esc(r.id)}" aria-expanded="${on}" aria-label="${esc(`Hvad valgene gør for ${r.navn || r.id}`)}" title="Hvad valgene gør"><ha-icon icon="mdi:information-outline"></ha-icon></button>`;
+  }
+  _powerSensors(first) {
+    const out = Object.entries(this._hass?.states || {}).filter(([id, x]) => id.startsWith("sensor.") && (x?.attributes?.device_class === "power" || /^W$|^kW$/.test(String(x?.attributes?.unit_of_measurement || ""))))
+      .map(([id, x]) => ({ id, n: x?.attributes?.friendly_name || id }));
+    const key = String(first || "").split(".")[1]?.split("_").slice(0, 2).join("_") || "";
+    return out.sort((a, b) => (key && b.id.includes(key)) - (key && a.id.includes(key)) || a.n.localeCompare(b.n, "da"));
+  }
+  _meterSelect(id, cur, ent, auto) {
+    const list = this._powerSensors(ent); if (cur && !list.some((x) => x.id === cur)) list.unshift({ id: cur, n: cur });
+    return `<select id="${id}" class="dmsel" aria-label="Måler">${auto ? `<option value="*" ${cur === "*" ? "selected" : ""}>Find selv</option>` : ""}<option value="" ${cur === "" ? "selected" : ""}>Ingen måler</option>${list.map((x) => `<option value="${esc(x.id)}" ${x.id === cur ? "selected" : ""}>${esc(x.n)}</option>`).join("")}</select>`;
+  }
+  _helpHtml(r) {
+    const an = this._pa().del_matrix?.handling_navne || {}, acts = Array.isArray(r.handlinger) ? r.handlinger : [];
+    const list = acts.filter((a) => r.forklaring?.[a.id]).map((a) => `<dt>${esc(a.navn || an[a.id] || a.id)}</dt><dd>${esc(r.forklaring[a.id])}</dd>`).join("");
+    const V = r.vagt, msg = this._helpMsg?.id === r.id ? this._helpMsg.t : "";
+    const num = (id, v, lab, ph) => `<label class="dmf"><span>${esc(lab)}</span><input id="${id}" type="number" inputmode="decimal" min="0" step="any" value="${v ?? ""}" placeholder="${esc(ph || "")}"></label>`;
+    const edit = V ? `<div class="lbl">Måler og grænser</div>
+      <p class="lead">Med en måler slukkes den først, når den ikke bruges. «Højst slukket» er til køleskab og fryser: så tændes den et stykke tid og slukkes igen.</p>
+      ${this._meterSelect("hvM", V.maaler || "", r.entity_id, false)}
+      <div class="dmfs">${num("hvW", V.under_watt, "Under (W)", "5")}${num("hvR", V.hvile_min, "Stille i (min)", "1")}${num("hvX", V.max_slukket_min, "Højst slukket (min)", "Ingen grænse")}${num("hvO", V.taendt_min, "Tændt i (min)", "30")}</div>
+      <div class="le-b"><button class="btn pri" data-act="dm-help-save" data-id="${esc(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button></div>` : "";
+    return `<div class="dmadv dmhelp"><div class="lbl">Hvad valgene gør – ${esc(r.navn || r.id)}</div><dl class="dml2">${list}</dl>
+      ${r.info ? `<p class="lead">${esc(r.info)}</p>` : ""}${edit}${msg ? `<p class="lead">${esc(msg)}</p>` : ""}
+      <div class="le-b"><button class="btn" data-act="dm-help" data-id="${esc(r.id)}">Luk</button></div></div>`;
+  }
+  async _helpSave(id) {
+    const g = (k) => this.shadowRoot.getElementById(k)?.value ?? "", n = (k) => { const v = String(g(k)).trim().replace(",", "."); return v === "" ? "" : Number(v); };
+    const data = { del: id, maaler: g("hvM"), under_watt: n("hvW"), hvile_min: n("hvR"), max_slukket_min: n("hvX") === "" ? 0 : n("hvX"), taendt_min: n("hvO") };
+    if (Object.values(data).some((v) => typeof v === "number" && !Number.isFinite(v))) { this._helpMsg = { id, t: "Skriv tal i felterne." }; this._remx(); return; }
+    try { await this._call("sparetilstand", "ret_enhed", data); this._helpMsg = { id, t: "Gemt." }; }
+    catch (err) { this._helpMsg = { id, t: `Det lykkedes ikke: ${err?.message || err}` }; }
+    this._remx();
+  }
+  /** 0.1.0b15 "Sådan virker det": the common rules, written by the integration. */
+  _howHtml(dm) {
+    const H = Array.isArray(dm?.hjaelp) ? dm.hjaelp.filter((h) => h && h.titel) : [];
+    if (!H.length) return "";
+    return `<details class="dmhow"><summary><ha-icon icon="mdi:help-circle-outline"></ha-icon>Sådan virker det</summary><dl class="dml2">${H.map((h) => `<dt>${esc(h.titel)}</dt><dd>${esc(h.tekst || "")}</dd>`).join("")}</dl></details>`;
   }
   /** b11 "Sluk med bekræft": a bell on rows that can ask first (only when the integration sends `advarsel`). Shown when
    *  a level uses it or a speaker is set; tinted while a question is open. */
@@ -1046,8 +1092,11 @@ class HAPowerSaveCard extends HTMLElement {
     if (["select", "input_select"].includes(d)) val = `<div class="lbl">Mens der spares</div><select id="dmV" class="dmsel">${(st?.attributes?.options || []).map((o) => `<option ${o === A.v ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
     else if (["number", "input_number"].includes(d)) val = `<div class="lbl">Mens der spares</div><input id="dmV" type="number" step="${esc(st?.attributes?.step ?? "any")}" min="${esc(st?.attributes?.min ?? "")}" max="${esc(st?.attributes?.max ?? "")}" value="${esc(A.v ?? st?.state ?? "")}" aria-label="Værdi mens der spares">`;
     else if (d === "climate") val = `<div class="lbl">Mens der spares</div><input id="dmV" type="number" step="0.5" placeholder="Tom = slukket" value="${esc(A.v ?? "")}" aria-label="Temperatur mens der spares (tom = slukket)"><p class="lead">Skriv en temperatur, eller lad feltet stå tomt for at slukke den.</p>`;
+    const guard = ["switch", "input_boolean", "light", "fan"].includes(d) && Array.isArray(dm?.kategorier) ? `<div class="lbl">Måler (valgfri)</div>${this._meterSelect("dmM", A.m ?? "*", A.id, true)}
+      <p class="lead">Med en måler slukkes den først, når den ikke bruges (fx en opvaskemaskine midt i et program). «Find selv» bruger målingen på samme enhed, hvis der er en.</p>
+      <div class="dmfs"><label class="dmf"><span>Under (W)</span><input id="dmW" type="number" inputmode="decimal" min="0" step="any" placeholder="Standby-grænsen"></label><label class="dmf"><span>Højst slukket (min)</span><input id="dmX" type="number" inputmode="decimal" min="0" step="any" placeholder="Ingen grænse"></label></div>` : "";
     return `<div class="dma"><div class="lbl">Tilføj enhed</div><div class="dmpick"><b>${esc(fn)}</b><small>${esc(A.id)}</small></div>
-      <div class="lbl">Navn</div><input id="dmN" maxlength="40" value="${esc(A.n ?? fn)}" aria-label="Navn">${val}
+      <div class="lbl">Navn</div><input id="dmN" maxlength="40" value="${esc(A.n ?? fn)}" aria-label="Navn">${val}${guard}
       <p class="lead">Den spares på alle niveauer – det kan ændres i tabellen bagefter.</p>
       <div class="le-b"><button class="btn pri" data-act="dm-add-save"><ha-icon icon="mdi:check"></ha-icon>Tilføj</button><button class="btn" data-act="dm-add-cancel">Annullér</button></div>${A.err ? `<p class="lead warnl">${esc(A.err)}</p>` : ""}</div>`;
   }
@@ -1072,6 +1121,9 @@ class HAPowerSaveCard extends HTMLElement {
       if (["number", "input_number", "climate"].includes(d)) { if (raw !== "") { const x = Number(raw.replace(",", ".")); if (!Number.isFinite(x)) { A.err = "Skriv et tal."; this._remx(); return; } data.vaerdi = x; } else if (d !== "climate") { A.err = "Skriv den værdi, den skal have."; this._remx(); return; } }
       else if (raw) data.vaerdi = raw;
     }
+    const mEl = this.shadowRoot.getElementById("dmM");
+    if (mEl && mEl.value !== "*") data.maaler = mEl.value;
+    for (const [k, f] of [["dmW", "under_watt"], ["dmX", "max_slukket_min"]]) { const raw = String(this.shadowRoot.getElementById(k)?.value ?? "").trim().replace(",", "."); if (raw !== "") { const x = Number(raw); if (!Number.isFinite(x) || x < 0) { A.err = "Skriv tal i felterne."; this._remx(); return; } data[f] = x; } }
     try { await this._call("sparetilstand", "tilfoej_enhed", data); this._add = null; }
     catch (err) { A.err = `Kunne ikke tilføjes: ${err?.message || err}`; }
     this._remx();
@@ -1149,6 +1201,8 @@ class HAPowerSaveCard extends HTMLElement {
     else if (a === "ren-save") this._renSave();
     else if (a === "dm-lv") { this._mxLv = el.dataset.lv; this._remx(); }
     else if (a === "dm-fold") this._foldToggle(el.dataset.k);
+    else if (a === "dm-help") { this._help = this._help === el.dataset.id ? null : el.dataset.id; this._helpMsg = null; this._remx(); }
+    else if (a === "dm-help-save") this._helpSave(el.dataset.id);
     else if (a === "dm-arr") { this._arr = !this._arr; this._kEdit = null; this._kdel = null; this._kMsg = null; this._remx(); }
     else if (a === "dm-up" || a === "dm-dn") this._kCall("flyt_enhed", { del: el.dataset.id, retning: a === "dm-up" ? "op" : "ned" });
     else if (a === "dm-kup" || a === "dm-kdn") this._kCall("flyt_kategori", { kategori: el.dataset.k, retning: a === "dm-kup" ? "op" : "ned" });
@@ -1325,6 +1379,10 @@ summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;
 .dmks{min-height:36px;padding:6px 9px;font-size:13px}
 .dmkadd{display:flex;flex-wrap:wrap;gap:8px;width:100%}.dmkadd input{flex:1 1 180px;width:auto}
 @container(max-width:430px){.dmar{grid-template-columns:minmax(0,1fr) auto}.dmar .dmks{grid-column:1/-1;grid-row:2}}
+.dmi{margin-left:auto}.dmi~.dmx{margin-left:4px}.dmi.open{background:var(--l)}
+.dml2{margin:4px 0 0;display:grid;gap:2px}.dml2 dt{font-weight:800;font-size:13px;margin-top:6px}.dml2 dd{margin:0;font-size:13px;line-height:1.45;color:var(--primary-text-color)}
+.dmhow{margin-top:10px;padding:10px 12px;border:1px solid var(--l);border-radius:14px;background:var(--in)}.dmhow summary{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:800;font-size:14px;min-height:32px;list-style:none}.dmhow summary::-webkit-details-marker{display:none}.dmhow summary ha-icon{--mdc-icon-size:19px;color:var(--ra)}
+.dmfs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.dmf{display:grid;gap:4px;font-size:12.5px;font-weight:700;color:var(--m)}.dmf input{width:100%;box-sizing:border-box;min-height:40px;padding:8px 11px;border-radius:11px;border:1px solid var(--l);background:var(--s);color:var(--primary-text-color);font:inherit;font-size:14px}
 .dml{display:none;margin-top:10px}.dmr1{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,44%);gap:10px;align-items:center;padding:6px 0}
 @container(max-width:640px){.dmw{display:none}.dml{display:block}}
 .dmlv .sg{min-height:40px}.dmlv .sg.on{background:color-mix(in srgb,var(--ra) 26%,transparent)}

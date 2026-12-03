@@ -206,3 +206,20 @@ console.log("sluk med bekræft ok");
   assert.match(arr, /Ingen enheder endnu/, "an empty category is shown while arranging");
 }
 console.log("kategorier ok");
+
+{
+  // integration 0.1.0b15: (i) per row with what each choice does, meter settings for own devices, "Sådan virker det".
+  const Card = customElements.get("ha-power-save-card");
+  const self = Object.create(Card.prototype);
+  self._cfg = { parts: "sensor.sparetilstand_dele" }; self._help = null;
+  const dm = { handling_navne: { sluk: "Sluk", ror_ikke: "Rør ikke" }, hjaelp: [{ titel: "Alt sættes tilbage", tekst: "Når perioden slutter …" }] };
+  self._hass = { states: { "sensor.sparetilstand_dele": { attributes: { del_matrix: dm } }, "sensor.vask_power": { attributes: { device_class: "power", friendly_name: "Vask effekt" } } } };
+  const row = { id: "custom_ab", navn: "Vask", entity_id: "switch.vask", handlinger: [{ id: "ror_ikke", navn: "Rør ikke" }, { id: "sluk", navn: "Sluk" }],
+    forklaring: { ror_ikke: "Gør ingenting.", sluk: "Slukkes kun, når den ikke bruges." }, info: "Måler: sensor.vask_power", vagt: { maaler: "sensor.vask_power", under_watt: 5, hvile_min: 15 } };
+  assert.match(self._helpBtn(row), /data-act="dm-help"/); assert.equal(self._helpBtn({ id: "x" }), "", "old integration: no (i)");
+  const h = self._helpHtml(row);
+  assert.match(h, /<dt>Sluk<\/dt><dd>Slukkes kun/); assert.match(h, /id="hvM"/); assert.match(h, /value="sensor.vask_power" selected/); assert.match(h, /dm-help-save/);
+  assert.doesNotMatch(self._helpHtml({ ...row, vagt: undefined }), /hvM/, "only own devices can be edited");
+  assert.match(self._howHtml(dm), /Sådan virker det/); assert.equal(self._howHtml({}), "");
+}
+console.log("forklaringer ok");
