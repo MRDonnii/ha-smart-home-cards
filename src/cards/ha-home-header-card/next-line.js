@@ -17,7 +17,7 @@
  *   rotate_seconds: 8
  */
 import { rsEpoch, rsNext } from "../../shared/ready-schedule.js";
-import { psIds, psNow, daySummary } from "../shared/power-save.js";
+import { psIds, psNow, daySummary, levelName } from "../shared/power-save.js";
 
 const p2 = (n) => String(n).padStart(2, "0");
 const clock = (d) => `${p2(d.getHours())}.${p2(d.getMinutes())}`;
@@ -50,7 +50,7 @@ export function computeNext(hass, cfg = {}, hourly = [], events = [], now = new 
     if (P.on) {
       const until = P.end ? ` til ${sameDay(now, P.end) ? "" : dayWord(now, P.end)}kl. ${clock(P.end)}` : "";
       const saved = P.saved >= 1 ? ` · sparet ${Math.round(P.saved).toLocaleString("da-DK")} kr` : ""; // whole kroner: the line is short
-      add(0, { key: "save", icon: "mdi:leaf", tone: "save", text: `Sparetilstand${P.level ? ` · ${P.level}` : ""}${until}${saved}`, path: ps.path, entity: ps.entity });
+      add(0, { key: "save", icon: "mdi:leaf", tone: "save", text: `Sparetilstand${P.level ? ` · ${levelName(P.level)}` : ""}${until}${saved}`, path: ps.path, entity: ps.entity });
     } else {
       if (P.next && P.next.s - now < 864e5) add(4.5, { key: "save", icon: "mdi:leaf", tone: "save", text: `Sparetilstand ${dayWord(now, P.next.s)}kl. ${clock(P.next.s)}–${clock(P.next.e)}`, path: ps.path });
       const sum = daySummary(P.saved, P.best);

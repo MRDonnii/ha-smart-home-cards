@@ -87,3 +87,49 @@ assert.equal(Math.round(P.progress * 100), 55); assert.equal(P.saved, 6.4); asse
 assert.equal(psNow(st({ "switch.sp": "unavailable" }), psIds(st({}), { entity: "switch.sp" }), wn).ok, false);
 assert.equal(psNow(st({}), {}, wn).ok, false, "nothing configured: no crash");
 console.log("power save card tests passed");
+
+// Automatik (Claude AI 2026-12-03): the level by the price, same rule as the integration's plan.level_times.
+{
+  const { parsePrices, mergeSlots, toHours, levelForPrice, levelTimes, stepAllowed, autoStatus } = await import("../src/cards/ha-power-save-card/ha-power-save-card.js");
+  const at = (h, m = 0) => new Date(`2026-12-03T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00+01:00`).getTime();
+  const q = (h, m, p) => ({ start: new Date(at(h, m)).toISOString(), end: new Date(at(h, m) + 9e5).toISOString(), price: p });
+  const sl = parsePrices([q(16, 0, 7), q(16, 15, 8), q(16, 30, 11), q(16, 45, 6), q(17, 0, 6)]);
+  assert.equal(sl.length, 5); assert.equal(sl[0].e - sl[0].s, 9e5);
+  assert.equal(parsePrices([{ hour: "2026-12-03T10:00:00+01:00", price: 2 }, { hour: "2026-12-03T11:00:00+01:00", price: 3 }])[1].e - at(11), 36e5, "a missing end = one step");
+  assert.equal(mergeSlots(sl, [{ s: sl[0].s, e: sl[0].e, p: 99 }])[0].p, 7, "today wins");
+  assert.deepEqual(toHours(sl.slice(0, 4)).map((x) => x.p), [8]);
+  assert.equal(levelForPrice(7.5, 7.5, 10), "Mellem"); assert.equal(levelForPrice(7.49, 7.5, 10), "Let"); assert.equal(levelForPrice(10, 7.5, 10), "Fuld");
+  // 16.00 Let (7) → 16.15 Mellem (8) is held back to 16.30 (30 min), Fuld jumps at once at 16.30, then back down after the hold.
+  const b = levelTimes(at(16), at(17, 15), sl, 7.5, 10, 30 * 6e4);
+  assert.deepEqual(b.map((x) => [new Date(x.s).getHours() + ":" + new Date(x.s).getMinutes(), x.niveau]), [["16:0", "Let"], ["16:30", "Fuld"], ["17:0", "Let"]]);
+  assert.deepEqual(levelTimes(at(16), at(17), [], 7.5, 10, 0), [{ s: at(16), e: at(17), niveau: "Let" }], "no prices = Let");
+  const T = { let: 5, mellem: 7.5, fuld: 10 };
+  assert.equal(stepAllowed("let", 1, { ...T, let: 7.25 }, 0.25), false, "Let stays under Mellem");
+  assert.equal(stepAllowed("mellem", -1, { ...T, mellem: 5.25 }, 0.25), false);
+  assert.equal(stepAllowed("mellem", 1, { ...T, mellem: 9.75 }, 0.25), false);
+  assert.equal(stepAllowed("fuld", -1, { ...T, fuld: 7.75 }, 0.25), false);
+  assert.equal(stepAllowed("fuld", 1, T, 0.25), true); assert.equal(stepAllowed("let", -1, { ...T, let: 9 }, 0.25), true, "a wrong order can be repaired");
+  const bands = [{ s: at(7, 15), e: at(17), niveau: "Mellem" }, { s: at(17), e: at(19, 30), niveau: "Fuld" }, { s: at(19, 30), e: at(21, 15), niveau: "Mellem" }];
+  const n = new Date(at(15, 10));
+  assert.equal(autoStatus(bands, n, "Mellem", 7.82), "Nu: Mellem (7,82 kr) · Næste: Fuld kl. 17.00–19.30");
+  assert.equal(autoStatus(bands, new Date(at(20)), "Mellem", 6), "Nu: Mellem (6,00 kr) · Slutter kl. 21.15");
+  assert.equal(autoStatus(bands, new Date(at(6)), null, 3), "Nu: ingen sparetilstand (3,00 kr) · Næste: Mellem kl. 07.15–17.00");
+  assert.equal(autoStatus([], new Date(at(22)), null, null), "Nu: ingen sparetilstand · Ingen dyre perioder planlagt");
+}
+console.log("power-save automatik ok");
+{
+  const { autoStatus } = await import("../src/cards/ha-power-save-card/ha-power-save-card.js");
+  const { levelName } = await import("../src/cards/shared/power-save.js");
+  assert.equal(levelName("Fuld"), "Høj"); assert.equal(levelName("Mellem"), "Mellem");
+  const at = (h, m = 0) => new Date(`2026-12-03T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00+01:00`).getTime();
+  const bands = [{ s: at(7, 15), e: at(17), niveau: "Mellem" }, { s: at(17), e: at(19, 30), niveau: "Fuld" }];
+  assert.equal(autoStatus(bands, new Date(at(15)), "Mellem", 7.82, { now: (x) => `Automatisk ${levelName(x).toLowerCase()}`, next: levelName }), "Nu: Automatisk mellem (7,82 kr) · Næste: Høj kl. 17.00–19.30", "the card shows Fuld as Høj");
+}
+{
+  const { noMeterParts } = await import("../src/cards/ha-power-save-card/ha-power-save-card.js");
+  const dele = [{ id: "lys", del: "l", kilde: null }, { id: "c1", del: "c", navn: "Kompressor i garagen (sluk ved start)", entity_id: "input_boolean.kompressor", kilde: null },
+    { id: "c2", del: "c", navn: "AL Køkken (fra under spare-presets)", entity_id: "switch.koekkenet_adaptive_lighting_koekkenet", kilde: null },
+    { id: "c3", del: "c", navn: "Køleskab", entity_id: "input_boolean.koleskab", kilde: "sensor.koleskab_energy" }, { id: "c4", navn: "Hjælper", ingen_maaler_noedvendig: true }];
+  assert.deepEqual(noMeterParts(dele), ["Kompressor i garagen"], "AL switches, metered parts and marked parts are not counted");
+  assert.equal(noMeterParts(undefined), null);
+}

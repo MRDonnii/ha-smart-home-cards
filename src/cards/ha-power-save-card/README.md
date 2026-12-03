@@ -26,6 +26,9 @@ saved_power: sensor.power_save_saved_power       # optional, W
 price_limit: input_number.power_save_price_limit # optional, shown above the plan
 auto_medium: input_number.power_save_auto_medium # optional, kr – shown for the automatic level
 auto_full: input_number.power_save_auto_full     # optional, kr
+auto_hold: input_number.power_save_auto_hold     # optional, min (else <base>_auto_hold_min next to auto_medium)
+prices: [sensor.price_today, binary_sensor.price_tomorrow]  # optional: price entities for the Automatik graph (else the price card's Strømligning ones)
+resolution: quarter                              # optional: quarter | hour | an entity whose state is quarter/hour
 settings:                                        # optional: input_numbers with − / + buttons under "Indstillinger"
   - { entity: input_number.power_save_price_limit, name: Prisgrænse, info: Over den er strømmen dyr }
 price_card: { type: custom:th-electricity-price-card, planned: [{ entity: sensor.power_save_plan, name: Sparetilstand }] }
@@ -37,6 +40,18 @@ history: true                                    # optional (default): a 7-day b
 ```
 
 ## What it shows
+
+- **Automatik** (when the level select has an automatic option): one switch "Skift niveau efter pris" (sets the automatic option, or
+  back to the last fixed level), the price ladder "Automatisk let fra" (`price_limit`) < "Automatisk mellem fra" (`auto_medium`) <
+  "Automatisk høj fra" (`auto_full`) with − / + that keep that order, "Hold et niveau mindst" (`auto_hold`), a status line
+  ("Nu: Automatisk mellem (6,18 kr) · Næste: Høj kl. 18.00–18.30") and a graph of today's and tomorrow's prices with the limits as
+  lines and the planned level as a band. The band is worked out in the card with the integration's rule (a level is held at least
+  `auto_hold` minutes, a jump up to Høj comes at once), so it moves at once when a limit changes; the integration recomputes its
+  plan on every number change. Those three numbers are left out of "Indstillinger". With a fixed level the section is folded and
+  shows what the automatic level would do.
+- **Names:** the level "Fuld" is shown as "Høj" everywhere (also in the header line and the status tile); the stored value stays "Fuld".
+- **Parts without a meter:** the integration's warning "N del(e) uden måler" is counted again from `dele` (left out: the light row,
+  parts with `ingen_maaler_noedvendig: true`, and Adaptive Lighting switches) and opens to show the names.
 
 - **Running:** "Kører nu", the level in use as a coloured chip (Let green, Mellem amber, Fuld red), a bar through the period
   (coloured by the period's `niveauer`, the elapsed part solid, a dot at now, time left), price now against `price_limit`,

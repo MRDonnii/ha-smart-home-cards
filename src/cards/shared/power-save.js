@@ -2,7 +2,9 @@
 // tile (Claude AI, 2026-12-02). Pure functions over hass.states so all three say the same thing. Every field is optional:
 // the integration may add or drop attributes, so unknown shapes fall back to "nothing to show" instead of throwing.
 
-export const LEVEL_COLORS = { Let: "#4ade80", Mellem: "#fbbf24", Fuld: "#f87171" };
+export const LEVEL_COLORS = { Let: "#4ade80", Mellem: "#fbbf24", Fuld: "#f87171", "Høj": "#f87171" };
+/** The level as the cards show it: the integration's "Fuld" is called "Høj" (the stored value stays "Fuld"). */
+export const levelName = (x) => (x === "Fuld" ? "Høj" : x);
 const BAD = ["unknown", "unavailable", "", undefined, null];
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
 const p2 = (n) => String(n).padStart(2, "0");
