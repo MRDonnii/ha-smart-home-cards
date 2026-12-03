@@ -430,3 +430,32 @@ console.log("b21 helpers ok");
   assert.doesNotMatch(c._hero(new Date()), /ps-cheap/, "an older integration: no button");
 }
 console.log("b21 card ok");
+{
+  // b22: "Når ingen er hjemme" (column Væk) and "Start når det er billigst" on machine rows
+  const c = new (customElements.get("ha-power-save-card"))();
+  const an = { sluk: "Sluk", ror_ikke: "Rør ikke" };
+  const r = { id: "skaerm", navn: "Skærm", handlinger: [{ id: "ror_ikke", navn: "Rør ikke" }, { id: "sluk", navn: "Sluk" }], vaek: null };
+  assert.match(c._dmVaek(r, an), /<option value="standard" selected>Som niveauet<\/option>/);
+  assert.match(c._dmVaek({ ...r, vaek: "sluk" }, an), /<option value="sluk" selected>Sluk<\/option>/);
+  assert.match(c._dmVaek({ ...r, vaek: "sluk" }, an), /class="dmc do own"/);
+  assert.equal(c._vaekHtml({}), "", "an older integration: no away box");
+  const box = c._vaekHtml({ vaek: { aktiv: true, forsinkelse_min: 30, tekst: "Ingen er hjemme" } });
+  assert.match(box, /dmvk on/); assert.match(box, /<option value="30" selected>30 min<\/option>/); assert.match(box, /<option value="0" >Med det samme<\/option>/);
+  assert.equal(c._machBtn(r), "", "no button on a row that is not a machine");
+  const m = { id: "custom_dish", navn: "Opvaskemaskine", billigst: { varighed_min: 90, senest: "06:30", job: null } };
+  assert.match(c._machBtn(m), /data-act="dm-mach"/);
+  const panel = c._machHtml(m);
+  assert.match(panel, /<option value="90" selected>1,5 t<\/option>/); assert.match(panel, /value="06:30"/); assert.match(panel, /dm-mach-go/);
+  const job = { ...m, billigst: { ...m.billigst, job: { status: "venter", tekst: "Starter kl. 02.15 og er færdig ca. kl. 03.45" } } };
+  assert.match(c._machJob(job), /Starter kl\. 02\.15/); assert.match(c._machJob(job), /dm-mach-now/); assert.match(c._machJob(job), /dm-mach-x/);
+  assert.doesNotMatch(c._machJob({ ...m, billigst: { job: { status: "koerer", tekst: "Tændt" } } }), /dm-mach-now/, "no Start nu while it runs");
+  // the price graph gets a band with the machine icon
+  const { collectPlans } = await import("../src/cards/shared/price-plan.js");
+  const in1 = new Date(Date.now() + 3600e3).toISOString(), in3 = new Date(Date.now() + 3 * 3600e3).toISOString();
+  const hass = { states: { "sensor.sparetilstand_plan": { state: "x", attributes: { perioder: [], blocks: [], hvidevare_start: [{ del: "custom_dish", navn: "Opvaskemaskine", plan_ikon: "dish", start: in1, slut: in3 }, { del: "old", start: "2020-01-01T00:00:00Z", slut: "2020-01-01T01:00:00Z" }] } } } };
+  const plans = collectPlans(hass, {});
+  assert.equal(plans.length, 1, "past jobs are left out");
+  assert.equal(plans[0].icon, "dish"); assert.equal(plans[0].name, "Opvaskemaskine"); assert.equal(plans[0].runs[0].t, Date.parse(in1));
+  assert.equal(collectPlans(hass, { power_save: false }).length, 0);
+}
+console.log("b22 card ok");

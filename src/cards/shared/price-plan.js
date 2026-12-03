@@ -75,6 +75,11 @@ export function collectPlans(hass, cfg = {}, carFallback = false) {
     if (live && mode && !['off', 'manual', 'unknown', 'unavailable'].includes(mode)) add(c.plan, c.name || 'Bilen', 'car', { car: true, live: true }); }
   if (Array.isArray(P)) for (const x of P) if (x?.entity && x.entity !== c?.plan) add(x.entity, x.name || st[x.entity]?.attributes?.friendly_name || 'Plan', TI[x.icon] ? x.icon : 'bolt');
   if (psOn) add(ps, 'Sparetilstand', 'leaf');
+  // b22: machines planned with "Start når det er billigst" (sparetilstand plan sensor, attribute hvidevare_start)
+  const hv = ps && st[ps]?.attributes?.hvidevare_start;
+  if (Array.isArray(hv)) for (const j of hv) { const t = Date.parse(j?.start), e = Date.parse(j?.slut);
+    if (!Number.isFinite(t) || !Number.isFinite(e) || e <= now) continue;
+    out.push({ id: `${ps}#${j.del}`, name: j.navn || 'Maskine', icon: TI[j.plan_ikon] ? j.plan_ikon : 'wash', blocks: [{ t, e }], runs: [{ t, e }], lv: [], col: {}, lvName: (n) => n, machine: true }); }
   return out;
 }
 

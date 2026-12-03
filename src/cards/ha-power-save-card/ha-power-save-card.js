@@ -19,6 +19,7 @@ const up = (t) => String(t || "").replace(/^./, (c) => c.toUpperCase());
 const isoDay = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 const PAUSE_INFO = "Pause slår alt tilbage med det samme. Når pausen er slut, fortsætter planen af sig selv. Pausen gælder også efter en genstart.";
 const TOMORROW_INFO = "Her kan du se, hvornår der spares i morgen. Tryk \"Spring over\", hvis en periode skal køre helt normalt – så slukkes der intet i den. \"Kør alligevel\" fortryder det. Under \"Niveau i morgen\" kan du vælge ét niveau til hele dagen. \"Som valgt\" bruger det niveau, du plejer. Beløbene er et skøn ud fra prisen.";
+const VAEK = "__vaek"; // b22: the "Væk" (Når ingen er hjemme) column in the device table
 
 /** Money for the saving lines: "3,20 kr" (whole kroner from 100 or when exactly whole). */
 export function fmtKr(v) { const n = num(v) ?? 0; return `${kr(n, n >= 100 || Number.isInteger(n) ? 0 : 2)} kr`; }
@@ -293,6 +294,8 @@ class HAPowerSaveCard extends HTMLElement {
     this.shadowRoot.addEventListener("change", (e) => {
       const el = e.target;
       if (el?.dataset?.dmk) { this._kCall("set_kategori", { del: el.dataset.dmk, kategori: el.value || null }); return; }
+      if (el?.dataset?.dmv) { this._cellPend.set(`${el.dataset.dmv}|${VAEK}`, { v: el.value, t: Date.now() }); this._call("sparetilstand", "set_vaek", { del: el.dataset.dmv, handling: el.value }); this._remx(); return; }
+      if (el?.dataset?.vkd != null) { this._call("sparetilstand", "vaek_forsinkelse", { minutter: Number(el.value) }); return; }
       if (!el?.dataset?.dm) return;
       const r = el.dataset.dm, lv = el.dataset.lv, v = el.value;
       this._cellPend.set(`${r}|${lv}`, { v, t: Date.now() });
@@ -1091,6 +1094,55 @@ class HAPowerSaveCard extends HTMLElement {
     const pv = this._cellPend.get(k)?.v;
     return { v: pv && pv !== "standard" ? pv : cur, own: pv ? pv !== "standard" : (r.egne || []).includes(lv) };
   }
+  /** b22 (forslag 9): the row's own choice "Når ingen er hjemme" (the column "Væk"); "Som niveauet" = none. */
+  _dmVaek(r, an) {
+    const k = `${r.id}|${VAEK}`, p = this._cellPend.get(k), cur = r.vaek ?? null;
+    if (p && (Date.now() - p.t > 8000 || (p.v === "standard" ? cur == null : cur === p.v))) this._cellPend.delete(k);
+    const pv = this._cellPend.get(k)?.v, v = pv ? (pv === "standard" ? null : pv) : cur;
+    const acts = Array.isArray(r.handlinger) ? r.handlinger : [];
+    const tone = v == null ? "no" : ["ror_ikke", "normalt"].includes(v) ? "no" : v === "taend" ? "on" : ["svagt", "trin_ned", "preset", "vaerdi", "bevaegelse"].includes(v) ? "mid" : "do";
+    const opts = `<option value="standard" ${v == null ? "selected" : ""}>Som niveauet</option>` + acts.map((x) => `<option value="${esc(x.id)}" ${x.id === v ? "selected" : ""}>${esc(x.navn || an[x.id] || x.id)}</option>`).join("");
+    return `<label class="dmc ${tone}${v != null ? " own" : ""}" style="--lvc:var(--m)"><select data-dmv="${esc(r.id)}" aria-label="${esc(`${r.navn || r.id}, når ingen er hjemme`)}">${opts}</select>${v != null ? `<i class="dmo" title="Eget valg"></i>` : ""}</label>`;
+  }
+  /** b22: what "Væk" means, whether it is in use now, and how long the house must be empty first. */
+  _vaekHtml(dm) {
+    const V = dm?.vaek; if (!V || typeof V !== "object") return "";
+    const d = Number(V.forsinkelse_min ?? 30), opts = [0, 15, 30, 45, 60, 90, 120, 180];
+    if (!opts.includes(d)) opts.push(d);
+    const o = opts.sort((a, b) => a - b).map((m) => `<option value="${m}" ${m === d ? "selected" : ""}>${m ? (m < 60 ? `${m} min` : `${kr(m / 60, m % 60 ? 1 : 0)} t`) : "Med det samme"}</option>`).join("");
+    return `<div class="dmvk ${V.aktiv ? "on" : ""}"><ha-icon icon="mdi:home-export-outline"></ha-icon><div><b>Når ingen er hjemme</b>
+      <small>Kolonnen "Væk" bruges i stedet for niveauets valg, når ingen har været hjemme et stykke tid, og sparetilstand kører. Fx kan skærmen slukkes eller ventilationen skrues helt ned. Korte ture tæller ikke.</small>
+      <small class="vkst">${esc(V.tekst || "")}</small>
+      <label class="vkd"><span>Huset skal være tomt i</span><select class="dmsel" data-vkd="1" aria-label="Hvor længe huset skal være tomt">${o}</select></label></div></div>`;
+  }
+  /** b22 (forslag 8): "Start når det er billigst" on a machine row – button, settings and the planned start. */
+  _machBtn(r) {
+    const B = r?.billigst; if (!B || typeof B !== "object") return "";
+    const on = this._mach === r.id, J = B.job;
+    return `<button class="dmx dmb dmm ${J ? "act" : ""} ${on ? "open" : ""}" data-act="dm-mach" data-id="${esc(r.id)}" aria-expanded="${on}" aria-label="${esc(`Start ${r.navn || r.id} når strømmen er billigst${J ? `: ${J.tekst}` : ""}`)}" title="${esc(J ? J.tekst : "Start når det er billigst")}"><ha-icon icon="${J ? "mdi:timer-sand" : "mdi:clock-start"}"></ha-icon></button>`;
+  }
+  _machHtml(r) {
+    const B = r.billigst || {}, nm = r.navn || r.id, d = Number(B.varighed_min) || 120, msg = this._machMsg?.id === r.id ? this._machMsg.t : "";
+    const opts = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360]; if (!opts.includes(d)) opts.push(d);
+    const o = opts.sort((a, b) => a - b).map((m) => `<option value="${m}" ${m === d ? "selected" : ""}>${m < 60 ? `${m} min` : `${kr(m / 60, m % 60 ? 1 : 0)} t`}</option>`).join("");
+    return `<div class="dmadv"><div class="lbl">Start når det er billigst – ${esc(nm)}</div>
+      <p class="lead">Gør maskinen klar, og tryk start på den. Så slukker stikket, og det tændes igen, når strømmen er billigst. Maskinen går selv i gang, når strømmen kommer, og er færdig før det tidspunkt, du vælger.</p>
+      <div class="lbl">Programmet tager ca.</div><select class="dmsel mchD" aria-label="Hvor længe programmet tager">${o}</select>
+      <div class="lbl">Færdig senest kl.</div><input class="dmsel mchT" type="time" value="${esc(String(B.senest || "07:00").slice(0, 5))}" aria-label="Færdig senest">
+      ${msg ? `<p class="lead warnl">${esc(msg)}</p>` : ""}
+      <div class="le-b"><button class="btn pri" data-act="dm-mach-go" data-id="${esc(r.id)}"><ha-icon icon="mdi:clock-start"></ha-icon>Start når det er billigst</button><button class="btn" data-act="dm-mach" data-id="${esc(r.id)}">Luk</button></div></div>`;
+  }
+  _machJob(r) {
+    const J = r.billigst?.job; if (!J) return "";
+    return `<div class="dmjob"><ha-icon icon="${J.status === "koerer" ? "mdi:play-circle-outline" : "mdi:timer-sand"}"></ha-icon><span>${esc(J.tekst || "")}</span>
+      ${J.status === "koerer" ? "" : `<button class="btn" data-act="dm-mach-now" data-id="${esc(r.id)}">Start nu</button>`}<button class="btn" data-act="dm-mach-x" data-id="${esc(r.id)}" title="Stikket forbliver slukket">Annullér</button></div>`;
+  }
+  _machGo(id) {
+    const q = (c) => this.shadowRoot?.querySelector(c), d = Number(q(".mchD")?.value) || 120, t = q(".mchT")?.value || "07:00";
+    const p = this._hass?.callService("sparetilstand", "start_billigst", { del: id, varighed_min: d, senest: t });
+    Promise.resolve(p).then(() => { this._mach = null; this._machMsg = null; this._remx(); })
+      .catch((err) => { this._machMsg = { id, t: err?.message || "Det lykkedes ikke at planlægge starten" }; this._remx(); });
+  }
   _dmSelect(r, lv, an) {
     const c = this._dmCell(r, lv), acts = Array.isArray(r.handlinger) ? r.handlinger : [];
     const tone = ["ror_ikke", "normalt"].includes(c.v) ? "no" : ["taend"].includes(c.v) ? "on" : ["svagt", "trin_ned", "preset", "vaerdi", "bevaegelse"].includes(c.v) ? "mid" : "do";
@@ -1131,14 +1183,17 @@ class HAPowerSaveCard extends HTMLElement {
     const { cats, groups } = this._dmGroups(dm);
     if (cats && this._arr) return this._arrHtml(dm, groups);
     const shown = groups.filter((G) => G.rows.length), open = (G) => !this._foldSet().has(G.g);
-    const head = (r) => `<span class="dmn"><ha-icon icon="${esc(r.ikon || "mdi:power-plug-outline")}"></ha-icon><span>${esc(r.navn || r.id)}</span>${this._helpBtn(r)}${this._advBell(r)}${r.kan_fjernes ? `<button class="dmx ${this._rm === r.id ? "sure" : ""}" data-act="dm-rm" data-id="${esc(r.id)}" aria-label="${esc(`Fjern ${r.navn || r.id}`)}">${this._rm === r.id ? "Fjern?" : `<ha-icon icon="mdi:close"></ha-icon>`}</button>` : ""}</span>`;
-    const cur = lvs.includes(this._mxLv) ? this._mxLv : lvs.includes(this._levels().shown) ? this._levels().shown : lvs[0];
-    const table = `<div class="dmt" role="table" style="--n:${lvs.length}"><div class="dmr dmh" role="row"><span role="columnheader">Enhed</span>${lvs.map((lv) => `<span role="columnheader"><i style="background:${this._col(lv) || "var(--m)"}"></i>${esc(this._nm(lv))}</span>`).join("")}</div>
-      ${shown.map((G) => `${this._dmGroupHead(G, true)}${open(G) ? G.rows.map((r) => `<div class="dmr" role="row">${head(r)}${lvs.map((lv) => this._dmSelect(r, lv, an)).join("")}</div>${this._adv === r.id ? `<div class="dmr" role="row"><div class="dmaw">${this._advHtml(r)}</div></div>` : ""}${this._help === r.id ? `<div class="dmr" role="row"><div class="dmaw">${this._helpHtml(r)}</div></div>` : ""}`).join("") : ""}`).join("")}</div>`;
-    const perLevel = `<div class="dml"><div class="seg dmlv" role="radiogroup" aria-label="Niveau" style="--n:${lvs.length}">${lvs.map((lv) => `<button class="sg ${lv === cur ? "on" : ""}" role="radio" aria-checked="${lv === cur}" data-act="dm-lv" data-lv="${esc(lv)}" style="--ra:${this._col(lv) || "var(--ra)"}"><b>${esc(this._nm(lv))}</b></button>`).join("")}</div>
-      ${shown.map((G) => `${this._dmGroupHead(G, false)}${open(G) ? G.rows.map((r) => `<div class="dmr1">${head(r)}${this._dmSelect(r, cur, an)}${this._adv === r.id ? `<div class="dmaw">${this._advHtml(r)}</div>` : ""}${this._help === r.id ? `<div class="dmaw">${this._helpHtml(r)}</div>` : ""}</div>`).join("") : ""}`).join("")}</div>`;
+    const vk = !!dm.vaek, nc = lvs.length + (vk ? 1 : 0);
+    const extra = (r, wrap) => `${r.billigst?.job ? wrap(this._machJob(r)) : ""}${this._mach === r.id && r.billigst && !r.billigst.job ? wrap(this._machHtml(r)) : ""}`;
+    const head = (r) => `<span class="dmn"><ha-icon icon="${esc(r.ikon || "mdi:power-plug-outline")}"></ha-icon><span>${esc(r.navn || r.id)}</span>${this._helpBtn(r)}${this._machBtn(r)}${this._advBell(r)}${r.kan_fjernes ? `<button class="dmx ${this._rm === r.id ? "sure" : ""}" data-act="dm-rm" data-id="${esc(r.id)}" aria-label="${esc(`Fjern ${r.navn || r.id}`)}">${this._rm === r.id ? "Fjern?" : `<ha-icon icon="mdi:close"></ha-icon>`}</button>` : ""}</span>`;
+    const cur = vk && this._mxLv === VAEK ? VAEK : lvs.includes(this._mxLv) ? this._mxLv : lvs.includes(this._levels().shown) ? this._levels().shown : lvs[0];
+    const table = `<div class="dmt" role="table" style="--n:${nc}"><div class="dmr dmh" role="row"><span role="columnheader">Enhed</span>${lvs.map((lv) => `<span role="columnheader"><i style="background:${this._col(lv) || "var(--m)"}"></i>${esc(this._nm(lv))}</span>`).join("")}${vk ? `<span role="columnheader" title="Når ingen er hjemme"><ha-icon class="vkh" icon="mdi:home-export-outline"></ha-icon>Væk</span>` : ""}</div>
+      ${shown.map((G) => `${this._dmGroupHead(G, true)}${open(G) ? G.rows.map((r) => `<div class="dmr" role="row">${head(r)}${lvs.map((lv) => this._dmSelect(r, lv, an)).join("")}${vk ? this._dmVaek(r, an) : ""}</div>${extra(r, (h) => `<div class="dmr" role="row"><div class="dmaw">${h}</div></div>`)}${this._adv === r.id ? `<div class="dmr" role="row"><div class="dmaw">${this._advHtml(r)}</div></div>` : ""}${this._help === r.id ? `<div class="dmr" role="row"><div class="dmaw">${this._helpHtml(r)}</div></div>` : ""}`).join("") : ""}`).join("")}</div>`;
+    const perLevel = `<div class="dml"><div class="seg dmlv ${nc > 4 ? "many" : ""}" role="radiogroup" aria-label="Niveau" style="--n:${nc}">${lvs.map((lv) => `<button class="sg ${lv === cur ? "on" : ""}" role="radio" aria-checked="${lv === cur}" data-act="dm-lv" data-lv="${esc(lv)}" style="--ra:${this._col(lv) || "var(--ra)"}"><b>${esc(this._nm(lv))}</b></button>`).join("")}${vk ? `<button class="sg ${cur === VAEK ? "on" : ""}" role="radio" aria-checked="${cur === VAEK}" data-act="dm-lv" data-lv="${VAEK}" title="Når ingen er hjemme"><b>Væk</b></button>` : ""}</div>
+      ${shown.map((G) => `${this._dmGroupHead(G, false)}${open(G) ? G.rows.map((r) => `<div class="dmr1">${head(r)}${cur === VAEK ? this._dmVaek(r, an) : this._dmSelect(r, cur, an)}${extra(r, (h) => `<div class="dmaw">${h}</div>`)}${this._adv === r.id ? `<div class="dmaw">${this._advHtml(r)}</div>` : ""}${this._help === r.id ? `<div class="dmaw">${this._helpHtml(r)}</div>` : ""}</div>`).join("") : ""}`).join("")}</div>`;
     return `<p class="lead">Vælg for hver enhed, hvad den gør på hvert niveau. <i class="dmo in"></i> = dit eget valg (vælg "↺ Standard" for at nulstille).</p>
       ${this._howHtml(dm)}
+      ${this._vaekHtml(dm)}
       ${cats ? `<div class="dmtb"><button class="btn" data-act="dm-arr"><ha-icon icon="mdi:sort"></ha-icon>Ordne og kategorier</button></div>` : ""}
       <div class="dmw">${table}</div>${perLevel}
       <div id="dmAdd">${this._addHtml(dm)}</div>`;
@@ -1404,6 +1459,9 @@ class HAPowerSaveCard extends HTMLElement {
     else if (a === "ren") { this._ren = { id: el.dataset.id, v: this._nm(el.dataset.id) }; this._autoCache = null; this._sig.delete("auto"); this._update(); this.shadowRoot.getElementById("renIn")?.focus(); }
     else if (a === "ren-save") this._renSave();
     else if (a === "dm-lv") { this._mxLv = el.dataset.lv; this._remx(); }
+    else if (a === "dm-mach") { this._mach = this._mach === el.dataset.id ? null : el.dataset.id; this._machMsg = null; this._remx(); }
+    else if (a === "dm-mach-go") { el.disabled = true; this._machGo(el.dataset.id); }
+    else if (a === "dm-mach-x" || a === "dm-mach-now") { el.disabled = true; this._call("sparetilstand", "annuller_billigst", { del: el.dataset.id, start_nu: a === "dm-mach-now" }); }
     else if (a === "dm-fold") this._foldToggle(el.dataset.k);
     else if (a === "dm-help") { this._help = this._help === el.dataset.id ? null : el.dataset.id; this._helpMsg = null; this._remx(); }
     else if (a === "dm-help-save") this._helpSave(el.dataset.id);
@@ -1574,7 +1632,11 @@ summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;
 .dmc.do select{border-color:color-mix(in srgb,var(--lvc) 70%,transparent);background-color:color-mix(in srgb,var(--lvc) 16%,var(--in))}.dmc.mid select{border-color:color-mix(in srgb,var(--lvc) 45%,transparent);background-color:color-mix(in srgb,var(--lvc) 8%,var(--in))}.dmc.no select{color:var(--m);font-weight:600}
 .dmc.own select{box-shadow:inset 0 0 0 1.5px var(--ra)}.dmo{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--ra);box-shadow:0 0 0 2px var(--card-background-color,#111);pointer-events:none}.dmo.in{position:static;display:inline-block;vertical-align:middle;box-shadow:none}
 .dmb{margin-left:auto}.dmb+.dmx{margin-left:4px}.dmb.act{color:var(--ra,#16a34a);border-color:currentColor}.dmb.open{background:var(--l)}
-.dmaw{grid-column:1/-1}.dmadv{margin:2px 0 8px;padding:12px;border:1px solid var(--l);border-radius:12px;display:grid;gap:6px}.dmadv input,.dmadv select{width:100%;box-sizing:border-box}
+.dmaw{grid-column:1/-1}
+.vkh{--mdc-icon-size:14px;vertical-align:-2px;margin-right:3px}
+.dmvk{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;margin:8px 0;padding:10px 12px;border:1px solid var(--l);border-radius:12px}.dmvk>div{display:grid;gap:4px;min-width:0}.dmvk small{color:var(--m);font-size:12.5px;line-height:1.4}.dmvk.on{border-color:var(--ra,#16a34a)}.dmvk.on .vkst{color:var(--primary-text-color);font-weight:650}
+.vkd{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}.vkd .dmsel{width:auto;min-width:130px}
+.dmjob{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 6px;padding:8px 10px;border-radius:12px;background:var(--in);border:1px solid var(--l);font-size:13px}.dmjob>span{flex:1 1 180px;min-width:0}.dmjob ha-icon{--mdc-icon-size:18px;color:var(--ra,#16a34a)}.dmadv{margin:2px 0 8px;padding:12px;border:1px solid var(--l);border-radius:12px;display:grid;gap:6px}.dmadv input,.dmadv select{width:100%;box-sizing:border-box}
 .dmg .dmgf,.dmg>span>.dmgf{display:flex;align-items:center;gap:6px;width:100%;min-height:36px;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;text-align:left}.dmgf ha-icon{--mdc-icon-size:18px}.dmgf small{margin-left:auto;font-weight:700;opacity:.8}
 .dmtb{display:flex;justify-content:flex-end;margin-top:8px}.dmtb .btn ha-icon{--mdc-icon-size:18px}
 .dmkl{display:grid;gap:10px;margin-top:10px}.dmk{padding:10px 12px;border:1px solid var(--l);border-radius:14px;background:var(--in)}
