@@ -44,3 +44,14 @@ test("today's pace: median of earlier days up to the same time of day", () => {
   assert.equal(s._paceLine("sensor.m", 0, "kWh").includes("upace"), true);
   s.config = {}; assert.equal(s._paceLine("sensor.m", 5, "kWh"), "");
 });
+
+test("sparetilstand plan levels colour the planned band per level (Claude AI, 2026-12-03)", async () => {
+  const { planLevels, runPieces } = await import("../src/cards/th-electricity-price-card/th-electricity-price-card.js");
+  const iso = (h, m = 0) => new Date(2026, 11, 3, h, m).toISOString(), ms = (h, m = 0) => new Date(2026, 11, 3, h, m).getTime();
+  const lv = planLevels([{ start: iso(7, 15), slut: iso(21, 15), niveauer: [{ start: iso(7, 15), slut: iso(14, 30), niveau: "Mellem" }, { start: iso(14, 30), slut: iso(19, 45), niveau: "Fuld" }, { start: iso(19, 45), slut: iso(21, 15), niveau: "Mellem" }] }, { start: iso(1), slut: iso(2) }]);
+  assert.deepEqual(lv.map((x) => x.n), ["Mellem", "Fuld", "Mellem"]);
+  assert.deepEqual(planLevels(undefined), []);
+  const pc = runPieces(ms(12), ms(22), lv);
+  assert.deepEqual(pc.map((x) => [new Date(x.t).getHours() + ":" + new Date(x.t).getMinutes(), x.n]), [["12:0", "Mellem"], ["14:30", "Fuld"], ["19:45", "Mellem"], ["21:15", null]], "clipped to the run, the rest keeps the plan's own colour");
+  assert.deepEqual(runPieces(ms(7), ms(8), []), [{ t: ms(7), e: ms(8), n: null }], "no levels = one piece");
+});

@@ -6,7 +6,7 @@
 // domain: input_boolean/switch turn_on/off, input_select/select select_option, input_number/number and input_text/text
 // set_value; the level in use may be an input_select or a sensor.
 import { keepScroll } from "../shared/keep-scroll.js";
-import { psNow, LEVEL_COLORS, money, moneyRound, definite, left, levelName as LN } from "../shared/power-save.js";
+import { psNow, money, moneyRound, definite, left, levelName as LN, levelNames, levelColors } from "../shared/power-save.js";
 const lnLow = (x) => String(LN(x) || "").toLowerCase();
 
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -251,7 +251,17 @@ class HAPowerSaveCard extends HTMLElement {
     this._sig = new Map(); this._pend = new Map(); this._num = new Map(); this._ed = null; this._lpPend = new Map(); this._saved = null;
     this.shadowRoot.addEventListener("input", (e) => this._input(e));
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
+    // Hold time −/+ (1 min): a long press repeats (Claude AI, 2026-12-03). The buttons are redrawn while it runs, so the repeat
+    // keeps the entity and direction, not the element, and stops on any release.
+    this.shadowRoot.addEventListener("pointerdown", (e) => {
+      const el = e.target.closest?.('[data-act="hstep"]'); if (!el || el.disabled) return;
+      const id = el.dataset.entity, dir = Number(el.dataset.dir); this._rpStop();
+      const rp = { n: 0 }; this._rp = rp;
+      rp.t = setTimeout(() => { rp.i = setInterval(() => { if (++rp.n > 200 || this._rp !== rp) { clearInterval(rp.i); return; } this._step(id, dir, 1); }, 110); }, 450);
+    });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) this.shadowRoot.addEventListener(ev, () => this._rpStop(true), true);
   }
+  _rpStop(keep) { if (!this._rp) return; clearTimeout(this._rp.t); clearInterval(this._rp.i); if (!keep || !this._rp.n) this._rp = null; else this._rp.done = Date.now(); }
   static getStubConfig() { return { entity: "input_boolean.power_save", level: "input_select.power_save_level", parts: "sensor.power_save_parts", plan: "sensor.power_save_plan" }; }
   setConfig(c) {
     if (!c?.entity) throw new Error("ha-power-save-card: entity (hovedkontakten) mangler");
@@ -271,12 +281,15 @@ class HAPowerSaveCard extends HTMLElement {
     this._tick = this._tick || setInterval(() => this._update(), 60e3);
     this._tick5 = this._tick5 || setInterval(() => this._tickSaved(), 5e3); // only touches one number, and only while it runs
   }
-  disconnectedCallback() { clearInterval(this._tick); clearInterval(this._tick5); this._tick = this._tick5 = null; clearTimeout(this._numTimer); clearTimeout(this._savedT); }
+  disconnectedCallback() { this._rpStop(); clearInterval(this._tick); clearInterval(this._tick5); this._tick = this._tick5 = null; clearTimeout(this._numTimer); clearTimeout(this._savedT); }
   getCardSize() { return 14; }
   getGridOptions() { return { columns: "full" }; }
 
   // --- state helpers -------------------------------------------------------------------------------------------
   _s(id) { return id ? this._hass?.states?.[id] : undefined; }
+  /** Level names in order (the integration's `niveauer`, 1–5 of them) and their colours. */
+  _names() { const c = this._cfg; return levelNames(this._s(c.parts)?.attributes?.niveauer, this._s(c.plan)?.attributes?.niveauer); }
+  _col(n) { return levelColors(this._names())[n] || null; }
   /** State with a pending tap shown at once (until HA confirms it, at most 8 s). */
   _v(id) {
     const st = this._s(id)?.state, p = this._pend.get(id);
@@ -344,7 +357,7 @@ class HAPowerSaveCard extends HTMLElement {
   _update() {
     if (!this._built || !this._hass) return;
     const now = new Date(), ch = this._v(this._cfg.level);
-    if (LEVELS.includes(ch) && ch !== this._lastManual) { this._lastManual = ch; try { localStorage.setItem("shc-power-save-last-level", ch); } catch (e) { /* private mode */ } }
+    if (this._names().includes(ch) && ch !== this._lastManual) { this._lastManual = ch; try { localStorage.setItem("shc-power-save-last-level", ch); } catch (e) { /* private mode */ } }
     this._patch("hero", this._hero(now)); this._tickSaved();
     this._patch("errs", this._errors());
     const ideas = this._ideas(); this.shadowRoot.getElementById("ideasP").hidden = !ideas; this._patch("ideas", ideas);
@@ -362,7 +375,8 @@ class HAPowerSaveCard extends HTMLElement {
   // --- sections ------------------------------------------------------------------------------------------------
   _levels() {
     const c = this._cfg, chosen = this._v(c.level), active = this._v(c.active_level) || this._s(c.parts)?.attributes?.aktivt_niveau;
-    return { chosen, active, shown: shownLevel(chosen, active), auto: !!chosen && !LEVELS.includes(chosen) };
+    const names = this._names(), shown = names.includes(chosen) ? chosen : names.includes(active) ? active : names[0];
+    return { chosen, active, shown, auto: !!chosen && !names.includes(chosen) };
   }
   /** Optional top-level attribute (besparelse, forslag, fejl) of the parts sensor, else of the plan sensor. */
   _extra(key) { const c = this._cfg; return this._s(c.parts)?.attributes?.[key] ?? this._s(c.plan)?.attributes?.[key]; }
@@ -533,8 +547,8 @@ class HAPowerSaveCard extends HTMLElement {
   _progress(period, now, level) {
     const x = Math.round(Math.min(1, Math.max(0, (now - period.s) / (period.e - period.s))) * 1000) / 10;
     const tot = period.e - period.s;
-    const segs = period.niveauer?.length ? period.niveauer.filter((n) => n.e > n.s).map((n) => `<i style="flex:${((Math.min(n.e, period.e) - Math.max(n.s, period.s)) / tot).toFixed(4)};background:${LEVEL_COLORS[n.niveau] || "var(--rok)"}"></i>`).join("")
-      : `<i style="flex:1;background:${LEVEL_COLORS[level] || "var(--rok)"}"></i>`;
+    const segs = period.niveauer?.length ? period.niveauer.filter((n) => n.e > n.s).map((n) => `<i style="flex:${((Math.min(n.e, period.e) - Math.max(n.s, period.s)) / tot).toFixed(4)};background:${this._col(n.niveau) || "var(--rok)"}"></i>`).join("")
+      : `<i style="flex:1;background:${this._col(level) || "var(--rok)"}"></i>`;
     return `<div class="pg"><div class="pg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(x)}" aria-label="${esc(`Perioden er ${Math.round(x)} procent igennem`)}"><div class="pg-tr">${segs}</div><div class="pg-done" style="clip-path:inset(0 ${(100 - x).toFixed(1)}% 0 0)">${segs}</div><i class="pg-now" style="left:${x}%"></i></div>
       <div class="pg-l"><span>${clock(period.s)}</span><span>${esc(left(period.e - now))} tilbage</span><span>${clock(period.e)}</span></div></div>`;
   }
@@ -557,7 +571,7 @@ class HAPowerSaveCard extends HTMLElement {
     const cur = on ? periods.find((p) => p.runs && p.s <= now && now < p.e) : null;
     const period = cur ? { s: cur.s, e: P.end && Math.abs(P.end - cur.e) > 6e4 ? P.end : cur.e, niveauer: cur.niveauer } : null;
     const next = periods.find((p) => p.runs && p.s > now);
-    const level = L.active || L.shown, lvc = LEVEL_COLORS[level] || "var(--rok)";
+    const level = L.active || L.shown, lvc = this._col(level) || "var(--rok)";
     const dry = P.dry ? `<em class="pill dry"><i></i>Prøvekørsel – intet slukkes rigtigt</em>` : "";
     const pw = `<button class="pw ${on ? "on" : ""}" data-act="power" aria-pressed="${on}" aria-label="${on ? "Slå sparetilstand fra" : "Slå sparetilstand til"}"><ha-icon icon="mdi:power"></ha-icon><b>${on ? "Slå fra" : "Slå til"}</b></button>`;
     const eye = (chip) => `<div class="h-eye"><span class="leaf">${this._icon()}</span><span>${esc(c.title)}</span>${chip}${dry}</div>`;
@@ -610,9 +624,9 @@ class HAPowerSaveCard extends HTMLElement {
   }
   _choose() {
     const c = this._cfg, L = this._levels(), mx = this._matrix();
-    const opts = this._s(c.level)?.attributes?.options || LEVELS;
-    const levelSeg = this._seg(c.level, opts.map((o) => ({ v: o, label: LEVELS.includes(o) ? LN(o) : "Automatisk" })), L.chosen, "Niveau",
-      (o) => (LEVELS.includes(o) ? levelBlurb(mx, o) : "Efter prisen"), opts.length > 3 ? "four" : "");
+    const names = this._names(), opts = this._s(c.level)?.attributes?.options || names;
+    const levelSeg = this._seg(c.level, opts.map((o) => ({ v: o, label: names.includes(o) ? LN(o) : "Automatisk" })), L.chosen, "Niveau",
+      (o) => (names.includes(o) ? (LEVELS.includes(o) ? levelBlurb(mx, o) : "") : "Efter prisen"), opts.length > 3 ? "four" : "");
     const autoLine = L.auto ? `<p class="lead">Niveauet følger prisen – se <b>Automatik</b>.</p>` : "";
     const light = this._v(c.light), when = this._v(c.when);
     const lightOpts = this._s(c.light)?.attributes?.options || LIGHTS;
@@ -623,7 +637,7 @@ class HAPowerSaveCard extends HTMLElement {
   }
   // --- Automatik: the level by the price ----------------------------------------------------------------------
   /** The level select's automatic option (e.g. "Automatisk efter pris"), or null. */
-  _autoOpt() { return (this._s(this._cfg.level)?.attributes?.options || []).find((o) => !LEVELS.includes(o)) || null; }
+  _autoOpt() { const n = this._names(); return (this._s(this._cfg.level)?.attributes?.options || []).find((o) => !n.includes(o)) || null; }
   _autoIds() {
     const c = this._cfg, base = /_auto_mellem$/.test(c.auto_medium || "") ? c.auto_medium.replace(/_auto_mellem$/, "") : null;
     const hold = c.auto_hold || (base && this._s(`${base}_auto_hold_min`) ? `${base}_auto_hold_min` : null);
@@ -660,12 +674,13 @@ class HAPowerSaveCard extends HTMLElement {
   _autoBands(now, T, slots) {
     const c = this._cfg, L = this._levels(), periods = planPeriods(this._s(c.plan), new Date(now.getTime() - 36 * 36e5));
     const I = this._autoIds(), pending = [I.let, I.mellem, I.fuld, I.hold].some((id) => id && this._num.has(id));
-    const own = L.auto && !pending && this._s(c.level)?.state === L.chosen;
+    const three = this._names().length === 3 && this._names().every((n, i) => n === LEVELS[i]); // local maths knows the 3 classic limits only
+    const own = !three || (L.auto && !pending && this._s(c.level)?.state === L.chosen);
     const out = [];
     for (const p of periods) {
       if (!p.runs && !p.kor) continue;
       const list = own && p.niveauer.length ? p.niveauer.map((x) => ({ s: x.s.getTime(), e: x.e.getTime(), niveau: x.niveau }))
-        : T.mellem != null && T.fuld != null && slots.length ? levelTimes(p.s.getTime(), p.e.getTime(), slots, T.mellem, T.fuld, (T.hold ?? 0) * 6e4) : [];
+        : three && T.mellem != null && T.fuld != null && slots.length ? levelTimes(p.s.getTime(), p.e.getTime(), slots, T.mellem, T.fuld, (T.hold ?? 0) * 6e4) : [];
       for (const b of list) if (b.e > b.s) out.push({ ...b, runs: p.runs });
     }
     return out.sort((a, b) => a.s - b.s);
@@ -682,12 +697,12 @@ class HAPowerSaveCard extends HTMLElement {
     const line = (v, cls, name) => (v == null || v > top ? "" : `<i class="ac-th ${cls}" style="top:${Y(v).toFixed(2)}%"><span>${name} ${kr(v)}</span></i>`);
     const ticks = []; for (let t = t0; t < t1 - 2 * 36e5; t += 6 * 36e5) { const d = new Date(t); ticks.push(`<span style="left:${X(t).toFixed(2)}%">${t === t0 + 864e5 ? "i morgen" : p2(d.getHours())}</span>`); }
     const mid = t0 + 864e5 < t1 ? `<i class="ac-mid" style="left:${X(t0 + 864e5).toFixed(2)}%"></i>` : "";
-    const strip = bands.filter((b) => b.e > t0 && b.s < t1).map((b) => `<i class="lv-${b.niveau.toLowerCase()}${b.runs ? "" : " nr"}" style="left:${X(b.s).toFixed(3)}%;width:${(X(b.e) - X(b.s)).toFixed(3)}%"></i>`).join("");
+    const strip = bands.filter((b) => b.e > t0 && b.s < t1).map((b) => `<i class="${b.runs ? "" : "nr"}" style="left:${X(b.s).toFixed(3)}%;width:${(X(b.e) - X(b.s)).toFixed(3)}%;background:${this._col(b.niveau) || "var(--m)"}"></i>`).join("");
     const label = `Elpris i dag${t1 - t0 > 864e5 ? " og i morgen" : ""}. ${bands.map((b) => `${clock(new Date(b.s))}–${clock(new Date(b.e))} ${LN(b.niveau)}`).join(", ") || "Ingen planlagte niveauer"}`;
     return `<div class="ac" role="img" aria-label="${esc(label)}"><div class="ac-plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${bars}</svg>
       ${line(T.let, "t1", "Let")}${line(T.mellem, "t2", "Mellem")}${line(T.fuld, "t3", "Høj")}${mid}${nowT > t0 && nowT < t1 ? `<i class="ac-now" style="left:${X(nowT).toFixed(2)}%"></i>` : ""}</div>
       <div class="ac-strip" aria-hidden="true">${strip}</div><div class="ac-x" aria-hidden="true">${ticks.join("")}</div></div>
-      <div class="ac-leg"><span><i class="lv-let"></i>Let</span><span><i class="lv-mellem"></i>Mellem</span><span><i class="lv-fuld"></i>Høj</span><span class="ac-lt">Søjler = prisen · bånd = niveauet i de dyre perioder</span></div>`;
+      <div class="ac-leg">${this._names().map((n) => `<span><i style="background:${this._col(n)}"></i>${esc(LN(n))}</span>`).join("")}<span class="ac-lt">Søjler = prisen · bånd = niveauet i de dyre perioder</span></div>`;
   }
   _autoHtml(now) {
     const c = this._cfg, L = this._levels(), I = this._autoIds(), T = this._autoNums(), on = !!L.auto;
@@ -716,17 +731,17 @@ class HAPowerSaveCard extends HTMLElement {
         const step = num(s.attributes?.step) || 0.25, v = T[kind];
         const dn = v == null || v - step < (num(s.attributes?.min) ?? -Infinity) - 1e-9 || !stepAllowed(kind, -1, T, step);
         const up = v == null || v + step > (num(s.attributes?.max) ?? Infinity) + 1e-9 || !stepAllowed(kind, 1, T, step);
-        return `<div class="ld-r" style="--lc:${LEVEL_COLORS[lv]}"><i class="ld-d"></i><div class="ld-n"><b>${esc(name)}</b><small>${esc(info)}</small></div>
+        return `<div class="ld-r" style="--lc:${this._col(lv) || "var(--ra)"}"><i class="ld-d"></i><div class="ld-n"><b>${esc(name)}</b><small>${esc(info)}</small></div>
           <div class="st-c"><button class="stp" data-act="astep" data-kind="${kind}" data-entity="${esc(id)}" data-dir="-1" aria-label="${esc(name)} ned" ${dn ? "disabled" : ""}><ha-icon icon="mdi:minus"></ha-icon></button>
           <span class="st-v ld-v">${v == null ? "–" : esc(kr(v))}<em>kr</em></span>
           <button class="stp" data-act="astep" data-kind="${kind}" data-entity="${esc(id)}" data-dir="1" aria-label="${esc(name)} op" ${up ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon></button></div></div>`;
       };
       const bad = T.let != null && T.mellem != null && T.fuld != null && !(T.let < T.mellem && T.mellem < T.fuld);
-      const hs = I.hold ? this._s(I.hold) : null, hstep = num(hs?.attributes?.step) || 5, hv = T.hold;
-      const hold = hs ? `<div class="ld-r hold"><ha-icon icon="mdi:timer-lock-outline"></ha-icon><div class="ld-n"><b>Hold et niveau mindst</b><small>Så det ikke skifter frem og tilbage. Høj kommer altid med det samme.</small></div>
-        <div class="st-c"><button class="stp" data-act="step" data-entity="${esc(I.hold)}" data-dir="-1" aria-label="Hold kortere" ${hv == null || hv - hstep < (num(hs.attributes?.min) ?? 0) ? "disabled" : ""}><ha-icon icon="mdi:minus"></ha-icon></button>
-        <span class="st-v ld-v">${hv == null ? "–" : esc(String(Math.round(hv)))}<em>min</em></span>
-        <button class="stp" data-act="step" data-entity="${esc(I.hold)}" data-dir="1" aria-label="Hold længere" ${hv == null || hv + hstep > (num(hs.attributes?.max) ?? Infinity) ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon></button></div></div>` : "";
+      const hs = I.hold ? this._s(I.hold) : null, hstep = 1, hv = T.hold;
+      const hold = hs ? `<div class="ld-r hold"><ha-icon icon="mdi:timer-lock-outline"></ha-icon><div class="ld-n"><b>Hold et niveau mindst</b><small>Så det ikke skifter frem og tilbage. Høj kommer altid med det samme. Hold knappen inde for at gå hurtigere.</small></div>
+        <div class="st-c"><button class="stp" data-act="hstep" data-entity="${esc(I.hold)}" data-dir="-1" aria-label="Hold kortere (hold inde for hurtigere)" ${hv == null || hv - hstep < (num(hs.attributes?.min) ?? 0) ? "disabled" : ""}><ha-icon icon="mdi:minus"></ha-icon></button>
+        <span class="st-v ld-v">${hv == null ? "–" : esc(Number.isInteger(hv) ? String(hv) : hv.toLocaleString("da-DK", { maximumFractionDigits: 1 }))}<em>min</em></span>
+        <button class="stp" data-act="hstep" data-entity="${esc(I.hold)}" data-dir="1" aria-label="Hold længere (hold inde for hurtigere)" ${hv == null || hv + hstep > (num(hs.attributes?.max) ?? Infinity) ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon></button></div></div>` : "";
       const fp = c.follow_plan && this._s(c.follow_plan) && this._v(c.follow_plan) !== "on" ? `<p class="lead ah"><ha-icon icon="mdi:information-outline"></ha-icon><span>Sparetilstanden starter ikke selv i de dyre perioder. Slå <b>Følg planen efter pris</b> til under Plan.</span></p>` : "";
       body = `${on ? "" : `<p class="lead">Sådan ville automatikken køre. Slå den til ovenfor for at bruge den.</p>`}
         <div class="lbl ld-l">Prisgrænser</div>
@@ -737,7 +752,7 @@ class HAPowerSaveCard extends HTMLElement {
         <div class="lbl ld-l">Sådan bliver det</div>${this._autoChart(now, T, slots, bands)}`;
     }
     const more = on ? "" : `<button class="lnk amore" data-act="auto-open" aria-expanded="${open}">${open ? "Skjul grænser og graf" : "Vis grænser og hvad den ville gøre"}<ha-icon icon="mdi:chevron-${open ? "up" : "down"}"></ha-icon></button>`;
-    const html = `<div class="ah-h"><h3>Automatik</h3>${on ? `<em class="pill sm" style="--rt:${LEVEL_COLORS[L.shown] || "var(--ra)"}"><i></i>${esc(`Automatisk ${lnLow(L.shown)}`)} nu</em>` : ""}</div>${sw}${stat}${more}${body}`;
+    const html = `<div class="ah-h"><h3>Automatik</h3>${on ? `<em class="pill sm" style="--rt:${this._col(L.shown) || "var(--ra)"}"><i></i>${esc(`Automatisk ${lnLow(L.shown)}`)} nu</em>` : ""}</div>${sw}${stat}${more}${body}`;
     this._autoCache = { key, html };
     return html;
   }
@@ -746,8 +761,9 @@ class HAPowerSaveCard extends HTMLElement {
     if (!L.auto) this._set(c.level, opt);
     else {
       let back = this._lastManual;
-      if (!LEVELS.includes(back)) { try { back = localStorage.getItem("shc-power-save-last-level"); } catch (e) { back = null; } }
-      this._set(c.level, LEVELS.includes(back) ? back : LEVELS.includes(L.active) ? L.active : "Mellem");
+      const names = this._names();
+      if (!names.includes(back)) { try { back = localStorage.getItem("shc-power-save-last-level"); } catch (e) { back = null; } }
+      this._set(c.level, names.includes(back) ? back : names.includes(L.active) ? L.active : names[Math.floor(names.length / 2)]);
     }
   }
   _sortMode() {
@@ -761,7 +777,7 @@ class HAPowerSaveCard extends HTMLElement {
     const live = on && L.shown === L.active;
     const mode = this._sortMode();
     const sortBtn = Array.isArray(parts) && parts.length > 2 ? `<button class="srt" data-act="sort" aria-pressed="${mode === "impact"}" title="Sortér efter besparelse"><ha-icon icon="mdi:sort-descending"></ha-icon><span>Mest først</span></button>` : "";
-    const head = `<div class="ph"><h3>Det slukker</h3><div class="ph-r">${sortBtn}<span class="pill sm" style="--rt:${LEVEL_COLORS[L.shown] || "var(--ra)"}"><i></i>${esc(L.auto ? `Automatisk ${lnLow(L.shown)}` : LN(L.shown))}</span></div></div>
+    const head = `<div class="ph"><h3>Det slukker</h3><div class="ph-r">${sortBtn}<span class="pill sm" style="--rt:${this._col(L.shown) || "var(--ra)"}"><i></i>${esc(L.auto ? `Automatisk ${lnLow(L.shown)}` : LN(L.shown))}</span></div></div>
       <p class="lead">${on ? (live ? "Hvad hvert punkt gør lige nu, og hvad det har sparet." : "Sparetilstanden kører på et andet niveau lige nu.") : `Det her sker, når sparetilstanden kører på ${esc(LN(L.shown))}.`}</p>`;
     if (!Array.isArray(parts)) return [head, `<p class="lead">${!pst || ["unavailable", "unknown"].includes(pst.state) ? "Listen over dele kan ikke hentes lige nu. Den kommer, når sparetilstanden svarer igen." : "Der er ingen dele at vise."}</p>`];
     const light = L.shown === L.active || !L.active ? this._v(c.light) : null;
@@ -792,8 +808,8 @@ class HAPowerSaveCard extends HTMLElement {
   _timeline(p) {
     const tot = p.e - p.s; if (!(tot > 0) || !p.niveauer.length) return "";
     const segs = p.niveauer.filter((x) => x.e > x.s);
-    return `<div class="tl" role="img" aria-label="${esc(segs.map((x) => `${clock(x.s)}–${clock(x.e)} ${LN(x.niveau)}`).join(", "))}">${segs.map((x) => `<i class="lv-${esc(String(x.niveau).toLowerCase())}" style="flex:${(x.e - x.s) / tot}"></i>`).join("")}</div>
-      <div class="tlx">${segs.map((x) => `<span><i class="lv-${esc(String(x.niveau).toLowerCase())}"></i>${clock(x.s)}–${clock(x.e)} ${esc(LN(x.niveau))}</span>`).join("")}</div>`;
+    return `<div class="tl" role="img" aria-label="${esc(segs.map((x) => `${clock(x.s)}–${clock(x.e)} ${LN(x.niveau)}`).join(", "))}">${segs.map((x) => `<i style="flex:${(x.e - x.s) / tot};background:${this._col(x.niveau) || "var(--m)"}"></i>`).join("")}</div>
+      <div class="tlx">${segs.map((x) => `<span><i style="background:${this._col(x.niveau) || "var(--m)"}"></i>${clock(x.s)}–${clock(x.e)} ${esc(LN(x.niveau))}</span>`).join("")}</div>`;
   }
   _plan(now) {
     const c = this._cfg, periods = planPeriods(this._s(c.plan), now), L = this._levels();
@@ -879,6 +895,7 @@ class HAPowerSaveCard extends HTMLElement {
     else if (a === "lp-del") this._lpDelete();
     else if (a === "mx") this._toggleMatrix(el.dataset.level, el.dataset.key);
     else if (a === "step") this._step(el.dataset.entity, Number(el.dataset.dir));
+    else if (a === "hstep") { const r = this._rp; this._rp = null; if (!(r?.n && r.done && Date.now() - r.done < 600)) this._step(el.dataset.entity, Number(el.dataset.dir), 1); }
     else if (a === "auto-sw") this._autoToggle();
     else if (a === "nm-open") { this._nmOpen = !this._nmOpen; this._update(); }
     else if (a === "auto-open") { this._autoOpen = !this._autoOpen; this._update(); }
@@ -897,8 +914,8 @@ class HAPowerSaveCard extends HTMLElement {
     this._call(this._cfg.parts_setup.split(".")[0], "set_value", { entity_id: this._cfg.parts_setup, value }); // input_text or text
     this._update();
   }
-  _step(id, dir) {
-    const a = this._s(id)?.attributes || {}, step = num(a.step) || 1;
+  _step(id, dir, stepOv) {
+    const a = this._s(id)?.attributes || {}, step = stepOv || num(a.step) || 1;
     const cur = this._numVal(id); if (cur == null) return;
     const v = Math.min(num(a.max) ?? Infinity, Math.max(num(a.min) ?? -Infinity, Math.round((cur + dir * step) / step) * step));
     this._num.set(id, { v: Number(v.toFixed(4)), t: Date.now(), sending: true });
@@ -1007,7 +1024,7 @@ summary{display:flex;align-items:center;gap:12px;list-style:none;cursor:pointer;
 .mx-c ha-icon{--mdc-icon-size:20px}.mx-c.y{color:var(--primary-text-color);border-color:color-mix(in srgb,var(--rok) 60%,transparent);background:color-mix(in srgb,var(--rok) 16%,transparent)}.mx-c.y ha-icon{color:var(--rok)}
 .sts{display:grid;margin-top:6px}.st-r{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--l)}.st-r:first-child{border-top:0}
 .st-n{min-width:0}.st-n b{display:block;font-size:14px;font-weight:650}.st-n small{display:block;font-size:12px;color:var(--m)}
-.st-c{display:flex;align-items:center;gap:6px;flex:none}.stp{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid var(--l);background:var(--in);cursor:pointer}.stp:disabled{opacity:.4;cursor:default}.stp ha-icon{--mdc-icon-size:20px}
+.st-c{display:flex;align-items:center;gap:6px;flex:none}.stp{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid var(--l);background:var(--in);cursor:pointer}.stp:disabled{opacity:.4;cursor:default}.stp{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.stp ha-icon{--mdc-icon-size:20px}
 .st-v{display:flex;flex-direction:column;align-items:center;min-width:72px;font-size:15px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}.st-v em{font-style:normal;font-size:11.5px;font-weight:600;color:var(--m)}
 .ab{display:grid;gap:10px}.ab p{display:flex;gap:10px;margin:0;font-size:13px;line-height:1.45;color:var(--m)}.ab ha-icon{flex:none;--mdc-icon-size:20px;color:var(--ra)}.ab b{color:var(--primary-text-color)}
 .wl{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0;border:0;background:none;text-align:left;font-size:13px;line-height:1.4;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}.wl ha-icon{flex:none;--mdc-icon-size:18px}.wlist{margin:2px 0 4px;padding-left:18px;font-size:13px;line-height:1.5}

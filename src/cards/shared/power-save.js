@@ -5,6 +5,28 @@
 export const LEVEL_COLORS = { Let: "#4ade80", Mellem: "#fbbf24", Fuld: "#f87171", "Høj": "#f87171" };
 /** The level as the cards show it: the integration's "Fuld" is called "Høj" (the stored value stays "Fuld"). */
 export const levelName = (x) => (x === "Fuld" ? "Høj" : x);
+// Colour scale by level number (Claude AI, 2026-12-03; the integration may get 1–5 levels): green, yellow, orange, red, purple,
+// picked by how many levels there are so 3 levels keep green / yellow / red.
+const SCALE = ["#4ade80", "#fbbf24", "#fb923c", "#f87171", "#d946ef"];
+const PICK = { 1: [3], 2: [1, 3], 3: [0, 1, 3], 4: [0, 1, 2, 3], 5: [0, 1, 2, 3, 4] };
+export const DEFAULT_LEVELS = ["Let", "Mellem", "Fuld"];
+/** The level names in order: a sensor attribute `niveauer` (list of 1–5 names, or [{ navn }]) wins, else Let / Mellem / Fuld. */
+export function levelNames(...lists) {
+  for (const l of lists) {
+    if (!Array.isArray(l) || !l.length || l.length > 5) continue;
+    const n = l.map((x) => (typeof x === "string" ? x : x?.navn ?? x?.name ?? x?.niveau)).filter((x) => typeof x === "string" && x);
+    if (n.length === l.length) return n;
+  }
+  return DEFAULT_LEVELS;
+}
+/** { name: colour } for the levels in order. */
+export function levelColors(names = DEFAULT_LEVELS) {
+  const idx = PICK[names.length] || PICK[3], out = {};
+  names.forEach((n, i) => { out[n] = SCALE[idx[Math.min(i, idx.length - 1)]]; });
+  return out;
+}
+/** One level's colour (unknown names fall back to the fixed Let/Mellem/Fuld colours). */
+export function levelColor(name, names = DEFAULT_LEVELS) { return levelColors(names)[name] || LEVEL_COLORS[name] || null; }
 const BAD = ["unknown", "unavailable", "", undefined, null];
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
 const p2 = (n) => String(n).padStart(2, "0");

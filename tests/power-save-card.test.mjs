@@ -133,3 +133,17 @@ console.log("power-save automatik ok");
   assert.deepEqual(noMeterParts(dele), ["Kompressor i garagen"], "AL switches, metered parts and marked parts are not counted");
   assert.equal(noMeterParts(undefined), null);
 }
+{
+  const { levelNames, levelColors, levelColor } = await import("../src/cards/shared/power-save.js");
+  const G = "#4ade80", Y = "#fbbf24", O = "#fb923c", R = "#f87171", P = "#d946ef";
+  assert.deepEqual(levelNames(undefined), ["Let", "Mellem", "Fuld"], "falls back to the three classic levels");
+  assert.deepEqual(levelNames([{ navn: "A" }, { navn: "B" }]), ["A", "B"]);
+  assert.deepEqual(levelNames(["1", "2", "3", "4", "5", "6"]), ["Let", "Mellem", "Fuld"], "more than 5 is not a level list");
+  assert.deepEqual(Object.values(levelColors(["a"])), [R]);
+  assert.deepEqual(Object.values(levelColors(["a", "b"])), [Y, R]);
+  assert.deepEqual(Object.values(levelColors(["Let", "Mellem", "Fuld"])), [G, Y, R], "3 levels keep green / yellow / red");
+  assert.deepEqual(Object.values(levelColors(["a", "b", "c", "d"])), [G, Y, O, R]);
+  assert.deepEqual(Object.values(levelColors(["a", "b", "c", "d", "e"])), [G, Y, O, R, P]);
+  assert.equal(levelColor("Fuld"), R);
+}
+console.log("level colours ok");

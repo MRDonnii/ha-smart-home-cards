@@ -49,6 +49,10 @@ history: true                                    # optional (default): a 7-day b
   `auto_hold` minutes, a jump up to Høj comes at once), so it moves at once when a limit changes; the integration recomputes its
   plan on every number change. Those three numbers are left out of "Indstillinger". With a fixed level the section is folded and
   shows what the automatic level would do.
+- **Hold time** moves in 1-minute steps; holding − / + down repeats.
+- **1–5 levels:** the level names come from the `niveauer` attribute (parts or plan sensor), else Let / Mellem / Fuld. Colours follow
+  the number of levels (1 red; 2 yellow, red; 3 green, yellow, red; 4 green, yellow, orange, red; 5 + purple), shared with the header,
+  the status tile and the price card. With other levels than the classic three the band is the integration's own plan.
 - **Names:** the level "Fuld" is shown as "Høj" everywhere (also in the header line and the status tile); the stored value stays "Fuld".
 - **Parts without a meter:** the integration's warning "N del(e) uden måler" is counted again from `dele` (left out: the light row,
   parts with `ingen_maaler_noedvendig: true`, and Adaptive Lighting switches) and opens to show the names.

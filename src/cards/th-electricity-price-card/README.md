@@ -97,7 +97,7 @@ next_cheap: true     # a line over the chart: "Næste billige periode kl. 02–0
 
 The next cheap period is the next run of at least one hour, within the next 24 hours, in the cheapest price level ahead and
 at most 10 % (at least 0.15 kr) above the lowest price there. Each price keeps its own length, so quarter and hour prices both work.
-The planned loads are also listed next to it, and the chart's pointer label names them.
+The planned loads are also listed next to it, and the chart's pointer label names them. A plan whose periods carry levels (the sparetilstand plan: `perioder[].niveauer` with `start`/`slut`/`niveau`) gets its band coloured by level – Let green, Mellem amber, Fuld (shown as "Høj") red, the same colours as the power save card – with a small level bar in the list and "Sparetilstand: mellem 14.30–17.00" in the pointer label; without levels the band keeps one colour. The sparetilstand plan (`sensor.sparetilstand_plan`) is shown this way by default wherever the card is used, also without `planned` – only while a period is planned or running; `power_save: false` hides it, `power_save: sensor.x_plan` picks another plan. Only the thin line at the bottom takes the level colours (the bars are unchanged), and the list line says the level now ("Sparetilstand mellem nu–21.15"). With 1–5 levels (`niveauer` on the plan or the `_dele` sensor) the colours follow the number of levels: 1 red; 2 yellow, red; 3 green, yellow, red; 4 + orange; 5 + purple.
 
 ## New or classic look
 

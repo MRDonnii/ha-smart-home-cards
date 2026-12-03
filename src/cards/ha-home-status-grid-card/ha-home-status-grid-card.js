@@ -3,7 +3,7 @@ import { isNewLook, lookEditorHtml, wireLookEditor } from "../../shared/look.js"
 import { chartHover, nearestPoint, hoverTime } from "../../shared/chart-hover.js";
 import { GRAIN } from "../ha-room-climate-card/premium.js";
 import { roomComfort } from "../shared/comfort.js";
-import { psIds, psNow, clock as psClock, sameDay as psSameDay, moneyRound, daySummary, LEVEL_COLORS, levelName } from "../shared/power-save.js";
+import { psIds, psNow, clock as psClock, sameDay as psSameDay, moneyRound, daySummary, levelName, levelNames, levelColor } from "../shared/power-save.js";
 
 const AC_MODES = { off: ["Fra", "mdi:power"], heat: ["Varme", "mdi:heat-pump-outline"], cool: ["Køl", "mdi:snowflake"], heat_cool: ["Auto", "mdi:sun-snowflake-variant"], auto: ["Auto", "mdi:thermostat-auto"], dry: ["Tør", "mdi:water-percent"], fan_only: ["Blæs", "mdi:fan"] };
 const AC_FANS = { auto: "Auto", low: "Lav", medium: "Mellem", high: "Høj", silent: "Stille", turbo: "Turbo", quiet: "Stille" };
@@ -773,7 +773,7 @@ class HaHomeStatusCard extends HTMLElement {
         : "var(--state-info-icon, var(--info-color, #38bdf8))";
     } else if (this._psIds({ ...cfg, type })) {
       // Low power mode: running = level + until when + saved so far, planned = when, after = what the day saved.
-      const P = psNow(this._hass, this._psIds({ ...cfg, type }), new Date()), now = new Date();
+      const psI = this._psIds({ ...cfg, type }), P = psNow(this._hass, psI, new Date()), now = new Date();
       const day = (d) => (psSameDay(now, d) ? "" : psSameDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1), d) ? "i morgen " : `${d.toLocaleDateString("da-DK", { weekday: "long" })} `);
       if (!P.ok) {
         value = "Svarer ikke"; detail = "Sparetilstand kan ikke nås lige nu"; color = "var(--warning-color, #f59e0b)";
@@ -781,7 +781,7 @@ class HaHomeStatusCard extends HTMLElement {
         value = levelName(P.level) || "Kører";
         detail = `${P.end ? `Til ${day(P.end)}kl. ${psClock(P.end)}` : "Slået til"}${P.saved >= 1 ? ` · sparet ${moneyRound(P.saved)}` : ""}`;
         meter = P.progress != null ? Math.max(1, Math.ceil(P.progress * 5)) : 5;
-        color = LEVEL_COLORS[P.level] || "var(--success-color, #20e3a2)";
+        color = levelColor(P.level, levelNames(this._hass.states[psI.parts]?.attributes?.niveauer, this._hass.states[psI.plan]?.attributes?.niveauer)) || "var(--success-color, #20e3a2)";
       } else if (P.next && P.next.s - now < 36 * 36e5) {
         value = "Planlagt"; detail = `${day(P.next.s) || "i dag "}kl. ${psClock(P.next.s)}–${psClock(P.next.e)}`.replace(/^./, (c) => c.toUpperCase());
         // after a day with savings, say so first (the plan for tomorrow follows)
