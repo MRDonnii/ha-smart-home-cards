@@ -694,8 +694,8 @@ ${cfg.smart_charge ? `<section class="panel plan sc" data-r="plan" aria-label="S
   </div>
 </section>`}
 ${full ? `<section class="panel map" data-r="mapPanel" aria-label="Bilens placering">
-  <header class="ph">${ttdIcon("mdi:map-marker-radius", "ph-i blue")}<div class="ph-t"><h3>Bilens placering</h3></div><span class="meta" data-r="mapMeta"><i class="dot"></i><span data-r="mapMetaText">${TTD_DASH}</span></span><button type="button" class="icon-btn" data-chargers data-r="chargersBtn" aria-pressed="false" aria-label="Ladesteder" title="Ladesteder" hidden>${ttdIcon("mdi:ev-station")}</button><button type="button" class="icon-btn" data-mapstyle data-r="styleBtn" aria-pressed="false" aria-label="Satellitbillede" title="Satellitbillede" hidden>${ttdIcon("mdi:satellite-variant")}</button><button class="icon-btn" data-more="location" aria-label="Åbn placering">${ttdIcon("mdi:arrow-expand")}</button></header>
-  <div class="map-body"><div class="map-host" data-r="mapHost"></div><p class="map-empty" data-r="mapEmpty" hidden></p><div class="seg" role="group" aria-label="Vis rute for" data-r="mapSeg">${ranges}</div></div>
+  <header class="ph">${ttdIcon("mdi:map-marker-radius", "ph-i blue")}<div class="ph-t"><h3>Bilens placering</h3></div><span class="meta" data-r="mapMeta"><i class="dot"></i><span data-r="mapMetaText">${TTD_DASH}</span></span><button type="button" class="icon-btn" data-chargers data-r="chargersBtn" aria-pressed="false" aria-label="Ladesteder" title="Ladesteder" hidden>${ttdIcon("mdi:ev-station")}</button><button type="button" class="icon-btn" data-mapstyle data-r="styleBtn" aria-pressed="false" aria-label="Satellitbillede" title="Satellitbillede" hidden>${ttdIcon("mdi:satellite-variant")}</button><button type="button" class="icon-btn" data-mapfs aria-label="Kortet i fuld skærm" title="Fuld skærm">${ttdIcon("mdi:arrow-expand")}</button></header>
+  <div class="map-body" data-r="mapBody"><div class="map-host" data-r="mapHost"></div><p class="map-empty" data-r="mapEmpty" hidden></p><div class="seg" role="group" aria-label="Vis rute for" data-r="mapSeg">${ranges}</div></div>
 </section>
 <section class="panel tpms" data-r="tpms" aria-label="Dæktryk">
   <header class="ph">${ttdIcon("mdi:tire", "ph-i")}<div class="ph-t"><h3>Dæktryk</h3><p data-r="tpmsSum">${TTD_DASH}</p></div><span class="meta" data-r="tpmsTime"></span></header>
@@ -741,7 +741,7 @@ ${cfg.smart_charge ? `<section class="panel cost" data-r="cost" aria-label="Lade
 </section>
 ${cfg.tyres !== false ? `<section class="panel tyres" data-r="tyres" aria-label="Hjul" hidden><div data-r="tyresHost"></div></section>` : ""}` : ""}` : ""}
 ${cfg.navigation_path ? `<button type="button" class="panel navlink" data-nav>${ttdIcon("mdi:car-info", "ph-i")}<span>${full ? "Åbn hele Tesla-oversigten" : "Flere indstillinger på Tesla-siden"}</span>${ttdIcon("mdi:chevron-right")}</button>` : ""}
-</div>${cfg.smart_charge ? `<dialog class="rb-dlg" data-r="rbDlg" aria-label="Klar senest"><div class="rb" data-r="rbBody"></div></dialog>` : ""}<dialog class="rb-dlg ce-dlg" data-r="ceDlg" aria-label="Ret opladning"><div class="rb ce" data-r="ceBody"></div></dialog>${cfg.readySchedule && cfg.carControls.climate ? `<dialog class="rb-dlg" data-r="rsDlg" aria-label="Klar kl."><div class="rb" data-r="rsBody"></div></dialog>` : ""}</div>`;
+</div>${full ? `<dialog class="map-dlg" data-r="mapDlg" aria-label="Bilens placering i fuld skærm"><div class="map-dlg-body" data-r="mapDlgBody"></div><button type="button" class="map-x" data-mapfsclose aria-label="Luk kortet">${ttdIcon("mdi:close")}</button></dialog>` : ""}${cfg.smart_charge ? `<dialog class="rb-dlg" data-r="rbDlg" aria-label="Klar senest"><div class="rb" data-r="rbBody"></div></dialog>` : ""}<dialog class="rb-dlg ce-dlg" data-r="ceDlg" aria-label="Ret opladning"><div class="rb ce" data-r="ceBody"></div></dialog>${cfg.readySchedule && cfg.carControls.climate ? `<dialog class="rb-dlg" data-r="rsDlg" aria-label="Klar kl."><div class="rb" data-r="rsBody"></div></dialog>` : ""}</div>`;
 }
 
 const TTD_STYLES = `
@@ -1076,6 +1076,10 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 @container panel (max-width:520px){.ph:has(.badge){flex-wrap:wrap;row-gap:8px}.ph:has(.badge) .ph-t{flex:1 1 calc(100% - 52px)}.ph .badge{margin-left:40px}}
 /* map */
 .map{display:flex;flex-direction:column;padding:0;min-height:340px}
+.map-dlg{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--tdc-panel,#111);color:var(--tdc-text);overflow:hidden}
+.map-dlg::backdrop{background:rgba(3,7,13,.7)}
+.map-dlg-body{position:absolute;inset:0}.map-dlg-body .map-body{position:absolute;inset:0;height:auto;min-height:0}
+.map-x{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:12px;z-index:6;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;border:1px solid var(--tdc-line);background:color-mix(in srgb,var(--tdc-panel,#111) 88%,transparent);color:var(--tdc-text);box-shadow:0 6px 20px rgba(0,0,0,.4);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .map .ph{padding:16px 16px 12px 20px;margin:0}
 .map .ph-t{flex:0 0 auto}
 .map .meta{flex:1 1 auto;justify-content:flex-end}
@@ -1179,7 +1183,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
   .wrap{--tdc-gap:12px;--tdc-pad:16px}
   /* The map right under the car (user, 2026-12-03: "skal rykkes op … under den første informationsfane"), and taller */
   .dash{grid-template-columns:minmax(0,1fr);grid-template-areas:"hero" "map" "charge" "plan" "tpms" "drive" "econ" "last" "daily"}
-  .map{min-height:480px}.map-body{min-height:400px}
+  .map{min-height:0}.map>.map-body{flex:0 0 auto;height:min(880px,calc(100dvh - 220px));min-height:400px}
   .hero{padding:18px;grid-template-rows:auto auto auto}
   .hero-title{flex-wrap:wrap;row-gap:2px}
   .name{font-size:28px;white-space:normal;overflow-wrap:anywhere}
@@ -4232,6 +4236,35 @@ class ThTeslaDashboardCard extends HTMLElement {
     }
   }
 
+  /**
+   * Full-screen map (Claude AI, 2026-12-03; user: "trykke på en knap, og så åbner kortet op og er i fuld skærm … med en
+   * lille lukknap"). The same map (route, chargers, time buttons) moves into a modal <dialog>, which sits in the top layer
+   * above the dashboard's containers, and back on close (also Esc / the phone's back gesture).
+   */
+  _mapFullscreen(open) {
+    const dlg = this._r.mapDlg, body = this._r.mapBody, panel = this._r.mapPanel;
+    if (!dlg || !body || !panel) return;
+    if (open) {
+      if (dlg.open) return;
+      if (!this._mapDlgBound) {
+        this._mapDlgBound = true;
+        dlg.addEventListener("close", () => this._mapFullscreen(false));
+      }
+      this._r.mapDlgBody.appendChild(body);
+      if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
+    } else {
+      if (body.parentNode !== panel) panel.appendChild(body);
+      if (dlg.open) { if (typeof dlg.close === "function") dlg.close(); else dlg.removeAttribute("open"); }
+    }
+    // The map was moved: let it measure itself again and put the chargers back.
+    setTimeout(() => {
+      const haMap = ttdFindDeep(this._map, "ha-map");
+      haMap?._engine?._map?.resize?.();
+      haMap?.leafletMap?.invalidateSize?.();
+      this._applyMapStyle(0);
+    }, 120);
+  }
+
   _rebuildMap(reason) {
     if (Date.now() - (this._mapRebuiltAt || 0) < 60000) return;   // at most once a minute
     this._mapRebuiltAt = Date.now();
@@ -4654,8 +4687,10 @@ class ThTeslaDashboardCard extends HTMLElement {
     }
     // A tap outside the small control panel closes it.
     if (this._qcOpen && !event.target?.closest?.(".qc-pop,[data-qc]")) this._openQc(this._qcOpen);
-    const target = event.target?.closest?.("[data-range],[data-action],[data-more],[data-nav],[data-mapstyle],[data-chargers],[data-scmode],[data-scdefault],[data-scdef],[data-sccapx],[data-sclimit],[data-scwait],[data-planact],[data-cc],[data-ccset],[data-ccundo],[data-sctrip],[data-scround],[data-scclear],[data-scconfirm],[data-scphone],[data-scinfo],[data-scsend],[data-scres],[data-qc],[data-qcclose],[data-qcpower],[data-qctemp],[data-qcmore],[data-scopt],[data-scoptrole],[data-pctoggle],[data-pcsave],[data-qcchip],[data-rbopen],[data-rbclose],[data-rbsave],[data-rbmode],[data-rbday],[data-rbweekend],[data-rbcopy],[data-rblearned],[data-rboncesave],[data-rbonceclear],[data-socok],[data-socundo],[data-qchold],[data-sctopup]");
+    const target = event.target?.closest?.("[data-mapfs],[data-mapfsclose],[data-range],[data-action],[data-more],[data-nav],[data-mapstyle],[data-chargers],[data-scmode],[data-scdefault],[data-scdef],[data-sccapx],[data-sclimit],[data-scwait],[data-planact],[data-cc],[data-ccset],[data-ccundo],[data-sctrip],[data-scround],[data-scclear],[data-scconfirm],[data-scphone],[data-scinfo],[data-scsend],[data-scres],[data-qc],[data-qcclose],[data-qcpower],[data-qctemp],[data-qcmore],[data-scopt],[data-scoptrole],[data-pctoggle],[data-pcsave],[data-qcchip],[data-rbopen],[data-rbclose],[data-rbsave],[data-rbmode],[data-rbday],[data-rbweekend],[data-rbcopy],[data-rblearned],[data-rboncesave],[data-rbonceclear],[data-socok],[data-socundo],[data-qchold],[data-sctopup]");
     if (!target) return;
+    if (target.dataset.mapfs != null) { this._mapFullscreen(true); return; }
+    if (target.dataset.mapfsclose != null) { this._mapFullscreen(false); return; }
     if (Object.keys(target.dataset).some((key) => key.startsWith("rb"))) { this._rbAction(target); return; }
     if (target.dataset.socok != null || target.dataset.socundo != null) {
       const value = this._socPending;
