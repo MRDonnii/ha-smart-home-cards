@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.364 */
+/* MRDonnii Smart Home Cards v0.5.365 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -10763,16 +10763,647 @@ window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-text-input-card", name: "HA Text Input Card", description: "Let tekstfelt til en input_text", preview: true });
 console.info(`%c HA TEXT INPUT %c v${VERSION7} `, "color:white;background:#3b82f6;font-weight:700", "color:#bfdbfe;background:#111827");
 
-// src/cards/ha-ev-history-card/ha-ev-history-card.js
-var VERSION8 = "0.1.1";
+// src/cards/shared/count-up.js
+function countUp(root, ms = 1e3) {
+  if (!root || typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const t0 = performance.now();
+  root.querySelectorAll("[data-count]").forEach((el) => {
+    const to = Number(el.dataset.count);
+    if (!Number.isFinite(to)) return;
+    const d = Number(el.dataset.dec || 0);
+    const pre = el.dataset.pre || "";
+    const suf = el.dataset.suf || "";
+    const out = (v) => `${pre}${v.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d })}${suf}`;
+    const step = (t) => {
+      const k3 = Math.min(1, (t - t0) / ms);
+      const e = 1 - Math.pow(1 - k3, 3);
+      el.textContent = out(to * e);
+      if (k3 < 1 && el.isConnected) requestAnimationFrame(step);
+    };
+    el.textContent = out(0);
+    requestAnimationFrame(step);
+  });
+}
+
+// src/cards/shared/usage-chart.js
+var MONTHS2 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+var DAYS = ["s\xF8n", "man", "tir", "ons", "tor", "fre", "l\xF8r"];
+var fmt = (n, d = 0) => Number.isFinite(n) ? (Number(n.toFixed(d)) || 0).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
+var dm = (d) => `${d.getDate()}. ${MONTHS2[d.getMonth()]}`;
+var PERIODS = [["day", "Dag"], ["week", "Uge"], ["month", "M\xE5ned"], ["year", "\xC5r"]];
+var UNIT = { day: "time", week: "dag", month: "dag", year: "m\xE5ned" };
+function usageRange(kind, off = 0, now = /* @__PURE__ */ new Date()) {
+  const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+  if (kind === "day") {
+    const s = new Date(y, m, d - off);
+    return { from: s, to: new Date(y, m, d - off + 1), stat: "hour", slots: Array.from({ length: 24 }, (_, h) => new Date(y, m, d - off, h)) };
+  }
+  if (kind === "month") {
+    const s = new Date(y, m - off, 1), n = new Date(y, m - off + 1, 0).getDate();
+    return { from: s, to: new Date(y, m - off + 1, 1), stat: "day", slots: Array.from({ length: n }, (_, i) => new Date(y, m - off, i + 1)) };
+  }
+  if (kind === "year") return { from: new Date(y - off, 0, 1), to: new Date(y - off + 1, 0, 1), stat: "month", slots: Array.from({ length: 12 }, (_, i) => new Date(y - off, i, 1)) };
+  const first = d - 6 - off * 7;
+  return { from: new Date(y, m, first), to: new Date(y, m, first + 7), stat: "day", slots: Array.from({ length: 7 }, (_, i) => new Date(y, m, first + i)) };
+}
+function usageRows(range, stats, ids, now = /* @__PURE__ */ new Date()) {
+  const list = (id) => id && stats?.[id] || [];
+  const map = (id, f) => new Map(list(id).map((r) => [r.start, Number(r[f])]));
+  const field = ids.reset ? "state" : "change";
+  const k3 = map(ids.energy, field), c2 = map(ids.cost, field), t = map(ids.outdoor, "mean");
+  const tail = (id, live) => {
+    const last = list(id)[list(id).length - 1];
+    if (!Number.isFinite(live) || !Number.isFinite(last?.state)) return 0;
+    const d = live - last.state;
+    return d >= 0 ? d : live < last.state * 0.5 ? live : 0;
+  };
+  const add = (v, id, live) => ids.reset ? Number.isFinite(live) ? live : v : Number.isFinite(v) || tail(id, live) > 0 ? (v || 0) + tail(id, live) : v;
+  return range.slots.map((s, i) => {
+    const start = s.getTime(), end = (range.slots[i + 1] || range.to).getTime(), n = now.getTime();
+    const get = (m) => m.has(start) && Number.isFinite(m.get(start)) ? m.get(start) : NaN;
+    const state2 = start > n ? "future" : end > n ? "now" : "done";
+    const here = state2 === "now" && ids.live;
+    return { start, kwh: here ? add(get(k3), ids.energy, ids.live.energy) : get(k3), cost: here && ids.cost ? add(get(c2), ids.cost, ids.live.cost) : get(c2), temp: get(t), state: state2 };
+  });
+}
+function usageSummary(rows, prev) {
+  const has = rows.filter((r) => Number.isFinite(r.kwh)), done = has.filter((r) => r.state === "done");
+  const sum2 = (l, f) => l.reduce((a2, r) => a2 + (Number.isFinite(r[f]) ? r[f] : 0), 0);
+  let a = 0, b = 0, n = 0;
+  rows.forEach((r, i) => {
+    const p = prev[i];
+    if (r.state === "done" && Number.isFinite(r.kwh) && p && Number.isFinite(p.kwh)) {
+      a += r.kwh;
+      b += p.kwh;
+      n += 1;
+    }
+  });
+  const temps = has.filter((r) => Number.isFinite(r.temp));
+  return {
+    total: sum2(has, "kwh"),
+    cost: has.some((r) => Number.isFinite(r.cost)) ? sum2(has, "cost") : NaN,
+    count: has.length,
+    avg: done.length ? sum2(done, "kwh") / done.length : NaN,
+    max: done.reduce((x, r) => !x || r.kwh > x.kwh ? r : x, null),
+    min: done.reduce((x, r) => !x || r.kwh < x.kwh ? r : x, null),
+    temp: temps.length ? sum2(temps, "temp") / temps.length : NaN,
+    diff: n && b > 0 ? (a - b) / b * 100 : NaN,
+    compared: n
+  };
+}
+async function fetchUsage(hass, c2, kind, off) {
+  const cur = usageRange(kind, off), prev = usageRange(kind, off + 1);
+  const ids = [c2.energy, c2.cost, c2.outdoor].filter(Boolean);
+  const ask = (r) => hass.callWS({ type: "recorder/statistics_during_period", start_time: r.from.toISOString(), end_time: r.to.toISOString(), statistic_ids: ids, period: r.stat, types: ["change", "mean", "state"], units: { energy: "kWh", volume: "m\xB3" } });
+  const [a, b] = await Promise.all([ask(cur), ask(prev)]);
+  return { range: cur, rows: usageRows(cur, a, c2), prev: usageRows(prev, b, c2) };
+}
+var slotName = (kind, t) => {
+  const d = new Date(t);
+  if (kind === "day") return `kl. ${d.getHours()}\u2013${(d.getHours() + 1) % 24}`;
+  if (kind === "year") return d.toLocaleDateString("da-DK", { month: "long", year: "numeric" });
+  return d.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" });
+};
+var axis = (kind, t, i, n) => {
+  const d = new Date(t);
+  if (kind === "day") return i % 6 === 0 ? `${d.getHours()}` : "";
+  if (kind === "week") return DAYS[d.getDay()];
+  if (kind === "year") return MONTHS2[d.getMonth()];
+  return i === 0 || d.getDate() % 7 === 0 ? `${d.getDate()}` : "";
+};
+function periodName(kind, off, range) {
+  if (kind === "day") return off === 0 ? "I dag" : off === 1 ? "I g\xE5r" : range.from.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" });
+  if (kind === "month") return range.from.toLocaleDateString("da-DK", { month: "long", year: "numeric" });
+  if (kind === "year") return `${range.from.getFullYear()}`;
+  return `${dm(range.from)} \u2013 ${dm(range.slots[6])}`;
+}
+var chev = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+var KWH = { bar: (v, kind) => fmt(v, kind === "day" ? 1 : 0), unit: () => "kWh", total: (v) => [fmt(v, v < 100 ? 1 : 0), "kWh"] };
+function usageHtml(u2, o = {}) {
+  const { kind, off, data } = u2;
+  const price = o.price, F3 = o.figures || KWH, kinds = PERIODS.filter(([k3]) => !o.kinds || o.kinds.includes(k3));
+  const bar = (v) => Number.isFinite(v) ? F3.bar(v, kind) : "\u2014", unit = F3.unit(kind);
+  const before = { day: "dagen f\xF8r", week: "ugen f\xF8r", month: "m\xE5neden f\xF8r", year: "\xE5ret f\xF8r" }[kind];
+  const seg = `<div class="seg useg">${kinds.map(([k3, l]) => `<button data-use="${k3}" class="${k3 === kind ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  const src = o.sources?.length > 1 ? `<div class="usrc">${o.sources.map((x) => `<button data-src="${x.key}" class="${x.key === o.source ? "on" : ""}" style="--sc:${x.color}"><i></i>${x.label}</button>`).join("")}</div>` : "";
+  const head2 = `${src}<div class="ph row"><div><h3>${o.title || "Forbrug"}</h3><small>Skygge: ${before} \xB7 stiplet: snit</small></div>${seg}</div>`;
+  if (!data) return `<section class="panel use"><div class="uwrap">${head2}<div class="uempty">${u2.failed ? "Kunne ikke hente forbruget." : "Indl\xE6ser\u2026"}</div></div></section>`;
+  const { rows, prev, range } = data, s = usageSummary(rows, prev);
+  const cost = (r) => Number.isFinite(r.cost) ? r.cost : r.kwh * price;
+  const total = Number.isFinite(s.cost) ? s.cost : s.total * price;
+  const max = Math.max(1e-6, ...rows.map((r) => r.kwh || 0), ...prev.map((r) => r.kwh || 0)) * (kind === "year" ? 1.14 : 1.04);
+  const pick2 = rows.find((r) => r.start === u2.pick), pi2 = rows.indexOf(pick2);
+  const labels = kind === "week" || kind === "year";
+  const [totV, totU] = F3.total(s.total, kind);
+  const more = s.diff >= 0;
+  const diff = Number.isFinite(s.diff) ? `<span class="udiff ${more ? "up" : "down"}">${Math.abs(s.diff) < 0.5 ? "Som" : `${more ? "\u25B2" : "\u25BC"} ${fmt(Math.abs(s.diff))} % ${more ? "mere" : "mindre"} end`} ${before}</span>` : "";
+  const stat = (l, v, e) => `<div class="stat"><small>${l}</small><b>${v}</b><em>${e}</em></div>`;
+  const read = pick2 ? `<b>${slotName(kind, pick2.start)}</b><strong>${bar(pick2.kwh)} ${unit}</strong><span>${[Number.isFinite(cost(pick2)) ? `${fmt(cost(pick2), kind === "day" ? 2 : 0)} kr` : "", Number.isFinite(pick2.temp) ? `${fmt(pick2.temp, 1)}\xB0 ude` : "", Number.isFinite(prev[pi2]?.kwh) ? `${before}: ${bar(prev[pi2].kwh)} ${unit}` : "", pick2.state === "now" ? "indtil nu" : ""].filter(Boolean).join(" \xB7 ")}</span>` : `<span>Tryk p\xE5 en s\xF8jle for detaljer.</span>`;
+  const canBack = prev.some((r) => Number.isFinite(r.kwh));
+  return `<section class="panel use ${u2.busy ? "busy" : ""}"><div class="uwrap">${head2}
+<div class="unav"><button data-step="1" ${canBack ? "" : "disabled"} aria-label="Perioden f\xF8r">${chev("M15 5l-7 7 7 7")}</button><b>${periodName(kind, off, range)}</b><button data-step="-1" ${off > 0 ? "" : "disabled"} aria-label="N\xE6ste periode">${chev("M9 5l7 7-7 7")}</button></div>
+<div class="exp"><div><b class="big">${totV}</b><span class="unit">${totU}</span></div><div class="kr"><b>${Number.isFinite(total) ? `${fmt(total)} kr` : ""}</b>${diff}</div></div>
+<div class="readout ex">${read}</div>
+<div class="uplot">${Number.isFinite(s.avg) ? `<div class="uavg" style="bottom:${(s.avg / max * 100).toFixed(1)}%"></div>` : ""}
+<div class="ucols n${rows.length}">${rows.map((r, i) => `<button class="ucol ${r.start === u2.pick ? "sel" : ""}" data-slot="${r.start}" ${Number.isFinite(r.kwh) ? "" : "disabled"} aria-label="${slotName(kind, r.start)}: ${bar(r.kwh)} ${unit}">${Number.isFinite(prev[i]?.kwh) ? `<u style="height:${(prev[i].kwh / max * 100).toFixed(1)}%"></u>` : ""}<i class="${r.state}" style="height:${Number.isFinite(r.kwh) ? (r.kwh / max * 100).toFixed(1) : 0}%;--i:${i}"></i>${labels && Number.isFinite(r.kwh) ? `<span class="uv ${kind === "year" || r.kwh / max < 0.16 ? "out" : ""}" style="bottom:${(r.kwh / max * 100).toFixed(1)}%">${bar(r.kwh)}</span>` : ""}</button>`).join("")}</div></div>
+<div class="uax n${rows.length}">${rows.map((r, i) => `<span>${axis(kind, r.start, i, rows.length)}${labels && Number.isFinite(r.temp) ? `<em>${fmt(r.temp)}\xB0</em>` : ""}</span>`).join("")}</div>
+<div class="stats ustats">${stat(`Snit pr. ${UNIT[kind]}`, `${bar(s.avg)} <i>${unit}</i>`, "kun hele " + { time: "timer", dag: "dage", m\u00E5ned: "m\xE5neder" }[UNIT[kind]])}${stat("Mest", `${bar(s.max?.kwh)} <i>${unit}</i>`, s.max ? short(kind, s.max.start) : "&nbsp;")}${stat("Mindst", `${bar(s.min?.kwh)} <i>${unit}</i>`, s.min ? short(kind, s.min.start) : "&nbsp;")}${Number.isFinite(s.temp) ? stat("Ude i snit", `${fmt(s.temp, 1)}\xB0`, "i perioden") : stat("Pris pr. enhed", Number.isFinite(total) && s.total > 0 ? `${fmt(total / s.total, 2)} <i>kr</i>` : "\u2014", "i snit")}</div></div></section>`;
+}
+var short = (kind, t) => {
+  const d = new Date(t);
+  return kind === "day" ? `kl. ${d.getHours()}\u2013${(d.getHours() + 1) % 24}` : kind === "year" ? d.toLocaleDateString("da-DK", { month: "long" }) : `${DAYS[d.getDay()]} ${dm(d)}`;
+};
+var USAGE_STYLE = `
+.use{background:linear-gradient(165deg,color-mix(in srgb,var(--h) 10%,transparent),color-mix(in srgb,var(--primary-text-color) 4%,transparent) 42%)}
+.use .uwrap{transition:opacity .2s}.use.busy .uwrap{opacity:.55}.uempty{display:grid;place-items:center;height:420px;color:var(--secondary-text-color)}
+.useg .on{background:linear-gradient(135deg,var(--u,#e76624),var(--u2,#c4481a));color:#fff}
+.unav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center;margin:2px 0 14px}.unav b{font-size:15px;font-weight:800}.unav b::first-letter{text-transform:uppercase}.unav button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--primary-text-color) 7%,transparent);border:1px solid var(--l)}.unav button:disabled{opacity:.25}
+.udiff{display:inline-block;margin-top:5px;font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid var(--l)}.udiff.up{border-color:color-mix(in srgb,var(--bad) 75%,transparent)}.udiff.down{border-color:color-mix(in srgb,var(--ok) 75%,transparent)}
+.uplot{position:relative;height:220px;border-bottom:1px solid var(--l)}.ucols{position:absolute;inset:0;display:flex;gap:8px}.ucols.n24,.ucols.n28,.ucols.n29,.ucols.n30,.ucols.n31{gap:2px}
+.ucol{position:relative;flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;border-radius:10px 10px 0 0}.ucol.sel{background:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}
+.ucol i{display:block;position:relative;width:min(52px,66%);border-radius:8px 8px 0 0;background:linear-gradient(180deg,var(--u1,#f08a3c),var(--u,#e76624) 35%,color-mix(in srgb,var(--u,#e76624) 55%,transparent));transform-origin:bottom;animation:ugrow .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*12ms)}.n24 .ucol i,.n28 .ucol i,.n29 .ucol i,.n30 .ucol i,.n31 .ucol i{border-radius:4px 4px 0 0}.use.still .ucol i{animation:none}@keyframes ugrow{from{transform:scaleY(0)}}
+.ucol i.now{opacity:.6}.ucol.sel i{filter:brightness(1.12)}.ucol u{position:absolute;left:50%;width:min(100%,84px);transform:translateX(-50%);bottom:0;border-radius:8px 8px 0 0;background:color-mix(in srgb,var(--primary-text-color) 13%,transparent);pointer-events:none}.n24 .ucol u,.n28 .ucol u,.n29 .ucol u,.n30 .ucol u,.n31 .ucol u{border-radius:3px 3px 0 0}
+.uv{position:absolute;left:-6px;right:-6px;transform:translateY(100%);padding-top:7px;text-align:center;font-size:13px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55);font-variant-numeric:tabular-nums;pointer-events:none}.uv.out{transform:none;padding:0 0 5px;color:var(--primary-text-color);text-shadow:none}
+.uavg{position:absolute;left:0;right:0;border-top:2px dashed color-mix(in srgb,var(--primary-text-color) 40%,transparent);z-index:1;pointer-events:none}
+.uax{display:flex;gap:8px;margin-top:8px}.uax.n24,.uax.n28,.uax.n29,.uax.n30,.uax.n31{gap:2px}.uax span{flex:1;min-width:0;text-align:center;font-size:12px;color:var(--secondary-text-color);white-space:nowrap}.uax em{display:block;font-style:normal;font-size:11.5px;margin-top:1px;color:var(--primary-text-color);opacity:.8}
+.usrc{display:flex;gap:8px;overflow-x:auto;margin:0 0 14px;padding-bottom:2px;scrollbar-width:none}.usrc button{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 15px;border-radius:13px;font-size:14px;font-weight:750;white-space:nowrap;border:1px solid var(--l);color:var(--secondary-text-color)}.usrc button i{width:10px;height:10px;border-radius:4px;background:var(--sc)}.usrc .on{color:var(--primary-text-color);border-color:var(--sc);background:color-mix(in srgb,var(--sc) 16%,transparent)}
+.ustats{margin-top:16px}@media(min-width:471px) and (max-width:620px){.ustats.stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.ustats .stat{padding:10px 11px}.ustats .stat>b{font-size:18px}.ustats .stat em{font-size:11px}}
+@media(max-width:470px){.ucols{gap:5px}.uax{gap:5px}.uplot{height:190px}.n12 .uv{font-size:10px}.uax.n12 span{font-size:10.5px}}
+`;
+
+// src/cards/ha-heat-insight-card/ha-heat-insight-card.js
+var VERSION8 = "1.6.0";
+var MONTHS3 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+var fmt2 = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
 var esc7 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var KWH_PER_M3K = 1.163;
+function coolingRows(stats, ids, minVolume = 0.5) {
+  const by = (id) => Object.fromEntries((id && stats?.[id] || []).map((r) => [r.start, Number(r.change)]));
+  const vol = by(ids.volume), kwh2 = by(ids.energy), e8 = by(ids.e8), e9 = by(ids.e9);
+  return Object.keys(vol).map(Number).sort((a, b) => a - b).map((start) => {
+    const v = vol[start], k3 = kwh2[start];
+    const fits = !(k3 > 20) || Math.abs((e8[start] - e9[start]) * KWH_PER_M3K / k3 - 1) < 0.15;
+    const exact = Number.isFinite(e8[start]) && Number.isFinite(e9[start]) && e8[start] > 0 && fits;
+    const ok = Number.isFinite(v) && v >= minVolume;
+    let dt = !ok ? NaN : exact ? (e8[start] - e9[start]) / v : Number.isFinite(k3) ? k3 / KWH_PER_M3K / v : NaN;
+    if (!(dt > 0 && dt < 90)) dt = NaN;
+    const q = exact ? e8[start] - e9[start] : Number.isFinite(k3) ? k3 / KWH_PER_M3K : NaN;
+    return { start, q, vol: v, kwh: k3, dt, supply: ok && exact ? e8[start] / v : NaN, ret: ok && exact ? e9[start] / v : NaN };
+  });
+}
+function weighted(rows) {
+  const r = rows.filter((x) => Number.isFinite(x.q) && x.vol > 0);
+  const v = r.reduce((s, x) => s + x.vol, 0);
+  return v > 0 ? r.reduce((s, x) => s + x.q, 0) / v : NaN;
+}
+var NORMALS = [1.6, 1.5, 3.3, 7.2, 11.4, 14.5, 16.9, 16.9, 13.6, 9.4, 5.5, 2.8];
+var dayKey = (t) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+};
+function monthForecast({ rows, forecast = [], normals = NORMALS, now = /* @__PURE__ */ new Date() }) {
+  const today2 = dayKey(now), y = now.getFullYear(), m = now.getMonth(), n = new Date(y, m + 1, 0).getDate();
+  const past = rows.filter((r) => dayKey(r.start) !== today2 && r.start < now.getTime() && r.kwh > 0);
+  if (past.length < 5) return null;
+  const fit = past.filter((r) => Number.isFinite(r.temp));
+  const weight = (r) => 0.5 ** ((now.getTime() - r.start) / 864e5 / 14);
+  const avg2 = past.slice(-14).reduce((a2, r) => a2 + r.kwh, 0) / Math.min(14, past.length);
+  let a = avg2, b = 0, sigma = 0;
+  if (fit.length >= 10) {
+    const W3 = fit.reduce((x, r) => x + weight(r), 0);
+    const mx = fit.reduce((x, r) => x + weight(r) * r.temp, 0) / W3, my = fit.reduce((x, r) => x + weight(r) * r.kwh, 0) / W3;
+    const sxx = fit.reduce((x, r) => x + weight(r) * (r.temp - mx) ** 2, 0), sxy = fit.reduce((x, r) => x + weight(r) * (r.temp - mx) * (r.kwh - my), 0);
+    if (sxx / W3 > 0.5 && sxy < 0) {
+      b = sxy / sxx;
+      a = my - b * mx;
+    }
+    sigma = Math.sqrt(fit.reduce((x, r) => x + weight(r) * (r.kwh - a - b * r.temp) ** 2, 0) / W3);
+  }
+  const floor = Math.min(...past.map((r) => r.kwh));
+  const use = (t) => Math.max(floor, a + b * t);
+  const normal = (d) => {
+    const f = (d - 15) / 30, o = normals[(m + (f < 0 ? 11 : 1)) % 12];
+    return normals[m] + (o - normals[m]) * Math.abs(f);
+  };
+  const fc = new Map(forecast.filter((f) => Number.isFinite(f.temp)).map((f) => [dayKey(f.t), f.temp]));
+  const got = new Map(rows.map((r) => [dayKey(r.start), r]));
+  const days = [];
+  let used = 0, rest2 = 0, normalDays = 0, fcDays = 0;
+  for (let d = 1; d <= n; d += 1) {
+    const t = new Date(y, m, d), k3 = dayKey(t), g = got.get(k3);
+    const temp = fc.has(k3) ? fc.get(k3) : normal(d);
+    if (d < now.getDate()) {
+      const v2 = g?.kwh || 0;
+      used += v2;
+      days.push({ d, kwh: v2, temp: g?.temp, kind: "used" });
+      continue;
+    }
+    const isToday = d === now.getDate();
+    const left2 = isToday ? 1 - (now.getHours() * 60 + now.getMinutes()) / 1440 : 1;
+    const v = isToday ? g?.kwh || 0 : 0, e = use(temp) * left2;
+    used += v;
+    rest2 += e;
+    if (!isToday) {
+      if (fc.has(k3)) fcDays += 1;
+      else normalDays += 1;
+    }
+    days.push({ d, kwh: v + e, done: v, temp, kind: isToday ? "today" : fc.has(k3) ? "forecast" : "normal" });
+  }
+  const spread = Math.hypot(normalDays * -b * 1.8, fcDays * -b, rest2 * 0.03, sigma * Math.sqrt(normalDays + fcDays));
+  return { total: used + rest2, used, rest: rest2, low: Math.max(used, used + rest2 - spread), high: used + rest2 + spread, days, fcDays, normalDays, perDegree: -b };
+}
+async function fetchForecast(h, c2) {
+  const from = /* @__PURE__ */ new Date();
+  from.setHours(0, 0, 0, 0);
+  from.setDate(from.getDate() - 60);
+  try {
+    const st = await h.callWS({ type: "recorder/statistics_during_period", start_time: from.toISOString(), statistic_ids: [c2.energy, c2.outdoor].filter(Boolean), period: "day", types: ["change", "mean"] });
+    const temp = new Map((st[c2.outdoor] || []).map((r) => [r.start, r.mean]));
+    const rows = (st[c2.energy] || []).map((r) => ({ start: r.start, kwh: Number(r.change), temp: Number.isFinite(temp.get(r.start)) ? temp.get(r.start) : NaN }));
+    let forecast = [];
+    if (c2.weather) {
+      try {
+        const r = await h.callWS({ type: "call_service", domain: "weather", service: "get_forecasts", service_data: { type: "daily" }, target: { entity_id: c2.weather }, return_response: true });
+        forecast = (r?.response?.[c2.weather]?.forecast || []).map((f) => ({ t: Date.parse(f.datetime), temp: Number.isFinite(f.templow) ? (f.temperature + f.templow) / 2 : f.temperature }));
+      } catch {
+      }
+    }
+    return monthForecast({ rows, forecast, normals: c2.normals || NORMALS });
+  } catch {
+    return null;
+  }
+}
+var CACHE = /* @__PURE__ */ new Map();
+function sharedData(h, c2) {
+  const key2 = [c2.energy, c2.volume, c2.e8, c2.e9, c2.outdoor, c2.weather].join("|");
+  const hit = CACHE.get(key2);
+  if (hit && Date.now() - hit.at < 54e4) return hit.data;
+  const ids = [c2.energy, c2.volume, c2.e8, c2.e9].filter(Boolean);
+  const day2 = /* @__PURE__ */ new Date();
+  day2.setHours(0, 0, 0, 0);
+  day2.setDate(day2.getDate() - 29);
+  const mon = /* @__PURE__ */ new Date();
+  mon.setHours(0, 0, 0, 0);
+  mon.setDate(1);
+  mon.setMonth(mon.getMonth() - 11);
+  const ask = (start, period) => h.callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), statistic_ids: ids, period, types: ["change"] });
+  const data = Promise.all([ask(day2, "day"), ask(mon, "month"), fetchForecast(h, c2)]).then(([d, m, fc]) => ({ days: coolingRows(d, c2), months: coolingRows(m, c2).filter((r) => r.kwh > 0), fc }));
+  CACHE.set(key2, { at: Date.now(), data });
+  data.catch(() => CACHE.delete(key2));
+  return data;
+}
+var HAHeatInsightCard = class extends HTMLElement {
+  static getStubConfig() {
+    return { energy: "sensor.heat_meter_energy", volume: "sensor.heat_meter_volume", supply: "sensor.heat_meter_supply", return: "sensor.heat_meter_return" };
+  }
+  setConfig(c2) {
+    if (!c2.energy || !c2.volume) throw new Error("energy and volume are required");
+    this._config = { title: "Afk\xF8ling af fjernvarmevandet", goal: 20, ...c2 };
+    this._mode = "days";
+    this._use = { kind: c2.usage_kind || "week", off: 0, pick: null, data: null };
+    this._pick = null;
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: "open" });
+      this.shadowRoot.addEventListener("click", (ev2) => this._click(ev2));
+    }
+    this._at = 0;
+    if (this._has("hero")) this._render();
+  }
+  /** Which parts this card draws; everything unless `show` lists them. */
+  _has(part) {
+    return !Array.isArray(this._config.show) || this._config.show.includes(part);
+  }
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._config) return;
+    if (!this._busy && Date.now() - (this._at || 0) > 6e5) this._load();
+    this._live();
+  }
+  connectedCallback() {
+    if (this._hass && this._config && (this._days || this._has("hero"))) this._render();
+  }
+  getCardSize() {
+    return 14;
+  }
+  getGridOptions() {
+    return { rows: "auto", columns: 12, min_columns: 6 };
+  }
+  _num(id) {
+    const n = parseFloat(String(this._hass?.states?.[id]?.state ?? "").replace(",", "."));
+    return Number.isFinite(n) ? n : NaN;
+  }
+  async _load() {
+    this._busy = true;
+    this._at = Date.now();
+    try {
+      const d = await sharedData(this._hass, this._config);
+      this._days = d.days;
+      this._months = d.months;
+      this._fc = d.fc;
+      this._err = "";
+    } catch (e) {
+      this._err = String(e?.message || e);
+    }
+    this._busy = false;
+    this._render(!this._counted);
+    this._counted = true;
+    if (this._has("usage")) this._loadUsage();
+  }
+  /** The use chart has its own periods, so it is fetched on its own and only its panel is redrawn. */
+  async _loadUsage(grow = !this._use.data) {
+    const u2 = this._use, want = `${u2.kind}${u2.off}`;
+    u2.busy = true;
+    this._drawUsage(true);
+    try {
+      const data = await fetchUsage(this._hass, { ...this._config, live: { energy: this._num(this._config.energy), cost: this._num(this._config.cost) } }, u2.kind, u2.off);
+      if (want !== `${u2.kind}${u2.off}`) return;
+      u2.data = data;
+      u2.failed = false;
+    } catch {
+      if (want !== `${u2.kind}${u2.off}`) return;
+      u2.failed = !u2.data;
+    }
+    u2.busy = false;
+    this._drawUsage(!grow);
+  }
+  _drawUsage(still = true) {
+    const el = this.shadowRoot?.querySelector(".use");
+    if (!el) return;
+    const u2 = this._use;
+    if (u2.busy && u2.data) {
+      el.classList.add("busy");
+      el.querySelectorAll("[data-use]").forEach((b) => b.classList.toggle("on", b.dataset.use === u2.kind));
+      return;
+    }
+    keepScroll(this, () => {
+      el.outerHTML = this._usage(still);
+    });
+  }
+  _usage(still = true) {
+    const html = usageHtml(this._use, { title: "Fjernvarmeforbrug", price: this._num(this._config.price) });
+    return still ? html.replace('class="panel use', 'class="panel use still') : html;
+  }
+  _click(ev2) {
+    const use = ev2.target.closest?.("[data-use]"), step = ev2.target.closest?.("[data-step]"), slot = ev2.target.closest?.("[data-slot]");
+    if (use) {
+      if (use.dataset.use !== this._use.kind || this._use.off) {
+        Object.assign(this._use, { kind: use.dataset.use, off: 0, pick: null });
+        this._loadUsage(true);
+      }
+      return;
+    }
+    if (step) {
+      if (!this._use.busy) {
+        this._use.off = Math.max(0, this._use.off + Number(step.dataset.step));
+        this._use.pick = null;
+        this._loadUsage(true);
+      }
+      return;
+    }
+    if (slot) {
+      const t = Number(slot.dataset.slot);
+      this._use.pick = this._use.pick === t ? null : t;
+      this._drawUsage(true);
+      return;
+    }
+    const mode = ev2.target.closest?.("[data-mode]");
+    if (mode) {
+      this._mode = mode.dataset.mode;
+      this._pick = null;
+      this._render();
+      return;
+    }
+    const col = ev2.target.closest?.("[data-col]");
+    if (col) {
+      this._pick = Number(col.dataset.col);
+      this._render();
+      return;
+    }
+    const day2 = ev2.target.closest?.("[data-day]");
+    if (day2) {
+      this._day = Number(day2.dataset.day);
+      this._render();
+      return;
+    }
+    const ent = ev2.target.closest?.("[data-entity]");
+    if (ent?.dataset.entity) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: ent.dataset.entity } }));
+  }
+  _render(count2 = false) {
+    if (!this.shadowRoot || !this._config) return;
+    keepScroll(this, () => {
+      this.shadowRoot.innerHTML = `<style>${STYLE2}${USAGE_STYLE}</style>${this._html()}`;
+      if (count2) countUp(this.shadowRoot);
+    });
+    this._live();
+  }
+  /** Live figures: text only, never a redraw. */
+  _live() {
+    const r = this.shadowRoot;
+    if (!r || !this._hass) return;
+    const c2 = this._config;
+    const set = (k3, v) => {
+      const el = r.querySelector(`[data-live="${k3}"]`);
+      if (el && el.textContent !== v) el.textContent = v;
+    };
+    const f = this._num(c2.supply), t = this._num(c2.return);
+    const cool = c2.cooling ? this._num(c2.cooling) : f - t;
+    set("supply", `${fmt2(f, 1)}\xB0`);
+    set("ret", `${fmt2(t, 1)}\xB0`);
+    set("cool", `${fmt2(cool, 1)} K`);
+    const raw = this._num(c2.power), fl = this._num(c2.flow), price = this._num(c2.price);
+    const kw2 = this._hass.states[c2.power]?.attributes?.unit_of_measurement === "W" ? raw / 1e3 : raw;
+    set("power", fmt2(kw2, 1));
+    set("flow", Number.isFinite(fl) ? `${fmt2(fl)} L/h` : "\u2014");
+    set("price", Number.isFinite(price) ? `${fmt2(price, 2)} kr/kWh` : "\u2014");
+    const on = kw2 > 0 || fl > 0, known = Number.isFinite(kw2) || Number.isFinite(fl);
+    if (c2.outside) set("outside", `${fmt2(this._num(c2.outside), 1)}\xB0`);
+    if (c2.pressure) set("pressure", `${fmt2(this._num(c2.pressure), 1)} ${this._hass.states[c2.pressure]?.attributes?.unit_of_measurement || "bar"}`);
+    set("status", !known ? "Ingen data" : on ? "Varmer nu" : "Holder pause");
+    r.querySelector(".hero")?.classList.toggle("on", on);
+    const last = this._days?.[this._days.length - 1], isToday = last && dayKey(last.start) === dayKey(Date.now());
+    const td = c2.today ? this._num(c2.today) : isToday ? last.kwh : NaN, tk = c2.today_cost ? this._num(c2.today_cost) : td * price;
+    set("today", fmt2(td));
+    set("todaykr", Number.isFinite(tk) ? `${fmt2(tk)} kr` : "");
+    for (const [k3, s] of [["day", c2.split_day], ["month", c2.split_month]]) {
+      if (!s) continue;
+      const w = this._num(s.water), h = s.total ? Math.max(0, this._num(s.total) - (w || 0)) : this._num(s.heat), sum2 = (h || 0) + (w || 0);
+      const bar = r.querySelector(`[data-split="${k3}"]`);
+      if (!bar || !(sum2 > 0)) continue;
+      bar.children[0].style.flexGrow = String(Math.max(h, sum2 * 0.015));
+      bar.children[1].style.flexGrow = String(Math.max(w, sum2 * 0.015));
+      set(`${k3}h`, `${fmt2(h, 1)} kWh \xB7 ${fmt2(h / sum2 * 100)} %`);
+      set(`${k3}w`, `${fmt2(w, 1)} kWh \xB7 ${fmt2(w / sum2 * 100)} %`);
+      set(`${k3}s`, `${fmt2(sum2, 1)} kWh`);
+      if (s.extra) set(`${k3}x`, `${fmt2(this._num(s.extra), 1)} kWh`);
+    }
+  }
+  _hero() {
+    const c2 = this._config, g = c2.goal, price = this._num(c2.price), f = this._fc;
+    const avg2 = this._days ? weighted(this._days) : NaN, diff = avg2 - g, known = Number.isFinite(avg2), good = !known || diff >= 0;
+    const R3 = 62, C4 = 2 * Math.PI * R3, k3 = known ? Math.max(0, Math.min(1, avg2 / (g * 2))) : 0;
+    const now = /* @__PURE__ */ new Date(), y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const yest = this._days?.find((r) => dayKey(r.start) === dayKey(y)), fcToday = f?.days.find((d) => d.kind === "today");
+    const month = now.toLocaleDateString("da-DK", { month: "long" }), r10 = (v) => Math.round(v / 10) * 10;
+    const kr6 = (v) => Number.isFinite(v * price) ? `${fmt2(v * price)} kr` : "";
+    const stat = (cls, label2, value, sub2, ent = "") => `<div class="stat ${cls}" ${ent ? `data-entity="${esc7(ent)}"` : ""}><small>${label2}</small><b>${value}</b><em>${sub2}</em></div>`;
+    const top = Math.max(1, ...(this._days || []).map((r) => r.kwh || 0));
+    const mini = this._days ? `<div class="mini" aria-hidden="true"><div>${this._days.map((r, i) => `<i class="${i === this._days.length - 1 ? "t" : ""}" style="height:${((r.kwh || 0) / top * 100).toFixed(0)}%"></i>`).join("")}</div><small>Forbrug pr. dag, seneste 30 dage \xB7 mest ${fmt2(top)} kWh</small></div>` : "";
+    const todaySub = [fcToday ? `ventet ${fmt2(fcToday.kwh)} kWh` : "", yest ? `i g\xE5r ${fmt2(yest.kwh)}` : ""].filter(Boolean).join(" \xB7 ") || "&nbsp;";
+    return `<section class="hero ${good ? "" : "bad"}"><div class="aurora"></div>
+<div class="top"><div class="now" data-entity="${esc7(c2.power || c2.energy)}"><div class="eyebrow">${esc7(c2.hero_title || "Fjernvarme")}<span class="pill"><i></i><span data-live="status">\u2014</span></span></div><div class="mega"><b data-live="power">\u2014</b><span>kW</span></div><div class="sub">Effekt lige nu</div><div class="meta">${c2.flow ? `<span><small>Vand</small><b data-live="flow">\u2014</b></span>` : ""}${c2.price ? `<span><small>Pris</small><b data-live="price">\u2014</b></span>` : ""}${c2.outside ? `<span data-entity="${esc7(c2.outside)}"><small>Ude</small><b data-live="outside">\u2014</b></span>` : ""}${c2.pressure ? `<span data-entity="${esc7(c2.pressure)}"><small>Tryk</small><b data-live="pressure">\u2014</b></span>` : ""}</div></div>${mini}
+<div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true"><circle class="bg" cx="75" cy="75" r="${R3}"/><circle class="arc" cx="75" cy="75" r="${R3}" stroke-dasharray="${(C4 * k3).toFixed(1)} ${C4.toFixed(1)}"/><line class="tick" x1="75" y1="${75 + R3 - 9}" x2="75" y2="${75 + R3 + 9}"/></svg><div class="ring-in"><b ${known ? `data-count="${avg2.toFixed(1)}" data-dec="1"` : ""}>${fmt2(avg2, 1)}</b><span>K afk\xF8ling</span><small>snit af 30 dage</small></div></div></div>
+<div class="pipe"><div class="end hot" data-entity="${esc7(c2.supply)}"><small>Frem</small><b data-live="supply">\u2014</b></div><div class="tube"><span class="flowline"></span><div class="mid" data-entity="${esc7(c2.cooling || "")}"><b data-live="cool">\u2014</b><small>afk\xF8ling lige nu</small></div></div><div class="end cold" data-entity="${esc7(c2.return)}"><small>Tilbage</small><b data-live="ret">\u2014</b></div></div>
+<div class="stats">${stat("sh", "I dag", `<span data-live="today">\u2014</span> <i>kWh</i> <u data-live="todaykr"></u>`, todaySub, c2.today || c2.energy)}${stat("sh", `${esc7(month)} indtil nu`, f ? `${fmt2(f.used)} <i>kWh</i> <u>${kr6(f.used)}</u>` : "\u2014", f ? `${fmt2(f.used / f.total * 100)} % af det ventede` : "&nbsp;")}${stat("sw", `Forventet i ${esc7(month)}`, f ? `${fmt2(r10(f.total))} <i>kWh</i> <u>${Number.isFinite(price) ? `${fmt2(r10(f.total * price))} kr` : ""}</u>` : "\u2014", f ? `${fmt2(r10(f.low))}\u2013${fmt2(r10(f.high))} kWh` : "&nbsp;")}${stat(good ? "sok" : "sbad", "Krav til afk\xF8ling", known ? `${good ? "\u25B2" : "\u25BC"} ${fmt2(Math.abs(diff), 1)} <i>K ${good ? "over" : "under"}</i>` : "\u2014", `kravet er ${fmt2(g)} K`)}</div></section>`;
+  }
+  _columns(rows, months) {
+    const g = this._config.goal;
+    const max = Math.max(g * 1.25, ...rows.map((r) => r.dt).filter(Number.isFinite)) * 1.06;
+    const sel = rows.findIndex((r) => r.start === this._pick);
+    const i = sel >= 0 ? sel : rows.length - 1;
+    const p = rows[i];
+    const name = (r) => {
+      const d = new Date(r.start);
+      return months ? `${MONTHS3[d.getMonth()]} ${d.getFullYear()}` : d.toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" });
+    };
+    const lab = (r, n) => {
+      const d = new Date(r.start);
+      return months ? MONTHS3[d.getMonth()] : (rows.length - 1 - n) % 7 === 0 ? `${d.getDate()}/${d.getMonth() + 1}` : "";
+    };
+    const bits = p ? [`${fmt2(p.kwh)} kWh`, `${fmt2(p.vol, 1)} m\xB3`, Number.isFinite(p.supply) ? `frem ${fmt2(p.supply, 1)}\xB0` : "", Number.isFinite(p.ret) ? `tilbage ${fmt2(p.ret, 1)}\xB0` : ""].filter(Boolean).join(" \xB7 ") : "";
+    return `<div class="readout">${p ? `<b>${esc7(name(p))}</b><strong class="${p.dt < g ? "neg" : "pos"}">${Number.isFinite(p.dt) ? `${p.dt < g ? "\u25BC" : "\u25B2"} ${fmt2(p.dt, 1)} K` : "intet forbrug"}</strong><span>${bits}</span>` : ""}</div>
+<div class="cols ${months ? "few" : ""}"><div class="goal" style="bottom:${(g / max * 100).toFixed(1)}%"><span>Krav ${fmt2(g)} K</span></div>${rows.map((r, n) => `<button class="col ${n === i ? "sel" : ""}" data-col="${r.start}" aria-label="${esc7(name(r))}: ${fmt2(r.dt, 1)} K"><i class="${r.dt < g ? "neg" : "pos"}" style="height:${Number.isFinite(r.dt) ? (r.dt / max * 100).toFixed(1) : 0}%"></i></button>`).join("")}</div>
+<div class="xlab ${months ? "few" : ""}">${rows.map((r, n) => `<span>${lab(r, n)}</span>`).join("")}</div>`;
+  }
+  _expected() {
+    const f = this._fc;
+    if (!f) return "";
+    const c2 = this._config, price = this._num(c2.price), now = /* @__PURE__ */ new Date();
+    const prevAt = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prev = this._months.find((r) => {
+      const d = new Date(r.start);
+      return d.getMonth() === prevAt.getMonth() && d.getFullYear() === prevAt.getFullYear();
+    });
+    const name = now.toLocaleDateString("da-DK", { month: "long" }), prevName = prevAt.toLocaleDateString("da-DK", { month: "long" });
+    const r10 = (v) => Math.round(v / 10) * 10;
+    const top = Math.max(f.high, prev?.kwh || 0) * 1.02, pc = (v) => `${Math.min(100, v / top * 100).toFixed(1)}%`;
+    const diff = prev ? f.total - prev.kwh : NaN, max = Math.max(...f.days.map((d) => d.kwh), 1);
+    const what = { used: "brugt", today: "ventet i alt i dag", forecast: "ventet efter vejrudsigten", normal: "ventet ved normalt vejr" };
+    const pick2 = f.days.find((d) => d.d === this._day);
+    const basis = [f.fcDays ? `vejrudsigten for ${f.fcDays} ${f.fcDays === 1 ? "dag" : "dage"}` : "", f.normalDays ? `normalt ${esc7(name)}svejr de sidste ${f.normalDays} ${f.normalDays === 1 ? "dag" : "dage"}` : ""].filter(Boolean).join(" og ");
+    return `<section class="panel"><div class="ph"><h3>Forventet forbrug i ${esc7(name)}</h3><small>${basis ? `Bygger p\xE5 jeres eget forbrug, ${basis}.` : "Sidste dag i m\xE5neden."}</small></div>
+<div class="exp"><div><b class="big" data-count="${Math.round(r10(f.total))}" data-dec="0">${fmt2(r10(f.total))}</b><span class="unit">kWh</span></div>${Number.isFinite(price) ? `<div class="kr"><b>ca. ${fmt2(r10(f.total * price))} kr</b><small>uden faste afgifter</small></div>` : ""}</div>
+<div class="prog"><i class="done" style="width:${pc(f.used)}"></i><i class="rest" style="left:${pc(f.used)};width:calc(${pc(f.total)} - ${pc(f.used)})"></i>${prev ? `<u style="left:${pc(prev.kwh)}"></u>` : ""}</div>
+<div class="lg"><span><i class="h"></i>Brugt indtil nu <b>${fmt2(f.used)} kWh</b></span><span><i class="soft"></i>Ventet resten <b>${fmt2(f.rest)} kWh</b></span>${prev ? `<span><i class="mark"></i>${esc7(prevName)} <b>${fmt2(prev.kwh)} kWh</b></span>` : ""}</div>
+<div class="chips"><span class="chip">Sandsynligvis mellem ${fmt2(r10(f.low))} og ${fmt2(r10(f.high))} kWh</span>${prev ? `<span class="chip">${fmt2(Math.abs(r10(diff)))} kWh ${diff >= 0 ? "mere" : "mindre"} end ${esc7(prevName)}</span>` : ""}${f.perDegree > 0 ? `<span class="chip">1 grad koldere koster ca. ${fmt2(f.perDegree, 1)} kWh i d\xF8gnet</span>` : ""}</div>
+<div class="readout ex">${pick2 ? `<b>${pick2.d}. ${esc7(name)}</b><strong>${fmt2(pick2.kwh)} kWh</strong><span>${what[pick2.kind]}${Number.isFinite(pick2.temp) ? ` \xB7 ${fmt2(pick2.temp, 1)}\xB0 ude` : ""}</span>` : "<span>Tryk p\xE5 en dag for detaljer.</span>"}</div>
+<div class="cols ecols">${f.days.map((d) => `<button class="col ${d.d === this._day ? "sel" : ""}" data-day="${d.d}" aria-label="${d.d}. ${esc7(name)}: ${fmt2(d.kwh)} kWh, ${what[d.kind]}"><i class="e ${d.kind}" style="height:${(d.kwh / max * 100).toFixed(1)}%;${d.kind === "today" ? `--done:${(d.done / d.kwh * 100).toFixed(0)}%` : ""}"></i></button>`).join("")}</div>
+<div class="xlab">${f.days.map((d) => `<span>${d.d === 1 || d.d % 7 === 0 ? d.d : ""}</span>`).join("")}</div>
+<div class="lg"><span><i class="h"></i>Brugt</span><span><i class="soft"></i>Efter vejrudsigten</span><span><i class="faint"></i>Normalt vejr</span></div></section>`;
+  }
+  _lines(rows) {
+    const r = rows.filter((x2) => Number.isFinite(x2.supply) && Number.isFinite(x2.ret));
+    if (r.length < 3) return "";
+    const lo = Math.floor(Math.min(...r.map((x2) => x2.ret)) / 5) * 5 - 5, hi3 = Math.ceil(Math.max(...r.map((x2) => x2.supply)) / 5) * 5;
+    const W3 = 600, H4 = 170, x = (n) => n / (r.length - 1) * W3, y = (v) => H4 - (v - lo) / (hi3 - lo) * H4;
+    const path = (k3) => r.map((p, n) => `${n ? "L" : "M"}${x(n).toFixed(1)},${y(p[k3]).toFixed(1)}`).join("");
+    const area = `${path("supply")}${r.slice().reverse().map((p, n) => `L${x(r.length - 1 - n).toFixed(1)},${y(p.ret).toFixed(1)}`).join("")}Z`;
+    const l = r[r.length - 1], pc = (v) => `${(100 - (v - lo) / (hi3 - lo) * 100).toFixed(1)}%`;
+    return `<section class="panel"><div class="ph"><h3>Frem og tilbage</h3><small>V\xE6gtet temperatur pr. dag. Jo bredere b\xE5nd, jo mere varme f\xE5r I ud af vandet.</small></div>
+<div class="lines"><svg viewBox="0 0 ${W3} ${H4}" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="${area}"/><path class="ls" d="${path("supply")}"/><path class="lr" d="${path("ret")}"/></svg>
+<span class="lend" style="top:${pc(l.supply)}"><i class="s"></i>Frem <b>${fmt2(l.supply)}\xB0</b></span><span class="lend" style="top:${pc(l.ret)}"><i class="r"></i>Tilbage <b>${fmt2(l.ret)}\xB0</b></span></div></section>`;
+  }
+  _split() {
+    const c2 = this._config;
+    const one = (k3, title, s) => s ? `<div class="sp"><div class="sph"><b>${title}</b><span data-live="${k3}s">\u2014</span></div><div class="sbar" data-split="${k3}"><i class="h"></i><i class="w"></i></div><div class="lg"><span data-entity="${esc7(s.heat || s.total)}"><i class="h"></i>Varme <b data-live="${k3}h">\u2014</b></span>${s.extra ? `<span data-entity="${esc7(s.extra)}">${esc7(s.extra_name || "Heraf")} <b data-live="${k3}x">\u2014</b></span>` : ""}<span data-entity="${esc7(s.water)}"><i class="w"></i>Varmt vand <b data-live="${k3}w">\u2014</b></span></div></div>` : "";
+    const html = one("day", "I dag", c2.split_day) + one("month", "Denne m\xE5ned", c2.split_month);
+    return html ? `<section class="panel"><div class="ph"><h3>Hvor g\xE5r varmen hen</h3><small>Sk\xF8n fra fjernvarmeunitten, ikke officiel afregning.</small></div>${html}</section>` : "";
+  }
+  _table() {
+    const c2 = this._config, g = c2.goal, price = this._num(c2.price);
+    const rows = this._months.slice().reverse();
+    const max = Math.max(1, ...rows.map((r) => r.kwh));
+    const year = (/* @__PURE__ */ new Date()).getFullYear(), ytd = rows.filter((r) => new Date(r.start).getFullYear() === year);
+    const sum2 = ytd.reduce((s, r) => s + r.kwh, 0), wk = weighted(this._months);
+    const now = /* @__PURE__ */ new Date();
+    return `<section class="panel"><div class="ph"><h3>M\xE5ned for m\xE5ned</h3><small>Forbrug, pris og afk\xF8ling.${Number.isFinite(price) ? ` Prisen er sk\xF8nnet med dagens ${fmt2(price, 2)} kr/kWh uden faste afgifter.` : ""}</small></div><div class="tbl">${rows.map((r) => {
+      const d = new Date(r.start), cur = d.getMonth() === now.getMonth() && d.getFullYear() === year;
+      return `<div class="tr"><span class="tm">${MONTHS3[d.getMonth()]} <em>${d.getFullYear()}${cur ? " \xB7 indtil nu" : ""}</em></span><span class="tb"><i style="width:${(r.kwh / max * 100).toFixed(1)}%"></i></span><span class="tk"><b>${fmt2(r.kwh)} kWh</b>${Number.isFinite(price) ? `<em>${fmt2(r.kwh * price)} kr</em>` : ""}</span><span class="tc ${r.dt < g ? "neg" : "pos"}">${Number.isFinite(r.dt) ? `${r.dt < g ? "\u25BC" : "\u25B2"} ${fmt2(r.dt, 1)} K` : "\u2014"}</span></div>`;
+    }).join("")}</div>
+<div class="tot"><span>I ${year} indtil nu<b>${fmt2(sum2)} kWh${Number.isFinite(price) ? ` \xB7 ${fmt2(sum2 * price)} kr` : ""}</b></span><span>Afk\xF8ling, alle viste m\xE5neder<b>${fmt2(wk, 1)} K</b></span></div></section>`;
+  }
+  _html() {
+    const c2 = this._config, g = c2.goal;
+    const hero = this._has("hero") ? this._hero() : "";
+    if (!this._days && hero) return `<div class="hi">${hero}${this._err ? `<p class="muted">${esc7(this._err)}</p>` : ""}</div>`;
+    if (Array.isArray(c2.show) && c2.show.length === 1 && hero) return `<div class="hi">${hero}</div>`;
+    if (!this._days) return `<div class="hi"><section class="panel"><p class="muted">${this._err ? `Kunne ikke hente varmem\xE5lerens statistik: ${esc7(this._err)}` : "Indl\xE6ser\u2026"}</p></section></div>`;
+    const ok = this._days.filter((r) => Number.isFinite(r.dt));
+    const low = ok.filter((r) => r.dt < g);
+    const best = ok.reduce((a, r) => !a || r.dt > a.dt ? r : a, null), worst = ok.reduce((a, r) => !a || r.dt < a.dt ? r : a, null);
+    const dname = (r) => new Date(r.start).toLocaleDateString("da-DK", { day: "numeric", month: "short" });
+    const facts = `<div class="chips"><span class="chip ${low.length ? "neg" : "pos"}">${low.length ? `${low.length} ${low.length === 1 ? "dag" : "dage"} under kravet` : "Ingen dage under kravet"}</span>${best ? `<span class="chip">Bedste dag ${dname(best)}: ${fmt2(best.dt, 1)} K</span>` : ""}${worst ? `<span class="chip">Svageste dag ${dname(worst)}: ${fmt2(worst.dt, 1)} K</span>` : ""}</div>`;
+    return `<div class="hi">${hero}
+${this._has("usage") ? this._usage() : ""}${this._has("expected") ? this._expected() : ""}
+${!this._has("days") ? "" : `<section class="panel"><div class="ph row"><div><h3>${this._mode === "days" ? "Afk\xF8ling dag for dag" : "Afk\xF8ling m\xE5ned for m\xE5ned"}</h3><small>Tryk p\xE5 en s\xF8jle for detaljer.</small></div><div class="seg"><button data-mode="days" class="${this._mode === "days" ? "on" : ""}">30 dage</button><button data-mode="months" class="${this._mode === "months" ? "on" : ""}">12 m\xE5neder</button></div></div>${this._mode === "days" ? this._columns(this._days, false) : this._columns(this._months, true)}${facts}</section>`}
+${this._has("lines") || this._has("split") ? `<div class="two">${this._has("lines") ? this._lines(this._days) : ""}${this._has("split") ? this._split() : ""}</div>` : ""}
+${this._has("table") ? this._table() : ""}</div>`;
+  }
+};
+var STYLE2 = `
+:host{display:block;--ok:#0aac23;--bad:#f18a59;--h:#e76624;--w:#338ced;--l:color-mix(in srgb,var(--primary-text-color) 10%,transparent);color:var(--primary-text-color)}
+*{box-sizing:border-box}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.hi{display:grid;gap:14px}.panel,.hero{position:relative;border-radius:20px;padding:18px;background:color-mix(in srgb,var(--primary-text-color) 4%,transparent);border:1px solid var(--l);min-width:0}
+.hero{display:grid;gap:18px;overflow:hidden;padding:20px;background:linear-gradient(160deg,color-mix(in srgb,var(--h) 13%,transparent),color-mix(in srgb,var(--primary-text-color) 4%,transparent) 45%,color-mix(in srgb,var(--w) 12%,transparent))}
+.hero>*{position:relative}.aurora{position:absolute!important;inset:-40%;background:radial-gradient(closest-side at 25% 35%,color-mix(in srgb,var(--h) 30%,transparent),transparent 70%),radial-gradient(closest-side at 78% 60%,color-mix(in srgb,var(--w) 28%,transparent),transparent 70%);pointer-events:none;opacity:.7}.hero.on .aurora{animation:hiaur 12s ease-in-out infinite alternate}@keyframes hiaur{to{transform:translate3d(3%,2%,0) scale(1.06)}}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}.eyebrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:17px;font-weight:850}.pill{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:750;padding:4px 10px;border-radius:999px;border:1px solid var(--l);background:color-mix(in srgb,var(--primary-text-color) 6%,transparent)}.pill i{width:8px;height:8px;border-radius:50%;background:var(--secondary-text-color)}.hero.on .pill{border-color:color-mix(in srgb,var(--h) 70%,transparent)}.hero.on .pill i{background:var(--h)}
+.mega{display:flex;align-items:baseline;gap:8px;margin-top:10px}.mega b{font-size:clamp(46px,11vw,64px);line-height:1;font-weight:850;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.mega span{font-size:20px;font-weight:750;color:var(--secondary-text-color)}.now .sub{font-size:12.5px;color:var(--secondary-text-color);margin-top:4px}.meta{display:flex;gap:18px;margin-top:12px;flex-wrap:wrap}.meta small{display:block;font-size:11.5px;color:var(--secondary-text-color)}.meta b{font-size:15px;font-variant-numeric:tabular-nums}
+.mini{display:none}.mini>div{display:flex;align-items:flex-end;gap:3px;height:96px}.mini i{flex:1;max-width:14px;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--h) 55%,transparent)}.mini i.t{background:var(--h)}.mini small{display:block;margin-top:7px;font-size:12px;color:var(--secondary-text-color)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.stat{min-width:0;padding:12px 14px;border-radius:15px;background:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);border:1px solid var(--l)}.stat small{display:block;font-size:12px;color:var(--secondary-text-color)}.stat small::first-letter{text-transform:uppercase}.stat>b{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:5px;margin:3px 0 2px;font-size:21px;font-weight:850;font-variant-numeric:tabular-nums}.stat i{font-style:normal;font-size:12.5px;font-weight:700;color:var(--secondary-text-color)}.stat u{margin-left:auto;text-decoration:none;font-size:14px;font-weight:800}.stat em{font-style:normal;font-size:12px;color:var(--secondary-text-color)}.stat.sok{border-color:color-mix(in srgb,var(--ok) 65%,transparent)}.stat.sbad{border-color:var(--bad)}
+.ring{position:relative;width:150px;height:150px}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:12}.ring .bg{stroke:var(--l)}.ring .arc{stroke:var(--ok);stroke-linecap:round}.hero.bad .arc{stroke:var(--bad)}
+.ring .tick{stroke:var(--primary-text-color);stroke-width:3;transform:rotate(90deg);transform-origin:75px 75px}
+.ring-in{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.ring-in b{font-size:34px;font-weight:850;line-height:1}.ring-in span{font-size:13px;font-weight:700}.ring-in small{font-size:10.5px;color:var(--secondary-text-color)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.chip{font-size:12.5px;font-weight:700;padding:6px 11px;border-radius:999px;border:1px solid var(--l);background:color-mix(in srgb,var(--primary-text-color) 5%,transparent)}.chip.pos{border-color:var(--ok)}.chip.neg{border-color:var(--bad)}
+.ph{margin-bottom:12px}.ph h3{margin:0;font-size:17px;font-weight:850}.ph small{font-size:12.5px;color:var(--secondary-text-color);line-height:1.4}.ph.row{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:color-mix(in srgb,var(--primary-text-color) 6%,transparent)}.seg button{padding:8px 12px;border-radius:9px;font-size:13px;font-weight:750;color:var(--secondary-text-color)}.seg .on{background:color-mix(in srgb,var(--w) 30%,transparent);color:var(--primary-text-color)}
+.hero .pipe{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center}.end small{display:block;font-size:12px;color:var(--secondary-text-color)}.end b{font-size:26px;font-weight:850;font-variant-numeric:tabular-nums}.end.cold{text-align:right}[data-entity]{cursor:pointer}
+.tube{position:relative;height:56px;border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--h) 70%,transparent),color-mix(in srgb,var(--w) 70%,transparent));display:grid;place-items:center;overflow:hidden}
+.flowline{position:absolute;inset:0;opacity:0;background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(255,255,255,.18) 22px 30px);background-size:60px 100%}.hero.on .flowline{opacity:1;animation:hiflow 2.4s linear infinite}@keyframes hiflow{to{background-position:60px 0}}
+.mid{position:relative;text-align:center;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}.mid b{font-size:20px;font-weight:850}.mid small{display:block;font-size:11px}
+.readout{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;min-height:44px;margin-bottom:6px;font-size:13px}.readout b{font-size:15px;font-weight:850}.readout strong{font-size:15px}.readout span{color:var(--secondary-text-color)}.pos{--c:var(--ok)}.neg{--c:var(--bad)}strong.pos,strong.neg{color:var(--primary-text-color)}
+.cols{position:relative;display:flex;gap:2px;height:170px;border-bottom:1px solid var(--l)}.col{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;border-radius:6px 6px 0 0}.col i{display:block;width:min(24px,82%);border-radius:4px 4px 0 0;background:var(--c);opacity:.75}.col.sel{background:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}.col.sel i{opacity:1}.cols.few,.xlab.few{gap:6px}
+.goal{position:absolute;left:0;right:0;border-top:2px dashed color-mix(in srgb,var(--primary-text-color) 60%,transparent);pointer-events:none;z-index:1}.goal span{position:absolute;right:0;bottom:3px;font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--card-background-color,#191919)}
+.xlab{display:flex;gap:2px;margin-top:5px}.xlab span{flex:1;min-width:0;text-align:center;font-size:11px;color:var(--secondary-text-color);white-space:nowrap;overflow:visible}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px}
+.lines{position:relative;height:180px;padding-right:92px}.lines svg{width:100%;height:100%;display:block;overflow:visible}.area{fill:color-mix(in srgb,var(--primary-text-color) 7%,transparent)}.ls,.lr{fill:none;stroke-width:2;vector-effect:non-scaling-stroke}.ls{stroke:var(--h)}.lr{stroke:var(--w)}
+.lend{position:absolute;right:0;width:86px;transform:translateY(-50%);font-size:12.5px;color:var(--secondary-text-color);white-space:nowrap}.lend b{color:var(--primary-text-color)}.lend i,.lg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}.lend .s,.lg .h,.sbar .h{background:var(--h)}.lend .r,.lg .w,.sbar .w{background:var(--w)}
+.sp+.sp{margin-top:18px}.sph{display:flex;justify-content:space-between;font-size:14px}.sph span{font-weight:800}.sbar{display:flex;gap:2px;height:20px;margin:8px 0 8px;border-radius:5px;overflow:hidden;background:var(--l)}.sbar i{flex:0 1 0}.lg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--secondary-text-color)}.lg b{color:var(--primary-text-color)}
+.tbl{display:grid}.tr{display:grid;grid-template-columns:104px minmax(0,1fr) minmax(96px,auto) 84px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--l);font-size:13.5px}.tm{font-weight:800;text-transform:capitalize}.tm em,.tk em{display:block;font-style:normal;font-size:11.5px;font-weight:600;color:var(--secondary-text-color);text-transform:none}.tb{height:10px;border-radius:4px;background:var(--l);overflow:hidden}.tb i{display:block;height:100%;background:var(--w);border-radius:0 4px 4px 0}.tk{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.tc{justify-self:end;font-weight:800;font-size:12.5px;padding:4px 8px;border-radius:8px;border:1px solid var(--c);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}.tot span{font-size:12.5px;color:var(--secondary-text-color);padding:12px;border-radius:14px;background:color-mix(in srgb,var(--primary-text-color) 5%,transparent)}.tot b{display:block;font-size:17px;color:var(--primary-text-color)}
+.exp{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}.exp .big{font-size:42px;line-height:1;font-weight:850}.exp .unit{margin-left:8px;font-size:16px;font-weight:750;color:var(--secondary-text-color)}.kr{text-align:right}.kr b{display:block;font-size:20px;font-weight:850}.kr small{font-size:12px;color:var(--secondary-text-color)}
+.prog{position:relative;height:20px;border-radius:5px;background:var(--l);margin:14px 0 10px}.prog i{position:absolute;top:0;bottom:0}.prog .done{left:0;background:var(--h);border-radius:5px 0 0 5px}.prog .rest{background:color-mix(in srgb,var(--h) 45%,transparent);border-radius:0 5px 5px 0;margin-left:2px}.prog u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--primary-text-color)}
+.lg .soft{background:color-mix(in srgb,var(--h) 45%,transparent)}.lg .faint{background:color-mix(in srgb,var(--h) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--h) 60%,transparent)}.lg .mark{width:3px;background:var(--primary-text-color)}
+.readout.ex{min-height:26px;margin:16px 0 8px}.ecols{height:110px}.col i.e{opacity:1;background:var(--h)}.col i.forecast{background:color-mix(in srgb,var(--h) 45%,transparent)}.col i.normal{background:color-mix(in srgb,var(--h) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--h) 60%,transparent)}.col i.today{background:linear-gradient(0deg,var(--h) var(--done),color-mix(in srgb,var(--h) 45%,transparent) var(--done))}.ecols+.xlab{margin-bottom:10px}
+.muted{margin:0;color:var(--secondary-text-color)}
+@media(max-width:620px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .ring{width:132px;height:132px}.ring-in b{font-size:30px}.tr{grid-template-columns:82px minmax(0,1fr) minmax(78px,auto) 80px;gap:8px}.end b{font-size:21px}.pipe{gap:10px}.panel,.hero{padding:15px}}
+@media(max-width:400px){.hero .ring{width:112px;height:112px}.ring-in b{font-size:24px}.ring-in span{font-size:11px}.ring-in small{font-size:10px}.stat{padding:10px}.stat>b{font-size:18px}.stat u{margin-left:0}}
+@media(min-width:900px){.top{grid-template-columns:auto minmax(0,1fr) auto;gap:44px}.mini{display:block;justify-self:center;width:min(100%,520px)}.top{padding:0 8px}.hero .ring{width:170px;height:170px}.ring-in b{font-size:40px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+`;
+if (!customElements.get("ha-heat-insight-card")) customElements.define("ha-heat-insight-card", HAHeatInsightCard);
+window.customCards = window.customCards || [];
+window.customCards.push({ type: "ha-heat-insight-card", name: "HA Heat Insight Card", description: "Afk\xF8ling af fjernvarmevandet: krav, dag for dag, frem og tilbage, fordeling og m\xE5ned for m\xE5ned", preview: false });
+console.info(`%c HA-HEAT-INSIGHT-CARD %c ${VERSION8} `, "color:#111;background:#4fa3ff;font-weight:700", "color:#4fa3ff;background:#111");
+
+// src/cards/ha-ev-history-card/ha-ev-history-card.js
+var VERSION9 = "0.2.0";
+var esc8 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var num2 = (v, d = 0) => v == null || !Number.isFinite(Number(v)) ? "\u2013" : Number(v).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });
 var icon = (name, cls = "") => `<ha-icon icon="${name}"${cls ? ` class="${cls}"` : ""}></ha-icon>`;
 var pad3 = (n) => String(n).padStart(2, "0");
-var MONTHS2 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+var MONTHS4 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 var MONTHS_LONG = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
 var monthKey = (d) => `${d.getFullYear()}-${pad3(d.getMonth() + 1)}`;
-var dayKey = (d) => `${monthKey(d)}-${pad3(d.getDate())}`;
+var dayKey2 = (d) => `${monthKey(d)}-${pad3(d.getDate())}`;
 var time = (d) => `${pad3(d.getHours())}.${pad3(d.getMinutes())}`;
 var dateLong = (d) => d.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" });
 var duration = (ms) => {
@@ -10897,7 +11528,7 @@ var HAEvHistoryCard = class extends HTMLElement {
       const from2 = new Date(now.getFullYear(), now.getMonth() - v.off, 1);
       const to2 = new Date(from2.getFullYear(), from2.getMonth() + 1, 1);
       const days = new Date(from2.getFullYear(), from2.getMonth() + 1, 0).getDate();
-      return { from: from2, to: to2, label: `${MONTHS_LONG[from2.getMonth()]} ${from2.getFullYear()}`, slots: Array.from({ length: days }, (_, i) => new Date(from2.getFullYear(), from2.getMonth(), i + 1)), key: dayKey };
+      return { from: from2, to: to2, label: `${MONTHS_LONG[from2.getMonth()]} ${from2.getFullYear()}`, slots: Array.from({ length: days }, (_, i) => new Date(from2.getFullYear(), from2.getMonth(), i + 1)), key: dayKey2 };
     }
     const from = new Date(now.getFullYear() - v.off, 0, 1), to = new Date(from.getFullYear() + 1, 0, 1);
     return { from, to, label: String(from.getFullYear()), slots: Array.from({ length: 12 }, (_, i) => new Date(from.getFullYear(), i, 1)), key: monthKey };
@@ -10950,7 +11581,7 @@ var HAEvHistoryCard = class extends HTMLElement {
     if (!this.shadowRoot) return;
     const c2 = this._config, d = this._data;
     if (!d) {
-      this.shadowRoot.innerHTML = `<style>${CSS2}</style><ha-card><div class="wrap"><div class="empty">Henter bilens historik\u2026</div></div></ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${STYLE2}${CSS2}</style><div class="hi"><section class="hero"><div class="aurora"></div><div class="empty">Henter bilens historik\u2026</div></section></div>`;
       return;
     }
     const v = this._view, r = this._range(), charges = this._inRange(d.charges, r), trips = this._inRange(d.trips, r);
@@ -10987,46 +11618,67 @@ var HAEvHistoryCard = class extends HTMLElement {
     const bars = slots.map((s, i) => {
       const prev = v.kind === "year" ? prevSlots[i]?.kwh || 0 : 0;
       const h = (x) => `${Math.max(0, Math.min(100, x / max * 100)).toFixed(1)}%`;
-      const label2 = v.kind === "year" ? MONTHS2[s.start.getMonth()] : s.start.getDate() === 1 || s.start.getDate() % 5 === 0 ? String(s.start.getDate()) : "";
+      const label2 = v.kind === "year" ? MONTHS4[s.start.getMonth()] : s.start.getDate() === 1 || s.start.getDate() % 5 === 0 ? String(s.start.getDate()) : "";
       const value = s.kwh > 0 && (v.kind === "year" || s.kwh >= max * 0.25) ? num2(s.kwh, v.kind === "year" ? 0 : 0) : "";
-      return `<button type="button" class="bar ${s.future ? "fut" : ""} ${v.pick === s.key ? "on" : ""}" data-bar="${s.key}" aria-label="${esc7(v.kind === "year" ? MONTHS_LONG[s.start.getMonth()] : dateLong(s.start))}: ${num2(s.kwh, 1)} kWh">
-        <span class="col">${prev > 0 ? `<i class="ghost" style="height:${h(prev)}"></i>` : ""}<i class="home" style="height:${h(s.kwh)}"></i>${s.away > 0 ? `<i class="away" style="height:${h(s.away)}"></i>` : ""}${value ? `<b style="bottom:calc(${h(s.kwh)} + 3px)">${value}</b>` : ""}</span><span class="lab">${label2}</span></button>`;
+      return `<button type="button" class="bar ${s.future ? "fut" : ""} ${v.pick === s.key ? "on" : ""}" data-bar="${s.key}" aria-label="${esc8(v.kind === "year" ? MONTHS_LONG[s.start.getMonth()] : dateLong(s.start))}: ${num2(s.kwh, 1)} kWh">
+        <span class="bcol">${prev > 0 ? `<i class="ghost" style="height:${h(prev)}"></i>` : ""}<i class="home" style="height:${h(s.kwh)}"></i>${s.away > 0 ? `<i class="away" style="height:${h(s.away)}"></i>` : ""}${value ? `<b style="bottom:calc(${h(s.kwh)} + 3px)">${value}</b>` : ""}</span><span class="blab">${label2}</span></button>`;
     }).join("");
-    const readout = pick2 ? `<div class="read"><b>${esc7(v.kind === "year" ? `${MONTHS_LONG[pick2.start.getMonth()]} ${pick2.start.getFullYear()}` : dateLong(pick2.start))}</b><span>${num2(pick2.kwh, 1)} kWh \xB7 ${num2(pick2.cost)} kr \xB7 ${pick2.n} opladning${pick2.n === 1 ? "" : "er"}${pick2.away > 0 ? ` \xB7 ${num2(pick2.away, 1)} kWh ude` : ""}</span></div>` : `<div class="read muted">Tryk p\xE5 en s\xF8jle for detaljer.</div>`;
+    const readout = pick2 ? `<div class="read"><b>${esc8(v.kind === "year" ? `${MONTHS_LONG[pick2.start.getMonth()]} ${pick2.start.getFullYear()}` : dateLong(pick2.start))}</b><span>${num2(pick2.kwh, 1)} kWh \xB7 ${num2(pick2.cost)} kr \xB7 ${pick2.n} opladning${pick2.n === 1 ? "" : "er"}${pick2.away > 0 ? ` \xB7 ${num2(pick2.away, 1)} kWh ude` : ""}</span></div>` : `<div class="read muted">Tryk p\xE5 en s\xF8jle for detaljer.</div>`;
     const hours = new Array(24).fill(0);
     for (const x of charges) hours[x.start.getHours()] += x.kwh;
     const hMax = Math.max(1, ...hours);
     const hourBars2 = hours.map((x, h) => `<i style="height:${(x / hMax * 100).toFixed(1)}%" title="kl. ${pad3(h)}: ${num2(x, 1)} kWh"></i>`).join("");
     const night = hours.slice(0, 6).reduce((a, x) => a + x, 0);
-    const kpi = (ic2, label2, value, unit, sub2 = "") => `<div class="kpi">${icon(ic2)}<small>${label2}</small><b>${value}<em>${unit}</em></b>${sub2 ? `<span>${sub2}</span>` : ""}</div>`;
-    const kpis = [
-      kpi("mdi:lightning-bolt", "Ladet", num2(kwh2, kwh2 < 100 ? 1 : 0), "kWh", Number.isFinite(diff) ? `<span class="${diff > 0 ? "up" : "down"}">${diff > 0 ? "\u25B2" : "\u25BC"} ${num2(Math.abs(diff))} %</span> mod ${v.kind === "year" ? "\xE5ret" : "m\xE5neden"} f\xF8r` : `${n} opladninger`),
-      kpi("mdi:cash", "Kostet", num2(cost), "kr", Number.isFinite(avgPrice) ? `snit ${num2(avgPrice, 2)} kr/kWh` : ""),
-      kpi("mdi:map-marker-distance", "K\xF8rt", km > 0 ? num2(km) : "\u2013", "km", tripCount ? `${tripCount} ture` : "ture logges ikke endnu"),
-      kpi("mdi:gauge", "Forbrug", Number.isFinite(per100) ? num2(per100, 1) : "\u2013", "kWh/100 km", Number.isFinite(krKm) ? `${num2(krKm, 2)} kr/km` : "")
+    const homeKwh = Math.max(0, kwh2 - away), homePct = kwh2 > 0 ? homeKwh / kwh2 * 100 : NaN;
+    const R3 = 62, C4 = 2 * Math.PI * R3;
+    let ring = `<circle class="bg" cx="75" cy="75" r="${R3}"/>`;
+    if (kwh2 > 0) {
+      let at = 0;
+      for (const [k3, color] of [[homeKwh / kwh2, "var(--h)"], [away / kwh2, "var(--away)"]]) {
+        if (k3 <= 0) continue;
+        const len = Math.max(0, k3 * C4 - (away > 0 ? 3 : 0));
+        ring += `<circle class="seg-a" cx="75" cy="75" r="${R3}" style="stroke:${color}" stroke-dasharray="${len.toFixed(1)} ${C4.toFixed(1)}" stroke-dashoffset="${(-at * C4).toFixed(1)}"/>`;
+        at += k3;
+      }
+    }
+    const st = this._hass?.states?.[String(this._config.entity).replace(/_charges$/, "_charge_status")]?.state;
+    const status = { charging: "Lader nu", disconnected: "Ikke tilsluttet", connected: "Tilsluttet", waiting: "Venter p\xE5 billig str\xF8m", finished: "F\xE6rdig", idle: "Holder stille" }[st] || (st && st !== "unknown" && st !== "unavailable" ? st : r.label);
+    const diffChip = Number.isFinite(diff) ? `<span class="chip ${diff > 0 ? "up" : "down"}">${diff > 0 ? "\u25B2" : "\u25BC"} ${num2(Math.abs(diff))} % mod ${v.kind === "year" ? "samme tid \xE5ret f\xF8r" : "m\xE5neden f\xF8r"}</span>` : "";
+    const stat = (label2, value, unit, sub2 = "", dot = "") => `<div class="stat"${dot ? ` style="--dot:${dot}"` : ""}><small>${label2}</small><b>${value}<i>${unit}</i></b><em>${sub2 || "&nbsp;"}</em></div>`;
+    const stats = [
+      stat("Kostet", num2(cost), "kr", Number.isFinite(avgPrice) ? `snit ${num2(avgPrice, 2)} kr/kWh` : `${n} opladninger`),
+      stat("K\xF8rt", km > 0 ? num2(km) : "\u2013", "km", tripCount ? `${num2(tripCount)} ture` : "ture logges ikke endnu"),
+      stat("Forbrug", Number.isFinite(per100) ? num2(per100, 1) : "\u2013", "kWh/100 km", Number.isFinite(krKm) ? `${num2(krKm, 2)} kr/km` : ""),
+      stat("Opladninger", num2(n), "", away > 0 ? `${num2(away, 1)} kWh ude` : "alle hjemme")
     ].join("");
+    const seg = `<div class="seg">${[["month", "M\xE5ned"], ["year", "\xC5r"]].map(([k3, l]) => `<button type="button" data-kind="${k3}" class="${v.kind === k3 ? "on" : ""}">${l}</button>`).join("")}</div>`;
+    const nav = `<div class="pnav"><button type="button" data-step="1" ${canBack ? "" : "disabled"} aria-label="Perioden f\xF8r">${icon("mdi:chevron-left")}</button><b>${esc8(r.label)}</b><button type="button" data-step="-1" ${v.off > 0 ? "" : "disabled"} aria-label="Perioden efter">${icon("mdi:chevron-right")}</button></div>`;
+    const head2 = (ic2, title, sub2, right = "") => `<div class="phx"><span class="pic">${icon(ic2)}</span><div class="pt"><h3>${title}</h3>${sub2 ? `<small>${sub2}</small>` : ""}</div>${right ? `<div class="pr">${right}</div>` : ""}</div>`;
     const list = v.list === "trips" ? this._tripList(trips) : this._chargeList(charges);
     const note = d.full ? "" : `<p class="note">${icon("mdi:information-outline")}Viser kun de seneste 20 opladninger og ture. Hele historikken kommer, n\xE5r Home Assistant er genstartet med EV Ledger 0.16.3.</p>`;
-    this.shadowRoot.innerHTML = `<style>${CSS2}</style><ha-card><div class="wrap">
-      <header class="head"><div class="tt">${icon("mdi:car-electric", "hi")}<div><h2>${esc7(c2.title)}</h2><small>Opladning, udgifter og ture fra EV Ledger</small></div></div>
-        <div class="seg">${[["month", "M\xE5ned"], ["year", "\xC5r"]].map(([k3, l]) => `<button type="button" data-kind="${k3}" class="${v.kind === k3 ? "on" : ""}">${l}</button>`).join("")}</div></header>
-      <div class="nav"><button type="button" data-step="1" ${canBack ? "" : "disabled"} aria-label="Perioden f\xF8r">${icon("mdi:chevron-left")}</button><b>${esc7(r.label)}</b><button type="button" data-step="-1" ${v.off > 0 ? "" : "disabled"} aria-label="Perioden efter">${icon("mdi:chevron-right")}</button></div>
-      <div class="kpis">${kpis}</div>
-      <section class="box"><div class="bh"><h3>${v.kind === "year" ? "Pr. m\xE5ned" : "Pr. dag"}</h3><span class="legend"><i class="lh"></i>Hjemme<i class="la"></i>Ude${v.kind === "year" ? `<i class="lg"></i>\xC5ret f\xF8r` : ""}</span></div>
+    const nightPct = hours.some((x) => x > 0) ? night / hours.reduce((a, x) => a + x, 0) * 100 : NaN;
+    this.shadowRoot.innerHTML = `<style>${STYLE2}${CSS2}</style><div class="hi">
+      <section class="hero"><div class="aurora"></div>
+        <div class="top"><div class="now"><div class="eyebrow">${esc8(c2.title)}<span class="pill"><i class="${st === "charging" ? "live" : ""}"></i><span>${esc8(status)}</span></span></div>
+          <div class="mega"><b>${num2(kwh2, kwh2 < 100 ? 1 : 0)}</b><span>kWh</span></div><div class="sub">ladet i ${esc8(r.label)} \xB7 ${num2(cost)} kr</div>${diffChip ? `<div class="chips">${diffChip}</div>` : ""}</div>
+          <div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true">${ring}</svg><div class="ring-in"><b>${Number.isFinite(homePct) ? num2(homePct) : "\u2013"}</b><span>%</span><small>ladet hjemme</small></div></div></div>
+        <div class="pbar">${seg}${nav}</div>
+        <div class="stats">${stats}</div></section>
+      <section class="panel">${head2("mdi:chart-bar", v.kind === "year" ? "Pr. m\xE5ned" : "Pr. dag", "Gr\xF8n er hjemme, orange er ude" + (v.kind === "year" ? ", gr\xE5 er \xE5ret f\xF8r" : ""), `<b class="acc">${num2(kwh2, kwh2 < 100 ? 1 : 0)} kWh</b>`)}
         <div class="chart ${v.kind}">${bars}</div>${readout}</section>
-      <section class="box"><div class="bh"><h3>Hvorn\xE5r lader I</h3><span class="legend">${hours.some((x) => x > 0) ? `${num2(night / hours.reduce((a, x) => a + x, 0) * 100)} % om natten (kl. 0\u20136)` : ""}</span></div>
+      <section class="panel">${head2("mdi:clock-outline", "Hvorn\xE5r lader I", "Ladet energi fordelt p\xE5 d\xF8gnets timer", Number.isFinite(nightPct) ? `<b class="acc">${num2(nightPct)} %</b><small>om natten</small>` : "")}
         <div class="hours">${hourBars2}</div><div class="hax"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></section>
-      <section class="box"><div class="bh"><div class="tabs">${[["charges", `Opladninger \xB7 ${charges.length}`], ["trips", `Ture \xB7 ${trips.length}`]].map(([k3, l]) => `<button type="button" data-list="${k3}" class="${v.list === k3 ? "on" : ""}">${l}</button>`).join("")}</div>
-        ${away > 0 ? `<span class="legend">${num2(away, 1)} kWh ladet ude</span>` : ""}</div>${list}</section>
-      ${note}</div></ha-card>`;
+      <section class="panel">${head2(v.list === "trips" ? "mdi:car-side" : "mdi:ev-station", v.list === "trips" ? "Ture" : "Opladninger", `${esc8(r.label)} \xB7 nyeste f\xF8rst`)}
+        <div class="seg ltabs">${[["charges", `Opladninger \xB7 ${charges.length}`], ["trips", `Ture \xB7 ${trips.length}`]].map(([k3, l]) => `<button type="button" data-list="${k3}" class="${v.list === k3 ? "on" : ""}">${l}</button>`).join("")}</div>${list}</section>
+      ${note}</div>`;
   }
   _grouped(items, row) {
     const shown = items.slice(0, this._view.shown);
     let last = "", html = "";
     for (const x of shown) {
-      const k3 = dayKey(x.start);
+      const k3 = dayKey2(x.start);
       if (k3 !== last) {
-        html += `<div class="day">${esc7(dateLong(x.start))}</div>`;
+        html += `<div class="day">${esc8(dateLong(x.start))}</div>`;
         last = k3;
       }
       html += row(x);
@@ -11041,7 +11693,7 @@ var HAEvHistoryCard = class extends HTMLElement {
       const bat = Number.isFinite(Number(x.start_battery_pct)) && Number.isFinite(Number(x.end_battery_pct)) ? `${num2(x.start_battery_pct)} \u2192 ${num2(x.end_battery_pct)} %` : "";
       const per = x.kwh > 0 && Number.isFinite(x.price) ? `${num2(x.price / x.kwh, 2)} kr/kWh` : "";
       return `<div class="row">${icon(x.away ? "mdi:ev-station" : "mdi:home-lightning-bolt", x.away ? "ic away" : "ic")}
-        <div class="m"><b>${esc7(place)}</b><span>${time(x.start)}${x.end ? `\u2013${time(x.end)}` : ""}${x.end ? ` \xB7 ${duration(x.end - x.start)}` : ""}${bat ? ` \xB7 ${bat}` : ""}</span></div>
+        <div class="m"><b>${esc8(place)}</b><span>${time(x.start)}${x.end ? `\u2013${time(x.end)}` : ""}${x.end ? ` \xB7 ${duration(x.end - x.start)}` : ""}${bat ? ` \xB7 ${bat}` : ""}</span></div>
         <div class="v"><b>${num2(x.kwh, 1)} kWh</b><span>${Number.isFinite(x.price) ? `${num2(x.price, 2)} kr` : "ingen pris"}${per ? ` \xB7 ${per}` : ""}</span></div></div>`;
     });
   }
@@ -11058,64 +11710,57 @@ var HAEvHistoryCard = class extends HTMLElement {
   }
 };
 var CSS2 = `
-:host{display:block;--evh-accent:var(--dashboard-accent,var(--success-color,#34c27a));--evh-away:var(--warning-color,#f0a03c);--evh-trip:var(--info-color,#5fb8ff);--evh-text:var(--primary-text-color);--evh-muted:var(--secondary-text-color);--evh-line:color-mix(in srgb,var(--evh-text) 10%,transparent);--evh-tile:color-mix(in srgb,var(--evh-text) 4%,transparent)}
-ha-card{overflow:hidden}
-.wrap{display:grid;gap:14px;padding:18px}
-.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.tt{display:flex;align-items:center;gap:12px;min-width:0}.tt h2{margin:0;font-size:20px;font-weight:800;line-height:1.25}.tt small{color:var(--evh-muted);font-size:12.5px}
-.hi{--mdc-icon-size:22px;display:grid;place-items:center;width:42px;height:42px;border-radius:14px;color:var(--evh-accent);background:color-mix(in srgb,var(--evh-accent) 16%,transparent)}
-.seg,.tabs{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--evh-tile);border:1px solid var(--evh-line)}
-.seg button,.tabs button{font:inherit;font-size:13px;font-weight:700;color:var(--evh-muted);background:none;border:0;border-radius:9px;padding:7px 14px;cursor:pointer;white-space:nowrap}
-.seg button.on,.tabs button.on{color:var(--text-primary-color,#fff);background:var(--evh-accent)}
-.nav{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;text-align:center}
-.nav b{font-size:16px;text-transform:capitalize}
-.nav button{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid var(--evh-line);background:var(--evh-tile);color:var(--evh-text);cursor:pointer}
-.nav button:disabled{opacity:.3;cursor:default}
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.kpi{display:grid;gap:2px;min-width:0;padding:12px 14px;border-radius:16px;background:var(--evh-tile);border:1px solid var(--evh-line)}
-.kpi ha-icon{--mdc-icon-size:18px;color:var(--evh-accent)}
-.kpi small{color:var(--evh-muted);font-size:12px;font-weight:600}
-.kpi b{font-size:22px;font-weight:800;line-height:1.2;white-space:nowrap}.kpi em{font-style:normal;font-size:12px;font-weight:600;color:var(--evh-muted);margin-left:4px}
-.kpi>span{font-size:11.5px;color:var(--evh-muted);line-height:1.3}.up{color:var(--warning-color,#f0a03c)}.down{color:var(--success-color,#34c27a)}
-.box{display:grid;gap:10px;padding:14px;border-radius:18px;background:var(--evh-tile);border:1px solid var(--evh-line)}
-.bh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.bh h3{margin:0;font-size:14px;font-weight:800}
-.legend{display:inline-flex;align-items:center;gap:6px;color:var(--evh-muted);font-size:12px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-left:6px}.lh{background:var(--evh-accent)}.la{background:var(--evh-away)}.lg{background:color-mix(in srgb,var(--evh-text) 18%,transparent)}
+/* Built on the energy center's hero/panel look (ha-heat-insight-card STYLE); EV tone like the "Billader" tab. */
+:host{--h:#2fae5f;--u:#2fae5f;--w:#338ced;--away:#f0a03c;--trip:#338ced}
+.hi{gap:14px}
+.hero{gap:16px}.pill i.live{background:var(--h);box-shadow:0 0 0 3px color-mix(in srgb,var(--h) 30%,transparent)}
+.ring .seg-a{fill:none;stroke-width:12;stroke-linecap:butt}.ring-in b{font-size:34px}
+.chips{margin-top:10px}.chip.up{color:var(--away);border-color:color-mix(in srgb,var(--away) 45%,transparent)}.chip.down{color:var(--h);border-color:color-mix(in srgb,var(--h) 45%,transparent)}
+.pbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pnav{display:grid;grid-template-columns:38px auto 38px;align-items:center;gap:10px}.pnav b{min-width:120px;text-align:center;font-size:16px;font-weight:850;text-transform:capitalize}
+.pnav button{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;border:1px solid var(--l);background:color-mix(in srgb,var(--primary-text-color) 6%,transparent)}
+.pnav button:disabled{opacity:.3;cursor:default}
+.stat{position:relative;overflow:hidden}.stat>b i{margin-left:2px}
+.phx{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;margin-bottom:12px}
+.pic{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;color:var(--h);background:color-mix(in srgb,var(--h) 16%,transparent)}.pic ha-icon{--mdc-icon-size:22px}
+.pt h3{margin:0;font-size:17px;font-weight:850}.pt small{display:block;font-size:12.5px;color:var(--secondary-text-color);line-height:1.4}
+.pr{display:grid;justify-items:end}.pr .acc{font-size:20px;font-weight:850;color:var(--h)}.pr small{font-size:11.5px;color:var(--secondary-text-color)}
 .chart{display:grid;gap:4px;align-items:end;height:190px;padding-top:18px}
 .chart.year{grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}.chart.month{grid-template-columns:repeat(31,minmax(0,1fr));gap:2px}
 .bar{position:relative;height:100%;min-width:0;padding:0;border:0;background:none;cursor:pointer;color:inherit;font:inherit}
-.bar .col{position:absolute;left:0;right:0;top:0;bottom:18px}
+.bar .bcol{position:absolute;left:0;right:0;top:0;bottom:18px}
 .bar i{position:absolute;left:0;right:0;bottom:0;border-radius:6px 6px 2px 2px}
-.bar .ghost{left:-3px;right:-3px;background:color-mix(in srgb,var(--evh-text) 12%,transparent)}
-.bar .home{background:linear-gradient(180deg,color-mix(in srgb,var(--evh-accent) 85%,#fff),var(--evh-accent))}
-.bar .away{background:var(--evh-away);border-radius:6px 6px 2px 2px}
-.bar.on .home{box-shadow:0 0 0 2px var(--evh-text)}.bar.fut{opacity:.35}
+.bar .ghost{left:-3px;right:-3px;background:color-mix(in srgb,var(--primary-text-color) 12%,transparent)}
+.bar .home{background:linear-gradient(180deg,color-mix(in srgb,var(--h) 70%,#fff),var(--h))}
+.bar .away{background:var(--away)}
+.bar.on .home{box-shadow:0 0 0 2px var(--primary-text-color)}.bar.fut{opacity:.35}
 .bar b{position:absolute;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;white-space:nowrap;pointer-events:none}
-.bar .lab{position:absolute;left:0;right:0;bottom:0;font-size:11px;color:var(--evh-muted);text-align:center;white-space:nowrap}
+.bar .blab{position:absolute;left:0;right:0;bottom:0;font-size:11px;color:var(--secondary-text-color);text-align:center;white-space:nowrap}
 .month .bar i{border-radius:3px 3px 1px 1px}
-.read{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:13px}.read b{text-transform:capitalize}.read span{color:var(--evh-muted)}.read.muted{color:var(--evh-muted)}
-.hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;align-items:end;height:70px}
-.hours i{display:block;min-height:2px;border-radius:3px 3px 1px 1px;background:color-mix(in srgb,var(--evh-accent) 75%,transparent)}
-.hax{display:flex;justify-content:space-between;font-size:11px;color:var(--evh-muted)}
+.read{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-top:10px;font-size:13px}.read b{text-transform:capitalize}.read span{color:var(--secondary-text-color)}.read.muted{color:var(--secondary-text-color)}
+.hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;align-items:end;height:80px}
+.hours i{display:block;min-height:2px;border-radius:3px 3px 1px 1px;background:var(--h)}
+.hax{display:flex;justify-content:space-between;margin-top:5px;font-size:11px;color:var(--secondary-text-color)}
+.ltabs{display:inline-flex;margin-bottom:10px}
 .list{display:grid;gap:6px}
-.day{margin-top:6px;font-size:12px;font-weight:800;color:var(--evh-muted);text-transform:capitalize}
-.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--evh-text) 3%,transparent);border:1px solid var(--evh-line)}
-.row .ic{--mdc-icon-size:18px;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;color:var(--evh-accent);background:color-mix(in srgb,var(--evh-accent) 14%,transparent)}
-.row .ic.away{color:var(--evh-away);background:color-mix(in srgb,var(--evh-away) 14%,transparent)}.row .ic.trip{color:var(--evh-trip);background:color-mix(in srgb,var(--evh-trip) 14%,transparent)}
-.row .m{display:grid;min-width:0}.row .m b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .m span{font-size:12px;color:var(--evh-muted)}
-.row .v{display:grid;text-align:right}.row .v b{font-size:14px;white-space:nowrap}.row .v span{font-size:12px;color:var(--evh-muted);white-space:nowrap}
-.more{font:inherit;font-weight:700;padding:10px;border-radius:12px;border:1px solid var(--evh-line);background:none;color:var(--evh-text);cursor:pointer}
-.empty{padding:16px;text-align:center;color:var(--evh-muted)}
-.note{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:12.5px;color:var(--evh-muted)}.note ha-icon{--mdc-icon-size:18px;flex:none}
-@media (max-width:640px){.wrap{padding:14px;gap:12px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.chart{height:170px}.chart.year{gap:4px}.bar b{font-size:10px}
-  .row .v span{white-space:normal}}
+.day{margin-top:8px;font-size:12px;font-weight:800;color:var(--secondary-text-color);text-transform:capitalize}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:15px;background:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);border:1px solid var(--l)}
+.row .ic{--mdc-icon-size:18px;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;color:var(--h);background:color-mix(in srgb,var(--h) 14%,transparent)}
+.row .ic.away{color:var(--away);background:color-mix(in srgb,var(--away) 14%,transparent)}.row .ic.trip{color:var(--trip);background:color-mix(in srgb,var(--trip) 14%,transparent)}
+.row .m{display:grid;min-width:0}.row .m b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .m span{font-size:12px;color:var(--secondary-text-color)}
+.row .v{display:grid;text-align:right}.row .v b{font-size:14px;white-space:nowrap}.row .v span{font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
+.more{font-weight:750;padding:10px;border-radius:12px;border:1px solid var(--l)}
+.empty{padding:20px;text-align:center;color:var(--secondary-text-color)}
+.note{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:12.5px;color:var(--secondary-text-color)}.note ha-icon{--mdc-icon-size:18px;flex:none}
+@media (min-width:900px){.top{grid-template-columns:minmax(0,1fr) auto;gap:24px}}
+@media (max-width:620px){.chart{height:170px}.chart.year{gap:4px}.bar b{font-size:10px}.row .v span{white-space:normal}.pnav b{min-width:96px}}
 `;
 if (!customElements.get("ha-ev-history-card")) customElements.define("ha-ev-history-card", HAEvHistoryCard);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c2) => c2.type === "ha-ev-history-card")) {
   window.customCards.push({ type: "ha-ev-history-card", name: "EV History Card", description: "Bilens forbrug fra EV Ledger: opladning og udgifter pr. m\xE5ned og dag, hvorn\xE5r der lades, og alle opladninger og ture." });
 }
-console.info(`%c HA-EV-HISTORY-CARD %c ${VERSION8} `, "background:#34c27a;color:#000;font-weight:700", "");
+console.info(`%c HA-EV-HISTORY-CARD %c ${VERSION9} `, "background:#34c27a;color:#000;font-weight:700", "");
 
 // src/shared/lux.js
 var LUX_ACCENT = "var(--lux-accent,var(--dashboard-accent,var(--primary-color,#62b5ff)))";
@@ -11138,7 +11783,7 @@ var LUX_KEYFRAMES = `@keyframes luxGum{0%{transform:none}25%{transform:scale(1.1
 @keyframes luxGumLoop{0%,58%,100%{transform:none}63%{transform:scale(1.24,.78)}68%{transform:translateY(-3px) scale(.82,1.2)}73%{transform:scale(1.12,.9)}78%{transform:translateY(-1px) scale(.95,1.06)}84%{transform:scale(1.03,.98)}90%{transform:none}}`;
 
 // src/cards/ha-ev-tyre-card/ha-ev-tyre-card.js
-var VERSION9 = "0.1.2";
+var VERSION10 = "0.1.2";
 var KINDS = {
   // The theme's own colours (user, 2026-10-14: "sørg for de kort følger tema").
   summer: { label: "Sommer", icon: "mdi:weather-sunny", color: "var(--warning-color,#f2b545)" },
@@ -11150,7 +11795,7 @@ var kindOf = (kind) => KINDS[kind] || KINDS.summer;
 var BAND_ORDER = ["under 0", "0\u20135", "5\u201310", "10\u201315", "15\u201320", "20+"];
 var BAND_LABEL = { "under 0": "Under 0\xB0", "0\u20135": "0\u20135\xB0", "5\u201310": "5\u201310\xB0", "10\u201315": "10\u201315\xB0", "15\u201320": "15\u201320\xB0", "20+": "Over 20\xB0" };
 var TYRES = [["fl", "VF"], ["fr", "HF"], ["rl", "VB"], ["rr", "HB"]];
-var esc8 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var esc9 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var num3 = (v, digits = 0) => v == null || Number.isNaN(Number(v)) ? "\u2013" : Number(v).toLocaleString("da-DK", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 var day = (iso2) => iso2 ? new Date(iso2).toLocaleDateString("da-DK", { day: "numeric", month: "short", year: "numeric" }) : "";
 var dayShort = (iso2) => iso2 ? new Date(iso2).toLocaleDateString("da-DK", { day: "numeric", month: "short" }) : "";
@@ -11233,7 +11878,7 @@ var HAEvTyreCard = class extends HTMLElement {
   // ---------------------------------------------------------------- render
   _render() {
     if (!this.shadowRoot || !this._config) return;
-    const body = !this._st ? `<p class="empty">${icon2("mdi:alert-circle-outline")}<span>${esc8(this._config.entity)} findes ikke. Den kommer med EV Ledger 0.7.0 (genstart Home Assistant efter opdateringen).</span></p>` : this._view === "change" ? this._changeHtml() : this._view === "tread" ? this._treadHtml() : this._view === "edit" ? this._editHtml() : this._view === "season" ? this._seasonHtml() : this._mainHtml();
+    const body = !this._st ? `<p class="empty">${icon2("mdi:alert-circle-outline")}<span>${esc9(this._config.entity)} findes ikke. Den kommer med EV Ledger 0.7.0 (genstart Home Assistant efter opdateringen).</span></p>` : this._view === "change" ? this._changeHtml() : this._view === "tread" ? this._treadHtml() : this._view === "edit" ? this._editHtml() : this._view === "season" ? this._seasonHtml() : this._mainHtml();
     const html = `<style>${STYLES}</style>${this._config.embedded ? `<div class="tc embedded">${body}</div>` : `<ha-card><div class="tc">${body}</div></ha-card>`}`;
     const scroller = this.shadowRoot.querySelector(".tc");
     const keep = scroller ? scroller.scrollTop : 0;
@@ -11261,7 +11906,7 @@ var HAEvTyreCard = class extends HTMLElement {
     const active2 = this._set(this._a.set_id);
     const k3 = active2 ? kindOf(active2.kind) : null;
     return `<header class="th"><span class="th-i" style="--k:${k3 ? k3.color : "var(--tc-muted)"}">${icon2("mdi:tire")}</span>
-      <div class="th-t"><h3>${esc8(this._config.title)}</h3><p>${sub2}</p></div>${actions}</header>`;
+      <div class="th-t"><h3>${esc9(this._config.title)}</h3><p>${sub2}</p></div>${actions}</header>`;
   }
   _mainHtml() {
     const a = this._a;
@@ -11273,7 +11918,7 @@ var HAEvTyreCard = class extends HTMLElement {
     }
     const active2 = this._set(a.set_id);
     const k3 = active2 ? kindOf(active2.kind) : null;
-    const sub2 = active2 ? `${esc8(active2.name)} p\xE5 siden ${esc8(day(a.mounted_at))}` : "Intet s\xE6t registreret p\xE5 bilen";
+    const sub2 = active2 ? `${esc9(active2.name)} p\xE5 siden ${esc9(day(a.mounted_at))}` : "Intet s\xE6t registreret p\xE5 bilen";
     const actions = `<div class="th-a"><button type="button" class="btn go" data-change>${icon2("mdi:swap-horizontal")}<span>Skift hjul</span></button><button type="button" class="ib" data-new title="Nyt hjuls\xE6t" aria-label="Nyt hjuls\xE6t">${icon2("mdi:plus")}</button></div>`;
     return `${this._header(sub2, actions)}${this._tipHtml()}${active2 ? this._currentHtml(active2, k3) : `<p class="note">Tryk <b>Skift hjul</b> og v\xE6lg det s\xE6t, der sidder p\xE5 nu (du kan v\xE6lge en dato tilbage i tiden).</p>`}
       ${this._setsHtml()}${this._compareHtml()}${this._historyHtml()}`;
@@ -11283,8 +11928,8 @@ var HAEvTyreCard = class extends HTMLElement {
     if (!tip) return "";
     const to = kindOf(tip.to === "summer" ? "summer" : "winter");
     const goal = tip.to === "summer" ? "sommerhjul" : "vinterhjul";
-    return `<div class="tip${tip.urgent ? " urgent" : ""}" style="--k:${to.color}">${icon2(to.icon, "tip-i")}<div><b>Tid til ${goal}${tip.set ? ` (${esc8(tip.set)})` : ""}</b><p>${esc8(tip.reason)}</p></div>
-      ${tip.set_id ? `<button type="button" class="btn" data-change="${esc8(tip.set_id)}">Skift nu</button>` : ""}</div>`;
+    return `<div class="tip${tip.urgent ? " urgent" : ""}" style="--k:${to.color}">${icon2(to.icon, "tip-i")}<div><b>Tid til ${goal}${tip.set ? ` (${esc9(tip.set)})` : ""}</b><p>${esc9(tip.reason)}</p></div>
+      ${tip.set_id ? `<button type="button" class="btn" data-change="${esc9(tip.set_id)}">Skift nu</button>` : ""}</div>`;
   }
   _treadBar(set) {
     if (set.tread_mm == null) return "";
@@ -11295,7 +11940,7 @@ var HAEvTyreCard = class extends HTMLElement {
     const left2 = set.km_left != null ? ` \xB7 ca. ${num3(set.km_left)} km tilbage` : "";
     return `<div class="tread ${tone3}"><div class="tread-h"><span>M\xF8nster</span><b>${num3(set.tread_mm, 1)} mm</b></div>
       <div class="tread-bar"><i style="width:${pct7.toFixed(1)}%"></i><em style="left:${minPct.toFixed(1)}%" title="Anbefalet minimum ${num3(set.tread_min_mm, 1)} mm"></em></div>
-      <small>Anbefalet min. ${num3(set.tread_min_mm, 0)} mm${set.wear_mm_per_1000_km != null ? ` \xB7 slid ${num3(set.wear_mm_per_1000_km, 2)} mm/1000 km` : ""}${left2} \xB7 m\xE5lt ${esc8(dayShort(set.tread_at))}</small></div>`;
+      <small>Anbefalet min. ${num3(set.tread_min_mm, 0)} mm${set.wear_mm_per_1000_km != null ? ` \xB7 slid ${num3(set.wear_mm_per_1000_km, 2)} mm/1000 km` : ""}${left2} \xB7 m\xE5lt ${esc9(dayShort(set.tread_at))}</small></div>`;
   }
   _currentHtml(set, k3) {
     const a = this._a;
@@ -11303,13 +11948,13 @@ var HAEvTyreCard = class extends HTMLElement {
     const age = dotAge(set.dot);
     const tyre = [set.brand, set.model].filter(Boolean).join(" ");
     const facts = [
-      set.rim ? `${icon2("mdi:circle-double")}<span>${esc8(set.rim)}</span>` : "",
-      tyre ? `${icon2("mdi:tire")}<span>${esc8(tyre)}</span>` : "",
-      set.dot ? `${icon2("mdi:calendar")}<span>DOT ${esc8(set.dot)}${age != null ? ` \xB7 ${num3(age, age < 10 ? 1 : 0)} \xE5r` : ""}</span>` : ""
+      set.rim ? `${icon2("mdi:circle-double")}<span>${esc9(set.rim)}</span>` : "",
+      tyre ? `${icon2("mdi:tire")}<span>${esc9(tyre)}</span>` : "",
+      set.dot ? `${icon2("mdi:calendar")}<span>DOT ${esc9(set.dot)}${age != null ? ` \xB7 ${num3(age, age < 10 ? 1 : 0)} \xE5r` : ""}</span>` : ""
     ].filter(Boolean).map((f) => `<span class="fact">${f}</span>`).join("");
-    const kpi = (value, unit, label2, title = "") => `<div class="kpi"${title ? ` title="${esc8(title)}"` : ""}><b>${value}<small>${unit}</small></b><span>${label2}</span></div>`;
+    const kpi = (value, unit, label2, title = "") => `<div class="kpi"${title ? ` title="${esc9(title)}"` : ""}><b>${value}<small>${unit}</small></b><span>${label2}</span></div>`;
     return `<section class="cur" style="--k:${k3.color}">
-      <div class="cur-top"><span class="kind">${icon2(k3.icon)}${k3.label}</span><h4>${esc8(set.name)}</h4><p class="size">${esc8(set.size || "St\xF8rrelse ikke angivet")}</p>
+      <div class="cur-top"><span class="kind">${icon2(k3.icon)}${k3.label}</span><h4>${esc9(set.name)}</h4><p class="size">${esc9(set.size || "St\xF8rrelse ikke angivet")}</p>
         <div class="facts">${facts}</div></div>
       <div class="kpis">${kpi(num3(season?.km ?? a.season_km), "km", "denne s\xE6son")}${kpi(num3(season?.wh_per_km), "Wh/km", "k\xF8rsel", "Ud fra batteriets fald p\xE5 turene")}${kpi(num3(season?.charged_kwh_per_100_km, 1), "kWh/100 km", "opladet", "Ladet energi pr. 100 km (med tab og standby)")}${kpi(num3(season?.cost_per_km, 2), "kr/km", "ladeudgift")}</div>
       ${this._treadBar(set)}
@@ -11320,16 +11965,16 @@ var HAEvTyreCard = class extends HTMLElement {
     const sets = this._sets();
     const tiles = sets.filter((s) => !s.retired || s.mounted).map((s) => {
       const k3 = kindOf(s.kind);
-      const where = s.mounted ? `<span class="on">P\xE5 bilen</span>` : s.storage ? `<span class="off">${icon2("mdi:warehouse")}${esc8(s.storage)}</span>` : "";
+      const where = s.mounted ? `<span class="on">P\xE5 bilen</span>` : s.storage ? `<span class="off">${icon2("mdi:warehouse")}${esc9(s.storage)}</span>` : "";
       return `<article class="set${s.mounted ? " mounted" : ""}" style="--k:${k3.color}">
-        <header>${icon2(k3.icon, "set-i")}<div><b>${esc8(s.name)}</b><small>${esc8(s.size || k3.label)}</small></div>${where}</header>
+        <header>${icon2(k3.icon, "set-i")}<div><b>${esc9(s.name)}</b><small>${esc9(s.size || k3.label)}</small></div>${where}</header>
         <dl><div><dt>I alt</dt><dd>${num3(s.total_km)} km</dd></div><div><dt>K\xF8rsel</dt><dd>${num3(s.wh_per_km)} Wh/km</dd></div>
           <div><dt>Opladet</dt><dd>${num3(s.charged_kwh_per_100_km, 1)} kWh/100</dd></div><div><dt>M\xF8nster</dt><dd>${s.tread_mm != null ? `${num3(s.tread_mm, 1)} mm` : "\u2013"}</dd></div></dl>
-        <footer><button type="button" class="lnk" data-tread="${esc8(s.id)}">${icon2("mdi:ruler")}M\xE5l m\xF8nster</button><button type="button" class="lnk" data-edit="${esc8(s.id)}">${icon2("mdi:pencil")}Ret</button></footer>
+        <footer><button type="button" class="lnk" data-tread="${esc9(s.id)}">${icon2("mdi:ruler")}M\xE5l m\xF8nster</button><button type="button" class="lnk" data-edit="${esc9(s.id)}">${icon2("mdi:pencil")}Ret</button></footer>
       </article>`;
     }).join("");
     const retired = sets.filter((s) => s.retired && !s.mounted);
-    const old = retired.length ? `<p class="mini">${icon2("mdi:archive-outline")}Udfasede: ${retired.map((s) => `<button type="button" class="lnk inline" data-edit="${esc8(s.id)}">${esc8(s.name)}</button>`).join(", ")}</p>` : "";
+    const old = retired.length ? `<p class="mini">${icon2("mdi:archive-outline")}Udfasede: ${retired.map((s) => `<button type="button" class="lnk inline" data-edit="${esc9(s.id)}">${esc9(s.name)}</button>`).join(", ")}</p>` : "";
     return `<section class="sets">${tiles}</section>${old}`;
   }
   _compareHtml() {
@@ -11341,16 +11986,16 @@ var HAEvTyreCard = class extends HTMLElement {
     const rows = bands.map((band) => `<div class="band"><span class="band-l">${BAND_LABEL[band]}</span><div class="band-b">${sets.map((s) => {
       const v = s.bands[band];
       const k3 = kindOf(s.kind);
-      return v ? `<div class="bar" style="--k:${k3.color};--w:${(v.wh_per_km / max * 100).toFixed(1)}%" title="${esc8(s.name)}: ${num3(v.wh_per_km)} Wh/km over ${num3(v.km)} km"><i></i><em>${num3(v.wh_per_km)}</em></div>` : `<div class="bar none" title="${esc8(s.name)}: ingen ture"><i></i><em>\u2013</em></div>`;
+      return v ? `<div class="bar" style="--k:${k3.color};--w:${(v.wh_per_km / max * 100).toFixed(1)}%" title="${esc9(s.name)}: ${num3(v.wh_per_km)} Wh/km over ${num3(v.km)} km"><i></i><em>${num3(v.wh_per_km)}</em></div>` : `<div class="bar none" title="${esc9(s.name)}: ingen ture"><i></i><em>\u2013</em></div>`;
     }).join("")}</div></div>`).join("");
     const lines = (cmp?.sets || []).map((c2) => {
       const s = this._set(c2.set_id);
-      if (c2.difference_pct == null) return `<p class="verdict muted">${icon2("mdi:scale-balance")}<span><b>${esc8(c2.set)}</b> mod <b>${esc8(cmp.reference)}</b>: k\xF8r mindst 100 km p\xE5 begge s\xE6t i samme temperaturinterval, s\xE5 kan de sammenlignes \xE6rligt.</span></p>`;
+      if (c2.difference_pct == null) return `<p class="verdict muted">${icon2("mdi:scale-balance")}<span><b>${esc9(c2.set)}</b> mod <b>${esc9(cmp.reference)}</b>: k\xF8r mindst 100 km p\xE5 begge s\xE6t i samme temperaturinterval, s\xE5 kan de sammenlignes \xE6rligt.</span></p>`;
       const more = c2.difference_pct > 0;
       const sure = { low: "forel\xF8bigt tal \u2014 bliver mere sikkert med flere km", medium: "rimeligt sikkert", high: "sikkert" }[c2.confidence];
-      return `<p class="verdict${c2.confidence === "low" ? " soft" : ""}" style="--k:${kindOf(s?.kind).color}">${icon2(more ? "mdi:trending-up" : "mdi:trending-down")}<span><b>${esc8(c2.set)}</b> bruger <b>${num3(Math.abs(c2.difference_pct), 1)} % ${more ? "mere" : "mindre"}</b> end ${esc8(cmp.reference)} ved samme udetemperatur (${c2.bands.map((b) => BAND_LABEL[b]).join(", ")} \xB7 ${num3(c2.km_compared)} km${sure ? ` \xB7 ${sure}` : ""}).</span></p>`;
+      return `<p class="verdict${c2.confidence === "low" ? " soft" : ""}" style="--k:${kindOf(s?.kind).color}">${icon2(more ? "mdi:trending-up" : "mdi:trending-down")}<span><b>${esc9(c2.set)}</b> bruger <b>${num3(Math.abs(c2.difference_pct), 1)} % ${more ? "mere" : "mindre"}</b> end ${esc9(cmp.reference)} ved samme udetemperatur (${c2.bands.map((b) => BAND_LABEL[b]).join(", ")} \xB7 ${num3(c2.km_compared)} km${sure ? ` \xB7 ${sure}` : ""}).</span></p>`;
     }).join("");
-    const legend = sets.map((s) => `<span style="--k:${kindOf(s.kind).color}"><i></i>${esc8(s.name)}</span>`).join("");
+    const legend = sets.map((s) => `<span style="--k:${kindOf(s.kind).color}"><i></i>${esc9(s.name)}</span>`).join("");
     return `<section class="cmp"><header class="sh"><h4>Forbrug ved udetemperatur</h4><span class="legend">${legend}</span></header>
       <div class="bands">${rows}</div>${lines}<p class="mini">Wh/km ud fra batteriets fald p\xE5 turene. Kulde koster mest \u2014 derfor sammenlignes s\xE6ttene kun i samme temperatur.</p></section>`;
   }
@@ -11360,8 +12005,8 @@ var HAEvTyreCard = class extends HTMLElement {
     const rows = seasons.map((s) => {
       const set = this._set(s.set_id);
       const k3 = kindOf(set?.kind || s.kind);
-      return `<button type="button" class="hrow" data-season="${esc8(s.change_id)}" style="--k:${k3.color}">${icon2(k3.icon, "h-i")}
-        <span class="h-n"><b>${esc8(s.set || "Slettet s\xE6t")}</b><small>${esc8(day(s.from))} \u2013 ${s.to ? esc8(day(s.to)) : "nu"}</small></span>
+      return `<button type="button" class="hrow" data-season="${esc9(s.change_id)}" style="--k:${k3.color}">${icon2(k3.icon, "h-i")}
+        <span class="h-n"><b>${esc9(s.set || "Slettet s\xE6t")}</b><small>${esc9(day(s.from))} \u2013 ${s.to ? esc9(day(s.to)) : "nu"}</small></span>
         <span class="h-v"><b>${s.km != null ? `${num3(s.km)} km` : "\u2013"}</b><small>${s.wh_per_km != null ? `${num3(s.wh_per_km)} Wh/km` : ""}${s.cost_per_km != null ? ` \xB7 ${num3(s.cost_per_km, 2)} kr/km` : ""}</small></span>${icon2("mdi:chevron-right", "h-c")}</button>`;
     }).join("");
     return `<section class="hist"><header class="sh"><h4>S\xE6soner</h4></header>${rows}</section>`;
@@ -11377,7 +12022,7 @@ var HAEvTyreCard = class extends HTMLElement {
     this._pick = pick2;
     const choices = sets.map((s) => {
       const k3 = kindOf(s.kind);
-      return `<button type="button" class="choice" role="radio" aria-checked="${s.id === pick2}" data-pick="${esc8(s.id)}" style="--k:${k3.color}"${s.mounted ? " disabled" : ""}>${icon2(k3.icon)}<span><b>${esc8(s.name)}</b><small>${s.mounted ? "Sidder p\xE5 nu" : esc8(s.size || k3.label)}</small></span></button>`;
+      return `<button type="button" class="choice" role="radio" aria-checked="${s.id === pick2}" data-pick="${esc9(s.id)}" style="--k:${k3.color}"${s.mounted ? " disabled" : ""}>${icon2(k3.icon)}<span><b>${esc9(s.name)}</b><small>${s.mounted ? "Sidder p\xE5 nu" : esc9(s.size || k3.label)}</small></span></button>`;
     }).join("");
     return this._form("Skift hjul", "Hvilket s\xE6t kommer p\xE5?", `<div class="choices" role="radiogroup">${choices}</div>
       <div class="grid2"><label class="f"><span>Hvorn\xE5r</span><input type="datetime-local" data-f="at" value="${localInput()}" max="${localInput()}"></label>
@@ -11388,9 +12033,9 @@ var HAEvTyreCard = class extends HTMLElement {
   _treadHtml() {
     const set = this._set(this._treadId) || this._set(this._a.set_id) || this._sets()[0];
     this._treadId = set?.id;
-    const options = this._sets().map((s) => `<option value="${esc8(s.id)}"${s.id === set?.id ? " selected" : ""}>${esc8(s.name)}</option>`).join("");
+    const options = this._sets().map((s) => `<option value="${esc9(s.id)}"${s.id === set?.id ? " selected" : ""}>${esc9(s.name)}</option>`).join("");
     const last = (set?.treads || []).slice(-1)[0];
-    const history2 = (set?.treads || []).slice().reverse().map((r) => `<li><span>${esc8(day(r.at))}</span><b>${num3(r.mm, 1)} mm</b><small>${r.each ? r.each.map((v) => num3(v, 1)).join(" / ") : ""}${r.odometer_km != null ? ` \xB7 ${num3(r.odometer_km)} km` : ""}</small><button type="button" class="ib sm" data-deltread="${esc8(r.id)}" aria-label="Slet m\xE5ling" title="Slet m\xE5ling">${icon2(this._confirm === `t:${r.id}` ? "mdi:check" : "mdi:delete-outline")}</button></li>`).join("");
+    const history2 = (set?.treads || []).slice().reverse().map((r) => `<li><span>${esc9(day(r.at))}</span><b>${num3(r.mm, 1)} mm</b><small>${r.each ? r.each.map((v) => num3(v, 1)).join(" / ") : ""}${r.odometer_km != null ? ` \xB7 ${num3(r.odometer_km)} km` : ""}</small><button type="button" class="ib sm" data-deltread="${esc9(r.id)}" aria-label="Slet m\xE5ling" title="Slet m\xE5ling">${icon2(this._confirm === `t:${r.id}` ? "mdi:check" : "mdi:delete-outline")}</button></li>`).join("");
     return this._form("M\xE5l m\xF8nsterdybde", "M\xE5l i midten af slidbanen med en dybdem\xE5ler", `
       <label class="f"><span>Hjuls\xE6t</span><select data-treadset>${options}</select></label>
       <div class="tyres">${TYRES.map(([key2, label2]) => `<label class="f"><span>${label2}</span><input type="number" inputmode="decimal" step="0.1" min="0" max="20" data-tyre="${key2}" placeholder="${last?.each ? "" : "mm"}"></label>`).join("")}</div>
@@ -11401,12 +12046,12 @@ var HAEvTyreCard = class extends HTMLElement {
   _editHtml() {
     const s = this._set(this._editId) || { kind: this._newKind || "winter" };
     const isNew = !s.id;
-    const v = (key2) => s[key2] == null ? "" : esc8(s[key2]);
-    const text2 = (key2, label2, ph = "", cls = "") => `<label class="f ${cls}"><span>${label2}</span><input type="text" data-f="${key2}" value="${v(key2)}" placeholder="${esc8(ph)}" autocomplete="off"></label>`;
-    const n = (key2, label2, ph = "", step = "1", cls = "") => `<label class="f ${cls}"><span>${label2}</span><input type="number" inputmode="decimal" step="${step}" data-f="${key2}" data-num value="${v(key2)}" placeholder="${esc8(ph)}"></label>`;
+    const v = (key2) => s[key2] == null ? "" : esc9(s[key2]);
+    const text2 = (key2, label2, ph = "", cls = "") => `<label class="f ${cls}"><span>${label2}</span><input type="text" data-f="${key2}" value="${v(key2)}" placeholder="${esc9(ph)}" autocomplete="off"></label>`;
+    const n = (key2, label2, ph = "", step = "1", cls = "") => `<label class="f ${cls}"><span>${label2}</span><input type="number" inputmode="decimal" step="${step}" data-f="${key2}" data-num value="${v(key2)}" placeholder="${esc9(ph)}"></label>`;
     const kinds = Object.entries(KINDS).map(([key2, k3]) => `<button type="button" class="choice sm" role="radio" aria-checked="${(s.kind || "summer") === key2}" data-kind="${key2}" style="--k:${k3.color}">${icon2(k3.icon)}<span><b>${k3.label}</b></span></button>`).join("");
     const del = isNew ? "" : `<button type="button" class="btn stop" data-delset>${this._confirm === "set" ? "Tryk igen for at slette" : "Slet"}</button>`;
-    return this._form(isNew ? "Nyt hjuls\xE6t" : `Ret ${esc8(s.name)}`, isNew ? "D\xE6k og f\xE6lge" : esc8(s.size || ""), `
+    return this._form(isNew ? "Nyt hjuls\xE6t" : `Ret ${esc9(s.name)}`, isNew ? "D\xE6k og f\xE6lge" : esc9(s.size || ""), `
       ${text2("name", "Navn", 'Fx Vinter 18"')}
       <div class="choices kinds" role="radiogroup" aria-label="Type">${kinds}</div>
       <h5>D\xE6k</h5>
@@ -11425,8 +12070,8 @@ var HAEvTyreCard = class extends HTMLElement {
     if (!season) return this._mainHtml();
     const at = new Date(season.from);
     return this._form(
-      `${esc8(season.set || "Skift")} p\xE5 bilen`,
-      `${esc8(day(season.from))} \u2013 ${season.to ? esc8(day(season.to)) : "nu"}`,
+      `${esc9(season.set || "Skift")} p\xE5 bilen`,
+      `${esc9(day(season.from))} \u2013 ${season.to ? esc9(day(season.to)) : "nu"}`,
       `
       <div class="kpis">${[[num3(season.km), "km"], [num3(season.wh_per_km), "Wh/km"], [num3(season.charged_kwh_per_100_km, 1), "kWh/100 km"], [num3(season.mean_temp_c, 1), "\xB0C snit"]].map(([vv2, u2]) => `<div class="kpi"><b>${vv2}<small>${u2}</small></b></div>`).join("")}</div>
       <div class="grid2"><label class="f"><span>Skiftet</span><input type="datetime-local" data-f="at" value="${localInput(at)}" max="${localInput()}"></label>
@@ -11715,10 +12360,10 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some((c2) => c2.type === "ha-ev-tyre-card")) {
   window.customCards.push({ type: "ha-ev-tyre-card", name: "EV Tyre Card", description: "Hjuls\xE6t fra EV Ledger: skift, forbrug pr. s\xE6t, slid og p\xE5mindelse.", preview: false });
 }
-console.info(`%c HA-EV-TYRE-CARD %c ${VERSION9} `, "background:#5fb8ff;color:#06121f;font-weight:700", "background:#1f2937;color:#fff");
+console.info(`%c HA-EV-TYRE-CARD %c ${VERSION10} `, "background:#5fb8ff;color:#06121f;font-weight:700", "background:#1f2937;color:#fff");
 
 // src/cards/ha-lawn-mower-card/ha-lawn-mower-card.js
-var VERSION10 = "0.5.0";
+var VERSION11 = "0.5.0";
 var PREMIUM_STYLE2 = `
 :host{display:block;container-type:inline-size;--ra:var(--dashboard-accent,var(--primary-color,#62b5ff));--rok:var(--dashboard-success,var(--success-color,#54d9aa));--rwarn:var(--dashboard-warning,var(--warning-color,#ffbd59));--rbad:var(--dashboard-danger,var(--error-color,#ff667a));--l:var(--divider-color,rgba(255,255,255,.12));--s:color-mix(in srgb,var(--primary-text-color) 4%,transparent);--m:var(--secondary-text-color);color:var(--primary-text-color)}
 *{box-sizing:border-box}button,select,input{font:inherit;color:inherit}
@@ -12255,13 +12900,13 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA LAWN MOWER CARD %c v${VERSION10} `,
+  `%c HA LAWN MOWER CARD %c v${VERSION11} `,
   "color:white;background:#357fc4;font-weight:700",
   "color:#69c4ff;background:#161b22"
 );
 
 // src/cards/ha-light-scene-card/ha-light-scene-card.js
-var VERSION11 = "0.3.0";
+var VERSION12 = "0.3.0";
 var COLOR_SWATCH = {
   "Varm orange": "#ff9f43",
   Lilla: "#a463f2",
@@ -12442,13 +13087,13 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA LIGHT SCENE CARD %c v${VERSION11} `,
+  `%c HA LIGHT SCENE CARD %c v${VERSION12} `,
   "color:white;background:#b0559b;font-weight:700",
   "color:#f0c6e6;background:#161b22"
 );
 
 // src/cards/ha-number-grid-card/ha-number-grid-card.js
-var VERSION12 = "0.4.0";
+var VERSION13 = "0.4.0";
 var HANumberGridCard = class extends HTMLElement {
   constructor() {
     super();
@@ -12573,7 +13218,7 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA NUMBER GRID CARD %c v${VERSION12} `,
+  `%c HA NUMBER GRID CARD %c v${VERSION13} `,
   "color:white;background:#8a5cc2;font-weight:700",
   "color:#dcc6f5;background:#161b22"
 );
@@ -13689,7 +14334,7 @@ if (!customElements.get("pool-water-quality-card")) customElements.define("pool-
 window.customCards.push({ type: "pool-water-quality-card", name: "Pool Water Quality Card", description: "pH and chlorine history in the pool dashboard style." });
 
 // src/cards/ha-simple-vacuum-card/ha-simple-vacuum-card.js
-var VERSION13 = "0.4.1";
+var VERSION14 = "0.4.1";
 var HASimpleVacuumCard = class extends HTMLElement {
   constructor() {
     super();
@@ -13893,13 +14538,13 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA SIMPLE VACUUM CARD %c v${VERSION13} `,
+  `%c HA SIMPLE VACUUM CARD %c v${VERSION14} `,
   "color:white;background:#357fc4;font-weight:700",
   "color:#69c4ff;background:#161b22"
 );
 
 // src/cards/ha-toggle-grid-card/ha-toggle-grid-card.js
-var VERSION14 = "0.5.0";
+var VERSION15 = "0.5.0";
 var ACTIVE_STATES = ["on", "open", "unlocked", "home", "cleaning", "playing"];
 var HAToggleGridCard = class extends HTMLElement {
   constructor() {
@@ -14061,7 +14706,7 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA TOGGLE GRID CARD %c v${VERSION14} `,
+  `%c HA TOGGLE GRID CARD %c v${VERSION15} `,
   "color:white;background:#4a8f5c;font-weight:700",
   "color:#a6e6b6;background:#161b22"
 );
@@ -14178,7 +14823,7 @@ function acUnitVisualMarkup(label2, active2) {
 }
 
 // src/cards/ha-ac-climate-card/ha-ac-climate-card.js
-var VERSION15 = "0.11.0";
+var VERSION16 = "0.11.0";
 var STATUS_LABELS = { off: "Slukket", manual: "Manuel overstyring", opening_off: "Slukket \u2013 d\xF8r/vindue \xE5ben", opening_reduced: "Skruet ned \u2013 d\xF8r/vindue \xE5ben", opening_resume_wait: "Venter p\xE5 at genoptage", opening_reduce_wait: "D\xF8r/vindue \xE5ben", sensor_lost: "Sensor v\xE6k", start_wait: "Venter p\xE5 start", heating: "Varmer", cooling: "K\xF8ler", drying: "Affugter", fan_only: "Kun bl\xE6ser", idle: "Tomgang" };
 var WAITING = ["manual", "opening_off", "opening_reduced", "opening_resume_wait", "opening_reduce_wait", "start_wait", "sensor_lost"];
 var EVENT_LABELS = { manual_override: "Manuel overstyring slutter", opening_reduce: "Skrues ned", opening_off: "Slukker", opening_resume: "Genoptager", start_allowed: "Starter", min_run: "Min. k\xF8rsel slutter", sensor_loss: "Pause pga. sensor" };
@@ -14700,7 +15345,7 @@ var HAACClimateCard = class extends HTMLElement {
     const single = units.length === 1;
     const active2 = states.filter((s) => s.active).length;
     const power2 = states.reduce((sum2, s) => sum2 + (s.power || 0), 0);
-    this.shadowRoot.innerHTML = `<style>${STYLE2}${AC_UNIT_VISUAL_STYLE}</style>
+    this.shadowRoot.innerHTML = `<style>${STYLE3}${AC_UNIT_VISUAL_STYLE}</style>
       <ha-card class="${this._config.animation === false ? "no-animation" : ""} ${single ? "single" : ""}">
         <div class="shell">
           <header>
@@ -14727,7 +15372,7 @@ var HAACClimateCard = class extends HTMLElement {
     });
   }
 };
-var STYLE2 = `
+var STYLE3 = `
 :host{display:block;--heat:#ff9850;--cool:#55b9ff;--fan:#63d4c1;--dry:#a28bff;--auto:#ffc65c;--off:#8390a2;--bad:#ff667a;--good:#4fd18b;--edge:var(--dashboard-border-neutral,var(--divider-color,rgba(255,255,255,.1)));--surface:var(--dashboard-card-bg,var(--ha-card-background,var(--card-background-color,#111820)))}
 *{box-sizing:border-box}
 ha-card{overflow:hidden;border-radius:24px;background:var(--surface);color:var(--primary-text-color)}
@@ -14837,7 +15482,7 @@ button:focus-visible{outline:2px solid var(--tone);outline-offset:2px}
 if (!customElements.get("ha-ac-climate-card")) customElements.define("ha-ac-climate-card", HAACClimateCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-ac-climate-card", name: "HA AC Climate Card", description: "Animeret og interaktiv styring af AC og varmepumper", preview: true });
-console.info(`%c HA AC CLIMATE CARD %c v${VERSION15} `, "color:white;background:#357fc4;font-weight:700", "color:#69c4ff;background:#161b22");
+console.info(`%c HA AC CLIMATE CARD %c v${VERSION16} `, "color:white;background:#357fc4;font-weight:700", "color:#69c4ff;background:#161b22");
 
 // src/cards/ac-temperature-control-card/ac-temperature-control-card.js
 var AcTemperatureControlCard = class extends HTMLElement {
@@ -15361,7 +16006,7 @@ if (!window.customCards.some((card) => card.type === "calefa-number-control-card
 }
 
 // src/cards/ha-fjernvarme-card/ha-fjernvarme-card.js
-var VERSION16 = "0.2.0";
+var VERSION17 = "0.2.0";
 var CONTROL_FIELDS = [
   ["auto_standby", "Automatisk standby", "switch"],
   ["auto_standby_status", "Automatisk standby status", "sensor"],
@@ -15659,10 +16304,10 @@ if (!customElements.get("ha-calefa-details-card")) customElements.define("ha-cal
 if (!customElements.get("ha-calefa-details-card-editor")) customElements.define("ha-calefa-details-card-editor", HACalefaDetailsCardEditor);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-calefa-details-card", name: "HA Calefa Details Card", description: "Samlet styring af varmekurve, returbegr\xE6nser, RUM og Calefa-drift", preview: true });
-console.info(`%c HA-FJERNVARME-CARD (Calefa details) %c ${VERSION16} `, "color:#fff;background:#bb433f;font-weight:700", "color:#bb433f;background:#fff");
+console.info(`%c HA-FJERNVARME-CARD (Calefa details) %c ${VERSION17} `, "color:#fff;background:#bb433f;font-weight:700", "color:#bb433f;background:#fff");
 
 // src/cards/ha-fjernvarme-house-card/ha-fjernvarme-house-card.js
-var VERSION17 = "0.3.4";
+var VERSION18 = "0.3.4";
 var FIELDS2 = [
   ["primary_supply", "Fjernvarme freml\xF8b"],
   ["primary_return", "Fjernvarme retur"],
@@ -16303,10 +16948,10 @@ if (!customElements.get("ha-fjernvarme-house-card-v2")) customElements.define("h
 if (!customElements.get("ha-fjernvarme-house-card-editor")) customElements.define("ha-fjernvarme-house-card-editor", HAFjernvarmeHouseCardEditor);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-fjernvarme-house-card-v2", name: "HA Fjernvarme House Card", description: "Fjernvarmeunit med temperaturstyrede r\xF8r, radiator, varmt vand og bypass", preview: true });
-console.info(`%c HA-FJERNVARME-HOUSE-CARD %c ${VERSION17} `, "color:#fff;background:#bb433f;font-weight:700", "color:#bb433f;background:#fff");
+console.info(`%c HA-FJERNVARME-HOUSE-CARD %c ${VERSION18} `, "color:#fff;background:#bb433f;font-weight:700", "color:#bb433f;background:#fff");
 
 // src/cards/ha-electricity-price-card/ha-electricity-price-card.js
-var VERSION18 = "0.12.2";
+var VERSION19 = "0.12.2";
 var EPC_LEDGER_ROLES = { next_charge_start: "sensor._next_charge_start", price_resolution: "select._price_resolution" };
 var EPC_LEDGER_ENDINGS = [
   "charge_mode",
@@ -17025,7 +17670,7 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA ELECTRICITY PRICE CARD %c v${VERSION18} `,
+  `%c HA ELECTRICITY PRICE CARD %c v${VERSION19} `,
   "color:white;background:#357fc4;font-weight:700",
   "color:#69c4ff;background:#161b22"
 );
@@ -18308,7 +18953,7 @@ if (!window.customCards.some((c2) => c2.type === "th-electricity-price-card")) w
 console.info(`%c TH-ELPRIS %c ${TEP_VER} `, "background:#e8c37e;color:#15110a;font-weight:700", "color:#e8c37e");
 
 // src/cards/ha-ventilation-card/ha-ventilation-card.js
-var VERSION19 = "0.7.8";
+var VERSION20 = "0.7.8";
 var ENTITY_FIELDS = [
   ["outdoor_temperature", "Udeluft"],
   ["supply_temperature", "Indbl\xE6sning"],
@@ -19342,7 +19987,7 @@ if (!customElements.get("ha-ventilation-details-card-editor")) customElements.de
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-ventilation-card", name: "HA Ventilation Card", description: "Temperature-aware heat-recovery ventilation card", preview: true });
 window.customCards.push({ type: "ha-ventilation-details-card", name: "HA Ventilation Details Card", description: "Samlet Dantherm drift, eftervarme, diagnose og historik", preview: true });
-console.info(`%c HA-VENTILATION-CARD %c ${VERSION19} `, "color:#fff;background:#28789f;font-weight:700", "color:#28789f;background:#fff");
+console.info(`%c HA-VENTILATION-CARD %c ${VERSION20} `, "color:#fff;background:#28789f;font-weight:700", "color:#28789f;background:#fff");
 
 // src/cards/ha-hch5-live-card/ha-hch5-live-card.js
 var $v = Object.create;
@@ -29796,7 +30441,7 @@ window.customCards.some((t) => t.type === "ha-dantherm-live-card") || window.cus
 })();
 
 // src/cards/ha-heat-economy-card/ha-heat-economy-card.js
-var VERSION20 = "0.4.0";
+var VERSION21 = "0.4.0";
 var HAHeatEconomyCard = class extends HTMLElement {
   constructor() {
     super();
@@ -30199,7 +30844,7 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA HEAT ECONOMY CARD %c v${VERSION20} `,
+  `%c HA HEAT ECONOMY CARD %c v${VERSION21} `,
   "color:white;background:#c2694a;font-weight:700",
   "color:#f5cdb8;background:#161b22"
 );
@@ -30287,7 +30932,7 @@ var HACardListEditor3 = class extends HTMLElement {
 if (!customElements.get("ha-card-list-editor")) customElements.define("ha-card-list-editor", HACardListEditor3);
 
 // src/cards/ha-heat-pump-overview-card/ha-heat-pump-overview-card.js
-var VERSION21 = "0.3.0";
+var VERSION22 = "0.3.0";
 var HAHeatPumpOverviewCard = class extends HTMLElement {
   constructor() {
     super();
@@ -30449,7 +31094,7 @@ var HAHeatPumpOverviewCard = class extends HTMLElement {
 if (!customElements.get("ha-heat-pump-overview-card")) customElements.define("ha-heat-pump-overview-card", HAHeatPumpOverviewCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-heat-pump-overview-card", name: "HA Heat Pump Overview Card", description: "Animeret energi- og diagnosekort til varmepumper", preview: true });
-console.info(`%c HA HEAT PUMP OVERVIEW %c v${VERSION21} `, "color:white;background:#de762e;font-weight:700", "color:#ffad68;background:#161b22");
+console.info(`%c HA HEAT PUMP OVERVIEW %c v${VERSION22} `, "color:white;background:#de762e;font-weight:700", "color:#ffad68;background:#161b22");
 
 // src/cards/ha-heating-diagnostics-card/ha-card-list-editor.js
 var HACardListEditor4 = class extends HTMLElement {
@@ -30534,7 +31179,7 @@ var HACardListEditor4 = class extends HTMLElement {
 if (!customElements.get("ha-card-list-editor")) customElements.define("ha-card-list-editor", HACardListEditor4);
 
 // src/cards/ha-heating-diagnostics-card/ha-heating-diagnostics-card.js
-var VERSION22 = "0.4.7";
+var VERSION23 = "0.4.7";
 var HAHeatingDiagnosticsCard = class extends HTMLElement {
   constructor() {
     super();
@@ -31015,7 +31660,7 @@ var HAHeatingDiagnosticsCard = class extends HTMLElement {
 if (!customElements.get("ha-heating-diagnostics-card")) customElements.define("ha-heating-diagnostics-card", HAHeatingDiagnosticsCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-heating-diagnostics-card", name: "HA Heating Diagnostics Card", description: "Animeret rumdiagnose til Room Energy Optimizer", preview: true });
-console.info(`%c HA HEATING DIAGNOSTICS %c v${VERSION22} `, "color:white;background:#5d77ed;font-weight:700", "color:#8fa6ff;background:#161b22");
+console.info(`%c HA HEATING DIAGNOSTICS %c v${VERSION23} `, "color:white;background:#5d77ed;font-weight:700", "color:#8fa6ff;background:#161b22");
 
 // src/cards/ha-hrv-card/ha-hrv-card.js
 var _hrvRebuiltCardKeys = /* @__PURE__ */ new Set();
@@ -33463,7 +34108,7 @@ console.info("%c HRV Card %c loaded v2.12.1 ", "color: white; background: #1976d
 
 // src/cards/ha-power-flow-card/ha-power-flow-card.js
 init_chart_hover();
-var VERSION23 = "0.5.1";
+var VERSION24 = "0.5.1";
 var HAPowerFlowCardEditor = class extends HTMLElement {
   setConfig(config) {
     this._config = config || {};
@@ -33837,7 +34482,7 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA POWER FLOW CARD %c v${VERSION23} `,
+  `%c HA POWER FLOW CARD %c v${VERSION24} `,
   "color:white;background:#2f9e6e;font-weight:700",
   "color:#b6f0d6;background:#161b22"
 );
@@ -33925,7 +34570,7 @@ var HACardListEditor5 = class extends HTMLElement {
 if (!customElements.get("ha-card-list-editor")) customElements.define("ha-card-list-editor", HACardListEditor5);
 
 // src/cards/ha-radiator-overview-card/ha-radiator-overview-card.js
-var VERSION24 = "0.6.1";
+var VERSION25 = "0.6.1";
 var HARadiatorOverviewCard = class extends HTMLElement {
   constructor() {
     super();
@@ -34518,7 +35163,7 @@ var HARadiatorOverviewCard = class extends HTMLElement {
 if (!customElements.get("ha-radiator-overview-card")) customElements.define("ha-radiator-overview-card", HARadiatorOverviewCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-radiator-overview-card", name: "HA Radiator Overview Card", description: "Animeret radiator- og temperaturkort", preview: true });
-console.info(`%c HA RADIATOR OVERVIEW CARD %c v${VERSION24} `, "color:white;background:#ef7d32;font-weight:700", "color:#ef7d32;background:#161b22");
+console.info(`%c HA RADIATOR OVERVIEW CARD %c v${VERSION25} `, "color:white;background:#ef7d32;font-weight:700", "color:#ef7d32;background:#161b22");
 
 // src/cards/ha-radiator-overview-card-v2/ha-card-list-editor.js
 var HACardListEditor6 = class extends HTMLElement {
@@ -34689,7 +35334,7 @@ function airQuality(hass, cfg = {}) {
 
 // src/cards/ha-air-quality-card/ha-air-quality-card.js
 init_chart_hover();
-var VERSION25 = "1.0.0";
+var VERSION26 = "1.0.0";
 var TAG = "ha-air-quality-card";
 var DASH = "\u2014";
 var W = 400;
@@ -34706,7 +35351,7 @@ var ADVICE = [
   "Luft ud med det samme.",
   "Luft ud med det samme."
 ];
-var STYLE3 = `
+var STYLE4 = `
 :host{display:block;--edge:var(--dashboard-border-neutral,var(--divider-color,rgba(255,255,255,.11)));--muted:var(--secondary-text-color,#8898ad);--surface:var(--dashboard-card-bg,var(--surface,var(--ha-card-background,var(--card-background-color,#111820))));--good:${AIR_COLORS.good};--fair:${AIR_COLORS.fair};--moderate:${AIR_COLORS.moderate};--poor:${AIR_COLORS.poor};--bad:${AIR_COLORS.bad};--offline:#7d8796}
 *{box-sizing:border-box}
 ha-card{overflow:hidden;border-radius:24px;background:var(--surface);color:var(--primary-text-color);box-shadow:var(--ha-card-box-shadow)}
@@ -35073,7 +35718,7 @@ var HAAirQualityCard = class extends HTMLElement {
     ].join("");
     this._series = {};
     const charts = [isId(cfg.co2) ? this._co2Chart(co2Points) : "", isId(cfg.pm25) ? this._pmChart(pmPoints) : "", isId(cfg.air_quality) ? this._timeline(this._segments(cfg.air_quality)) : ""].join("");
-    this.shadowRoot.innerHTML = `<style>${STYLE3}</style><ha-card><div class="shell ${tone3}${cfg.animation === false ? "" : " animate"}"><div class="backdrop"></div>
+    this.shadowRoot.innerHTML = `<style>${STYLE4}</style><ha-card><div class="shell ${tone3}${cfg.animation === false ? "" : " animate"}"><div class="backdrop"></div>
       <header><div><div class="eyebrow"><i></i>Luftkvalitet \xB7 ${this._hours()} timer</div><h2>${this._escape(title)}</h2></div>
       <div class="pill"><strong>${this._escape(air.configured ? air.label : DASH)}</strong><span>${this._escape(air.co2 !== void 0 ? `CO\u2082 ${this._format(air.co2)} ppm` : air.pm25 !== void 0 ? `PM2,5 ${this._format(air.pm25, 1)}` : "")}</span></div></header>
       <div class="advice">${this._escape(advice)}</div>
@@ -35086,10 +35731,10 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some((card) => card.type === TAG)) {
   window.customCards.push({ type: TAG, name: "HA Air Quality Card", description: "Luftkvalitet i et rum: CO\u2082, PM2,5 og m\xE5lerens vurdering med 24-timers kurver", preview: true });
 }
-console.info(`%c HA AIR QUALITY CARD %c v${VERSION25} `, "color:white;background:#2f9e6e;font-weight:700", "color:#4fd08f;background:#161b22");
+console.info(`%c HA AIR QUALITY CARD %c v${VERSION26} `, "color:white;background:#2f9e6e;font-weight:700", "color:#4fd08f;background:#161b22");
 
 // src/cards/ha-radiator-overview-card-v2/ha-room-control-card.js
-var esc9 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var esc10 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var ON = /* @__PURE__ */ new Set(["on", "playing", "paused", "buffering", "open", "heat", "cool", "home", "active"]);
 var DEAD3 = /* @__PURE__ */ new Set(["unavailable", "unknown"]);
 var DOMAIN_ICON = { automation: "mdi:robot-outline", input_boolean: "mdi:toggle-switch-outline", switch: "mdi:power-socket-eu", script: "mdi:play-circle-outline", scene: "mdi:palette-outline", light: "mdi:lightbulb-outline", fan: "mdi:fan", media_player: "mdi:speaker" };
@@ -35120,7 +35765,7 @@ var morph = (from, to) => {
   });
   a.slice(b.length).forEach((n) => n.remove());
 };
-var STYLE4 = `
+var STYLE5 = `
 :host{display:block;--a:var(--dashboard-accent,var(--info-color,#38bdf8));--ok:var(--dashboard-success,var(--success-color,#5bc99a));--amber:#ffb454;--warm:#ffc46b;--danger:var(--dashboard-danger,var(--error-color,#ef4444));--violet:#a78bfa;
   --ink:var(--primary-text-color,#eef3f8);--mut:var(--secondary-text-color,#8d9baa);--edge:var(--dashboard-border-neutral,var(--divider-color,rgba(255,255,255,.11)));
   --surf:var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));--tint:color-mix(in srgb,var(--ink) 6%,transparent);--tile:linear-gradient(var(--tint),var(--tint)),var(--surf);--left:calc(var(--dashboard-left-accent-width,1) * 3px)}
@@ -35352,7 +35997,7 @@ var HARoomControlCard = class extends HTMLElement {
     this._lockMin = Math.floor(Date.now() / 6e4);
     if (!this._built) {
       this._built = true;
-      this.shadowRoot.innerHTML = `<style>${STYLE4}</style><div class="wrap"></div>`;
+      this.shadowRoot.innerHTML = `<style>${STYLE5}</style><div class="wrap"></div>`;
       this._bind(this.shadowRoot.querySelector(".wrap"));
     }
     const wrap = this.shadowRoot.querySelector(".wrap");
@@ -35383,14 +36028,14 @@ var HARoomControlCard = class extends HTMLElement {
       <button type="button" class="btn" style="--bc:var(--danger)" data-script="rum_sluk_midlertidigt"><ha-icon icon="mdi:power"></ha-icon><span class="bt"><b>Sluk rummet</b><small>Slukker lys og automatik midlertidigt</small></span></button>
       <button type="button" class="btn" style="--bc:var(--a)" data-script="rum_nulstil_automatisk"><ha-icon icon="mdi:restore"></ha-icon><span class="bt"><b>Nulstil automatik</b><small>Lyset f\xF8lger automatikken igen</small></span></button>
       ${lit ? `<button type="button" class="btn" style="--bc:var(--warm)" data-all="off"><ha-icon icon="mdi:lightbulb-off-outline"></ha-icon><span class="bt"><b>Sluk alt lys</b><small>Kun lyset i rummet</small></span></button>` : d.lights.length ? `<button type="button" class="btn" style="--bc:var(--warm)" data-all="on"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon><span class="bt"><b>T\xE6nd alt lys</b><small>Kun lyset i rummet</small></span></button>` : ""}</div>` : "";
-    return `<div class="tile hero" style="--st:${color}"><span class="ic"><ha-icon icon="${esc9(this._config.icon || m.icon || "mdi:home")}"></ha-icon></span>
-      <div class="t"><strong>Rumstatus</strong><span class="pill">${esc9(label2)}</span></div><div class="s">${chips.join("")}</div>${btns}</div>`;
+    return `<div class="tile hero" style="--st:${color}"><span class="ic"><ha-icon icon="${esc10(this._config.icon || m.icon || "mdi:home")}"></ha-icon></span>
+      <div class="t"><strong>Rumstatus</strong><span class="pill">${esc10(label2)}</span></div><div class="s">${chips.join("")}</div>${btns}</div>`;
   }
   _profilesHtml(d) {
     if (!d.profiles.length && !d.specials.length) return "";
     const cur = this._st(d.m.profile)?.state;
-    const items = d.profiles.map((p) => `<button type="button" class="tile pf ${cur === p.option ? "on" : ""}" data-option="${esc9(p.option)}"><ha-icon class="i" icon="${esc9(p.icon || "mdi:lightbulb-group-outline")}"></ha-icon><b>${esc9(p.name || p.option)}</b></button>`).concat(d.specials.map((s) => `<button type="button" class="tile pf special ${this._on(s.id) ? "on" : ""}" data-toggle="${esc9(s.id)}"><ha-icon class="i" icon="${esc9(s.icon || this._st(s.id)?.attributes?.icon || "mdi:star-four-points-outline")}"></ha-icon><b>${esc9(s.label)}</b></button>`));
-    return `<section class="sec"><div class="sh"><h4>Lysprofil</h4><i class="rule"></i>${cur && d.profiles.length ? `<span class="cnt">${esc9(cur)}</span>` : ""}</div>${this._lockHtml(d)}<div class="prof">${items.join("")}</div></section>`;
+    const items = d.profiles.map((p) => `<button type="button" class="tile pf ${cur === p.option ? "on" : ""}" data-option="${esc10(p.option)}"><ha-icon class="i" icon="${esc10(p.icon || "mdi:lightbulb-group-outline")}"></ha-icon><b>${esc10(p.name || p.option)}</b></button>`).concat(d.specials.map((s) => `<button type="button" class="tile pf special ${this._on(s.id) ? "on" : ""}" data-toggle="${esc10(s.id)}"><ha-icon class="i" icon="${esc10(s.icon || this._st(s.id)?.attributes?.icon || "mdi:star-four-points-outline")}"></ha-icon><b>${esc10(s.label)}</b></button>`));
+    return `<section class="sec"><div class="sh"><h4>Lysprofil</h4><i class="rule"></i>${cur && d.profiles.length ? `<span class="cnt">${esc10(cur)}</span>` : ""}</div>${this._lockHtml(d)}<div class="prof">${items.join("")}</div></section>`;
   }
   // Scene lock (Claude AI, 2026-10-17; user: a button so the chosen scene stays, with a countdown; presence comes back after
   // 3 hours; scenes can still be changed freely without touching the countdown). The lock is timer.scene_las_<room> (3 h,
@@ -35405,7 +36050,7 @@ var HARoomControlCard = class extends HTMLElement {
     if (!t) return "";
     if (t.state === "active" && t.attributes?.finishes_at) {
       const end = new Date(t.attributes.finishes_at).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
-      return `<div class="lockbar on"><ha-icon icon="mdi:lock-clock"></ha-icon><span class="lk"><b>Scenen er l\xE5st \xB7 ${esc9(this._left(t.attributes.finishes_at))} tilbage</b><small>Bev\xE6gelse \xE6ndrer ikke lyset. Skift frit mellem scenerne \u2013 nedt\xE6llingen forts\xE6tter. Automatik igen kl. ${esc9(end)}.</small></span><button type="button" class="btn" style="--bc:var(--warm)" data-unlock><ha-icon icon="mdi:lock-open-variant-outline"></ha-icon><span class="bt"><b>L\xE5s op</b><small>Automatik nu</small></span></button></div>`;
+      return `<div class="lockbar on"><ha-icon icon="mdi:lock-clock"></ha-icon><span class="lk"><b>Scenen er l\xE5st \xB7 ${esc10(this._left(t.attributes.finishes_at))} tilbage</b><small>Bev\xE6gelse \xE6ndrer ikke lyset. Skift frit mellem scenerne \u2013 nedt\xE6llingen forts\xE6tter. Automatik igen kl. ${esc10(end)}.</small></span><button type="button" class="btn" style="--bc:var(--warm)" data-unlock><ha-icon icon="mdi:lock-open-variant-outline"></ha-icon><span class="bt"><b>L\xE5s op</b><small>Automatik nu</small></span></button></div>`;
     }
     return `<button type="button" class="lockbar" data-lock><ha-icon icon="mdi:lock-outline"></ha-icon><span class="lk"><b>L\xE5s scenen i 3 timer</b><small>Den valgte scene bliver \u2013 bev\xE6gelse \xE6ndrer ikke lyset. Du kan stadig skifte scene.</small></span><ha-icon class="go" icon="mdi:chevron-right"></ha-icon></button>`;
   }
@@ -35418,7 +36063,7 @@ var HARoomControlCard = class extends HTMLElement {
       const pct7 = this._pct(s);
       const dead = DEAD3.has(s.state);
       const dim = (s.attributes?.supported_color_modes || []).some((x) => x !== "onoff");
-      return `<button type="button" class="tile lt ${on ? "on" : ""} ${dead ? "dead" : ""}" data-light="${esc9(id)}" data-dim="${dim ? 1 : 0}" style="--p:${pct7}%;--lc:${this._lightColor(s)}"><i class="fill"></i><span class="li"><ha-icon icon="${esc9(s.attributes?.icon || (on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"))}"></ha-icon></span><span class="n"><b>${esc9(this._name(id))}</b><small>${dead ? "Utilg\xE6ngelig" : on ? dim ? "Tr\xE6k for at d\xE6mpe" : "T\xE6ndt" : "Slukket"}</small></span><span class="pct">${on ? dim ? `${pct7}%` : "Til" : "Fra"}</span></button>`;
+      return `<button type="button" class="tile lt ${on ? "on" : ""} ${dead ? "dead" : ""}" data-light="${esc10(id)}" data-dim="${dim ? 1 : 0}" style="--p:${pct7}%;--lc:${this._lightColor(s)}"><i class="fill"></i><span class="li"><ha-icon icon="${esc10(s.attributes?.icon || (on ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"))}"></ha-icon></span><span class="n"><b>${esc10(this._name(id))}</b><small>${dead ? "Utilg\xE6ngelig" : on ? dim ? "Tr\xE6k for at d\xE6mpe" : "T\xE6ndt" : "Slukket"}</small></span><span class="pct">${on ? dim ? `${pct7}%` : "Til" : "Fra"}</span></button>`;
     });
     return `<section class="sec"><div class="sh"><h4>Lys</h4><span class="cnt">${lit}/${d.lights.length}</span><i class="rule"></i></div><div class="lights">${tiles.join("")}</div></section>`;
   }
@@ -35464,9 +36109,9 @@ var HARoomControlCard = class extends HTMLElement {
       if (t.role === "presence" && !on && !dead) desc = `Sl\xE5et fra \xB7 sl\xE5r selv til igen kl. ${clock5(Number.isFinite(lockEnd) ? lockEnd : Date.parse(s.last_changed) + 3 * 36e5)}`;
       else if (t.role === "presence" && on) desc += " \xB7 tryk for at sl\xE5 fra i 3 timer";
       if (dead) desc = "Utilg\xE6ngelig";
-      return `<button type="button" class="tile tg ${on ? "on" : ""} ${dead ? "dead" : ""} ${t.role === "presence" && !on && !dead ? "paused" : ""}" data-toggle="${esc9(t.entity)}" title="${esc9(desc)}">
-        <span class="ti"><ha-icon icon="${esc9(t.icon || s.attributes?.icon || DOMAIN_ICON[dom] || "mdi:toggle-switch-outline")}"></ha-icon></span>
-        <span class="n"><b>${esc9(t.name ? t.name : this._name(t.entity))}</b><small>${esc9(desc)}</small></span><span class="st">${state2}</span></button>`;
+      return `<button type="button" class="tile tg ${on ? "on" : ""} ${dead ? "dead" : ""} ${t.role === "presence" && !on && !dead ? "paused" : ""}" data-toggle="${esc10(t.entity)}" title="${esc10(desc)}">
+        <span class="ti"><ha-icon icon="${esc10(t.icon || s.attributes?.icon || DOMAIN_ICON[dom] || "mdi:toggle-switch-outline")}"></ha-icon></span>
+        <span class="n"><b>${esc10(t.name ? t.name : this._name(t.entity))}</b><small>${esc10(desc)}</small></span><span class="st">${state2}</span></button>`;
     });
     return `<section class="sec"><div class="sh"><h4>Automatik &amp; enheder</h4><i class="rule"></i></div><div class="tgs">${tiles.join("")}</div></section>`;
   }
@@ -35482,13 +36127,13 @@ var HARoomControlCard = class extends HTMLElement {
       const sub2 = off ? st === "idle" ? "Klar" : st === "unavailable" ? "Utilg\xE6ngelig" : "Slukket" : [a.media_artist || a.media_album_name, st === "paused" ? "Pause" : st === "playing" ? "Spiller" : st].filter(Boolean).join(" \xB7 ");
       const vol = Number.isFinite(a.volume_level) ? Math.round(a.volume_level * 100) : null;
       return `<div class="tile md ${off ? "off" : ""}" style="${pic ? `--img:${pic}` : ""}">${pic && !off ? '<i class="art"></i>' : ""}<span class="cov">${pic && !off ? "" : `<ha-icon icon="${st === "playing" ? "mdi:music" : "mdi:speaker"}"></ha-icon>`}</span>
-        <span class="n"><b>${esc9(off ? x.label || this._name(x.id) : title || x.label || this._name(x.id))}</b><small>${esc9(off ? sub2 : `${x.label ? `${x.label} \xB7 ` : ""}${sub2}`)}</small></span>
-        <div class="ctl"><button type="button" class="ib" data-media="${esc9(x.id)}" data-cmd="toggle" title="T\xE6nd/sluk"><ha-icon icon="mdi:power"></ha-icon></button>
-          <button type="button" class="ib x" data-media="${esc9(x.id)}" data-cmd="media_previous_track"><ha-icon icon="mdi:skip-previous"></ha-icon></button>
-          <button type="button" class="ib main x" data-media="${esc9(x.id)}" data-cmd="media_play_pause"><ha-icon icon="${st === "playing" ? "mdi:pause" : "mdi:play"}"></ha-icon></button>
-          <button type="button" class="ib x" data-media="${esc9(x.id)}" data-cmd="media_next_track"><ha-icon icon="mdi:skip-next"></ha-icon></button>
-          ${vol !== null && !off ? `<input class="vol" type="range" min="0" max="100" value="${vol}" data-vol="${esc9(x.id)}" aria-label="Lydstyrke">` : ""}
-          <button type="button" class="ib" data-more="${esc9(x.id)}" title="Mere"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button></div></div>`;
+        <span class="n"><b>${esc10(off ? x.label || this._name(x.id) : title || x.label || this._name(x.id))}</b><small>${esc10(off ? sub2 : `${x.label ? `${x.label} \xB7 ` : ""}${sub2}`)}</small></span>
+        <div class="ctl"><button type="button" class="ib" data-media="${esc10(x.id)}" data-cmd="toggle" title="T\xE6nd/sluk"><ha-icon icon="mdi:power"></ha-icon></button>
+          <button type="button" class="ib x" data-media="${esc10(x.id)}" data-cmd="media_previous_track"><ha-icon icon="mdi:skip-previous"></ha-icon></button>
+          <button type="button" class="ib main x" data-media="${esc10(x.id)}" data-cmd="media_play_pause"><ha-icon icon="${st === "playing" ? "mdi:pause" : "mdi:play"}"></ha-icon></button>
+          <button type="button" class="ib x" data-media="${esc10(x.id)}" data-cmd="media_next_track"><ha-icon icon="mdi:skip-next"></ha-icon></button>
+          ${vol !== null && !off ? `<input class="vol" type="range" min="0" max="100" value="${vol}" data-vol="${esc10(x.id)}" aria-label="Lydstyrke">` : ""}
+          <button type="button" class="ib" data-more="${esc10(x.id)}" title="Mere"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button></div></div>`;
     });
     return `<section class="sec"><div class="sh"><h4>Medier</h4><i class="rule"></i></div><div class="media">${tiles.join("")}</div></section>`;
   }
@@ -35606,7 +36251,7 @@ if (!customElements.get("ha-room-control-card")) customElements.define("ha-room-
 
 // src/cards/ha-radiator-overview-card-v2/ha-radiator-overview-card-v2.js
 init_chart_hover();
-var VERSION26 = "2.7.0";
+var VERSION27 = "2.7.0";
 var TAG2 = "ha-radiator-overview-card-v2";
 var DASH2 = "\u2014";
 var DIAL = { cx: 60, cy: 60, r: 47, start: 150, sweep: 240 };
@@ -35637,7 +36282,7 @@ var smoothPath = (points) => {
   }
   return d;
 };
-var STYLE5 = `
+var STYLE6 = `
 :host{display:block;--rc-accent:var(--dashboard-accent,var(--info-color,#38bdf8));--rc-ok:var(--dashboard-success,var(--success-color,#5bc99a));--rc-hot:#ff8a3d;--rc-hot2:#ffca62;--rc-warm:#f2c14e;--rc-cool:var(--state-cool-icon,var(--info-color,#58aaf8));--rc-open:#a78bfa;--rc-danger:var(--dashboard-danger,var(--error-color,#ef4444));--rc-edge:var(--dashboard-border-neutral,var(--divider-color,rgba(255,255,255,.11)));--rc-muted:var(--secondary-text-color);--rc-surface:var(--dashboard-card-bg,var(--ha-card-background,var(--card-background-color,#141a22)));--rc-glass:rgba(255,255,255,.035);--rc-glass2:rgba(255,255,255,.06);--rc-left:calc(var(--dashboard-left-accent-width,1) * 3px)}
 *{box-sizing:border-box}
 ha-card{position:relative;overflow:hidden;background:none;border:0;border-radius:0;box-shadow:none;color:var(--primary-text-color);font-family:var(--primary-font-family,var(--paper-font-body1_-_font-family,inherit))}
@@ -36227,7 +36872,7 @@ var HARadiatorOverviewCardV2 = class extends HTMLElement {
     const dots = indexed.filter(({ room }) => !room.outdoor).map(({ room, index }) => `<i class="spread-dot" data-dot="${index}" title="${this._escape(room.name)}" hidden></i>`).join("");
     const legend = [["var(--rc-cool)", "Under m\xE5l"], ["var(--rc-ok)", "P\xE5 m\xE5l"], ["var(--rc-warm)", "Over m\xE5l"], ["var(--rc-hot)", "Varmer"], ["var(--rc-open)", "\xC5ben"]].map(([color, label2]) => `<span><i style="--c:${color}"></i>${label2}</span>`).join("");
     this.shadowRoot.innerHTML = `
-      <style>${STYLE5}${AC_UNIT_VISUAL_STYLE2}</style>
+      <style>${STYLE6}${AC_UNIT_VISUAL_STYLE2}</style>
       <ha-card class="${this._config.animation === false ? "no-animation" : ""}">
         <div class="shell">
           <header class="head">
@@ -37026,7 +37671,7 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some((card) => card.type === TAG2)) {
   window.customCards.push({ type: TAG2, name: "HA Radiator Overview Card v2", description: "Rumklima-overblik med termostat-skiver, 24-timers kurver og AC-animation", preview: true });
 }
-console.info(`%c HA RADIATOR OVERVIEW CARD V2 %c v${VERSION26} `, "color:white;background:#ef7d32;font-weight:700", "color:#ef7d32;background:#161b22");
+console.info(`%c HA RADIATOR OVERVIEW CARD V2 %c v${VERSION27} `, "color:white;background:#ef7d32;font-weight:700", "color:#ef7d32;background:#161b22");
 
 // src/cards/ha-room-climate-card/premium.js
 var WX_COND = {
@@ -37256,7 +37901,7 @@ function comfortProfile(room = {}) {
   const num9 = (v, d) => Number.isFinite(Number(v)) && v !== null && v !== "" ? Number(v) : d;
   return { ...found2, temp: [num9(room.comfort_min, found2.temp[0]), num9(room.comfort_max, found2.temp[1])], hum: [num9(room.humidity_min, found2.hum[0]), num9(room.humidity_max, found2.hum[1])] };
 }
-var fmt = (v, d = 1) => Number(v).toLocaleString("da-DK", { maximumFractionDigits: d, minimumFractionDigits: 0 });
+var fmt3 = (v, d = 1) => Number(v).toLocaleString("da-DK", { maximumFractionDigits: d, minimumFractionDigits: 0 });
 function roomComfort(room, temp, humidity, co2) {
   const p = comfortProfile(room);
   const [lo, hi3] = p.temp;
@@ -37264,35 +37909,35 @@ function roomComfort(room, temp, humidity, co2) {
   const parts = [];
   if (Number.isFinite(temp)) {
     const over = temp - hi3 - 0.25, under = lo - temp - 0.25;
-    if (over > 1.5) parts.push({ tone: "hot", level: 3, label: p.kind === "sleep" ? p.high : "For varmt", detail: `+${fmt(temp - hi3)}\xB0 over ${fmt(hi3)}\xB0` });
-    else if (over > 0) parts.push({ tone: "warm", level: 1, label: p.kind === "sleep" ? p.high : "Lidt varmt", detail: `+${fmt(temp - hi3)}\xB0 over ${fmt(hi3)}\xB0` });
-    else if (under > 1.5) parts.push({ tone: "cold", level: 3, label: p.kind === "sleep" ? p.low : "For koldt", detail: `${fmt(lo - temp)}\xB0 under ${fmt(lo)}\xB0` });
-    else if (under > 0) parts.push({ tone: "cool", level: 1, label: p.kind === "sleep" ? p.low : "Lidt k\xF8ligt", detail: `${fmt(lo - temp)}\xB0 under ${fmt(lo)}\xB0` });
+    if (over > 1.5) parts.push({ tone: "hot", level: 3, label: p.kind === "sleep" ? p.high : "For varmt", detail: `+${fmt3(temp - hi3)}\xB0 over ${fmt3(hi3)}\xB0` });
+    else if (over > 0) parts.push({ tone: "warm", level: 1, label: p.kind === "sleep" ? p.high : "Lidt varmt", detail: `+${fmt3(temp - hi3)}\xB0 over ${fmt3(hi3)}\xB0` });
+    else if (under > 1.5) parts.push({ tone: "cold", level: 3, label: p.kind === "sleep" ? p.low : "For koldt", detail: `${fmt3(lo - temp)}\xB0 under ${fmt3(lo)}\xB0` });
+    else if (under > 0) parts.push({ tone: "cool", level: 1, label: p.kind === "sleep" ? p.low : "Lidt k\xF8ligt", detail: `${fmt3(lo - temp)}\xB0 under ${fmt3(lo)}\xB0` });
   }
   if (Number.isFinite(humidity)) {
-    if (humidity < hlo - 10) parts.push({ tone: "dry", level: 2, label: "Meget t\xF8r luft", detail: `fugt ${fmt(humidity, 0)} %` });
-    else if (humidity < hlo) parts.push({ tone: "dry", level: 1, label: "T\xF8r luft", detail: `fugt ${fmt(humidity, 0)} %` });
-    else if (humidity > hhi + 10) parts.push({ tone: "humid", level: 2, label: "Meget fugtigt", detail: `fugt ${fmt(humidity, 0)} %` });
-    else if (humidity > hhi) parts.push({ tone: "humid", level: 1, label: "Fugtigt", detail: `fugt ${fmt(humidity, 0)} %` });
+    if (humidity < hlo - 10) parts.push({ tone: "dry", level: 2, label: "Meget t\xF8r luft", detail: `fugt ${fmt3(humidity, 0)} %` });
+    else if (humidity < hlo) parts.push({ tone: "dry", level: 1, label: "T\xF8r luft", detail: `fugt ${fmt3(humidity, 0)} %` });
+    else if (humidity > hhi + 10) parts.push({ tone: "humid", level: 2, label: "Meget fugtigt", detail: `fugt ${fmt3(humidity, 0)} %` });
+    else if (humidity > hhi) parts.push({ tone: "humid", level: 1, label: "Fugtigt", detail: `fugt ${fmt3(humidity, 0)} %` });
   }
   const rank = co2Rank(co2, room);
-  if (rank >= 3) parts.push({ tone: "air", level: rank === 4 ? 3 : 2, label: rank === 4 ? "Luft ud nu" : "Luft ud", detail: `CO\u2082 ${fmt(co2, 0)} ppm` });
+  if (rank >= 3) parts.push({ tone: "air", level: rank === 4 ? 3 : 2, label: rank === 4 ? "Luft ud nu" : "Luft ud", detail: `CO\u2082 ${fmt3(co2, 0)} ppm` });
   const worst = parts.sort((a, b) => b.level - a.level)[0];
-  const range = `${fmt(lo)}\u2013${fmt(hi3)}\xB0`;
+  const range = `${fmt3(lo)}\u2013${fmt3(hi3)}\xB0`;
   if (!worst) return { tone: "ok", level: 0, label: p.kind === "sleep" ? p.ok : "Behageligt", detail: `${range} er behageligt`, profile: p, range };
   return { ...worst, profile: p, range };
 }
 var comfortScale = (v, min = 14, max = 28) => Math.max(0, Math.min(1, (v - min) / (max - min)));
 
 // src/cards/ha-room-climate-card/ha-room-climate-card.js
-var VERSION27 = "1.15.1";
+var VERSION28 = "1.15.1";
 var isEnt = (id) => typeof id === "string" && id.includes(".");
 var TAG3 = "ha-room-climate-card";
 var DASH3 = "\u2014";
 var SPARK_W2 = 240;
 var SPARK_H2 = 44;
 var RADIATOR_MARKUP2 = '<div class="radiator" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>';
-var STYLE6 = `
+var STYLE7 = `
 :host{display:block;--rc-accent:var(--dashboard-accent,var(--info-color,#38bdf8));--rc-ok:var(--dashboard-success,var(--success-color,#5bc99a));--rc-hot:#ff8a3d;--rc-hot2:#ffca62;--rc-warm:#f2c14e;--rc-cool:var(--state-cool-icon,var(--info-color,#58aaf8));--rc-open:#a78bfa;--rc-danger:var(--dashboard-danger,var(--error-color,#ef4444));
   --rc-edge:var(--dashboard-border-neutral,var(--divider-color,rgba(255,255,255,.11)));--rc-muted:var(--secondary-text-color,#93a1b0);--rc-ink:var(--primary-text-color,#eef3f8);--rc-surface:var(--dashboard-card-bg,var(--ha-card-background,var(--card-background-color,#141a22)))}
 *{box-sizing:border-box}
@@ -37888,7 +38533,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
     const dots = indexed.filter(({ room }) => !room.outdoor).map(({ room, index }) => `<i class="spread-dot" data-dot="${index}" title="${esc26(room.name)}" hidden></i>`).join("");
     const legend = [["var(--rc-cool)", "Under m\xE5l"], ["var(--rc-ok)", "P\xE5 m\xE5l"], ["var(--rc-warm)", "Over m\xE5l"], ["var(--rc-hot)", "Varmer"], ["var(--rc-open)", "\xC5ben"]].map(([c2, l]) => `<span><i style="--c:${c2}"></i>${l}</span>`).join("");
     this.shadowRoot.innerHTML = `
-      <style>${STYLE6}${AC_UNIT_VISUAL_STYLE2}${PREMIUM_STYLE3}</style>
+      <style>${STYLE7}${AC_UNIT_VISUAL_STYLE2}${PREMIUM_STYLE3}</style>
       <ha-card class="${this._config.animation === false ? "no-animation" : ""}">
         <div class="shell">
           <header class="head">
@@ -38838,7 +39483,7 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some((card) => card.type === TAG3)) {
   window.customCards.push({ type: TAG3, name: "HA Room Climate Card", description: "Varme Centers rum: eksklusive rumfliser med m\xE5l-justering, kurve og rumstyring, og en ny rum-popup", preview: true });
 }
-console.info(`%c HA ROOM CLIMATE CARD %c v${VERSION27} `, "color:white;background:#ff8a3d;font-weight:700", "color:#ff8a3d;background:#161b22");
+console.info(`%c HA ROOM CLIMATE CARD %c v${VERSION28} `, "color:white;background:#ff8a3d;font-weight:700", "color:#ff8a3d;background:#161b22");
 
 // src/cards/ha-temperature-target-card/ha-card-list-editor.js
 var HACardListEditor7 = class extends HTMLElement {
@@ -38924,7 +39569,7 @@ if (!customElements.get("ha-card-list-editor")) customElements.define("ha-card-l
 
 // src/cards/ha-temperature-target-card/ha-temperature-target-card.js
 init_chart_hover();
-var VERSION28 = "0.5.1";
+var VERSION29 = "0.5.1";
 var HATemperatureTargetCard = class extends HTMLElement {
   constructor() {
     super();
@@ -39232,10 +39877,10 @@ var HATemperatureTargetCard = class extends HTMLElement {
 if (!customElements.get("ha-temperature-target-card")) customElements.define("ha-temperature-target-card", HATemperatureTargetCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-temperature-target-card", name: "HA Temperature Target Card", description: "Temperaturgrafer med dynamiske termostatm\xE5l", preview: true });
-console.info(`%c HA TEMPERATURE TARGET CARD %c v${VERSION28} `, "color:white;background:#4b8ed8;font-weight:700", "color:#80bfff;background:#161b22");
+console.info(`%c HA TEMPERATURE TARGET CARD %c v${VERSION29} `, "color:white;background:#4b8ed8;font-weight:700", "color:#80bfff;background:#161b22");
 
 // src/cards/ha-water-meter-card/ha-water-meter-card.js
-var VERSION29 = "0.2.0";
+var VERSION30 = "0.2.0";
 var HAWaterMeterCard = class extends HTMLElement {
   constructor() {
     super();
@@ -39446,7 +40091,7 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA WATER METER CARD %c v${VERSION29} `,
+  `%c HA WATER METER CARD %c v${VERSION30} `,
   "color:white;background:#357fc4;font-weight:700",
   "color:#69c4ff;background:#161b22"
 );
@@ -40172,7 +40817,7 @@ ha-card .status-group>.nx.t-warn{--nx-c:#fbbf24}ha-card .status-group>.nx.t-rain
 `;
 
 // src/cards/ha-home-header-card/ha-home-header-card.js
-var VERSION30 = "0.11.0";
+var VERSION31 = "0.11.0";
 var V3_BG = {
   sunny: { day: ["#29b6f6", "#0288d1"], twilight: ["#7986cb", "#e1bee7", "#ffe0b2"], night: ["#080c16", "#162032"] },
   partly: { day: ["#4fc3f7", "#1976d2"], twilight: ["#5c6bc0", "#ce93d8", "#ffccbc"], night: ["#111827", "#1e293b"] },
@@ -42062,13 +42707,13 @@ if (!customElements.get("ha-home-header-card-front")) customElements.define("ha-
 });
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-home-header-card", name: "HA Home Header Card", description: "Samlet statusheader med vejr, alarmer og lokale vejreffekter", preview: true });
-console.info(`%c HA HOME HEADER CARD %c v${VERSION30} `, "color:white;background:#357fc4;font-weight:700", "color:#69c4ff;background:#161b22");
+console.info(`%c HA HOME HEADER CARD %c v${VERSION31} `, "color:white;background:#357fc4;font-weight:700", "color:#69c4ff;background:#161b22");
 
 // src/cards/ha-home-status-grid-card/ha-home-status-grid-card.js
 init_chart_hover();
 var AC_MODES = { off: ["Fra", "mdi:power"], heat: ["Varme", "mdi:heat-pump-outline"], cool: ["K\xF8l", "mdi:snowflake"], heat_cool: ["Auto", "mdi:sun-snowflake-variant"], auto: ["Auto", "mdi:thermostat-auto"], dry: ["T\xF8r", "mdi:water-percent"], fan_only: ["Bl\xE6s", "mdi:fan"] };
 var AC_FANS = { auto: "Auto", low: "Lav", medium: "Mellem", high: "H\xF8j", silent: "Stille", turbo: "Turbo", quiet: "Stille" };
-var VERSION31 = "1.9.0";
+var VERSION32 = "1.9.0";
 var PRESETS = {
   "home_energy": {
     "name": "Hus",
@@ -45112,7 +45757,7 @@ window.customCards.push({
 window.customCards.push({ type: "ha-home-summary-card", name: "HA Home Summary Card", description: "Samlet husstatus, forbrug, kalender og kameraoverblik", preview: true });
 window.customCards.push({ type: "ha-home-desktop-layout-card", name: "HA Home Desktop Layout", description: "Balancerede responsive kolonner til PC-forsiden", preview: false });
 console.info(
-  `%c HA-HOME-STATUS-GRID-CARD %c ${VERSION31} `,
+  `%c HA-HOME-STATUS-GRID-CARD %c ${VERSION32} `,
   "color:#fff;background:#38bdf8;font-weight:700",
   "color:#38bdf8;background:#102030"
 );
@@ -45141,7 +45786,7 @@ customElements.whenDefined("ha-home-status-card").then(() => {
 });
 
 // src/cards/ha-person-overview-card/ha-person-overview-card.js
-var VERSION32 = "0.6.1";
+var VERSION33 = "0.6.1";
 var HAPersonOverviewCard = class extends HTMLElement {
   constructor() {
     super();
@@ -45468,7 +46113,7 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA PERSON OVERVIEW CARD %c v${VERSION32} `,
+  `%c HA PERSON OVERVIEW CARD %c v${VERSION33} `,
   "color:white;background:#2687b8;font-weight:700",
   "color:#69c4ff;background:#161b22"
 );
@@ -45908,7 +46553,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 // src/cards/ha-pet-care-card/ha-pet-care-card.js
 var HEAT_MARK = "l\xF8betidsknappen";
-var VERSION33 = "0.4.0";
+var VERSION34 = "0.4.0";
 var HAPetCareCard = class extends HTMLElement {
   constructor() {
     super();
@@ -46196,10 +46841,10 @@ var HAPetCareCard = class extends HTMLElement {
 if (!customElements.get("ha-pet-care-card")) customElements.define("ha-pet-care-card", HAPetCareCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-pet-care-card", name: "HA Pet Care Card", description: "Samlet k\xE6ledyrs-, vand- og foderoversigt", preview: true });
-console.info(`%c HA PET CARE CARD %c v${VERSION33} `, "color:white;background:#357fc4;font-weight:700", "color:#69c4ff;background:#161b22");
+console.info(`%c HA PET CARE CARD %c v${VERSION34} `, "color:white;background:#357fc4;font-weight:700", "color:#69c4ff;background:#161b22");
 
 // src/cards/ha-pet-nutrition-card/ha-pet-nutrition-card.js
-var VERSION34 = "1.0.0";
+var VERSION35 = "1.0.0";
 var GOALS = [
   { key: "lose", match: /tab|lose/i, label: "Tabe sig", icon: "mdi:trending-down", factor: 1.2 },
   { key: "keep", match: /hold|keep/i, label: "Holde v\xE6gten", icon: "mdi:scale-balance", factor: 1.4 },
@@ -46231,8 +46876,8 @@ function kcalFor(option, map, fallback) {
   const m = /\((\d{3})\s*(?:kcal)?\)/i.exec(String(option || ""));
   return m ? +m[1] : fallback;
 }
-var fmt2 = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
-var esc10 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var fmt4 = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
+var esc11 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var HAPetNutritionCard = class extends HTMLElement {
   static getStubConfig() {
     return { name: "Hund", food: "input_select.dog_food", portions: "input_number.feeder_portions", portion_weight: 6, weight: "input_number.dog_weight" };
@@ -46309,7 +46954,7 @@ var HAPetNutritionCard = class extends HTMLElement {
   _render() {
     if (!this.shadowRoot || !this._config || !this._hass) return;
     keepScroll(this, () => {
-      this.shadowRoot.innerHTML = `<style>${STYLE7}</style>${this._html(this._model())}`;
+      this.shadowRoot.innerHTML = `<style>${STYLE8}</style>${this._html(this._model())}`;
     });
   }
   _html(m) {
@@ -46334,53 +46979,53 @@ var HAPetNutritionCard = class extends HTMLElement {
       <svg viewBox="0 0 150 150"><circle class="bg" cx="75" cy="75" r="${R3}"/>
         <circle class="arc" cx="75" cy="75" r="${R3}" stroke-dasharray="${(C4 * frac).toFixed(1)} ${C4.toFixed(1)}"/>
         ${Number.isFinite(m.rec) ? `<line class="tick" x1="129" y1="75" x2="145" y2="75" transform="rotate(${(360 / 1.5).toFixed(1)} 75 75)"/>` : ""}</svg>
-      <div class="ring-in"><b>${fmt2(m.kcalDay)}</b><span>kcal/dag</span>${Number.isFinite(m.rec) ? `<small>m\xE5l ${fmt2(m.rec)}</small>` : ""}</div>
+      <div class="ring-in"><b>${fmt4(m.kcalDay)}</b><span>kcal/dag</span>${Number.isFinite(m.rec) ? `<small>m\xE5l ${fmt4(m.rec)}</small>` : ""}</div>
     </div>
     <div class="id">
       <div class="eyebrow">Ern\xE6ring</div>
-      <h2>${esc10(c2.title || (c2.name ? `${c2.name}s foder` : "Foder"))}</h2>
-      <div class="mood"><i></i>${esc10(mood)}</div>
+      <h2>${esc11(c2.title || (c2.name ? `${c2.name}s foder` : "Foder"))}</h2>
+      <div class="mood"><i></i>${esc11(mood)}</div>
       <div class="chips">
-        <span class="chip food"><ha-icon icon="mdi:food-drumstick"></ha-icon>${esc10(m.food || "\u2014")}</span>
-        <span class="chip"><ha-icon icon="mdi:fire"></ha-icon>${fmt2(m.kcal100)} kcal/100 g</span>
-        <span class="chip"><ha-icon icon="mdi:bowl-mix"></ha-icon>${fmt2(m.gramsDay)} g/dag</span>
-        ${Number.isFinite(m.age) ? `<button class="chip" data-more="${esc10(c2.birthday)}"><ha-icon icon="mdi:cake-variant"></ha-icon>${m.age} mdr.</button>` : ""}
-        ${Number.isFinite(m.daysLeft) ? `<span class="chip ${m.daysLeft < 3 ? "danger" : ""}"><ha-icon icon="mdi:silo"></ha-icon>${m.daysLeft < 0.5 ? "Beholder tom" : `${fmt2(m.daysLeft)} dage i beholder`}</span>` : ""}
+        <span class="chip food"><ha-icon icon="mdi:food-drumstick"></ha-icon>${esc11(m.food || "\u2014")}</span>
+        <span class="chip"><ha-icon icon="mdi:fire"></ha-icon>${fmt4(m.kcal100)} kcal/100 g</span>
+        <span class="chip"><ha-icon icon="mdi:bowl-mix"></ha-icon>${fmt4(m.gramsDay)} g/dag</span>
+        ${Number.isFinite(m.age) ? `<button class="chip" data-more="${esc11(c2.birthday)}"><ha-icon icon="mdi:cake-variant"></ha-icon>${m.age} mdr.</button>` : ""}
+        ${Number.isFinite(m.daysLeft) ? `<span class="chip ${m.daysLeft < 3 ? "danger" : ""}"><ha-icon icon="mdi:silo"></ha-icon>${m.daysLeft < 0.5 ? "Beholder tom" : `${fmt4(m.daysLeft)} dage i beholder`}</span>` : ""}
       </div>
     </div>
   </section>
   ${switchNow ? `<section class="banner"><ha-icon icon="mdi:swap-horizontal-bold"></ha-icon><div><b>Tid til voksenfoder</b><span>${m.age} m\xE5neder \u2013 udvokset ved ca. 12\u201315 mdr. Skift over en uge med 1:1 hvalpe- og voksenfoder, og v\xE6lg s\xE5 det nye foder herunder.</span></div></section>` : ""}
   <div class="grid">
     <section class="panel portions">
-      <div class="head"><span class="hicon"><ha-icon icon="mdi:bowl-mix"></ha-icon></span><div><h3>Portioner pr. m\xE5ltid</h3><p>${fmt2(m.pw)} g pr. portion \xB7 ${m.meals} m\xE5ltider</p></div></div>
-      <div class="stepper big"><button data-step="${esc10(c2.portions)}" data-d="-1" aria-label="F\xE6rre">\u2212</button><strong>${fmt2(m.portions)}</strong><button data-step="${esc10(c2.portions)}" data-d="1" aria-label="Flere">+</button></div>
-      <div class="bowls">${Array.from({ length: Math.max(1, m.meals) }, (_, i) => `<div class="bowl" style="--i:${i}"><span class="kib" style="--f:${Math.min(1, (m.portions || 0) / 25)}"></span><em>${fmt2(m.portions * m.pw)} g</em></div>`).join("")}</div>
-      ${Number.isFinite(m.recPortions) ? `<div class="rec ${m.recPortions === m.portions ? "ok" : ""}"><span>Anbefalet <b>${m.recPortions}</b> portioner</span>${m.recPortions !== m.portions ? `<button data-set="${esc10(c2.portions)}" data-v="${m.recPortions}">Brug</button>` : `<ha-icon icon="mdi:check-circle"></ha-icon>`}</div>` : ""}
+      <div class="head"><span class="hicon"><ha-icon icon="mdi:bowl-mix"></ha-icon></span><div><h3>Portioner pr. m\xE5ltid</h3><p>${fmt4(m.pw)} g pr. portion \xB7 ${m.meals} m\xE5ltider</p></div></div>
+      <div class="stepper big"><button data-step="${esc11(c2.portions)}" data-d="-1" aria-label="F\xE6rre">\u2212</button><strong>${fmt4(m.portions)}</strong><button data-step="${esc11(c2.portions)}" data-d="1" aria-label="Flere">+</button></div>
+      <div class="bowls">${Array.from({ length: Math.max(1, m.meals) }, (_, i) => `<div class="bowl" style="--i:${i}"><span class="kib" style="--f:${Math.min(1, (m.portions || 0) / 25)}"></span><em>${fmt4(m.portions * m.pw)} g</em></div>`).join("")}</div>
+      ${Number.isFinite(m.recPortions) ? `<div class="rec ${m.recPortions === m.portions ? "ok" : ""}"><span>Anbefalet <b>${m.recPortions}</b> portioner</span>${m.recPortions !== m.portions ? `<button data-set="${esc11(c2.portions)}" data-v="${m.recPortions}">Brug</button>` : `<ha-icon icon="mdi:check-circle"></ha-icon>`}</div>` : ""}
     </section>
     <section class="panel weight">
       <div class="head"><span class="hicon"><ha-icon icon="mdi:scale-bathroom"></ha-icon></span><div><h3>V\xE6gt</h3><p>${hist.length > 1 ? `Sidste ${c2.history_days} dage` : "Vej j\xE6vnligt \u2013 kurven bygges op"}</p></div></div>
-      <div class="stepper big"><button data-step="${esc10(c2.weight)}" data-d="-0.1" aria-label="Mindre">\u2212</button><strong>${m.weight > 5 ? `${fmt2(m.weight, 1)}<small> kg</small>` : "\u2014"}</strong><button data-step="${esc10(c2.weight)}" data-d="0.1" aria-label="Mere">+</button></div>
+      <div class="stepper big"><button data-step="${esc11(c2.weight)}" data-d="-0.1" aria-label="Mindre">\u2212</button><strong>${m.weight > 5 ? `${fmt4(m.weight, 1)}<small> kg</small>` : "\u2014"}</strong><button data-step="${esc11(c2.weight)}" data-d="0.1" aria-label="Mere">+</button></div>
       ${this._spark(hist, m.goalWeight)}
-      ${c2.goal_weight ? `<div class="goalrow"><span><ha-icon icon="mdi:flag-checkered"></ha-icon>M\xE5l</span><div class="stepper"><button data-step="${esc10(c2.goal_weight)}" data-d="-0.5">\u2212</button><strong>${m.goalWeight > 5 ? `${fmt2(m.goalWeight, 1)} kg` : "\u2014"}</strong><button data-step="${esc10(c2.goal_weight)}" data-d="0.5">+</button></div></div>
-      ${Number.isFinite(toGoal) ? `<p class="togo">${Math.abs(toGoal) < 0.25 ? "P\xE5 m\xE5lv\xE6gten \u{1F389}" : toGoal > 0 ? `${fmt2(toGoal, 1)} kg til m\xE5let` : `${fmt2(-toGoal, 1)} kg under m\xE5let`}</p>` : ""}` : ""}
+      ${c2.goal_weight ? `<div class="goalrow"><span><ha-icon icon="mdi:flag-checkered"></ha-icon>M\xE5l</span><div class="stepper"><button data-step="${esc11(c2.goal_weight)}" data-d="-0.5">\u2212</button><strong>${m.goalWeight > 5 ? `${fmt4(m.goalWeight, 1)} kg` : "\u2014"}</strong><button data-step="${esc11(c2.goal_weight)}" data-d="0.5">+</button></div></div>
+      ${Number.isFinite(toGoal) ? `<p class="togo">${Math.abs(toGoal) < 0.25 ? "P\xE5 m\xE5lv\xE6gten \u{1F389}" : toGoal > 0 ? `${fmt4(toGoal, 1)} kg til m\xE5let` : `${fmt4(-toGoal, 1)} kg under m\xE5let`}</p>` : ""}` : ""}
     </section>
   </div>
   <section class="panel choose">
     <div class="head"><span class="hicon"><ha-icon icon="mdi:food-drumstick"></ha-icon></span><div><h3>Foder og m\xE5l</h3><p>V\xE6lg foderet \u2013 kalorierne f\xF8lger med</p></div></div>
-    ${groups.map(([label2, list]) => `<div class="group"><span class="glabel">${label2}</span><div class="pills">${list.map((o) => `<button class="pill ${o === m.food ? "on" : ""}" data-select="${esc10(c2.food)}" data-option="${esc10(o)}"><b>${esc10(o.replace(/\s*\((?:voksen|adult)\)/i, ""))}</b><small>${fmt2(kcalFor(o, c2.food_kcal, NaN))} kcal</small></button>`).join("")}</div></div>`).join("")}
+    ${groups.map(([label2, list]) => `<div class="group"><span class="glabel">${label2}</span><div class="pills">${list.map((o) => `<button class="pill ${o === m.food ? "on" : ""}" data-select="${esc11(c2.food)}" data-option="${esc11(o)}"><b>${esc11(o.replace(/\s*\((?:voksen|adult)\)/i, ""))}</b><small>${fmt4(kcalFor(o, c2.food_kcal, NaN))} kcal</small></button>`).join("")}</div></div>`).join("")}
     ${c2.goal ? `<div class="seg">${(this._s(c2.goal)?.attributes?.options || []).map((o) => {
       const g = goalOf(o);
-      return `<button class="${o === this._s(c2.goal)?.state ? "on" : ""}" data-select="${esc10(c2.goal)}" data-option="${esc10(o)}"><ha-icon icon="${g.icon}"></ha-icon>${esc10(o)}</button>`;
+      return `<button class="${o === this._s(c2.goal)?.state ? "on" : ""}" data-select="${esc11(c2.goal)}" data-option="${esc11(o)}"><ha-icon icon="${g.icon}"></ha-icon>${esc11(o)}</button>`;
     }).join("")}</div>` : ""}
   </section>
   <section class="panel table">
-    <div class="head"><span class="hicon"><ha-icon icon="mdi:table-heart"></ha-icon></span><div><h3>M\xE6ngde efter v\xE6gt</h3><p>${esc10(m.food)} \xB7 ${esc10(m.goal.label.toLowerCase())}${m.goal.key === "lose" ? " (v\xE6gten = m\xE5lv\xE6gten)" : ""}</p></div></div>
+    <div class="head"><span class="hicon"><ha-icon icon="mdi:table-heart"></ha-icon></span><div><h3>M\xE6ngde efter v\xE6gt</h3><p>${esc11(m.food)} \xB7 ${esc11(m.goal.label.toLowerCase())}${m.goal.key === "lose" ? " (v\xE6gten = m\xE5lv\xE6gten)" : ""}</p></div></div>
     <div class="rows">${rows.map((r) => `<div class="row ${near(r.kg) ? "now" : ""} ${goalNear(r.kg) ? "target" : ""}">
       <span class="kg">${r.kg} kg${near(r.kg) ? "<em>nu</em>" : goalNear(r.kg) ? "<em>m\xE5l</em>" : ""}</span>
       <span class="bar"><i style="width:${(r.grams / maxG * 100).toFixed(1)}%"></i><b>${r.grams} g</b></span>
-      <span class="kcal">${fmt2(r.kcal)} kcal</span>
+      <span class="kcal">${fmt4(r.kcal)} kcal</span>
       <span class="por">${r.portions}</span></div>`).join("")}</div>
-    <p class="foot">70 \xD7 kg<sup>0,75</sup> \xD7 ${String(m.goal.factor).replace(".", ",")} \xB7 portioner \xE0 ${fmt2(m.pw)} g \xD7 ${m.meals} m\xE5ltider. Tommelfingerregel \u2013 v\xE6gten afg\xF8r. Ribbenene skal kunne m\xE6rkes, og godbidder t\xE6ller med.</p>
+    <p class="foot">70 \xD7 kg<sup>0,75</sup> \xD7 ${String(m.goal.factor).replace(".", ",")} \xB7 portioner \xE0 ${fmt4(m.pw)} g \xD7 ${m.meals} m\xE5ltider. Tommelfingerregel \u2013 v\xE6gten afg\xF8r. Ribbenene skal kunne m\xE6rkes, og godbidder t\xE6ller med.</p>
   </section>
 </div>`;
   }
@@ -46420,7 +47065,7 @@ var HAPetNutritionCard = class extends HTMLElement {
     this._hass.callService(id.split(".")[0], "set_value", { entity_id: id, value: v });
   }
 };
-var STYLE7 = `
+var STYLE8 = `
 :host{display:block}
 .pn{--pn-accent:#ffb547;--pn-good:var(--dashboard-success,#4fe0a6);--pn-warn:#ffb547;--pn-danger:var(--dashboard-danger,#ff667a);--pn-blue:#4cc9ff;
   --pn-surface:var(--surface,var(--ha-card-background,var(--card-background-color,#141c27)));--pn-line:color-mix(in srgb,var(--primary-text-color) 9%,transparent);
@@ -46510,13 +47155,13 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 if (!customElements.get("ha-pet-nutrition-card")) customElements.define("ha-pet-nutrition-card", HAPetNutritionCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-pet-nutrition-card", name: "HA Pet Nutrition Card", description: "Foder, portioner, v\xE6gt og kalorier for en hund p\xE5 foderautomat", preview: false });
-console.info(`%c HA-PET-NUTRITION-CARD %c ${VERSION34} `, "color:#111;background:#ffb547;font-weight:700", "color:#ffb547;background:#111");
+console.info(`%c HA-PET-NUTRITION-CARD %c ${VERSION35} `, "color:#111;background:#ffb547;font-weight:700", "color:#ffb547;background:#111");
 
 // src/cards/ha-weather-card/ha-weather-card-assets.js
 window.HAWeatherCardAssets = Object.freeze({ "weather": { "clear-night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+Cgk8ZGVmcz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImEiIHgxPSIyMS45MiIgeTE9IjE4Ljc1IiB4Mj0iMzguNTIiIHkyPSI0Ny41MiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM4NmMzZGIiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjODZjM2RiIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzVlYWZjZiIvPgoJCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJncmFkaWVudFRyYW5zZm9ybSIgdHlwZT0icm90YXRlIiB2YWx1ZXM9IjUgMzIgMzI7IC0xNSAzMiAzMjsgNSAzMiAzMiIgZHVyPSIxMHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCTwvZGVmcz4KCTxwYXRoIGQ9Ik00Ni42NiwzNi4yQTE2LjY2LDE2LjY2LDAsMCwxLDI5Ljg4LDE5LjY1YTE2LjI5LDE2LjI5LDAsMCwxLC41NS00LjE1QTE2LjU2LDE2LjU2LDAsMSwwLDQ4LjUsMzYuMUM0Ny44OSwzNi4xNiw0Ny4yOCwzNi4yLDQ2LjY2LDM2LjJaIiBzdHJva2U9IiM3MmI5ZDUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGZpbGw9InVybCgjYSkiPgoJCTxhbmltYXRlVHJhbnNmb3JtIGF0dHJpYnV0ZU5hbWU9InRyYW5zZm9ybSIgdHlwZT0icm90YXRlIiB2YWx1ZXM9Ii01IDMyIDMyOyAxNSAzMiAzMjsgLTUgMzIgMzIiIGR1cj0iMTBzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9wYXRoPgo8L3N2Zz4K", "clear-night_night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+Cgk8ZGVmcz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImEiIHgxPSIyMS45MiIgeTE9IjE4Ljc1IiB4Mj0iMzguNTIiIHkyPSI0Ny41MiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM4NmMzZGIiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjODZjM2RiIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzVlYWZjZiIvPgoJCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJncmFkaWVudFRyYW5zZm9ybSIgdHlwZT0icm90YXRlIiB2YWx1ZXM9IjUgMzIgMzI7IC0xNSAzMiAzMjsgNSAzMiAzMiIgZHVyPSIxMHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCTwvZGVmcz4KCTxwYXRoIGQ9Ik00Ni42NiwzNi4yQTE2LjY2LDE2LjY2LDAsMCwxLDI5Ljg4LDE5LjY1YTE2LjI5LDE2LjI5LDAsMCwxLC41NS00LjE1QTE2LjU2LDE2LjU2LDAsMSwwLDQ4LjUsMzYuMUM0Ny44OSwzNi4xNiw0Ny4yOCwzNi4yLDQ2LjY2LDM2LjJaIiBzdHJva2U9IiM3MmI5ZDUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGZpbGw9InVybCgjYSkiPgoJCTxhbmltYXRlVHJhbnNmb3JtIGF0dHJpYnV0ZU5hbWU9InRyYW5zZm9ybSIgdHlwZT0icm90YXRlIiB2YWx1ZXM9Ii01IDMyIDMyOyAxNSAzMiAzMjsgLTUgMzIgMzIiIGR1cj0iMTBzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9wYXRoPgo8L3N2Zz4K", "cloudy": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+Cgk8ZGVmcz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImEiIHgxPSIyMi41NiIgeTE9IjIxLjk2IiB4Mj0iMzkuMiIgeTI9IjUwLjgiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZjNmN2ZlIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNkZWVhZmIiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJPC9kZWZzPgoJPHBhdGggZD0iTTQ2LjUsMzEuNWwtLjMyLDBhMTAuNDksMTAuNDksMCwwLDAtMTkuMTEtOCw3LDcsMCwwLDAtMTAuNTcsNiw3LjIxLDcuMjEsMCwwLDAsLjEsMS4xNEE3LjUsNy41LDAsMCwwLDE4LDQ1LjVhNC4xOSw0LjE5LDAsMCwwLC41LDB2MGgyOGE3LDcsMCwwLDAsMC0xNFoiIHN0cm9rZT0iI2U2ZWZmYyIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjAuNSIgZmlsbD0idXJsKCNhKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iLTMgMDsgMyAwOyAtMyAwIiBkdXI9IjdzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9wYXRoPgo8L3N2Zz4K", "cloudy_night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+Cgk8ZGVmcz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImEiIHgxPSIyMi41NiIgeTE9IjIxLjk2IiB4Mj0iMzkuMiIgeTI9IjUwLjgiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZjNmN2ZlIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNkZWVhZmIiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJPC9kZWZzPgoJPHBhdGggZD0iTTQ2LjUsMzEuNWwtLjMyLDBhMTAuNDksMTAuNDksMCwwLDAtMTkuMTEtOCw3LDcsMCwwLDAtMTAuNTcsNiw3LjIxLDcuMjEsMCwwLDAsLjEsMS4xNEE3LjUsNy41LDAsMCwwLDE4LDQ1LjVhNC4xOSw0LjE5LDAsMCwwLC41LDB2MGgyOGE3LDcsMCwwLDAsMC0xNFoiIHN0cm9rZT0iI2U2ZWZmYyIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjAuNSIgZmlsbD0idXJsKCNhKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iLTMgMDsgMyAwOyAtMyAwIiBkdXI9IjdzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9wYXRoPgo8L3N2Zz4K", "fog": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjIuNTYiIHkxPSIyMS45NiIgeDI9IjM5LjIiIHkyPSI1MC44IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGVlYWZiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIyNy41IiB5MT0iNTAuMjEiIHgyPSIzNi41IiB5Mj0iNjUuNzkiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZDRkN2RkIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2Q0ZDdkZCIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNiZWMxYzYiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iYyIgeTE9IjQ0LjIxIiB5Mj0iNTkuNzkiIHhsaW5rOmhyZWY9IiNiIi8+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNNDYuNSwzMS41bC0uMzIsMGExMC40OSwxMC40OSwwLDAsMC0xOS4xMS04LDcsNywwLDAsMC0xMC41Nyw2LDcuMjEsNy4yMSwwLDAsMCwuMSwxLjE0QTcuNSw3LjUsMCwwLDAsMTgsNDUuNWE0LjE5LDQuMTksMCwwLDAsLjUsMHYwaDI4YTcsNywwLDAsMCwwLTE0WiIgc3Ryb2tlPSIjZTZlZmZjIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSJ1cmwoI2EpIi8+Cgk8bGluZSB4MT0iMTciIHkxPSI1OCIgeDI9IjQ3IiB5Mj0iNTgiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZT0idXJsKCNiKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iLTQgMDsgNCAwOyAtNCAwIiBkdXI9IjVzIiBiZWdpbj0iMHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2xpbmU+Cgk8bGluZSB4MT0iMTciIHkxPSI1MiIgeDI9IjQ3IiB5Mj0iNTIiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZT0idXJsKCNjKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iLTQgMDsgNCAwOyAtNCAwIiBkdXI9IjVzIiBiZWdpbj0iLTRzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9saW5lPgo8L3N2Zz4K", "fog_night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjIuNTYiIHkxPSIyMS45NiIgeDI9IjM5LjIiIHkyPSI1MC44IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGVlYWZiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIyNy41IiB5MT0iNTAuMjEiIHgyPSIzNi41IiB5Mj0iNjUuNzkiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZDRkN2RkIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2Q0ZDdkZCIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNiZWMxYzYiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iYyIgeTE9IjQ0LjIxIiB5Mj0iNTkuNzkiIHhsaW5rOmhyZWY9IiNiIi8+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNNDYuNSwzMS41bC0uMzIsMGExMC40OSwxMC40OSwwLDAsMC0xOS4xMS04LDcsNywwLDAsMC0xMC41Nyw2LDcuMjEsNy4yMSwwLDAsMCwuMSwxLjE0QTcuNSw3LjUsMCwwLDAsMTgsNDUuNWE0LjE5LDQuMTksMCwwLDAsLjUsMHYwaDI4YTcsNywwLDAsMCwwLTE0WiIgc3Ryb2tlPSIjZTZlZmZjIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSJ1cmwoI2EpIi8+Cgk8bGluZSB4MT0iMTciIHkxPSI1OCIgeDI9IjQ3IiB5Mj0iNTgiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZT0idXJsKCNiKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iLTQgMDsgNCAwOyAtNCAwIiBkdXI9IjVzIiBiZWdpbj0iMHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2xpbmU+Cgk8bGluZSB4MT0iMTciIHkxPSI1MiIgeDI9IjQ3IiB5Mj0iNTIiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZT0idXJsKCNjKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iLTQgMDsgNCAwOyAtNCAwIiBkdXI9IjVzIiBiZWdpbj0iLTRzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9saW5lPgo8L3N2Zz4K", "hail": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjIuNTYiIHkxPSIyMS45NiIgeDI9IjM5LjIiIHkyPSI1MC44IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGVlYWZiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIyMy4yNSIgeTE9IjQzLjciIHgyPSIyNC43NSIgeTI9IjQ2LjMiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjODZjM2RiIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iIzg2YzNkYiIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM1ZWFmY2YiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iYyIgeDE9IjMwLjI1IiB5MT0iNDMuNyIgeDI9IjMxLjc1IiB5Mj0iNDYuMyIgeGxpbms6aHJlZj0iI2IiLz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImQiIHgxPSIzNy4yNSIgeTE9IjQzLjciIHgyPSIzOC43NSIgeTI9IjQ2LjMiIHhsaW5rOmhyZWY9IiNiIi8+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNNDYuNSwzMS41bC0uMzIsMGExMC40OSwxMC40OSwwLDAsMC0xOS4xMS04LDcsNywwLDAsMC0xMC41Nyw2LDcuMjEsNy4yMSwwLDAsMCwuMSwxLjE0QTcuNSw3LjUsMCwwLDAsMTgsNDUuNWE0LjE5LDQuMTksMCwwLDAsLjUsMHYwaDI4YTcsNywwLDAsMCwwLTE0WiIgc3Ryb2tlPSIjZTZlZmZjIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSJ1cmwoI2EpIi8+Cgk8cGF0aCBkPSJNMjQsNDMuNUExLjUsMS41LDAsMSwwLDI1LjUsNDUsMS41LDEuNSwwLDAsMCwyNCw0My41WiIgZmlsbD0idXJsKCNiKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iMSAtNTsgLTIgMTg7IC00IDE0IiBkdXI9IjAuNnMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIxOzE7MCIgZHVyPSIwLjZzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9wYXRoPgoJPHBhdGggZD0iTTMxLDQzLjVBMS41LDEuNSwwLDEsMCwzMi41LDQ1LDEuNSwxLjUsMCwwLDAsMzEsNDMuNVoiIGZpbGw9InVybCgjYykiPgoJCTxhbmltYXRlVHJhbnNmb3JtIGF0dHJpYnV0ZU5hbWU9InRyYW5zZm9ybSIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDE4OyAtNCAxNCIgZHVyPSIwLjZzIiBiZWdpbj0iLTAuNHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIxOzE7MCIgZHVyPSIwLjZzIiBiZWdpbj0iLTAuNHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L3BhdGg+Cgk8cGF0aCBkPSJNMzgsNDMuNUExLjUsMS41LDAsMSwwLDM5LjUsNDUsMS41LDEuNSwwLDAsMCwzOCw0My41WiIgZmlsbD0idXJsKCNkKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iMSAtNTsgLTIgMTg7IC00IDE0IiBkdXI9IjAuNnMiIGJlZ2luPSItMC4ycyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZSBhdHRyaWJ1dGVOYW1lPSJvcGFjaXR5IiB2YWx1ZXM9IjE7MTswIiBkdXI9IjAuNnMiIGJlZ2luPSItMC4ycyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvcGF0aD4KPC9zdmc+Cg==", "hail_night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjIuNTYiIHkxPSIyMS45NiIgeDI9IjM5LjIiIHkyPSI1MC44IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGVlYWZiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIyMy4yNSIgeTE9IjQzLjciIHgyPSIyNC43NSIgeTI9IjQ2LjMiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjODZjM2RiIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iIzg2YzNkYiIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM1ZWFmY2YiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iYyIgeDE9IjMwLjI1IiB5MT0iNDMuNyIgeDI9IjMxLjc1IiB5Mj0iNDYuMyIgeGxpbms6aHJlZj0iI2IiLz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImQiIHgxPSIzNy4yNSIgeTE9IjQzLjciIHgyPSIzOC43NSIgeTI9IjQ2LjMiIHhsaW5rOmhyZWY9IiNiIi8+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNNDYuNSwzMS41bC0uMzIsMGExMC40OSwxMC40OSwwLDAsMC0xOS4xMS04LDcsNywwLDAsMC0xMC41Nyw2LDcuMjEsNy4yMSwwLDAsMCwuMSwxLjE0QTcuNSw3LjUsMCwwLDAsMTgsNDUuNWE0LjE5LDQuMTksMCwwLDAsLjUsMHYwaDI4YTcsNywwLDAsMCwwLTE0WiIgc3Ryb2tlPSIjZTZlZmZjIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSJ1cmwoI2EpIi8+Cgk8cGF0aCBkPSJNMjQsNDMuNUExLjUsMS41LDAsMSwwLDI1LjUsNDUsMS41LDEuNSwwLDAsMCwyNCw0My41WiIgZmlsbD0idXJsKCNiKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iMSAtNTsgLTIgMTg7IC00IDE0IiBkdXI9IjAuNnMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIxOzE7MCIgZHVyPSIwLjZzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9wYXRoPgoJPHBhdGggZD0iTTMxLDQzLjVBMS41LDEuNSwwLDEsMCwzMi41LDQ1LDEuNSwxLjUsMCwwLDAsMzEsNDMuNVoiIGZpbGw9InVybCgjYykiPgoJCTxhbmltYXRlVHJhbnNmb3JtIGF0dHJpYnV0ZU5hbWU9InRyYW5zZm9ybSIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDE4OyAtNCAxNCIgZHVyPSIwLjZzIiBiZWdpbj0iLTAuNHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIxOzE7MCIgZHVyPSIwLjZzIiBiZWdpbj0iLTAuNHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L3BhdGg+Cgk8cGF0aCBkPSJNMzgsNDMuNUExLjUsMS41LDAsMSwwLDM5LjUsNDUsMS41LDEuNSwwLDAsMCwzOCw0My41WiIgZmlsbD0idXJsKCNkKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iMSAtNTsgLTIgMTg7IC00IDE0IiBkdXI9IjAuNnMiIGJlZ2luPSItMC4ycyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZSBhdHRyaWJ1dGVOYW1lPSJvcGFjaXR5IiB2YWx1ZXM9IjE7MTswIiBkdXI9IjAuNnMiIGJlZ2luPSItMC4ycyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvcGF0aD4KPC9zdmc+Cg==", "lightning-rainy": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjIuNTYiIHkxPSIyMS45NiIgeDI9IjM5LjIiIHkyPSI1MC44IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGVlYWZiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIyMi41MyIgeTE9IjQyLjk1IiB4Mj0iMjUuNDciIHkyPSI0OC4wNSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM0Mjg2ZWUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjNDI4NmVlIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA5NTBiYyIvPgoJCTwvbGluZWFyR3JhZGllbnQ+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJjIiB4MT0iMjkuNTMiIHkxPSI0Mi45NSIgeDI9IjMyLjQ3IiB5Mj0iNDguMDUiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJkIiB4MT0iMzYuNTMiIHkxPSI0Mi45NSIgeDI9IjM5LjQ3IiB5Mj0iNDguMDUiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJlIiB4MT0iMjYuNzQiIHkxPSIzNy44OCIgeDI9IjM1Ljc2IiB5Mj0iNTMuNTIiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZjdiMjNiIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2Y3YjIzYiIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmNTllMGIiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJPC9kZWZzPgoJPHBhdGggZD0iTTQ2LjUsMzEuNWwtLjMyLDBhMTAuNDksMTAuNDksMCwwLDAtMTkuMTEtOCw3LDcsMCwwLDAtMTAuNTcsNiw3LjIxLDcuMjEsMCwwLDAsLjEsMS4xNEE3LjUsNy41LDAsMCwwLDE4LDQ1LjVhNC4xOSw0LjE5LDAsMCwwLC41LDB2MGgyOGE3LDcsMCwwLDAsMC0xNFoiIHN0cm9rZT0iI2U2ZWZmYyIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjAuNSIgZmlsbD0idXJsKCNhKSIvPgoJPGxpbmUgeDE9IjI0LjM5IiB5MT0iNDMuMDMiIHgyPSIyMy42MSIgeTI9IjQ3Ljk3IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2U9InVybCgjYikiPgoJCTxhbmltYXRlVHJhbnNmb3JtIGF0dHJpYnV0ZU5hbWU9InRyYW5zZm9ybSIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDEwIiBkdXI9IjAuN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIwOzE7MTswIiBkdXI9IjAuN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2xpbmU+Cgk8bGluZSB4MT0iMzEuMzkiIHkxPSI0My4wMyIgeDI9IjMwLjYxIiB5Mj0iNDcuOTciIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0idXJsKCNjKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiBiZWdpbj0iLTAuNHMiIHR5cGU9InRyYW5zbGF0ZSIgdmFsdWVzPSIxIC01OyAtMiAxMCIgZHVyPSIwLjdzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9Im9wYWNpdHkiIGJlZ2luPSItMC40cyIgdmFsdWVzPSIwOzE7MTswIiBkdXI9IjAuN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2xpbmU+Cgk8bGluZSB4MT0iMzguMzkiIHkxPSI0My4wMyIgeDI9IjM3LjYxIiB5Mj0iNDcuOTciIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0idXJsKCNkKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiBiZWdpbj0iLTAuMnMiIHR5cGU9InRyYW5zbGF0ZSIgdmFsdWVzPSIxIC01OyAtMiAxMCIgZHVyPSIwLjdzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9Im9wYWNpdHkiIGJlZ2luPSItMC4ycyIgdmFsdWVzPSIwOzE7MTswIiBkdXI9IjAuN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2xpbmU+Cgk8cG9seWdvbiBwb2ludHM9IjMwIDM2IDI2IDQ4IDMwIDQ4IDI4IDU4IDM4IDQ0IDMyIDQ0IDM2IDM2IDMwIDM2IiBzdHJva2U9IiNmNmE4MjMiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGZpbGw9InVybCgjZSkiPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9Im9wYWNpdHkiIHZhbHVlcz0iMTsgMTsgMTsgMTsgMTsgMTsgMC4xOyAxOyAwLjE7IDE7IDE7IDAuMTsgMTsgMC4xOyAxIiBkdXI9IjJzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9wb2x5Z29uPgo8L3N2Zz4K", "lightning-rainy_night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMTMuNTgiIHkxPSIxNS41NyIgeDI9IjI0LjE1IiB5Mj0iMzMuODciIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjODZjM2RiIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iIzg2YzNkYiIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM1ZWFmY2YiLz4KCQkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0iZ3JhZGllbnRUcmFuc2Zvcm0iIHR5cGU9InJvdGF0ZSIgdmFsdWVzPSIxMCAxOS4yMiAyNC4yOTM7IC0xMCAxOS4yMiAyNC4yOTM7IDEwIDE5LjIyIDI0LjI5MyIgZHVyPSIxMHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIyMi41NiIgeTE9IjIxLjk2IiB4Mj0iMzkuMiIgeTI9IjUwLjgiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZjNmN2ZlIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNkZWVhZmIiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iYyIgeDE9IjIyLjUzIiB5MT0iNDIuOTUiIHgyPSIyNS40NyIgeTI9IjQ4LjA1IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzQyODZlZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiM0Mjg2ZWUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDk1MGJjIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImQiIHgxPSIyOS41MyIgeTE9IjQyLjk1IiB4Mj0iMzIuNDciIHkyPSI0OC4wNSIgeGxpbms6aHJlZj0iI2MiLz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImUiIHgxPSIzNi41MyIgeTE9IjQyLjk1IiB4Mj0iMzkuNDciIHkyPSI0OC4wNSIgeGxpbms6aHJlZj0iI2MiLz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImYiIHgxPSIyNi43NCIgeTE9IjM3Ljg4IiB4Mj0iMzUuNzYiIHkyPSI1My41MiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmN2IyM2IiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjZjdiMjNiIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2Y1OWUwYiIvPgoJCTwvbGluZWFyR3JhZGllbnQ+Cgk8L2RlZnM+Cgk8Zz4KCQk8cGF0aCBkPSJNMjkuMzMsMjYuNjhBMTAuNjEsMTAuNjEsMCwwLDEsMTguNjUsMTYuMTQsMTAuNSwxMC41LDAsMCwxLDE5LDEzLjUsMTAuNTQsMTAuNTQsMCwxLDAsMzAuNSwyNi42MSwxMS40OCwxMS40OCwwLDAsMSwyOS4zMywyNi42OFoiIHN0cm9rZT0iIzcyYjlkNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2Utd2lkdGg9IjAuNSIgZmlsbD0idXJsKCNhKSIvPgoJCTxhbmltYXRlVHJhbnNmb3JtIGF0dHJpYnV0ZU5hbWU9InRyYW5zZm9ybSIgdHlwZT0icm90YXRlIiB2YWx1ZXM9Ii0xMCAxOS4yMiAyNC4yOTM7IDEwIDE5LjIyIDI0LjI5MzsgLTEwIDE5LjIyIDI0LjI5MyIgZHVyPSIxMHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2c+Cgk8cGF0aCBkPSJNNDYuNSwzMS41bC0uMzIsMGExMC40OSwxMC40OSwwLDAsMC0xOS4xMS04LDcsNywwLDAsMC0xMC41Nyw2LDcuMjEsNy4yMSwwLDAsMCwuMSwxLjE0QTcuNSw3LjUsMCwwLDAsMTgsNDUuNWE0LjE5LDQuMTksMCwwLDAsLjUsMHYwaDI4YTcsNywwLDAsMCwwLTE0WiIgc3Ryb2tlPSIjZTZlZmZjIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSJ1cmwoI2IpIi8+Cgk8bGluZSB4MT0iMjQuMzkiIHkxPSI0My4wMyIgeDI9IjIzLjYxIiB5Mj0iNDcuOTciIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0idXJsKCNjKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iMSAtNTsgLTIgMTAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZSBhdHRyaWJ1dGVOYW1lPSJvcGFjaXR5IiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KCTxsaW5lIHgxPSIzMS4zOSIgeTE9IjQzLjAzIiB4Mj0iMzAuNjEiIHkyPSI0Ny45NyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlPSJ1cmwoI2QpIj4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIGJlZ2luPSItMC40cyIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDEwIiBkdXI9IjAuN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgYmVnaW49Ii0wLjRzIiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KCTxsaW5lIHgxPSIzOC4zOSIgeTE9IjQzLjAzIiB4Mj0iMzcuNjEiIHkyPSI0Ny45NyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlPSJ1cmwoI2UpIj4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIGJlZ2luPSItMC4ycyIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDEwIiBkdXI9IjAuN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgYmVnaW49Ii0wLjJzIiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KCTxwb2x5Z29uIHBvaW50cz0iMzAgMzYgMjYgNDggMzAgNDggMjggNTggMzggNDQgMzIgNDQgMzYgMzYgMzAgMzYiIHN0cm9rZT0iI2Y2YTgyMyIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjAuNSIgZmlsbD0idXJsKCNmKSI+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIxOyAxOyAxOyAxOyAxOyAxOyAwLjE7IDE7IDAuMTsgMTsgMTsgMC4xOyAxOyAwLjE7IDEiIGR1cj0iMnMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L3BvbHlnb24+Cjwvc3ZnPgo=", "lightning": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+Cgk8ZGVmcz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImEiIHgxPSIyMi41NiIgeTE9IjIxLjk2IiB4Mj0iMzkuMiIgeTI9IjUwLjgiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZjNmN2ZlIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNkZWVhZmIiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iYiIgeDE9IjI2Ljc0IiB5MT0iMzcuODgiIHgyPSIzNS43NiIgeTI9IjUzLjUyIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2Y3YjIzYiIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmN2IyM2IiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZjU5ZTBiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCTwvZGVmcz4KCTxwYXRoIGQ9Ik00Ni41LDMxLjVsLS4zMiwwYTEwLjQ5LDEwLjQ5LDAsMCwwLTE5LjExLTgsNyw3LDAsMCwwLTEwLjU3LDYsNy4yMSw3LjIxLDAsMCwwLC4xLDEuMTRBNy41LDcuNSwwLDAsMCwxOCw0NS41YTQuMTksNC4xOSwwLDAsMCwuNSwwdjBoMjhhNyw3LDAsMCwwLDAtMTRaIiBzdHJva2U9IiNlNmVmZmMiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGZpbGw9InVybCgjYSkiLz4KCTxwb2x5Z29uIHBvaW50cz0iMzAgMzYgMjYgNDggMzAgNDggMjggNTggMzggNDQgMzIgNDQgMzYgMzYgMzAgMzYiIHN0cm9rZT0iI2Y2YTgyMyIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjAuNSIgZmlsbD0idXJsKCNiKSI+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIxOyAxOyAxOyAxOyAxOyAxOyAwLjE7IDE7IDAuMTsgMTsgMTsgMC4xOyAxOyAwLjE7IDEiIGR1cj0iMnMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L3BvbHlnb24+Cjwvc3ZnPgo=", "lightning_night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+Cgk8ZGVmcz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImEiIHgxPSIyMi41NiIgeTE9IjIxLjk2IiB4Mj0iMzkuMiIgeTI9IjUwLjgiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZjNmN2ZlIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNkZWVhZmIiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iYiIgeDE9IjI2Ljc0IiB5MT0iMzcuODgiIHgyPSIzNS43NiIgeTI9IjUzLjUyIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2Y3YjIzYiIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmN2IyM2IiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZjU5ZTBiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCTwvZGVmcz4KCTxwYXRoIGQ9Ik00Ni41LDMxLjVsLS4zMiwwYTEwLjQ5LDEwLjQ5LDAsMCwwLTE5LjExLTgsNyw3LDAsMCwwLTEwLjU3LDYsNy4yMSw3LjIxLDAsMCwwLC4xLDEuMTRBNy41LDcuNSwwLDAsMCwxOCw0NS41YTQuMTksNC4xOSwwLDAsMCwuNSwwdjBoMjhhNyw3LDAsMCwwLDAtMTRaIiBzdHJva2U9IiNlNmVmZmMiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGZpbGw9InVybCgjYSkiLz4KCTxwb2x5Z29uIHBvaW50cz0iMzAgMzYgMjYgNDggMzAgNDggMjggNTggMzggNDQgMzIgNDQgMzYgMzYgMzAgMzYiIHN0cm9rZT0iI2Y2YTgyMyIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjAuNSIgZmlsbD0idXJsKCNiKSI+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIxOyAxOyAxOyAxOyAxOyAxOyAwLjE7IDE7IDAuMTsgMTsgMTsgMC4xOyAxOyAwLjE7IDEiIGR1cj0iMnMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L3BvbHlnb24+Cjwvc3ZnPgo=", "not-available": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+Cgk8cGF0aCBkPSJNMjYuMSwyNC4wOGEuODMuODMsMCwwLDEsLjE2LjU2VjM4LjEyYS41OS41OSwwLDAsMS0uNzIuNzFoLTEuMmEuNzUuNzUsMCwwLDEtLjY5LS4zNWwtNS4xNC03LjZhMTEuNjIsMTEuNjIsMCwwLDEtLjg1LTEuNWMtLjI4LS41Ny0uNDktMS4wNS0uNjQtMS40M3MtLjIzLS41OS0uMjMtLjZoLS4xM3MwLC4yMy4xMi42Ni4xNSwxLC4yMywxLjY0YTE4LDE4LDAsMCwxLC4xMSwxLjg4djYuNTlhLjc3Ljc3LDAsMCwxLS4xNi41Ni43OS43OSwwLDAsMS0uNTUuMTVIMTUuM2EuODUuODUsMCwwLDEtLjU3LS4xNS43Ni43NiwwLDAsMS0uMTctLjU2VjI0LjY0YS43OC43OCwwLDAsMSwuMTctLjU2Ljg1Ljg1LDAsMCwxLC41Ny0uMTVoMS4xOWEuODEuODEsMCwwLDEsLjcuMzNsNS4xLDcuNTZhMTMsMTMsMCwwLDEsLjg5LDEuNTZjLjI3LjU1LjQ4LDEsLjYzLDEuNDFzLjIzLjU5LjI0LjZoLjEzczAtLjI1LS4xMi0uNjctLjE1LTEtLjIzLTEuNjNhMTYuMTEsMTYuMTEsMCwwLDEtLjExLTEuOTRWMjQuNjRhLjgzLjgzLDAsMCwxLC4xNS0uNTYuODIuODIsMCwwLDEsLjU2LS4xNWgxLjExQS44Mi44MiwwLDAsMSwyNi4xLDI0LjA4WiIgZmlsbD0iIzM3NDE1MSIvPgoJPHBhdGggZD0iTTMwLjQ3LDQwYTEsMSwwLDAsMS0uNTQuMTJIMjguNzZjLS4yNCwwLS40LS4wNS0uNDYtLjE0YS40My40MywwLDAsMSwwLS40NGw1LjU4LTE1YTEuMTYsMS4xNiwwLDAsMSwuMzMtLjQ2Ljk0Ljk0LDAsMCwxLC41My0uMTJIMzZjLjI0LDAsLjM5LjA1LjQ1LjE0YS41LjUsMCwwLDEsMCwuNDRsLTUuNTksMTVBMS4wNiwxLjA2LDAsMCwxLDMwLjQ3LDQwWiIgZmlsbD0iIzM3NDE1MSIvPgoJPHBhdGggZD0iTTQ4Ljg5LDM4LjgzSDQ3LjhhMi40LDIuNCwwLDAsMS0uOTEtLjEyLjc4Ljc4LDAsMCwxLS4zOS0uNTFsLTEtMi43SDM5Ljc0bC0xLDIuN2EuNzguNzgsMCwwLDEtLjM5LjUxLDIuNCwyLjQsMCwwLDEtLjkxLjEyaC0xcS0uNzMsMC0uNDgtLjY5bDUuMjUtMTMuNjVhMS4wNywxLjA3LDAsMCwxLC4zMy0uNDcsMSwxLDAsMCwxLC41NS0uMTFoMS4xMWExLjA2LDEuMDYsMCwwLDEsLjU3LjExLjkuOSwwLDAsMSwuMzIuNDVsNS4yNCwxMy42N1E0OS42MywzOC44Myw0OC44OSwzOC44M1ptLTYtMTEuMTNjLS4wOS0uNDMtLjE0LS43Ni0uMTctMWwwLS4zNmgtLjE1YTcuNzMsNy43MywwLDAsMS0uNDYsMi41NGwtMS42Miw0LjQ1SDQ0LjhMNDMuMiwyOC45QTEwLDEwLDAsMCwxLDQyLjg5LDI3LjdaIiBmaWxsPSIjMzc0MTUxIi8+Cjwvc3ZnPgo=", "partlycloudy": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+Cgk8ZGVmcz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImEiIHgxPSIxNi41IiB5MT0iMTkuNjciIHgyPSIyMS41IiB5Mj0iMjguMzMiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmJiZjI0Ii8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2ZiYmYyNCIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmNTllMGIiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iYiIgeDE9IjIyLjU2IiB5MT0iMjEuOTYiIHgyPSIzOS4yIiB5Mj0iNTAuOCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjZjNmN2ZlIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2RlZWFmYiIvPgoJCTwvbGluZWFyR3JhZGllbnQ+Cgk8L2RlZnM+Cgk8Y2lyY2xlIGN4PSIxOSIgY3k9IjI0IiByPSI1IiBzdHJva2U9IiNmOGFmMTgiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGZpbGw9InVybCgjYSkiLz4KCTxwYXRoIGQ9Ik0xOSwxNS42N1YxMi41bTAsMjNWMzIuMzNtNS44OS0xNC4yMiwyLjI0LTIuMjRNMTAuODcsMzIuMTNsMi4yNC0yLjI0bTAtMTEuNzgtMi4yNC0yLjI0TTI3LjEzLDMyLjEzbC0yLjI0LTIuMjRNNy41LDI0aDMuMTdNMzAuNSwyNEgyNy4zMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmJiZjI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIyIj4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InJvdGF0ZSIgdmFsdWVzPSIwIDE5IDI0OyAzNjAgMTkgMjQiIGR1cj0iNDVzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9wYXRoPgoJPHBhdGggZD0iTTQ2LjUsMzEuNWwtLjMyLDBhMTAuNDksMTAuNDksMCwwLDAtMTkuMTEtOCw3LDcsMCwwLDAtMTAuNTcsNiw3LjIxLDcuMjEsMCwwLDAsLjEsMS4xNEE3LjUsNy41LDAsMCwwLDE4LDQ1LjVhNC4xOSw0LjE5LDAsMCwwLC41LDB2MGgyOGE3LDcsMCwwLDAsMC0xNFoiIHN0cm9rZT0iI2U2ZWZmYyIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjAuNSIgZmlsbD0idXJsKCNiKSIvPgo8L3N2Zz4K", "partlycloudy_night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+Cgk8ZGVmcz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImEiIHgxPSIxMy41OCIgeTE9IjE1LjU3IiB4Mj0iMjQuMTUiIHkyPSIzMy44NyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM4NmMzZGIiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjODZjM2RiIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzVlYWZjZiIvPgoJCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJncmFkaWVudFRyYW5zZm9ybSIgdHlwZT0icm90YXRlIiB2YWx1ZXM9IjEwIDE5LjIyIDI0LjI5MzsgLTEwIDE5LjIyIDI0LjI5MzsgMTAgMTkuMjIgMjQuMjkzIiBkdXI9IjEwcyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iYiIgeDE9IjIyLjU2IiB5MT0iMjEuOTYiIHgyPSIzOS4yIiB5Mj0iNTAuOCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjZjNmN2ZlIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2RlZWFmYiIvPgoJCTwvbGluZWFyR3JhZGllbnQ+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNMjkuMzMsMjYuNjhBMTAuNjEsMTAuNjEsMCwwLDEsMTguNjUsMTYuMTQsMTAuNSwxMC41LDAsMCwxLDE5LDEzLjUsMTAuNTQsMTAuNTQsMCwxLDAsMzAuNSwyNi42MSwxMS40OCwxMS40OCwwLDAsMSwyOS4zMywyNi42OFoiIHN0cm9rZT0iIzcyYjlkNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2Utd2lkdGg9IjAuNSIgZmlsbD0idXJsKCNhKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJyb3RhdGUiIHZhbHVlcz0iLTEwIDE5LjIyIDI0LjI5MzsgMTAgMTkuMjIgMjQuMjkzOyAtMTAgMTkuMjIgMjQuMjkzIiBkdXI9IjEwcyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvcGF0aD4KCTxwYXRoIGQ9Ik00Ni41LDMxLjVsLS4zMiwwYTEwLjQ5LDEwLjQ5LDAsMCwwLTE5LjExLTgsNyw3LDAsMCwwLTEwLjU3LDYsNy4yMSw3LjIxLDAsMCwwLC4xLDEuMTRBNy41LDcuNSwwLDAsMCwxOCw0NS41YTQuMTksNC4xOSwwLDAsMCwuNSwwdjBoMjhhNyw3LDAsMCwwLDAtMTRaIiBzdHJva2U9IiNlNmVmZmMiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGZpbGw9InVybCgjYikiLz4KPC9zdmc+Cg==", "pouring": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjIuNTYiIHkxPSIyMS45NiIgeDI9IjM5LjIiIHkyPSI1MC44IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGVlYWZiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIyMi41MyIgeTE9IjQyLjk1IiB4Mj0iMjUuNDciIHkyPSI0OC4wNSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM0Mjg2ZWUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjNDI4NmVlIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA5NTBiYyIvPgoJCTwvbGluZWFyR3JhZGllbnQ+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJjIiB4MT0iMjkuNTMiIHkxPSI0Mi45NSIgeDI9IjMyLjQ3IiB5Mj0iNDguMDUiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJkIiB4MT0iMzYuNTMiIHkxPSI0Mi45NSIgeDI9IjM5LjQ3IiB5Mj0iNDguMDUiIHhsaW5rOmhyZWY9IiNiIi8+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNNDYuNSwzMS41bC0uMzIsMGExMC40OSwxMC40OSwwLDAsMC0xOS4xMS04LDcsNywwLDAsMC0xMC41Nyw2LDcuMjEsNy4yMSwwLDAsMCwuMSwxLjE0QTcuNSw3LjUsMCwwLDAsMTgsNDUuNWE0LjE5LDQuMTksMCwwLDAsLjUsMHYwaDI4YTcsNywwLDAsMCwwLTE0WiIgc3Ryb2tlPSIjZTZlZmZjIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSJ1cmwoI2EpIi8+Cgk8bGluZSB4MT0iMjQuMzkiIHkxPSI0My4wMyIgeDI9IjIzLjYxIiB5Mj0iNDcuOTciIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0idXJsKCNiKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iMSAtNTsgLTIgMTAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZSBhdHRyaWJ1dGVOYW1lPSJvcGFjaXR5IiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KCTxsaW5lIHgxPSIzMS4zOSIgeTE9IjQzLjAzIiB4Mj0iMzAuNjEiIHkyPSI0Ny45NyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlPSJ1cmwoI2MpIj4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIGJlZ2luPSItMC40cyIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDEwIiBkdXI9IjAuN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgYmVnaW49Ii0wLjRzIiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KCTxsaW5lIHgxPSIzOC4zOSIgeTE9IjQzLjAzIiB4Mj0iMzcuNjEiIHkyPSI0Ny45NyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlPSJ1cmwoI2QpIj4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIGJlZ2luPSItMC4ycyIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDEwIiBkdXI9IjAuN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgYmVnaW49Ii0wLjJzIiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KPC9zdmc+Cg==", "pouring_night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjIuNTYiIHkxPSIyMS45NiIgeDI9IjM5LjIiIHkyPSI1MC44IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGVlYWZiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIyMi41MyIgeTE9IjQyLjk1IiB4Mj0iMjUuNDciIHkyPSI0OC4wNSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM0Mjg2ZWUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjNDI4NmVlIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA5NTBiYyIvPgoJCTwvbGluZWFyR3JhZGllbnQ+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJjIiB4MT0iMjkuNTMiIHkxPSI0Mi45NSIgeDI9IjMyLjQ3IiB5Mj0iNDguMDUiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJkIiB4MT0iMzYuNTMiIHkxPSI0Mi45NSIgeDI9IjM5LjQ3IiB5Mj0iNDguMDUiIHhsaW5rOmhyZWY9IiNiIi8+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNNDYuNSwzMS41bC0uMzIsMGExMC40OSwxMC40OSwwLDAsMC0xOS4xMS04LDcsNywwLDAsMC0xMC41Nyw2LDcuMjEsNy4yMSwwLDAsMCwuMSwxLjE0QTcuNSw3LjUsMCwwLDAsMTgsNDUuNWE0LjE5LDQuMTksMCwwLDAsLjUsMHYwaDI4YTcsNywwLDAsMCwwLTE0WiIgc3Ryb2tlPSIjZTZlZmZjIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSJ1cmwoI2EpIi8+Cgk8bGluZSB4MT0iMjQuMzkiIHkxPSI0My4wMyIgeDI9IjIzLjYxIiB5Mj0iNDcuOTciIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0idXJsKCNiKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iMSAtNTsgLTIgMTAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZSBhdHRyaWJ1dGVOYW1lPSJvcGFjaXR5IiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KCTxsaW5lIHgxPSIzMS4zOSIgeTE9IjQzLjAzIiB4Mj0iMzAuNjEiIHkyPSI0Ny45NyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlPSJ1cmwoI2MpIj4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIGJlZ2luPSItMC40cyIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDEwIiBkdXI9IjAuN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgYmVnaW49Ii0wLjRzIiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KCTxsaW5lIHgxPSIzOC4zOSIgeTE9IjQzLjAzIiB4Mj0iMzcuNjEiIHkyPSI0Ny45NyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlPSJ1cmwoI2QpIj4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIGJlZ2luPSItMC4ycyIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDEwIiBkdXI9IjAuN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgYmVnaW49Ii0wLjJzIiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KPC9zdmc+Cg==", "rainy": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjIuNTYiIHkxPSIyMS45NiIgeDI9IjM5LjIiIHkyPSI1MC44IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGVlYWZiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIyMi41MyIgeTE9IjQyLjk1IiB4Mj0iMjUuNDciIHkyPSI0OC4wNSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM0Mjg2ZWUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjNDI4NmVlIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA5NTBiYyIvPgoJCTwvbGluZWFyR3JhZGllbnQ+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJjIiB4MT0iMjkuNTMiIHkxPSI0Mi45NSIgeDI9IjMyLjQ3IiB5Mj0iNDguMDUiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJkIiB4MT0iMzYuNTMiIHkxPSI0Mi45NSIgeDI9IjM5LjQ3IiB5Mj0iNDguMDUiIHhsaW5rOmhyZWY9IiNiIi8+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNNDYuNSwzMS41bC0uMzIsMGExMC40OSwxMC40OSwwLDAsMC0xOS4xMS04LDcsNywwLDAsMC0xMC41Nyw2LDcuMjEsNy4yMSwwLDAsMCwuMSwxLjE0QTcuNSw3LjUsMCwwLDAsMTgsNDUuNWE0LjE5LDQuMTksMCwwLDAsLjUsMHYwaDI4YTcsNywwLDAsMCwwLTE0WiIgc3Ryb2tlPSIjZTZlZmZjIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSJ1cmwoI2EpIi8+Cgk8bGluZSB4MT0iMjQuMzkiIHkxPSI0My4wMyIgeDI9IjIzLjYxIiB5Mj0iNDcuOTciIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0idXJsKCNiKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iMSAtNTsgLTIgMTAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZSBhdHRyaWJ1dGVOYW1lPSJvcGFjaXR5IiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KCTxsaW5lIHgxPSIzMS4zOSIgeTE9IjQzLjAzIiB4Mj0iMzAuNjEiIHkyPSI0Ny45NyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlPSJ1cmwoI2MpIj4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIGJlZ2luPSItMC40cyIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDEwIiBkdXI9IjAuN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgYmVnaW49Ii0wLjRzIiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KCTxsaW5lIHgxPSIzOC4zOSIgeTE9IjQzLjAzIiB4Mj0iMzcuNjEiIHkyPSI0Ny45NyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlPSJ1cmwoI2QpIj4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIGJlZ2luPSItMC4ycyIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDEwIiBkdXI9IjAuN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgYmVnaW49Ii0wLjJzIiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KPC9zdmc+Cg==", "rainy_night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjIuNTYiIHkxPSIyMS45NiIgeDI9IjM5LjIiIHkyPSI1MC44IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGVlYWZiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIyMi41MyIgeTE9IjQyLjk1IiB4Mj0iMjUuNDciIHkyPSI0OC4wNSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM0Mjg2ZWUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjNDI4NmVlIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA5NTBiYyIvPgoJCTwvbGluZWFyR3JhZGllbnQ+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJjIiB4MT0iMjkuNTMiIHkxPSI0Mi45NSIgeDI9IjMyLjQ3IiB5Mj0iNDguMDUiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJkIiB4MT0iMzYuNTMiIHkxPSI0Mi45NSIgeDI9IjM5LjQ3IiB5Mj0iNDguMDUiIHhsaW5rOmhyZWY9IiNiIi8+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNNDYuNSwzMS41bC0uMzIsMGExMC40OSwxMC40OSwwLDAsMC0xOS4xMS04LDcsNywwLDAsMC0xMC41Nyw2LDcuMjEsNy4yMSwwLDAsMCwuMSwxLjE0QTcuNSw3LjUsMCwwLDAsMTgsNDUuNWE0LjE5LDQuMTksMCwwLDAsLjUsMHYwaDI4YTcsNywwLDAsMCwwLTE0WiIgc3Ryb2tlPSIjZTZlZmZjIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSJ1cmwoI2EpIi8+Cgk8bGluZSB4MT0iMjQuMzkiIHkxPSI0My4wMyIgeDI9IjIzLjYxIiB5Mj0iNDcuOTciIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0idXJsKCNiKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iMSAtNTsgLTIgMTAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZSBhdHRyaWJ1dGVOYW1lPSJvcGFjaXR5IiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KCTxsaW5lIHgxPSIzMS4zOSIgeTE9IjQzLjAzIiB4Mj0iMzAuNjEiIHkyPSI0Ny45NyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlPSJ1cmwoI2MpIj4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIGJlZ2luPSItMC40cyIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDEwIiBkdXI9IjAuN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgYmVnaW49Ii0wLjRzIiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KCTxsaW5lIHgxPSIzOC4zOSIgeTE9IjQzLjAzIiB4Mj0iMzcuNjEiIHkyPSI0Ny45NyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlPSJ1cmwoI2QpIj4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIGJlZ2luPSItMC4ycyIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDEwIiBkdXI9IjAuN3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgYmVnaW49Ii0wLjJzIiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMC43cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KPC9zdmc+Cg==", "smoke-particles": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMzAuMjUiIHkxPSIzOS40IiB4Mj0iMzMuMjUiIHkyPSI0NC42IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2I4YmRjNiIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNiOGJkYzYiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjYTVhYWIyIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIyMy41IiB5MT0iMjkuMSIgeDI9IjI4IiB5Mj0iMzYuOSIgeGxpbms6aHJlZj0iI2EiLz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImMiIHgxPSIzMy43NSIgeTE9IjE5LjgiIHgyPSIzOS43NSIgeTI9IjMwLjIiIHhsaW5rOmhyZWY9IiNhIi8+Cgk8L2RlZnM+Cgk8Y2lyY2xlIGN4PSIzMS43NSIgY3k9IjQyIiByPSIzIiBzdHJva2U9IiNhZmI0YmMiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGZpbGw9InVybCgjYSkiPgoJCTxhbmltYXRlVHJhbnNmb3JtIGF0dHJpYnV0ZU5hbWU9InRyYW5zZm9ybSIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjAgMDsgMCAtMTc7IiBkdXI9IjNzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9Im9wYWNpdHkiIHZhbHVlcz0iMDsgMTsgMTsgMTsgMCIgZHVyPSIzcyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZSBhdHRyaWJ1dGVOYW1lPSJyIiB2YWx1ZXM9IjM7IDQuNTsgNiIgZHVyPSIzcyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvY2lyY2xlPgoJPGNpcmNsZSBjeD0iMjUuNzUiIGN5PSI0MiIgcj0iNC41IiBzdHJva2U9IiNhZmI0YmMiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGZpbGw9InVybCgjYikiPgoJCTxhbmltYXRlVHJhbnNmb3JtIGF0dHJpYnV0ZU5hbWU9InRyYW5zZm9ybSIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjAgMDsgMCAtMTc7IiBkdXI9IjNzIiBiZWdpbj0iLTFzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9Im9wYWNpdHkiIHZhbHVlcz0iMDsgMTsgMTsgMTsgMCIgZHVyPSIzcyIgYmVnaW49Ii0xcyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZSBhdHRyaWJ1dGVOYW1lPSJyIiB2YWx1ZXM9IjM7IDQuNTsgNiIgZHVyPSIzcyIgYmVnaW49Ii0xcyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZSBhdHRyaWJ1dGVOYW1lPSJjeCIgdmFsdWVzPSIzMS43NTsgMjUuNzUiIGR1cj0iM3MiIGJlZ2luPSItMXMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2NpcmNsZT4KCTxjaXJjbGUgY3g9IjM2Ljc1IiBjeT0iNDIiIHI9IjYiIHN0cm9rZT0iI2FmYjRiYyIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjAuNSIgZmlsbD0idXJsKCNjKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iMCAwOyAwIC0xNzsiIGR1cj0iM3MiIGJlZ2luPSItMnMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIwOyAxOyAxOyAxOyAwIiBkdXI9IjNzIiBiZWdpbj0iLTJzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9InIiIHZhbHVlcz0iMzsgNC41OyA2IiBkdXI9IjNzIiBiZWdpbj0iLTJzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9ImN4IiB2YWx1ZXM9IjMxLjc1OyAzNi43NSIgZHVyPSIzcyIgYmVnaW49Ii0ycyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvY2lyY2xlPgo8L3N2Zz4K", "smoke": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjIuNTYiIHkxPSIyMS45NiIgeDI9IjM5LjIiIHkyPSI1MC44IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGVlYWZiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIzMC4yNSIgeTE9IjQ4LjQiIHgyPSIzMy4yNSIgeTI9IjUzLjYiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjYjhiZGM2Ii8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2I4YmRjNiIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNhNWFhYjIiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iYyIgeDE9IjIzLjUiIHkxPSIzOC4xIiB4Mj0iMjgiIHkyPSI0NS45IiB4bGluazpocmVmPSIjYiIvPgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iZCIgeDE9IjMzLjc1IiB5MT0iMjguOCIgeDI9IjM5Ljc1IiB5Mj0iMzkuMiIgeGxpbms6aHJlZj0iI2IiLz4KCTwvZGVmcz4KCTxwYXRoIGQ9Ik00Ni41LDMxLjVsLS4zMiwwYTEwLjQ5LDEwLjQ5LDAsMCwwLTE5LjExLTgsNyw3LDAsMCwwLTEwLjU3LDYsNy4yMSw3LjIxLDAsMCwwLC4xLDEuMTRBNy41LDcuNSwwLDAsMCwxOCw0NS41YTQuMTksNC4xOSwwLDAsMCwuNSwwdjBoMjhhNyw3LDAsMCwwLDAtMTRaIiBzdHJva2U9IiNlNmVmZmMiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGZpbGw9InVybCgjYSkiLz4KCTxjaXJjbGUgY3g9IjMxLjc1IiBjeT0iNTEiIHI9IjMiIHN0cm9rZT0iI2FmYjRiYyIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjAuNSIgZmlsbD0idXJsKCNiKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iMCAwOyAwIC0xNzsiIGR1cj0iM3MiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIwOyAxOyAxOyAxOyAwIiBkdXI9IjNzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9InIiIHZhbHVlcz0iMzsgNC41OyA2IiBkdXI9IjNzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9jaXJjbGU+Cgk8Y2lyY2xlIGN4PSIyNS43NSIgY3k9IjUxIiByPSI0LjUiIHN0cm9rZT0iI2FmYjRiYyIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjAuNSIgZmlsbD0idXJsKCNjKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIHZhbHVlcz0iMCAwOyAwIC0xNzsiIGR1cj0iM3MiIGJlZ2luPSItMXMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIwOyAxOyAxOyAxOyAwIiBkdXI9IjNzIiBiZWdpbj0iLTFzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9InIiIHZhbHVlcz0iMzsgNC41OyA2IiBkdXI9IjNzIiBiZWdpbj0iLTFzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9ImN4IiB2YWx1ZXM9IjMxLjc1OyAyNS43NSIgZHVyPSIzcyIgYmVnaW49Ii0xcyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvY2lyY2xlPgoJPGNpcmNsZSBjeD0iMzYuNzUiIGN5PSI1MSIgcj0iNiIgc3Ryb2tlPSIjYWZiNGJjIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSJ1cmwoI2QpIj4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InRyYW5zbGF0ZSIgdmFsdWVzPSIwIDA7IDAgLTE3OyIgZHVyPSIzcyIgYmVnaW49Ii0ycyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZSBhdHRyaWJ1dGVOYW1lPSJvcGFjaXR5IiB2YWx1ZXM9IjA7IDE7IDE7IDE7IDAiIGR1cj0iM3MiIGJlZ2luPSItMnMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0iciIgdmFsdWVzPSIzOyA0LjU7IDYiIGR1cj0iM3MiIGJlZ2luPSItMnMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0iY3giIHZhbHVlcz0iMzEuNzU7IDM2Ljc1IiBkdXI9IjNzIiBiZWdpbj0iLTJzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9jaXJjbGU+Cjwvc3ZnPgo=", "snowy-rainy": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjIuNTYiIHkxPSIyMS45NiIgeDI9IjM5LjIiIHkyPSI1MC44IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGVlYWZiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIyMy4xMiIgeTE9IjQzLjQ4IiB4Mj0iMjQuODgiIHkyPSI0Ni41MiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM4NmMzZGIiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjODZjM2RiIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzVlYWZjZiIvPgoJCTwvbGluZWFyR3JhZGllbnQ+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJjIiB4MT0iMjIuNjciIHkxPSI0Mi42OSIgeDI9IjI1LjMzIiB5Mj0iNDcuMzEiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJkIiB4MT0iMzcuMTIiIHkxPSI0My40OCIgeDI9IjM4Ljg4IiB5Mj0iNDYuNTIiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJlIiB4MT0iMzYuNjciIHkxPSI0Mi42OSIgeDI9IjM5LjMzIiB5Mj0iNDcuMzEiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJmIiB4MT0iMjMuMzEiIHkxPSI0NC4zIiB4Mj0iMjQuNjkiIHkyPSI0Ni43IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzQyODZlZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiM0Mjg2ZWUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDk1MGJjIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIzMC4zMSIgeTE9IjQ0LjMiIHgyPSIzMS42OSIgeTI9IjQ2LjciIHhsaW5rOmhyZWY9IiNmIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJoIiB4MT0iMzcuMzEiIHkxPSI0NC4zIiB4Mj0iMzguNjkiIHkyPSI0Ni43IiB4bGluazpocmVmPSIjZiIvPgoJPC9kZWZzPgoJPHBhdGggZD0iTTQ2LjUsMzEuNWwtLjMyLDBhMTAuNDksMTAuNDksMCwwLDAtMTkuMTEtOCw3LDcsMCwwLDAtMTAuNTcsNiw3LjIxLDcuMjEsMCwwLDAsLjEsMS4xNEE3LjUsNy41LDAsMCwwLDE4LDQ1LjVhNC4xOSw0LjE5LDAsMCwwLC41LDB2MGgyOGE3LDcsMCwwLDAsMC0xNFoiIHN0cm9rZT0iI2U2ZWZmYyIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjAuNSIgZmlsbD0idXJsKCNhKSIvPgoJPGc+CgkJPGNpcmNsZSBjeD0iMjQiIGN5PSI0NSIgcj0iMS4yNSIgZmlsbD0ibm9uZSIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2U9InVybCgjYikiLz4KCQk8cGF0aCBkPSJNMjYuMTcsNDYuMjVsLTEuMDktLjYzbS0yLjE2LTEuMjQtMS4wOS0uNjNNMjQsNDIuNXYxLjI1bTAsMy43NVY0Ni4yNW0tMS4wOC0uNjMtMS4wOS42M200LjM0LTIuNS0xLjA5LjYzIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlPSJ1cmwoI2MpIi8+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIGFkZGl0aXZlPSJzdW0iIHZhbHVlcz0iMSAtNjsgLTEgMTIiIGJlZ2luPSItMnMiIGR1cj0iNHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJyb3RhdGUiIGFkZGl0aXZlPSJzdW0iIHZhbHVlcz0iMCAyNCA0NTsgMzYwIDI0IDQ1IiBkdXI9IjlzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9Im9wYWNpdHkiIHZhbHVlcz0iMDsxOzE7MTswIiBiZWdpbj0iLTJzIiBkdXI9IjRzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9nPgoJPGc+CgkJPGNpcmNsZSBjeD0iMzgiIGN5PSI0NSIgcj0iMS4yNSIgZmlsbD0ibm9uZSIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2U9InVybCgjZCkiLz4KCQk8cGF0aCBkPSJNNDAuMTcsNDYuMjVsLTEuMDktLjYzbS0yLjE2LTEuMjQtMS4wOS0uNjNNMzgsNDIuNXYxLjI1bTAsMy43NVY0Ni4yNW0tMS4wOC0uNjMtMS4wOS42M200LjM0LTIuNS0xLjA5LjYzIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlPSJ1cmwoI2UpIi8+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIGFkZGl0aXZlPSJzdW0iIHZhbHVlcz0iMSAtNjsgLTEgMTIiIGJlZ2luPSItMXMiIGR1cj0iNHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJyb3RhdGUiIGFkZGl0aXZlPSJzdW0iIHZhbHVlcz0iMCAzOCA0NTsgMzYwIDM4IDQ1IiBkdXI9IjlzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9Im9wYWNpdHkiIHZhbHVlcz0iMDsxOzE7MTswIiBiZWdpbj0iLTFzIiBkdXI9IjRzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9nPgoJPGxpbmUgeDE9IjI0LjA4IiB5MT0iNDUuMDEiIHgyPSIyMy45MiIgeTI9IjQ1Ljk5IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2U9InVybCgjZikiPgoJCTxhbmltYXRlVHJhbnNmb3JtIGF0dHJpYnV0ZU5hbWU9InRyYW5zZm9ybSIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDEwIiBkdXI9IjEuNXMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIwOzE7MTswIiBkdXI9IjEuNXMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2xpbmU+Cgk8bGluZSB4MT0iMzEuMDgiIHkxPSI0NS4wMSIgeDI9IjMwLjkyIiB5Mj0iNDUuOTkiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0idXJsKCNnKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIGJlZ2luPSItMC41cyIgdmFsdWVzPSIxIC01OyAtMiAxMCIgZHVyPSIxLjVzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9Im9wYWNpdHkiIGJlZ2luPSItMC41cyIgdmFsdWVzPSIwOzE7MTswIiBkdXI9IjEuNXMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2xpbmU+Cgk8bGluZSB4MT0iMzguMDgiIHkxPSI0NS4wMSIgeDI9IjM3LjkyIiB5Mj0iNDUuOTkiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0idXJsKCNoKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIGJlZ2luPSItMXMiIHZhbHVlcz0iMSAtNTsgLTIgMTAiIGR1cj0iMS41cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZSBhdHRyaWJ1dGVOYW1lPSJvcGFjaXR5IiBiZWdpbj0iLTFzIiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMS41cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KPC9zdmc+Cg==", "snowy-rainy_night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjIuNTYiIHkxPSIyMS45NiIgeDI9IjM5LjIiIHkyPSI1MC44IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGVlYWZiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIyMy4xMiIgeTE9IjQzLjQ4IiB4Mj0iMjQuODgiIHkyPSI0Ni41MiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM4NmMzZGIiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjODZjM2RiIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzVlYWZjZiIvPgoJCTwvbGluZWFyR3JhZGllbnQ+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJjIiB4MT0iMjIuNjciIHkxPSI0Mi42OSIgeDI9IjI1LjMzIiB5Mj0iNDcuMzEiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJkIiB4MT0iMzcuMTIiIHkxPSI0My40OCIgeDI9IjM4Ljg4IiB5Mj0iNDYuNTIiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJlIiB4MT0iMzYuNjciIHkxPSI0Mi42OSIgeDI9IjM5LjMzIiB5Mj0iNDcuMzEiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJmIiB4MT0iMjMuMzEiIHkxPSI0NC4zIiB4Mj0iMjQuNjkiIHkyPSI0Ni43IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzQyODZlZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiM0Mjg2ZWUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDk1MGJjIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIzMC4zMSIgeTE9IjQ0LjMiIHgyPSIzMS42OSIgeTI9IjQ2LjciIHhsaW5rOmhyZWY9IiNmIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJoIiB4MT0iMzcuMzEiIHkxPSI0NC4zIiB4Mj0iMzguNjkiIHkyPSI0Ni43IiB4bGluazpocmVmPSIjZiIvPgoJPC9kZWZzPgoJPHBhdGggZD0iTTQ2LjUsMzEuNWwtLjMyLDBhMTAuNDksMTAuNDksMCwwLDAtMTkuMTEtOCw3LDcsMCwwLDAtMTAuNTcsNiw3LjIxLDcuMjEsMCwwLDAsLjEsMS4xNEE3LjUsNy41LDAsMCwwLDE4LDQ1LjVhNC4xOSw0LjE5LDAsMCwwLC41LDB2MGgyOGE3LDcsMCwwLDAsMC0xNFoiIHN0cm9rZT0iI2U2ZWZmYyIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjAuNSIgZmlsbD0idXJsKCNhKSIvPgoJPGc+CgkJPGNpcmNsZSBjeD0iMjQiIGN5PSI0NSIgcj0iMS4yNSIgZmlsbD0ibm9uZSIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2U9InVybCgjYikiLz4KCQk8cGF0aCBkPSJNMjYuMTcsNDYuMjVsLTEuMDktLjYzbS0yLjE2LTEuMjQtMS4wOS0uNjNNMjQsNDIuNXYxLjI1bTAsMy43NVY0Ni4yNW0tMS4wOC0uNjMtMS4wOS42M200LjM0LTIuNS0xLjA5LjYzIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlPSJ1cmwoI2MpIi8+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIGFkZGl0aXZlPSJzdW0iIHZhbHVlcz0iMSAtNjsgLTEgMTIiIGJlZ2luPSItMnMiIGR1cj0iNHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJyb3RhdGUiIGFkZGl0aXZlPSJzdW0iIHZhbHVlcz0iMCAyNCA0NTsgMzYwIDI0IDQ1IiBkdXI9IjlzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9Im9wYWNpdHkiIHZhbHVlcz0iMDsxOzE7MTswIiBiZWdpbj0iLTJzIiBkdXI9IjRzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9nPgoJPGc+CgkJPGNpcmNsZSBjeD0iMzgiIGN5PSI0NSIgcj0iMS4yNSIgZmlsbD0ibm9uZSIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2U9InVybCgjZCkiLz4KCQk8cGF0aCBkPSJNNDAuMTcsNDYuMjVsLTEuMDktLjYzbS0yLjE2LTEuMjQtMS4wOS0uNjNNMzgsNDIuNXYxLjI1bTAsMy43NVY0Ni4yNW0tMS4wOC0uNjMtMS4wOS42M200LjM0LTIuNS0xLjA5LjYzIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlPSJ1cmwoI2UpIi8+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIGFkZGl0aXZlPSJzdW0iIHZhbHVlcz0iMSAtNjsgLTEgMTIiIGJlZ2luPSItMXMiIGR1cj0iNHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJyb3RhdGUiIGFkZGl0aXZlPSJzdW0iIHZhbHVlcz0iMCAzOCA0NTsgMzYwIDM4IDQ1IiBkdXI9IjlzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9Im9wYWNpdHkiIHZhbHVlcz0iMDsxOzE7MTswIiBiZWdpbj0iLTFzIiBkdXI9IjRzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9nPgoJPGxpbmUgeDE9IjI0LjA4IiB5MT0iNDUuMDEiIHgyPSIyMy45MiIgeTI9IjQ1Ljk5IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2U9InVybCgjZikiPgoJCTxhbmltYXRlVHJhbnNmb3JtIGF0dHJpYnV0ZU5hbWU9InRyYW5zZm9ybSIgdHlwZT0idHJhbnNsYXRlIiB2YWx1ZXM9IjEgLTU7IC0yIDEwIiBkdXI9IjEuNXMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIwOzE7MTswIiBkdXI9IjEuNXMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2xpbmU+Cgk8bGluZSB4MT0iMzEuMDgiIHkxPSI0NS4wMSIgeDI9IjMwLjkyIiB5Mj0iNDUuOTkiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0idXJsKCNnKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIGJlZ2luPSItMC41cyIgdmFsdWVzPSIxIC01OyAtMiAxMCIgZHVyPSIxLjVzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJCTxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9Im9wYWNpdHkiIGJlZ2luPSItMC41cyIgdmFsdWVzPSIwOzE7MTswIiBkdXI9IjEuNXMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2xpbmU+Cgk8bGluZSB4MT0iMzguMDgiIHkxPSI0NS4wMSIgeDI9IjM3LjkyIiB5Mj0iNDUuOTkiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZT0idXJsKCNoKSI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJ0cmFuc2xhdGUiIGJlZ2luPSItMXMiIHZhbHVlcz0iMSAtNTsgLTIgMTAiIGR1cj0iMS41cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZSBhdHRyaWJ1dGVOYW1lPSJvcGFjaXR5IiBiZWdpbj0iLTFzIiB2YWx1ZXM9IjA7MTsxOzAiIGR1cj0iMS41cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvbGluZT4KPC9zdmc+Cg==", "snowy": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjIuNTYiIHkxPSIyMS45NiIgeDI9IjM5LjIiIHkyPSI1MC44IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGVlYWZiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIzMC4xMiIgeTE9IjQzLjQ4IiB4Mj0iMzEuODgiIHkyPSI0Ni41MiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM4NmMzZGIiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjODZjM2RiIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzVlYWZjZiIvPgoJCTwvbGluZWFyR3JhZGllbnQ+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJjIiB4MT0iMjkuNjciIHkxPSI0Mi42OSIgeDI9IjMyLjMzIiB5Mj0iNDcuMzEiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJkIiB4MT0iMjMuMTIiIHkxPSI0My40OCIgeDI9IjI0Ljg4IiB5Mj0iNDYuNTIiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJlIiB4MT0iMjIuNjciIHkxPSI0Mi42OSIgeDI9IjI1LjMzIiB5Mj0iNDcuMzEiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJmIiB4MT0iMzcuMTIiIHkxPSI0My40OCIgeDI9IjM4Ljg4IiB5Mj0iNDYuNTIiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMzYuNjciIHkxPSI0Mi42OSIgeDI9IjM5LjMzIiB5Mj0iNDcuMzEiIHhsaW5rOmhyZWY9IiNiIi8+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNNDYuNSwzMS41bC0uMzIsMGExMC40OSwxMC40OSwwLDAsMC0xOS4xMS04LDcsNywwLDAsMC0xMC41Nyw2LDcuMjEsNy4yMSwwLDAsMCwuMSwxLjE0QTcuNSw3LjUsMCwwLDAsMTgsNDUuNWE0LjE5LDQuMTksMCwwLDAsLjUsMHYwaDI4YTcsNywwLDAsMCwwLTE0WiIgc3Ryb2tlPSIjZTZlZmZjIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSJ1cmwoI2EpIi8+Cgk8Zz4KCQk8Y2lyY2xlIGN4PSIzMSIgY3k9IjQ1IiByPSIxLjI1IiBmaWxsPSJub25lIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZT0idXJsKCNiKSIvPgoJCTxwYXRoIGQ9Ik0zMy4xNyw0Ni4yNWwtMS4wOS0uNjNtLTIuMTYtMS4yNC0xLjA5LS42M00zMSw0Mi41djEuMjVtMCwzLjc1VjQ2LjI1bS0xLjA4LS42My0xLjA5LjYzbTQuMzQtMi41LTEuMDkuNjMiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2U9InVybCgjYykiLz4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InRyYW5zbGF0ZSIgYWRkaXRpdmU9InN1bSIgdmFsdWVzPSItMSAtNjsgMSAxMiIgZHVyPSI0cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InJvdGF0ZSIgYWRkaXRpdmU9InN1bSIgdmFsdWVzPSIwIDMxIDQ1OyAzNjAgMzEgNDUiIGR1cj0iOXMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIwOzE7MTsxOzAiIGR1cj0iNHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2c+Cgk8Zz4KCQk8Y2lyY2xlIGN4PSIyNCIgY3k9IjQ1IiByPSIxLjI1IiBmaWxsPSJub25lIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZT0idXJsKCNkKSIvPgoJCTxwYXRoIGQ9Ik0yNi4xNyw0Ni4yNWwtMS4wOS0uNjNtLTIuMTYtMS4yNC0xLjA5LS42M00yNCw0Mi41djEuMjVtMCwzLjc1VjQ2LjI1bS0xLjA4LS42My0xLjA5LjYzbTQuMzQtMi41LTEuMDkuNjMiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2U9InVybCgjZSkiLz4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InRyYW5zbGF0ZSIgYWRkaXRpdmU9InN1bSIgdmFsdWVzPSIxIC02OyAtMSAxMiIgYmVnaW49Ii0ycyIgZHVyPSI0cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InJvdGF0ZSIgYWRkaXRpdmU9InN1bSIgdmFsdWVzPSIwIDI0IDQ1OyAzNjAgMjQgNDUiIGR1cj0iOXMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIwOzE7MTsxOzAiIGJlZ2luPSItMnMiIGR1cj0iNHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2c+Cgk8Zz4KCQk8Y2lyY2xlIGN4PSIzOCIgY3k9IjQ1IiByPSIxLjI1IiBmaWxsPSJub25lIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZT0idXJsKCNmKSIvPgoJCTxwYXRoIGQ9Ik00MC4xNyw0Ni4yNWwtMS4wOS0uNjNtLTIuMTYtMS4yNC0xLjA5LS42M00zOCw0Mi41djEuMjVtMCwzLjc1VjQ2LjI1bS0xLjA4LS42My0xLjA5LjYzbTQuMzQtMi41LTEuMDkuNjMiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2U9InVybCgjZykiLz4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InRyYW5zbGF0ZSIgYWRkaXRpdmU9InN1bSIgdmFsdWVzPSIxIC02OyAtMSAxMiIgYmVnaW49Ii0xcyIgZHVyPSI0cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InJvdGF0ZSIgYWRkaXRpdmU9InN1bSIgdmFsdWVzPSIwIDM4IDQ1OyAzNjAgMzggNDUiIGR1cj0iOXMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIwOzE7MTsxOzAiIGJlZ2luPSItMXMiIGR1cj0iNHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2c+Cjwvc3ZnPgo=", "snowy_night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjIuNTYiIHkxPSIyMS45NiIgeDI9IjM5LjIiIHkyPSI1MC44IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CgkJCTxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2YzZjdmZSIvPgoJCQk8c3RvcCBvZmZzZXQ9IjAuNDUiIHN0b3AtY29sb3I9IiNmM2Y3ZmUiLz4KCQkJPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZGVlYWZiIi8+CgkJPC9saW5lYXJHcmFkaWVudD4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIzMC4xMiIgeTE9IjQzLjQ4IiB4Mj0iMzEuODgiIHkyPSI0Ni41MiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiM4NmMzZGIiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjODZjM2RiIi8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzVlYWZjZiIvPgoJCTwvbGluZWFyR3JhZGllbnQ+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJjIiB4MT0iMjkuNjciIHkxPSI0Mi42OSIgeDI9IjMyLjMzIiB5Mj0iNDcuMzEiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJkIiB4MT0iMjMuMTIiIHkxPSI0My40OCIgeDI9IjI0Ljg4IiB5Mj0iNDYuNTIiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJlIiB4MT0iMjIuNjciIHkxPSI0Mi42OSIgeDI9IjI1LjMzIiB5Mj0iNDcuMzEiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJmIiB4MT0iMzcuMTIiIHkxPSI0My40OCIgeDI9IjM4Ljg4IiB5Mj0iNDYuNTIiIHhsaW5rOmhyZWY9IiNiIi8+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMzYuNjciIHkxPSI0Mi42OSIgeDI9IjM5LjMzIiB5Mj0iNDcuMzEiIHhsaW5rOmhyZWY9IiNiIi8+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNNDYuNSwzMS41bC0uMzIsMGExMC40OSwxMC40OSwwLDAsMC0xOS4xMS04LDcsNywwLDAsMC0xMC41Nyw2LDcuMjEsNy4yMSwwLDAsMCwuMSwxLjE0QTcuNSw3LjUsMCwwLDAsMTgsNDUuNWE0LjE5LDQuMTksMCwwLDAsLjUsMHYwaDI4YTcsNywwLDAsMCwwLTE0WiIgc3Ryb2tlPSIjZTZlZmZjIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSJ1cmwoI2EpIi8+Cgk8Zz4KCQk8Y2lyY2xlIGN4PSIzMSIgY3k9IjQ1IiByPSIxLjI1IiBmaWxsPSJub25lIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZT0idXJsKCNiKSIvPgoJCTxwYXRoIGQ9Ik0zMy4xNyw0Ni4yNWwtMS4wOS0uNjNtLTIuMTYtMS4yNC0xLjA5LS42M00zMSw0Mi41djEuMjVtMCwzLjc1VjQ2LjI1bS0xLjA4LS42My0xLjA5LjYzbTQuMzQtMi41LTEuMDkuNjMiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2U9InVybCgjYykiLz4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InRyYW5zbGF0ZSIgYWRkaXRpdmU9InN1bSIgdmFsdWVzPSItMSAtNjsgMSAxMiIgZHVyPSI0cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InJvdGF0ZSIgYWRkaXRpdmU9InN1bSIgdmFsdWVzPSIwIDMxIDQ1OyAzNjAgMzEgNDUiIGR1cj0iOXMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIwOzE7MTsxOzAiIGR1cj0iNHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2c+Cgk8Zz4KCQk8Y2lyY2xlIGN4PSIyNCIgY3k9IjQ1IiByPSIxLjI1IiBmaWxsPSJub25lIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZT0idXJsKCNkKSIvPgoJCTxwYXRoIGQ9Ik0yNi4xNyw0Ni4yNWwtMS4wOS0uNjNtLTIuMTYtMS4yNC0xLjA5LS42M00yNCw0Mi41djEuMjVtMCwzLjc1VjQ2LjI1bS0xLjA4LS42My0xLjA5LjYzbTQuMzQtMi41LTEuMDkuNjMiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2U9InVybCgjZSkiLz4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InRyYW5zbGF0ZSIgYWRkaXRpdmU9InN1bSIgdmFsdWVzPSIxIC02OyAtMSAxMiIgYmVnaW49Ii0ycyIgZHVyPSI0cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InJvdGF0ZSIgYWRkaXRpdmU9InN1bSIgdmFsdWVzPSIwIDI0IDQ1OyAzNjAgMjQgNDUiIGR1cj0iOXMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIwOzE7MTsxOzAiIGJlZ2luPSItMnMiIGR1cj0iNHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2c+Cgk8Zz4KCQk8Y2lyY2xlIGN4PSIzOCIgY3k9IjQ1IiByPSIxLjI1IiBmaWxsPSJub25lIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZT0idXJsKCNmKSIvPgoJCTxwYXRoIGQ9Ik00MC4xNyw0Ni4yNWwtMS4wOS0uNjNtLTIuMTYtMS4yNC0xLjA5LS42M00zOCw0Mi41djEuMjVtMCwzLjc1VjQ2LjI1bS0xLjA4LS42My0xLjA5LjYzbTQuMzQtMi41LTEuMDkuNjMiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2U9InVybCgjZykiLz4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InRyYW5zbGF0ZSIgYWRkaXRpdmU9InN1bSIgdmFsdWVzPSIxIC02OyAtMSAxMiIgYmVnaW49Ii0xcyIgZHVyPSI0cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8YW5pbWF0ZVRyYW5zZm9ybSBhdHRyaWJ1dGVOYW1lPSJ0cmFuc2Zvcm0iIHR5cGU9InJvdGF0ZSIgYWRkaXRpdmU9InN1bSIgdmFsdWVzPSIwIDM4IDQ1OyAzNjAgMzggNDUiIGR1cj0iOXMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ib3BhY2l0eSIgdmFsdWVzPSIwOzE7MTsxOzAiIGJlZ2luPSItMXMiIGR1cj0iNHMiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIi8+Cgk8L2c+Cjwvc3ZnPgo=", "sunny": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+Cgk8ZGVmcz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImEiIHgxPSIyNi43NSIgeTE9IjIyLjkxIiB4Mj0iMzcuMjUiIHkyPSI0MS4wOSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmYmJmMjQiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjZmJiZjI0Ii8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2Y1OWUwYiIvPgoJCTwvbGluZWFyR3JhZGllbnQ+Cgk8L2RlZnM+Cgk8Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIxMC41IiBzdHJva2U9IiNmOGFmMTgiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGZpbGw9InVybCgjYSkiLz4KCTxwYXRoIGQ9Ik0zMiwxNS43MVY5LjVtMCw0NVY0OC4yOU00My41MiwyMC40OGw0LjM5LTQuMzlNMTYuMDksNDcuOTFsNC4zOS00LjM5bTAtMjMtNC4zOS00LjM5TTQ3LjkxLDQ3LjkxbC00LjM5LTQuMzlNMTUuNzEsMzJIOS41bTQ1LDBINDguMjkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZiYmYyNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMyI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiBkdXI9IjQ1cyIgdmFsdWVzPSIwIDMyIDMyOyAzNjAgMzIgMzIiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIiB0eXBlPSJyb3RhdGUiLz4KCTwvcGF0aD4KPC9zdmc+Cg==", "sunny_night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+Cgk8ZGVmcz4KCQk8bGluZWFyR3JhZGllbnQgaWQ9ImEiIHgxPSIyNi43NSIgeTE9IjIyLjkxIiB4Mj0iMzcuMjUiIHkyPSI0MS4wOSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgoJCQk8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmYmJmMjQiLz4KCQkJPHN0b3Agb2Zmc2V0PSIwLjQ1IiBzdG9wLWNvbG9yPSIjZmJiZjI0Ii8+CgkJCTxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2Y1OWUwYiIvPgoJCTwvbGluZWFyR3JhZGllbnQ+Cgk8L2RlZnM+Cgk8Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIxMC41IiBzdHJva2U9IiNmOGFmMTgiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGZpbGw9InVybCgjYSkiLz4KCTxwYXRoIGQ9Ik0zMiwxNS43MVY5LjVtMCw0NVY0OC4yOU00My41MiwyMC40OGw0LjM5LTQuMzlNMTYuMDksNDcuOTFsNC4zOS00LjM5bTAtMjMtNC4zOS00LjM5TTQ3LjkxLDQ3LjkxbC00LjM5LTQuMzlNMTUuNzEsMzJIOS41bTQ1LDBINDguMjkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZiYmYyNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS13aWR0aD0iMyI+CgkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiBkdXI9IjQ1cyIgdmFsdWVzPSIwIDMyIDMyOyAzNjAgMzIgMzIiIHJlcGVhdENvdW50PSJpbmRlZmluaXRlIiB0eXBlPSJyb3RhdGUiLz4KCTwvcGF0aD4KPC9zdmc+Cg==", "sunrise": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+Cgk8ZGVmcz4KCQk8Y2xpcFBhdGggaWQ9ImEiPgoJCQk8cmVjdCB5PSI3LjUiIHdpZHRoPSI2NCIgaGVpZ2h0PSIzMiIgZmlsbD0ibm9uZSIvPgoJCTwvY2xpcFBhdGg+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJiIiB4MT0iMjYuNzUiIHkxPSIyOS45MSIgeDI9IjM3LjI1IiB5Mj0iNDguMDkiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmJiZjI0Ii8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2ZiYmYyNCIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmNTllMGIiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJPC9kZWZzPgoJPGcgY2xpcC1wYXRoPSJ1cmwoI2EpIj4KCQk8Y2lyY2xlIGN4PSIzMiIgY3k9IjM5IiByPSIxMC41IiBzdHJva2U9IiNmOGFmMTgiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGZpbGw9InVybCgjYikiLz4KCQk8cGF0aCBkPSJNMzIsMjIuNzFWMTYuNW0wLDQ1VjU1LjI5TTQzLjUyLDI3LjQ4bDQuMzktNC4zOU0xNi4wOSw1NC45MWw0LjM5LTQuMzltMC0yMy00LjM5LTQuMzlNNDcuOTEsNTQuOTFsLTQuMzktNC4zOU0xNS43MSwzOUg5LjVtNDUsMEg0OC4yOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmJiZjI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIzIj4KCQkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJyb3RhdGUiIHZhbHVlcz0iMCAzMiAzOTsgMzYwIDMyIDM5IiBkdXI9IjQ1cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8L3BhdGg+Cgk8L2c+Cgk8cG9seWxpbmUgcG9pbnRzPSIxNiA0Mi41IDI3IDQyLjUgMzIgMzggMzcgNDIuNSA0OCA0Mi41IiBmaWxsPSJub25lIiBzdHJva2U9IiMzNzQxNTEiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIyIi8+Cjwvc3ZnPgo=", "sunset": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+Cgk8ZGVmcz4KCQk8Y2xpcFBhdGggaWQ9ImEiPgoJCQk8cmVjdCB5PSI3LjUiIHdpZHRoPSI2NCIgaGVpZ2h0PSIzMiIgZmlsbD0ibm9uZSIvPgoJCTwvY2xpcFBhdGg+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJiIiB4MT0iMjYuNzUiIHkxPSIyOS45MSIgeDI9IjM3LjI1IiB5Mj0iNDguMDkiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmJiZjI0Ii8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2ZiYmYyNCIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmNTllMGIiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJPC9kZWZzPgoJPGcgY2xpcC1wYXRoPSJ1cmwoI2EpIj4KCQk8Y2lyY2xlIGN4PSIzMiIgY3k9IjM5IiByPSIxMC41IiBzdHJva2U9IiNmOGFmMTgiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIwLjUiIGZpbGw9InVybCgjYikiLz4KCQk8cGF0aCBkPSJNMzIsMjIuNzFWMTYuNW0wLDQ1VjU1LjI5TTQzLjUyLDI3LjQ4bDQuMzktNC4zOU0xNi4wOSw1NC45MWw0LjM5LTQuMzltMC0yMy00LjM5LTQuMzlNNDcuOTEsNTQuOTFsLTQuMzktNC4zOU0xNS43MSwzOUg5LjVtNDUsMEg0OC4yOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmJiZjI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLXdpZHRoPSIzIj4KCQkJPGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJyb3RhdGUiIHZhbHVlcz0iMCAzMiAzOTsgMzYwIDMyIDM5IiBkdXI9IjQ1cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCQk8L3BhdGg+Cgk8L2c+Cgk8cG9seWxpbmUgcG9pbnRzPSIxNiA0Mi41IDI3IDQyLjUgMzIgNDcgMzcgNDIuNSA0OCA0Mi41IiBmaWxsPSJub25lIiBzdHJva2U9IiMzNzQxNTEiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLXdpZHRoPSIyIi8+Cjwvc3ZnPgo=", "windy-variant": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjcuNTYiIHkxPSIxNy42NCIgeDI9IjM4LjI3IiB5Mj0iMzYuMTkiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZDRkN2RkIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2Q0ZDdkZCIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNiZWMxYzYiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iYiIgeDE9IjE5Ljk2IiB5MT0iMjkuMDMiIHgyPSIzMS4zNyIgeTI9IjQ4LjgiIHhsaW5rOmhyZWY9IiNhIi8+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNNDMuNjQsMjBhNSw1LDAsMSwxLDMuNjEsOC40NkgxMS43NSIgZmlsbD0ibm9uZSIgc3Ryb2tlLWRhc2hhcnJheT0iMzUgMjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZT0idXJsKCNhKSI+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ic3Ryb2tlLWRhc2hvZmZzZXQiIHZhbHVlcz0iLTU3OyA1NyIgZHVyPSIycyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvcGF0aD4KCTxwYXRoIGQ9Ik0yOS4xNCw0NGE1LDUsMCwxLDAsMy42MS04LjQ2aC0yMSIgZmlsbD0ibm9uZSIgc3Ryb2tlLWRhc2hhcnJheT0iMjQgMTUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZT0idXJsKCNiKSI+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ic3Ryb2tlLWRhc2hvZmZzZXQiIHZhbHVlcz0iLTM5OyAzOSIgZHVyPSIycyIgYmVnaW49Ii0xLjVzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9wYXRoPgo8L3N2Zz4K", "windy-variant_night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjcuNTYiIHkxPSIxNy42NCIgeDI9IjM4LjI3IiB5Mj0iMzYuMTkiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZDRkN2RkIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2Q0ZDdkZCIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNiZWMxYzYiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iYiIgeDE9IjE5Ljk2IiB5MT0iMjkuMDMiIHgyPSIzMS4zNyIgeTI9IjQ4LjgiIHhsaW5rOmhyZWY9IiNhIi8+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNNDMuNjQsMjBhNSw1LDAsMSwxLDMuNjEsOC40NkgxMS43NSIgZmlsbD0ibm9uZSIgc3Ryb2tlLWRhc2hhcnJheT0iMzUgMjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZT0idXJsKCNhKSI+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ic3Ryb2tlLWRhc2hvZmZzZXQiIHZhbHVlcz0iLTU3OyA1NyIgZHVyPSIycyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvcGF0aD4KCTxwYXRoIGQ9Ik0yOS4xNCw0NGE1LDUsMCwxLDAsMy42MS04LjQ2aC0yMSIgZmlsbD0ibm9uZSIgc3Ryb2tlLWRhc2hhcnJheT0iMjQgMTUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZT0idXJsKCNiKSI+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ic3Ryb2tlLWRhc2hvZmZzZXQiIHZhbHVlcz0iLTM5OyAzOSIgZHVyPSIycyIgYmVnaW49Ii0xLjVzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9wYXRoPgo8L3N2Zz4K", "windy": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjcuNTYiIHkxPSIxNy42NCIgeDI9IjM4LjI3IiB5Mj0iMzYuMTkiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZDRkN2RkIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2Q0ZDdkZCIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNiZWMxYzYiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iYiIgeDE9IjE5Ljk2IiB5MT0iMjkuMDMiIHgyPSIzMS4zNyIgeTI9IjQ4LjgiIHhsaW5rOmhyZWY9IiNhIi8+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNNDMuNjQsMjBhNSw1LDAsMSwxLDMuNjEsOC40NkgxMS43NSIgZmlsbD0ibm9uZSIgc3Ryb2tlLWRhc2hhcnJheT0iMzUgMjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZT0idXJsKCNhKSI+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ic3Ryb2tlLWRhc2hvZmZzZXQiIHZhbHVlcz0iLTU3OyA1NyIgZHVyPSIycyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvcGF0aD4KCTxwYXRoIGQ9Ik0yOS4xNCw0NGE1LDUsMCwxLDAsMy42MS04LjQ2aC0yMSIgZmlsbD0ibm9uZSIgc3Ryb2tlLWRhc2hhcnJheT0iMjQgMTUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZT0idXJsKCNiKSI+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ic3Ryb2tlLWRhc2hvZmZzZXQiIHZhbHVlcz0iLTM5OyAzOSIgZHVyPSIycyIgYmVnaW49Ii0xLjVzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9wYXRoPgo8L3N2Zz4K", "windy_night": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgNjQgNjQiPgoJPGRlZnM+CgkJPGxpbmVhckdyYWRpZW50IGlkPSJhIiB4MT0iMjcuNTYiIHkxPSIxNy42NCIgeDI9IjM4LjI3IiB5Mj0iMzYuMTkiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KCQkJPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZDRkN2RkIi8+CgkJCTxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI2Q0ZDdkZCIvPgoJCQk8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNiZWMxYzYiLz4KCQk8L2xpbmVhckdyYWRpZW50PgoJCTxsaW5lYXJHcmFkaWVudCBpZD0iYiIgeDE9IjE5Ljk2IiB5MT0iMjkuMDMiIHgyPSIzMS4zNyIgeTI9IjQ4LjgiIHhsaW5rOmhyZWY9IiNhIi8+Cgk8L2RlZnM+Cgk8cGF0aCBkPSJNNDMuNjQsMjBhNSw1LDAsMSwxLDMuNjEsOC40NkgxMS43NSIgZmlsbD0ibm9uZSIgc3Ryb2tlLWRhc2hhcnJheT0iMzUgMjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZT0idXJsKCNhKSI+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ic3Ryb2tlLWRhc2hvZmZzZXQiIHZhbHVlcz0iLTU3OyA1NyIgZHVyPSIycyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz4KCTwvcGF0aD4KCTxwYXRoIGQ9Ik0yOS4xNCw0NGE1LDUsMCwxLDAsMy42MS04LjQ2aC0yMSIgZmlsbD0ibm9uZSIgc3Ryb2tlLWRhc2hhcnJheT0iMjQgMTUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZT0idXJsKCNiKSI+CgkJPGFuaW1hdGUgYXR0cmlidXRlTmFtZT0ic3Ryb2tlLWRhc2hvZmZzZXQiIHZhbHVlcz0iLTM5OyAzOSIgZHVyPSIycyIgYmVnaW49Ii0xLjVzIiByZXBlYXRDb3VudD0iaW5kZWZpbml0ZSIvPgoJPC9wYXRoPgo8L3N2Zz4K" } });
 
 // src/cards/ha-weather-card/ha-weather-card.js
-var VERSION35 = "0.6.2";
+var VERSION36 = "0.6.2";
 var CONDITION_LABEL_DA = {
   "clear-night": "Klar nat",
   cloudy: "Overskyet",
@@ -47166,7 +47811,7 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA WEATHER CARD %c v${VERSION35} `,
+  `%c HA WEATHER CARD %c v${VERSION36} `,
   "color:#fff;background:#38bdf8;font-weight:700",
   "color:#38bdf8;background:#161b22"
 );
@@ -47174,9 +47819,9 @@ console.info(
 // src/cards/th-weather-card/th-weather-card.js
 init_chart_hover();
 var VWH_VER = "3.2.0";
-var fmt3 = (v, d = 1) => (Number.isFinite(v) ? v : 0).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });
+var fmt5 = (v, d = 1) => (Number.isFinite(v) ? v : 0).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });
 var hhmm = (d) => `${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`;
-var esc11 = (v) => String(v ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
+var esc12 = (v) => String(v ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
 var DIR8 = ["N", "N\xD8", "\xD8", "S\xD8", "S", "SV", "V", "NV"];
 var P = {
   sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
@@ -47533,7 +48178,7 @@ var ThWeatherCard = class extends HTMLElement {
       const fc = this._castFc;
       if (!fc?.length) return null;
       const i = Math.min(fc.length - 1, Math.floor(x * fc.length)), f = fc[i];
-      return { x: (i + 0.5) / fc.length, text: `${hh4(f)} \xB7 ${fmt3(f.precipitation || 0, 1)} mm \xB7 ${Math.round(f.precipitation_probability || 0)} %` };
+      return { x: (i + 0.5) / fc.length, text: `${hh4(f)} \xB7 ${fmt5(f.precipitation || 0, 1)} mm \xB7 ${Math.round(f.precipitation_probability || 0)} %` };
     });
     this._ro = new ResizeObserver(() => {
       const w = this.$("hs").clientWidth;
@@ -47618,7 +48263,7 @@ var ThWeatherCard = class extends HTMLElement {
     const nw = this.d("varsler"), lyn = this.d("lyn_sidste_30_min");
     this.set(
       "chips",
-      lyn > 0 ? `<span class="chip pl" style="--c:var(--amber)">${ico("flash", 12, 2)}${fmt3(lyn, 0)} lyn \xB7 30 min</span>` : ""
+      lyn > 0 ? `<span class="chip pl" style="--c:var(--amber)">${ico("flash", 12, 2)}${fmt5(lyn, 0)} lyn \xB7 30 min</span>` : ""
     );
     const ik = ic2 + (ic2 === "moon" || ic2 === "pmoon" ? Math.round(moonPhase() * 28) : "");
     if (this._ik !== ik) {
@@ -47627,7 +48272,7 @@ var ThWeatherCard = class extends HTMLElement {
     }
     if (Number.isFinite(temp) && temp !== this._tv) this.countTo(temp);
     this.set("cd", txt);
-    this.set("meta", `<span>F\xF8les som <b>${fmt3(feels, 1)}\xB0</b></span>${Number.isFinite(hi3) ? `<span class="hl"><span>H <b class="u">${Math.round(hi3)}\xB0</b></span><span>L <b class="d">${Math.round(lo)}\xB0</b></span></span>` : ""}
+    this.set("meta", `<span>F\xF8les som <b>${fmt5(feels, 1)}\xB0</b></span>${Number.isFinite(hi3) ? `<span class="hl"><span>H <b class="u">${Math.round(hi3)}\xB0</b></span><span>L <b class="d">${Math.round(lo)}\xB0</b></span></span>` : ""}
       ${Number.isFinite(ws) ? `<span>${beau(ws)} fra <b>${DIR8[Math.round(wb / 45) % 8]}</b></span>` : ""}`);
     this.sky(w.state, night, S);
     if (S && this._ck !== Math.floor(Date.now() / 6e4)) {
@@ -47645,10 +48290,10 @@ var ThWeatherCard = class extends HTMLElement {
     cancelAnimationFrame(this._raf);
     const step = (t) => {
       const k3 = Math.min(1, (t - t0) / 1400), e = 1 - Math.pow(1 - k3, 4), x = from + (v - from) * e;
-      el.innerHTML = `${fmt3(x, 1)}<sup>\xB0</sup>`;
+      el.innerHTML = `${fmt5(x, 1)}<sup>\xB0</sup>`;
       if (k3 < 1) this._raf = requestAnimationFrame(step);
     };
-    if (document.hidden) el.innerHTML = `${fmt3(v, 1)}<sup>\xB0</sup>`;
+    if (document.hidden) el.innerHTML = `${fmt5(v, 1)}<sup>\xB0</sup>`;
     else this._raf = requestAnimationFrame(step);
   }
   sky(state2, night, S) {
@@ -47725,14 +48370,14 @@ var ThWeatherCard = class extends HTMLElement {
       const j = fc.findIndex((f, k3) => k3 > 0 && (f.precipitation || 0) < 0.1);
       c2 = "var(--ice)";
       i = "rain";
-      t = `<b>Det regner nu${rnow > 0 ? ` \xB7 ${fmt3(rnow, 1)} mm/t` : ""}</b>&nbsp;${j > 0 ? `\u2013 ophold fra ca. kl. ${H4(fc[j])}` : "\u2013 forts\xE6tter de n\xE6ste timer"}`;
+      t = `<b>Det regner nu${rnow > 0 ? ` \xB7 ${fmt5(rnow, 1)} mm/t` : ""}</b>&nbsp;${j > 0 ? `\u2013 ophold fra ca. kl. ${H4(fc[j])}` : "\u2013 forts\xE6tter de n\xE6ste timer"}`;
     } else {
       const j = fc.findIndex((f) => (f.precipitation || 0) >= 0.2 || (f.precipitation_probability || 0) >= 60);
       if (j >= 0) {
         const mm = fc.slice(j, j + 4).reduce((s, f) => s + (f.precipitation || 0), 0);
         c2 = "var(--ice)";
         i = "drop";
-        t = `<b>Regn fra ca. kl. ${H4(fc[j])}</b>&nbsp;\u2013 omkring ${fmt3(mm, 1)} mm de f\xF8rste timer`;
+        t = `<b>Regn fra ca. kl. ${H4(fc[j])}</b>&nbsp;\u2013 omkring ${fmt5(mm, 1)} mm de f\xF8rste timer`;
       } else {
         const fr = fc.find((f) => f.temperature <= 0);
         t = `<b>T\xF8rvejr de n\xE6ste 12 timer</b>${fr ? `&nbsp;\u2013 frost fra ca. kl. ${H4(fr)}` : ""}`;
@@ -47742,7 +48387,7 @@ var ThWeatherCard = class extends HTMLElement {
         }
       }
     }
-    const sub2 = Number.isFinite(near) && !raining ? `<small>n\xE6rmeste byge ${fmt3(near, 0)} km</small>` : "";
+    const sub2 = Number.isFinite(near) && !raining ? `<small>n\xE6rmeste byge ${fmt5(near, 0)} km</small>` : "";
     el.style.setProperty("--c", c2);
     this.set("cast", `<span class="ic">${ico(i, 17, 1.8)}</span><span>${t}</span>${sub2 || bars}`);
   }
@@ -47753,18 +48398,18 @@ var ThWeatherCard = class extends HTMLElement {
     };
     const hum = this.pick(this.d("luftfugtighed"), a.humidity), pres = this.pick(this.d("lufttryk"), a.pressure), dew = this.pick(this.d("dugpunkt"), a.dew_point);
     const vis = this.pick(this.d("sigtbarhed"), a.visibility), uv2 = this.pick(a.uv_index, 0), gmax = this.d("kraftigste_vindstod_i_dag");
-    tx("wind", `${fmt3(ws, 1)}<small>m/s</small>`, `fra ${DIR8[Math.round(wb / 45) % 8]} \xB7 ${beau(ws).toLowerCase()}`);
+    tx("wind", `${fmt5(ws, 1)}<small>m/s</small>`, `fra ${DIR8[Math.round(wb / 45) % 8]} \xB7 ${beau(ws).toLowerCase()}`);
     const nd = this.$("w-ndl");
     if (nd) nd.style.transform = `rotate(${wb + 180}deg)`;
-    tx("gust", `${fmt3(gust, 1)}<small>m/s</small>`, Number.isFinite(gmax) ? `kraftigste i dag ${fmt3(gmax, 1)}` : beau(gust).toLowerCase());
+    tx("gust", `${fmt5(gust, 1)}<small>m/s</small>`, Number.isFinite(gmax) ? `kraftigste i dag ${fmt5(gmax, 1)}` : beau(gust).toLowerCase());
     this.$("t-gust").style.setProperty("--p", Math.min(100, gust / Math.max(15, gmax || 0) * 100) + "%");
-    tx("hum", `${fmt3(hum, 0)}<small>%</small>`, hum > 90 ? "meget fugtigt" : hum > 70 ? "fugtigt" : hum < 35 ? "t\xF8rt" : "behageligt");
+    tx("hum", `${fmt5(hum, 0)}<small>%</small>`, hum > 90 ? "meget fugtigt" : hum > 70 ? "fugtigt" : hum < 35 ? "t\xF8rt" : "behageligt");
     const hr = this.$("hum-r");
     if (hr) hr.style.strokeDashoffset = 106.8 * (1 - Math.min(1, hum / 100));
     const fc = (this._hourly || []).filter((f) => new Date(f.datetime) >= Date.now() - 36e5).slice(0, 24);
     if (fc.length) {
       const mx = Math.max(...fc.map((f) => f.precipitation_probability || 0)), mm = fc.reduce((s, f) => s + (f.precipitation || 0), 0);
-      tx("rain", `${Math.round(mx)}<small>%</small>`, mm > 0 ? `${fmt3(mm, 1)} mm n\xE6ste d\xF8gn` : "t\xF8rt n\xE6ste d\xF8gn");
+      tx("rain", `${Math.round(mx)}<small>%</small>`, mm > 0 ? `${fmt5(mm, 1)} mm n\xE6ste d\xF8gn` : "t\xF8rt n\xE6ste d\xF8gn");
       const k3 = fc.map((f) => f.precipitation_probability || 0).join();
       const sp = this.$("rr-sp");
       this._rrFc = fc;
@@ -47775,7 +48420,7 @@ var ThWeatherCard = class extends HTMLElement {
       }
     }
     const tr = this._ptr;
-    tx("pres", `${fmt3(pres, 0)}<small>hPa</small>`, Number.isFinite(tr) ? `${tr > 0.5 ? "\u2197 stigende" : tr < -0.5 ? "\u2198 faldende" : "\u2192 stabilt"} ${tr > 0 ? "+" : ""}${fmt3(tr, 1)} / 3 t` : pres > 1020 ? "h\xF8jtryk" : pres < 1e3 ? "lavtryk" : "normalt");
+    tx("pres", `${fmt5(pres, 0)}<small>hPa</small>`, Number.isFinite(tr) ? `${tr > 0.5 ? "\u2197 stigende" : tr < -0.5 ? "\u2198 faldende" : "\u2192 stabilt"} ${tr > 0 ? "+" : ""}${fmt5(tr, 1)} / 3 t` : pres > 1020 ? "h\xF8jtryk" : pres < 1e3 ? "lavtryk" : "normalt");
     const pk = Math.max(0, Math.min(1, (pres - 970) / 80));
     const pa2 = this.$("p-arc");
     if (pa2) pa2.style.strokeDashoffset = 47.1 * (1 - pk);
@@ -47783,12 +48428,12 @@ var ThWeatherCard = class extends HTMLElement {
     if (pn) pn.style.transform = `rotate(${-90 + pk * 180}deg)`;
     this.pressureTrend();
     const spr = temp - dew;
-    tx("dew", `${fmt3(dew, 1)}<small>\xB0</small>`, Number.isFinite(spr) ? `${fmt3(spr, 1)}\xB0 spredning \xB7 ${spr < 1.5 ? "t\xE5ge/dug mulig" : spr < 4 ? "fugtig luft" : "t\xF8r luft"}` : "");
+    tx("dew", `${fmt5(dew, 1)}<small>\xB0</small>`, Number.isFinite(spr) ? `${fmt5(spr, 1)}\xB0 spredning \xB7 ${spr < 1.5 ? "t\xE5ge/dug mulig" : spr < 4 ? "fugtig luft" : "t\xF8r luft"}` : "");
     this.$("t-dew").style.setProperty("--p", Math.max(4, 100 - Math.min(100, spr / 12 * 100)) + "%");
-    tx("vis", `${fmt3(vis, vis < 10 ? 1 : 0)}<small>km</small>`, vis >= 20 ? "fremragende" : vis >= 10 ? "god" : vis >= 4 ? "moderat" : vis >= 1 ? "d\xE5rlig" : "t\xE5ge");
+    tx("vis", `${fmt5(vis, vis < 10 ? 1 : 0)}<small>km</small>`, vis >= 20 ? "fremragende" : vis >= 10 ? "god" : vis >= 4 ? "moderat" : vis >= 1 ? "d\xE5rlig" : "t\xE5ge");
     this.$("t-vis").style.setProperty("--p", Math.min(100, vis / 50 * 100) + "%");
     const fuv = Math.max(uv2, ...fc.map((f) => f.uv_index || 0));
-    tx("uv", `${fmt3(uv2, 1)}`, `${uv2 < 3 ? "lav" : uv2 < 6 ? "moderat" : uv2 < 8 ? "h\xF8j" : "meget h\xF8j"}${fuv > uv2 + 0.4 ? ` \xB7 op til ${fmt3(fuv, 1)}` : ""}`);
+    tx("uv", `${fmt5(uv2, 1)}`, `${uv2 < 3 ? "lav" : uv2 < 6 ? "moderat" : uv2 < 8 ? "h\xF8j" : "meget h\xF8j"}${fuv > uv2 + 0.4 ? ` \xB7 op til ${fmt5(fuv, 1)}` : ""}`);
     this.$("t-uv").style.setProperty("--p", Math.min(100, uv2 / 11 * 100) + "%");
   }
   /* ---------- varsler og detaljer ---------- */
@@ -47799,7 +48444,7 @@ var ThWeatherCard = class extends HTMLElement {
       const t = typeof w === "string" ? w : w.headline || w.title || w.event || w.overskrift || w.type || "Varsel";
       const d = typeof w === "string" ? "" : w.description || w.beskrivelse || "", n = Number(w.level ?? w.niveau ?? w.severity_level ?? 1) || 1;
       const til = w.expires || w.ends || w.slut || w.til;
-      return `<div class="wn" style="--c:${lvl(n)}">${ico("alert", 17, 1.8)}<div><b>${esc11(t)}</b>${esc11(String(d).slice(0, 180))}${til ? ` \xB7 til ${hhmm(new Date(til))}` : ""}</div></div>`;
+      return `<div class="wn" style="--c:${lvl(n)}">${ico("alert", 17, 1.8)}<div><b>${esc12(t)}</b>${esc12(String(d).slice(0, 180))}${til ? ` \xB7 til ${hhmm(new Date(til))}` : ""}</div></div>`;
     }).join(""));
   }
   dTabs() {
@@ -47824,7 +48469,7 @@ var ThWeatherCard = class extends HTMLElement {
     if (this._dtk !== tk) {
       this._dtk = tk;
       this._dk = null;
-      this.$("dtabs").innerHTML = tabs.map((t) => `<button data-t="${t.id}" class="${t.id === this._dtab ? "on" : ""}"><ha-icon icon="${t.icon}"></ha-icon>${esc11(t.label)}</button>`).join("");
+      this.$("dtabs").innerHTML = tabs.map((t) => `<button data-t="${t.id}" class="${t.id === this._dtab ? "on" : ""}"><ha-icon icon="${t.icon}"></ha-icon>${esc12(t.label)}</button>`).join("");
       this.$("dtabs").querySelectorAll("button").forEach((b) => b.onclick = () => {
         this._dtab = b.dataset.t;
         try {
@@ -47873,9 +48518,9 @@ var ThWeatherCard = class extends HTMLElement {
     const n = parseFloat(st.state);
     if (Number.isFinite(n) && String(+st.state) === String(n)) {
       const d = Math.abs(n) >= 100 || Number.isInteger(n) && !/°|mm|m\/s/.test(u2) ? 0 : 1;
-      return { v: fmt3(n, d), n, u: u2, a };
+      return { v: fmt5(n, d), n, u: u2, a };
     }
-    return { v: esc11(st.state), u: "", a };
+    return { v: esc12(st.state), u: "", a };
   }
   riskCol(p) {
     return p < 10 ? "var(--emer)" : p < 30 ? "var(--amber)" : p < 60 ? "var(--coral)" : "var(--red)";
@@ -47884,13 +48529,13 @@ var ThWeatherCard = class extends HTMLElement {
     const risk = /risiko/i.test(sec.title || "");
     let items = sec.items.map((it) => ({ it, x: this.val(it.entity) })).filter((o) => o.x);
     if (risk) items.sort((p, q) => (q.x.n ?? -1) - (p.x.n ?? -1));
-    if (!items.length) return `<div class="dsub">${esc11(sec.title)}</div><div class="dc" style="text-align:center;color:var(--mut)">Ingen data lige nu</div>`;
+    if (!items.length) return `<div class="dsub">${esc12(sec.title)}</div><div class="dc" style="text-align:center;color:var(--mut)">Ingen data lige nu</div>`;
     const src = items.find((o) => o.x.a.station || o.x.a.kilde)?.x.a;
-    return `<div class="dsub">${esc11(sec.title)}<span>${esc11(src?.station ? src.station + (src.afstand_km ? ` \xB7 ${fmt3(src.afstand_km, 0)} km` : "") : src?.kilde || "")}</span></div><div class="dg">${items.map(({ it, x }, i) => {
+    return `<div class="dsub">${esc12(sec.title)}<span>${esc12(src?.station ? src.station + (src.afstand_km ? ` \xB7 ${fmt5(src.afstand_km, 0)} km` : "") : src?.kilde || "")}</span></div><div class="dg">${items.map(({ it, x }, i) => {
       const a = x.a, isR = (risk || x.u === "%" && /risiko/i.test(it.name)) && Number.isFinite(x.n), c2 = isR ? this.riskCol(x.n) : "";
-      const extra = isR && a.tidspunkt && x.n >= 5 ? `mest sandsynligt kl. ${hhmm(new Date(a.tidspunkt))}` : a.niveau_cm != null ? `${fmt3(a.niveau_cm, 0)} cm` : a.h\u00E6ndelse ? esc11(a.h\u00E6ndelse) : x.sub || (a.i_g\u00E5r != null ? `i g\xE5r ${fmt3(+a.i_g\u00E5r, 1)}` : "");
-      return `<div class="dc ${isR && x.n >= 30 ? "hot" : ""}" style="animation-delay:${Math.min(i * 30, 600)}ms;${c2 ? "--c:" + c2 : ""}"><div class="n"><ha-icon icon="${esc11(it.icon || a.icon || "mdi:information-outline")}"></ha-icon>${esc11(it.name)}</div>
-        <b${c2 ? ` style="color:${c2}"` : ""}>${x.v}${x.u ? `<small>${esc11(x.u)}</small>` : ""}</b>${isR ? `<div class="rb"><i style="width:${Math.max(2, Math.min(100, x.n))}%"></i></div>` : ""}${extra ? `<em>${extra}</em>` : ""}</div>`;
+      const extra = isR && a.tidspunkt && x.n >= 5 ? `mest sandsynligt kl. ${hhmm(new Date(a.tidspunkt))}` : a.niveau_cm != null ? `${fmt5(a.niveau_cm, 0)} cm` : a.h\u00E6ndelse ? esc12(a.h\u00E6ndelse) : x.sub || (a.i_g\u00E5r != null ? `i g\xE5r ${fmt5(+a.i_g\u00E5r, 1)}` : "");
+      return `<div class="dc ${isR && x.n >= 30 ? "hot" : ""}" style="animation-delay:${Math.min(i * 30, 600)}ms;${c2 ? "--c:" + c2 : ""}"><div class="n"><ha-icon icon="${esc12(it.icon || a.icon || "mdi:information-outline")}"></ha-icon>${esc12(it.name)}</div>
+        <b${c2 ? ` style="color:${c2}"` : ""}>${x.v}${x.u ? `<small>${esc12(x.u)}</small>` : ""}</b>${isR ? `<div class="rb"><i style="width:${Math.max(2, Math.min(100, x.n))}%"></i></div>` : ""}${extra ? `<em>${extra}</em>` : ""}</div>`;
     }).join("")}</div>`;
   }
   dRadar() {
@@ -47940,7 +48585,7 @@ var ThWeatherCard = class extends HTMLElement {
     this.set("rcells", items.map((it, i) => {
       const x = this.val(it.entity);
       const near = /naermeste_regn/.test(it.entity);
-      return `<div class="dc" style="animation-delay:${i * 40}ms"><div class="n"><ha-icon icon="${esc11(it.icon || "mdi:information-outline")}"></ha-icon>${esc11(it.name)}</div><b>${x ? `${x.v}${x.u ? `<small>${esc11(x.u)}</small>` : ""}` : near ? '<small style="margin:0">ingen inden for 30 km</small>' : "\u2013"}</b></div>`;
+      return `<div class="dc" style="animation-delay:${i * 40}ms"><div class="n"><ha-icon icon="${esc12(it.icon || "mdi:information-outline")}"></ha-icon>${esc12(it.name)}</div><b>${x ? `${x.v}${x.u ? `<small>${esc12(x.u)}</small>` : ""}` : near ? '<small style="margin:0">ingen inden for 30 km</small>' : "\u2013"}</b></div>`;
     }).join(""));
   }
   dPollen() {
@@ -47951,7 +48596,7 @@ var ThWeatherCard = class extends HTMLElement {
     return `<div class="dsub">Pollen \xB7 Google<span>i dag og de n\xE6ste dage</span></div><div class="pl">${rows.map(({ p, st }, i) => {
       const a = st.attributes, n = +a.index_value || 0, c2 = col(n);
       const fut = [["I morgen", a.tomorrow], ["Dag 3", a["day 3"]], ["Dag 4", a["day 4"]]].filter((f) => f[1] != null);
-      return `<div class="pr" style="--c:${c2};animation-delay:${i * 50}ms"><div><b>${esc11(p.name)}</b><small>${DA[String(st.state).toLowerCase()] || esc11(st.state)}${a.in_season === "True" || a.in_season === true ? " \xB7 i s\xE6son" : ""}</small></div>
+      return `<div class="pr" style="--c:${c2};animation-delay:${i * 50}ms"><div><b>${esc12(p.name)}</b><small>${DA[String(st.state).toLowerCase()] || esc12(st.state)}${a.in_season === "True" || a.in_season === true ? " \xB7 i s\xE6son" : ""}</small></div>
         <div class="pd">${[1, 2, 3, 4, 5].map((k3) => `<i class="${k3 <= n ? "f" : ""}"></i>`).join("")}</div><div class="pf">${fut.map(([l, v]) => `<span style="--c:${col(+v)}"><i></i>${l}</span>`).join("")}</div></div>`;
     }).join("") || '<div class="dc">Ingen pollendata</div>'}</div>`;
   }
@@ -48032,7 +48677,7 @@ var ThWeatherCard = class extends HTMLElement {
       if (p > 0.04) {
         const h = Math.max(3, p / pmax * 24), bw = Math.min(18, cw * 0.42);
         g += `<rect x="${X3(i) - bw / 2}" y="${158 - h}" width="${bw}" height="${h}" rx="${Math.min(4, bw / 3)}" fill="url(#pb)" opacity="${0.45 + pp / 200}" class="gbar" style="animation-delay:${0.6 + i * 0.02}s"/>
-          <text x="${X3(i)}" y="${155 - h}" text-anchor="middle" font-size="8.5" fill="#8ed1ff" font-weight="600" class="fi">${p >= 1 ? fmt3(p, 0) : fmt3(p, 1)}</text>`;
+          <text x="${X3(i)}" y="${155 - h}" text-anchor="middle" font-size="8.5" fill="#8ed1ff" font-weight="600" class="fi">${p >= 1 ? fmt5(p, 0) : fmt5(p, 1)}</text>`;
       } else if (pp >= 30) g += `<text x="${X3(i)}" y="155" text-anchor="middle" font-size="8.5" fill="rgba(142,209,255,.7)" class="fi">${Math.round(pp)}%</text>`;
     });
     g += `<line x1="0" y1="158.5" x2="${W3}" y2="158.5" stroke="rgba(255,255,255,.07)"/>`;
@@ -48057,7 +48702,7 @@ var ThWeatherCard = class extends HTMLElement {
     sv2.innerHTML = g;
     this.$("hin").style.width = W3 + "px";
     const tot = fc.reduce((s, f) => s + (f.precipitation || 0), 0);
-    this.set("hsum", `${Math.round(mn)}\xB0 \u2013 ${Math.round(mx)}\xB0 \xB7 ${tot > 0.05 ? fmt3(tot, 1) + " mm nedb\xF8r" : "ingen nedb\xF8r"} \xB7 vind m/s`);
+    this.set("hsum", `${Math.round(mn)}\xB0 \u2013 ${Math.round(mx)}\xB0 \xB7 ${tot > 0.05 ? fmt5(tot, 1) + " mm nedb\xF8r" : "ingen nedb\xF8r"} \xB7 vind m/s`);
   }
   scrub(e) {
     const fc = this._fc;
@@ -48068,8 +48713,8 @@ var ThWeatherCard = class extends HTMLElement {
     hl.setAttribute("opacity", 1);
     const dt = new Date(f.datetime), tip = this.$("tip"), [txt] = cnd(f.condition, false);
     tip.innerHTML = `<div class="t"><span>${dt.toLocaleDateString("da-DK", { weekday: "short" })} kl. ${String(dt.getHours()).padStart(2, "0")}</span><span>${Math.round(f.temperature)}\xB0</span></div>${txt}<br>
-      F\xF8les som <b>${fmt3(f.apparent_temperature ?? f.temperature, 0)}\xB0</b><br>Nedb\xF8r <b>${fmt3(f.precipitation || 0, 1)} mm</b> \xB7 ${Math.round(f.precipitation_probability || 0)} %<br>
-      Vind <b>${fmt3((f.wind_speed || 0) / 3.6, 0)}</b> (st\xF8d ${fmt3((f.wind_gust_speed || 0) / 3.6, 0)}) m/s<br>Fugt <b>${Math.round(f.humidity ?? 0)} %</b>${f.cloud_coverage != null ? ` \xB7 skyer <b>${Math.round(f.cloud_coverage)} %</b>` : ""}`;
+      F\xF8les som <b>${fmt5(f.apparent_temperature ?? f.temperature, 0)}\xB0</b><br>Nedb\xF8r <b>${fmt5(f.precipitation || 0, 1)} mm</b> \xB7 ${Math.round(f.precipitation_probability || 0)} %<br>
+      Vind <b>${fmt5((f.wind_speed || 0) / 3.6, 0)}</b> (st\xF8d ${fmt5((f.wind_gust_speed || 0) / 3.6, 0)}) m/s<br>Fugt <b>${Math.round(f.humidity ?? 0)} %</b>${f.cloud_coverage != null ? ` \xB7 skyer <b>${Math.round(f.cloud_coverage)} %</b>` : ""}`;
     const hs = this.$("hs"), sc = hs.scrollLeft, pad7 = parseFloat(getComputedStyle(hs).paddingLeft) || 0, tw = tip.offsetWidth;
     const lo = sc + 22 - pad7, hi3 = Math.max(lo, sc + hs.clientWidth - 22 - pad7 - tw);
     let L = (i + 1) * this._cw + 8;
@@ -48084,10 +48729,10 @@ if (!window.customCards.some((c2) => c2.type === "th-weather-card")) window.cust
 console.info(`%c TH-WEATHER %c ${VWH_VER} `, "background:#8ed1ff;color:#0b0d12;font-weight:700", "color:#8ed1ff");
 
 // src/cards/ha-weather-charts-card/ha-weather-charts-card.js
-var VERSION36 = "1.0.1";
+var VERSION37 = "1.0.1";
 var H3 = 36e5;
 var DAY = 24 * H3;
-var DAYS = ["s\xF8n", "man", "tir", "ons", "tor", "fre", "l\xF8r"];
+var DAYS2 = ["s\xF8n", "man", "tir", "ons", "tor", "fre", "l\xF8r"];
 var C = {
   warm: "var(--warning-color,#f59e0b)",
   cold: "var(--info-color,#38bdf8)",
@@ -48120,12 +48765,12 @@ var KEY = {
   humidity: "luftfugtighed"
 };
 var CHARTS = ["temperature", "precipitation", "wind", "clouds", "atmosphere", "water", "pressure", "month"];
-var esc12 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var esc13 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var num5 = (v) => {
   const n = typeof v === "number" ? v : parseFloat(v);
   return Number.isFinite(n) ? n : null;
 };
-var fmt4 = (v, d = 1) => v == null ? "\u2013" : Number(v).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });
+var fmt6 = (v, d = 1) => v == null ? "\u2013" : Number(v).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });
 var hh = (t) => String(new Date(t).getHours()).padStart(2, "0");
 function smoothPath2(pts) {
   let d = "";
@@ -48524,7 +49169,7 @@ var HAWeatherChartsCard = class extends HTMLElement {
   _render() {
     if (!this.shadowRoot || !this._config) return;
     if (!this._built) {
-      this.shadowRoot.innerHTML = `<style>${STYLE8}</style><ha-card><div class="wrap">${this._config.title ? `<h2 class="t">${esc12(this._config.title)}</h2>` : ""}<div class="grid"></div></div></ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${STYLE9}</style><ha-card><div class="wrap">${this._config.title ? `<h2 class="t">${esc13(this._config.title)}</h2>` : ""}<div class="grid"></div></div></ha-card>`;
       this.shadowRoot.querySelector(".grid").addEventListener("click", (e) => {
         const chip = e.target.closest("[data-chip]");
         if (!chip) return;
@@ -48605,18 +49250,18 @@ var HAWeatherChartsCard = class extends HTMLElement {
     let svg = "";
     if (L) for (const t of L.tk) {
       const y = L.Y(t).toFixed(1);
-      svg += `<line class="gl" x1="${x0}" x2="${x1}" y1="${y}" y2="${y}"/><text class="yl" x="${x0 - 6}" y="${y}" dy="3.5" text-anchor="end">${fmt4(t, Math.abs(t) < 10 && t % 1 ? 1 : 0)}</text>`;
+      svg += `<line class="gl" x1="${x0}" x2="${x1}" y1="${y}" y2="${y}"/><text class="yl" x="${x0 - 6}" y="${y}" dy="3.5" text-anchor="end">${fmt6(t, Math.abs(t) < 10 && t % 1 ? 1 : 0)}</text>`;
     }
     if (R3) for (const t of R3.tk) {
       const y = R3.Y(t).toFixed(1);
-      svg += `<text class="yl" x="${x1 + 6}" y="${y}" dy="3.5">${fmt4(t, 0)}</text>`;
+      svg += `<text class="yl" x="${x1 + 6}" y="${y}" dy="3.5">${fmt6(t, 0)}</text>`;
     }
     const dayStart = new Date(from);
     dayStart.setHours(0, 0, 0, 0);
     const dayXs = [];
     for (let t = dayStart.getTime(); t <= to; t += DAY) {
       if (t > from) svg += `<line class="dl" x1="${X3(t).toFixed(1)}" x2="${X3(t).toFixed(1)}" y1="${y0}" y2="${y1}"/>`;
-      const label2 = ch.days ? `${new Date(t).getDate()}.` : `${DAYS[new Date(t).getDay()]} ${new Date(t).getDate()}.`;
+      const label2 = ch.days ? `${new Date(t).getDate()}.` : `${DAYS2[new Date(t).getDay()]} ${new Date(t).getDate()}.`;
       const lx = ch.days ? X3(t + DAY / 2) : X3(Math.max(t, from)) + 4;
       if (!ch.days && t < from && from - t > 18 * H3) continue;
       if (!ch.days) dayXs.push(lx);
@@ -48679,7 +49324,7 @@ var HAWeatherChartsCard = class extends HTMLElement {
     });
     if (heatH) ch.heat.forEach(([name, color, pts], r) => {
       const y = y1 + 24 + r * 13;
-      svg += `<text class="hl" x="${x0 - 6}" y="${y + 8.5}" text-anchor="end">${esc12(name)}</text>`;
+      svg += `<text class="hl" x="${x0 - 6}" y="${y + 8.5}" text-anchor="end">${esc13(name)}</text>`;
       const inPts = pts.filter((p) => p[0] >= from && p[0] <= to);
       const w = inPts.length > 1 ? Math.max(1, X3(inPts[1][0]) - X3(inPts[0][0])) : 6;
       for (const [t, v] of inPts) {
@@ -48694,9 +49339,9 @@ var HAWeatherChartsCard = class extends HTMLElement {
       svg += `<line class="now" x1="${x}" x2="${x}" y1="${y0 - 2}" y2="${y1}"/><text class="nowl" x="${x}" y="${y0 + 8}" text-anchor="middle">nu</text>`;
     }
     svg += `<line class="cross" x1="0" x2="0" y1="${y0}" y2="${y1}" style="display:none"/>`;
-    const legend = ch.series.map((s) => `<button type="button" class="chip${hidden[s.name] ? " off" : ""}" data-chip="${esc12(key2)}|${esc12(s.name)}" style="--c:${s.color}"><i class="${s.type}${s.dash ? " dash" : ""}"></i>${esc12(s.name)}</button>`).join("");
+    const legend = ch.series.map((s) => `<button type="button" class="chip${hidden[s.name] ? " off" : ""}" data-chip="${esc13(key2)}|${esc13(s.name)}" style="--c:${s.color}"><i class="${s.type}${s.dash ? " dash" : ""}"></i>${esc13(s.name)}</button>`).join("");
     const empty = !L && !R3;
-    return `<header><div><h3>${esc12(ch.title)}</h3><p>${esc12(ch.sub || "")}</p></div><span class="unit">${esc12(ch.unit)}${ch.right ? ` \xB7 ${esc12(ch.right.unit)}` : ""}</span></header>
+    return `<header><div><h3>${esc13(ch.title)}</h3><p>${esc13(ch.sub || "")}</p></div><span class="unit">${esc13(ch.unit)}${ch.right ? ` \xB7 ${esc13(ch.right.unit)}` : ""}</span></header>
       ${empty ? `<div class="empty">Ingen data endnu</div>` : `<svg viewBox="0 0 ${W3} ${Hh}" width="${W3}" height="${Hh}" data-x0="${x0}" data-x1="${x1}" data-from="${from}" data-to="${to}"><defs>${defs.join("")}</defs>${svg}</svg>`}
       <div class="tip" hidden></div><div class="legend">${legend}</div>`;
   }
@@ -48725,17 +49370,17 @@ var HAWeatherChartsCard = class extends HTMLElement {
         const d = (s.axis || "left") === "right" ? ch.right.d : ch.d;
         if (s.type === "band" || s.type === "range") {
           const p3 = near((s.band || s.range).map(([tt2, a, b]) => [tt2, a, b]));
-          return p3 ? `<span style="--c:${s.color}"><i></i>${esc12(s.name)}<b>${fmt4(p3[1], d)}\u2013${fmt4(p3[2], d)} ${esc12(unit)}</b></span>` : "";
+          return p3 ? `<span style="--c:${s.color}"><i></i>${esc13(s.name)}<b>${fmt6(p3[1], d)}\u2013${fmt6(p3[2], d)} ${esc13(unit)}</b></span>` : "";
         }
         const p = near(s.points);
-        return p ? `<span style="--c:${s.color}"><i></i>${esc12(s.name)}<b>${fmt4(p[1], d)} ${esc12(unit)}</b></span>` : "";
+        return p ? `<span style="--c:${s.color}"><i></i>${esc13(s.name)}<b>${fmt6(p[1], d)} ${esc13(unit)}</b></span>` : "";
       }).filter(Boolean);
       for (const [name, color, pts] of ch.heat || []) {
         const p = near(pts);
-        if (p) rows.push(`<span style="--c:${color}"><i></i>${esc12(name)} skyer<b>${fmt4(p[1], 0)} %</b></span>`);
+        if (p) rows.push(`<span style="--c:${color}"><i></i>${esc13(name)} skyer<b>${fmt6(p[1], 0)} %</b></span>`);
       }
       const when2 = new Date(t);
-      const head2 = ch.days ? `${DAYS[when2.getDay()]} ${when2.getDate()}.${when2.getMonth() + 1}.` : `${DAYS[when2.getDay()]} ${when2.getDate()}. kl. ${hh(t)}.${String(Math.round(when2.getMinutes() / 10) * 10 % 60).padStart(2, "0")}`;
+      const head2 = ch.days ? `${DAYS2[when2.getDay()]} ${when2.getDate()}.${when2.getMonth() + 1}.` : `${DAYS2[when2.getDay()]} ${when2.getDate()}. kl. ${hh(t)}.${String(Math.round(when2.getMinutes() / 10) * 10 % 60).padStart(2, "0")}`;
       const tip = panel.querySelector(".tip");
       tip.innerHTML = `<em>${head2}</em>${rows.join("") || "<span>Ingen v\xE6rdier</span>"}`;
       tip.hidden = false;
@@ -48757,7 +49402,7 @@ var HAWeatherChartsCard = class extends HTMLElement {
     panel.addEventListener("pointerleave", leave);
   }
 };
-var STYLE8 = `
+var STYLE9 = `
 :host{display:block;--wc-ink:var(--primary-text-color,#eef2f7);--wc-mut:var(--secondary-text-color,#94a3b8);--wc-line:color-mix(in srgb,var(--wc-ink) 9%,transparent)}
 *{box-sizing:border-box}
 ha-card{background:none;border:0;box-shadow:none}
@@ -48812,7 +49457,7 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some((c2) => c2.type === "ha-weather-charts-card")) {
   window.customCards.push({ type: "ha-weather-charts-card", name: "HA Weather Charts Card", description: "Vejrsidens grafer (DMI Vejr): m\xE5lt og prognose, usikkerhed, vind, skyer, vandstand, tryk og 30 dage." });
 }
-console.info(`%c HA-WEATHER-CHARTS-CARD %c ${VERSION36} `, "background:#38bdf8;color:#06121f;font-weight:700", "background:#1f2937;color:#fff");
+console.info(`%c HA-WEATHER-CHARTS-CARD %c ${VERSION37} `, "background:#38bdf8;color:#06121f;font-weight:700", "background:#1f2937;color:#fff");
 
 // src/cards/ha-home-room-overview-card/ha-card-list-editor.js
 var HACardListEditor10 = class extends HTMLElement {
@@ -49223,7 +49868,7 @@ try {
 } catch (_) {
 }
 var arr = (value) => Array.isArray(value) ? value : value == null || value === "" ? [] : [value];
-var esc13 = (value) => String(value ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var esc14 = (value) => String(value ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 var item = (value) => typeof value === "string" ? { entity: value } : { ...value || {} };
 function kelvinRgb(kelvin) {
@@ -49240,7 +49885,7 @@ function hsRgb(h, s) {
   };
   return [f(5), f(3), f(1)].map((v) => Math.round(v));
 }
-var STYLE9 = `
+var STYLE10 = `
 :host{display:block;container:roomcard / inline-size;color:var(--primary-text-color);font-family:var(--paper-font-body1_-_font-family,Inter,system-ui,sans-serif);--ok:var(--dashboard-success,var(--success-color,#00e676));--warn:var(--dashboard-warning,var(--warning-color,#ff8a00));--bad:var(--dashboard-danger,var(--error-color,#ff365e));--line:var(--dashboard-border-neutral,var(--divider-color,rgba(255,255,255,.2)));--muted:var(--secondary-text-color,#8898ad);--brand:var(--dashboard-accent,var(--primary-color,#00b8ff));--ease:cubic-bezier(.2,.8,.2,1)}
 *{box-sizing:border-box}button{font:inherit;color:inherit;margin:0}
 .shell{position:relative;overflow:hidden;padding:26px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:30px;background:radial-gradient(110% 80% at 100% 0%,color-mix(in srgb,var(--brand) 11%,transparent),transparent 45%),radial-gradient(70% 60% at 0% 100%,color-mix(in srgb,var(--brand) 5%,transparent),transparent 60%),var(--dashboard-card-bg,var(--ha-card-background,var(--card-background-color,#14171c)));box-shadow:var(--dashboard-shadow-deep,0 20px 50px rgba(0,0,0,.3))}
@@ -49785,8 +50430,8 @@ var HaHomeRoomOverviewCard2 = class extends HTMLElement {
   }
   _build() {
     const cols = clamp(Number(this.config.desktop_columns) || 4, 2, 6);
-    this.shadowRoot.innerHTML = `<style>${STYLE9}</style><section class="shell" style="--cols:${cols}">
-      <header class="top"><div class="intro"><div class="eyebrow"><i class="live"></i>${esc13(this.config.eyebrow || "Hjemmet lige nu")}</div><h1>${esc13(this.config.title || "Alle rum")}</h1><div class="sub"></div></div>
+    this.shadowRoot.innerHTML = `<style>${STYLE10}</style><section class="shell" style="--cols:${cols}">
+      <header class="top"><div class="intro"><div class="eyebrow"><i class="live"></i>${esc14(this.config.eyebrow || "Hjemmet lige nu")}</div><h1>${esc14(this.config.title || "Alle rum")}</h1><div class="sub"></div></div>
       <div class="pills">${PILLS.map((p) => `<button class="pill" type="button" data-pill="${p.key}"${p.filter ? ` data-filter="${p.key}" aria-pressed="false" title="Fremh\xE6v rum"` : ' tabindex="-1"'}><span class="pi"><ha-icon icon="${p.icon}"></ha-icon></span><span><b>\u2013</b><small>${p.label}${p.key === "temp" ? "<em></em>" : ""}</small></span></button>`).join("")}</div></header>
       <div class="grid">${this._rooms.map((room) => this._tileHtml(room)).join("")}</div></section>`;
     const root = this.shadowRoot;
@@ -49806,16 +50451,16 @@ var HaHomeRoomOverviewCard2 = class extends HTMLElement {
   }
   _tileHtml(room) {
     const id = `hro-g${room.index}`;
-    const actions = room.actions.map((a, i) => `<button class="btn act${i >= 2 ? " opt" : ""}" type="button" data-a="${i}"><ha-icon icon="${esc13(a.icon || "mdi:gesture-tap")}"></ha-icon><span class="arm"></span></button>`).join("");
-    return `<article class="tile" style="--i:${room.index};--accent:${esc13(room.accent || "var(--brand)")}" role="button" tabindex="0" aria-label="${esc13(`\xC5bn ${room.name || "rum"}`)}">
+    const actions = room.actions.map((a, i) => `<button class="btn act${i >= 2 ? " opt" : ""}" type="button" data-a="${i}"><ha-icon icon="${esc14(a.icon || "mdi:gesture-tap")}"></ha-icon><span class="arm"></span></button>`).join("");
+    return `<article class="tile" style="--i:${room.index};--accent:${esc14(room.accent || "var(--brand)")}" role="button" tabindex="0" aria-label="${esc14(`\xC5bn ${room.name || "rum"}`)}">
       <div class="glow"></div>
       <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s0"/><stop offset="1" class="s1"/></linearGradient></defs><path class="area" fill="url(#${id})"/><polyline class="stroke"/></svg>
       <div class="in">
-        <div class="head"><div class="badge"><span class="rings"><i></i><i></i></span><ha-icon icon="${esc13(room.icon || "mdi:home-outline")}"></ha-icon></div>
-          <div class="ident"><div class="name">${esc13(room.name || "Rum")}</div><div class="line"><i class="dot"></i><span class="lt"></span></div></div>
+        <div class="head"><div class="badge"><span class="rings"><i></i><i></i></span><ha-icon icon="${esc14(room.icon || "mdi:home-outline")}"></ha-icon></div>
+          <div class="ident"><div class="name">${esc14(room.name || "Rum")}</div><div class="line"><i class="dot"></i><span class="lt"></span></div></div>
           <div class="clim"><div class="temp"><span class="tv">\u2013</span><span class="tu">\xB0</span><ha-icon class="trend"></ha-icon></div><div class="meta"><span class="hum"><ha-icon icon="mdi:water-percent"></ha-icon><b></b></span><span class="tgt"><ha-icon icon="mdi:thermostat"></ha-icon><b></b></span></div></div></div>
         <div class="chips"></div>
-        <div class="acts">${room.light ? `<button class="btn light" type="button"><span class="lf"></span><ha-icon icon="mdi:lightbulb-outline"></ha-icon><span class="ll">${esc13(room.light_name || "Lys")}</span><span class="lv"></span></button>` : ""}${actions}${room.room_off ? `<button class="btn off" type="button" aria-label="Sluk rummet" title="Sluk rummet (lys og medier)"><ha-icon icon="mdi:power"></ha-icon></button>` : ""}</div>
+        <div class="acts">${room.light ? `<button class="btn light" type="button"><span class="lf"></span><ha-icon icon="mdi:lightbulb-outline"></ha-icon><span class="ll">${esc14(room.light_name || "Lys")}</span><span class="lv"></span></button>` : ""}${actions}${room.room_off ? `<button class="btn off" type="button" aria-label="Sluk rummet" title="Sluk rummet (lys og medier)"><ha-icon icon="mdi:power"></ha-icon></button>` : ""}</div>
       </div></article>`;
   }
   _refs(el, room) {
@@ -50811,7 +51456,7 @@ window.customCards.push({
 });
 
 // src/cards/ha-house-mode-card/ha-house-mode-card.js
-var VERSION37 = "0.3.0";
+var VERSION38 = "0.3.0";
 var DEFAULT_ICONS = {
   Normal: "mdi:home",
   Stille: "mdi:volume-mute",
@@ -50986,13 +51631,13 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA HOUSE MODE CARD %c v${VERSION37} `,
+  `%c HA HOUSE MODE CARD %c v${VERSION38} `,
   "color:white;background:#c27a3f;font-weight:700",
   "color:#f5d3ab;background:#161b22"
 );
 
 // src/cards/ha-kid-tracker-card/ha-kid-tracker-card.js
-var VERSION38 = "0.5.0";
+var VERSION39 = "0.5.0";
 var HAKidTrackerCard = class extends HTMLElement {
   constructor() {
     super();
@@ -51310,13 +51955,13 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA KID TRACKER CARD %c v${VERSION38} `,
+  `%c HA KID TRACKER CARD %c v${VERSION39} `,
   "color:white;background:#357fc4;font-weight:700",
   "color:#69c4ff;background:#161b22"
 );
 
 // src/cards/smart-home-overview-card/smart-home-overview-card.js
-var VERSION39 = "1.0.1";
+var VERSION40 = "1.0.1";
 var DEFAULT_ENTITIES = {
   houseMode: "input_select.house_mode",
   guestOverride: "input_boolean.house_mode_guest_override",
@@ -51994,11 +52639,11 @@ var SmartHomeOverviewCardEditor = class extends HTMLElement {
 if (!customElements.get("smart-home-overview-card")) customElements.define("smart-home-overview-card", SmartHomeOverviewCard);
 if (!customElements.get("smart-home-overview-card-editor")) customElements.define("smart-home-overview-card-editor", SmartHomeOverviewCardEditor);
 window.customCards = window.customCards || [];
-window.customCards.push({ type: "smart-home-overview-card", name: "Smart Home Overview", description: `Konfigurerbar helhedsoversigt: hero med ur/vejr, alarm-ticker, energi/EV/pris/pool-n\xF8gletal, sikkerhed & varme, live kameragrid, familie-tilstedev\xE6relse og elpris-graf ${VERSION39}`, preview: true });
-console.info(`SMART HOME OVERVIEW CARD ${VERSION39}`);
+window.customCards.push({ type: "smart-home-overview-card", name: "Smart Home Overview", description: `Konfigurerbar helhedsoversigt: hero med ur/vejr, alarm-ticker, energi/EV/pris/pool-n\xF8gletal, sikkerhed & varme, live kameragrid, familie-tilstedev\xE6relse og elpris-graf ${VERSION40}`, preview: true });
+console.info(`SMART HOME OVERVIEW CARD ${VERSION40}`);
 
 // src/cards/ha-alarm-center-card/ha-alarm-center-card.js
-var VERSION40 = "0.4.0";
+var VERSION41 = "0.4.0";
 var HAAlarmCenterCard = class extends HTMLElement {
   constructor() {
     super();
@@ -52320,13 +52965,13 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA ALARM CENTER CARD %c v${VERSION40} `,
+  `%c HA ALARM CENTER CARD %c v${VERSION41} `,
   "color:white;background:#d9534f;font-weight:700",
   "color:#ff9d9d;background:#161b22"
 );
 
 // src/cards/ha-camera-hub-card/ha-camera-hub-card.js
-var VERSION41 = "0.7.0";
+var VERSION42 = "0.7.0";
 var EVENTS_REFRESH_MS = 30 * 1e3;
 var SYSTEM_TICK_MS = 30 * 1e3;
 var EVENTS_WINDOW_HOURS = 36;
@@ -53781,7 +54426,7 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA CAMERA HUB CARD %c v${VERSION41} `,
+  `%c HA CAMERA HUB CARD %c v${VERSION42} `,
   "color:#fff;background:#2563eb;font-weight:700",
   "color:#60a5fa;background:#0f172a"
 );
@@ -56238,7 +56883,7 @@ if (!customElements.get("th-camera-card")) customElements.define("th-camera-card
 console.info(`%c TH-CAMERA %c ${VC_VER} `, "background:#e8c37e;color:#111;font-weight:700", "background:#222;color:#fff");
 
 // src/cards/ha-door-window-card/ha-door-window-card.js
-var VERSION42 = "0.4.0";
+var VERSION43 = "0.4.0";
 var HISTORY_REFRESH_MS = 5 * 60 * 1e3;
 var TICK_MS = 30 * 1e3;
 var LONG_OPEN_MS = 30 * 60 * 1e3;
@@ -56530,13 +57175,13 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA DOOR/WINDOW CARD %c v${VERSION42} `,
+  `%c HA DOOR/WINDOW CARD %c v${VERSION43} `,
   "color:#fff;background:#f59e0b;font-weight:700",
   "color:#f59e0b;background:#161b22"
 );
 
 // src/cards/ha-home-camera-card/ha-home-camera-card.js
-var VERSION43 = "0.9.0";
+var VERSION44 = "0.9.0";
 var SNAPSHOT_CACHE = window.__haHomeCameraSnapshotCache ||= /* @__PURE__ */ new Map();
 var DETECTION_TYPES = [
   { key: "smoke", label: "R\xF8galarm", icon: "mdi:smoke-detector-alert", cls: "danger", patterns: ["smoke alarm"] },
@@ -57434,7 +58079,7 @@ if (!customElements.get("ha-home-camera-card")) customElements.define("ha-home-c
 if (!customElements.get("ha-home-camera-card-editor")) customElements.define("ha-home-camera-card-editor", HaHomeCameraCardEditor);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-home-camera-card", name: "HA Home Camera Card", description: "Responsive camera overview with automatic and manual camera selection", preview: true });
-console.info(`%c HA-HOME-CAMERA-CARD %c ${VERSION43} `, "color:#fff;background:#2563eb;font-weight:700", "color:#60a5fa;background:#0f172a");
+console.info(`%c HA-HOME-CAMERA-CARD %c ${VERSION44} `, "color:#fff;background:#2563eb;font-weight:700", "color:#60a5fa;background:#0f172a");
 
 // src/shared/watch-pause.js
 var p24 = (n) => String(n).padStart(2, "0");
@@ -58459,7 +59104,7 @@ window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-security-center-card", name: "HA Security Center", description: `Security center ${SECURITY_CENTER_VERSION}` });
 
 // src/cards/ha-control-center-card/ha-control-center-card.js
-var VERSION44 = "0.3.0";
+var VERSION45 = "0.3.0";
 var HAControlCenterCard = class extends HTMLElement {
   constructor() {
     super();
@@ -58665,13 +59310,13 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA CONTROL CENTER CARD %c v${VERSION44} `,
+  `%c HA CONTROL CENTER CARD %c v${VERSION45} `,
   "color:white;background:#3f7fbf;font-weight:700",
   "color:#9dc8ff;background:#161b22"
 );
 
 // src/cards/ha-ai-usage-card/ha-ai-usage-card.js
-var VERSION45 = "0.4.1";
+var VERSION46 = "0.4.1";
 var HAAIUsageCard = class extends HTMLElement {
   constructor() {
     super();
@@ -58893,10 +59538,10 @@ var HAAIUsageCard = class extends HTMLElement {
 if (!customElements.get("ha-ai-usage-card")) customElements.define("ha-ai-usage-card", HAAIUsageCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-ai-usage-card", name: "HA AI Usage Card", description: "Samlet og animeret overblik over AI-forbrugsgr\xE6nser", preview: true });
-console.info(`%c HA AI USAGE CARD %c v${VERSION45} `, "color:white;background:#357fc4;font-weight:700", "color:#69c4ff;background:#161b22");
+console.info(`%c HA AI USAGE CARD %c v${VERSION46} `, "color:white;background:#357fc4;font-weight:700", "color:#69c4ff;background:#161b22");
 
 // src/cards/ha-settings-center-card/ha-settings-center-card.js
-var VERSION46 = "0.7.2";
+var VERSION47 = "0.7.2";
 var TABS2 = [
   ["home", "Hjem", "mdi:home-heart"],
   ["lighting", "Lysautomatik", "mdi:motion-sensor"],
@@ -59910,13 +60555,13 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA SETTINGS CENTER %c v${VERSION46} `,
+  `%c HA SETTINGS CENTER %c v${VERSION47} `,
   "color:#fff;background:#2563eb;font-weight:700",
   "color:#60a5fa;background:#0f172a"
 );
 
 // src/cards/ha-kiosk-server-card/ha-kiosk-server-card.js
-var VERSION47 = "0.2.0";
+var VERSION48 = "0.2.0";
 var HAKioskServerCard = class extends HTMLElement {
   constructor() {
     super();
@@ -60258,13 +60903,13 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA KIOSK SERVER CARD %c v${VERSION47} `,
+  `%c HA KIOSK SERVER CARD %c v${VERSION48} `,
   "color:white;background:#5a3ea8;font-weight:700",
   "color:#d3c6f5;background:#161b22"
 );
 
 // src/cards/ha-ops-status-card/ha-ops-status-card.js
-var VERSION48 = "0.3.0";
+var VERSION49 = "0.3.0";
 var BAD_STATES = ["off", "critical", "error", "unavailable"];
 var WARN_STATES = ["warn", "warning"];
 var HAOpsStatusCard = class extends HTMLElement {
@@ -60452,13 +61097,13 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA OPS STATUS CARD %c v${VERSION48} `,
+  `%c HA OPS STATUS CARD %c v${VERSION49} `,
   "color:white;background:#4f6d8f;font-weight:700",
   "color:#b8d0e8;background:#161b22"
 );
 
 // src/cards/ha-unraid-server-card/ha-unraid-server-card.js
-var VERSION49 = "0.2.0";
+var VERSION50 = "0.2.0";
 var HAUnraidServerCard = class extends HTMLElement {
   constructor() {
     super();
@@ -60743,14 +61388,14 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA UNRAID SERVER CARD %c v${VERSION49} `,
+  `%c HA UNRAID SERVER CARD %c v${VERSION50} `,
   "color:white;background:#f15a24;font-weight:700",
   "color:#ffcbb0;background:#161b22"
 );
 
 // src/cards/ha-tts-center-card/ha-tts-center-card.js
-var VERSION50 = "0.1.0";
-var DAYS2 = [["mon", "Man"], ["tue", "Tir"], ["wed", "Ons"], ["thu", "Tor"], ["fri", "Fre"], ["sat", "L\xF8r"], ["sun", "S\xF8n"]];
+var VERSION51 = "0.1.0";
+var DAYS3 = [["mon", "Man"], ["tue", "Tir"], ["wed", "Ons"], ["thu", "Tor"], ["fri", "Fre"], ["sat", "L\xF8r"], ["sun", "S\xF8n"]];
 var HATtsCenterCard = class _HATtsCenterCard extends HTMLElement {
   constructor() {
     super();
@@ -60760,7 +61405,7 @@ var HATtsCenterCard = class _HATtsCenterCard extends HTMLElement {
     this._timer = 0;
   }
   static getStubConfig() {
-    return { title: "Taleudsendelse", subtitle: "Send beskeder nu eller planl\xE6g dem", message_entity: "input_text.tts_message", volume_entity: "input_number.tts_volume", target_entity: "input_select.tts_target", send_script: "script.tts_send_valgt_enhed_volume", animation: true, presets: [{ label: "Vi spiser snart", message: "Hey, vi spiser lige om lidt. Kom du bare.", icon: "mdi:food" }, { label: "Tid til at sove", message: "Nu er det tid til at g\xE5 i seng. Ud og b\xF8rste bisser.", icon: "mdi:bed" }, { label: "Tag telefonen", message: "Kan du lige tage telefonen?", icon: "mdi:phone" }], plans: [1, 2, 3].map((n) => ({ name: `Plan ${n}`, enabled_entity: `input_boolean.tts_plan_${n}_enabled`, message_entity: `input_text.tts_plan_${n}_message`, time_entity: `input_datetime.tts_plan_${n}_time`, volume_entity: `input_number.tts_plan_${n}_volume`, target_1_entity: `input_select.tts_plan_${n}_target_1`, target_2_entity: `input_select.tts_plan_${n}_target_2`, target_3_entity: `input_select.tts_plan_${n}_target_3`, ...Object.fromEntries(DAYS2.map(([key2]) => [`${key2}_entity`, `input_boolean.tts_plan_${n}_${key2}`])) })) };
+    return { title: "Taleudsendelse", subtitle: "Send beskeder nu eller planl\xE6g dem", message_entity: "input_text.tts_message", volume_entity: "input_number.tts_volume", target_entity: "input_select.tts_target", send_script: "script.tts_send_valgt_enhed_volume", animation: true, presets: [{ label: "Vi spiser snart", message: "Hey, vi spiser lige om lidt. Kom du bare.", icon: "mdi:food" }, { label: "Tid til at sove", message: "Nu er det tid til at g\xE5 i seng. Ud og b\xF8rste bisser.", icon: "mdi:bed" }, { label: "Tag telefonen", message: "Kan du lige tage telefonen?", icon: "mdi:phone" }], plans: [1, 2, 3].map((n) => ({ name: `Plan ${n}`, enabled_entity: `input_boolean.tts_plan_${n}_enabled`, message_entity: `input_text.tts_plan_${n}_message`, time_entity: `input_datetime.tts_plan_${n}_time`, volume_entity: `input_number.tts_plan_${n}_volume`, target_1_entity: `input_select.tts_plan_${n}_target_1`, target_2_entity: `input_select.tts_plan_${n}_target_2`, target_3_entity: `input_select.tts_plan_${n}_target_3`, ...Object.fromEntries(DAYS3.map(([key2]) => [`${key2}_entity`, `input_boolean.tts_plan_${n}_${key2}`])) })) };
   }
   static getConfigElement() {
     const editor = document.createElement("ha-card-list-editor");
@@ -60819,7 +61464,7 @@ var HATtsCenterCard = class _HATtsCenterCard extends HTMLElement {
     this._sync();
   }
   _plan(p, i) {
-    return `<div class="plan ${i === this._activePlan ? "active" : ""}" data-plan="${i}"><div class="field"><span>Planens besked</span><input class="plan-message" data-entity="${this._esc(p.message_entity)}" placeholder="Skriv planlagt besked"><button class="enable" data-toggle="${this._esc(p.enabled_entity)}"><i class="switch"></i><span data-enable-label>Plan sl\xE5et fra</span></button></div><div class="field"><span>Tidspunkt</span><input type="time" data-entity="${this._esc(p.time_entity)}"><div class="volume-head"><span>Lydstyrke</span><b data-plan-volume>\u2014</b></div><input type="range" min="0" max="100" step="5" data-entity="${this._esc(p.volume_entity)}"></div><div class="field targets"><span>H\xF8jttalere</span>${[1, 2, 3].map((n) => this._select(p[`target_${n}_entity`], "plan-target")).join("")}</div><div class="days">${DAYS2.map(([key2, label2]) => `<button class="day" data-toggle="${this._esc(p[`${key2}_entity`])}">${label2}</button>`).join("")}</div></div>`;
+    return `<div class="plan ${i === this._activePlan ? "active" : ""}" data-plan="${i}"><div class="field"><span>Planens besked</span><input class="plan-message" data-entity="${this._esc(p.message_entity)}" placeholder="Skriv planlagt besked"><button class="enable" data-toggle="${this._esc(p.enabled_entity)}"><i class="switch"></i><span data-enable-label>Plan sl\xE5et fra</span></button></div><div class="field"><span>Tidspunkt</span><input type="time" data-entity="${this._esc(p.time_entity)}"><div class="volume-head"><span>Lydstyrke</span><b data-plan-volume>\u2014</b></div><input type="range" min="0" max="100" step="5" data-entity="${this._esc(p.volume_entity)}"></div><div class="field targets"><span>H\xF8jttalere</span>${[1, 2, 3].map((n) => this._select(p[`target_${n}_entity`], "plan-target")).join("")}</div><div class="days">${DAYS3.map(([key2, label2]) => `<button class="day" data-toggle="${this._esc(p[`${key2}_entity`])}">${label2}</button>`).join("")}</div></div>`;
   }
   _bind() {
     const root = this.shadowRoot;
@@ -60913,10 +61558,10 @@ var HATtsCenterCard = class _HATtsCenterCard extends HTMLElement {
 if (!customElements.get("ha-tts-center-card")) customElements.define("ha-tts-center-card", HATtsCenterCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-tts-center-card", name: "HA TTS Center Card", description: "Samlet center til direkte og planlagte TTS-beskeder", preview: true });
-console.info(`%c HA-TTS-CENTER-CARD %c ${VERSION50} `, "color:#00131c;background:#16c7ff;font-weight:800", "color:#16c7ff;background:#102030");
+console.info(`%c HA-TTS-CENTER-CARD %c ${VERSION51} `, "color:#00131c;background:#16c7ff;font-weight:800", "color:#16c7ff;background:#102030");
 
 // src/cards/ha-light-automation-card/ha-light-automation-card.js
-var VERSION51 = "0.2.0";
+var VERSION52 = "0.2.0";
 var HALightAutomationCard = class _HALightAutomationCard extends HTMLElement {
   constructor() {
     super();
@@ -61097,10 +61742,10 @@ var HALightAutomationCard = class _HALightAutomationCard extends HTMLElement {
 if (!customElements.get("ha-light-automation-card")) customElements.define("ha-light-automation-card", HALightAutomationCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-light-automation-card", name: "HA Light Automation Card", description: "Samlet styring af dagvindue og rumbaseret lysautomatik", preview: true });
-console.info(`%c HA-LIGHT-AUTOMATION-CARD %c ${VERSION51} `, "color:#1b1300;background:#ffc247;font-weight:800", "color:#ffc247;background:#102030");
+console.info(`%c HA-LIGHT-AUTOMATION-CARD %c ${VERSION52} `, "color:#1b1300;background:#ffc247;font-weight:800", "color:#ffc247;background:#102030");
 
 // src/cards/ha-family-calendar-card/ha-family-calendar-card.js
-var VERSION52 = "0.2.4";
+var VERSION53 = "0.2.4";
 var DAY2 = ["s\xF8ndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "l\xF8rdag"];
 var DAY_SHORT = ["S\xF8n", "Man", "Tir", "Ons", "Tor", "Fre", "L\xF8r"];
 var MONTH = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
@@ -61109,10 +61754,10 @@ var SUBJECTS = { MAT: "Matematik", DAN: "Dansk", IDR: "Idr\xE6t", ENG: "Engelsk"
 var WEATHER2 = { "clear-night": ["Klart", "mdi:weather-night"], cloudy: ["Overskyet", "mdi:weather-cloudy"], fog: ["T\xE5ge", "mdi:weather-fog"], hail: ["Hagl", "mdi:weather-hail"], lightning: ["Torden", "mdi:weather-lightning"], "lightning-rainy": ["Torden og regn", "mdi:weather-lightning-rainy"], partlycloudy: ["Let skyet", "mdi:weather-partly-cloudy"], pouring: ["Skybrud", "mdi:weather-pouring"], rainy: ["Regn", "mdi:weather-rainy"], snowy: ["Sne", "mdi:weather-snowy"], "snowy-rainy": ["Slud", "mdi:weather-snowy-rainy"], sunny: ["Sol", "mdi:weather-sunny"], windy: ["Bl\xE6st", "mdi:weather-windy"], "windy-variant": ["Bl\xE6st", "mdi:weather-windy-variant"], exceptional: ["Us\xE6dvanligt", "mdi:alert-circle-outline"] };
 var HOUR2 = 36e5;
 var STORE = "ha-family-calendar-card";
-var esc14 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var esc15 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var pad6 = (n) => String(n).padStart(2, "0");
 var hhmm2 = (d) => `${pad6(d.getHours())}.${pad6(d.getMinutes())}`;
-var dayKey2 = (d) => `${d.getFullYear()}-${pad6(d.getMonth() + 1)}-${pad6(d.getDate())}`;
+var dayKey3 = (d) => `${d.getFullYear()}-${pad6(d.getMonth() + 1)}-${pad6(d.getDate())}`;
 var startOfDay = (d) => {
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);
@@ -61190,7 +61835,7 @@ var HAFamilyCalendarCard = class _HAFamilyCalendarCard extends HTMLElement {
     if (!this._config) return;
     if (!this._built) this._build();
     this._weather();
-    if (first || !this._range || dayKey2(/* @__PURE__ */ new Date()) !== this._loadedDay) this._ensure();
+    if (first || !this._range || dayKey3(/* @__PURE__ */ new Date()) !== this._loadedDay) this._ensure();
     this._tick();
     if (this._view === "school") {
       const s = hass.states[this._config.school_entity];
@@ -61254,11 +61899,11 @@ var HAFamilyCalendarCard = class _HAFamilyCalendarCard extends HTMLElement {
   async _ensure(wantStart, wantEnd) {
     if (!this._hass?.callApi || this._loading) return;
     const today2 = startOfDay(/* @__PURE__ */ new Date());
-    const start = wantStart || (this._range && dayKey2(today2) === this._loadedDay ? this._range.start : monday(today2));
+    const start = wantStart || (this._range && dayKey3(today2) === this._loadedDay ? this._range.start : monday(today2));
     const end = wantEnd || addDays(today2, Math.max(14, Number(this._config.days) || 30));
-    if (this._range && dayKey2(today2) === this._loadedDay && start >= this._range.start && end <= this._range.end) return;
-    const s = this._range && dayKey2(today2) === this._loadedDay ? new Date(Math.min(start, this._range.start)) : start;
-    const e = this._range && dayKey2(today2) === this._loadedDay ? new Date(Math.max(end, this._range.end)) : end;
+    if (this._range && dayKey3(today2) === this._loadedDay && start >= this._range.start && end <= this._range.end) return;
+    const s = this._range && dayKey3(today2) === this._loadedDay ? new Date(Math.min(start, this._range.start)) : start;
+    const e = this._range && dayKey3(today2) === this._loadedDay ? new Date(Math.max(end, this._range.end)) : end;
     this._loading = true;
     if (!this._events.length) this._render();
     try {
@@ -61274,7 +61919,7 @@ var HAFamilyCalendarCard = class _HAFamilyCalendarCard extends HTMLElement {
         return { ...ev2, allDay, s: +st, e: +en2 };
       }).sort((a, b) => a.s - b.s || b.allDay - a.allDay);
       this._range = { start: s, end: e };
-      this._loadedDay = dayKey2(today2);
+      this._loadedDay = dayKey3(today2);
       this._error = null;
     } catch (err) {
       this._error = err?.message || "Kalenderdata kunne ikke hentes";
@@ -61292,7 +61937,7 @@ var HAFamilyCalendarCard = class _HAFamilyCalendarCard extends HTMLElement {
   _tick() {
     if (!this._built) return;
     const now = Date.now();
-    const key2 = this._visible().filter((e) => this._on(e, now)).map((e) => `${e.calendar_entity}|${e.s}`).join("~") + `|${dayKey2(/* @__PURE__ */ new Date())}`;
+    const key2 = this._visible().filter((e) => this._on(e, now)).map((e) => `${e.calendar_entity}|${e.s}`).join("~") + `|${dayKey3(/* @__PURE__ */ new Date())}`;
     if (key2 !== this._liveKey) {
       this._liveKey = key2;
       this._render();
@@ -61428,7 +62073,7 @@ ${LUX_KEYFRAMES}
 @media (min-width:701px){.wkday{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style><ha-card>
-<div class="top"><div><div class="eyebrow"><i></i>${esc14(this._config.title || "Familiekalender")}</div><h2 data-date></h2></div>
+<div class="top"><div><div class="eyebrow"><i></i>${esc15(this._config.title || "Familiekalender")}</div><h2 data-date></h2></div>
 <div class="wx" data-wx role="button" tabindex="0" title="Vejret" hidden><ha-icon data-wxi></ha-icon><div><b data-wxt></b><span data-wxs></span></div></div></div>
 <div class="hero"><section class="panel"><h3 data-nxh>N\xE6ste</h3><div data-nx></div></section>
 <section class="panel tlp"><h3>I dag<em data-tlh></em></h3><div class="tl" data-tl></div><div class="sum" data-sum></div></section></div>
@@ -61504,7 +62149,7 @@ ${LUX_KEYFRAMES}
     const t = +now;
     const d = r.querySelector("[data-date]");
     const ds = `${DAY2[now.getDay()]} ${now.getDate()}. ${MONTH[now.getMonth()]}`;
-    d.innerHTML = `${esc14(ds[0].toUpperCase() + ds.slice(1))}<small>${esc14(this._config.subtitle || "")}</small>`;
+    d.innerHTML = `${esc15(ds[0].toUpperCase() + ds.slice(1))}<small>${esc15(this._config.subtitle || "")}</small>`;
     this._byId = /* @__PURE__ */ new Map();
     this._visible().forEach((e, i) => {
       e._id = e._id || `e${i}-${e.s}`;
@@ -61516,7 +62161,7 @@ ${LUX_KEYFRAMES}
     const body = r.querySelector("[data-body]");
     if (this._view === "school") body.innerHTML = this._schoolHtml(now);
     else if (this._loading && !this._events.length) body.innerHTML = '<div class="msg"><div><div class="spin"></div>Henter kalenderaftaler \u2026</div></div>';
-    else if (this._error && !this._events.length) body.innerHTML = `<div class="msg">${esc14(this._error)}</div>`;
+    else if (this._error && !this._events.length) body.innerHTML = `<div class="msg">${esc15(this._error)}</div>`;
     else body.innerHTML = this._view === "week" ? this._weekHtml(t) : this._agendaHtml(t);
     const rg = r.querySelector("[data-range]");
     rg.textContent = this._view === "agenda" ? `Viser ${Math.max(14, Number(this._config.days) || 30)} dage frem` : this._view === "week" ? `Uge ${this._weekNo(this._week)}` : "Skoleskema denne uge";
@@ -61533,15 +62178,15 @@ ${LUX_KEYFRAMES}
     }
   }
   _renderChips() {
-    const today2 = dayKey2(/* @__PURE__ */ new Date());
+    const today2 = dayKey3(/* @__PURE__ */ new Date());
     const counts = /* @__PURE__ */ new Map();
     this._events.forEach((e) => {
-      if (dayKey2(new Date(e.s)) === today2 || e.allDay && e.s <= Date.now() && e.e > Date.now()) counts.set(e.calendar_entity, (counts.get(e.calendar_entity) || 0) + 1);
+      if (dayKey3(new Date(e.s)) === today2 || e.allDay && e.s <= Date.now() && e.e > Date.now()) counts.set(e.calendar_entity, (counts.get(e.calendar_entity) || 0) + 1);
     });
     const groups = this._groups();
-    const html = (groups.length > 1 ? `<button type="button" class="chip grp" data-grp="*">Alle</button>${groups.map((g) => `<button type="button" class="chip grp" data-grp="${esc14(g)}">${esc14(g)}</button>`).join("")}<span class="sep"></span>` : "") + this._config.calendars.filter((c2) => c2.entity).map((c2) => {
+    const html = (groups.length > 1 ? `<button type="button" class="chip grp" data-grp="*">Alle</button>${groups.map((g) => `<button type="button" class="chip grp" data-grp="${esc15(g)}">${esc15(g)}</button>`).join("")}<span class="sep"></span>` : "") + this._config.calendars.filter((c2) => c2.entity).map((c2) => {
       const n = counts.get(c2.entity) || 0;
-      return `<button type="button" class="chip ${this._hidden.has(c2.entity) ? "off" : ""}" data-cal="${esc14(c2.entity)}" style="--c:${esc14(c2.color || "#22c9ff")}" title="${this._hidden.has(c2.entity) ? "Vis" : "Skjul"} ${esc14(c2.name || c2.entity)}"><ha-icon icon="${esc14(c2.icon || "mdi:calendar")}"></ha-icon>${esc14(c2.name || c2.entity)}${n ? `<span class="n">${n}</span>` : ""}</button>`;
+      return `<button type="button" class="chip ${this._hidden.has(c2.entity) ? "off" : ""}" data-cal="${esc15(c2.entity)}" style="--c:${esc15(c2.color || "#22c9ff")}" title="${this._hidden.has(c2.entity) ? "Vis" : "Skjul"} ${esc15(c2.name || c2.entity)}"><ha-icon icon="${esc15(c2.icon || "mdi:calendar")}"></ha-icon>${esc15(c2.name || c2.entity)}${n ? `<span class="n">${n}</span>` : ""}</button>`;
     }).join("");
     const box = this.shadowRoot.querySelector("[data-chips]");
     if (box._h !== html) {
@@ -61580,8 +62225,8 @@ ${LUX_KEYFRAMES}
     r.querySelector("[data-nxh]").innerHTML = live.length ? `<span style="color:var(--a)">\u25CF</span> Lige nu` : "N\xE6ste";
     const item2 = (e, isLive) => {
       const c2 = this._cal(e.calendar_entity);
-      return `<button type="button" class="nx ${isLive ? "live" : ""}" data-ev="${e._id}" style="--c:${esc14(c2.color || "#22c9ff")}"><span class="ic"><ha-icon icon="${esc14(c2.icon || "mdi:calendar")}"></ha-icon></span>
-      <span><b>${esc14(e.summary || "Uden titel")}</b><small>${isLive ? `<span class="cd" data-cd="${e.e}" data-end>${until(e.e - t).replace("om ", "slutter om ")}</span>` : `<span class="cd" data-cd="${e.s}">${until(e.s - t)}</span>`} \xB7 ${hhmm2(new Date(e.s))}\u2013${hhmm2(new Date(e.e))}${dayKey2(new Date(e.s)) !== dayKey2(new Date(t)) ? ` ${DAY2[new Date(e.s).getDay()]}` : ""} \xB7 ${esc14(c2.name || "")}${e.location ? ` \xB7 ${esc14(e.location)}` : ""}</small></span>
+      return `<button type="button" class="nx ${isLive ? "live" : ""}" data-ev="${e._id}" style="--c:${esc15(c2.color || "#22c9ff")}"><span class="ic"><ha-icon icon="${esc15(c2.icon || "mdi:calendar")}"></ha-icon></span>
+      <span><b>${esc15(e.summary || "Uden titel")}</b><small>${isLive ? `<span class="cd" data-cd="${e.e}" data-end>${until(e.e - t).replace("om ", "slutter om ")}</span>` : `<span class="cd" data-cd="${e.s}">${until(e.s - t)}</span>`} \xB7 ${hhmm2(new Date(e.s))}\u2013${hhmm2(new Date(e.e))}${dayKey3(new Date(e.s)) !== dayKey3(new Date(t)) ? ` ${DAY2[new Date(e.s).getDay()]}` : ""} \xB7 ${esc15(c2.name || "")}${e.location ? ` \xB7 ${esc15(e.location)}` : ""}</small></span>
       ${isLive ? `<span class="prog"><i data-prog="${e.s}|${e.e}" style="width:${Math.min(100, (t - e.s) / (e.e - e.s) * 100).toFixed(1)}%"></i></span>` : ""}</button>`;
     };
     r.querySelector("[data-nx]").innerHTML = [...live.map((e) => item2(e, true)), ...live.length ? next.map((e) => item2(e, false)) : next.map((e) => item2(e, false))].join("") || '<div class="empty-nx">Ingen flere aftaler i den viste periode \u{1F389}</div>';
@@ -61606,7 +62251,7 @@ ${LUX_KEYFRAMES}
       }
       lanes[l] = e.e;
       const c2 = this._cal(e.calendar_entity);
-      return `<button type="button" class="blk ${e.e <= t ? "past" : ""}" data-ev="${e._id}" style="--c:${esc14(c2.color || "#22c9ff")};left:${x(e.s)}%;width:max(8px,${(x(e.e) - x(e.s)).toFixed(2)}%);top:${l % 2 * 26}px" title="${esc14(e.summary || "")}">${esc14(e.summary || "")}</button>`;
+      return `<button type="button" class="blk ${e.e <= t ? "past" : ""}" data-ev="${e._id}" style="--c:${esc15(c2.color || "#22c9ff")};left:${x(e.s)}%;width:max(8px,${(x(e.e) - x(e.s)).toFixed(2)}%);top:${l % 2 * 26}px" title="${esc15(e.summary || "")}">${esc15(e.summary || "")}</button>`;
     });
     const hrs = [];
     for (let h = h0; h <= h1; h += h1 - h0 > 12 ? 3 : 2) hrs.push(`<div class="hr" style="left:${x(d0 + h * HOUR2)}%"><span>${pad6(h)}</span></div>`);
@@ -61622,7 +62267,7 @@ ${LUX_KEYFRAMES}
     const ev2 = this._visible();
     const today2 = startOfDay(new Date(t));
     const put = (d, e, kind) => {
-      const k3 = dayKey2(d);
+      const k3 = dayKey3(d);
       if (!days.has(k3)) days.set(k3, { d, all: [], timed: [] });
       days.get(k3)[kind].push(e);
     };
@@ -61638,15 +62283,15 @@ ${LUX_KEYFRAMES}
       const isToday = +x.d === +today2;
       const tomorrow2 = +x.d === +addDays(today2, 1);
       return `<section class="day ${isToday ? "today" : ""}"><div class="dh"><strong>${x.d.getDate()}</strong><b>${DAY2[x.d.getDay()]}</b><span>${MONTH_SHORT[x.d.getMonth()]}</span>${isToday ? '<span class="tag">I dag</span>' : tomorrow2 ? '<span class="tag" style="opacity:.75">I morgen</span>' : ""}</div>
-        ${x.all.length ? `<div class="alld">${x.all.map((e) => `<button type="button" data-ev="${e._id}" style="--c:${esc14(this._cal(e.calendar_entity).color || "#22c9ff")}">${esc14(e.summary || "")}</button>`).join("")}</div>` : ""}
+        ${x.all.length ? `<div class="alld">${x.all.map((e) => `<button type="button" data-ev="${e._id}" style="--c:${esc15(this._cal(e.calendar_entity).color || "#22c9ff")}">${esc15(e.summary || "")}</button>`).join("")}</div>` : ""}
         ${x.timed.map((e) => this._evHtml(e, t)).join("")}</section>`;
     }).join("")}</div>`;
   }
   _evHtml(e, t) {
     const c2 = this._cal(e.calendar_entity);
     const live = this._on(e, t);
-    return `<button type="button" class="ev ${live ? "live" : e.e <= t ? "past" : ""}" data-ev="${e._id}" style="--c:${esc14(c2.color || "#22c9ff")}"><span class="t">${hhmm2(new Date(e.s))}<small>${hhmm2(new Date(e.e))}</small></span><span class="ln"></span>
-      <span class="x"><b>${esc14(e.summary || "Uden titel")}${live ? '<span class="nu"><i></i>NU</span>' : ""}</b><span><span><ha-icon icon="${esc14(c2.icon || "mdi:calendar")}"></ha-icon>${esc14(c2.name || e.calendar_entity)}</span><span><ha-icon icon="mdi:timer-outline"></ha-icon>${dur2(e.e - e.s)}</span>${e.location ? `<span><ha-icon icon="mdi:map-marker-outline"></ha-icon>${esc14(e.location)}</span>` : ""}</span></span></button>`;
+    return `<button type="button" class="ev ${live ? "live" : e.e <= t ? "past" : ""}" data-ev="${e._id}" style="--c:${esc15(c2.color || "#22c9ff")}"><span class="t">${hhmm2(new Date(e.s))}<small>${hhmm2(new Date(e.e))}</small></span><span class="ln"></span>
+      <span class="x"><b>${esc15(e.summary || "Uden titel")}${live ? '<span class="nu"><i></i>NU</span>' : ""}</b><span><span><ha-icon icon="${esc15(c2.icon || "mdi:calendar")}"></ha-icon>${esc15(c2.name || e.calendar_entity)}</span><span><ha-icon icon="mdi:timer-outline"></ha-icon>${dur2(e.e - e.s)}</span>${e.location ? `<span><ha-icon icon="mdi:map-marker-outline"></ha-icon>${esc15(e.location)}</span>` : ""}</span></span></button>`;
   }
   // A real week: hours down the side, each day a column, overlapping events side by side.
   _weekHtml(t) {
@@ -61659,7 +62304,7 @@ ${LUX_KEYFRAMES}
     ev2.filter((e) => !e.allDay).forEach((e) => {
       const s = new Date(e.s);
       const en2 = new Date(e.e);
-      if (dayKey2(s) === dayKey2(en2) || en2 - s < 864e5) {
+      if (dayKey3(s) === dayKey3(en2) || en2 - s < 864e5) {
         h0 = Math.min(h0, s.getHours());
         h1 = Math.max(h1, en2.getHours() + (en2.getMinutes() ? 1 : 0) || 24);
       }
@@ -61668,7 +62313,7 @@ ${LUX_KEYFRAMES}
     h1 = Math.min(24, Math.max(h1, h0 + 6));
     const PX = 46;
     const H4 = (h1 - h0) * PX;
-    const today2 = dayKey2(new Date(t));
+    const today2 = dayKey3(new Date(t));
     const nav = `<div class="bar" style="margin-top:0"><div class="wknav"><button type="button" data-wk="-1" aria-label="Forrige uge">\u2039</button><button type="button" data-wk="0">I dag</button><b>Uge ${this._weekNo(w0)} \xB7 ${w0.getDate()}. ${MONTH_SHORT[w0.getMonth()]} \u2013 ${addDays(w0, 6).getDate()}. ${MONTH_SHORT[addDays(w0, 6).getMonth()]}</b><button type="button" data-wk="1" aria-label="N\xE6ste uge">\u203A</button></div></div>`;
     const colHtml = (d, extraCls = "") => {
       const ds = +d;
@@ -61705,24 +62350,24 @@ ${LUX_KEYFRAMES}
         const c2 = this._cal(e.calendar_entity);
         const top = Math.max(0, y(s));
         const h = Math.max(20, Math.min(H4, y(en2)) - top - 2);
-        return `<button type="button" class="blk ${this._on(e, t) ? "live" : e.e <= t ? "past" : ""}" data-ev="${e._id}" style="--c:${esc14(c2.color || "#22c9ff")};top:${top}px;height:${h}px;left:calc(${l / n * 100}% + 3px);width:calc(${100 / n}% - 6px)"><b>${esc14(e.summary || "")}</b>${h > 34 ? `<small>${hhmm2(new Date(e.s))}\u2013${hhmm2(new Date(e.e))}</small>` : ""}</button>`;
+        return `<button type="button" class="blk ${this._on(e, t) ? "live" : e.e <= t ? "past" : ""}" data-ev="${e._id}" style="--c:${esc15(c2.color || "#22c9ff")};top:${top}px;height:${h}px;left:calc(${l / n * 100}% + 3px);width:calc(${100 / n}% - 6px)"><b>${esc15(e.summary || "")}</b>${h > 34 ? `<small>${hhmm2(new Date(e.s))}\u2013${hhmm2(new Date(e.e))}</small>` : ""}</button>`;
       }).join("");
       const grid = [...Array(h1 - h0)].map((_, i) => `<div class="gl" style="top:${i * PX}px"></div>`).join("");
-      return `<div class="col ${dayKey2(d) === today2 ? "today" : ""} ${extraCls}" style="height:${H4}px">${grid}${blocks}${dayKey2(d) === today2 ? `<div class="now" data-now-wk="${ds}|${h0}|${PX}"></div>` : ""}</div>`;
+      return `<div class="col ${dayKey3(d) === today2 ? "today" : ""} ${extraCls}" style="height:${H4}px">${grid}${blocks}${dayKey3(d) === today2 ? `<div class="now" data-now-wk="${ds}|${h0}|${PX}"></div>` : ""}</div>`;
     };
     const allDay = (d) => {
       const ds = +d;
       const de = ds + 864e5;
-      return ev2.filter((e) => e.allDay && e.e > ds && e.s < de).map((e) => `<button type="button" data-ev="${e._id}" style="--c:${esc14(this._cal(e.calendar_entity).color || "#22c9ff")}">${esc14(e.summary || "")}</button>`).join("");
+      return ev2.filter((e) => e.allDay && e.e > ds && e.s < de).map((e) => `<button type="button" data-ev="${e._id}" style="--c:${esc15(this._cal(e.calendar_entity).color || "#22c9ff")}">${esc15(e.summary || "")}</button>`).join("");
     };
     const axis2 = `<div class="ax" style="height:${H4}px">${[...Array(h1 - h0)].map((_, i) => i ? `<span style="top:${i * PX}px">${pad6(h0 + i)}</span>` : "").join("")}</div>`;
-    const desk = `<div class="wk"><div class="hd"></div>${days.map((d) => `<div class="hd ${dayKey2(d) === today2 ? "today" : ""}">${DAY_SHORT[d.getDay()]}<b>${d.getDate()}</b></div>`).join("")}
+    const desk = `<div class="wk"><div class="hd"></div>${days.map((d) => `<div class="hd ${dayKey3(d) === today2 ? "today" : ""}">${DAY_SHORT[d.getDay()]}<b>${d.getDate()}</b></div>`).join("")}
       <div class="ad" style="border-right:1px solid var(--edge)"></div>${days.map((d) => `<div class="ad">${allDay(d)}</div>`).join("")}
       ${axis2}${days.map((d) => colHtml(d)).join("")}</div>`;
-    if (+this._mobileDay < +w0 || +this._mobileDay >= w1) this._mobileDay = days.find((d) => dayKey2(d) === today2) || w0;
+    if (+this._mobileDay < +w0 || +this._mobileDay >= w1) this._mobileDay = days.find((d) => dayKey3(d) === today2) || w0;
     const pick2 = `<div class="dpick">${days.map((d) => {
       const has = ev2.some((e) => e.e > +d && e.s < +d + 864e5);
-      return `<button type="button" data-dpick="${+d}" class="${dayKey2(d) === dayKey2(this._mobileDay) ? "on" : ""}">${DAY_SHORT[d.getDay()]}<b>${d.getDate()}</b><i class="${has ? "" : "no"}"></i></button>`;
+      return `<button type="button" data-dpick="${+d}" class="${dayKey3(d) === dayKey3(this._mobileDay) ? "on" : ""}">${DAY_SHORT[d.getDay()]}<b>${d.getDate()}</b><i class="${has ? "" : "no"}"></i></button>`;
     }).join("")}</div>`;
     const md2 = this._mobileDay;
     const mAll = allDay(md2);
@@ -61781,11 +62426,11 @@ ${LUX_KEYFRAMES}
     const root = host.attachShadow({ mode: "open" });
     const div = document.createElement("div");
     div.className = "sheet";
-    div.innerHTML = `<div class="box" style="--c:${esc14(c2.color || "#22c9ff")}"><div class="hd2"><span class="ic"><ha-icon icon="${esc14(c2.icon || "mdi:calendar")}"></ha-icon></span><div><div class="cal">${esc14(c2.name || e.calendar_entity)}${live ? ' \xB7 <span style="color:inherit">I GANG NU</span>' : ""}</div><h4>${esc14(e.summary || "Uden titel")}</h4></div><button type="button" class="x" data-close aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div>
-      <dl><dt><ha-icon icon="mdi:clock-outline"></ha-icon></dt><dd>${esc14(when2[0].toUpperCase() + when2.slice(1))}</dd>
+    div.innerHTML = `<div class="box" style="--c:${esc15(c2.color || "#22c9ff")}"><div class="hd2"><span class="ic"><ha-icon icon="${esc15(c2.icon || "mdi:calendar")}"></ha-icon></span><div><div class="cal">${esc15(c2.name || e.calendar_entity)}${live ? ' \xB7 <span style="color:inherit">I GANG NU</span>' : ""}</div><h4>${esc15(e.summary || "Uden titel")}</h4></div><button type="button" class="x" data-close aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div>
+      <dl><dt><ha-icon icon="mdi:clock-outline"></ha-icon></dt><dd>${esc15(when2[0].toUpperCase() + when2.slice(1))}</dd>
       ${!e.allDay && e.s > Date.now() ? `<dt><ha-icon icon="mdi:timer-sand"></ha-icon></dt><dd>Starter ${until(e.s - Date.now())}</dd>` : ""}
-      ${e.location ? `<dt><ha-icon icon="mdi:map-marker-outline"></ha-icon></dt><dd>${esc14(e.location)}</dd>` : ""}
-      ${e.description ? `<dt><ha-icon icon="mdi:text"></ha-icon></dt><dd>${esc14(e.description)}</dd>` : ""}</dl>
+      ${e.location ? `<dt><ha-icon icon="mdi:map-marker-outline"></ha-icon></dt><dd>${esc15(e.location)}</dd>` : ""}
+      ${e.description ? `<dt><ha-icon icon="mdi:text"></ha-icon></dt><dd>${esc15(e.description)}</dd>` : ""}</dl>
       <button type="button" class="open" data-close>Luk</button></div>`;
     root.innerHTML = `<style>${SHEET_CSS}</style>`;
     root.appendChild(div);
@@ -61833,10 +62478,10 @@ ${LUX_KEYFRAMES}
       this._lessonWho = `Skoleskema \xB7 ${name[0].toUpperCase()}${name.slice(1)}`;
       const days = [0, 1, 2, 3, 4].map((o) => {
         const d = addDays(m, o);
-        const lessons = list.filter((e) => dayKey2(new Date(e.start)) === dayKey2(d)).sort((a, b) => new Date(a.start) - new Date(b.start));
-        return `<section class="school-day ${dayKey2(d) === dayKey2(now) ? "today" : ""}"><header>${DAY2[d.getDay()]} ${d.getDate()}. ${MONTH_SHORT[d.getMonth()]}</header>${lessons.map((e) => this._lesson(e, t)).join("") || '<div style="color:var(--mut);font-size:12px">Ingen timer</div>'}</section>`;
+        const lessons = list.filter((e) => dayKey3(new Date(e.start)) === dayKey3(d)).sort((a, b) => new Date(a.start) - new Date(b.start));
+        return `<section class="school-day ${dayKey3(d) === dayKey3(now) ? "today" : ""}"><header>${DAY2[d.getDay()]} ${d.getDate()}. ${MONTH_SHORT[d.getMonth()]}</header>${lessons.map((e) => this._lesson(e, t)).join("") || '<div style="color:var(--mut);font-size:12px">Ingen timer</div>'}</section>`;
       });
-      return `<div class="school-person"><div class="school-title" style="--c:${color}"><i></i>${esc14(name[0].toUpperCase() + name.slice(1))}</div><div class="school-grid">${days.join("")}</div></div>`;
+      return `<div class="school-person"><div class="school-title" style="--c:${color}"><i></i>${esc15(name[0].toUpperCase() + name.slice(1))}</div><div class="school-grid">${days.join("")}</div></div>`;
     }).join("")}</div>`;
   }
   _lesson(e, t) {
@@ -61846,7 +62491,7 @@ ${LUX_KEYFRAMES}
     const en2 = new Date(e.end);
     const id = `l${+s}-${k3}-${this._byId.size}`;
     this._byId.set(id, { _id: id, summary: SUBJECTS[k3] || k3, s: +s, e: +en2, allDay: false, location: e.location, description: teacher.join(",").trim() ? `L\xE6rer: ${teacher.join(",").trim()}` : "", calendar_entity: this._config.school_entity, _color: this._subjectColor(k3), _name: this._lessonWho || "Skoleskema", _icon: "mdi:school-outline" });
-    return `<div class="lesson ${+s <= t && +en2 > t ? "live" : ""}" data-ev="${id}" role="button" tabindex="0" style="--c:${this._subjectColor(k3)}"><b>${esc14(SUBJECTS[k3] || k3)}</b><span>${hhmm2(s)}\u2013${hhmm2(en2)}${e.location ? ` \xB7 ${esc14(e.location)}` : ""}</span>${teacher.length ? `<small>${esc14(teacher.join(",").trim())}</small>` : ""}</div>`;
+    return `<div class="lesson ${+s <= t && +en2 > t ? "live" : ""}" data-ev="${id}" role="button" tabindex="0" style="--c:${this._subjectColor(k3)}"><b>${esc15(SUBJECTS[k3] || k3)}</b><span>${hhmm2(s)}\u2013${hhmm2(en2)}${e.location ? ` \xB7 ${esc15(e.location)}` : ""}</span>${teacher.length ? `<small>${esc15(teacher.join(",").trim())}</small>` : ""}</div>`;
   }
   _subjectColor(code) {
     const fixed = { MAT: "#4f8cff", DAN: "#ff6b6b", IDR: "#3ecf8e", ENG: "#a86bff", MUS: "#ffb347", KRI: "#3fc6c6", "N/T": "#5ad1e6" };
@@ -61859,14 +62504,14 @@ ${LUX_KEYFRAMES}
 if (!customElements.get("ha-family-calendar-card")) customElements.define("ha-family-calendar-card", HAFamilyCalendarCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-family-calendar-card", name: "HA Family Calendar Card", description: "Familiekalender med nu/n\xE6ste, tidslinje, agenda, ugeskema, kalenderfiltre og skoleskema", preview: true });
-console.info(`%c HA-FAMILY-CALENDAR-CARD %c ${VERSION52} `, "color:#00131c;background:#22c9ff;font-weight:800", "color:#22c9ff;background:#102030");
+console.info(`%c HA-FAMILY-CALENDAR-CARD %c ${VERSION53} `, "color:#00131c;background:#22c9ff;font-weight:800", "color:#22c9ff;background:#102030");
 
 // src/cards/ha-waste-journey-card/ha-waste-journey-card.js
-var VERSION53 = "0.3.0";
+var VERSION54 = "0.3.0";
 var HORIZON = 28;
 var RING = 276.46;
 var DAY3 = 864e5;
-var MONTHS3 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+var MONTHS5 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 var MONTHS_LONG2 = ["Januar", "Februar", "Marts", "April", "Maj", "Juni", "Juli", "August", "September", "Oktober", "November", "December"];
 var WEEKDAYS2 = ["S\xF8ndag", "Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "L\xF8rdag"];
 var HINTS = [
@@ -62297,7 +62942,7 @@ var HAWasteJourneyCard = class _HAWasteJourneyCard extends HTMLElement {
     truck.dataset.entity = lead?.entity || cfg.next_entity || "";
     truck.title = `${attrs.name || "N\xE6ste afhentning"} \xB7 ${attrs.date_short || ""}`;
     const nextDate = parseDate(attrs.date);
-    root.querySelector("[data-cal-month]").textContent = nextDate ? MONTHS3[nextDate.getMonth()] : "\u2014";
+    root.querySelector("[data-cal-month]").textContent = nextDate ? MONTHS5[nextDate.getMonth()] : "\u2014";
     root.querySelector("[data-cal-day]").textContent = nextDate ? nextDate.getDate() : "\u2014";
     root.querySelector("[data-next-date]").textContent = attrs.date_long || attrs.date_short || "Dato ukendt";
     root.querySelector("[data-next-name]").textContent = attrs.name || "N\xE6ste afhentning";
@@ -62358,8 +63003,8 @@ var HAWasteJourneyCard = class _HAWasteJourneyCard extends HTMLElement {
         const offset = dayDiff2(today2, date3), items = pickups.get(index) || [];
         const cls = ["cell", weekday > 4 ? "we" : "", offset < 0 ? "past" : "", offset === 0 ? "today" : "", items.length ? "has" : "", items.length && offset >= 0 && offset <= 1 ? "near" : ""].filter(Boolean).join(" ");
         const label2 = items.map((item2) => item2.name || item2.attrs.name || "Affald").join(" + ");
-        const inner = `${date3.getDate() === 1 ? `<small>${MONTHS3[date3.getMonth()]}</small>` : ""}${date3.getDate()}<span class="dots">${items.map((item2) => `<i style="--c:${this._esc(item2.color || "#22c55e")}"></i>`).join("")}</span>`;
-        html += items.length ? `<button class="${cls}" type="button" data-entity="${this._esc(items[0].entity)}" title="${this._esc(`${WEEKDAYS2[date3.getDay()]} ${date3.getDate()}. ${MONTHS3[date3.getMonth()]}: ${label2}`)}" style="--k:${index};--c:${this._esc(items[0].color || "#22c55e")}">${inner}</button>` : `<span class="${cls}" style="--k:${index}">${inner}</span>`;
+        const inner = `${date3.getDate() === 1 ? `<small>${MONTHS5[date3.getMonth()]}</small>` : ""}${date3.getDate()}<span class="dots">${items.map((item2) => `<i style="--c:${this._esc(item2.color || "#22c55e")}"></i>`).join("")}</span>`;
+        html += items.length ? `<button class="${cls}" type="button" data-entity="${this._esc(items[0].entity)}" title="${this._esc(`${WEEKDAYS2[date3.getDay()]} ${date3.getDate()}. ${MONTHS5[date3.getMonth()]}: ${label2}`)}" style="--k:${index};--c:${this._esc(items[0].color || "#22c55e")}">${inner}</button>` : `<span class="${cls}" style="--k:${index}">${inner}</span>`;
       }
     }
     const end = new Date(start);
@@ -62375,7 +63020,7 @@ var HAWasteJourneyCard = class _HAWasteJourneyCard extends HTMLElement {
   _type(item2, isNext) {
     const days = item2.days, fill = this._fill(item2), date3 = parseDate(item2.attrs.date), hints = this._hints(item2), n = Math.min(hints.length, 6);
     const chip = isNext ? `<em class="chip">${days === 0 ? "I dag" : days === 1 ? "I morgen" : "N\xE6ste"}</em>` : "";
-    const when2 = date3 ? `<strong>${WEEKDAYS2[date3.getDay()]} ${date3.getDate()}. ${MONTHS3[date3.getMonth()]}</strong> \xB7 ${this._esc(item2.attrs.description || "Planlagt afhentning")}` : this._esc(item2.attrs.date_short || "Dato ukendt");
+    const when2 = date3 ? `<strong>${WEEKDAYS2[date3.getDay()]} ${date3.getDate()}. ${MONTHS5[date3.getMonth()]}</strong> \xB7 ${this._esc(item2.attrs.description || "Planlagt afhentning")}` : this._esc(item2.attrs.date_short || "Dato ukendt");
     const ticker = !n ? "" : n === 1 ? `<span class="ticker"><em>H\xF8rer til</em><span class="tk"><i>${this._esc(hints[0])}</i></span></span>` : `<span class="ticker"><em>H\xF8rer til</em><span class="tk tk${n}">${[...hints.slice(0, n), hints[0]].map((text2) => `<i>${this._esc(text2)}</i>`).join("")}</span></span>`;
     return `<button class="waste${isNext ? " next" : ""}${days != null && days <= 3 ? " close" : ""}" type="button" data-entity="${this._esc(item2.entity)}" style="--c:${this._esc(item2.color || "#22c55e")};--fill:${fill.toFixed(3)};--i:${item2.index}"><span class="spot"></span><span class="can" aria-hidden="true"><i class="lid"></i><span class="tank"><i class="liquid"><i class="wave"></i></i><i class="bubble"></i><i class="bubble"></i></span><ha-icon icon="${this._esc(item2.icon || item2.attrs.icon || "mdi:trash-can-outline")}"></ha-icon><i class="wheels"></i></span><span class="waste-copy">${chip}<b>${this._esc(item2.name || item2.attrs.name || "Affald")}</b><span class="when">${when2}</span>${ticker}</span><span class="waste-days"><b data-count="${days ?? ""}" data-delay="${item2.index * 90 + 300}" data-duration="1000">${days ?? "\u2014"}</b><span>${days === 1 ? "dag" : "dage"}</span></span><span class="bar"><i></i></span></button>`;
   }
@@ -62417,7 +63062,7 @@ var HAWasteJourneyCard = class _HAWasteJourneyCard extends HTMLElement {
 if (!customElements.get("ha-waste-journey-card")) customElements.define("ha-waste-journey-card", HAWasteJourneyCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-waste-journey-card", name: "HA Waste Journey Card", description: "Animeret affaldskalender med skraldebiler p\xE5 vej mod huset", preview: true });
-console.info(`%c HA-WASTE-JOURNEY-CARD %c ${VERSION53} `, "color:#06150e;background:#22c55e;font-weight:800", "color:#22c55e;background:#102030");
+console.info(`%c HA-WASTE-JOURNEY-CARD %c ${VERSION54} `, "color:#06150e;background:#22c55e;font-weight:800", "color:#22c55e;background:#102030");
 
 // src/cards/ha-calefa-flow-card/ha-calefa-flow-card.js
 var CALEFA_FLOW_CARD_VERSION = "0.9.9";
@@ -64739,7 +65384,7 @@ if (!window.customCards.some((card) => card.type === "ha-calefa-flow-card")) {
 console.info(`%c HA CALEFA FLOW CARD %c v${CALEFA_FLOW_CARD_VERSION} `, "background:#087ea4;color:#fff;font-weight:700;padding:2px 5px", "background:#102631;color:#8fe7ff;padding:2px 5px");
 
 // src/cards/ha-home-front-layout-card/ha-home-front-layout-card.js
-var VERSION54 = "0.1.11";
+var VERSION55 = "0.1.11";
 var HaHomeDesktopLayoutCard2 = class extends HTMLElement {
   constructor() {
     super();
@@ -65192,10 +65837,10 @@ if (!customElements.get("ha-home-desktop-layout-card-front")) customElements.def
 if (!customElements.get("ha-home-desktop-layout-card-front-editor")) customElements.define("ha-home-desktop-layout-card-front-editor", HaHomeDesktopLayoutCardEditor2);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-home-desktop-layout-card-front", name: "HA Home Front Layout", description: "Forside med valg mellem kort og samlet flade", preview: false });
-console.info(`HA HOME FRONT LAYOUT v${VERSION54}`);
+console.info(`HA HOME FRONT LAYOUT v${VERSION55}`);
 
 // src/cards/ha-navbar-card/ha-navbar-card.js
-var VERSION55 = "0.11.0";
+var VERSION56 = "0.11.0";
 var PULSE_FARVER = ["--error-color", "--warning-color"];
 var NB_STOERRELSER = {
   max_width: "--nb-maxbredde",
@@ -66574,13 +67219,13 @@ window.customCards.push({
   preview: true
 });
 console.info(
-  `%c HA NAVBAR CARD %c v${VERSION55} `,
+  `%c HA NAVBAR CARD %c v${VERSION56} `,
   "color:#fff;background:#38bdf8;font-weight:700",
   "color:#38bdf8;background:#222"
 );
 
 // src/cards/ha-roborock-room-map-card/ha-roborock-room-map-card.js
-var VERSION56 = "0.3.0";
+var VERSION57 = "0.3.0";
 var TAG4 = "ha-roborock-room-map-card";
 var ROOM_PALETTE = {
   1: [240, 178, 122],
@@ -66736,7 +67381,7 @@ var WATER = {
   high: ["H\xF8j", "mdi:water-plus"]
 };
 var EMPTY_MODE = { smart: "Smart", light: "Let", balanced: "Balanceret", max: "Maks" };
-var esc15 = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+var esc16 = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 var human = (v) => {
   const s = String(v ?? "").replace(/_/g, " ").trim();
   return s ? s[0].toUpperCase() + s.slice(1) : "";
@@ -67582,8 +68227,8 @@ var HARoborockRoomMapCard = class extends HTMLElement {
     const el = this.shadowRoot.querySelector(".map-msg");
     if (!el) return;
     let html = "";
-    if (this._roomsState === "error") html = `<ha-icon icon="mdi:map-marker-alert-outline"></ha-icon><b>Rummene kunne ikke hentes</b><span>${esc15(this._roomsError)}</span>`;
-    else if (this._mapState === "error") html = `<ha-icon icon="mdi:map-marker-alert-outline"></ha-icon><b>Kortet kunne ikke vises</b><span>${esc15(this._mapError)}</span>`;
+    if (this._roomsState === "error") html = `<ha-icon icon="mdi:map-marker-alert-outline"></ha-icon><b>Rummene kunne ikke hentes</b><span>${esc16(this._roomsError)}</span>`;
+    else if (this._mapState === "error") html = `<ha-icon icon="mdi:map-marker-alert-outline"></ha-icon><b>Kortet kunne ikke vises</b><span>${esc16(this._mapError)}</span>`;
     else if (!this._map && this._ent && !this._ent.map) html = `<ha-icon icon="mdi:map-outline"></ha-icon><b>Ingen kortentitet fundet</b><span>Angiv map: image.\u2026 i kortets konfiguration.</span>`;
     else if (!this._map) html = `<ha-icon icon="mdi:loading" class="spin"></ha-icon><b>Henter kort \u2026</b>`;
     el.innerHTML = html;
@@ -67605,8 +68250,8 @@ var HARoborockRoomMapCard = class extends HTMLElement {
       if (!p || !room.mappable) return "";
       const n = this._sel.indexOf(room.id) + 1;
       const small = p.depth < 5 ? " small" : "";
-      return `<button class="lbl${n ? " on" : ""}${small}" data-seg="${room.id}" style="left:${(p.x * 100).toFixed(3)}%;top:${(p.y * 100).toFixed(3)}%" aria-pressed="${n ? "true" : "false"}" aria-label="${esc15(room.name)}${n ? `, valgt som nummer ${n}` : ""}">
-        <span class="badge">${n ? `<b>${n}</b>` : `<ha-icon icon="mdi:plus"></ha-icon>`}</span><span class="name">${esc15(room.name)}</span></button>`;
+      return `<button class="lbl${n ? " on" : ""}${small}" data-seg="${room.id}" style="left:${(p.x * 100).toFixed(3)}%;top:${(p.y * 100).toFixed(3)}%" aria-pressed="${n ? "true" : "false"}" aria-label="${esc16(room.name)}${n ? `, valgt som nummer ${n}` : ""}">
+        <span class="badge">${n ? `<b>${n}</b>` : `<ha-icon icon="mdi:plus"></ha-icon>`}</span><span class="name">${esc16(room.name)}</span></button>`;
     }).join("");
     requestAnimationFrame(() => this._layoutLabels());
   }
@@ -67683,7 +68328,7 @@ var HARoborockRoomMapCard = class extends HTMLElement {
   _seg(action, options, current2, labels, disabled) {
     return `<div class="seg" role="group">${options.map((o) => {
       const [label2, icon7] = labels[o] || [human(o)];
-      return `<button data-a="${action}" data-v="${esc15(o)}" class="${o === current2 ? "on" : ""}" ${disabled ? "disabled" : ""} aria-pressed="${o === current2}">${icon7 ? `<ha-icon icon="${icon7}"></ha-icon>` : ""}<span>${esc15(label2)}</span></button>`;
+      return `<button data-a="${action}" data-v="${esc16(o)}" class="${o === current2 ? "on" : ""}" ${disabled ? "disabled" : ""} aria-pressed="${o === current2}">${icon7 ? `<ha-icon icon="${icon7}"></ha-icon>` : ""}<span>${esc16(label2)}</span></button>`;
     }).join("")}</div>`;
   }
   _renderPanel() {
@@ -67752,7 +68397,7 @@ var HARoborockRoomMapCard = class extends HTMLElement {
     }
     if (room && room !== "unknown" && room !== "unavailable") info.push(["mdi:map-marker-radius-outline", "Robotten er i", room]);
     const primary = active2 ? `<button class="primary" data-a="pause" ${offline ? "disabled" : ""}><ha-icon icon="mdi:pause"></ha-icon><span>Pause</span></button>` : paused2 ? `<button class="primary" data-a="resume" ${offline ? "disabled" : ""}><ha-icon icon="mdi:play"></ha-icon><span>Forts\xE6t</span></button>` : `<button class="primary" data-a="clean" ${!n || offline || !canSegments ? "disabled" : ""}><ha-icon icon="mdi:play"></ha-icon><span>${n ? `Reng\xF8r ${n} rum${this._repeat > 1 ? ` \xB7 ${this._repeat}\xD7` : ""}` : "V\xE6lg rum p\xE5 kortet"}</span></button>`;
-    const act = (a, icon7, label2, enabled, v) => `<button class="act" data-a="${a}" ${v ? `data-v="${esc15(v)}"` : ""} ${enabled ? "" : "disabled"}><ha-icon icon="${icon7}"></ha-icon><span>${label2}</span></button>`;
+    const act = (a, icon7, label2, enabled, v) => `<button class="act" data-a="${a}" ${v ? `data-v="${esc16(v)}"` : ""} ${enabled ? "" : "disabled"}><ha-icon icon="${icon7}"></ha-icon><span>${label2}</span></button>`;
     const actions = [
       this._supports(FEATURE.START) && act("all", "mdi:home-outline", "Hele hjemmet", !offline && !active2 && !paused2),
       this._supports(FEATURE.PAUSE) && (paused2 ? act("resume", "mdi:play", "Forts\xE6t", !offline) : act("pause", "mdi:pause", "Pause", !offline && active2)),
@@ -67767,9 +68412,9 @@ var HARoborockRoomMapCard = class extends HTMLElement {
       let name = st.attributes.friendly_name || id;
       const dn = vac?.attributes?.friendly_name || this._deviceName;
       if (dn && name.startsWith(dn)) name = name.slice(dn.length).trim();
-      return `<button class="chip" data-a="routine" data-v="${esc15(id)}" ${offline || active2 ? "disabled" : ""}><ha-icon icon="mdi:playlist-play"></ha-icon>${esc15(name)}</button>`;
+      return `<button class="chip" data-a="routine" data-v="${esc16(id)}" ${offline || active2 ? "disabled" : ""}><ha-icon icon="mdi:playlist-play"></ha-icon>${esc16(name)}</button>`;
     }).join("");
-    const alertHtml = `${alerts.map(([k3, icon7, t, s]) => `<div class="alert ${k3}"><ha-icon icon="${icon7}"></ha-icon><div><b>${esc15(t)}</b>${s ? `<span>${esc15(s)}</span>` : ""}</div></div>`).join("")}`;
+    const alertHtml = `${alerts.map(([k3, icon7, t, s]) => `<div class="alert ${k3}"><ha-icon icon="${icon7}"></ha-icon><div><b>${esc16(t)}</b>${s ? `<span>${esc16(s)}</span>` : ""}</div></div>`).join("")}`;
     const heroEl = this.shadowRoot.querySelector(".hero");
     if (heroEl) {
       const charging = docked && !(battery >= 100);
@@ -67787,22 +68432,22 @@ var HARoborockRoomMapCard = class extends HTMLElement {
       ${heroEl ? "" : `      <header class="head">
         <div class="id">
           <span class="bot ${dot}"><ha-icon icon="mdi:robot-vacuum"></ha-icon></span>
-          <div><h2>${esc15(title)}</h2><p>${esc15(subtitle2)}</p></div>
+          <div><h2>${esc16(title)}</h2><p>${esc16(subtitle2)}</p></div>
         </div>
         ${Number.isFinite(battery) ? `<div class="batt ${battery < 20 ? "low" : ""}" title="Batteri"><ha-icon icon="${this._s(E3.battery) && docked ? "mdi:battery-charging" : "mdi:battery"}"></ha-icon><b>${Math.round(battery)} %</b></div>` : ""}
       </header>
-      <div class="status"><i class="dot ${dot}"></i><b>${esc15(STATUS_LABELS2[key2] || human(key2))}</b>${detail ? `<span>${esc15(detail)}</span>` : ""}</div>
+      <div class="status"><i class="dot ${dot}"></i><b>${esc16(STATUS_LABELS2[key2] || human(key2))}</b>${detail ? `<span>${esc16(detail)}</span>` : ""}</div>
       ${alertHtml}
-      ${info.length ? `<div class="info">${info.map(([icon7, l, v, x]) => `<div><ha-icon icon="${icon7}"></ha-icon><span>${esc15(l)}</span><b>${esc15(v)}</b>${x ? `<small>${esc15(x)}</small>` : ""}</div>`).join("")}</div>` : ""}`}
+      ${info.length ? `<div class="info">${info.map(([icon7, l, v, x]) => `<div><ha-icon icon="${icon7}"></ha-icon><span>${esc16(l)}</span><b>${esc16(v)}</b>${x ? `<small>${esc16(x)}</small>` : ""}</div>`).join("")}</div>` : ""}`}
       <section class="box">
         <div class="box-head"><h3>Valgte rum (${n})</h3>${n ? `<button class="link" data-a="clear">Ryd valg</button>` : ""}</div>
         ${n ? `<ol class="order">${selRooms.map((r, i) => `<li>
-            <span class="num">${i + 1}</span><span class="rn">${esc15(r.name)}</span>
-            <button class="ic" data-a="up" data-v="${r.id}" ${i === 0 ? "disabled" : ""} aria-label="Flyt ${esc15(r.name)} op"><ha-icon icon="mdi:chevron-up"></ha-icon></button>
-            <button class="ic" data-a="down" data-v="${r.id}" ${i === n - 1 ? "disabled" : ""} aria-label="Flyt ${esc15(r.name)} ned"><ha-icon icon="mdi:chevron-down"></ha-icon></button>
-            <button class="ic" data-a="toggle" data-v="${r.id}" aria-label="Frav\xE6lg ${esc15(r.name)}"><ha-icon icon="mdi:close"></ha-icon></button>
+            <span class="num">${i + 1}</span><span class="rn">${esc16(r.name)}</span>
+            <button class="ic" data-a="up" data-v="${r.id}" ${i === 0 ? "disabled" : ""} aria-label="Flyt ${esc16(r.name)} op"><ha-icon icon="mdi:chevron-up"></ha-icon></button>
+            <button class="ic" data-a="down" data-v="${r.id}" ${i === n - 1 ? "disabled" : ""} aria-label="Flyt ${esc16(r.name)} ned"><ha-icon icon="mdi:chevron-down"></ha-icon></button>
+            <button class="ic" data-a="toggle" data-v="${r.id}" aria-label="Frav\xE6lg ${esc16(r.name)}"><ha-icon icon="mdi:close"></ha-icon></button>
           </li>`).join("")}</ol>` : `<p class="empty">Tryk p\xE5 rummene p\xE5 kortet \u2013 eller herunder \u2013 i den r\xE6kkef\xF8lge, de skal reng\xF8res.</p>`}
-        ${rest2.length ? `<div class="chips">${rest2.map((r) => `<button class="chip add" data-a="toggle" data-v="${r.id}"><ha-icon icon="mdi:plus"></ha-icon>${esc15(r.name)}</button>`).join("")}</div>` : ""}
+        ${rest2.length ? `<div class="chips">${rest2.map((r) => `<button class="chip add" data-a="toggle" data-v="${r.id}"><ha-icon icon="mdi:plus"></ha-icon>${esc16(r.name)}</button>`).join("")}</div>` : ""}
       </section>
 
       <section class="box">
@@ -67816,7 +68461,7 @@ var HARoborockRoomMapCard = class extends HTMLElement {
         </div>
         ${primary}
         ${!canSegments ? `<p class="note">Robotten underst\xF8tter ikke rumreng\xF8ring via send_command.</p>` : ""}
-        ${this._flash ? `<div class="toast ${this._flash.kind}" role="status">${esc15(this._flash.text)}</div>` : ""}
+        ${this._flash ? `<div class="toast ${this._flash.kind}" role="status">${esc16(this._flash.text)}</div>` : ""}
       </section>`;
     const care = this.shadowRoot.querySelector(".care");
     if (care) care.innerHTML = this._careHtml();
@@ -67991,7 +68636,7 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some((c2) => c2.type === TAG4)) {
   window.customCards.push({ type: TAG4, name: "HA Roborock Room Map Card", description: "V\xE6lg rum direkte p\xE5 Roborock-kortet og reng\xF8r dem i valgt r\xE6kkef\xF8lge", preview: false });
 }
-console.info(`%c HA ROBOROCK ROOM MAP %c v${VERSION56} `, "color:white;background:#138a86;font-weight:700", "color:#5fe3dc;background:#111827");
+console.info(`%c HA ROBOROCK ROOM MAP %c v${VERSION57} `, "color:white;background:#138a86;font-weight:700", "color:#5fe3dc;background:#111827");
 
 // src/cards/ai-usage-dashboard-card/ai-usage-dashboard-card.js
 var ACCOUNTS = [
@@ -68180,7 +68825,7 @@ window.customCards.push({ type: "ai-usage-dashboard-card", name: "AI Usage Dashb
 
 // src/cards/ha-electricity-dashboard-card/ha-electricity-dashboard-card.js
 init_chart_hover();
-var VERSION57 = "1.3.0";
+var VERSION58 = "1.3.0";
 var CARD_TAG = "ha-electricity-dashboard-card";
 var MINUTE_MS = 60 * 1e3;
 var HOUR_MS = 60 * MINUTE_MS;
@@ -68422,7 +69067,7 @@ function statTime(value) {
   return typeof value === "number" ? value : Date.parse(value);
 }
 var icon3 = (name, cls = "") => `<ha-icon class="ic ${cls}" icon="${name}"></ha-icon>`;
-var STYLE10 = `
+var STYLE11 = `
 :host{
   /* Alle tokens peger p\xE5 det aktive temas variabler; hex-v\xE6rdierne er kun fallback. */
   --energy-card:var(--dashboard-card-bg,var(--ha-card-background,var(--card-background-color,#111820)));
@@ -69105,7 +69750,7 @@ var HAElectricityDashboardCard = class _HAElectricityDashboardCard extends HTMLE
     const houseDay = charger ? "Dagens husforbrug uden bil" : "Dagens husforbrug";
     const minis = 1 + ["house_energy_today", "charger_power", "house_power"].filter(has).length;
     this.shadowRoot.innerHTML = `
-<style>${STYLE10}</style>
+<style>${STYLE11}</style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--energy-blue)"/><stop offset="1" style="stop-color:var(--energy-cyan)"/></linearGradient>
@@ -70083,7 +70728,7 @@ if (!window.customCards.some((c2) => c2.type === CARD_TAG)) {
     preview: false
   });
 }
-console.info(`%c ELECTRICITY DASHBOARD %c v${VERSION57} `, "color:#04121f;background:#22d3ff;font-weight:700", "color:#bfefff;background:#0b1a30");
+console.info(`%c ELECTRICITY DASHBOARD %c v${VERSION58} `, "color:#04121f;background:#22d3ff;font-weight:700", "color:#bfefff;background:#0b1a30");
 
 // src/cards/ha-energy-center-card/defaults.js
 var DEFAULT_ENTITIES2 = {
@@ -70176,7 +70821,7 @@ function normalize(stateObj, kind) {
   return { value: n === void 0 ? void 0 : n * factor, known: true };
 }
 var numberFormats2 = /* @__PURE__ */ new Map();
-function fmt5(value, digits = 1) {
+function fmt7(value, digits = 1) {
   if (!Number.isFinite(value)) return "\u2014";
   let f = numberFormats2.get(digits);
   if (!f) {
@@ -70189,20 +70834,20 @@ function fmt5(value, digits = 1) {
 function fmtPower2(watts) {
   if (!Number.isFinite(watts)) return { v: "\u2014", u: "W" };
   const abs = Math.abs(watts);
-  if (abs >= 1e3) return { v: fmt5(watts / 1e3, abs >= 1e4 ? 1 : 2), u: "kW" };
-  return { v: fmt5(watts, abs < 10 ? 1 : 0), u: "W" };
+  if (abs >= 1e3) return { v: fmt7(watts / 1e3, abs >= 1e4 ? 1 : 2), u: "kW" };
+  return { v: fmt7(watts, abs < 10 ? 1 : 0), u: "W" };
 }
 function fmtEnergy2(kwh2) {
   if (!Number.isFinite(kwh2)) return { v: "\u2014", u: "kWh" };
   const abs = Math.abs(kwh2);
-  if (abs >= 1e4) return { v: fmt5(kwh2 / 1e3, 1), u: "MWh" };
-  if (abs < 1 && abs > 0) return { v: fmt5(kwh2 * 1e3, 0), u: "Wh" };
-  return { v: fmt5(kwh2, abs >= 100 ? 0 : 1), u: "kWh" };
+  if (abs >= 1e4) return { v: fmt7(kwh2 / 1e3, 1), u: "MWh" };
+  if (abs < 1 && abs > 0) return { v: fmt7(kwh2 * 1e3, 0), u: "Wh" };
+  return { v: fmt7(kwh2, abs >= 100 ? 0 : 1), u: "kWh" };
 }
 function fmtVolume(m3) {
   if (!Number.isFinite(m3)) return { v: "\u2014", u: "L" };
-  if (Math.abs(m3) < 10) return { v: fmt5(m3 * 1e3, 0), u: "L" };
-  return { v: fmt5(m3, 1), u: "m\xB3" };
+  if (Math.abs(m3) < 10) return { v: fmt7(m3 * 1e3, 0), u: "L" };
+  return { v: fmt7(m3, 1), u: "m\xB3" };
 }
 function escapeHtml3(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -70345,8 +70990,8 @@ function scale(max, ticks2 = 4) {
   const step = [1, 2, 2.5, 5, 10].map((s) => s * p).find((s) => s >= raw);
   return { max: Math.ceil(max / step - 1e-9) * step, step };
 }
-var W_FMT = (v) => v >= 1e3 ? `${fmt5(v / 1e3, 1)} kW` : `${fmt5(v, 0)} W`;
-var KR = (v, d = 2) => `${fmt5(v, d)} kr`;
+var W_FMT = (v) => v >= 1e3 ? `${fmt7(v / 1e3, 1)} kW` : `${fmt7(v, 0)} W`;
+var KR = (v, d = 2) => `${fmt7(v, d)} kr`;
 var avg = (a) => {
   const v = a.filter(Number.isFinite);
   return v.length ? v.reduce((s, x) => s + x, 0) / v.length : NaN;
@@ -70721,8 +71366,8 @@ var PowerDetail = class {
     const lines = [...v.keys].reverse().filter((k3) => (r.g[k3] || 0) >= 1);
     const sw = (k3) => `<i style="background:${k3 === UNM ? HATCH_CSS : col[k3]}"></i>`;
     return `<h6>${escapeHtml3(v.tip(r.b.start, r.b))}</h6>${lines.map((k3) => `<div class="r"><span>${sw(k3)}${escapeHtml3(k3)}</span><b>${W_FMT(r.g[k3])}</b></div>`).join("")}
-      <div class="r tot"><span>I alt${Number.isFinite(r.kwh) ? ` \xB7 ${fmt5(r.kwh, r.kwh >= 10 ? 0 : 2)} kWh` : ""}</span><span>${Number.isFinite(r.kr) && r.kr ? KR(r.kr) : ""}</span></div>
-      ${Number.isFinite(r.price) ? `<div class="r"><span>Pris${r.dear ? " \xB7 dyr" : ""}</span><span>${fmt5(r.price, 2)} kr/kWh</span></div>` : ""}`;
+      <div class="r tot"><span>I alt${Number.isFinite(r.kwh) ? ` \xB7 ${fmt7(r.kwh, r.kwh >= 10 ? 0 : 2)} kWh` : ""}</span><span>${Number.isFinite(r.kr) && r.kr ? KR(r.kr) : ""}</span></div>
+      ${Number.isFinite(r.price) ? `<div class="r"><span>Pris${r.dear ? " \xB7 dyr" : ""}</span><span>${fmt7(r.price, 2)} kr/kWh</span></div>` : ""}`;
   }
   _price(w, h, v) {
     const n = v.rows.length;
@@ -70732,7 +71377,7 @@ var PowerDetail = class {
     if (!valid2.length) return `<div class="pd-none">Ingen prisdata</div>`;
     const { max, step } = scale(Math.max(...valid2) * 1.1, 3);
     const Y = (x) => h - PAD2.b - (h - PAD2.t - PAD2.b) * x / max;
-    let s = `<svg width="${w}" height="${h}" role="img" aria-label="Elpris">${this._bands(w, h, v, 2)}${this._axis(w, h, max, step, (x) => `${fmt5(x, x % 1 ? 1 : 0)} kr`)}`;
+    let s = `<svg width="${w}" height="${h}" role="img" aria-label="Elpris">${this._bands(w, h, v, 2)}${this._axis(w, h, max, step, (x) => `${fmt7(x, x % 1 ? 1 : 0)} kr`)}`;
     const bw = Math.max(1, X3.bw * (n > 60 ? 0.8 : 0.68));
     const lo = Math.min(...valid2);
     const hi3 = Math.max(...valid2);
@@ -70746,11 +71391,11 @@ var PowerDetail = class {
     });
     const mark = (i, c2, txt, below) => {
       const x = Math.min(Math.max(X3.cx(i), PAD2.l + 30), w - PAD2.r - 30);
-      return `<circle cx="${X3.cx(i)}" cy="${Y(ps[i])}" r="4" fill="${c2}" class="pd-ring"/><text x="${x}" y="${below ? Y(ps[i]) + 15 : Y(ps[i]) - 8}" text-anchor="middle" class="pd-lab">${txt} ${fmt5(ps[i], 2)}</text>`;
+      return `<circle cx="${X3.cx(i)}" cy="${Y(ps[i])}" r="4" fill="${c2}" class="pd-ring"/><text x="${x}" y="${below ? Y(ps[i]) + 15 : Y(ps[i]) - 8}" text-anchor="middle" class="pd-lab">${txt} ${fmt7(ps[i], 2)}</text>`;
     };
     if (hiI >= 0) s += mark(hiI, WARN, "Dyrest", false);
     if (loI >= 0 && loI !== hiI) s += mark(loI, GOOD, "Billigst", Y(lo) < h - PAD2.b - 20);
-    this.hov.price = { n, w, render: (i) => Number.isFinite(ps[i]) ? `<h6>${escapeHtml3(v.tip(v.rows[i].b.start, v.rows[i].b))}</h6><div class="r"><span>Elpris${v.rows[i].dear ? " \xB7 dyr" : ""}</span><b>${fmt5(ps[i], 2)} kr/kWh</b></div>` : "", y: (i) => Number.isFinite(ps[i]) ? Y(ps[i]) / h : null };
+    this.hov.price = { n, w, render: (i) => Number.isFinite(ps[i]) ? `<h6>${escapeHtml3(v.tip(v.rows[i].b.start, v.rows[i].b))}</h6><div class="r"><span>Elpris${v.rows[i].dear ? " \xB7 dyr" : ""}</span><b>${fmt7(ps[i], 2)} kr/kWh</b></div>` : "", y: (i) => Number.isFinite(ps[i]) ? Y(ps[i]) / h : null };
     return `${s}${this._xlabels(w, h, v)}</svg>`;
   }
   _renderTip() {
@@ -70776,7 +71421,7 @@ var PowerDetail = class {
       if (rows.length) {
         const hi3 = rows.reduce((a, b) => b.price > a.price ? b : a);
         const lo = rows.reduce((a, b) => b.price < a.price ? b : a);
-        parts.push(`Dyreste time det seneste d\xF8gn var kl. ${pad23(new Date(hi3.b.start).getHours())} (${fmt5(hi3.price, 2)} kr), billigste kl. ${pad23(new Date(lo.b.start).getHours())} (${fmt5(lo.price, 2)} kr).`);
+        parts.push(`Dyreste time det seneste d\xF8gn var kl. ${pad23(new Date(hi3.b.start).getHours())} (${fmt7(hi3.price, 2)} kr), billigste kl. ${pad23(new Date(lo.b.start).getHours())} (${fmt7(lo.price, 2)} kr).`);
       }
     }
     r.pdTip.hidden = !parts.length;
@@ -70809,7 +71454,7 @@ var PowerDetail = class {
       const { max, step } = scale(Math.max(0.1, ...kr6.filter(Number.isFinite)) * 1.12, 4);
       const X3 = this._x(w, kr6.length);
       const Y = (x) => ch - PAD2.b - (ch - PAD2.t - PAD2.b) * x / max;
-      let s = `<svg width="${w}" height="${ch}" role="img" aria-label="Pris pr. time">${this._axis(w, ch, max, step, (x) => `${fmt5(x, x % 1 ? 1 : 0)} kr`)}`;
+      let s = `<svg width="${w}" height="${ch}" role="img" aria-label="Pris pr. time">${this._axis(w, ch, max, step, (x) => `${fmt7(x, x % 1 ? 1 : 0)} kr`)}`;
       let mi2 = 0;
       kr6.forEach((x, i) => {
         if (!Number.isFinite(x)) return;
@@ -70818,7 +71463,7 @@ var PowerDetail = class {
       });
       if (Number.isFinite(kr6[mi2])) s += `<text x="${Math.min(Math.max(X3.cx(mi2), PAD2.l + 24), w - PAD2.r - 24)}" y="${Y(kr6[mi2]) - 6}" text-anchor="middle" class="pd-lab">${KR(kr6[mi2])}</text>`;
       r.pdCost.innerHTML = `${s}${this._xlabels(w, ch, { ...v, every: 6 })}</svg><div class="pd-legend sm"><span><i style="background:${this.col[this.series[0]?.name] || "#338ced"}"></i>Almindelig time</span><span><i style="background:${WARN}"></i>Dyr time</span></div>`;
-      this.hov.cost = { n: kr6.length, w, render: (i) => Number.isFinite(kr6[i]) ? `<h6>${escapeHtml3(v.tip(v.rows[i].b.start, v.rows[i].b))}</h6><div class="r"><span>Kostede</span><b>${KR(kr6[i])}</b></div><div class="r"><span>Forbrug</span><span>${fmt5(v.rows[i].kwh, 2)} kWh</span></div>${Number.isFinite(v.rows[i].price) ? `<div class="r"><span>Pris</span><span>${fmt5(v.rows[i].price, 2)} kr/kWh</span></div>` : ""}` : "", y: (i) => Number.isFinite(kr6[i]) ? Y(kr6[i]) / ch : null };
+      this.hov.cost = { n: kr6.length, w, render: (i) => Number.isFinite(kr6[i]) ? `<h6>${escapeHtml3(v.tip(v.rows[i].b.start, v.rows[i].b))}</h6><div class="r"><span>Kostede</span><b>${KR(kr6[i])}</b></div><div class="r"><span>Forbrug</span><span>${fmt7(v.rows[i].kwh, 2)} kWh</span></div>${Number.isFinite(v.rows[i].price) ? `<div class="r"><span>Pris</span><span>${fmt7(v.rows[i].price, 2)} kr/kWh</span></div>` : ""}` : "", y: (i) => Number.isFinite(kr6[i]) ? Y(kr6[i]) / ch : null };
     }
     const base = d.base;
     const bv2 = base.map((b) => b.w);
@@ -70826,7 +71471,7 @@ var PowerDetail = class {
     const bAvg = avg(bv2);
     if (lastB) {
       const yearKwh = lastB.w * 8.76;
-      r.pdBaseSub.textContent = `${fmt5(lastB.w, 0)} W i nat \u2248 ${fmt5(Math.round(yearKwh / 100) * 100, 0)} kWh${Number.isFinite(d.avgPrice) ? ` og ${fmt5(Math.round(yearKwh * d.avgPrice / 100) * 100, 0)} kr` : ""} om \xE5ret`;
+      r.pdBaseSub.textContent = `${fmt7(lastB.w, 0)} W i nat \u2248 ${fmt7(Math.round(yearKwh / 100) * 100, 0)} kWh${Number.isFinite(d.avgPrice) ? ` og ${fmt7(Math.round(yearKwh * d.avgPrice / 100) * 100, 0)} kr` : ""} om \xE5ret`;
     } else r.pdBaseSub.textContent = "Ingen nattedata endnu";
     {
       const w = r.pdBase.clientWidth;
@@ -70842,16 +71487,16 @@ var PowerDetail = class {
         s += `<rect x="${X3.x0(i) + X3.bw * 0.18}" y="${Y(b.w)}" width="${X3.bw * 0.64}" height="${Math.max(0, Y(0) - Y(b.w))}" rx="2" fill="${bc}" opacity="${last ? 1 : 0.5}"/>`;
         if (i % 7 === (n - 1) % 7 || last) s += `<text x="${X3.cx(i)}" y="${ch - 5}" text-anchor="middle" class="pd-ax">${last ? "i nat" : `${new Date(b.day).getDate()}/${new Date(b.day).getMonth() + 1}`}</text>`;
       });
-      if (Number.isFinite(bAvg)) s += `<line x1="${PAD2.l}" x2="${w - PAD2.r}" y1="${Y(bAvg)}" y2="${Y(bAvg)}" class="pd-avg"/><text x="${PAD2.l + 4}" y="${Y(bAvg) - 6}" class="pd-lab dim">snit ${fmt5(bAvg, 0)} W</text>`;
+      if (Number.isFinite(bAvg)) s += `<line x1="${PAD2.l}" x2="${w - PAD2.r}" y1="${Y(bAvg)}" y2="${Y(bAvg)}" class="pd-avg"/><text x="${PAD2.l + 4}" y="${Y(bAvg) - 6}" class="pd-lab dim">snit ${fmt7(bAvg, 0)} W</text>`;
       r.pdBase.innerHTML = `${s}</svg>`;
-      this.hov.base = { n, w, render: (i) => Number.isFinite(bv2[i]) ? `<h6>Natten til ${new Date(base[i].day).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}</h6><div class="r"><span>Laveste time</span><b>${fmt5(bv2[i], 0)} W</b></div><div class="r"><span>Svarer til</span><span>${fmt5(Math.round(bv2[i] * 8.76), 0)} kWh/\xE5r</span></div>` : "", y: (i) => Number.isFinite(bv2[i]) ? Y(bv2[i]) / ch : null };
+      this.hov.base = { n, w, render: (i) => Number.isFinite(bv2[i]) ? `<h6>Natten til ${new Date(base[i].day).toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })}</h6><div class="r"><span>Laveste time</span><b>${fmt7(bv2[i], 0)} W</b></div><div class="r"><span>Svarer til</span><span>${fmt7(Math.round(bv2[i] * 8.76), 0)} kWh/\xE5r</span></div>` : "", y: (i) => Number.isFinite(bv2[i]) ? Y(bv2[i]) / ch : null };
     }
     if (v) {
       const w = r.pdUnm.clientWidth;
       const um = v.rows.map((x) => Number.isFinite(x.grid) ? x.g[UNM] : NaN);
       const n = um.length;
       const uAvg = avg(um);
-      r.pdUnmSub.textContent = `Hovedm\xE5ler minus alle m\xE5lere${Number.isFinite(uAvg) ? ` \xB7 snit ${fmt5(uAvg, 0)} W` : ""}`;
+      r.pdUnmSub.textContent = `Hovedm\xE5ler minus alle m\xE5lere${Number.isFinite(uAvg) ? ` \xB7 snit ${fmt7(uAvg, 0)} W` : ""}`;
       const { max, step } = scale(Math.max(1, ...um.filter(Number.isFinite)) * 1.2, 3);
       const X3 = this._x(w, n);
       const Y = (x) => ch - PAD2.b - (ch - PAD2.t - PAD2.b) * x / max;
@@ -70895,7 +71540,7 @@ var PowerDetail = class {
     const top = items.slice(0, 10);
     const r = this.refs;
     r.pdTopSub.textContent = end - i0 > 0 ? `kWh og kr siden midnat (hele timer), med forl\xF8bet time for time` : "Ingen hele timer i dag endnu";
-    r.pdTop.innerHTML = top.map((t, i) => `<button type="button" class="pd-row clickable" data-entity="${escapeHtml3(t.id)}"><span class="rk">${i + 1}</span><span class="nm"><i style="background:${t.color}"></i>${escapeHtml3(t.name)}</span><span class="sp">${this._spark(t.hours, t.color, 120, 24)}</span><span class="v num">${fmt5(t.kwh, 2)} kWh</span><span class="k num">${d.hasMoney || Number.isFinite(d.price[i0]) ? KR(t.kr) : ""}</span></button>`).join("");
+    r.pdTop.innerHTML = top.map((t, i) => `<button type="button" class="pd-row clickable" data-entity="${escapeHtml3(t.id)}"><span class="rk">${i + 1}</span><span class="nm"><i style="background:${t.color}"></i>${escapeHtml3(t.name)}</span><span class="sp">${this._spark(t.hours, t.color, 120, 24)}</span><span class="v num">${fmt7(t.kwh, 2)} kWh</span><span class="k num">${d.hasMoney || Number.isFinite(d.price[i0]) ? KR(t.kr) : ""}</span></button>`).join("");
     r.pdTop.style.setProperty("--rows", String(Math.ceil(top.length / 2)));
   }
   _spark(a, c2, w, h) {
@@ -70943,14 +71588,14 @@ var PowerDetail = class {
         r[ref].innerHTML = html;
       }
     };
-    set("pdKNowV", Number.isFinite(w) ? w >= 1e4 ? `${fmt5(w / 1e3, 1)}<u>kW</u>` : `${fmt5(w, 0)}<u>W</u>` : "\u2014");
+    set("pdKNowV", Number.isFinite(w) ? w >= 1e4 ? `${fmt7(w / 1e3, 1)}<u>kW</u>` : `${fmt7(w, 0)}<u>W</u>` : "\u2014");
     const kr6 = c2.today("grid_cost", "monetary");
     const kwh2 = c2.today("grid_energy", "energy");
-    set("pdKTodayV", Number.isFinite(kr6) ? `${fmt5(kr6, 2)}<u>kr</u>` : Number.isFinite(kwh2) ? `${fmt5(kwh2, 1)}<u>kWh</u>` : "\u2014");
-    r.pdKTodayN.textContent = Number.isFinite(kr6) && Number.isFinite(kwh2) ? `${fmt5(kwh2, 1)} kWh` : "";
+    set("pdKTodayV", Number.isFinite(kr6) ? `${fmt7(kr6, 2)}<u>kr</u>` : Number.isFinite(kwh2) ? `${fmt7(kwh2, 1)}<u>kWh</u>` : "\u2014");
+    r.pdKTodayN.textContent = Number.isFinite(kr6) && Number.isFinite(kwh2) ? `${fmt7(kwh2, 1)} kWh` : "";
     const p = c2.num("grid_price");
-    set("pdKPriceV", Number.isFinite(p) ? `${fmt5(p, 2)}<u>kr/kWh</u>` : "\u2014");
-    set("pdKBaseV", Number.isFinite(this.baseNow) ? `${fmt5(this.baseNow, 0)}<u>W</u>` : "\u2014");
+    set("pdKPriceV", Number.isFinite(p) ? `${fmt7(p, 2)}<u>kr/kWh</u>` : "\u2014");
+    set("pdKBaseV", Number.isFinite(this.baseNow) ? `${fmt7(this.baseNow, 0)}<u>W</u>` : "\u2014");
     r.pdKPrice.hidden = !c2.has("grid_price");
     r.pdKToday.hidden = !c2.has("grid_cost") && !c2.has("grid_energy");
   }
@@ -71116,7 +71761,7 @@ var UnitsDialog = class {
   _row(id, name) {
     const members = this._members(id);
     const t = this._today(id);
-    const today2 = t ? `i dag ${fmt5(t.kwh, 2)} kWh${Number.isFinite(t.kr) && t.kr > 0 ? ` \xB7 ${fmt5(t.kr, 2)} kr` : ""}` : "";
+    const today2 = t ? `i dag ${fmt7(t.kwh, 2)} kWh${Number.isFinite(t.kr) && t.kr > 0 ? ` \xB7 ${fmt7(t.kr, 2)} kr` : ""}` : "";
     if (!members) {
       return `<button type="button" class="u-row" data-entity="${escapeHtml3(id)}" data-w="${escapeHtml3(id)}"><span class="u-n">${escapeHtml3(this._name(id, name))}</span><span class="u-v num">\u2014</span><small class="u-t">${today2}</small></button>`;
     }
@@ -71255,7 +71900,7 @@ var UnitsDialog = class {
         }
       });
     });
-    const today2 = kwh2 > 0 ? ` \xB7 i dag ${fmt5(kwh2, 1)} kWh${kr6 > 0 ? ` / ${fmt5(kr6, 2)} kr` : ""}` : "";
+    const today2 = kwh2 > 0 ? ` \xB7 i dag ${fmt7(kwh2, 1)} kWh${kr6 > 0 ? ` / ${fmt7(kr6, 2)} kr` : ""}` : "";
     this.sumEl.textContent = `${pw(total)} m\xE5lt lige nu \xB7 ${n} enheder i ${c2.config.groups.length} grupper${today2}`;
   }
   close() {
@@ -71303,7 +71948,7 @@ dialog.detail.wide{width:min(1000px,calc(100vw - 24px));max-height:min(86vh,900p
 `;
 
 // src/cards/ha-energy-center-card/styles.js
-var STYLE11 = `
+var STYLE12 = `
 :host{
   /* Alt hentes fra de aktive thtema-*-temaer; hex-v\xE6rdierne er kun fallback uden tema. */
   --ec-text:var(--primary-text-color,#e8eef8);
@@ -72194,639 +72839,8 @@ var EnergyFlow = class {
   }
 };
 
-// src/cards/shared/usage-chart.js
-var MONTHS4 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
-var DAYS3 = ["s\xF8n", "man", "tir", "ons", "tor", "fre", "l\xF8r"];
-var fmt6 = (n, d = 0) => Number.isFinite(n) ? (Number(n.toFixed(d)) || 0).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
-var dm = (d) => `${d.getDate()}. ${MONTHS4[d.getMonth()]}`;
-var PERIODS = [["day", "Dag"], ["week", "Uge"], ["month", "M\xE5ned"], ["year", "\xC5r"]];
-var UNIT = { day: "time", week: "dag", month: "dag", year: "m\xE5ned" };
-function usageRange(kind, off = 0, now = /* @__PURE__ */ new Date()) {
-  const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
-  if (kind === "day") {
-    const s = new Date(y, m, d - off);
-    return { from: s, to: new Date(y, m, d - off + 1), stat: "hour", slots: Array.from({ length: 24 }, (_, h) => new Date(y, m, d - off, h)) };
-  }
-  if (kind === "month") {
-    const s = new Date(y, m - off, 1), n = new Date(y, m - off + 1, 0).getDate();
-    return { from: s, to: new Date(y, m - off + 1, 1), stat: "day", slots: Array.from({ length: n }, (_, i) => new Date(y, m - off, i + 1)) };
-  }
-  if (kind === "year") return { from: new Date(y - off, 0, 1), to: new Date(y - off + 1, 0, 1), stat: "month", slots: Array.from({ length: 12 }, (_, i) => new Date(y - off, i, 1)) };
-  const first = d - 6 - off * 7;
-  return { from: new Date(y, m, first), to: new Date(y, m, first + 7), stat: "day", slots: Array.from({ length: 7 }, (_, i) => new Date(y, m, first + i)) };
-}
-function usageRows(range, stats, ids, now = /* @__PURE__ */ new Date()) {
-  const list = (id) => id && stats?.[id] || [];
-  const map = (id, f) => new Map(list(id).map((r) => [r.start, Number(r[f])]));
-  const field = ids.reset ? "state" : "change";
-  const k3 = map(ids.energy, field), c2 = map(ids.cost, field), t = map(ids.outdoor, "mean");
-  const tail = (id, live) => {
-    const last = list(id)[list(id).length - 1];
-    if (!Number.isFinite(live) || !Number.isFinite(last?.state)) return 0;
-    const d = live - last.state;
-    return d >= 0 ? d : live < last.state * 0.5 ? live : 0;
-  };
-  const add = (v, id, live) => ids.reset ? Number.isFinite(live) ? live : v : Number.isFinite(v) || tail(id, live) > 0 ? (v || 0) + tail(id, live) : v;
-  return range.slots.map((s, i) => {
-    const start = s.getTime(), end = (range.slots[i + 1] || range.to).getTime(), n = now.getTime();
-    const get = (m) => m.has(start) && Number.isFinite(m.get(start)) ? m.get(start) : NaN;
-    const state2 = start > n ? "future" : end > n ? "now" : "done";
-    const here = state2 === "now" && ids.live;
-    return { start, kwh: here ? add(get(k3), ids.energy, ids.live.energy) : get(k3), cost: here && ids.cost ? add(get(c2), ids.cost, ids.live.cost) : get(c2), temp: get(t), state: state2 };
-  });
-}
-function usageSummary(rows, prev) {
-  const has = rows.filter((r) => Number.isFinite(r.kwh)), done = has.filter((r) => r.state === "done");
-  const sum2 = (l, f) => l.reduce((a2, r) => a2 + (Number.isFinite(r[f]) ? r[f] : 0), 0);
-  let a = 0, b = 0, n = 0;
-  rows.forEach((r, i) => {
-    const p = prev[i];
-    if (r.state === "done" && Number.isFinite(r.kwh) && p && Number.isFinite(p.kwh)) {
-      a += r.kwh;
-      b += p.kwh;
-      n += 1;
-    }
-  });
-  const temps = has.filter((r) => Number.isFinite(r.temp));
-  return {
-    total: sum2(has, "kwh"),
-    cost: has.some((r) => Number.isFinite(r.cost)) ? sum2(has, "cost") : NaN,
-    count: has.length,
-    avg: done.length ? sum2(done, "kwh") / done.length : NaN,
-    max: done.reduce((x, r) => !x || r.kwh > x.kwh ? r : x, null),
-    min: done.reduce((x, r) => !x || r.kwh < x.kwh ? r : x, null),
-    temp: temps.length ? sum2(temps, "temp") / temps.length : NaN,
-    diff: n && b > 0 ? (a - b) / b * 100 : NaN,
-    compared: n
-  };
-}
-async function fetchUsage(hass, c2, kind, off) {
-  const cur = usageRange(kind, off), prev = usageRange(kind, off + 1);
-  const ids = [c2.energy, c2.cost, c2.outdoor].filter(Boolean);
-  const ask = (r) => hass.callWS({ type: "recorder/statistics_during_period", start_time: r.from.toISOString(), end_time: r.to.toISOString(), statistic_ids: ids, period: r.stat, types: ["change", "mean", "state"], units: { energy: "kWh", volume: "m\xB3" } });
-  const [a, b] = await Promise.all([ask(cur), ask(prev)]);
-  return { range: cur, rows: usageRows(cur, a, c2), prev: usageRows(prev, b, c2) };
-}
-var slotName = (kind, t) => {
-  const d = new Date(t);
-  if (kind === "day") return `kl. ${d.getHours()}\u2013${(d.getHours() + 1) % 24}`;
-  if (kind === "year") return d.toLocaleDateString("da-DK", { month: "long", year: "numeric" });
-  return d.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" });
-};
-var axis = (kind, t, i, n) => {
-  const d = new Date(t);
-  if (kind === "day") return i % 6 === 0 ? `${d.getHours()}` : "";
-  if (kind === "week") return DAYS3[d.getDay()];
-  if (kind === "year") return MONTHS4[d.getMonth()];
-  return i === 0 || d.getDate() % 7 === 0 ? `${d.getDate()}` : "";
-};
-function periodName(kind, off, range) {
-  if (kind === "day") return off === 0 ? "I dag" : off === 1 ? "I g\xE5r" : range.from.toLocaleDateString("da-DK", { weekday: "long", day: "numeric", month: "long" });
-  if (kind === "month") return range.from.toLocaleDateString("da-DK", { month: "long", year: "numeric" });
-  if (kind === "year") return `${range.from.getFullYear()}`;
-  return `${dm(range.from)} \u2013 ${dm(range.slots[6])}`;
-}
-var chev = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-var KWH = { bar: (v, kind) => fmt6(v, kind === "day" ? 1 : 0), unit: () => "kWh", total: (v) => [fmt6(v, v < 100 ? 1 : 0), "kWh"] };
-function usageHtml(u2, o = {}) {
-  const { kind, off, data } = u2;
-  const price = o.price, F3 = o.figures || KWH, kinds = PERIODS.filter(([k3]) => !o.kinds || o.kinds.includes(k3));
-  const bar = (v) => Number.isFinite(v) ? F3.bar(v, kind) : "\u2014", unit = F3.unit(kind);
-  const before = { day: "dagen f\xF8r", week: "ugen f\xF8r", month: "m\xE5neden f\xF8r", year: "\xE5ret f\xF8r" }[kind];
-  const seg = `<div class="seg useg">${kinds.map(([k3, l]) => `<button data-use="${k3}" class="${k3 === kind ? "on" : ""}">${l}</button>`).join("")}</div>`;
-  const src = o.sources?.length > 1 ? `<div class="usrc">${o.sources.map((x) => `<button data-src="${x.key}" class="${x.key === o.source ? "on" : ""}" style="--sc:${x.color}"><i></i>${x.label}</button>`).join("")}</div>` : "";
-  const head2 = `${src}<div class="ph row"><div><h3>${o.title || "Forbrug"}</h3><small>Skygge: ${before} \xB7 stiplet: snit</small></div>${seg}</div>`;
-  if (!data) return `<section class="panel use"><div class="uwrap">${head2}<div class="uempty">${u2.failed ? "Kunne ikke hente forbruget." : "Indl\xE6ser\u2026"}</div></div></section>`;
-  const { rows, prev, range } = data, s = usageSummary(rows, prev);
-  const cost = (r) => Number.isFinite(r.cost) ? r.cost : r.kwh * price;
-  const total = Number.isFinite(s.cost) ? s.cost : s.total * price;
-  const max = Math.max(1e-6, ...rows.map((r) => r.kwh || 0), ...prev.map((r) => r.kwh || 0)) * (kind === "year" ? 1.14 : 1.04);
-  const pick2 = rows.find((r) => r.start === u2.pick), pi2 = rows.indexOf(pick2);
-  const labels = kind === "week" || kind === "year";
-  const [totV, totU] = F3.total(s.total, kind);
-  const more = s.diff >= 0;
-  const diff = Number.isFinite(s.diff) ? `<span class="udiff ${more ? "up" : "down"}">${Math.abs(s.diff) < 0.5 ? "Som" : `${more ? "\u25B2" : "\u25BC"} ${fmt6(Math.abs(s.diff))} % ${more ? "mere" : "mindre"} end`} ${before}</span>` : "";
-  const stat = (l, v, e) => `<div class="stat"><small>${l}</small><b>${v}</b><em>${e}</em></div>`;
-  const read = pick2 ? `<b>${slotName(kind, pick2.start)}</b><strong>${bar(pick2.kwh)} ${unit}</strong><span>${[Number.isFinite(cost(pick2)) ? `${fmt6(cost(pick2), kind === "day" ? 2 : 0)} kr` : "", Number.isFinite(pick2.temp) ? `${fmt6(pick2.temp, 1)}\xB0 ude` : "", Number.isFinite(prev[pi2]?.kwh) ? `${before}: ${bar(prev[pi2].kwh)} ${unit}` : "", pick2.state === "now" ? "indtil nu" : ""].filter(Boolean).join(" \xB7 ")}</span>` : `<span>Tryk p\xE5 en s\xF8jle for detaljer.</span>`;
-  const canBack = prev.some((r) => Number.isFinite(r.kwh));
-  return `<section class="panel use ${u2.busy ? "busy" : ""}"><div class="uwrap">${head2}
-<div class="unav"><button data-step="1" ${canBack ? "" : "disabled"} aria-label="Perioden f\xF8r">${chev("M15 5l-7 7 7 7")}</button><b>${periodName(kind, off, range)}</b><button data-step="-1" ${off > 0 ? "" : "disabled"} aria-label="N\xE6ste periode">${chev("M9 5l7 7-7 7")}</button></div>
-<div class="exp"><div><b class="big">${totV}</b><span class="unit">${totU}</span></div><div class="kr"><b>${Number.isFinite(total) ? `${fmt6(total)} kr` : ""}</b>${diff}</div></div>
-<div class="readout ex">${read}</div>
-<div class="uplot">${Number.isFinite(s.avg) ? `<div class="uavg" style="bottom:${(s.avg / max * 100).toFixed(1)}%"></div>` : ""}
-<div class="ucols n${rows.length}">${rows.map((r, i) => `<button class="ucol ${r.start === u2.pick ? "sel" : ""}" data-slot="${r.start}" ${Number.isFinite(r.kwh) ? "" : "disabled"} aria-label="${slotName(kind, r.start)}: ${bar(r.kwh)} ${unit}">${Number.isFinite(prev[i]?.kwh) ? `<u style="height:${(prev[i].kwh / max * 100).toFixed(1)}%"></u>` : ""}<i class="${r.state}" style="height:${Number.isFinite(r.kwh) ? (r.kwh / max * 100).toFixed(1) : 0}%;--i:${i}"></i>${labels && Number.isFinite(r.kwh) ? `<span class="uv ${kind === "year" || r.kwh / max < 0.16 ? "out" : ""}" style="bottom:${(r.kwh / max * 100).toFixed(1)}%">${bar(r.kwh)}</span>` : ""}</button>`).join("")}</div></div>
-<div class="uax n${rows.length}">${rows.map((r, i) => `<span>${axis(kind, r.start, i, rows.length)}${labels && Number.isFinite(r.temp) ? `<em>${fmt6(r.temp)}\xB0</em>` : ""}</span>`).join("")}</div>
-<div class="stats ustats">${stat(`Snit pr. ${UNIT[kind]}`, `${bar(s.avg)} <i>${unit}</i>`, "kun hele " + { time: "timer", dag: "dage", m\u00E5ned: "m\xE5neder" }[UNIT[kind]])}${stat("Mest", `${bar(s.max?.kwh)} <i>${unit}</i>`, s.max ? short(kind, s.max.start) : "&nbsp;")}${stat("Mindst", `${bar(s.min?.kwh)} <i>${unit}</i>`, s.min ? short(kind, s.min.start) : "&nbsp;")}${Number.isFinite(s.temp) ? stat("Ude i snit", `${fmt6(s.temp, 1)}\xB0`, "i perioden") : stat("Pris pr. enhed", Number.isFinite(total) && s.total > 0 ? `${fmt6(total / s.total, 2)} <i>kr</i>` : "\u2014", "i snit")}</div></div></section>`;
-}
-var short = (kind, t) => {
-  const d = new Date(t);
-  return kind === "day" ? `kl. ${d.getHours()}\u2013${(d.getHours() + 1) % 24}` : kind === "year" ? d.toLocaleDateString("da-DK", { month: "long" }) : `${DAYS3[d.getDay()]} ${dm(d)}`;
-};
-var USAGE_STYLE = `
-.use{background:linear-gradient(165deg,color-mix(in srgb,var(--h) 10%,transparent),color-mix(in srgb,var(--primary-text-color) 4%,transparent) 42%)}
-.use .uwrap{transition:opacity .2s}.use.busy .uwrap{opacity:.55}.uempty{display:grid;place-items:center;height:420px;color:var(--secondary-text-color)}
-.useg .on{background:linear-gradient(135deg,var(--u,#e76624),var(--u2,#c4481a));color:#fff}
-.unav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center;margin:2px 0 14px}.unav b{font-size:15px;font-weight:800}.unav b::first-letter{text-transform:uppercase}.unav button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,var(--primary-text-color) 7%,transparent);border:1px solid var(--l)}.unav button:disabled{opacity:.25}
-.udiff{display:inline-block;margin-top:5px;font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid var(--l)}.udiff.up{border-color:color-mix(in srgb,var(--bad) 75%,transparent)}.udiff.down{border-color:color-mix(in srgb,var(--ok) 75%,transparent)}
-.uplot{position:relative;height:220px;border-bottom:1px solid var(--l)}.ucols{position:absolute;inset:0;display:flex;gap:8px}.ucols.n24,.ucols.n28,.ucols.n29,.ucols.n30,.ucols.n31{gap:2px}
-.ucol{position:relative;flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;border-radius:10px 10px 0 0}.ucol.sel{background:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}
-.ucol i{display:block;position:relative;width:min(52px,66%);border-radius:8px 8px 0 0;background:linear-gradient(180deg,var(--u1,#f08a3c),var(--u,#e76624) 35%,color-mix(in srgb,var(--u,#e76624) 55%,transparent));transform-origin:bottom;animation:ugrow .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*12ms)}.n24 .ucol i,.n28 .ucol i,.n29 .ucol i,.n30 .ucol i,.n31 .ucol i{border-radius:4px 4px 0 0}.use.still .ucol i{animation:none}@keyframes ugrow{from{transform:scaleY(0)}}
-.ucol i.now{opacity:.6}.ucol.sel i{filter:brightness(1.12)}.ucol u{position:absolute;left:50%;width:min(100%,84px);transform:translateX(-50%);bottom:0;border-radius:8px 8px 0 0;background:color-mix(in srgb,var(--primary-text-color) 13%,transparent);pointer-events:none}.n24 .ucol u,.n28 .ucol u,.n29 .ucol u,.n30 .ucol u,.n31 .ucol u{border-radius:3px 3px 0 0}
-.uv{position:absolute;left:-6px;right:-6px;transform:translateY(100%);padding-top:7px;text-align:center;font-size:13px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55);font-variant-numeric:tabular-nums;pointer-events:none}.uv.out{transform:none;padding:0 0 5px;color:var(--primary-text-color);text-shadow:none}
-.uavg{position:absolute;left:0;right:0;border-top:2px dashed color-mix(in srgb,var(--primary-text-color) 40%,transparent);z-index:1;pointer-events:none}
-.uax{display:flex;gap:8px;margin-top:8px}.uax.n24,.uax.n28,.uax.n29,.uax.n30,.uax.n31{gap:2px}.uax span{flex:1;min-width:0;text-align:center;font-size:12px;color:var(--secondary-text-color);white-space:nowrap}.uax em{display:block;font-style:normal;font-size:11.5px;margin-top:1px;color:var(--primary-text-color);opacity:.8}
-.usrc{display:flex;gap:8px;overflow-x:auto;margin:0 0 14px;padding-bottom:2px;scrollbar-width:none}.usrc button{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 15px;border-radius:13px;font-size:14px;font-weight:750;white-space:nowrap;border:1px solid var(--l);color:var(--secondary-text-color)}.usrc button i{width:10px;height:10px;border-radius:4px;background:var(--sc)}.usrc .on{color:var(--primary-text-color);border-color:var(--sc);background:color-mix(in srgb,var(--sc) 16%,transparent)}
-.ustats{margin-top:16px}@media(min-width:471px) and (max-width:620px){.ustats.stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.ustats .stat{padding:10px 11px}.ustats .stat>b{font-size:18px}.ustats .stat em{font-size:11px}}
-@media(max-width:470px){.ucols{gap:5px}.uax{gap:5px}.uplot{height:190px}.n12 .uv{font-size:10px}.uax.n12 span{font-size:10.5px}}
-`;
-
-// src/cards/shared/count-up.js
-function countUp(root, ms = 1e3) {
-  if (!root || typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const t0 = performance.now();
-  root.querySelectorAll("[data-count]").forEach((el) => {
-    const to = Number(el.dataset.count);
-    if (!Number.isFinite(to)) return;
-    const d = Number(el.dataset.dec || 0);
-    const pre = el.dataset.pre || "";
-    const suf = el.dataset.suf || "";
-    const out = (v) => `${pre}${v.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d })}${suf}`;
-    const step = (t) => {
-      const k3 = Math.min(1, (t - t0) / ms);
-      const e = 1 - Math.pow(1 - k3, 3);
-      el.textContent = out(to * e);
-      if (k3 < 1 && el.isConnected) requestAnimationFrame(step);
-    };
-    el.textContent = out(0);
-    requestAnimationFrame(step);
-  });
-}
-
-// src/cards/ha-heat-insight-card/ha-heat-insight-card.js
-var VERSION58 = "1.6.0";
-var MONTHS5 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
-var fmt7 = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
-var esc16 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
-var KWH_PER_M3K = 1.163;
-function coolingRows(stats, ids, minVolume = 0.5) {
-  const by = (id) => Object.fromEntries((id && stats?.[id] || []).map((r) => [r.start, Number(r.change)]));
-  const vol = by(ids.volume), kwh2 = by(ids.energy), e8 = by(ids.e8), e9 = by(ids.e9);
-  return Object.keys(vol).map(Number).sort((a, b) => a - b).map((start) => {
-    const v = vol[start], k3 = kwh2[start];
-    const fits = !(k3 > 20) || Math.abs((e8[start] - e9[start]) * KWH_PER_M3K / k3 - 1) < 0.15;
-    const exact = Number.isFinite(e8[start]) && Number.isFinite(e9[start]) && e8[start] > 0 && fits;
-    const ok = Number.isFinite(v) && v >= minVolume;
-    let dt = !ok ? NaN : exact ? (e8[start] - e9[start]) / v : Number.isFinite(k3) ? k3 / KWH_PER_M3K / v : NaN;
-    if (!(dt > 0 && dt < 90)) dt = NaN;
-    const q = exact ? e8[start] - e9[start] : Number.isFinite(k3) ? k3 / KWH_PER_M3K : NaN;
-    return { start, q, vol: v, kwh: k3, dt, supply: ok && exact ? e8[start] / v : NaN, ret: ok && exact ? e9[start] / v : NaN };
-  });
-}
-function weighted(rows) {
-  const r = rows.filter((x) => Number.isFinite(x.q) && x.vol > 0);
-  const v = r.reduce((s, x) => s + x.vol, 0);
-  return v > 0 ? r.reduce((s, x) => s + x.q, 0) / v : NaN;
-}
-var NORMALS = [1.6, 1.5, 3.3, 7.2, 11.4, 14.5, 16.9, 16.9, 13.6, 9.4, 5.5, 2.8];
-var dayKey3 = (t) => {
-  const d = new Date(t);
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-};
-function monthForecast({ rows, forecast = [], normals = NORMALS, now = /* @__PURE__ */ new Date() }) {
-  const today2 = dayKey3(now), y = now.getFullYear(), m = now.getMonth(), n = new Date(y, m + 1, 0).getDate();
-  const past = rows.filter((r) => dayKey3(r.start) !== today2 && r.start < now.getTime() && r.kwh > 0);
-  if (past.length < 5) return null;
-  const fit = past.filter((r) => Number.isFinite(r.temp));
-  const weight = (r) => 0.5 ** ((now.getTime() - r.start) / 864e5 / 14);
-  const avg2 = past.slice(-14).reduce((a2, r) => a2 + r.kwh, 0) / Math.min(14, past.length);
-  let a = avg2, b = 0, sigma = 0;
-  if (fit.length >= 10) {
-    const W3 = fit.reduce((x, r) => x + weight(r), 0);
-    const mx = fit.reduce((x, r) => x + weight(r) * r.temp, 0) / W3, my = fit.reduce((x, r) => x + weight(r) * r.kwh, 0) / W3;
-    const sxx = fit.reduce((x, r) => x + weight(r) * (r.temp - mx) ** 2, 0), sxy = fit.reduce((x, r) => x + weight(r) * (r.temp - mx) * (r.kwh - my), 0);
-    if (sxx / W3 > 0.5 && sxy < 0) {
-      b = sxy / sxx;
-      a = my - b * mx;
-    }
-    sigma = Math.sqrt(fit.reduce((x, r) => x + weight(r) * (r.kwh - a - b * r.temp) ** 2, 0) / W3);
-  }
-  const floor = Math.min(...past.map((r) => r.kwh));
-  const use = (t) => Math.max(floor, a + b * t);
-  const normal = (d) => {
-    const f = (d - 15) / 30, o = normals[(m + (f < 0 ? 11 : 1)) % 12];
-    return normals[m] + (o - normals[m]) * Math.abs(f);
-  };
-  const fc = new Map(forecast.filter((f) => Number.isFinite(f.temp)).map((f) => [dayKey3(f.t), f.temp]));
-  const got = new Map(rows.map((r) => [dayKey3(r.start), r]));
-  const days = [];
-  let used = 0, rest2 = 0, normalDays = 0, fcDays = 0;
-  for (let d = 1; d <= n; d += 1) {
-    const t = new Date(y, m, d), k3 = dayKey3(t), g = got.get(k3);
-    const temp = fc.has(k3) ? fc.get(k3) : normal(d);
-    if (d < now.getDate()) {
-      const v2 = g?.kwh || 0;
-      used += v2;
-      days.push({ d, kwh: v2, temp: g?.temp, kind: "used" });
-      continue;
-    }
-    const isToday = d === now.getDate();
-    const left2 = isToday ? 1 - (now.getHours() * 60 + now.getMinutes()) / 1440 : 1;
-    const v = isToday ? g?.kwh || 0 : 0, e = use(temp) * left2;
-    used += v;
-    rest2 += e;
-    if (!isToday) {
-      if (fc.has(k3)) fcDays += 1;
-      else normalDays += 1;
-    }
-    days.push({ d, kwh: v + e, done: v, temp, kind: isToday ? "today" : fc.has(k3) ? "forecast" : "normal" });
-  }
-  const spread = Math.hypot(normalDays * -b * 1.8, fcDays * -b, rest2 * 0.03, sigma * Math.sqrt(normalDays + fcDays));
-  return { total: used + rest2, used, rest: rest2, low: Math.max(used, used + rest2 - spread), high: used + rest2 + spread, days, fcDays, normalDays, perDegree: -b };
-}
-async function fetchForecast(h, c2) {
-  const from = /* @__PURE__ */ new Date();
-  from.setHours(0, 0, 0, 0);
-  from.setDate(from.getDate() - 60);
-  try {
-    const st = await h.callWS({ type: "recorder/statistics_during_period", start_time: from.toISOString(), statistic_ids: [c2.energy, c2.outdoor].filter(Boolean), period: "day", types: ["change", "mean"] });
-    const temp = new Map((st[c2.outdoor] || []).map((r) => [r.start, r.mean]));
-    const rows = (st[c2.energy] || []).map((r) => ({ start: r.start, kwh: Number(r.change), temp: Number.isFinite(temp.get(r.start)) ? temp.get(r.start) : NaN }));
-    let forecast = [];
-    if (c2.weather) {
-      try {
-        const r = await h.callWS({ type: "call_service", domain: "weather", service: "get_forecasts", service_data: { type: "daily" }, target: { entity_id: c2.weather }, return_response: true });
-        forecast = (r?.response?.[c2.weather]?.forecast || []).map((f) => ({ t: Date.parse(f.datetime), temp: Number.isFinite(f.templow) ? (f.temperature + f.templow) / 2 : f.temperature }));
-      } catch {
-      }
-    }
-    return monthForecast({ rows, forecast, normals: c2.normals || NORMALS });
-  } catch {
-    return null;
-  }
-}
-var CACHE = /* @__PURE__ */ new Map();
-function sharedData(h, c2) {
-  const key2 = [c2.energy, c2.volume, c2.e8, c2.e9, c2.outdoor, c2.weather].join("|");
-  const hit = CACHE.get(key2);
-  if (hit && Date.now() - hit.at < 54e4) return hit.data;
-  const ids = [c2.energy, c2.volume, c2.e8, c2.e9].filter(Boolean);
-  const day2 = /* @__PURE__ */ new Date();
-  day2.setHours(0, 0, 0, 0);
-  day2.setDate(day2.getDate() - 29);
-  const mon = /* @__PURE__ */ new Date();
-  mon.setHours(0, 0, 0, 0);
-  mon.setDate(1);
-  mon.setMonth(mon.getMonth() - 11);
-  const ask = (start, period) => h.callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), statistic_ids: ids, period, types: ["change"] });
-  const data = Promise.all([ask(day2, "day"), ask(mon, "month"), fetchForecast(h, c2)]).then(([d, m, fc]) => ({ days: coolingRows(d, c2), months: coolingRows(m, c2).filter((r) => r.kwh > 0), fc }));
-  CACHE.set(key2, { at: Date.now(), data });
-  data.catch(() => CACHE.delete(key2));
-  return data;
-}
-var HAHeatInsightCard = class extends HTMLElement {
-  static getStubConfig() {
-    return { energy: "sensor.heat_meter_energy", volume: "sensor.heat_meter_volume", supply: "sensor.heat_meter_supply", return: "sensor.heat_meter_return" };
-  }
-  setConfig(c2) {
-    if (!c2.energy || !c2.volume) throw new Error("energy and volume are required");
-    this._config = { title: "Afk\xF8ling af fjernvarmevandet", goal: 20, ...c2 };
-    this._mode = "days";
-    this._use = { kind: c2.usage_kind || "week", off: 0, pick: null, data: null };
-    this._pick = null;
-    if (!this.shadowRoot) {
-      this.attachShadow({ mode: "open" });
-      this.shadowRoot.addEventListener("click", (ev2) => this._click(ev2));
-    }
-    this._at = 0;
-    if (this._has("hero")) this._render();
-  }
-  /** Which parts this card draws; everything unless `show` lists them. */
-  _has(part) {
-    return !Array.isArray(this._config.show) || this._config.show.includes(part);
-  }
-  set hass(hass) {
-    this._hass = hass;
-    if (!this._config) return;
-    if (!this._busy && Date.now() - (this._at || 0) > 6e5) this._load();
-    this._live();
-  }
-  connectedCallback() {
-    if (this._hass && this._config && (this._days || this._has("hero"))) this._render();
-  }
-  getCardSize() {
-    return 14;
-  }
-  getGridOptions() {
-    return { rows: "auto", columns: 12, min_columns: 6 };
-  }
-  _num(id) {
-    const n = parseFloat(String(this._hass?.states?.[id]?.state ?? "").replace(",", "."));
-    return Number.isFinite(n) ? n : NaN;
-  }
-  async _load() {
-    this._busy = true;
-    this._at = Date.now();
-    try {
-      const d = await sharedData(this._hass, this._config);
-      this._days = d.days;
-      this._months = d.months;
-      this._fc = d.fc;
-      this._err = "";
-    } catch (e) {
-      this._err = String(e?.message || e);
-    }
-    this._busy = false;
-    this._render(!this._counted);
-    this._counted = true;
-    if (this._has("usage")) this._loadUsage();
-  }
-  /** The use chart has its own periods, so it is fetched on its own and only its panel is redrawn. */
-  async _loadUsage(grow = !this._use.data) {
-    const u2 = this._use, want = `${u2.kind}${u2.off}`;
-    u2.busy = true;
-    this._drawUsage(true);
-    try {
-      const data = await fetchUsage(this._hass, { ...this._config, live: { energy: this._num(this._config.energy), cost: this._num(this._config.cost) } }, u2.kind, u2.off);
-      if (want !== `${u2.kind}${u2.off}`) return;
-      u2.data = data;
-      u2.failed = false;
-    } catch {
-      if (want !== `${u2.kind}${u2.off}`) return;
-      u2.failed = !u2.data;
-    }
-    u2.busy = false;
-    this._drawUsage(!grow);
-  }
-  _drawUsage(still = true) {
-    const el = this.shadowRoot?.querySelector(".use");
-    if (!el) return;
-    const u2 = this._use;
-    if (u2.busy && u2.data) {
-      el.classList.add("busy");
-      el.querySelectorAll("[data-use]").forEach((b) => b.classList.toggle("on", b.dataset.use === u2.kind));
-      return;
-    }
-    keepScroll(this, () => {
-      el.outerHTML = this._usage(still);
-    });
-  }
-  _usage(still = true) {
-    const html = usageHtml(this._use, { title: "Fjernvarmeforbrug", price: this._num(this._config.price) });
-    return still ? html.replace('class="panel use', 'class="panel use still') : html;
-  }
-  _click(ev2) {
-    const use = ev2.target.closest?.("[data-use]"), step = ev2.target.closest?.("[data-step]"), slot = ev2.target.closest?.("[data-slot]");
-    if (use) {
-      if (use.dataset.use !== this._use.kind || this._use.off) {
-        Object.assign(this._use, { kind: use.dataset.use, off: 0, pick: null });
-        this._loadUsage(true);
-      }
-      return;
-    }
-    if (step) {
-      if (!this._use.busy) {
-        this._use.off = Math.max(0, this._use.off + Number(step.dataset.step));
-        this._use.pick = null;
-        this._loadUsage(true);
-      }
-      return;
-    }
-    if (slot) {
-      const t = Number(slot.dataset.slot);
-      this._use.pick = this._use.pick === t ? null : t;
-      this._drawUsage(true);
-      return;
-    }
-    const mode = ev2.target.closest?.("[data-mode]");
-    if (mode) {
-      this._mode = mode.dataset.mode;
-      this._pick = null;
-      this._render();
-      return;
-    }
-    const col = ev2.target.closest?.("[data-col]");
-    if (col) {
-      this._pick = Number(col.dataset.col);
-      this._render();
-      return;
-    }
-    const day2 = ev2.target.closest?.("[data-day]");
-    if (day2) {
-      this._day = Number(day2.dataset.day);
-      this._render();
-      return;
-    }
-    const ent = ev2.target.closest?.("[data-entity]");
-    if (ent?.dataset.entity) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: ent.dataset.entity } }));
-  }
-  _render(count2 = false) {
-    if (!this.shadowRoot || !this._config) return;
-    keepScroll(this, () => {
-      this.shadowRoot.innerHTML = `<style>${STYLE12}${USAGE_STYLE}</style>${this._html()}`;
-      if (count2) countUp(this.shadowRoot);
-    });
-    this._live();
-  }
-  /** Live figures: text only, never a redraw. */
-  _live() {
-    const r = this.shadowRoot;
-    if (!r || !this._hass) return;
-    const c2 = this._config;
-    const set = (k3, v) => {
-      const el = r.querySelector(`[data-live="${k3}"]`);
-      if (el && el.textContent !== v) el.textContent = v;
-    };
-    const f = this._num(c2.supply), t = this._num(c2.return);
-    const cool = c2.cooling ? this._num(c2.cooling) : f - t;
-    set("supply", `${fmt7(f, 1)}\xB0`);
-    set("ret", `${fmt7(t, 1)}\xB0`);
-    set("cool", `${fmt7(cool, 1)} K`);
-    const raw = this._num(c2.power), fl = this._num(c2.flow), price = this._num(c2.price);
-    const kw2 = this._hass.states[c2.power]?.attributes?.unit_of_measurement === "W" ? raw / 1e3 : raw;
-    set("power", fmt7(kw2, 1));
-    set("flow", Number.isFinite(fl) ? `${fmt7(fl)} L/h` : "\u2014");
-    set("price", Number.isFinite(price) ? `${fmt7(price, 2)} kr/kWh` : "\u2014");
-    const on = kw2 > 0 || fl > 0, known = Number.isFinite(kw2) || Number.isFinite(fl);
-    if (c2.outside) set("outside", `${fmt7(this._num(c2.outside), 1)}\xB0`);
-    if (c2.pressure) set("pressure", `${fmt7(this._num(c2.pressure), 1)} ${this._hass.states[c2.pressure]?.attributes?.unit_of_measurement || "bar"}`);
-    set("status", !known ? "Ingen data" : on ? "Varmer nu" : "Holder pause");
-    r.querySelector(".hero")?.classList.toggle("on", on);
-    const last = this._days?.[this._days.length - 1], isToday = last && dayKey3(last.start) === dayKey3(Date.now());
-    const td = c2.today ? this._num(c2.today) : isToday ? last.kwh : NaN, tk = c2.today_cost ? this._num(c2.today_cost) : td * price;
-    set("today", fmt7(td));
-    set("todaykr", Number.isFinite(tk) ? `${fmt7(tk)} kr` : "");
-    for (const [k3, s] of [["day", c2.split_day], ["month", c2.split_month]]) {
-      if (!s) continue;
-      const w = this._num(s.water), h = s.total ? Math.max(0, this._num(s.total) - (w || 0)) : this._num(s.heat), sum2 = (h || 0) + (w || 0);
-      const bar = r.querySelector(`[data-split="${k3}"]`);
-      if (!bar || !(sum2 > 0)) continue;
-      bar.children[0].style.flexGrow = String(Math.max(h, sum2 * 0.015));
-      bar.children[1].style.flexGrow = String(Math.max(w, sum2 * 0.015));
-      set(`${k3}h`, `${fmt7(h, 1)} kWh \xB7 ${fmt7(h / sum2 * 100)} %`);
-      set(`${k3}w`, `${fmt7(w, 1)} kWh \xB7 ${fmt7(w / sum2 * 100)} %`);
-      set(`${k3}s`, `${fmt7(sum2, 1)} kWh`);
-      if (s.extra) set(`${k3}x`, `${fmt7(this._num(s.extra), 1)} kWh`);
-    }
-  }
-  _hero() {
-    const c2 = this._config, g = c2.goal, price = this._num(c2.price), f = this._fc;
-    const avg2 = this._days ? weighted(this._days) : NaN, diff = avg2 - g, known = Number.isFinite(avg2), good = !known || diff >= 0;
-    const R3 = 62, C4 = 2 * Math.PI * R3, k3 = known ? Math.max(0, Math.min(1, avg2 / (g * 2))) : 0;
-    const now = /* @__PURE__ */ new Date(), y = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    const yest = this._days?.find((r) => dayKey3(r.start) === dayKey3(y)), fcToday = f?.days.find((d) => d.kind === "today");
-    const month = now.toLocaleDateString("da-DK", { month: "long" }), r10 = (v) => Math.round(v / 10) * 10;
-    const kr6 = (v) => Number.isFinite(v * price) ? `${fmt7(v * price)} kr` : "";
-    const stat = (cls, label2, value, sub2, ent = "") => `<div class="stat ${cls}" ${ent ? `data-entity="${esc16(ent)}"` : ""}><small>${label2}</small><b>${value}</b><em>${sub2}</em></div>`;
-    const top = Math.max(1, ...(this._days || []).map((r) => r.kwh || 0));
-    const mini = this._days ? `<div class="mini" aria-hidden="true"><div>${this._days.map((r, i) => `<i class="${i === this._days.length - 1 ? "t" : ""}" style="height:${((r.kwh || 0) / top * 100).toFixed(0)}%"></i>`).join("")}</div><small>Forbrug pr. dag, seneste 30 dage \xB7 mest ${fmt7(top)} kWh</small></div>` : "";
-    const todaySub = [fcToday ? `ventet ${fmt7(fcToday.kwh)} kWh` : "", yest ? `i g\xE5r ${fmt7(yest.kwh)}` : ""].filter(Boolean).join(" \xB7 ") || "&nbsp;";
-    return `<section class="hero ${good ? "" : "bad"}"><div class="aurora"></div>
-<div class="top"><div class="now" data-entity="${esc16(c2.power || c2.energy)}"><div class="eyebrow">${esc16(c2.hero_title || "Fjernvarme")}<span class="pill"><i></i><span data-live="status">\u2014</span></span></div><div class="mega"><b data-live="power">\u2014</b><span>kW</span></div><div class="sub">Effekt lige nu</div><div class="meta">${c2.flow ? `<span><small>Vand</small><b data-live="flow">\u2014</b></span>` : ""}${c2.price ? `<span><small>Pris</small><b data-live="price">\u2014</b></span>` : ""}${c2.outside ? `<span data-entity="${esc16(c2.outside)}"><small>Ude</small><b data-live="outside">\u2014</b></span>` : ""}${c2.pressure ? `<span data-entity="${esc16(c2.pressure)}"><small>Tryk</small><b data-live="pressure">\u2014</b></span>` : ""}</div></div>${mini}
-<div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true"><circle class="bg" cx="75" cy="75" r="${R3}"/><circle class="arc" cx="75" cy="75" r="${R3}" stroke-dasharray="${(C4 * k3).toFixed(1)} ${C4.toFixed(1)}"/><line class="tick" x1="75" y1="${75 + R3 - 9}" x2="75" y2="${75 + R3 + 9}"/></svg><div class="ring-in"><b ${known ? `data-count="${avg2.toFixed(1)}" data-dec="1"` : ""}>${fmt7(avg2, 1)}</b><span>K afk\xF8ling</span><small>snit af 30 dage</small></div></div></div>
-<div class="pipe"><div class="end hot" data-entity="${esc16(c2.supply)}"><small>Frem</small><b data-live="supply">\u2014</b></div><div class="tube"><span class="flowline"></span><div class="mid" data-entity="${esc16(c2.cooling || "")}"><b data-live="cool">\u2014</b><small>afk\xF8ling lige nu</small></div></div><div class="end cold" data-entity="${esc16(c2.return)}"><small>Tilbage</small><b data-live="ret">\u2014</b></div></div>
-<div class="stats">${stat("sh", "I dag", `<span data-live="today">\u2014</span> <i>kWh</i> <u data-live="todaykr"></u>`, todaySub, c2.today || c2.energy)}${stat("sh", `${esc16(month)} indtil nu`, f ? `${fmt7(f.used)} <i>kWh</i> <u>${kr6(f.used)}</u>` : "\u2014", f ? `${fmt7(f.used / f.total * 100)} % af det ventede` : "&nbsp;")}${stat("sw", `Forventet i ${esc16(month)}`, f ? `${fmt7(r10(f.total))} <i>kWh</i> <u>${Number.isFinite(price) ? `${fmt7(r10(f.total * price))} kr` : ""}</u>` : "\u2014", f ? `${fmt7(r10(f.low))}\u2013${fmt7(r10(f.high))} kWh` : "&nbsp;")}${stat(good ? "sok" : "sbad", "Krav til afk\xF8ling", known ? `${good ? "\u25B2" : "\u25BC"} ${fmt7(Math.abs(diff), 1)} <i>K ${good ? "over" : "under"}</i>` : "\u2014", `kravet er ${fmt7(g)} K`)}</div></section>`;
-  }
-  _columns(rows, months) {
-    const g = this._config.goal;
-    const max = Math.max(g * 1.25, ...rows.map((r) => r.dt).filter(Number.isFinite)) * 1.06;
-    const sel = rows.findIndex((r) => r.start === this._pick);
-    const i = sel >= 0 ? sel : rows.length - 1;
-    const p = rows[i];
-    const name = (r) => {
-      const d = new Date(r.start);
-      return months ? `${MONTHS5[d.getMonth()]} ${d.getFullYear()}` : d.toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" });
-    };
-    const lab = (r, n) => {
-      const d = new Date(r.start);
-      return months ? MONTHS5[d.getMonth()] : (rows.length - 1 - n) % 7 === 0 ? `${d.getDate()}/${d.getMonth() + 1}` : "";
-    };
-    const bits = p ? [`${fmt7(p.kwh)} kWh`, `${fmt7(p.vol, 1)} m\xB3`, Number.isFinite(p.supply) ? `frem ${fmt7(p.supply, 1)}\xB0` : "", Number.isFinite(p.ret) ? `tilbage ${fmt7(p.ret, 1)}\xB0` : ""].filter(Boolean).join(" \xB7 ") : "";
-    return `<div class="readout">${p ? `<b>${esc16(name(p))}</b><strong class="${p.dt < g ? "neg" : "pos"}">${Number.isFinite(p.dt) ? `${p.dt < g ? "\u25BC" : "\u25B2"} ${fmt7(p.dt, 1)} K` : "intet forbrug"}</strong><span>${bits}</span>` : ""}</div>
-<div class="cols ${months ? "few" : ""}"><div class="goal" style="bottom:${(g / max * 100).toFixed(1)}%"><span>Krav ${fmt7(g)} K</span></div>${rows.map((r, n) => `<button class="col ${n === i ? "sel" : ""}" data-col="${r.start}" aria-label="${esc16(name(r))}: ${fmt7(r.dt, 1)} K"><i class="${r.dt < g ? "neg" : "pos"}" style="height:${Number.isFinite(r.dt) ? (r.dt / max * 100).toFixed(1) : 0}%"></i></button>`).join("")}</div>
-<div class="xlab ${months ? "few" : ""}">${rows.map((r, n) => `<span>${lab(r, n)}</span>`).join("")}</div>`;
-  }
-  _expected() {
-    const f = this._fc;
-    if (!f) return "";
-    const c2 = this._config, price = this._num(c2.price), now = /* @__PURE__ */ new Date();
-    const prevAt = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const prev = this._months.find((r) => {
-      const d = new Date(r.start);
-      return d.getMonth() === prevAt.getMonth() && d.getFullYear() === prevAt.getFullYear();
-    });
-    const name = now.toLocaleDateString("da-DK", { month: "long" }), prevName = prevAt.toLocaleDateString("da-DK", { month: "long" });
-    const r10 = (v) => Math.round(v / 10) * 10;
-    const top = Math.max(f.high, prev?.kwh || 0) * 1.02, pc = (v) => `${Math.min(100, v / top * 100).toFixed(1)}%`;
-    const diff = prev ? f.total - prev.kwh : NaN, max = Math.max(...f.days.map((d) => d.kwh), 1);
-    const what = { used: "brugt", today: "ventet i alt i dag", forecast: "ventet efter vejrudsigten", normal: "ventet ved normalt vejr" };
-    const pick2 = f.days.find((d) => d.d === this._day);
-    const basis = [f.fcDays ? `vejrudsigten for ${f.fcDays} ${f.fcDays === 1 ? "dag" : "dage"}` : "", f.normalDays ? `normalt ${esc16(name)}svejr de sidste ${f.normalDays} ${f.normalDays === 1 ? "dag" : "dage"}` : ""].filter(Boolean).join(" og ");
-    return `<section class="panel"><div class="ph"><h3>Forventet forbrug i ${esc16(name)}</h3><small>${basis ? `Bygger p\xE5 jeres eget forbrug, ${basis}.` : "Sidste dag i m\xE5neden."}</small></div>
-<div class="exp"><div><b class="big" data-count="${Math.round(r10(f.total))}" data-dec="0">${fmt7(r10(f.total))}</b><span class="unit">kWh</span></div>${Number.isFinite(price) ? `<div class="kr"><b>ca. ${fmt7(r10(f.total * price))} kr</b><small>uden faste afgifter</small></div>` : ""}</div>
-<div class="prog"><i class="done" style="width:${pc(f.used)}"></i><i class="rest" style="left:${pc(f.used)};width:calc(${pc(f.total)} - ${pc(f.used)})"></i>${prev ? `<u style="left:${pc(prev.kwh)}"></u>` : ""}</div>
-<div class="lg"><span><i class="h"></i>Brugt indtil nu <b>${fmt7(f.used)} kWh</b></span><span><i class="soft"></i>Ventet resten <b>${fmt7(f.rest)} kWh</b></span>${prev ? `<span><i class="mark"></i>${esc16(prevName)} <b>${fmt7(prev.kwh)} kWh</b></span>` : ""}</div>
-<div class="chips"><span class="chip">Sandsynligvis mellem ${fmt7(r10(f.low))} og ${fmt7(r10(f.high))} kWh</span>${prev ? `<span class="chip">${fmt7(Math.abs(r10(diff)))} kWh ${diff >= 0 ? "mere" : "mindre"} end ${esc16(prevName)}</span>` : ""}${f.perDegree > 0 ? `<span class="chip">1 grad koldere koster ca. ${fmt7(f.perDegree, 1)} kWh i d\xF8gnet</span>` : ""}</div>
-<div class="readout ex">${pick2 ? `<b>${pick2.d}. ${esc16(name)}</b><strong>${fmt7(pick2.kwh)} kWh</strong><span>${what[pick2.kind]}${Number.isFinite(pick2.temp) ? ` \xB7 ${fmt7(pick2.temp, 1)}\xB0 ude` : ""}</span>` : "<span>Tryk p\xE5 en dag for detaljer.</span>"}</div>
-<div class="cols ecols">${f.days.map((d) => `<button class="col ${d.d === this._day ? "sel" : ""}" data-day="${d.d}" aria-label="${d.d}. ${esc16(name)}: ${fmt7(d.kwh)} kWh, ${what[d.kind]}"><i class="e ${d.kind}" style="height:${(d.kwh / max * 100).toFixed(1)}%;${d.kind === "today" ? `--done:${(d.done / d.kwh * 100).toFixed(0)}%` : ""}"></i></button>`).join("")}</div>
-<div class="xlab">${f.days.map((d) => `<span>${d.d === 1 || d.d % 7 === 0 ? d.d : ""}</span>`).join("")}</div>
-<div class="lg"><span><i class="h"></i>Brugt</span><span><i class="soft"></i>Efter vejrudsigten</span><span><i class="faint"></i>Normalt vejr</span></div></section>`;
-  }
-  _lines(rows) {
-    const r = rows.filter((x2) => Number.isFinite(x2.supply) && Number.isFinite(x2.ret));
-    if (r.length < 3) return "";
-    const lo = Math.floor(Math.min(...r.map((x2) => x2.ret)) / 5) * 5 - 5, hi3 = Math.ceil(Math.max(...r.map((x2) => x2.supply)) / 5) * 5;
-    const W3 = 600, H4 = 170, x = (n) => n / (r.length - 1) * W3, y = (v) => H4 - (v - lo) / (hi3 - lo) * H4;
-    const path = (k3) => r.map((p, n) => `${n ? "L" : "M"}${x(n).toFixed(1)},${y(p[k3]).toFixed(1)}`).join("");
-    const area = `${path("supply")}${r.slice().reverse().map((p, n) => `L${x(r.length - 1 - n).toFixed(1)},${y(p.ret).toFixed(1)}`).join("")}Z`;
-    const l = r[r.length - 1], pc = (v) => `${(100 - (v - lo) / (hi3 - lo) * 100).toFixed(1)}%`;
-    return `<section class="panel"><div class="ph"><h3>Frem og tilbage</h3><small>V\xE6gtet temperatur pr. dag. Jo bredere b\xE5nd, jo mere varme f\xE5r I ud af vandet.</small></div>
-<div class="lines"><svg viewBox="0 0 ${W3} ${H4}" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="${area}"/><path class="ls" d="${path("supply")}"/><path class="lr" d="${path("ret")}"/></svg>
-<span class="lend" style="top:${pc(l.supply)}"><i class="s"></i>Frem <b>${fmt7(l.supply)}\xB0</b></span><span class="lend" style="top:${pc(l.ret)}"><i class="r"></i>Tilbage <b>${fmt7(l.ret)}\xB0</b></span></div></section>`;
-  }
-  _split() {
-    const c2 = this._config;
-    const one = (k3, title, s) => s ? `<div class="sp"><div class="sph"><b>${title}</b><span data-live="${k3}s">\u2014</span></div><div class="sbar" data-split="${k3}"><i class="h"></i><i class="w"></i></div><div class="lg"><span data-entity="${esc16(s.heat || s.total)}"><i class="h"></i>Varme <b data-live="${k3}h">\u2014</b></span>${s.extra ? `<span data-entity="${esc16(s.extra)}">${esc16(s.extra_name || "Heraf")} <b data-live="${k3}x">\u2014</b></span>` : ""}<span data-entity="${esc16(s.water)}"><i class="w"></i>Varmt vand <b data-live="${k3}w">\u2014</b></span></div></div>` : "";
-    const html = one("day", "I dag", c2.split_day) + one("month", "Denne m\xE5ned", c2.split_month);
-    return html ? `<section class="panel"><div class="ph"><h3>Hvor g\xE5r varmen hen</h3><small>Sk\xF8n fra fjernvarmeunitten, ikke officiel afregning.</small></div>${html}</section>` : "";
-  }
-  _table() {
-    const c2 = this._config, g = c2.goal, price = this._num(c2.price);
-    const rows = this._months.slice().reverse();
-    const max = Math.max(1, ...rows.map((r) => r.kwh));
-    const year = (/* @__PURE__ */ new Date()).getFullYear(), ytd = rows.filter((r) => new Date(r.start).getFullYear() === year);
-    const sum2 = ytd.reduce((s, r) => s + r.kwh, 0), wk = weighted(this._months);
-    const now = /* @__PURE__ */ new Date();
-    return `<section class="panel"><div class="ph"><h3>M\xE5ned for m\xE5ned</h3><small>Forbrug, pris og afk\xF8ling.${Number.isFinite(price) ? ` Prisen er sk\xF8nnet med dagens ${fmt7(price, 2)} kr/kWh uden faste afgifter.` : ""}</small></div><div class="tbl">${rows.map((r) => {
-      const d = new Date(r.start), cur = d.getMonth() === now.getMonth() && d.getFullYear() === year;
-      return `<div class="tr"><span class="tm">${MONTHS5[d.getMonth()]} <em>${d.getFullYear()}${cur ? " \xB7 indtil nu" : ""}</em></span><span class="tb"><i style="width:${(r.kwh / max * 100).toFixed(1)}%"></i></span><span class="tk"><b>${fmt7(r.kwh)} kWh</b>${Number.isFinite(price) ? `<em>${fmt7(r.kwh * price)} kr</em>` : ""}</span><span class="tc ${r.dt < g ? "neg" : "pos"}">${Number.isFinite(r.dt) ? `${r.dt < g ? "\u25BC" : "\u25B2"} ${fmt7(r.dt, 1)} K` : "\u2014"}</span></div>`;
-    }).join("")}</div>
-<div class="tot"><span>I ${year} indtil nu<b>${fmt7(sum2)} kWh${Number.isFinite(price) ? ` \xB7 ${fmt7(sum2 * price)} kr` : ""}</b></span><span>Afk\xF8ling, alle viste m\xE5neder<b>${fmt7(wk, 1)} K</b></span></div></section>`;
-  }
-  _html() {
-    const c2 = this._config, g = c2.goal;
-    const hero = this._has("hero") ? this._hero() : "";
-    if (!this._days && hero) return `<div class="hi">${hero}${this._err ? `<p class="muted">${esc16(this._err)}</p>` : ""}</div>`;
-    if (Array.isArray(c2.show) && c2.show.length === 1 && hero) return `<div class="hi">${hero}</div>`;
-    if (!this._days) return `<div class="hi"><section class="panel"><p class="muted">${this._err ? `Kunne ikke hente varmem\xE5lerens statistik: ${esc16(this._err)}` : "Indl\xE6ser\u2026"}</p></section></div>`;
-    const ok = this._days.filter((r) => Number.isFinite(r.dt));
-    const low = ok.filter((r) => r.dt < g);
-    const best = ok.reduce((a, r) => !a || r.dt > a.dt ? r : a, null), worst = ok.reduce((a, r) => !a || r.dt < a.dt ? r : a, null);
-    const dname = (r) => new Date(r.start).toLocaleDateString("da-DK", { day: "numeric", month: "short" });
-    const facts = `<div class="chips"><span class="chip ${low.length ? "neg" : "pos"}">${low.length ? `${low.length} ${low.length === 1 ? "dag" : "dage"} under kravet` : "Ingen dage under kravet"}</span>${best ? `<span class="chip">Bedste dag ${dname(best)}: ${fmt7(best.dt, 1)} K</span>` : ""}${worst ? `<span class="chip">Svageste dag ${dname(worst)}: ${fmt7(worst.dt, 1)} K</span>` : ""}</div>`;
-    return `<div class="hi">${hero}
-${this._has("usage") ? this._usage() : ""}${this._has("expected") ? this._expected() : ""}
-${!this._has("days") ? "" : `<section class="panel"><div class="ph row"><div><h3>${this._mode === "days" ? "Afk\xF8ling dag for dag" : "Afk\xF8ling m\xE5ned for m\xE5ned"}</h3><small>Tryk p\xE5 en s\xF8jle for detaljer.</small></div><div class="seg"><button data-mode="days" class="${this._mode === "days" ? "on" : ""}">30 dage</button><button data-mode="months" class="${this._mode === "months" ? "on" : ""}">12 m\xE5neder</button></div></div>${this._mode === "days" ? this._columns(this._days, false) : this._columns(this._months, true)}${facts}</section>`}
-${this._has("lines") || this._has("split") ? `<div class="two">${this._has("lines") ? this._lines(this._days) : ""}${this._has("split") ? this._split() : ""}</div>` : ""}
-${this._has("table") ? this._table() : ""}</div>`;
-  }
-};
-var STYLE12 = `
-:host{display:block;--ok:#0aac23;--bad:#f18a59;--h:#e76624;--w:#338ced;--l:color-mix(in srgb,var(--primary-text-color) 10%,transparent);color:var(--primary-text-color)}
-*{box-sizing:border-box}button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
-.hi{display:grid;gap:14px}.panel,.hero{position:relative;border-radius:20px;padding:18px;background:color-mix(in srgb,var(--primary-text-color) 4%,transparent);border:1px solid var(--l);min-width:0}
-.hero{display:grid;gap:18px;overflow:hidden;padding:20px;background:linear-gradient(160deg,color-mix(in srgb,var(--h) 13%,transparent),color-mix(in srgb,var(--primary-text-color) 4%,transparent) 45%,color-mix(in srgb,var(--w) 12%,transparent))}
-.hero>*{position:relative}.aurora{position:absolute!important;inset:-40%;background:radial-gradient(closest-side at 25% 35%,color-mix(in srgb,var(--h) 30%,transparent),transparent 70%),radial-gradient(closest-side at 78% 60%,color-mix(in srgb,var(--w) 28%,transparent),transparent 70%);pointer-events:none;opacity:.7}.hero.on .aurora{animation:hiaur 12s ease-in-out infinite alternate}@keyframes hiaur{to{transform:translate3d(3%,2%,0) scale(1.06)}}
-.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}.eyebrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:17px;font-weight:850}.pill{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:750;padding:4px 10px;border-radius:999px;border:1px solid var(--l);background:color-mix(in srgb,var(--primary-text-color) 6%,transparent)}.pill i{width:8px;height:8px;border-radius:50%;background:var(--secondary-text-color)}.hero.on .pill{border-color:color-mix(in srgb,var(--h) 70%,transparent)}.hero.on .pill i{background:var(--h)}
-.mega{display:flex;align-items:baseline;gap:8px;margin-top:10px}.mega b{font-size:clamp(46px,11vw,64px);line-height:1;font-weight:850;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.mega span{font-size:20px;font-weight:750;color:var(--secondary-text-color)}.now .sub{font-size:12.5px;color:var(--secondary-text-color);margin-top:4px}.meta{display:flex;gap:18px;margin-top:12px;flex-wrap:wrap}.meta small{display:block;font-size:11.5px;color:var(--secondary-text-color)}.meta b{font-size:15px;font-variant-numeric:tabular-nums}
-.mini{display:none}.mini>div{display:flex;align-items:flex-end;gap:3px;height:96px}.mini i{flex:1;max-width:14px;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--h) 55%,transparent)}.mini i.t{background:var(--h)}.mini small{display:block;margin-top:7px;font-size:12px;color:var(--secondary-text-color)}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.stat{min-width:0;padding:12px 14px;border-radius:15px;background:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);border:1px solid var(--l)}.stat small{display:block;font-size:12px;color:var(--secondary-text-color)}.stat small::first-letter{text-transform:uppercase}.stat>b{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:5px;margin:3px 0 2px;font-size:21px;font-weight:850;font-variant-numeric:tabular-nums}.stat i{font-style:normal;font-size:12.5px;font-weight:700;color:var(--secondary-text-color)}.stat u{margin-left:auto;text-decoration:none;font-size:14px;font-weight:800}.stat em{font-style:normal;font-size:12px;color:var(--secondary-text-color)}.stat.sok{border-color:color-mix(in srgb,var(--ok) 65%,transparent)}.stat.sbad{border-color:var(--bad)}
-.ring{position:relative;width:150px;height:150px}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:12}.ring .bg{stroke:var(--l)}.ring .arc{stroke:var(--ok);stroke-linecap:round}.hero.bad .arc{stroke:var(--bad)}
-.ring .tick{stroke:var(--primary-text-color);stroke-width:3;transform:rotate(90deg);transform-origin:75px 75px}
-.ring-in{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.ring-in b{font-size:34px;font-weight:850;line-height:1}.ring-in span{font-size:13px;font-weight:700}.ring-in small{font-size:10.5px;color:var(--secondary-text-color)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.chip{font-size:12.5px;font-weight:700;padding:6px 11px;border-radius:999px;border:1px solid var(--l);background:color-mix(in srgb,var(--primary-text-color) 5%,transparent)}.chip.pos{border-color:var(--ok)}.chip.neg{border-color:var(--bad)}
-.ph{margin-bottom:12px}.ph h3{margin:0;font-size:17px;font-weight:850}.ph small{font-size:12.5px;color:var(--secondary-text-color);line-height:1.4}.ph.row{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
-.seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:color-mix(in srgb,var(--primary-text-color) 6%,transparent)}.seg button{padding:8px 12px;border-radius:9px;font-size:13px;font-weight:750;color:var(--secondary-text-color)}.seg .on{background:color-mix(in srgb,var(--w) 30%,transparent);color:var(--primary-text-color)}
-.hero .pipe{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center}.end small{display:block;font-size:12px;color:var(--secondary-text-color)}.end b{font-size:26px;font-weight:850;font-variant-numeric:tabular-nums}.end.cold{text-align:right}[data-entity]{cursor:pointer}
-.tube{position:relative;height:56px;border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--h) 70%,transparent),color-mix(in srgb,var(--w) 70%,transparent));display:grid;place-items:center;overflow:hidden}
-.flowline{position:absolute;inset:0;opacity:0;background:repeating-linear-gradient(90deg,transparent 0 22px,rgba(255,255,255,.18) 22px 30px);background-size:60px 100%}.hero.on .flowline{opacity:1;animation:hiflow 2.4s linear infinite}@keyframes hiflow{to{background-position:60px 0}}
-.mid{position:relative;text-align:center;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}.mid b{font-size:20px;font-weight:850}.mid small{display:block;font-size:11px}
-.readout{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;min-height:44px;margin-bottom:6px;font-size:13px}.readout b{font-size:15px;font-weight:850}.readout strong{font-size:15px}.readout span{color:var(--secondary-text-color)}.pos{--c:var(--ok)}.neg{--c:var(--bad)}strong.pos,strong.neg{color:var(--primary-text-color)}
-.cols{position:relative;display:flex;gap:2px;height:170px;border-bottom:1px solid var(--l)}.col{flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;justify-content:center;border-radius:6px 6px 0 0}.col i{display:block;width:min(24px,82%);border-radius:4px 4px 0 0;background:var(--c);opacity:.75}.col.sel{background:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}.col.sel i{opacity:1}.cols.few,.xlab.few{gap:6px}
-.goal{position:absolute;left:0;right:0;border-top:2px dashed color-mix(in srgb,var(--primary-text-color) 60%,transparent);pointer-events:none;z-index:1}.goal span{position:absolute;right:0;bottom:3px;font-size:11px;font-weight:800;padding:1px 6px;border-radius:6px;background:var(--card-background-color,#191919)}
-.xlab{display:flex;gap:2px;margin-top:5px}.xlab span{flex:1;min-width:0;text-align:center;font-size:11px;color:var(--secondary-text-color);white-space:nowrap;overflow:visible}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px}
-.lines{position:relative;height:180px;padding-right:92px}.lines svg{width:100%;height:100%;display:block;overflow:visible}.area{fill:color-mix(in srgb,var(--primary-text-color) 7%,transparent)}.ls,.lr{fill:none;stroke-width:2;vector-effect:non-scaling-stroke}.ls{stroke:var(--h)}.lr{stroke:var(--w)}
-.lend{position:absolute;right:0;width:86px;transform:translateY(-50%);font-size:12.5px;color:var(--secondary-text-color);white-space:nowrap}.lend b{color:var(--primary-text-color)}.lend i,.lg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}.lend .s,.lg .h,.sbar .h{background:var(--h)}.lend .r,.lg .w,.sbar .w{background:var(--w)}
-.sp+.sp{margin-top:18px}.sph{display:flex;justify-content:space-between;font-size:14px}.sph span{font-weight:800}.sbar{display:flex;gap:2px;height:20px;margin:8px 0 8px;border-radius:5px;overflow:hidden;background:var(--l)}.sbar i{flex:0 1 0}.lg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--secondary-text-color)}.lg b{color:var(--primary-text-color)}
-.tbl{display:grid}.tr{display:grid;grid-template-columns:104px minmax(0,1fr) minmax(96px,auto) 84px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--l);font-size:13.5px}.tm{font-weight:800;text-transform:capitalize}.tm em,.tk em{display:block;font-style:normal;font-size:11.5px;font-weight:600;color:var(--secondary-text-color);text-transform:none}.tb{height:10px;border-radius:4px;background:var(--l);overflow:hidden}.tb i{display:block;height:100%;background:var(--w);border-radius:0 4px 4px 0}.tk{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.tc{justify-self:end;font-weight:800;font-size:12.5px;padding:4px 8px;border-radius:8px;border:1px solid var(--c);white-space:nowrap;font-variant-numeric:tabular-nums}
-.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}.tot span{font-size:12.5px;color:var(--secondary-text-color);padding:12px;border-radius:14px;background:color-mix(in srgb,var(--primary-text-color) 5%,transparent)}.tot b{display:block;font-size:17px;color:var(--primary-text-color)}
-.exp{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}.exp .big{font-size:42px;line-height:1;font-weight:850}.exp .unit{margin-left:8px;font-size:16px;font-weight:750;color:var(--secondary-text-color)}.kr{text-align:right}.kr b{display:block;font-size:20px;font-weight:850}.kr small{font-size:12px;color:var(--secondary-text-color)}
-.prog{position:relative;height:20px;border-radius:5px;background:var(--l);margin:14px 0 10px}.prog i{position:absolute;top:0;bottom:0}.prog .done{left:0;background:var(--h);border-radius:5px 0 0 5px}.prog .rest{background:color-mix(in srgb,var(--h) 45%,transparent);border-radius:0 5px 5px 0;margin-left:2px}.prog u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--primary-text-color)}
-.lg .soft{background:color-mix(in srgb,var(--h) 45%,transparent)}.lg .faint{background:color-mix(in srgb,var(--h) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--h) 60%,transparent)}.lg .mark{width:3px;background:var(--primary-text-color)}
-.readout.ex{min-height:26px;margin:16px 0 8px}.ecols{height:110px}.col i.e{opacity:1;background:var(--h)}.col i.forecast{background:color-mix(in srgb,var(--h) 45%,transparent)}.col i.normal{background:color-mix(in srgb,var(--h) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--h) 60%,transparent)}.col i.today{background:linear-gradient(0deg,var(--h) var(--done),color-mix(in srgb,var(--h) 45%,transparent) var(--done))}.ecols+.xlab{margin-bottom:10px}
-.muted{margin:0;color:var(--secondary-text-color)}
-@media(max-width:620px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .ring{width:132px;height:132px}.ring-in b{font-size:30px}.tr{grid-template-columns:82px minmax(0,1fr) minmax(78px,auto) 80px;gap:8px}.end b{font-size:21px}.pipe{gap:10px}.panel,.hero{padding:15px}}
-@media(max-width:400px){.hero .ring{width:112px;height:112px}.ring-in b{font-size:24px}.ring-in span{font-size:11px}.ring-in small{font-size:10px}.stat{padding:10px}.stat>b{font-size:18px}.stat u{margin-left:0}}
-@media(min-width:900px){.top{grid-template-columns:auto minmax(0,1fr) auto;gap:44px}.mini{display:block;justify-self:center;width:min(100%,520px)}.top{padding:0 8px}.hero .ring{width:170px;height:170px}.ring-in b{font-size:40px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important}}
-`;
-if (!customElements.get("ha-heat-insight-card")) customElements.define("ha-heat-insight-card", HAHeatInsightCard);
-window.customCards = window.customCards || [];
-window.customCards.push({ type: "ha-heat-insight-card", name: "HA Heat Insight Card", description: "Afk\xF8ling af fjernvarmevandet: krav, dag for dag, frem og tilbage, fordeling og m\xE5ned for m\xE5ned", preview: false });
-console.info(`%c HA-HEAT-INSIGHT-CARD %c ${VERSION58} `, "color:#111;background:#4fa3ff;font-weight:700", "color:#4fa3ff;background:#111");
-
 // src/cards/ha-energy-center-card/components/premium.js
-var fmt8 = (v, d = 0) => fmt5(v, d);
+var fmt8 = (v, d = 0) => fmt7(v, d);
 var TONES2 = {
   el: ["#338ced", "#66adf7", "#1c62bd", "#00a888"],
   heat: ["#e76624", "#f08a3c", "#c4481a", "#338ced"],
@@ -72864,7 +72878,7 @@ var EcHero = class extends HTMLElement {
       });
     }
     const ent = (id) => id ? `data-entity="${escapeHtml3(id)}"` : "";
-    this.shadowRoot.innerHTML = `<style>${STYLE12}${STYLE13}:host{${vars(o.tone)}}</style><section class="hero"><div class="aurora"></div>
+    this.shadowRoot.innerHTML = `<style>${STYLE2}${STYLE13}:host{${vars(o.tone)}}</style><section class="hero"><div class="aurora"></div>
 <div class="top"><div class="now" ${ent(o.entity)}><div class="eyebrow">${escapeHtml3(o.title)}<span class="pill"><i></i><span data-live="status">\u2014</span></span></div><div class="mega"><b data-live="mega">\u2014</b><span data-live="unit">${o.unit || ""}</span></div><div class="sub">${escapeHtml3(o.sub || "")}</div><div class="meta">${(o.metas || []).map(([k3, l]) => `<span data-meta="${k3}"><small>${l}</small><b data-live="${k3}">\u2014</b></span>`).join("")}</div></div>
 <div class="mini"></div><div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true"></svg><div class="ring-in"><b data-live="ringV">\u2014</b><span data-live="ringU"></span><small data-live="ringS"></small></div></div></div>
 <div class="strip" ${o.strip ? "" : "hidden"}></div>
@@ -73035,7 +73049,7 @@ var EcUsage = class extends HTMLElement {
     }
     const html = usageHtml(this.u, { title: s.title, price: this._price(), kinds: s.kinds, figures: s.figures, sources: list.map((x) => ({ key: x.key, label: x.label || x.title, color: TONES2[x.tone][0] })), source: s.key });
     keepScroll(this, () => {
-      this.shadowRoot.innerHTML = `<style>${STYLE12}${USAGE_STYLE}:host{${vars(s.tone)}}</style>${still ? html.replace('class="panel use', 'class="panel use still') : html}`;
+      this.shadowRoot.innerHTML = `<style>${STYLE2}${USAGE_STYLE}:host{${vars(s.tone)}}</style>${still ? html.replace('class="panel use', 'class="panel use still') : html}`;
     });
   }
   async load(grow = false) {
@@ -73161,7 +73175,7 @@ if (!customElements.get("ec-hero")) customElements.define("ec-hero", EcHero);
 if (!customElements.get("ec-usage")) customElements.define("ec-usage", EcUsage);
 
 // src/cards/ha-energy-center-card/sections/overview.js
-var fmt9 = (v, d = 0) => fmt5(v, d);
+var fmt9 = (v, d = 0) => fmt7(v, d);
 var TODAY_KEYS = [
   ["grid_energy", "energy"],
   ["grid_cost", "monetary"],
@@ -73488,7 +73502,7 @@ var PowerSection = class extends Section {
   _month() {
     monthFigures(this.card, "grid_energy", "grid_cost").then((m) => {
       this.m = m;
-      if (m) this.h?.mini(miniBars(m.series, `Str\xF8m pr. dag, seneste 30 dage \xB7 snit ${fmt5(m.avg, 0)} kWh`));
+      if (m) this.h?.mini(miniBars(m.series, `Str\xF8m pr. dag, seneste 30 dage \xB7 snit ${fmt7(m.avg, 0)} kWh`));
       this._updateToday();
     });
   }
@@ -73536,7 +73550,7 @@ var PowerSection = class extends Section {
       const g = fmtPower2(grid), p = c2.num("grid_price"), now = (/* @__PURE__ */ new Date()).getHours(), po = c2.stateObj("grid_price");
       h.set("mega", g.v);
       h.set("unit", g.u);
-      h.set("price", Number.isFinite(p) ? `${fmt5(p, 2)} kr/kWh` : "\u2014");
+      h.set("price", Number.isFinite(p) ? `${fmt7(p, 2)} kr/kWh` : "\u2014");
       const avg2 = this.m?.avg ? this.m.avg / 24 * 1e3 : NaN;
       h.set("status", !Number.isFinite(grid) ? "Ingen data" : c2.evStatus().charging ? "Bilen lader" : !Number.isFinite(avg2) ? "Live" : grid > avg2 * 1.6 ? "H\xF8jt forbrug" : grid < avg2 * 0.6 ? "Lavt forbrug" : "Normalt forbrug");
       h.on(grid > 0);
@@ -73547,9 +73561,9 @@ var PowerSection = class extends Section {
       }
     }
     const va = c2.num("grid_apparent");
-    this.text("mainVa", Number.isFinite(va) ? `${fmt5(va, 0)} VA` : "\u2014");
+    this.text("mainVa", Number.isFinite(va) ? `${fmt7(va, 0)} VA` : "\u2014");
     const temp = c2.num("meter_temperature");
-    this.text("mainTemp", Number.isFinite(temp) ? `${fmt5(temp, 1)} \xB0C` : "\u2014");
+    this.text("mainTemp", Number.isFinite(temp) ? `${fmt7(temp, 1)} \xB0C` : "\u2014");
     const ret = fmtEnergy2(c2.kwh("grid_returned"));
     this.text("mainRet", `${ret.v} ${ret.u}`);
     const pw2 = (v) => {
@@ -73561,16 +73575,16 @@ var PowerSection = class extends Section {
     const pct7 = (v) => Number.isFinite(v) && grid > 0 ? v / grid * 100 : void 0;
     const measPct = pct7(meas);
     const unmPct = pct7(unm);
-    this.text("acctMeasPct", Number.isFinite(measPct) ? `${fmt5(measPct, 0)} %` : "\u2014");
-    this.text("acctUnmPct", Number.isFinite(unmPct) ? `${fmt5(unmPct, 0)} %` : "\u2014");
+    this.text("acctMeasPct", Number.isFinite(measPct) ? `${fmt7(measPct, 0)} %` : "\u2014");
+    this.text("acctUnmPct", Number.isFinite(unmPct) ? `${fmt7(unmPct, 0)} %` : "\u2014");
     this.bar("acctMeas", grid > 0 && Number.isFinite(meas) ? Math.min(meas / grid, 1) : 0);
     this.bar("acctUnm", grid > 0 && Number.isFinite(unm) ? Math.min(unm / grid, 1) : 0);
     const tol = c2.config.accounting_tolerance_w;
     if (Number.isFinite(grid) && Number.isFinite(meas)) {
       const diff = meas + (Number.isFinite(unm) ? unm : 0) - grid;
-      this.text("acctDiff", `${diff > 0 ? "+" : ""}${fmt5(diff, 0)} W`);
+      this.text("acctDiff", `${diff > 0 ? "+" : ""}${fmt7(diff, 0)} W`);
       const off = meas - grid > tol;
-      this.text("acctMsg", off ? `Kortlagt forbrug er ${fmt5(meas - grid, 0)} W h\xF8jere end hovedm\xE5leren` : "Regnskabet stemmer");
+      this.text("acctMsg", off ? `Kortlagt forbrug er ${fmt7(meas - grid, 0)} W h\xF8jere end hovedm\xE5leren` : "Regnskabet stemmer");
       this.tone("acct", off ? "warn" : "");
     } else {
       this.text("acctDiff", "\u2014");
@@ -73584,22 +73598,22 @@ var PowerSection = class extends Section {
   _updateToday() {
     const c2 = this.card;
     const h = this.h, m = this.m;
-    const t = c2.today("grid_energy", "energy"), q = c2.today("grid_cost", "monetary"), kr6 = (v) => Number.isFinite(v) ? `${fmt5(v, 0)} kr` : "";
+    const t = c2.today("grid_energy", "energy"), q = c2.today("grid_cost", "monetary"), kr6 = (v) => Number.isFinite(v) ? `${fmt7(v, 0)} kr` : "";
     const pair = (v) => {
       const x = fmtEnergy2(v);
       return [x.v, x.u];
     };
     if (h) {
-      h.set("ringV", Number.isFinite(t) ? fmt5(t, t < 100 ? 1 : 0) : "\u2014");
-      h.stat("td", pair(t), kr6(q), t > 0 && Number.isFinite(q) ? `snit ${fmt5(q / t, 2)} kr/kWh` : "");
-      h.set("base", Number.isFinite(this.detail.baseNow) ? `${fmt5(this.detail.baseNow, 0)} W` : "\u2014");
+      h.set("ringV", Number.isFinite(t) ? fmt7(t, t < 100 ? 1 : 0) : "\u2014");
+      h.stat("td", pair(t), kr6(q), t > 0 && Number.isFinite(q) ? `snit ${fmt7(q / t, 2)} kr/kWh` : "");
+      h.set("base", Number.isFinite(this.detail.baseNow) ? `${fmt7(this.detail.baseNow, 0)} W` : "\u2014");
     }
     if (h && m) {
-      h.set("ringS", Number.isFinite(m.avg) ? `snit ${fmt5(m.avg, 0)} kWh` : "");
+      h.set("ringS", Number.isFinite(m.avg) ? `snit ${fmt7(m.avg, 0)} kWh` : "");
       h.ring({ k: t / (m.avg * 1.5), mark: 1 / 1.5, over: t > m.avg * 1.25 });
       const used = m.before + (t || 0), e = expectMonth(m, t), bill = c2.hass?.states?.[c2.config.bill_card?.forecast_entity];
       const bk = Number(bill?.attributes?.forventet_kwh), bq = Number(bill?.state);
-      h.stat("mo", pair(used), kr6(m.beforeCost + (Number.isFinite(q) ? q : 0)), Number.isFinite(e) ? `${fmt5(used / (bk > 0 ? bk : e) * 100, 0)} % af det ventede` : "");
+      h.stat("mo", pair(used), kr6(m.beforeCost + (Number.isFinite(q) ? q : 0)), Number.isFinite(e) ? `${fmt7(used / (bk > 0 ? bk : e) * 100, 0)} % af det ventede` : "");
       if (bq > 0) h.stat("ex", pair(bk > 0 ? bk : e), kr6(bq), "samme tal som i Regninger");
       else h.stat("ex", pair(e), kr6(e * m.unitCost), "som de seneste 30 dage");
       h.stat("yd", pair(m.yesterday), "", Number.isFinite(m.avg) && m.yesterday > 0 ? `${Math.abs(Math.round((m.yesterday / m.avg - 1) * 100))} % ${m.yesterday >= m.avg ? "over" : "under"} snit` : "");
@@ -73617,7 +73631,7 @@ var PowerSection = class extends Section {
       total += s.sum || 0;
       const p3 = fmtPower2(s.sum);
       this.text(`g${i}Val`, `${p3.v} ${p3.u}`);
-      this.text(`g${i}Share`, Number.isFinite(s.sum) && grid > 0 ? `${fmt5(s.sum / grid * 100, 0)} %` : "\u2014");
+      this.text(`g${i}Share`, Number.isFinite(s.sum) && grid > 0 ? `${fmt7(s.sum / grid * 100, 0)} %` : "\u2014");
       this.bar(`g${i}Bar`, (s.sum || 0) / max);
       const warn = this.refs[`g${i}Warn`];
       this.show(warn, s.missing > 0);
@@ -73627,7 +73641,7 @@ var PowerSection = class extends Section {
       }
     });
     const p = fmtPower2(total);
-    this.text("grpSum", `${p.v} ${p.u} m\xE5lt i ${sums.length} grupper${Number.isFinite(grid) && grid > 0 ? ` \xB7 ${fmt5(total / grid * 100, 0)} % af hovedm\xE5ler` : ""}`);
+    this.text("grpSum", `${p.v} ${p.u} m\xE5lt i ${sums.length} grupper${Number.isFinite(grid) && grid > 0 ? ` \xB7 ${fmt7(total / grid * 100, 0)} % af hovedm\xE5ler` : ""}`);
   }
   _updatePhases() {
     const c2 = this.card;
@@ -73640,15 +73654,15 @@ var PowerSection = class extends Section {
     phases.forEach((p, i) => {
       this.value(`ph${i}`, fmtPower2(c2.wattsOf(p.power)), true);
       const cur = currents[i];
-      this.text(`ph${i}A`, Number.isFinite(cur) ? `${fmt5(cur, 2)} A` : "\u2014");
+      this.text(`ph${i}A`, Number.isFinite(cur) ? `${fmt7(cur, 2)} A` : "\u2014");
       const v = c2.numOf(p.voltage);
-      this.text(`ph${i}Vo`, Number.isFinite(v) ? `${fmt5(v, 1)} V` : "\u2014");
+      this.text(`ph${i}Vo`, Number.isFinite(v) ? `${fmt7(v, 1)} V` : "\u2014");
       const hz = c2.numOf(p.frequency);
-      this.text(`ph${i}Hz`, Number.isFinite(hz) ? `${fmt5(hz, 2)} Hz` : "\u2014");
+      this.text(`ph${i}Hz`, Number.isFinite(hz) ? `${fmt7(hz, 2)} Hz` : "\u2014");
       const pf = c2.numOf(p.power_factor);
-      this.text(`ph${i}Pf`, Number.isFinite(pf) ? fmt5(pf, 2) : "\u2014");
+      this.text(`ph${i}Pf`, Number.isFinite(pf) ? fmt7(pf, 2) : "\u2014");
       const va = c2.numOf(p.apparent);
-      this.text(`ph${i}Va`, Number.isFinite(va) ? `${fmt5(va, 0)} VA` : "\u2014");
+      this.text(`ph${i}Va`, Number.isFinite(va) ? `${fmt7(va, 0)} VA` : "\u2014");
       this.bar(`ph${i}Bar`, Number.isFinite(cur) ? cur / maxI : 0);
       this.show(`ph${i}Flag`, Boolean(bal.flagged[i]));
       this.tone(`ph${i}`, bal.flagged[i] ? bal.tone : "");
@@ -73762,28 +73776,28 @@ var HeatSection = class extends Section {
     this.text("status", !Number.isFinite(w) ? "Ingen data" : w > 0 ? "Varmer" : "Ingen varmeeffekt");
     this.tone("status", w > 0 ? "heat" : "");
     const price = c2.num("heat_price");
-    this.text("priceV", Number.isFinite(price) ? fmt5(price, 2) : "\u2014");
+    this.text("priceV", Number.isFinite(price) ? fmt7(price, 2) : "\u2014");
     this.text("priceU", "kr/kWh");
-    const deg = (k3) => Number.isFinite(c2.num(k3)) ? `${fmt5(c2.num(k3), 1)} \xB0C` : "\u2014";
+    const deg = (k3) => Number.isFinite(c2.num(k3)) ? `${fmt7(c2.num(k3), 1)} \xB0C` : "\u2014";
     this.text("sup", deg("heat_supply"));
     this.text("ret", deg("heat_return"));
     this.text("cool", deg("heat_cooling"));
     const flow = c2.num("heat_flow");
     const unit = c2.stateObj("heat_flow")?.attributes?.unit_of_measurement || "";
-    this.text("flow", Number.isFinite(flow) ? `${fmt5(flow, 0)} ${unit}` : "\u2014");
+    this.text("flow", Number.isFinite(flow) ? `${fmt7(flow, 0)} ${unit}` : "\u2014");
     this._updateToday();
   }
   _updateToday() {
     const c2 = this.card;
     this.value("today", fmtEnergy2(c2.today("heat_energy", "energy")));
     const cost = c2.today("heat_cost", "monetary");
-    this.text("costV", Number.isFinite(cost) ? fmt5(cost, 2) : "\u2014");
+    this.text("costV", Number.isFinite(cost) ? fmt7(cost, 2) : "\u2014");
     this.text("costU", "kr");
   }
 };
 
 // src/cards/ha-energy-center-card/sections/water.js
-var fmt10 = (v, d = 0) => fmt5(v, d);
+var fmt10 = (v, d = 0) => fmt7(v, d);
 var TODAY_KEYS4 = [["water_total", "volume"]];
 var kr2 = (v) => Number.isFinite(v) ? `${fmt10(v)} kr` : "";
 var WaterSection = class extends Section {
@@ -73893,7 +73907,7 @@ var WaterSection = class extends Section {
 };
 
 // src/cards/ha-energy-center-card/sections/ev.js
-var fmt11 = (v, d = 0) => fmt5(v, d);
+var fmt11 = (v, d = 0) => fmt7(v, d);
 var kr3 = (v) => Number.isFinite(v) ? `${fmt11(v)} kr` : "";
 var EvSection = class extends Section {
   constructor(card) {
@@ -74795,7 +74809,7 @@ var HaEnergyCenterCard = class extends HTMLElement {
     this._sections.clear();
     this._today.clear();
     this.shadowRoot.innerHTML = `
-<style>${STYLE11}</style>
+<style>${STYLE12}</style>
 <div class="shell">
   <header class="top">
     <div class="brand">
@@ -74955,7 +74969,7 @@ var HaEnergyCenterCard = class extends HTMLElement {
       const row = this._dlgRows[i];
       const p3 = fmtPower2(w);
       row.v.textContent = Number.isFinite(w) ? `${p3.v} ${p3.u}` : "Ingen data";
-      row.s.textContent = Number.isFinite(w) && sum2.sum > 0 ? `${fmt5(Math.max(w, 0) / sum2.sum * 100, 0)} % af gruppen` : "\u2014";
+      row.s.textContent = Number.isFinite(w) && sum2.sum > 0 ? `${fmt7(Math.max(w, 0) / sum2.sum * 100, 0)} % af gruppen` : "\u2014";
       row.bar.style.setProperty("--p", Number.isFinite(w) ? (Math.max(w, 0) / max).toFixed(3) : "0");
       row.el.classList.toggle("off", !Number.isFinite(w));
       row.el.style.order = String(Number.isFinite(w) ? Math.round(-w * 10) : 1e9);
@@ -80547,7 +80561,7 @@ var HAVentilationInsightCard = class extends HTMLElement {
     if (!this.shadowRoot) return;
     const keep = this.shadowRoot.querySelector("ec-usage");
     keepScroll(this, () => {
-      this.shadowRoot.innerHTML = `<style>${STYLE12}${STYLE17}</style><div class="hi">${this._html()}</div>`;
+      this.shadowRoot.innerHTML = `<style>${STYLE2}${STYLE17}</style><div class="hi">${this._html()}</div>`;
       const slot = this.shadowRoot.querySelector("[data-usage]");
       if (slot && this._hass) {
         if (keep?.card) slot.replaceWith(keep);

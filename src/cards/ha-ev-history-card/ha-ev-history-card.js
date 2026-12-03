@@ -6,7 +6,9 @@
 // Data: EV Ledger's `evledger/history` (0.16.3+, every charge and trip). Older EV Ledger: the sensors' latest 20 and the
 // year sensor's month list, with a note.
 
-const VERSION = "0.1.1";
+import { STYLE as BASE } from "../ha-heat-insight-card/ha-heat-insight-card.js";
+
+const VERSION = "0.2.0";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const num = (v, d = 0) => (v == null || !Number.isFinite(Number(v)) ? "–"
@@ -196,7 +198,7 @@ class HAEvHistoryCard extends HTMLElement {
     if (!this.shadowRoot) return;
     const c = this._config, d = this._data;
     if (!d) {
-      this.shadowRoot.innerHTML = `<style>${CSS}</style><ha-card><div class="wrap"><div class="empty">Henter bilens historik…</div></div></ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${BASE}${CSS}</style><div class="hi"><section class="hero"><div class="aurora"></div><div class="empty">Henter bilens historik…</div></section></div>`;
       return;
     }
     const v = this._view, r = this._range(), charges = this._inRange(d.charges, r), trips = this._inRange(d.trips, r);
@@ -235,7 +237,7 @@ class HAEvHistoryCard extends HTMLElement {
       const label = v.kind === "year" ? MONTHS[s.start.getMonth()] : (s.start.getDate() === 1 || s.start.getDate() % 5 === 0 ? String(s.start.getDate()) : "");
       const value = s.kwh > 0 && (v.kind === "year" || s.kwh >= max * 0.25) ? num(s.kwh, v.kind === "year" ? 0 : 0) : "";
       return `<button type="button" class="bar ${s.future ? "fut" : ""} ${v.pick === s.key ? "on" : ""}" data-bar="${s.key}" aria-label="${esc(v.kind === "year" ? MONTHS_LONG[s.start.getMonth()] : dateLong(s.start))}: ${num(s.kwh, 1)} kWh">
-        <span class="col">${prev > 0 ? `<i class="ghost" style="height:${h(prev)}"></i>` : ""}<i class="home" style="height:${h(s.kwh)}"></i>${s.away > 0 ? `<i class="away" style="height:${h(s.away)}"></i>` : ""}${value ? `<b style="bottom:calc(${h(s.kwh)} + 3px)">${value}</b>` : ""}</span><span class="lab">${label}</span></button>`;
+        <span class="bcol">${prev > 0 ? `<i class="ghost" style="height:${h(prev)}"></i>` : ""}<i class="home" style="height:${h(s.kwh)}"></i>${s.away > 0 ? `<i class="away" style="height:${h(s.away)}"></i>` : ""}${value ? `<b style="bottom:calc(${h(s.kwh)} + 3px)">${value}</b>` : ""}</span><span class="blab">${label}</span></button>`;
     }).join("");
     const readout = pick
       ? `<div class="read"><b>${esc(v.kind === "year" ? `${MONTHS_LONG[pick.start.getMonth()]} ${pick.start.getFullYear()}` : dateLong(pick.start))}</b><span>${num(pick.kwh, 1)} kWh · ${num(pick.cost)} kr · ${pick.n} opladning${pick.n === 1 ? "" : "er"}${pick.away > 0 ? ` · ${num(pick.away, 1)} kWh ude` : ""}</span></div>`
@@ -248,29 +250,51 @@ class HAEvHistoryCard extends HTMLElement {
     const hourBars = hours.map((x, h) => `<i style="height:${((x / hMax) * 100).toFixed(1)}%" title="kl. ${pad(h)}: ${num(x, 1)} kWh"></i>`).join("");
     const night = hours.slice(0, 6).reduce((a, x) => a + x, 0);
 
-    const kpi = (ic, label, value, unit, sub = "") => `<div class="kpi">${icon(ic)}<small>${label}</small><b>${value}<em>${unit}</em></b>${sub ? `<span>${sub}</span>` : ""}</div>`;
-    const kpis = [
-      kpi("mdi:lightning-bolt", "Ladet", num(kwh, kwh < 100 ? 1 : 0), "kWh", Number.isFinite(diff) ? `<span class="${diff > 0 ? "up" : "down"}">${diff > 0 ? "▲" : "▼"} ${num(Math.abs(diff))} %</span> mod ${v.kind === "year" ? "året" : "måneden"} før` : `${n} opladninger`),
-      kpi("mdi:cash", "Kostet", num(cost), "kr", Number.isFinite(avgPrice) ? `snit ${num(avgPrice, 2)} kr/kWh` : ""),
-      kpi("mdi:map-marker-distance", "Kørt", km > 0 ? num(km) : "–", "km", tripCount ? `${tripCount} ture` : "ture logges ikke endnu"),
-      kpi("mdi:gauge", "Forbrug", Number.isFinite(per100) ? num(per100, 1) : "–", "kWh/100 km", Number.isFinite(krKm) ? `${num(krKm, 2)} kr/km` : ""),
+    // Hero (same look as the energy center's heroes): the period's charging, a ring home vs away, four tiles
+    const homeKwh = Math.max(0, kwh - away), homePct = kwh > 0 ? (homeKwh / kwh) * 100 : NaN;
+    const R = 62, C = 2 * Math.PI * R;
+    let ring = `<circle class="bg" cx="75" cy="75" r="${R}"/>`;
+    if (kwh > 0) {
+      let at = 0;
+      for (const [k, color] of [[homeKwh / kwh, "var(--h)"], [away / kwh, "var(--away)"]]) {
+        if (k <= 0) continue;
+        const len = Math.max(0, k * C - (away > 0 ? 3 : 0));
+        ring += `<circle class="seg-a" cx="75" cy="75" r="${R}" style="stroke:${color}" stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-at * C).toFixed(1)}"/>`;
+        at += k;
+      }
+    }
+    const st = this._hass?.states?.[String(this._config.entity).replace(/_charges$/, "_charge_status")]?.state;
+    const status = { charging: "Lader nu", disconnected: "Ikke tilsluttet", connected: "Tilsluttet", waiting: "Venter på billig strøm", finished: "Færdig", idle: "Holder stille" }[st] || (st && st !== "unknown" && st !== "unavailable" ? st : r.label);
+    const diffChip = Number.isFinite(diff) ? `<span class="chip ${diff > 0 ? "up" : "down"}">${diff > 0 ? "▲" : "▼"} ${num(Math.abs(diff))} % mod ${v.kind === "year" ? "samme tid året før" : "måneden før"}</span>` : "";
+    const stat = (label, value, unit, sub = "", dot = "") => `<div class="stat"${dot ? ` style="--dot:${dot}"` : ""}><small>${label}</small><b>${value}<i>${unit}</i></b><em>${sub || "&nbsp;"}</em></div>`;
+    const stats = [
+      stat("Kostet", num(cost), "kr", Number.isFinite(avgPrice) ? `snit ${num(avgPrice, 2)} kr/kWh` : `${n} opladninger`),
+      stat("Kørt", km > 0 ? num(km) : "–", "km", tripCount ? `${num(tripCount)} ture` : "ture logges ikke endnu"),
+      stat("Forbrug", Number.isFinite(per100) ? num(per100, 1) : "–", "kWh/100 km", Number.isFinite(krKm) ? `${num(krKm, 2)} kr/km` : ""),
+      stat("Opladninger", num(n), "", away > 0 ? `${num(away, 1)} kWh ude` : "alle hjemme"),
     ].join("");
+    const seg = `<div class="seg">${[["month", "Måned"], ["year", "År"]].map(([k, l]) => `<button type="button" data-kind="${k}" class="${v.kind === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
+    const nav = `<div class="pnav"><button type="button" data-step="1" ${canBack ? "" : "disabled"} aria-label="Perioden før">${icon("mdi:chevron-left")}</button><b>${esc(r.label)}</b><button type="button" data-step="-1" ${v.off > 0 ? "" : "disabled"} aria-label="Perioden efter">${icon("mdi:chevron-right")}</button></div>`;
+    const head = (ic, title, sub, right = "") => `<div class="phx"><span class="pic">${icon(ic)}</span><div class="pt"><h3>${title}</h3>${sub ? `<small>${sub}</small>` : ""}</div>${right ? `<div class="pr">${right}</div>` : ""}</div>`;
 
     const list = v.list === "trips" ? this._tripList(trips) : this._chargeList(charges);
     const note = d.full ? "" : `<p class="note">${icon("mdi:information-outline")}Viser kun de seneste 20 opladninger og ture. Hele historikken kommer, når Home Assistant er genstartet med EV Ledger 0.16.3.</p>`;
+    const nightPct = hours.some((x) => x > 0) ? (night / hours.reduce((a, x) => a + x, 0)) * 100 : NaN;
 
-    this.shadowRoot.innerHTML = `<style>${CSS}</style><ha-card><div class="wrap">
-      <header class="head"><div class="tt">${icon("mdi:car-electric", "hi")}<div><h2>${esc(c.title)}</h2><small>Opladning, udgifter og ture fra EV Ledger</small></div></div>
-        <div class="seg">${[["month", "Måned"], ["year", "År"]].map(([k, l]) => `<button type="button" data-kind="${k}" class="${v.kind === k ? "on" : ""}">${l}</button>`).join("")}</div></header>
-      <div class="nav"><button type="button" data-step="1" ${canBack ? "" : "disabled"} aria-label="Perioden før">${icon("mdi:chevron-left")}</button><b>${esc(r.label)}</b><button type="button" data-step="-1" ${v.off > 0 ? "" : "disabled"} aria-label="Perioden efter">${icon("mdi:chevron-right")}</button></div>
-      <div class="kpis">${kpis}</div>
-      <section class="box"><div class="bh"><h3>${v.kind === "year" ? "Pr. måned" : "Pr. dag"}</h3><span class="legend"><i class="lh"></i>Hjemme<i class="la"></i>Ude${v.kind === "year" ? `<i class="lg"></i>Året før` : ""}</span></div>
+    this.shadowRoot.innerHTML = `<style>${BASE}${CSS}</style><div class="hi">
+      <section class="hero"><div class="aurora"></div>
+        <div class="top"><div class="now"><div class="eyebrow">${esc(c.title)}<span class="pill"><i class="${st === "charging" ? "live" : ""}"></i><span>${esc(status)}</span></span></div>
+          <div class="mega"><b>${num(kwh, kwh < 100 ? 1 : 0)}</b><span>kWh</span></div><div class="sub">ladet i ${esc(r.label)} · ${num(cost)} kr</div>${diffChip ? `<div class="chips">${diffChip}</div>` : ""}</div>
+          <div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true">${ring}</svg><div class="ring-in"><b>${Number.isFinite(homePct) ? num(homePct) : "–"}</b><span>%</span><small>ladet hjemme</small></div></div></div>
+        <div class="pbar">${seg}${nav}</div>
+        <div class="stats">${stats}</div></section>
+      <section class="panel">${head("mdi:chart-bar", v.kind === "year" ? "Pr. måned" : "Pr. dag", "Grøn er hjemme, orange er ude" + (v.kind === "year" ? ", grå er året før" : ""), `<b class="acc">${num(kwh, kwh < 100 ? 1 : 0)} kWh</b>`)}
         <div class="chart ${v.kind}">${bars}</div>${readout}</section>
-      <section class="box"><div class="bh"><h3>Hvornår lader I</h3><span class="legend">${hours.some((x) => x > 0) ? `${num((night / hours.reduce((a, x) => a + x, 0)) * 100)} % om natten (kl. 0–6)` : ""}</span></div>
+      <section class="panel">${head("mdi:clock-outline", "Hvornår lader I", "Ladet energi fordelt på døgnets timer", Number.isFinite(nightPct) ? `<b class="acc">${num(nightPct)} %</b><small>om natten</small>` : "")}
         <div class="hours">${hourBars}</div><div class="hax"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></section>
-      <section class="box"><div class="bh"><div class="tabs">${[["charges", `Opladninger · ${charges.length}`], ["trips", `Ture · ${trips.length}`]].map(([k, l]) => `<button type="button" data-list="${k}" class="${v.list === k ? "on" : ""}">${l}</button>`).join("")}</div>
-        ${away > 0 ? `<span class="legend">${num(away, 1)} kWh ladet ude</span>` : ""}</div>${list}</section>
-      ${note}</div></ha-card>`;
+      <section class="panel">${head(v.list === "trips" ? "mdi:car-side" : "mdi:ev-station", v.list === "trips" ? "Ture" : "Opladninger", `${esc(r.label)} · nyeste først`)}
+        <div class="seg ltabs">${[["charges", `Opladninger · ${charges.length}`], ["trips", `Ture · ${trips.length}`]].map(([k, l]) => `<button type="button" data-list="${k}" class="${v.list === k ? "on" : ""}">${l}</button>`).join("")}</div>${list}</section>
+      ${note}</div>`;
   }
 
   _grouped(items, row) {
@@ -311,57 +335,50 @@ class HAEvHistoryCard extends HTMLElement {
 }
 
 const CSS = `
-:host{display:block;--evh-accent:var(--dashboard-accent,var(--success-color,#34c27a));--evh-away:var(--warning-color,#f0a03c);--evh-trip:var(--info-color,#5fb8ff);--evh-text:var(--primary-text-color);--evh-muted:var(--secondary-text-color);--evh-line:color-mix(in srgb,var(--evh-text) 10%,transparent);--evh-tile:color-mix(in srgb,var(--evh-text) 4%,transparent)}
-ha-card{overflow:hidden}
-.wrap{display:grid;gap:14px;padding:18px}
-.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.tt{display:flex;align-items:center;gap:12px;min-width:0}.tt h2{margin:0;font-size:20px;font-weight:800;line-height:1.25}.tt small{color:var(--evh-muted);font-size:12.5px}
-.hi{--mdc-icon-size:22px;display:grid;place-items:center;width:42px;height:42px;border-radius:14px;color:var(--evh-accent);background:color-mix(in srgb,var(--evh-accent) 16%,transparent)}
-.seg,.tabs{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--evh-tile);border:1px solid var(--evh-line)}
-.seg button,.tabs button{font:inherit;font-size:13px;font-weight:700;color:var(--evh-muted);background:none;border:0;border-radius:9px;padding:7px 14px;cursor:pointer;white-space:nowrap}
-.seg button.on,.tabs button.on{color:var(--text-primary-color,#fff);background:var(--evh-accent)}
-.nav{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;text-align:center}
-.nav b{font-size:16px;text-transform:capitalize}
-.nav button{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid var(--evh-line);background:var(--evh-tile);color:var(--evh-text);cursor:pointer}
-.nav button:disabled{opacity:.3;cursor:default}
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.kpi{display:grid;gap:2px;min-width:0;padding:12px 14px;border-radius:16px;background:var(--evh-tile);border:1px solid var(--evh-line)}
-.kpi ha-icon{--mdc-icon-size:18px;color:var(--evh-accent)}
-.kpi small{color:var(--evh-muted);font-size:12px;font-weight:600}
-.kpi b{font-size:22px;font-weight:800;line-height:1.2;white-space:nowrap}.kpi em{font-style:normal;font-size:12px;font-weight:600;color:var(--evh-muted);margin-left:4px}
-.kpi>span{font-size:11.5px;color:var(--evh-muted);line-height:1.3}.up{color:var(--warning-color,#f0a03c)}.down{color:var(--success-color,#34c27a)}
-.box{display:grid;gap:10px;padding:14px;border-radius:18px;background:var(--evh-tile);border:1px solid var(--evh-line)}
-.bh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.bh h3{margin:0;font-size:14px;font-weight:800}
-.legend{display:inline-flex;align-items:center;gap:6px;color:var(--evh-muted);font-size:12px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-left:6px}.lh{background:var(--evh-accent)}.la{background:var(--evh-away)}.lg{background:color-mix(in srgb,var(--evh-text) 18%,transparent)}
+/* Built on the energy center's hero/panel look (ha-heat-insight-card STYLE); EV tone like the "Billader" tab. */
+:host{--h:#2fae5f;--u:#2fae5f;--w:#338ced;--away:#f0a03c;--trip:#338ced}
+.hi{gap:14px}
+.hero{gap:16px}.pill i.live{background:var(--h);box-shadow:0 0 0 3px color-mix(in srgb,var(--h) 30%,transparent)}
+.ring .seg-a{fill:none;stroke-width:12;stroke-linecap:butt}.ring-in b{font-size:34px}
+.chips{margin-top:10px}.chip.up{color:var(--away);border-color:color-mix(in srgb,var(--away) 45%,transparent)}.chip.down{color:var(--h);border-color:color-mix(in srgb,var(--h) 45%,transparent)}
+.pbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pnav{display:grid;grid-template-columns:38px auto 38px;align-items:center;gap:10px}.pnav b{min-width:120px;text-align:center;font-size:16px;font-weight:850;text-transform:capitalize}
+.pnav button{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;border:1px solid var(--l);background:color-mix(in srgb,var(--primary-text-color) 6%,transparent)}
+.pnav button:disabled{opacity:.3;cursor:default}
+.stat{position:relative;overflow:hidden}.stat>b i{margin-left:2px}
+.phx{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;margin-bottom:12px}
+.pic{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;color:var(--h);background:color-mix(in srgb,var(--h) 16%,transparent)}.pic ha-icon{--mdc-icon-size:22px}
+.pt h3{margin:0;font-size:17px;font-weight:850}.pt small{display:block;font-size:12.5px;color:var(--secondary-text-color);line-height:1.4}
+.pr{display:grid;justify-items:end}.pr .acc{font-size:20px;font-weight:850;color:var(--h)}.pr small{font-size:11.5px;color:var(--secondary-text-color)}
 .chart{display:grid;gap:4px;align-items:end;height:190px;padding-top:18px}
 .chart.year{grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}.chart.month{grid-template-columns:repeat(31,minmax(0,1fr));gap:2px}
 .bar{position:relative;height:100%;min-width:0;padding:0;border:0;background:none;cursor:pointer;color:inherit;font:inherit}
-.bar .col{position:absolute;left:0;right:0;top:0;bottom:18px}
+.bar .bcol{position:absolute;left:0;right:0;top:0;bottom:18px}
 .bar i{position:absolute;left:0;right:0;bottom:0;border-radius:6px 6px 2px 2px}
-.bar .ghost{left:-3px;right:-3px;background:color-mix(in srgb,var(--evh-text) 12%,transparent)}
-.bar .home{background:linear-gradient(180deg,color-mix(in srgb,var(--evh-accent) 85%,#fff),var(--evh-accent))}
-.bar .away{background:var(--evh-away);border-radius:6px 6px 2px 2px}
-.bar.on .home{box-shadow:0 0 0 2px var(--evh-text)}.bar.fut{opacity:.35}
+.bar .ghost{left:-3px;right:-3px;background:color-mix(in srgb,var(--primary-text-color) 12%,transparent)}
+.bar .home{background:linear-gradient(180deg,color-mix(in srgb,var(--h) 70%,#fff),var(--h))}
+.bar .away{background:var(--away)}
+.bar.on .home{box-shadow:0 0 0 2px var(--primary-text-color)}.bar.fut{opacity:.35}
 .bar b{position:absolute;left:50%;transform:translateX(-50%);font-size:11px;font-weight:800;white-space:nowrap;pointer-events:none}
-.bar .lab{position:absolute;left:0;right:0;bottom:0;font-size:11px;color:var(--evh-muted);text-align:center;white-space:nowrap}
+.bar .blab{position:absolute;left:0;right:0;bottom:0;font-size:11px;color:var(--secondary-text-color);text-align:center;white-space:nowrap}
 .month .bar i{border-radius:3px 3px 1px 1px}
-.read{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:13px}.read b{text-transform:capitalize}.read span{color:var(--evh-muted)}.read.muted{color:var(--evh-muted)}
-.hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;align-items:end;height:70px}
-.hours i{display:block;min-height:2px;border-radius:3px 3px 1px 1px;background:color-mix(in srgb,var(--evh-accent) 75%,transparent)}
-.hax{display:flex;justify-content:space-between;font-size:11px;color:var(--evh-muted)}
+.read{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-top:10px;font-size:13px}.read b{text-transform:capitalize}.read span{color:var(--secondary-text-color)}.read.muted{color:var(--secondary-text-color)}
+.hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;align-items:end;height:80px}
+.hours i{display:block;min-height:2px;border-radius:3px 3px 1px 1px;background:var(--h)}
+.hax{display:flex;justify-content:space-between;margin-top:5px;font-size:11px;color:var(--secondary-text-color)}
+.ltabs{display:inline-flex;margin-bottom:10px}
 .list{display:grid;gap:6px}
-.day{margin-top:6px;font-size:12px;font-weight:800;color:var(--evh-muted);text-transform:capitalize}
-.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--evh-text) 3%,transparent);border:1px solid var(--evh-line)}
-.row .ic{--mdc-icon-size:18px;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;color:var(--evh-accent);background:color-mix(in srgb,var(--evh-accent) 14%,transparent)}
-.row .ic.away{color:var(--evh-away);background:color-mix(in srgb,var(--evh-away) 14%,transparent)}.row .ic.trip{color:var(--evh-trip);background:color-mix(in srgb,var(--evh-trip) 14%,transparent)}
-.row .m{display:grid;min-width:0}.row .m b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .m span{font-size:12px;color:var(--evh-muted)}
-.row .v{display:grid;text-align:right}.row .v b{font-size:14px;white-space:nowrap}.row .v span{font-size:12px;color:var(--evh-muted);white-space:nowrap}
-.more{font:inherit;font-weight:700;padding:10px;border-radius:12px;border:1px solid var(--evh-line);background:none;color:var(--evh-text);cursor:pointer}
-.empty{padding:16px;text-align:center;color:var(--evh-muted)}
-.note{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:12.5px;color:var(--evh-muted)}.note ha-icon{--mdc-icon-size:18px;flex:none}
-@media (max-width:640px){.wrap{padding:14px;gap:12px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.chart{height:170px}.chart.year{gap:4px}.bar b{font-size:10px}
-  .row .v span{white-space:normal}}
+.day{margin-top:8px;font-size:12px;font-weight:800;color:var(--secondary-text-color);text-transform:capitalize}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:15px;background:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);border:1px solid var(--l)}
+.row .ic{--mdc-icon-size:18px;display:grid;place-items:center;width:34px;height:34px;border-radius:11px;color:var(--h);background:color-mix(in srgb,var(--h) 14%,transparent)}
+.row .ic.away{color:var(--away);background:color-mix(in srgb,var(--away) 14%,transparent)}.row .ic.trip{color:var(--trip);background:color-mix(in srgb,var(--trip) 14%,transparent)}
+.row .m{display:grid;min-width:0}.row .m b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .m span{font-size:12px;color:var(--secondary-text-color)}
+.row .v{display:grid;text-align:right}.row .v b{font-size:14px;white-space:nowrap}.row .v span{font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
+.more{font-weight:750;padding:10px;border-radius:12px;border:1px solid var(--l)}
+.empty{padding:20px;text-align:center;color:var(--secondary-text-color)}
+.note{display:flex;gap:8px;align-items:flex-start;margin:0;font-size:12.5px;color:var(--secondary-text-color)}.note ha-icon{--mdc-icon-size:18px;flex:none}
+@media (min-width:900px){.top{grid-template-columns:minmax(0,1fr) auto;gap:24px}}
+@media (max-width:620px){.chart{height:170px}.chart.year{gap:4px}.bar b{font-size:10px}.row .v span{white-space:normal}.pnav b{min-width:96px}}
 `;
 
 if (!customElements.get("ha-ev-history-card")) customElements.define("ha-ev-history-card", HAEvHistoryCard);
