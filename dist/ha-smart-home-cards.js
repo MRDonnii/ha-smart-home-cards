@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.398 */
+/* MRDonnii Smart Home Cards v0.5.399 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -4464,6 +4464,7 @@ var TI2 = {
   line: '<path d="M3 17l5-6 4 3 6-8 3 3"/>',
   bars: '<path d="M5 20v-7M10 20V8M15 20v-5M20 20V5"/>',
   car: '<path d="M5 16.5V12l2-5.2A2 2 0 0 1 8.9 5.5h6.2a2 2 0 0 1 1.9 1.3l2 5.2v4.5"/><path d="M3.5 16.5h17v2.5a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1v-1H7v1a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1Z"/><path d="M5 12h14M7.5 14.5h1M15.5 14.5h1"/>',
+  evc: '<rect x="4.5" y="3.5" width="9" height="17" rx="1.8"/><path d="M13.5 9h2.2a1.8 1.8 0 0 1 1.8 1.8V16a1.5 1.5 0 0 0 3 0V8.5L18.5 6.5"/><path d="M9.6 7.5 7.8 12h2.4l-1 4.5"/>',
   plug: '<path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0Z"/><path d="M12 17v4"/>',
   wash: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><circle cx="12" cy="13.5" r="4.3"/><path d="M7.5 6.5h2M13 6.5h3.5"/>',
   dry: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><circle cx="12" cy="13.5" r="4.3"/><path d="M9.7 13.8c.8-1.4 1.6-1.4 2.3 0s1.6 1.4 2.3 0"/><path d="M7.5 6.5h2M13 6.5h3.5"/>',
@@ -4562,19 +4563,19 @@ function overlay2(plans, t0, t1, now = Date.now()) {
   for (const p of plans) {
     const vis = p.runs.filter((r) => r.e > t0 && r.t < t1);
     if (!vis.length) continue;
-    const prog = !p.car && p.lv.length > 0;
-    const big = prog ? vis.find((r) => r.t <= now && r.e > now) || vis[0] : vis.reduce((m, r) => r.e - r.t > m.e - m.t ? r : m);
-    for (const r of vis) {
+    const prog = !p.car && p.lv.length > 0, mark = prog || p.car;
+    const big = mark ? vis.find((r) => r.t <= now && r.e > now) || vis[0] : vis.reduce((m, r) => r.e - r.t > m.e - m.t ? r : m);
+    if (!p.car) for (const r of vis) {
       const a = Math.max(r.t, t0), z = Math.min(r.e, t1), mid = (r.t + r.e) / 2;
       for (const pc of runPieces(a, z, p.lv)) {
         const l = pos(pc.t), rr = pos(pc.e), icon7 = !prog && r === big && pc.t <= Math.max(a, Math.min(z, mid)) && pc.e >= Math.max(a, Math.min(z, mid));
         h += `<div class="ppb${p.car ? " ppcar" : ""}${pc.n ? " ppsv" : ""}" style="left:${l}%;width:${Math.max(0.3, rr - l)}%${pc.n ? `;--lvc:${p.col[pc.n] || "var(--ppo-ev)"}` : ""}">${icon7 ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ""}</div>`;
       }
     }
-    if (prog) {
+    if (mark) {
       const i = mk.length, a = Math.max(big.t, t0), z = Math.min(big.e, t1);
-      mk.push({ a, z, pieces: runPieces(a, z, p.lv), col: p.col });
-      h += `<div class="ppp" data-i="${i}"></div><div class="ppm" data-i="${i}"><span>${ti(p.icon, 11, 2.2)}</span></div>`;
+      mk.push({ a, z, pieces: p.car ? [] : runPieces(a, z, p.lv), col: p.col, car: !!p.car });
+      h += p.car ? `<div class="ppm ppmc" data-i="${i}"><span>${ti("evc", 12, 2)}</span></div>` : `<div class="ppp" data-i="${i}"></div><div class="ppm" data-i="${i}"><span>${ti(p.icon, 11, 2.2)}</span></div>`;
     }
   }
   return { html: h, mk, tw: { t0, t1 } };
@@ -4586,11 +4587,14 @@ function mountTick(layer, o) {
     const s = layer._ppo;
     if (!s) return;
     const now = Date.now(), pos = (t) => Math.max(0, Math.min(100, (t - s.tw.t0) / (s.tw.t1 - s.tw.t0) * 100));
+    const W3 = layer.clientWidth || 0, xs = [];
     s.mk.forEach((m, i) => {
       const c2 = Math.max(m.a, Math.min(m.z, now)), pm = layer.querySelector(`.ppm[data-i="${i}"]`), pp = layer.querySelector(`.ppp[data-i="${i}"]`);
       if (pm) {
         const pc = m.pieces.find((x) => x.n && c2 >= x.t && c2 < x.e) || m.pieces.find((x) => x.n && x.e >= c2) || m.pieces.find((x) => x.n);
-        pm.style.left = `${Math.max(1.5, Math.min(98.5, pos(c2)))}%`;
+        const lp = Math.max(1.5, Math.min(98.5, pos(c2)));
+        if (!m.car) xs.push(lp * W3 / 100);
+        pm.style.left = `${lp}%`;
         pm.style.opacity = now >= m.z ? 0 : 1;
         if (pc?.n) pm.style.setProperty("--lvc", m.col[pc.n] || "var(--ppo-ev)");
       }
@@ -4599,6 +4603,13 @@ function mountTick(layer, o) {
         pp.style.left = `${l}%`;
         pp.style.width = `${Math.max(0, pos(Math.min(now, m.z)) - l)}%`;
       }
+    });
+    s.mk.forEach((m, i) => {
+      if (!m.car) return;
+      const pm = layer.querySelector(`.ppm[data-i="${i}"]`);
+      if (!pm) return;
+      const x = Math.max(1.5, Math.min(98.5, pos(Math.max(m.a, Math.min(m.z, now))))) * W3 / 100;
+      pm.classList.toggle("ppmu", xs.some((v) => Math.abs(v - x) < 22));
     });
   };
   tick2();
@@ -4692,6 +4703,7 @@ var PLAN_CSS = `
 .ppo svg{display:block}.ppo .ppb span svg,.ppo .ppm span svg{width:11px;height:11px}
 .ppo .ppm{position:absolute;z-index:4;bottom:5px;transform:translateX(-50%);transition:left 1.2s linear,opacity .6s;width:19px;height:19px}
 .ppo .ppm span{display:grid;place-items:center;width:19px;height:19px;border-radius:50%;color:#10131a;background:var(--lvc,var(--ppo-ev));box-shadow:0 0 0 2px rgba(255,255,255,.92),0 0 0 3px rgba(10,12,18,.55),0 2px 8px rgba(0,0,0,.5)}
+.ppo .ppm.ppmc span{background:var(--ppo-ev)}.ppo .ppm.ppmc{transition:left 1.2s linear,opacity .6s,bottom .3s}.ppo .ppm.ppmu{bottom:28px}
 .ppo .ppp{position:absolute;bottom:0;height:4px;background:color-mix(in srgb,var(--surface,#0e1218) 45%,transparent);transition:width 1.2s linear}
 .ppo-lg{display:none;align-items:center;gap:5px 16px;flex-wrap:wrap;margin-top:10px;font-size:11px;line-height:14px;color:var(--secondary-text-color,rgba(244,241,234,.58));min-width:0}
 .ppo-lg.on{display:flex}
