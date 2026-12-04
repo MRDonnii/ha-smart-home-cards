@@ -11328,7 +11328,7 @@ function priceLevel(p, dayPrices) {
   const x = (p - lo) / (hi3 - lo);
   return x <= 1 / 3 ? "billig" : x >= 2 / 3 ? "dyr" : "normal";
 }
-function priceView(st, fc, now = /* @__PURE__ */ new Date()) {
+function priceView(st, fc, now = /* @__PURE__ */ new Date(), span2 = 24) {
   const today2 = parsePrices(st);
   const byT = /* @__PURE__ */ new Map();
   for (const x of [...parsePrices(fc), ...today2]) byT.set(x.t, x);
@@ -11341,7 +11341,7 @@ function priceView(st, fc, now = /* @__PURE__ */ new Date()) {
   }
   const hour = new Date(now);
   hour.setMinutes(0, 0, 0);
-  const hours = hourlyPrices(all).filter((h) => h.t >= hour.getTime()).slice(0, 24);
+  const hours = hourlyPrices(all).filter((h) => h.t >= hour.getTime()).slice(0, span2);
   const dayP = today2.filter((x) => sameDay2(new Date(x.t), now)).map((x) => x.p);
   const level2 = priceLevel(cur, dayP.length ? dayP : hours.map((h) => h.p));
   let cheap = null;
@@ -11645,6 +11645,93 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
   .pr{gap:10px;padding:12px}.pw{width:52px}.pt{font-size:20px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
+var WIDE = `
+.cq{container-type:inline-size}
+.lay,.hrow,.gl,.gr,.ga,.gb,.gc,.gd,.pxm{display:contents}
+.cols{display:flex;flex-direction:column}
+.s-plan{order:1}.s-ready{order:2}.s-modes{order:3}.s-target{order:4}.s-usage{order:5}.s-charger{order:6}
+.pxd{display:none}
+@container (min-width:700px){
+  ha-card{max-width:none}
+  .w{padding:21px 24px 22px}
+  .say{font-size:25px}
+  .lay{display:block}
+  .hrow{display:grid;grid-template-columns:minmax(250px,300px) minmax(0,1fr);gap:12px;margin-top:14px;align-items:center}
+  .hero{align-self:center}
+  .hero{margin-top:0}
+  .ring{width:min(300px,100%)}
+  .tiles{margin-top:0;grid-template-columns:1fr;grid-auto-rows:1fr;align-self:stretch}
+  .tiles.t4{grid-template-columns:1fr 1fr}
+  .tile:last-child:nth-child(odd){grid-column:auto}
+  .tile{display:flex;flex-direction:column;justify-content:center}
+  .hrow .s-price{grid-column:1/-1;margin-top:0;display:flex;flex-direction:column}
+  .pxm{display:none}
+  .pxd{display:flex;flex-direction:column;flex:1;min-height:0}
+  .ptop{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}
+  .pf{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;flex:1 1 440px;max-width:640px}
+  .pf>div{min-width:0;padding:11px 13px 10px;border-radius:16px;background:rgba(10,12,18,.42);box-shadow:inset 0 0 0 1px var(--hair)}
+  .pf .k{font-size:11px;letter-spacing:.16em;color:var(--c)}
+  .pfv{font-size:19px;font-weight:500;letter-spacing:-.01em;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pfs{font-size:13px;color:var(--mut);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chart.wide{flex:1;height:auto;min-height:150px;margin-top:30px;
+    background:linear-gradient(rgba(244,241,234,.05),rgba(244,241,234,.05)) 0 100%/100% 1px no-repeat,
+      linear-gradient(rgba(244,241,234,.035),rgba(244,241,234,.035)) 0 50%/100% 1px no-repeat}
+  .chart.wide i em{position:absolute;left:50%;bottom:calc(100% + 5px);transform:translateX(-50%);font-style:normal;font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none}
+  .chart.wide i em.lo{color:var(--emer)}.chart.wide i em.hi{color:var(--coral)}
+  .chart .mid{position:absolute;--cw:calc((100% - 2px - (var(--n) - 1) * 3px) / var(--n));left:calc(1px + var(--i) * (var(--cw) + 3px) - 2px);top:-28px;bottom:-4px;
+    border-left:1px dashed rgba(244,241,234,.3);pointer-events:none}
+  .chart .mid b{position:absolute;top:0;left:7px;font-size:12px;font-weight:600;color:var(--mut);white-space:nowrap}
+  .lgd{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:12px;font-size:14px;color:var(--mut)}
+  .lgd span{display:inline-flex;align-items:center;gap:8px}
+  .dot.nw{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+  .cols{flex-direction:row;align-items:stretch;gap:12px;margin-top:12px}
+  .gl,.gr{display:flex;flex-direction:column;gap:12px;flex:1 1 0;min-width:0}
+  .ga,.gb,.gc,.gd{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .ga:empty,.gb:empty,.gc:empty,.gd:empty,.gl:empty,.gr:empty{display:none}
+  .cols .blk{margin-top:0;order:0}
+  .cols .blk:last-child{flex:1 0 auto}
+  .chart.wide i.o{opacity:.45}
+}
+@container (min-width:1060px){
+  .hrow{grid-template-columns:300px minmax(260px,22%) minmax(0,1fr);align-items:stretch}
+  .hrow .s-price{grid-column:auto}
+  .hrow .hero+.s-price{grid-column:2/-1}
+  .ring{width:min(280px,100%)}
+  .chart.wide{min-height:104px}
+  .pf>div{padding:9px 12px 8px}.pfv{font-size:18px;margin-top:5px}
+  .lgd{margin-top:9px}
+  .blk{padding:16px 16px 15px}
+  .modes{margin-top:10px}.b{min-height:96px;padding:10px 6px 9px;gap:5px}.b .ic{width:38px;height:38px;border-radius:13px}
+  .seg{margin-top:12px}.seg button{min-height:64px}
+  .who{margin-top:12px;padding-top:12px}.who .seg{margin-top:9px}
+  .stp{grid-template-columns:70px minmax(0,1fr) 70px;margin-top:6px}.rb{width:70px;height:70px;border-radius:22px}
+  .tv .big{font-size:58px}.tv .part{font-size:17px;margin-top:5px}
+  .help{margin-top:11px}
+  .bar{margin-top:14px}
+  .nxt,.once{margin-top:12px;padding:11px 14px}
+  .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0}
+  .f{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:9px;padding:12px 14px;font-size:14px;min-width:0}
+  .f+.f{border-top:0;border-left:1px solid var(--hair)}
+  .fv{font-size:21px}
+  .ph{margin-top:12px}
+}
+@container (min-width:1060px){
+  /* PC: three columns (control, ready time, plan) with usage and charger side by side below them. */
+  .cols{flex-wrap:wrap}
+  .gl,.gr{display:contents}
+  .ga,.gb,.gc{flex:1 1 calc((100% - 24px) / 3)}
+  .gd{flex:1 1 100%;flex-direction:row}
+  .cols .gd>.blk{flex:1 1 0;min-width:0}
+}
+@container (min-width:1600px){
+  /* Big PC screen: four columns side by side, so everything fits on a 1920 x 1080 screen. */
+  .cols{flex-wrap:nowrap}
+  .ga,.gb,.gc,.gd{flex:1 1 0}
+  .gd{flex-direction:column}
+  .cols .gd>.blk{flex:0 0 auto}
+  .cols .gd>.blk:last-child{flex:1 0 auto}
+}
+`;
 var HOLD_MS = 8e3;
 var HAEvSimpleCard = class extends HTMLElement {
   static getStubConfig() {
@@ -11844,7 +11931,7 @@ var HAEvSimpleCard = class extends HTMLElement {
       else if (kr8 !== null) out.push(tile3("var(--vio)", "cal", "I dag", dk(kr8, 2), "kr", "pris i dag"));
       else out.push(tile3("var(--vio)", "cal", "I dag", "\u2014", "", "intet ladet endnu"));
     }
-    return out.length ? `<div class="tiles">${out.join("")}</div>` : "";
+    return out.length ? `<div class="tiles t${out.length}">${out.join("")}</div>` : "";
   }
   _ready(now) {
     if (!this._cfg.ready_by) return "";
@@ -11877,10 +11964,10 @@ var HAEvSimpleCard = class extends HTMLElement {
         if (nx.once) help = `Normal tid er <b>kl. ${fmtHM(m)}</b>`;
         extra += `<div class="once"><div><div class="nl">Kun denne gang klar</div><div class="nv">${aheadText(nx.once.at, now)}</div>${tgt}</div><button class="big2" data-once="clear"${gone ? " disabled" : ""}>${gone ? "\u2713 Slettet" : "Slet"}</button></div>`;
       }
-      return `<section class="blk${pending ? " dirty" : ""}" style="--c:var(--ice)"><div class="bh"><div class="k">Klar til</div><div class="chips">${saved}<span class="chip" style="--c:var(--ice)">${day2}</span></div></div>
+      return `<section class="blk s-ready${pending ? " dirty" : ""}" style="--c:var(--ice)"><div class="bh"><div class="k">Klar til</div><div class="chips">${saved}<span class="chip" style="--c:var(--ice)">${day2}</span></div></div>
 <div class="stp"><button class="rb" data-rstep="-1" aria-label="30 minutter tidligere">${ico("minus", 30, 2.2)}</button><div class="tv">${mid}</div><button class="rb" data-rstep="1" aria-label="30 minutter senere">${ico("plus", 30, 2.2)}</button></div>${seg}<p class="help">${help}</p>${extra}</section>`;
     }
-    return `<section class="blk" style="--c:var(--ice)"><div class="bh"><div class="k">Klar til</div></div>
+    return `<section class="blk s-ready" style="--c:var(--ice)"><div class="bh"><div class="k">Klar til</div></div>
 <div class="stp"><button class="rb" data-rstep="-1" aria-label="30 minutter tidligere"${dis}>${ico("minus", 30, 2.2)}</button><div class="tv">${mid}</div><button class="rb" data-rstep="1" aria-label="30 minutter senere"${dis}>${ico("plus", 30, 2.2)}</button></div><p class="help">${help}</p></section>`;
   }
   /** Strømpris: the price now, a word for it and the next 24 hours as small bars with the cheapest hours in green. */
@@ -11918,7 +12005,58 @@ var HAEvSimpleCard = class extends HTMLElement {
       }
       if (v.hours.some((h) => planned(h.t))) help += `<p class="help lg sm"><i class="dot pl"></i><span>Bilen lader i de bl\xE5 timer</span></p>`;
     } else help = `<p class="help">Priserne for de n\xE6ste timer kan ikke ses lige nu.</p>`;
-    return `<section class="blk" style="--c:var(--gold)"><div class="bh"><div class="k">Str\xF8mpris</div>${chip}</div>${big}${chart}${help}</section>`;
+    return `<section class="blk s-price" style="--c:var(--gold)"><div class="bh"><div class="k">Str\xF8mpris</div>${chip}</div><div class="pxm">${big}${chart}${help}</div>${this._priceWide(st, now, planned, big)}</section>`;
+  }
+  /** The wide price chart for tablets and PCs: up to 48 hours (tomorrow too when known), labels every 3 hours,
+   *  a line at midnight, the lowest and highest price written on their bars, and a few plain facts. */
+  _priceWide(st, now, planned, big) {
+    const fc = this._st("price_forecast");
+    const hour0 = new Date(now);
+    hour0.setMinutes(0, 0, 0);
+    const d0 = new Date(now);
+    d0.setHours(0, 0, 0, 0);
+    const byT = /* @__PURE__ */ new Map();
+    for (const x of [...parsePrices(fc), ...parsePrices(st)]) byT.set(x.t, x);
+    const past = hourlyPrices([...byT.values()]).filter((h) => h.t >= d0.getTime() && h.t < hour0.getTime());
+    const k3 = past.length;
+    const v = priceView(st, fc, now, Math.max(24, 48 - k3));
+    if (v.hours.length < 1) return `<div class="pxd">${big}<p class="help">Priserne for de n\xE6ste timer kan ikke ses lige nu.</p></div>`;
+    const all = [...past, ...v.hours], n = all.length;
+    const ps = all.map((h) => h.p), fut = v.hours.map((h) => h.p);
+    const lo = Math.min(...ps), hi3 = Math.max(...ps), span2 = hi3 - lo || 1;
+    const fLo = Math.min(...fut), fHi = Math.max(...fut);
+    const iLo = k3 + fut.indexOf(fLo), iHi = k3 + fut.indexOf(fHi);
+    const inCheap = (i) => v.cheap && i >= k3 + v.cheap.i && i < k3 + v.cheap.i + v.cheap.len;
+    const bars = all.map((h, i) => {
+      const pct7 = Math.round(12 + (h.p - lo) / span2 * 88);
+      const cls = [i < k3 ? "o" : "", i === k3 ? "n" : "", inCheap(i) ? "c" : "", i >= k3 && planned(h.t) ? "p" : ""].filter(Boolean).join(" ");
+      const lab = fHi - fLo >= 0.05 && (i === iLo || i === iHi) ? `<em class="${i === iLo ? "lo" : "hi"}">${dk(h.p, 2)}</em>` : "";
+      return `<i${cls ? ` class="${cls}"` : ""} style="height:${pct7}%" title="${dayWord3(new Date(h.t), now)} kl. ${hhmm(new Date(h.t))}: ${dk(h.p, 2)} kr">${lab}</i>`;
+    }).join("");
+    const mid = all.findIndex((h, i) => i > 0 && new Date(h.t).getHours() === 0);
+    const midMark = mid > 0 ? `<span class="mid" style="--n:${n};--i:${mid}"><b>I morgen</b></span>` : "";
+    const band = v.cheap ? `<span class="band" style="--n:${n};--i:${k3 + v.cheap.i};--l:${v.cheap.len}"></span>` : "";
+    const axis2 = all.map((h, i) => {
+      const hr = new Date(h.t).getHours();
+      const lab = i === k3 ? "nu" : hr % 3 === 0 && Math.abs(i - k3) > 1 && i < n - 1 ? pad3(hr) : "";
+      return `<span${i === k3 ? ' class="n"' : ""}>${lab}</span>`;
+    }).join("");
+    const cols = `grid-template-columns:repeat(${n},minmax(0,1fr))`;
+    const when2 = (h) => `${sameDay2(new Date(h.t), now) ? "" : `${dayWord3(new Date(h.t), now)} `}kl. ${pad3(new Date(h.t).getHours())}`;
+    const facts = [];
+    if (v.cheap) {
+      const a = new Date(v.hours[v.cheap.i].t), b = new Date(v.hours[v.cheap.i].t + v.cheap.len * 36e5);
+      facts.push(["Billigst", `${sameDay2(a, now) ? "" : `${dayWord3(a, now)} `}kl. ${pad3(a.getHours())}\u2013${pad3(b.getHours())}`, `ca. ${dk(v.cheap.avg, 2)} kr`, "var(--emer)"]);
+    }
+    facts.push(["Laveste", `${dk(fLo, 2)} kr`, when2(all[iLo]), "var(--ice)"]);
+    facts.push(["H\xF8jeste", `${dk(fHi, 2)} kr`, when2(all[iHi]), "var(--coral)"]);
+    const tom = v.hours.filter((h) => !sameDay2(new Date(h.t), now));
+    if (tom.length >= 12) facts.push(["I morgen", `${dk(tom.reduce((t, h) => t + h.p, 0) / tom.length, 2)} kr`, "i snit", "var(--gold)"]);
+    else facts.push(["I morgen", "\u2014", "kommer ca. kl. 13", "var(--gold)"]);
+    const lg = [`<span><i class="dot c"></i>Billigste timer</span>`, `<span><i class="dot nw"></i>Nu</span>`];
+    if (v.hours.some((h) => planned(h.t))) lg.push(`<span><i class="dot pl"></i>Bilen lader</span>`);
+    return `<div class="pxd"><div class="ptop">${big}<div class="pf">${facts.map(([k4, a, b, c2]) => `<div style="--c:${c2}"><div class="k">${k4}</div><div class="pfv">${a}</div><div class="pfs">${b}</div></div>`).join("")}</div></div>
+<div class="chart wide" style="${cols}">${band}${midMark}${bars}</div><div class="axis" style="${cols}">${axis2}</div><div class="lgd">${lg.join("")}</div></div>`;
   }
   /** Ladeplan: EV Ledger's planned charging periods (shown only while EV Ledger runs the charger). Returns { html, blocks }. */
   _plan(now) {
@@ -11954,7 +12092,7 @@ var HAEvSimpleCard = class extends HTMLElement {
     const chip = Number.isFinite(dl) && dl > now.getTime() - 6e4 ? `<span class="chip" style="--c:var(--ice)">Klar ${startText(new Date(dl), now)}</span>` : "";
     const short2 = Number(a.shortfall_kwh);
     const warn = Number.isFinite(short2) && short2 > 0.05 ? `<div class="note warn">${ico("clock", 22)}<span><b>Bilen n\xE5r ikke helt op i tide.</b> Der mangler ca. ${dk(short2, short2 >= 10 ? 0 : 1)} kWh.</span></div>` : "";
-    return { html: `<section class="blk" style="--c:var(--ice)"><div class="bh"><div class="k">Ladeplan</div>${chip}</div>${body}${warn}</section>`, blocks };
+    return { html: `<section class="blk s-plan" style="--c:var(--ice)"><div class="bh"><div class="k">Ladeplan</div>${chip}</div>${body}${warn}</section>`, blocks };
   }
   /** Forbrug (today and this month) and the last finished charge. */
   _usage(now) {
@@ -11977,7 +12115,7 @@ var HAEvSimpleCard = class extends HTMLElement {
       out.push(`<div class="last${hasMonth ? " sep" : ""}"><span class="lic">${ico("history", 22)}</span><div><div class="lv">${parts.join(" \xB7 ")}</div><div class="ls">${label2 ? `${label2} \xB7 ` : ""}${end ? esc7(whenText(end, now)) : "tidspunkt ukendt"}</div></div></div>`);
     }
     if (!out.length) return "";
-    return `<section class="blk" style="--c:var(--vio)"><div class="bh"><div class="k">${hasMonth ? "Forbrug" : "Sidste ladning"}</div></div>${out.join("")}</section>`;
+    return `<section class="blk s-usage" style="--c:var(--vio)"><div class="bh"><div class="k">${hasMonth ? "Forbrug" : "Sidste ladning"}</div></div>${out.join("")}</section>`;
   }
   /** Laderen: status in plain words, temperature, top current, lifetime energy and the current on each phase while charging. */
   _charger(info) {
@@ -12012,7 +12150,7 @@ var HAEvSimpleCard = class extends HTMLElement {
         return `<div><div class="pb"><b style="width:${a === null ? 0 : Math.round(clamp(a / max, 0, 1) * 100)}%"></b></div><div class="pl">Fase ${i + 1} \xB7 ${a === null ? "\u2014" : `${dk(a, 1)} A`}</div></div>`;
       }).join("")}</div>`;
     }
-    return `<section class="blk" style="--c:var(--ice)"><div class="bh"><div class="k">Laderen</div>${chip}</div>${facts.length ? `<div class="facts">${facts.join("")}</div>` : ""}${ph}</section>`;
+    return `<section class="blk s-charger" style="--c:var(--ice)"><div class="bh"><div class="k">Laderen</div>${chip}</div>${facts.length ? `<div class="facts">${facts.join("")}</div>` : ""}${ph}</section>`;
   }
   _html() {
     const c2 = this._cfg, now = /* @__PURE__ */ new Date();
@@ -12036,20 +12174,21 @@ var HAEvSimpleCard = class extends HTMLElement {
     const app = esc7(appName(c2));
     const who = c2.charge_mode && canManual ? `<div class="who"><div class="k">Hvem styrer laderen?</div><div class="seg" style="--c:var(--vio)"><button data-ctl="ev" class="${manual ? "" : "on"}" aria-pressed="${!manual}">${ico("spark", 26)}<span><b>EV Ledger</b><small>v\xE6lger tiden</small></span></button><button data-ctl="app" class="${manual ? "on" : ""}" aria-pressed="${manual}">${ico("phone", 26)}<span><b>${app}</b><small>styrer selv</small></span></button></div></div>` : "";
     const banner = manual ? `<div class="note">${ico("phone", 22)}<span><b>${app} styrer laderen</b> \u2013 EV Ledger er sl\xE5et fra</span></div>` : "";
-    const modes = c2.charge_mode ? `<section class="blk"><div class="bh"><div class="k">Opladning</div></div>${manual ? `<p class="help top">Tryk p\xE5 en knap for at lade EV Ledger styre igen</p>` : ""}<div class="modes${manual ? " dim" : ""}">${MODES.map((m) => {
+    const modes = c2.charge_mode ? `<section class="blk s-modes"><div class="bh"><div class="k">Opladning</div></div>${manual ? `<p class="help top">Tryk p\xE5 en knap for at lade EV Ledger styre igen</p>` : ""}<div class="modes${manual ? " dim" : ""}">${MODES.map((m) => {
       const on = cur === m.option;
       const sub2 = this._flash.mode && this._flashMode === m.option ? "\u2713 Valgt" : m.hint;
       return `<button class="b ${m.key}${on ? " on" : ""}" style="--c:${m.c}" data-mode="${m.option}" aria-pressed="${on}"><span class="ic">${ico(m.icon, 24, 1.9)}</span><span class="bl">${m.label}</span><span class="s">${sub2}</span></button>`;
     }).join("")}</div>${who}</section>` : "";
-    const target2 = t ? `<section class="blk${this._pendingTarget != null ? " dirty" : ""}" style="--c:var(--gold)"><div class="bh"><div class="k">Lad op til</div>${this._flash.target ? `<span class="chip" style="--c:var(--emer)">\u2713 Gemt</span>` : ""}</div>
+    const target2 = t ? `<section class="blk s-target${this._pendingTarget != null ? " dirty" : ""}" style="--c:var(--gold)"><div class="bh"><div class="k">Lad op til</div>${this._flash.target ? `<span class="chip" style="--c:var(--emer)">\u2713 Gemt</span>` : ""}</div>
 <div class="stp"><button class="rb" data-step="-1" aria-label="Mindre" ${t.value <= t.min ? "disabled" : ""}>${ico("minus", 30, 2.2)}</button><div class="tv"><div class="big">${dk(t.value)}<small>%</small></div></div><button class="rb" data-step="1" aria-label="Mere" ${t.value >= t.max ? "disabled" : ""}>${ico("plus", 30, 2.2)}</button></div>
 <div class="bar"><b style="width:${bat === null ? 0 : Math.round(clamp(bat, 0, 100))}%"></b><i style="left:${Math.round(clamp(t.value, 0, 100))}%"></i></div>
 <p class="help">${bat === null ? `Bilen stopper ved <b>${dk(t.value)} %</b>` : `Batteriet er p\xE5 <b>${dk(bat)} %</b> \u2013 bilen stopper ved <b>${dk(t.value)} %</b>`}</p></section>` : "";
-    return `<style>${CSS2}${ring.keyframes}</style><ha-card><div class="aur" style="--a1:${aur[0]};--a2:${aur[1]};--a3:${aur[2]}"><i></i><i></i><i></i></div><div class="w">
+    return `<style>${CSS2}${WIDE}${ring.keyframes}</style><div class="cq"><ha-card><div class="aur" style="--a1:${aur[0]};--a2:${aur[1]};--a3:${aur[2]}"><i></i><i></i><i></i></div><div class="w">
 <div class="top"><div><div class="k">Elbil \xB7 ${esc7(c2.name)}</div><div class="say">${esc7(head2.text)}</div></div>${chip}</div>${banner}
-<div class="hero"><div class="ring">${ring.svg}<div class="ctr">${center}</div></div>
+<div class="lay"><div class="hrow"><div class="hero"><div class="ring">${ring.svg}<div class="ctr">${center}</div></div>
 ${c2.image ? `<div class="car${charging ? " on" : ""}"><div class="floor"></div><img src="${esc7(c2.image)}" alt="${esc7(c2.name)}">${charging ? `<span class="badge">${ico("bolt", 20, 2)}</span>` : ""}</div>` : ""}</div>
-${this._tiles(info, now)}${this._price(now, plan.blocks)}${plan.html}${this._ready(now)}${modes}${target2}${this._usage(now)}${this._charger(info)}</div></ha-card>`;
+${this._tiles(info, now)}${this._price(now, plan.blocks)}</div>
+<div class="cols"><div class="gl"><div class="ga">${modes}${target2}</div><div class="gb">${this._ready(now)}</div></div><div class="gr"><div class="gc">${plan.html}</div><div class="gd">${this._usage(now)}${this._charger(info)}</div></div></div></div></div></ha-card></div>`;
   }
   _render(force) {
     if (!this._cfg || !this._hass) return;
