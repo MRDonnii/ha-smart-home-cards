@@ -18,7 +18,7 @@ vm.runInNewContext(source + "\nObject.assign(this, { statusInfo, powerKw, headli
 const Card = registry.get("ha-ev-simple-card");
 assert.ok(Card, "card registers");
 assert.equal(context.window.customCards.filter((c) => c.type === "ha-ev-simple-card").length, 1);
-assert.equal(Card.getStubConfig().paint, "#ffffff");
+assert.equal(Card.getStubConfig().image, "");
 
 const s = (state, attributes = {}) => ({ state: String(state), attributes });
 const cfg = {

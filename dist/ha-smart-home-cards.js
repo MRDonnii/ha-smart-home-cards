@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.403 */
+/* MRDonnii Smart Home Cards v0.5.404 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -11129,7 +11129,7 @@ console.info(`%c HA TESLA GLANCE %c v${VERSION6} `, "color:white;background:#cc0
 var DEAD2 = /* @__PURE__ */ new Set(["unavailable", "unknown", "none", ""]);
 var DEFAULTS2 = {
   name: "Min elbil",
-  paint: "#ffffff",
+  image: "",
   battery: "",
   range: "",
   plugged: "",
@@ -11278,20 +11278,6 @@ function flipHalf(min, half) {
   if (half === "am" && min >= 720) return min - 720;
   return min;
 }
-var CAR_SVG = (paint) => `<svg viewBox="0 0 400 170" role="img" aria-label="Elbil" xmlns="http://www.w3.org/2000/svg">
-<defs><clipPath id="ar"><rect x="0" y="70" width="400" height="62"/></clipPath><linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".14"/></linearGradient></defs>
-<ellipse cx="200" cy="159" rx="176" ry="6" fill="#000" opacity=".22"/>
-<path d="M60 35 L226 27" stroke="#59616b" stroke-width="3" stroke-linecap="round"/><path d="M80 35 L80 31 M206 29 L206 25" stroke="#59616b" stroke-width="3"/>
-<path d="M26 126 L24 66 Q24 42 46 38 L232 30 Q250 30 262 46 L292 72 L350 82 Q378 88 378 106 L378 126 Z" fill="${esc7(paint)}" stroke="#9aa3ad" stroke-width="2.5" stroke-linejoin="round"/>
-<path d="M26 96 L378 96 L378 126 L26 126 Z" fill="url(#sh)"/>
-<path d="M48 50 L194 45 L194 72 L42 72 Q42 52 48 50 Z M204 45 L238 43 Q250 44 258 54 L282 72 L204 72 Z" fill="#2c3744" stroke="#9aa3ad" stroke-width="1.5" stroke-linejoin="round"/>
-<path d="M199 44 L199 100" stroke="#9aa3ad" stroke-width="2"/><path d="M166 82 L184 82 M212 82 L230 82" stroke="#9aa3ad" stroke-width="3" stroke-linecap="round"/>
-<path d="M352 84 Q378 90 378 106 L378 120 L360 120 L355 90 Z" fill="#15181c"/><path d="M357 93 L377 98" stroke="#e6f0f8" stroke-width="2.5" stroke-linecap="round"/>
-<path d="M24 56 L31 56 L31 92 L25 92 Z" fill="#d93b3b"/>
-<g clip-path="url(#ar)"><circle cx="96" cy="124" r="40" fill="#1c1f24"/><circle cx="306" cy="124" r="40" fill="#1c1f24"/></g>
-<path d="M26 120 L378 120 L378 130 L26 130 Z" fill="#1c1f24"/>
-<g><circle cx="96" cy="124" r="34" fill="#14171b"/><circle cx="96" cy="124" r="26" fill="#c9d0d8"/><circle cx="96" cy="124" r="21" fill="#454c56"/><path d="M96 124 L96.0 105.0" stroke="#c9d0d8" stroke-width="4" stroke-linecap="round"/><path d="M96 124 L114.1 118.1" stroke="#c9d0d8" stroke-width="4" stroke-linecap="round"/><path d="M96 124 L107.2 139.4" stroke="#c9d0d8" stroke-width="4" stroke-linecap="round"/><path d="M96 124 L84.8 139.4" stroke="#c9d0d8" stroke-width="4" stroke-linecap="round"/><path d="M96 124 L77.9 118.1" stroke="#c9d0d8" stroke-width="4" stroke-linecap="round"/><circle cx="96" cy="124" r="5" fill="#c9d0d8"/><circle cx="306" cy="124" r="34" fill="#14171b"/><circle cx="306" cy="124" r="26" fill="#c9d0d8"/><circle cx="306" cy="124" r="21" fill="#454c56"/><path d="M306 124 L306.0 105.0" stroke="#c9d0d8" stroke-width="4" stroke-linecap="round"/><path d="M306 124 L324.1 118.1" stroke="#c9d0d8" stroke-width="4" stroke-linecap="round"/><path d="M306 124 L317.2 139.4" stroke="#c9d0d8" stroke-width="4" stroke-linecap="round"/><path d="M306 124 L294.8 139.4" stroke="#c9d0d8" stroke-width="4" stroke-linecap="round"/><path d="M306 124 L287.9 118.1" stroke="#c9d0d8" stroke-width="4" stroke-linecap="round"/><circle cx="306" cy="124" r="5" fill="#c9d0d8"/></g>
-</svg>`;
 var TICKS = "";
 for (let i = 0; i < 72; i++) {
   const a = i / 72 * Math.PI * 2, r1 = i % 6 ? 124 : 119, r2 = 129;
@@ -11374,8 +11360,7 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 .mk i{width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold)}
 .none{font-size:16px;line-height:1.3;color:var(--mut);max-width:150px;margin:10px auto 0}
 .car{position:relative;width:min(370px,94%);margin-top:-2px}
-.car svg{display:block;width:100%;height:auto}
-.car.dim svg{opacity:.72}
+.car img{display:block;width:100%;height:auto}
 .floor{position:absolute;left:6%;right:6%;bottom:-10px;height:40px;border-radius:50%;opacity:0;pointer-events:none;
   background:radial-gradient(closest-side,rgba(107,227,168,.6),rgba(107,227,168,0))}
 .car.on .floor{opacity:1;animation:pool 3s ease-in-out infinite;animation-delay:var(--t,0s)}
@@ -11448,7 +11433,7 @@ var HAEvSimpleCard = class extends HTMLElement {
     const e = (name, domain) => ({ name, selector: { entity: domain ? { domain } : {} } });
     return { schema: [
       { name: "name", selector: { text: {} } },
-      { name: "paint", selector: { text: {} } },
+      { name: "image", selector: { text: {} } },
       e("battery", "sensor"),
       e("range", "sensor"),
       e("plugged", "binary_sensor"),
@@ -11674,7 +11659,7 @@ var HAEvSimpleCard = class extends HTMLElement {
     return `<style>${CSS2}${ring.keyframes}</style><ha-card><div class="aur" style="--a1:${aur[0]};--a2:${aur[1]};--a3:${aur[2]}"><i></i><i></i><i></i></div><div class="w">
 <div class="top"><div><div class="k">Elbil \xB7 ${esc7(c2.name)}</div><div class="say">${esc7(head2.text)}</div></div>${chip}</div>${banner}
 <div class="hero"><div class="ring">${ring.svg}<div class="ctr">${center}</div></div>
-<div class="car${charging ? " on" : ""}${bat === null ? " dim" : ""}"><div class="floor"></div>${CAR_SVG(c2.paint || "#ffffff")}${charging ? `<span class="badge">${ico("bolt", 20, 2)}</span>` : ""}</div></div>
+${c2.image ? `<div class="car${charging ? " on" : ""}"><div class="floor"></div><img src="${esc7(c2.image)}" alt="${esc7(c2.name)}">${charging ? `<span class="badge">${ico("bolt", 20, 2)}</span>` : ""}</div>` : ""}</div>
 ${this._tiles(info, now)}${this._ready(now)}${modes}${target2}</div></ha-card>`;
   }
   _render(force) {
