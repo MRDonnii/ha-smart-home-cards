@@ -1,6 +1,6 @@
 # HA EV Simple Card
 
-`custom:ha-ev-simple-card` is a simple, polished phone card for one electric car and its wallbox, made for people who want big numbers and big buttons. It has the same dark glass look as `th-energy-card` (its own colours, so it reads the same in every theme), uses the EV Ledger integration, and every entity is a config key. On a wide screen it stays at most 560 px wide and centred.
+`custom:ha-ev-simple-card` is a simple, polished phone card for one electric car and its wallbox, made for people who want big numbers and big buttons. It has the same dark glass look as `th-energy-card` (its own colours, so it reads the same in every theme), uses the EV Ledger integration, and every entity is a config key. On a phone it is one column, at most 560 px wide.
 
 - **Top line**: "ELBIL · name", one plain Danish sentence ("Bilen lader – fuld ca. kl. 04:30", "Sat til – venter på billig strøm", "Ikke sat til", "Bilen er ikke forbundet endnu") and a status pill.
 - **Battery ring** with the percent in big, light type, the range under it and a gold marker at the charge target. An optional `image` (a photo URL such as `/local/car.png`) stands under the ring and glows softly while charging; without it only the ring shows. When the car has no data yet, the ring is empty with "—" and "Bilen er ikke forbundet endnu", and everything else still works.
@@ -17,6 +17,14 @@
 - **Laderen**: the charger's status code (`charger_status`: 0 Klar, 1 Bilen er sat til, 2 Venter på start, 3 Lader, 4 Færdig, 5 Fejl, 6 Venter, 7 Opdaterer, 8 Starter, 9 Alarm, 10 Venter på solstrøm, 11 Lader på solstrøm) as a pill, and a short list with `charger_temperature` (°C), `charger_max_current` (A, read only) and `charger_total` (kWh in all). With `charger_phase_currents` (a list of up to three current sensors) three small bars show the current on each phase while the car charges.
 
 Every block is optional: it shows only when its key is set and the entity exists, and unknown values show "—".
+
+**Tablet and PC.** The layout follows the card's own width, so the phone look stays the same and the card still works in a narrow column on a big screen:
+
+- **700 px and wider** (tablet): the ring and the tiles side by side, the price block across the full width, and the rest in two columns (Opladning, Lad op til, Klar til on the left; Ladeplan, Forbrug, Laderen on the right).
+- **1060 px and wider** (PC): a hero row with the ring, the tiles stacked beside it and a large price block. Below it three columns (Opladning + Lad op til, Klar til, Ladeplan) with Forbrug and Laderen side by side under them.
+- **1600 px and wider** (e.g. 1920 × 1080): four columns (Opladning + Lad op til, Klar til, Ladeplan, Forbrug + Laderen), so the whole card fits on the screen. The blocks in a row have the same height.
+
+From 700 px the price block shows a bigger chart: all of today (past hours dimmed) and tomorrow when `price_forecast` has it (up to 48 hours), labels every 3 hours, a line at midnight marked "I morgen", the lowest and highest price written over their bars, and four facts: Billigst (the cheapest three hours), Laveste, Højeste and tomorrow's average price ("kommer ca. kl. 13" until it is known). The top and bottom space for the phone (notch and bottom bar) is only used up to 1100 px, as before; on a PC the page layout gives the spacing.
 
 All buttons are at least 74 px on a phone (84 px on wider screens) and the "Slet" button 60 px. Animations stop when the phone asks for reduced motion.
 

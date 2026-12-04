@@ -198,6 +198,8 @@ assert.equal(pv.now, null); assert.equal(pv.hours.length, 0);
 // state unknown: falls back to the quarter that covers now
 pv = context.priceView(s("unknown", { prices: todayQ }), undefined, now);
 assert.ok(Math.abs(pv.now - 5) < 1e-9);
+// the wide chart can ask for 48 hours
+assert.equal(context.priceView(s(5.0, { prices: todayQ }), s(3, { prices: tomQ }), now, 48).hours.length, 28, "rest of today + all of tomorrow");
 // hourly data works too
 assert.equal(context.hourlyPrices(context.parsePrices(s(1, { prices: [{ price: 2, start: "2026-12-04T20:00:00" }, { price: 4, start: "2026-12-04T21:00:00" }] }))).length, 2);
 
@@ -222,7 +224,23 @@ const full = () => ({
 m = make(full(), extraCfg);
 let h = m.html();
 assert.match(h, /Strømpris/); assert.match(h, /class="pv">3,20<span class="u">kr\/kWh/);
-assert.match(h, /class="chart"/); assert.equal((h.match(/<i class="n/g) || []).length, 1, "current hour marked once");
+assert.match(h, /class="chart"/);
+{
+  // phone chart (24 hours) and the wide chart for tablet/PC (today from 00:00 plus tomorrow) each mark the current hour once
+  const phone = h.slice(h.indexOf('class="pxm"'), h.indexOf('class="pxd"'));
+  const wide = h.slice(h.indexOf('class="pxd"'), h.indexOf("</section>", h.indexOf('class="pxd"')));
+  assert.equal((phone.match(/<i class="n/g) || []).length, 1, "current hour marked once (phone)");
+  assert.equal((wide.match(/<i class="n/g) || []).length, 1, "current hour marked once (wide)");
+  assert.equal((phone.match(/<i(?: class="[^"]*")? style="height/g) || []).length, 24, "phone chart: next 24 hours");
+  const past = rn.getHours();
+  assert.equal((wide.match(/<i(?: class="[^"]*")? style="height/g) || []).length, 48, "wide chart: all of today and tomorrow");
+  assert.equal((wide.match(/<i class="o/g) || []).length, past, "hours gone today are dimmed");
+  assert.match(wide, /class="chart wide"/); assert.match(wide, /class="mid"[^>]*><b>I morgen</);
+  assert.match(wide, /em class="lo"/); assert.match(wide, /em class="hi"/);
+  assert.match(wide, />Laveste</); assert.match(wide, />Højeste</); assert.match(wide, />I morgen<\/div><div class="pfv">[\d,]+ kr/);
+  // the layout wrappers: control, ready time, plan and info groups in the phone order via CSS
+  assert.match(h, /<div class="cols"><div class="gl"><div class="ga"><section class="blk s-modes/);
+}
 assert.match(h, /class="band"/); assert.match(h, /Billigst/);
 assert.match(h, /Forbrug/); assert.match(h, /Denne måned/); assert.match(h, />182<span class="u">kWh/); assert.match(h, /512 kr/); assert.match(h, /12,3<span class="u">kWh/);
 assert.doesNotMatch(h, /<div class="tile"[^>]*>(?:(?!<\/div><\/div>).)*I dag/, "I dag tile moves into Forbrug");
