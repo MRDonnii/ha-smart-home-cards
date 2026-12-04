@@ -12251,6 +12251,208 @@ function openChargeSheet({ config, hass, onClose } = {}) {
   return { card, close, el: backdrop };
 }
 
+// src/shared/entry-anim.js
+var EASE = "cubic-bezier(.16,1,.3,1)";
+var COUNT_MS = 1300;
+var GROW_MS = 1600;
+var REVEAL_MS = 900;
+function animOn() {
+  try {
+    if (typeof window === "undefined" || typeof document === "undefined") return false;
+    if (window.__thNoEntryAnim) return false;
+    if (document.documentElement && document.documentElement.hasAttribute("data-th-no-entry-anim")) return false;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+var fmtCache = {};
+var nf = (d) => fmtCache[d] || (fmtCache[d] = new Intl.NumberFormat("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }));
+function numNode(el) {
+  for (const n of el.childNodes) if (n.nodeType === 3) return n;
+  return el.insertBefore(document.createTextNode(""), el.firstChild);
+}
+function countUp(el, from, to, format = (v) => nf(0).format(v), { delay = 0, ms = COUNT_MS } = {}) {
+  if (!el || !Number.isFinite(to)) return;
+  const node = numNode(el);
+  if (from == null) from = el._eaV;
+  if (!Number.isFinite(from)) from = to;
+  const id = el._eaId = (el._eaId || 0) + 1;
+  el._eaV = to;
+  if (!animOn() || Math.abs(from - to) < 1e-9) {
+    node.data = format(to);
+    return;
+  }
+  node.data = format(from);
+  const t0 = performance.now() + delay;
+  const step = (t) => {
+    if (el._eaId !== id) return;
+    const p = Math.max(0, Math.min(1, (t - t0) / ms)), k3 = 1 - Math.pow(1 - p, 4);
+    node.data = format(p >= 1 ? to : from + (to - from) * k3);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+var run = (el, frames, o) => {
+  try {
+    return el.animate(frames, { duration: GROW_MS, easing: EASE, fill: "backwards", ...o });
+  } catch (e) {
+    return null;
+  }
+};
+function grow(el, axis2, from, delay) {
+  if (axis2 === "x") {
+    const to = el.style.width;
+    if (from !== to) run(el, [{ width: from }, { width: to }], { delay });
+  } else if (axis2 === "left") {
+    const to = el.style.left;
+    if (from !== to) run(el, [{ left: from }, { left: to }], { delay });
+  } else if (axis2 === "y") run(el, [{ height: "0%" }, { height: el.style.height }], { delay, duration: 1100 });
+  else if (axis2 === "clip") run(el, [{ clipPath: "inset(-20px 100% -20px 0)" }, { clipPath: "inset(-20px -20px -20px 0)" }], { delay });
+}
+function growBars(container, sel = "[data-gr]", delay = 0, axis2 = "", step = 20) {
+  if (!animOn() || !container) return;
+  let i = 0;
+  for (const el of container.querySelectorAll(sel)) grow(el, axis2 || el.dataset.gr || "x", "0%", delay + i++ * step);
+}
+function drawRing(el, from = 0, delay = 0) {
+  if (!el || !animOn()) return;
+  const [len, c2] = (el.getAttribute("stroke-dasharray") || "").split(/[ ,]+/).map(Number);
+  if (!Number.isFinite(len) || !Number.isFinite(c2) || Math.abs(len - from) < 0.05) return;
+  run(el, [{ strokeDasharray: `${from} ${c2}` }, { strokeDasharray: `${len} ${c2}` }], { delay });
+}
+function reveal(els, { step = 90, max = 4, base = 0, blur = true } = {}) {
+  if (!animOn()) return;
+  let i = 0;
+  for (const el of els) {
+    const delay = base + Math.min(i++, max) * step;
+    el._eaDelay = delay;
+    run(el, blur ? [{ opacity: 0, transform: "translateY(16px) scale(.985)", filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "none" }] : [{ opacity: 0, transform: "translateY(12px) scale(.985)" }, { opacity: 1, transform: "none" }], { delay, duration: REVEAL_MS });
+  }
+}
+var GROUPS = { row: { step: 70, max: 8, base: 250 } };
+var delayOf = (el) => {
+  const b = el.closest && el.closest("[data-rv]");
+  return b && b._eaDelay || 0;
+};
+function paint(root, store3, enter, blocks = "") {
+  if (!root) return;
+  const on = animOn();
+  if (enter && on) {
+    const groups = {};
+    for (const el of root.querySelectorAll(blocks ? "[data-rv]," + blocks : "[data-rv]")) (groups[el.dataset.rv || ""] = groups[el.dataset.rv || ""] || []).push(el);
+    for (const g in groups) reveal(groups[g], GROUPS[g]);
+  }
+  for (const el of root.querySelectorAll("[data-ct]")) {
+    const key2 = el.dataset.ct, to = parseFloat(el.dataset.v), d = +el.dataset.d || 0, prev = store3[key2];
+    if (!Number.isFinite(to)) continue;
+    store3[key2] = to;
+    el._eaV = enter ? 0 : prev;
+    if (!on || !enter && prev == null) continue;
+    countUp(el, enter ? 0 : prev, to, (v) => (el.dataset.p || "") + nf(d).format(v) + (el.dataset.s || ""), { delay: enter ? delayOf(el) / 3 : 0 });
+  }
+  const ys = /* @__PURE__ */ new Map();
+  for (const el of root.querySelectorAll("[data-gr]")) {
+    const ax = el.dataset.gr, key2 = el.dataset.k, cur = ax === "left" ? el.style.left : el.style.width, prev = key2 ? store3[key2] : void 0;
+    if (key2) store3[key2] = cur;
+    if (!on) continue;
+    if (enter) {
+      const n = (ys.get(el.parentNode) || 0) + 1;
+      ys.set(el.parentNode, n);
+      grow(el, ax, "0%", delayOf(el) / 2 + 100 + (ax === "y" ? Math.min(n * 18, 700) : 0));
+    } else if ((ax === "x" || ax === "left") && prev != null && prev !== cur) grow(el, ax, prev, 0);
+  }
+  for (const el of root.querySelectorAll("[data-ring]")) {
+    const key2 = "ring:" + el.dataset.ring, len = parseFloat((el.getAttribute("stroke-dasharray") || "").split(/[ ,]+/)[0]), prev = store3[key2];
+    store3[key2] = len;
+    if (!on || !Number.isFinite(len)) continue;
+    if (enter) drawRing(el, 0, delayOf(el) / 2 + 50);
+    else if (prev != null && Math.abs(prev - len) > 0.05) drawRing(el, prev, 0);
+  }
+}
+var shown = (h) => {
+  if (!h.isConnected || h.getClientRects && !h.getClientRects().length) return false;
+  const r = h.getBoundingClientRect();
+  return r.bottom > 0 && r.top < (innerHeight || 1e4);
+};
+function onEnter(host, cb) {
+  const st = { armed: true, poke() {
+    if (st.armed && shown(host)) {
+      st.armed = false;
+      cb();
+    }
+  }, dispose() {
+    if (io) io.disconnect();
+    io = null;
+    st.armed = false;
+  } };
+  let io = null;
+  if (typeof IntersectionObserver !== "undefined") {
+    io = new IntersectionObserver((en2) => {
+      for (const e of en2) {
+        if (e.isIntersecting) st.poke();
+        else if (host.getClientRects && !host.getClientRects().length) st.armed = true;
+      }
+    });
+    io.observe(host);
+  }
+  return st;
+}
+var NUM_RE = /([-−]?)(\d{1,3}(?:[.  ]\d{3})+|\d+)(?:([.,])(\d+))?/;
+function numText(el) {
+  const w = document.createTreeWalker(el, 4);
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (NUM_RE.test(n.data) && !/\d[:.]\d\d(?!\d)|\d:\d/.test(n.data.replace(/(\d)\.(\d{3})(?!\d)/g, "$1$2"))) return n;
+  return null;
+}
+function countText(el, { delay = 0, ms = COUNT_MS } = {}) {
+  if (!el || !animOn()) return;
+  let node = numText(el);
+  if (!node) return;
+  const orig = node.data, m = NUM_RE.exec(orig);
+  const grp = /[.  ]/.exec(m[2]) ? /[.  ]/.exec(m[2])[0] : "", dec = m[3] || "", d = (m[4] || "").length;
+  const to = parseFloat(m[2].replace(/[.  ]/g, "") + (d ? "." + m[4] : "")) * (m[1] ? -1 : 1);
+  if (!Number.isFinite(to) || Math.abs(to) < 1e-9) return;
+  const pre = orig.slice(0, m.index), post = orig.slice(m.index + m[0].length);
+  const fmt18 = (v) => {
+    const a = Math.abs(v), s = a.toFixed(d), [i, f] = s.split(".");
+    const int = grp ? i.replace(/\B(?=(\d{3})+(?!\d))/g, grp) : i;
+    return pre + (v < 0 && Number(s) !== 0 ? m[1] : "") + int + (f ? dec + f : "") + post;
+  };
+  let last = node.data = fmt18(0);
+  const id = el._eaTx = (el._eaTx || 0) + 1, t0 = performance.now() + delay;
+  const step = (t) => {
+    if (el._eaTx !== id) return;
+    if (!node.isConnected) {
+      node = null;
+      const w = document.createTreeWalker(el, 4);
+      for (let n = w.nextNode(); n; n = w.nextNode()) if (n.data === last) {
+        node = n;
+        break;
+      }
+      if (!node) return;
+    }
+    if (node.data !== last) return;
+    const p = Math.max(0, Math.min(1, (t - t0) / ms)), k3 = 1 - Math.pow(1 - p, 4);
+    last = node.data = p >= 1 ? orig : fmt18(to * k3);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function popIn(els, { step = 45, base = 0, ms = 520 } = {}) {
+  if (!animOn()) return;
+  let i = 0;
+  for (const el of els) run(el, [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "none" }], { delay: base + i++ * step, duration: ms });
+}
+function waveDelay(el, span2 = 420) {
+  try {
+    const r = el.getBoundingClientRect(), w = innerWidth || 1, h = innerHeight || 1;
+    return Math.round(Math.max(0, Math.min(1, (Math.max(0, r.left) / w + Math.max(0, r.top) / h) / 2)) * span2);
+  } catch (e) {
+    return 0;
+  }
+}
+
 // src/cards/ha-tesla-glance-card/ha-tesla-glance-card.js
 var VERSION6 = "0.8.7";
 var DEAD = /* @__PURE__ */ new Set(["unavailable", "unknown", "none", ""]);
@@ -12974,6 +13176,34 @@ var HATeslaGlanceCard = class extends HTMLElement {
     this._closePopup();
     this._pillRo?.disconnect();
     this._pillRo = null;
+    this._en?.dispose();
+    this._en = null;
+  }
+  // Entry animation on view entry (shared/entry-anim.js, Claude AI 2026-12-05): the battery bar fills from empty, the
+  // charge level, range and stats count up, the stats and chips come in one by one. Never on hass updates.
+  connectedCallback() {
+    this._en?.dispose();
+    this._en = onEnter(this, () => {
+      if (!this._enter()) this._en.armed = true;
+    });
+    this._en.poke();
+  }
+  _enter() {
+    const root = this.shadowRoot;
+    if (!this._hass || !root.querySelector(".soc b")?.firstChild) return false;
+    const base = waveDelay(this);
+    countText(root.querySelector(".soc b"), { delay: base + 100 });
+    countText(root.querySelector(".range"), { delay: base + 160 });
+    const fill = root.querySelector(".fill"), to = fill?.style.getPropertyValue("--soc");
+    if (fill && to && animOn()) try {
+      fill.animate([{ width: "0%" }, { width: to }], { duration: 1600, delay: base + 100, easing: EASE, fill: "backwards" });
+    } catch (e) {
+    }
+    const stats = [...root.querySelectorAll(".stats .stat")];
+    reveal(stats, { base: base + 200, step: 70, blur: false });
+    stats.forEach((st, i) => countText(st.querySelector("b"), { delay: base + 260 + i * 70 }));
+    popIn(root.querySelectorAll(".chips .chip"), { base: base + 300, step: 60 });
+    return true;
   }
   /** Status/place in the pill. Too long (e.g. "Parkeret · Randers Sygehus") → it slides back and forth instead of being cut.
    *  Only the one text node moves (no copies), so the card never grows; re-measured on text or size change. */
@@ -13133,156 +13363,13 @@ var HATeslaGlanceCard = class extends HTMLElement {
     box.hidden = !stats.length;
     box.style.setProperty("--n", String(Math.max(stats.length, 1)));
     box.innerHTML = stats.join("");
+    this._en?.poke();
   }
 };
 if (!customElements.get("ha-tesla-glance-card")) customElements.define("ha-tesla-glance-card", HATeslaGlanceCard);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-tesla-glance-card", name: "HA Tesla Glance Card", description: "Lille forsidekort med batteri, r\xE6kkevidde, opladning og forbrug", preview: true });
 console.info(`%c HA TESLA GLANCE %c v${VERSION6} `, "color:white;background:#cc0000;font-weight:700", "color:#ffb4b4;background:#111827");
-
-// src/shared/entry-anim.js
-var EASE = "cubic-bezier(.16,1,.3,1)";
-var COUNT_MS = 1300;
-var GROW_MS = 1600;
-var REVEAL_MS = 900;
-function animOn() {
-  try {
-    if (typeof window === "undefined" || typeof document === "undefined") return false;
-    if (window.__thNoEntryAnim) return false;
-    if (document.documentElement && document.documentElement.hasAttribute("data-th-no-entry-anim")) return false;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-var fmtCache = {};
-var nf = (d) => fmtCache[d] || (fmtCache[d] = new Intl.NumberFormat("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }));
-function numNode(el) {
-  for (const n of el.childNodes) if (n.nodeType === 3) return n;
-  return el.insertBefore(document.createTextNode(""), el.firstChild);
-}
-function countUp(el, from, to, format = (v) => nf(0).format(v), { delay = 0, ms = COUNT_MS } = {}) {
-  if (!el || !Number.isFinite(to)) return;
-  const node = numNode(el);
-  if (from == null) from = el._eaV;
-  if (!Number.isFinite(from)) from = to;
-  const id = el._eaId = (el._eaId || 0) + 1;
-  el._eaV = to;
-  if (!animOn() || Math.abs(from - to) < 1e-9) {
-    node.data = format(to);
-    return;
-  }
-  node.data = format(from);
-  const t0 = performance.now() + delay;
-  const step = (t) => {
-    if (el._eaId !== id) return;
-    const p = Math.max(0, Math.min(1, (t - t0) / ms)), k3 = 1 - Math.pow(1 - p, 4);
-    node.data = format(p >= 1 ? to : from + (to - from) * k3);
-    if (p < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-var run = (el, frames, o) => {
-  try {
-    return el.animate(frames, { duration: GROW_MS, easing: EASE, fill: "backwards", ...o });
-  } catch (e) {
-    return null;
-  }
-};
-function grow(el, axis2, from, delay) {
-  if (axis2 === "x") {
-    const to = el.style.width;
-    if (from !== to) run(el, [{ width: from }, { width: to }], { delay });
-  } else if (axis2 === "left") {
-    const to = el.style.left;
-    if (from !== to) run(el, [{ left: from }, { left: to }], { delay });
-  } else if (axis2 === "y") run(el, [{ height: "0%" }, { height: el.style.height }], { delay, duration: 1100 });
-  else if (axis2 === "clip") run(el, [{ clipPath: "inset(-20px 100% -20px 0)" }, { clipPath: "inset(-20px -20px -20px 0)" }], { delay });
-}
-function drawRing(el, from = 0, delay = 0) {
-  if (!el || !animOn()) return;
-  const [len, c2] = (el.getAttribute("stroke-dasharray") || "").split(/[ ,]+/).map(Number);
-  if (!Number.isFinite(len) || !Number.isFinite(c2) || Math.abs(len - from) < 0.05) return;
-  run(el, [{ strokeDasharray: `${from} ${c2}` }, { strokeDasharray: `${len} ${c2}` }], { delay });
-}
-function reveal(els, { step = 90, max = 4, base = 0 } = {}) {
-  if (!animOn()) return;
-  let i = 0;
-  for (const el of els) {
-    const delay = base + Math.min(i++, max) * step;
-    el._eaDelay = delay;
-    run(el, [{ opacity: 0, transform: "translateY(16px) scale(.985)", filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "none" }], { delay, duration: REVEAL_MS });
-  }
-}
-var GROUPS = { row: { step: 70, max: 8, base: 250 } };
-var delayOf = (el) => {
-  const b = el.closest && el.closest("[data-rv]");
-  return b && b._eaDelay || 0;
-};
-function paint(root, store3, enter, blocks = "") {
-  if (!root) return;
-  const on = animOn();
-  if (enter && on) {
-    const groups = {};
-    for (const el of root.querySelectorAll(blocks ? "[data-rv]," + blocks : "[data-rv]")) (groups[el.dataset.rv || ""] = groups[el.dataset.rv || ""] || []).push(el);
-    for (const g in groups) reveal(groups[g], GROUPS[g]);
-  }
-  for (const el of root.querySelectorAll("[data-ct]")) {
-    const key2 = el.dataset.ct, to = parseFloat(el.dataset.v), d = +el.dataset.d || 0, prev = store3[key2];
-    if (!Number.isFinite(to)) continue;
-    store3[key2] = to;
-    el._eaV = enter ? 0 : prev;
-    if (!on || !enter && prev == null) continue;
-    countUp(el, enter ? 0 : prev, to, (v) => (el.dataset.p || "") + nf(d).format(v) + (el.dataset.s || ""), { delay: enter ? delayOf(el) / 3 : 0 });
-  }
-  const ys = /* @__PURE__ */ new Map();
-  for (const el of root.querySelectorAll("[data-gr]")) {
-    const ax = el.dataset.gr, key2 = el.dataset.k, cur = ax === "left" ? el.style.left : el.style.width, prev = key2 ? store3[key2] : void 0;
-    if (key2) store3[key2] = cur;
-    if (!on) continue;
-    if (enter) {
-      const n = (ys.get(el.parentNode) || 0) + 1;
-      ys.set(el.parentNode, n);
-      grow(el, ax, "0%", delayOf(el) / 2 + 100 + (ax === "y" ? Math.min(n * 18, 700) : 0));
-    } else if ((ax === "x" || ax === "left") && prev != null && prev !== cur) grow(el, ax, prev, 0);
-  }
-  for (const el of root.querySelectorAll("[data-ring]")) {
-    const key2 = "ring:" + el.dataset.ring, len = parseFloat((el.getAttribute("stroke-dasharray") || "").split(/[ ,]+/)[0]), prev = store3[key2];
-    store3[key2] = len;
-    if (!on || !Number.isFinite(len)) continue;
-    if (enter) drawRing(el, 0, delayOf(el) / 2 + 50);
-    else if (prev != null && Math.abs(prev - len) > 0.05) drawRing(el, prev, 0);
-  }
-}
-var shown = (h) => {
-  if (!h.isConnected || h.getClientRects && !h.getClientRects().length) return false;
-  const r = h.getBoundingClientRect();
-  return r.bottom > 0 && r.top < (innerHeight || 1e4);
-};
-function onEnter(host, cb) {
-  const st = { armed: true, poke() {
-    if (st.armed && shown(host)) {
-      st.armed = false;
-      cb();
-    }
-  }, dispose() {
-    if (io) io.disconnect();
-    io = null;
-    st.armed = false;
-  } };
-  let io = null;
-  if (typeof IntersectionObserver !== "undefined") {
-    io = new IntersectionObserver((en2) => {
-      for (const e of en2) {
-        if (e.isIntersecting) st.poke();
-        else if (host.getClientRects && !host.getClientRects().length) st.armed = true;
-      }
-    });
-    io.observe(host);
-  }
-  return st;
-}
 
 // src/cards/ha-ev-simple-card/ha-ev-simple-card.js
 var DEAD2 = /* @__PURE__ */ new Set(["unavailable", "unknown", "none", ""]);
@@ -22083,8 +22170,30 @@ var ThElectricityPriceCard = class extends HTMLElement {
     this._ro?.disconnect();
     this.closeAdvice();
     this._smil?.disconnect();
+    this._en?.dispose();
+    this._en = null;
+  }
+  // Entry animation on view entry (shared/entry-anim.js, Claude AI 2026-12-05): the blocks come in one by one, the price
+  // counts up, the price parts bar grows and the chart and day bars play their grow-in again. Never on hass updates.
+  enter() {
+    const r = this.shadowRoot;
+    if (!this._h || !this._mode) return false;
+    if (this._mode !== "new") return true;
+    if (!this._h || !r?.getElementById("pc") || !this.$("svg").firstChild) return false;
+    this._ak = this._pk = null;
+    this.update();
+    const base = waveDelay(this);
+    reveal([...r.querySelectorAll(".pt, #ev.on, #pc, #nx.on, #days")], { base, step: 80, blur: false });
+    countText(this.$("now"), { delay: base + 120 });
+    growBars(r, "#cbar b", base + 180, "x", 60);
+    return true;
   }
   connectedCallback() {
+    this._en?.dispose();
+    this._en = onEnter(this, () => {
+      if (!this.enter()) this._en.armed = true;
+    });
+    this._en.poke();
     if (this._ro && this.shadowRoot?.getElementById("pc")) this._ro.observe(this.shadowRoot.getElementById("pc"));
     (this._smil ||= smilPause(this, () => this.shadowRoot)).connect();
   }
@@ -22271,6 +22380,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
     }
     this.chart(ch);
     if (this._adv) this.renderAdvice(ch);
+    this._en?.poke();
   }
   esc(s) {
     return String(s ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
@@ -22635,7 +22745,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
         }
       }
     }
-    const ak = this._ps + mode, anim = this._ak !== ak;
+    const ak = this._ps + mode, anim = this._ak !== ak && animOn();
     this._ak = ak;
     const groups = evBars.length ? [{ bars: evBars.filter((b) => !b.x2), col: cE, id: "ev" }, { bars: evBars.filter((b) => b.x2), col: cE, id: "evx", hot: cB }].filter((q) => q.bars.length) : [];
     let liq = [], liqCol = cE, liqId = "ev", bsTop = null;
@@ -46519,6 +46629,37 @@ HAHomeHeaderCard.prototype._skyAttach = function() {
     }
   };
 }
+{
+  const P3 = HAHomeHeaderCard.prototype;
+  const enter = (h) => {
+    const r = h.shadowRoot, w = r?.querySelector(".content .weather");
+    if (!h._hass || !h._built || !w?.firstChild) return false;
+    reveal([...r.querySelectorAll(".status-group,.time,.content .weather,.insights .ins")], { step: 80, max: 6 });
+    countText(w.querySelector(".weather-copy b"), { delay: 160 });
+    countText(w.querySelector(".weather-copy strong"), { delay: 240 });
+    return true;
+  };
+  const render = P3._render;
+  P3._render = function() {
+    render.call(this);
+    this._en?.poke();
+  };
+  const con = P3.connectedCallback;
+  P3.connectedCallback = function() {
+    con.call(this);
+    this._en?.dispose();
+    this._en = onEnter(this, () => {
+      if (!enter(this)) this._en.armed = true;
+    });
+    this._en.poke();
+  };
+  const dis = P3.disconnectedCallback;
+  P3.disconnectedCallback = function() {
+    dis.call(this);
+    this._en?.dispose();
+    this._en = null;
+  };
+}
 if (!customElements.get("ha-home-header-card")) customElements.define("ha-home-header-card", HAHomeHeaderCard);
 if (!customElements.get("ha-home-header-card-front")) customElements.define("ha-home-header-card-front", class HAHomeHeaderCardFront extends HAHomeHeaderCard {
 });
@@ -46528,6 +46669,46 @@ console.info(`%c HA HOME HEADER CARD %c v${VERSION31} `, "color:white;background
 
 // src/cards/ha-home-status-grid-card/ha-home-status-grid-card.js
 init_chart_hover();
+
+// src/cards/ha-home-status-grid-card/entry.js
+function enterStatus(host) {
+  const root = host.shadowRoot, item2 = root?.querySelector(".item");
+  if (!host._hass || !item2) return false;
+  const base = waveDelay(host);
+  reveal([item2], { base, blur: false });
+  countText(root.querySelector(".value"), { delay: base + 120 });
+  popIn(root.querySelectorAll(".meter .seg"), { base: base + 260 });
+  const ring = root.querySelector(".ring:not(.segmented) .pr");
+  if (host.hasAttribute("v2") && ring) drawRing(ring, 0, base + 200);
+  return true;
+}
+function enterSummary(host) {
+  const root = host.shadowRoot;
+  if (!host._hass || !root?.querySelector(".utilities")) return false;
+  const base = waveDelay(host);
+  const tiles = [...root.querySelectorAll(".utility:not([hidden])")];
+  reveal(tiles, { base, step: 70, blur: false });
+  tiles.forEach((t, i) => {
+    countText(t.querySelector(".use b"), { delay: base + i * 70 + 120 });
+    countText(t.querySelector(".cost b"), { delay: base + i * 70 + 180 });
+    growBars(t, ".ubars i", base + i * 70 + 200, "y", 14);
+  });
+  host._eaLate = host._utilDays ? 0 : performance.now() + 2500;
+  const rooms = [...root.querySelectorAll(".rooms > .rt, .rooms > .ro")];
+  reveal(rooms, { base: base + 120, step: 45, max: 10, blur: false });
+  rooms.forEach((r, i) => countText(r.querySelector(".rt-v, .ro-temp"), { delay: base + 200 + Math.min(i, 10) * 45 }));
+  return true;
+}
+function lateSummary(host) {
+  if (!host._eaLate || performance.now() > host._eaLate) {
+    host._eaLate = 0;
+    return;
+  }
+  host._eaLate = 0;
+  host.shadowRoot?.querySelectorAll(".utility:not([hidden])").forEach((t, i) => growBars(t, ".ubars i", i * 70, "y", 14));
+}
+
+// src/cards/ha-home-status-grid-card/ha-home-status-grid-card.js
 var AC_MODES = { off: ["Fra", "mdi:power"], heat: ["Varme", "mdi:heat-pump-outline"], cool: ["K\xF8l", "mdi:snowflake"], heat_cool: ["Auto", "mdi:sun-snowflake-variant"], auto: ["Auto", "mdi:thermostat-auto"], dry: ["T\xF8r", "mdi:water-percent"], fan_only: ["Bl\xE6s", "mdi:fan"] };
 var AC_FANS = { auto: "Auto", low: "Lav", medium: "Mellem", high: "H\xF8j", silent: "Stille", turbo: "Turbo", quiet: "Stille" };
 var VERSION32 = "1.9.1";
@@ -46819,6 +47000,11 @@ var HaHomeStatusCard = class extends HTMLElement {
     this._staleTick = 0;
   }
   connectedCallback() {
+    this._en?.dispose();
+    this._en = onEnter(this, () => {
+      if (!enterStatus(this)) this._en.armed = true;
+    });
+    this._en.poke();
     this._cycleTimer = setInterval(() => {
       const type = this.config?.preset || this.config?.type_name;
       if (type === "ev" || type === "pet" && this._petHeat) {
@@ -47565,6 +47751,8 @@ var HaHomeStatusCard = class extends HTMLElement {
     this._closeEvPopup();
     clearInterval(this._cycleTimer);
     this._cycleTimer = null;
+    this._en?.dispose();
+    this._en = null;
   }
   render() {
     if (!this.config || !this._hass) return;
@@ -47901,6 +48089,7 @@ var HaHomeStatusCard = class extends HTMLElement {
         grad.setAttribute("y2", ey.toFixed(2));
       }
     }
+    this._en?.poke();
   }
   getCardSize() {
     return 2;
@@ -48060,6 +48249,7 @@ var HaHomeSummaryCard = class extends HTMLElement {
       this._sig = sig;
       this._render();
       this._loadEvents();
+      this._en?.poke();
     }
     const robotSig = JSON.stringify(robotIds.map((id) => [id, hass.states?.[id]?.state, hass.states?.[id]?.last_changed]));
     if (robotSig !== this._robotSig) {
@@ -48093,9 +48283,19 @@ var HaHomeSummaryCard = class extends HTMLElement {
     const states = Array.isArray(robot.active_states) && robot.active_states.length ? robot.active_states : String(robot.entity || "").startsWith("lawn_mower.") ? ["mowing", "edgecut", "starting", "leaving"] : ["cleaning", "segment_cleaning", "zoned_cleaning", "spot_cleaning", "mopping"];
     return states.map((value) => String(value).toLowerCase()).includes(state2);
   }
+  connectedCallback() {
+    this._en?.dispose();
+    this._en = onEnter(this, () => {
+      if (!enterSummary(this)) this._en.armed = true;
+    });
+    this._en.poke();
+  }
+  // entry animation (entry.js)
   disconnectedCallback() {
     this._closeRoom();
     this._radCard?._closeRoomPopup?.();
+    this._en?.dispose();
+    this._en = null;
   }
   // ---------- rooms (Claude AI, 2026-10-13) ----------
   // Everything a room tile and the room panel show: the room sensor first, the thermostat (Better Thermostat or any
@@ -48554,6 +48754,7 @@ ${LUX_KEYFRAMES}
       this._utilDays = new Map(ids.map((id) => [id, (res?.[id] || []).map((r) => ({ t: typeof r.start === "number" ? r.start : Date.parse(r.start), v: Number(r.state) })).filter((p) => Number.isFinite(p.v))]));
       this._sig = "";
       this._render();
+      if (this._eaLate) lateSummary(this);
     } catch {
       this._utilAt = Date.now() - 25 * 6e4;
     } finally {
@@ -49894,7 +50095,31 @@ var HAPersonOverviewCard = class extends HTMLElement {
       }
     }));
   }
+  // Entry animation on view entry (shared/entry-anim.js, Claude AI 2026-12-05): the people come in one by one, the battery
+  // rings draw and the battery levels count up. Never on hass updates.
+  connectedCallback() {
+    this._en?.dispose();
+    this._en = onEnter(this, () => {
+      if (!this._enter()) this._en.armed = true;
+    });
+    this._en.poke();
+  }
+  disconnectedCallback() {
+    this._en?.dispose();
+    this._en = null;
+  }
+  _enter() {
+    const root = this.shadowRoot, tiles = root ? [...root.querySelectorAll(".grid .pv2, .grid .person, .cline .lp")] : [];
+    if (!this._hass || !tiles.length) return false;
+    const base = waveDelay(this);
+    reveal(tiles, { base, step: 70, max: 6, blur: false });
+    root.querySelectorAll(".bring .pr").forEach((c2, i) => drawRing(c2, 0, base + 150 + i * 70));
+    root.querySelectorAll(".bring b, .bat b").forEach((b, i) => countText(b, { delay: base + 150 + i * 70 }));
+    growBars(root, ".bat .bb i", base + 150, "x", 70);
+    return true;
+  }
   _wire() {
+    this._en?.poke();
     this._marquee();
     this.shadowRoot.querySelectorAll(".portrait").forEach((portrait) => {
       portrait.style.left = "50%";

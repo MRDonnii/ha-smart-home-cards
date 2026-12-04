@@ -71,9 +71,9 @@ function grow(el, axis, from, delay) {
 }
 
 /** Grows every [data-gr] bar under `container` from 0 (a one-off, e.g. when you want a bar without paint()). */
-export function growBars(container, sel = '[data-gr]', delay = 0) {
-  if (!animOn()) return;
-  let i = 0; for (const el of container.querySelectorAll(sel)) grow(el, el.dataset.gr || 'x', '0%', delay + (i++) * 20);
+export function growBars(container, sel = '[data-gr]', delay = 0, axis = '', step = 20) {
+  if (!animOn() || !container) return;
+  let i = 0; for (const el of container.querySelectorAll(sel)) grow(el, axis || el.dataset.gr || 'x', '0%', delay + (i++) * step);
 }
 
 /** Draws an svg circle that has stroke-dasharray "len C" from `from` (default 0) to len. */
@@ -85,12 +85,14 @@ export function drawRing(el, from = 0, delay = 0) {
 }
 
 /** Fade/slide blocks in with a stagger: 90 ms apart, the fifth and later together (like th-energy-card's .s blocks). */
-export function reveal(els, { step = 90, max = 4, base = 0 } = {}) {
+// blur: false = opacity and transform only (cheaper; for many small tiles on a tablet).
+export function reveal(els, { step = 90, max = 4, base = 0, blur = true } = {}) {
   if (!animOn()) return;
   let i = 0;
   for (const el of els) {
     const delay = base + Math.min(i++, max) * step; el._eaDelay = delay;
-    run(el, [{ opacity: 0, transform: 'translateY(16px) scale(.985)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'none' }], { delay, duration: REVEAL_MS });
+    run(el, blur ? [{ opacity: 0, transform: 'translateY(16px) scale(.985)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'none' }]
+      : [{ opacity: 0, transform: 'translateY(12px) scale(.985)' }, { opacity: 1, transform: 'none' }], { delay, duration: REVEAL_MS });
   }
 }
 
@@ -150,3 +152,66 @@ export function onEnter(host, cb) {
   }
   return st;
 }
+
+// ---- Markup-free helpers (for cards whose text is written by existing code, e.g. the front page tiles) ----
+
+const NUM_RE = /([-−]?)(\d{1,3}(?:[.  ]\d{3})+|\d+)(?:([.,])(\d+))?/;
+
+/** First text node under `el` that holds a number (not a clock time), or null. */
+function numText(el) {
+  const w = document.createTreeWalker(el, 4);
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (NUM_RE.test(n.data) && !/\d[:.]\d\d(?!\d)|\d:\d/.test(n.data.replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2'))) return n;
+  return null;
+}
+
+/**
+ * Counts the first number in `el`'s text up from 0 on view entry, keeping the text around it and its formatting
+ * ("1.234,5 kWh", "−3,2°", "85 % · 3 m/s"). The last frame writes the original text back, so the end state is exactly
+ * what the card rendered. It stops at once if anything else writes the text (a hass update), and follows the text when
+ * it is moved into a new node (a marquee wrapper copying it). One rAF loop that ends; no work afterwards.
+ */
+export function countText(el, { delay = 0, ms = COUNT_MS } = {}) {
+  if (!el || !animOn()) return;
+  let node = numText(el);
+  if (!node) return;
+  const orig = node.data, m = NUM_RE.exec(orig);
+  const grp = /[.  ]/.exec(m[2]) ? /[.  ]/.exec(m[2])[0] : '', dec = m[3] || '', d = (m[4] || '').length;
+  const to = parseFloat(m[2].replace(/[.  ]/g, '') + (d ? '.' + m[4] : '')) * (m[1] ? -1 : 1);
+  if (!Number.isFinite(to) || Math.abs(to) < 1e-9) return;
+  const pre = orig.slice(0, m.index), post = orig.slice(m.index + m[0].length);
+  const fmt = v => {
+    const a = Math.abs(v), s = a.toFixed(d), [i, f] = s.split('.');
+    const int = grp ? i.replace(/\B(?=(\d{3})+(?!\d))/g, grp) : i;
+    return pre + (v < 0 && Number(s) !== 0 ? m[1] : '') + int + (f ? dec + f : '') + post;
+  };
+  let last = node.data = fmt(0);
+  const id = el._eaTx = (el._eaTx || 0) + 1, t0 = performance.now() + delay;
+  const step = t => {
+    if (el._eaTx !== id) return;
+    if (!node.isConnected) { node = null; const w = document.createTreeWalker(el, 4); for (let n = w.nextNode(); n; n = w.nextNode()) if (n.data === last) { node = n; break; } if (!node) return; }
+    if (node.data !== last) return; // someone else wrote new text: leave it
+    const p = Math.max(0, Math.min(1, (t - t0) / ms)), k = 1 - Math.pow(1 - p, 4);
+    last = node.data = p >= 1 ? orig : fmt(to * k);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/** Small elements (meter segments, chips) pop in one after another. */
+export function popIn(els, { step = 45, base = 0, ms = 520 } = {}) {
+  if (!animOn()) return;
+  let i = 0;
+  for (const el of els) run(el, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'none' }], { delay: base + (i++) * step, duration: ms });
+}
+
+/**
+ * A delay from where `el` sits on the screen (top-left first), so separate cards on one page enter as one diagonal wave
+ * instead of all at once. One layout read, only on entry.
+ */
+export function waveDelay(el, span = 420) {
+  try {
+    const r = el.getBoundingClientRect(), w = innerWidth || 1, h = innerHeight || 1;
+    return Math.round(Math.max(0, Math.min(1, (Math.max(0, r.left) / w + Math.max(0, r.top) / h) / 2)) * span);
+  } catch (e) { return 0; }
+}
+

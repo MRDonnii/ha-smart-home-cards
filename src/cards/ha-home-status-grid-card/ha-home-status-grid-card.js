@@ -5,6 +5,8 @@ import { GRAIN } from "../ha-room-climate-card/premium.js";
 import { roomComfort } from "../shared/comfort.js";
 import { psIds, psNow, clock as psClock, sameDay as psSameDay, moneyRound, daySummary, levelName, levelNames, levelColor, pauseWhen } from "../shared/power-save.js";
 import { openChargeSheet, sheetConfig } from "../../shared/ev-charge-sheet.js";
+import { onEnter } from "../../shared/entry-anim.js";
+import { enterStatus, enterSummary, lateSummary } from "./entry.js";
 
 const AC_MODES = { off: ["Fra", "mdi:power"], heat: ["Varme", "mdi:heat-pump-outline"], cool: ["Køl", "mdi:snowflake"], heat_cool: ["Auto", "mdi:sun-snowflake-variant"], auto: ["Auto", "mdi:thermostat-auto"], dry: ["Tør", "mdi:water-percent"], fan_only: ["Blæs", "mdi:fan"] };
 const AC_FANS = { auto: "Auto", low: "Lav", medium: "Mellem", high: "Høj", silent: "Stille", turbo: "Turbo", quiet: "Stille" };
@@ -312,6 +314,7 @@ class HaHomeStatusCard extends HTMLElement {
   }
 
   connectedCallback() {
+    this._en?.dispose(); this._en = onEnter(this, () => { if (!enterStatus(this)) this._en.armed = true; }); this._en.poke(); // entry animation (entry.js)
     this._cycleTimer = setInterval(() => {
       const type = this.config?.preset || this.config?.type_name;
       // The pet tile alternates meals and the heat cycle while it is shown (Claude AI, 2026-10-29).
@@ -1136,6 +1139,7 @@ class HaHomeStatusCard extends HTMLElement {
     this._closeEvPopup();
     clearInterval(this._cycleTimer);
     this._cycleTimer = null;
+    this._en?.dispose(); this._en = null;
   }
 
   render() {
@@ -1449,6 +1453,7 @@ class HaHomeStatusCard extends HTMLElement {
         grad.setAttribute("x1", (36 - ex).toFixed(2)); grad.setAttribute("y1", (36 - ey).toFixed(2)); grad.setAttribute("x2", ex.toFixed(2)); grad.setAttribute("y2", ey.toFixed(2));
       }
     }
+    this._en?.poke();
   }
 
   getCardSize() {
@@ -1595,6 +1600,7 @@ class HaHomeSummaryCard extends HTMLElement {
       this._sig = sig;
       this._render();
       this._loadEvents();
+      this._en?.poke();
     }
     const robotSig = JSON.stringify(robotIds.map((id) => [id, hass.states?.[id]?.state, hass.states?.[id]?.last_changed]));
     if (robotSig !== this._robotSig) {
@@ -1620,7 +1626,8 @@ class HaHomeSummaryCard extends HTMLElement {
         : ["cleaning", "segment_cleaning", "zoned_cleaning", "spot_cleaning", "mopping"]);
     return states.map((value) => String(value).toLowerCase()).includes(state);
   }
-  disconnectedCallback() { this._closeRoom(); this._radCard?._closeRoomPopup?.(); }
+  connectedCallback() { this._en?.dispose(); this._en = onEnter(this, () => { if (!enterSummary(this)) this._en.armed = true; }); this._en.poke(); } // entry animation (entry.js)
+  disconnectedCallback() { this._closeRoom(); this._radCard?._closeRoomPopup?.(); this._en?.dispose(); this._en = null; }
   // ---------- rooms (Claude AI, 2026-10-13) ----------
   // Everything a room tile and the room panel show: the room sensor first, the thermostat (Better Thermostat or any
   // climate) for the setpoint, heating, window/door, valves and batteries; the last 24 h from the recorder.
@@ -1914,7 +1921,7 @@ ${LUX_KEYFRAMES}
       const now = new Date(); const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
       const res = await this._hass.callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), statistic_ids: ids, period: "day", types: ["state"] });
       this._utilDays = new Map(ids.map((id) => [id, (res?.[id] || []).map((r) => ({ t: typeof r.start === "number" ? r.start : Date.parse(r.start), v: Number(r.state) })).filter((p) => Number.isFinite(p.v))]));
-      this._sig = ""; this._render();
+      this._sig = ""; this._render(); if (this._eaLate) lateSummary(this);
     } catch { this._utilAt = Date.now() - 25 * 60000; } finally { this._utilBusy = false; }
   }
   // Today's pace (Claude AI, 2026-12-02; user: "en lille streg, der viser, hvor langt dagens forbrug er nået i forhold til en

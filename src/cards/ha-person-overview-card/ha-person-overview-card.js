@@ -1,4 +1,5 @@
 import { isNewLook, lookEditorHtml, wireLookEditor } from "../../shared/look.js";
+import { countText, drawRing, growBars, onEnter, reveal, waveDelay } from "../../shared/entry-anim.js";
 const VERSION = "0.6.1";
 class HAPersonOverviewCard extends HTMLElement {
   constructor() {
@@ -334,7 +335,22 @@ class HAPersonOverviewCard extends HTMLElement {
       m.classList.toggle("run", run); if (run) { m.style.setProperty("--mqx", `${over + 6}px`); m.style.setProperty("--mqd", `${Math.max(3.5, over / 10).toFixed(1)}s`); }
     }));
   }
+  // Entry animation on view entry (shared/entry-anim.js, Claude AI 2026-12-05): the people come in one by one, the battery
+  // rings draw and the battery levels count up. Never on hass updates.
+  connectedCallback() { this._en?.dispose(); this._en = onEnter(this, () => { if (!this._enter()) this._en.armed = true; }); this._en.poke(); }
+  disconnectedCallback() { this._en?.dispose(); this._en = null; }
+  _enter() {
+    const root = this.shadowRoot, tiles = root ? [...root.querySelectorAll(".grid .pv2, .grid .person, .cline .lp")] : [];
+    if (!this._hass || !tiles.length) return false;
+    const base = waveDelay(this);
+    reveal(tiles, { base, step: 70, max: 6, blur: false });
+    root.querySelectorAll(".bring .pr").forEach((c, i) => drawRing(c, 0, base + 150 + i * 70));
+    root.querySelectorAll(".bring b, .bat b").forEach((b, i) => countText(b, { delay: base + 150 + i * 70 }));
+    growBars(root, ".bat .bb i", base + 150, "x", 70);
+    return true;
+  }
   _wire() {
+    this._en?.poke();
     this._marquee();
     this.shadowRoot.querySelectorAll(".portrait").forEach((portrait) => {
       portrait.style.left = "50%";

@@ -9,6 +9,7 @@
 import { isNewLook, lookFormSchema, LOOK_LABELS } from "../../shared/look.js";
 import { CTL_CSS, ctlBattery, ctlParts, ctlTips, ctlTrack } from "../../shared/charge-timeline.js";
 import { openChargeSheet, sheetConfig } from "../../shared/ev-charge-sheet.js";
+import { animOn, countText, EASE, onEnter, popIn, reveal, waveDelay } from "../../shared/entry-anim.js";
 
 const VERSION = "0.8.7";
 
@@ -557,7 +558,24 @@ class HATeslaGlanceCard extends HTMLElement {
     if (this._popupEl) this._popupCard?.dispatchEvent(new CustomEvent("tesla-popup-close"));
     this._popupEl?.remove(); this._popupEl = null; this._popupCard = null;
   }
-  disconnectedCallback() { this._closePopup(); this._pillRo?.disconnect(); this._pillRo = null; }
+  disconnectedCallback() { this._closePopup(); this._pillRo?.disconnect(); this._pillRo = null; this._en?.dispose(); this._en = null; }
+  // Entry animation on view entry (shared/entry-anim.js, Claude AI 2026-12-05): the battery bar fills from empty, the
+  // charge level, range and stats count up, the stats and chips come in one by one. Never on hass updates.
+  connectedCallback() { this._en?.dispose(); this._en = onEnter(this, () => { if (!this._enter()) this._en.armed = true; }); this._en.poke(); }
+  _enter() {
+    const root = this.shadowRoot;
+    if (!this._hass || !root.querySelector(".soc b")?.firstChild) return false;
+    const base = waveDelay(this);
+    countText(root.querySelector(".soc b"), { delay: base + 100 });
+    countText(root.querySelector(".range"), { delay: base + 160 });
+    const fill = root.querySelector(".fill"), to = fill?.style.getPropertyValue("--soc");
+    if (fill && to && animOn()) try { fill.animate([{ width: "0%" }, { width: to }], { duration: 1600, delay: base + 100, easing: EASE, fill: "backwards" }); } catch (e) { /* old browser */ }
+    const stats = [...root.querySelectorAll(".stats .stat")];
+    reveal(stats, { base: base + 200, step: 70, blur: false });
+    stats.forEach((st, i) => countText(st.querySelector("b"), { delay: base + 260 + i * 70 }));
+    popIn(root.querySelectorAll(".chips .chip"), { base: base + 300, step: 60 });
+    return true;
+  }
 
   /** Status/place in the pill. Too long (e.g. "Parkeret · Randers Sygehus") → it slides back and forth instead of being cut.
    *  Only the one text node moves (no copies), so the card never grows; re-measured on text or size change. */
@@ -695,6 +713,7 @@ class HATeslaGlanceCard extends HTMLElement {
     box.hidden = !stats.length;
     box.style.setProperty("--n", String(Math.max(stats.length, 1)));
     box.innerHTML = stats.join("");
+    this._en?.poke();
   }
 }
 
