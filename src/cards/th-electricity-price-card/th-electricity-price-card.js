@@ -577,7 +577,12 @@ class ThElectricityPriceCard extends HTMLElement {
   // Planlagte store forbrugere (Claude AI, 2026-12-02; bruger: "marker i grafen, hvornår bilen og andre store planlagte forbrugere
   // kører"). Bilens plan fra EV Ledger (charge.plan) vises også før bilen er sat til – så er den svagere; andre forbrugere kun med
   // en rigtig plan (attributten blocks), aldrig gættet. Blokke med under 20 min imellem tegnes som ét bånd.
-  planned(ch) { return collectPlans(this._h, this.cfg, !!ch); }
+  planned(ch) { const out = collectPlans(this._h, this.cfg, !!ch);
+    // The car's own plan (from charge()) as a marker: only with the cable in AND a plan; collectPlans adds it itself when `planned` is configured.
+    if (ch?.blocks?.length && !out.some((p) => p.car) && this.plugOn(ch)) { const now = Date.now(), runs = [];
+      for (const b of [...ch.blocks].sort((x, y) => x.t - y.t)) if (b.e > now) { const l = runs[runs.length - 1]; if (l && b.t - l.e < 20 * 6e4) l.e = Math.max(l.e, b.e); else runs.push({ t: b.t, e: b.e }); }
+      if (runs.length) out.push({ id: 'car:' + (this.cfg.charge?.plan || ''), name: this.cfg.charge?.name || 'Bilen', icon: 'car', blocks: runs, runs, lv: [], col: {}, lvName: (n) => n, car: true, live: true }); }
+    return out; }
   // "Næste billige periode" (Claude AI, 2026-12-02): det næste sammenhængende stykke på mindst en time med de billigste priser de
   // næste 24 timer (hver pris med sin egen længde – kvarter eller time). Billigst = i det laveste prisniveau og højst 10 % (mindst
   // 15 øre) over den laveste pris; findes der ikke en hel time dér, vides grænsen lidt ad gangen op til niveauets loft. Er man
@@ -715,8 +720,7 @@ class ThElectricityPriceCard extends HTMLElement {
       // Stregen i bunden følger hver ladeperiode for sig, så en pause mellem to perioder ikke får lilla under sig
       // (Claude AI, 2026-10-15; bruger: "Hvorfor er der lilla under den grønne"); mærket står over den længste samlede del.
       const hotIn = b => pts.some(p => p.t < b.e && p.e > b.t && inCh(p) && dear(p));
-      for (const b of ch.blocks) { if (b.e <= t0 || b.t >= t1) continue; const l = Math.max(0, X(b.t) / W * 100), r = Math.min(100, X(b.e) / W * 100);
-        ov += `<div class="chg${hotIn(b) ? ' x' : ''}" style="left:${l}%;width:${Math.max(.6, r - l)}%"></div>`; }
+      // 0.5.400: no stripe along the bottom any more; the car is a round charger marker in the shared plan layer (see planned())
       const lb = vis[wid];
       if (lb) { const l = Math.max(0, X(lb.t) / W * 100), r = Math.min(100, X(lb.e) / W * 100), hot = hotIn(lb);
         ov += `<div class="chg lbl${hot ? ' x' : ''}" style="left:${l}%;width:${Math.max(.6, r - l)}%"><span>${ti('bolt', 9, 2.4)}${hot ? 'DYR LADNING' : 'LADER'}</span></div>`; }

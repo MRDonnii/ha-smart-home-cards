@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.399 */
+/* MRDonnii Smart Home Cards v0.5.400 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -19109,7 +19109,17 @@ var ThElectricityPriceCard = class extends HTMLElement {
   // kører"). Bilens plan fra EV Ledger (charge.plan) vises også før bilen er sat til – så er den svagere; andre forbrugere kun med
   // en rigtig plan (attributten blocks), aldrig gættet. Blokke med under 20 min imellem tegnes som ét bånd.
   planned(ch) {
-    return collectPlans(this._h, this.cfg, !!ch);
+    const out = collectPlans(this._h, this.cfg, !!ch);
+    if (ch?.blocks?.length && !out.some((p) => p.car) && this.plugOn(ch)) {
+      const now = Date.now(), runs = [];
+      for (const b of [...ch.blocks].sort((x, y) => x.t - y.t)) if (b.e > now) {
+        const l = runs[runs.length - 1];
+        if (l && b.t - l.e < 20 * 6e4) l.e = Math.max(l.e, b.e);
+        else runs.push({ t: b.t, e: b.e });
+      }
+      if (runs.length) out.push({ id: "car:" + (this.cfg.charge?.plan || ""), name: this.cfg.charge?.name || "Bilen", icon: "car", blocks: runs, runs, lv: [], col: {}, lvName: (n) => n, car: true, live: true });
+    }
+    return out;
   }
   // "Næste billige periode" (Claude AI, 2026-12-02): det næste sammenhængende stykke på mindst en time med de billigste priser de
   // næste 24 timer (hver pris med sin egen længde – kvarter eller time). Billigst = i det laveste prisniveau og højst 10 % (mindst
@@ -19331,11 +19341,6 @@ var ThElectricityPriceCard = class extends HTMLElement {
       }
       const vis = merged.filter((b) => b.e > t0 && b.t < t1), wid = vis.reduce((m, b, i) => b.e - b.t > (vis[m]?.e - vis[m]?.t || 0) ? i : m, 0);
       const hotIn = (b) => pts.some((p) => p.t < b.e && p.e > b.t && inCh(p) && dear(p));
-      for (const b of ch.blocks) {
-        if (b.e <= t0 || b.t >= t1) continue;
-        const l = Math.max(0, X3(b.t) / W3 * 100), r = Math.min(100, X3(b.e) / W3 * 100);
-        ov2 += `<div class="chg${hotIn(b) ? " x" : ""}" style="left:${l}%;width:${Math.max(0.6, r - l)}%"></div>`;
-      }
       const lb = vis[wid];
       if (lb) {
         const l = Math.max(0, X3(lb.t) / W3 * 100), r = Math.min(100, X3(lb.e) / W3 * 100), hot = hotIn(lb);
