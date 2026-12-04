@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.410 */
+/* MRDonnii Smart Home Cards v0.5.411 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -44875,11 +44875,12 @@ var HaHomeStatusCard = class extends HTMLElement {
       :host([v2]) .item:not(.security) :is(.value,.detail){--bleed:var(--vb);margin-inline:calc(-1 * var(--vb));padding-inline:var(--vb);max-width:none;text-overflow:clip}
       /* Room for descenders (g, p, y) under the title; the font draws below its line box (Claude AI, 2026-12-03). */
       :host([v2]) .item:not(.security) .value{padding-block:2px 4px;margin-block:-2px -4px}
-      /* The security tile's title sits as high as the other tiles' (Claude AI, 2026-12-04; user: the four bottom tiles were not
-         alike \u2013 "\xC5ben" sat 6 px lower than "Auto"). Its title box now has the same size as theirs on every screen, and the low (compact) tiles start at the top, so a
-         row with the taller pill row still lines up. */
-      :host([v2]) .item.security .value{padding-block:2px 4px;margin-block:-2px -4px}
-      @media(min-width:601px){:host([v2][compact]) .item.security .value{line-height:18px}:host([v2][compact]) .item{align-content:start}:host([v2][compact]) .item.security .detail{line-height:14px}}
+      /* The other tiles match the security tile (Claude AI, 2026-12-04; user: "de 3 kort skal matche sikkerheds knappen,
+         deres tekst rykkes ned s\xE5 det er i midten"): on the phone their title gets the same 6 px gap under the icon, and on
+         wider screens their bottom label is as tall as the security pill row, so the centred content lines up. */
+      @media(max-width:600px){:host([v2]) .item:not(.security) .value{margin-top:4px}}
+      @media(min-width:601px){:host([v2][compact]) .item:not(.security) .label{min-height:var(--sec-row,24px);box-sizing:border-box}}
+      @media(min-width:1101px) and (max-height:950px){:host([v2][compact]) .item{--sec-row:21px}}
       :host([v2]) .item:not(.security) .label{--bleed:var(--px);margin-inline:calc(-1 * var(--px));padding-inline:var(--px);max-width:none;text-overflow:clip;border-top-color:transparent;background:linear-gradient(color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent),color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)) var(--px) 0/calc(100% - 2 * var(--px)) 1px no-repeat;background-origin:border-box}
       :host([v2]) .item:not(.security) .marquee{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 calc(var(--bleed) * .85),#000 calc(100% - var(--bleed) * .85),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 calc(var(--bleed) * .85),#000 calc(100% - var(--bleed) * .85),transparent 100%)}
       @media(prefers-reduced-motion:reduce){:host([v2]) .chip ha-icon{animation:none}}
