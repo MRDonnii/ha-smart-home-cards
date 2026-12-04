@@ -156,8 +156,14 @@ async function inline(url) {
 const dashUrl = new URL("../src/cards/th-tesla-dashboard-card/th-tesla-dashboard-card.js", import.meta.url);
 const premUrl = new URL("../src/cards/th-tesla-premium-card/th-tesla-premium-card.js", import.meta.url);
 const dash = await inline(dashUrl);
-const premSource = await readFile(premUrl, "utf8");
-const source = `${dash.pre}${dash.body}\n${premSource.replace(/^import .*$/gm, "")}`;
+const prem = await inline(premUrl);
+// The premium card's own imports are inlined after the dashboard card (they may repeat names, so in a block of their own).
+const declared = new Set([...dash.pre.matchAll(/^const \{ ([^}]+) \} = /gm)].flatMap((m) => m[1].split(",").map((n) => n.trim())));
+const premPre = prem.pre.split(/(?=^const \{ )/m).filter((block) => {
+  const names = /^const \{ ([^}]+) \} = /.exec(block)?.[1].split(",").map((n) => n.trim()) || [];
+  return !names.length || names.some((n) => !declared.has(n));
+}).join("");
+const source = `${dash.pre}${dash.body}\n${premPre}${prem.body}`;
 const context = {
   HTMLElement, document, Node, Event: class { constructor(type) { this.type = type; } }, CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
   customElements: { define: (n, c) => registry.set(n, c), get: (n) => registry.get(n) },
@@ -418,6 +424,57 @@ const isOpen = (root, key) => fold(root, key).hasAttribute("data-open");
   assert.ok(line && !line.hidden, "the saving line shows");
   assert.equal(line.parentNode.childNodes.filter((n) => n.nodeType === 1).indexOf(line), line.parentNode.children.indexOf(card.shadowRoot.querySelector(".charge .monta")) + 1, "right after the charger row with Lad nu");
   assert.match(line.textContent, /^Venter du til kl\. \d\d[.:]\d\d, sparer du ca\. 3 kr\. mod at lade nu\.$/);
+}
+
+/* ------------------------------------------------------------------ price chart and phone messages */
+
+{
+  const st = states("plugged");
+  const q = 15 * 60e3; const t0 = Math.floor(now / q) * q;
+  const prices = Array.from({ length: 32 }, (_, i) => ({ t: new Date(t0 + i * q).toISOString(), p: +(1.6 + 0.6 * Math.sin(i / 5)).toFixed(3) }));
+  st["sensor.car_next_charge_start"] = s(new Date(t0 + 8 * q).toISOString(), { blocks: [{ start: new Date(t0 + 8 * q).toISOString(), end: new Date(t0 + 14 * q).toISOString(), kwh: 10, cost: 15 }],
+    prices, slot_minutes: 15, deadline: new Date(t0 + 30 * q).toISOString(), deadline_target: 100 });
+  st["switch.car_confirm_plan_on_phone"] = s("off", { phones: ["notify.mobile_app_pixel_8", "notify.mobile_app_tablet"] });
+  st["switch.car_notify_plan_on_phone"] = s("on");
+  st["button.car_send_plan_to_phone"] = s("unknown");
+  const card = document.createElement("th-tesla-premium-card"); card.setConfig(config);
+  const calls = [];
+  card.hass = { states: st, language: "da", locale: { language: "da", number_format: "language" }, config: { time_zone: "Europe/Copenhagen" }, themes: {}, entities: {}, devices: {},
+    hassUrl: (x) => x, callService: async (...a) => { calls.push(a); }, callWS: async () => ({}) };
+  card._flush();
+  const root = card.shadowRoot;
+  // Chart: soft bars in the accent for the planned quarters, nu, Klar kl., hours, min and max.
+  const chart = root.querySelector(".sc-chart .pvc");
+  assert.ok(chart, "the premium chart replaces the old svg");
+  assert.equal(root.querySelector(".sc-chart svg"), null, "no old svg bars");
+  const bars = root.querySelectorAll(".pvc-b");
+  assert.equal(bars.length, card._scBars.length, "one bar per price slot, same data");
+  assert.ok(bars.every((b) => b.hasAttribute("data-gr")), "bars grow in via entry-anim");
+  assert.equal(bars.filter((b) => b.classList.contains("on")).length, card._scBars.filter((b) => b.on).length, "planned slots highlighted");
+  assert.ok(root.querySelector(".pvc-now"), "a nu marker");
+  assert.match(root.querySelector(".pvc-mark.deadline")?.textContent || "", /^Klar \d\d[.:]\d\d$/, "the Klar kl. line");
+  assert.equal(root.querySelector("em.lo")?.textContent, `${(Math.min(...prices.slice(0, 32).map((x) => x.p))).toFixed(2).replace(".", ",")} kr`.replace(/^(\d),/, "$1,"), "min price label");
+  assert.ok(root.querySelector("em.hi"), "max price label");
+  assert.ok(root.querySelector(".pvc-ax span.n")?.textContent === "nu" && root.querySelectorAll(".pvc-ax span").length > 2, "hour labels");
+  const pt = card._scPoint(0.5);
+  assert.ok(pt && pt.y > 0 && pt.y < 1, "tap/hover point still resolves");
+  // Phone messages: rows with toggles, a send action with a second tap, the phones as their own row.
+  const nl = root.querySelector(".pv-nl");
+  assert.ok(nl && !nl.hidden, "the list shows");
+  assert.equal(root.querySelector('[data-pvn="info"]').getAttribute("aria-checked"), "true");
+  assert.equal(root.querySelector('[data-pvn="confirm"]').getAttribute("aria-checked"), "false");
+  assert.equal(root.querySelector('[data-pvn="phonesT"]').textContent, "Sendes til 2 mobiler");
+  assert.match(root.querySelector('[data-pvn="phonesS"]').textContent, /^Pixel 8, Tablet/);
+  calls.length = 0; click(card, root.querySelector('[data-pvn="info"]'));
+  same(calls[0]?.slice(0, 3), ["switch", "toggle", { entity_id: "switch.car_notify_plan_on_phone" }], "message toggle");
+  calls.length = 0; click(card, root.querySelector('[data-pvn="confirm"]'));
+  same(calls[0]?.slice(0, 3), ["switch", "toggle", { entity_id: "switch.car_confirm_plan_on_phone" }], "confirm toggle");
+  calls.length = 0; click(card, root.querySelector('[data-pvn="send"]'));
+  assert.equal(calls.length, 0, "send asks first");
+  assert.ok(root.querySelector('[data-pvn="send"]').hasAttribute("data-armed"));
+  assert.match(root.querySelector('[data-pvn="sendS"]').textContent, /Tryk igen/);
+  click(card, root.querySelector('[data-pvn="send"]'));
+  same(calls[0]?.slice(0, 3), ["button", "press", { entity_id: "button.car_send_plan_to_phone" }], "second tap sends");
 }
 
 console.log("th-tesla-premium-card tests passed");
