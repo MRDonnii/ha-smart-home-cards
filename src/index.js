@@ -11,6 +11,7 @@ import "./cards/ha-robot-fleet-card/ha-robot-fleet-card.js";
 import "./cards/ha-tesla-vehicle-card/ha-tesla-vehicle-card.js";
 import "./cards/th-tesla-dashboard-card/th-tesla-dashboard-card.js";
 import "./cards/ha-tesla-glance-card/ha-tesla-glance-card.js";
+import "./cards/ha-ev-simple-card/ha-ev-simple-card.js";
 import "./cards/ha-text-input-card/ha-text-input-card.js";
 import "./cards/ha-ev-history-card/ha-ev-history-card.js";
 import "./cards/ha-ev-tyre-card/ha-ev-tyre-card.js";
