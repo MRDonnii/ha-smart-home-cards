@@ -131,4 +131,6 @@ export function startThemeModule() {
   if (started) return;
   started = true;
   onDashboardTick((screen) => apply(screen));
+  // A navbar that arrives after the retries still gets the look.
+  globalThis.addEventListener?.("th-navbar-connected", () => { if (state.navbar) apply(lovelaceOnScreen(), true); });
 }

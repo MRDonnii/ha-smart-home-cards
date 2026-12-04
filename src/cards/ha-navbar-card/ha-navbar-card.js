@@ -396,6 +396,8 @@ class HaNavbarCard extends HTMLElement {
   }
 
   connectedCallback() {
+    // Giv tema og layoutkort besked, når navbaren kommer på siden (den kan komme efter deres egne tjek) (Claude AI, 2026-12-04).
+    requestAnimationFrame(() => window.dispatchEvent(new CustomEvent("th-navbar-connected")));
     window.addEventListener("location-changed", this._onNavigation);
     window.addEventListener("popstate", this._onNavigation);
 

@@ -11,8 +11,8 @@ class HaHomeDesktopLayoutCard extends HTMLElement {
     this._headerChildren.forEach((card)=>card.toggleAttribute("home-unified",unified));
     this._fitViewport();
   }
-  connectedCallback(){window.addEventListener("resize",this._resize);window.visualViewport?.addEventListener("resize",this._resize);this._observeMobile();this._resize();this._flushActive();}
-  disconnectedCallback(){window.removeEventListener("resize",this._resize);window.visualViewport?.removeEventListener("resize",this._resize);this._unbindBreakpoints();this._ro?.disconnect();this._ro=null;cancelAnimationFrame(this._fillRaf);clearTimeout(this._navTimer);}
+  connectedCallback(){window.addEventListener("th-navbar-connected",this._resize);window.addEventListener("resize",this._resize);window.visualViewport?.addEventListener("resize",this._resize);this._observeMobile();this._resize();this._flushActive();}
+  disconnectedCallback(){window.removeEventListener("th-navbar-connected",this._resize);window.removeEventListener("resize",this._resize);window.visualViewport?.removeEventListener("resize",this._resize);this._unbindBreakpoints();this._ro?.disconnect();this._ro=null;cancelAnimationFrame(this._fillRaf);clearTimeout(this._navTimer);}
   // This card builds all three layouts up front (desktop columns, the mobile
   // column, and the vertical-only extras) and lets CSS show one set. Without the
   // split below, `set hass` fed every state tick to all ~29 card instances, so

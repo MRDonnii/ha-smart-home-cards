@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.405 */
+/* MRDonnii Smart Home Cards v0.5.406 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -66436,6 +66436,7 @@ var HaHomeDesktopLayoutCard2 = class extends HTMLElement {
     this._fitViewport();
   }
   connectedCallback() {
+    window.addEventListener("th-navbar-connected", this._resize);
     window.addEventListener("resize", this._resize);
     window.visualViewport?.addEventListener("resize", this._resize);
     this._observeMobile();
@@ -66443,6 +66444,7 @@ var HaHomeDesktopLayoutCard2 = class extends HTMLElement {
     this._flushActive();
   }
   disconnectedCallback() {
+    window.removeEventListener("th-navbar-connected", this._resize);
     window.removeEventListener("resize", this._resize);
     window.visualViewport?.removeEventListener("resize", this._resize);
     this._unbindBreakpoints();
@@ -67193,6 +67195,7 @@ var HaNavbarCard = class extends HTMLElement {
     return document.createElement("ha-navbar-card-editor");
   }
   connectedCallback() {
+    requestAnimationFrame(() => window.dispatchEvent(new CustomEvent("th-navbar-connected")));
     window.addEventListener("location-changed", this._onNavigation);
     window.addEventListener("popstate", this._onNavigation);
     if (!this._resizeObs && typeof ResizeObserver !== "undefined") {
@@ -92607,6 +92610,9 @@ function startThemeModule() {
   if (started) return;
   started = true;
   onDashboardTick((screen) => apply(screen));
+  globalThis.addEventListener?.("th-navbar-connected", () => {
+    if (state.navbar) apply(lovelaceOnScreen(), true);
+  });
 }
 
 // src/cards/th-theme-card/th-theme-card.js
