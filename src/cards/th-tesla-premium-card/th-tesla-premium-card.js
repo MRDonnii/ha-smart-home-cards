@@ -6,6 +6,8 @@
 // ring and the car controls around it, and below it calm, folding sections that open on their own when they matter
 // (charging while plugged in, the map while away, tyre pressure on a warning, ...) and stay a single line otherwise.
 import "../th-tesla-dashboard-card/th-tesla-dashboard-card.js";
+import { growBars } from "../../shared/entry-anim.js";
+import { overlay, mountTick } from "../shared/price-plan.js";
 
 const TPV_TAG = "th-tesla-premium-card";
 const TPV_VERSION = "0.1.0";
@@ -81,6 +83,35 @@ function tpvSaving({ plan = {}, plannedCost, plannedEnergy, mode, nowMs = Date.n
     out.wait = { amount: limitSaving, at: cheaper ? Date.parse(cheaper.start) : null };
   }
   return out.more || out.wait ? out : null;
+}
+
+/** "01:45 · 1,23 kr/kWh · lader" -> 1.23 (the price inside a bar's title). */
+function tpvBarPrice(title) {
+  const m = /·\s*(-?[\d.]*\d(?:,\d+)?)\s*kr\/kWh/.exec(String(title || ""));
+  return m ? Number(m[1].replace(/\./g, "").replace(",", ".")) : null;
+}
+
+/** Hour ticks between t0 and t1 (ms): at most about `max` labels, on whole hours, every 1/2/3/4/6 hours. */
+function tpvHourTicks(t0, t1, max = 7) {
+  const span = (t1 - t0) / 3600e3;
+  if (!(span > 0)) return [];
+  const step = [1, 2, 3, 4, 6, 12].find((s) => span / s <= max) || 24;
+  const out = [];
+  const d = new Date(t0); d.setMinutes(0, 0, 0);
+  for (let t = d.getTime() + 3600e3; t < t1; t += 3600e3) {
+    const h = new Date(t).getHours();
+    if (h % step) continue;
+    const left = ((t - t0) / (t1 - t0)) * 100;
+    if (left > 6 && left < 96) out.push({ left, h });
+  }
+  return out;
+}
+
+/** A phone's notify service as a short name: "notify.mobile_app_pixel_8" -> "Pixel 8". */
+function tpvPhoneName(id) {
+  const s = String(id || "").replace(/^notify\./, "").replace(/^mobile_app_/, "").replace(/_/g, " ").trim();
+  const t = s.replace(/\biphone\b/gi, "iPhone").replace(/\bipad\b/gi, "iPad");
+  return t ? t[0].toUpperCase() + t.slice(1) : "";
 }
 
 /** The folding sections below the hero: key, icon and title. */
@@ -285,6 +316,55 @@ const TPV_STYLES = `
 @keyframes pvUp{from{opacity:0;transform:translateY(12px)}}
 @keyframes pvGrow{from{transform:scaleY(0)}}
 @keyframes pvGrowX{from{transform:scaleX(0)}}
+/* ---------- Smart opladning: the price chart ---------- */
+.pv-dash .sc-chart{height:150px;margin:30px 0 26px;overflow:visible}
+.pv-dash .sc-chart>.pvc{position:absolute;inset:0}
+.pvc-grid{position:absolute;left:0;right:0;height:0;border-top:1px dashed color-mix(in srgb,var(--tdc-text) 9%,transparent)}
+.pvc-b{position:absolute;bottom:0;border-radius:7px 7px 3px 3px;min-height:4px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--tdc-text) 22%,transparent),color-mix(in srgb,var(--tdc-text) 8%,transparent))}
+.pvc-b.on{background:linear-gradient(180deg,color-mix(in srgb,var(--tdc-blue) 70%,#fff),var(--tdc-blue) 55%,color-mix(in srgb,var(--tdc-blue) 45%,transparent));
+  box-shadow:0 8px 18px -8px color-mix(in srgb,var(--tdc-blue) 80%,transparent)}
+.pvc-b.on.late{background:linear-gradient(180deg,color-mix(in srgb,var(--tdc-green) 65%,#fff),color-mix(in srgb,var(--tdc-green) 50%,transparent))}
+.pvc-b.dear{box-shadow:inset 0 2px 0 color-mix(in srgb,var(--tdc-orange) 85%,transparent),0 8px 18px -8px color-mix(in srgb,var(--tdc-blue) 80%,transparent)}
+.pvc-b.over{box-shadow:inset 0 2px 0 color-mix(in srgb,var(--tdc-orange) 55%,transparent)}
+.pvc-b.est{opacity:.55}
+.pvc-b em{position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);font-style:normal;font-size:11.5px;font-weight:650;white-space:nowrap;color:var(--tdc-muted);padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--primary-background-color,#fff) 88%,transparent);box-shadow:0 2px 8px -4px rgba(15,23,42,.35)}
+.pvc-b em.lo{color:var(--tdc-green)}
+.pvc-b em[data-edge=l]{left:0;transform:none}.pvc-b em[data-edge=r]{left:auto;right:0;transform:none}
+.pvc-now{position:absolute;left:0;top:-8px;bottom:0;border-left:2px solid var(--tdc-text);opacity:.85}
+.pvc-now::after{content:"";position:absolute;left:-6px;bottom:-5px;width:10px;height:10px;border-radius:50%;background:var(--tdc-text);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--tdc-text) 14%,transparent);animation:pvNow 2.4s ease-in-out infinite}
+@keyframes pvNow{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--tdc-text) 0%,transparent)}}
+.pvc-mark{position:absolute;top:-26px;bottom:0;border-left:1.5px dashed var(--tdc-text)}
+.pvc-mark b{position:absolute;top:0;right:6px;font-size:11.5px;font-weight:650;white-space:nowrap;padding:2px 8px;border-radius:999px;
+  background:color-mix(in srgb,var(--tdc-text) 8%,transparent)}
+.pvc-mark.trip{border-color:var(--tdc-blue)}.pvc-mark.trip b{color:var(--tdc-blue)}
+.pvc-mark[data-edge=l] b{right:auto;left:6px}
+.pvc-lim{position:absolute;left:0;right:0;border-top:1.5px dashed var(--tdc-orange)}
+.pvc-lim span{position:absolute;left:8px;bottom:3px;font-size:11px;font-weight:650;color:var(--tdc-orange);white-space:nowrap}
+.pvc-ax{position:absolute;left:0;right:0;top:calc(100% + 8px);height:14px;pointer-events:none}
+.pvc-ax span{position:absolute;transform:translateX(-50%);font-size:11.5px;line-height:14px;color:var(--tdc-muted);white-space:nowrap}
+.pvc-ax span.n{transform:none;color:var(--tdc-text);font-weight:700}
+.pv-dash .sc-axis{margin-top:4px}.pv-dash .sc-axis [data-r=scAxisL]{visibility:hidden}
+/* ---------- phone messages: a settings list instead of chips ---------- */
+.pv-dash .sc-phone{display:none!important}
+.pv-nl{margin-top:16px;border-top:1px solid var(--pv-hair)}
+.pv-nl[hidden]{display:none}
+.pv-nr{display:flex;align-items:center;gap:14px;width:100%;min-width:0;padding:12px 2px;border-bottom:1px solid var(--pv-hair);border-radius:0;text-align:left}
+.pv-nr:hover{background:var(--tdc-hover)}
+.pv-nr>ha-icon{--mdc-icon-size:21px;color:var(--tdc-blue)}
+.pv-nt{display:grid;gap:2px;flex:1;min-width:0}
+.pv-nt b{font-size:15px;font-weight:600}
+.pv-nt small{font-size:13px;line-height:1.35;color:var(--tdc-muted);overflow-wrap:anywhere}
+.pv-tog{position:relative;flex:none;width:46px;height:28px;border-radius:999px;background:color-mix(in srgb,var(--tdc-text) 16%,transparent);transition:background .25s ease}
+.pv-tog::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.pv-nr[aria-checked=true] .pv-tog{background:var(--tdc-blue)}
+.pv-nr[aria-checked=true] .pv-tog::after{transform:translateX(18px)}
+.pv-go{flex:none;padding:7px 14px;border-radius:999px;border:1px solid var(--pv-hair);font-size:13px;font-weight:650;color:var(--tdc-blue);white-space:nowrap}
+.pv-nr[data-armed] .pv-go{border-color:var(--tdc-orange);color:var(--tdc-orange);background:color-mix(in srgb,var(--tdc-orange) 10%,transparent)}
+.pv-chev2{flex:none;width:8px;height:8px;margin-right:6px;border-right:1.6px solid var(--tdc-muted);border-top:1.6px solid var(--tdc-muted);transform:rotate(45deg)}
+@container ttd (max-width:699px){.pv-dash .sc-chart{height:118px}.pvc-b{border-radius:5px 5px 2px 2px}}
+@media (prefers-reduced-motion:reduce){.pvc-now::after{animation:none}.pv-tog,.pv-tog::after{transition:none}}
 @media (prefers-reduced-motion:reduce){.pv-dash[data-enter] *{animation:none!important}.pv-aura,.pv-dash .hero[data-charging] .ring-fill,.pv-fold[data-open] .pv-fi{animation:none}.pv-fb{transition:none}}
 /* ---------- tablet ---------- */
 @container ttd (max-width:1199px){
@@ -405,6 +485,18 @@ function definePremium(Base) {
         monta.after(save);
         this._pv_save = save;
       }
+      // Phone messages as a settings list (the old chip row stays in the DOM, hidden, so nothing else changes).
+      if (r.scPhone) {
+        const nl = document.createElement("div");
+        nl.className = "pv-nl"; nl.hidden = true; nl.setAttribute("role", "group"); nl.setAttribute("aria-label", "Beskeder på mobilen");
+        const row = (attrs, icon, title, ref, end) => `<button type="button" class="pv-nr" ${attrs}>${tpvIcon(icon)}<span class="pv-nt"><b data-pvn="${ref.replace(/S$/, "T")}">${title}</b><small data-pvn="${ref}"></small></span>${end}</button>`;
+        nl.innerHTML = row('role="switch" aria-checked="false" data-scinfo data-pvn="info"', "mdi:cellphone-message", "Besked om planen", "infoS", '<i class="pv-tog" aria-hidden="true"></i>')
+          + row('role="switch" aria-checked="false" data-scphone data-pvn="confirm"', "mdi:cellphone-check", "Bekræft på mobilen", "confirmS", '<i class="pv-tog" aria-hidden="true"></i>')
+          + row('data-pvsend data-pvn="send"', "mdi:send-outline", "Send planen nu", "sendS", '<span class="pv-go" data-pvn="sendGo">Send</span>')
+          + row('data-pvphones data-pvn="phones"', "mdi:cellphone-link", "Sendes til mobilerne", "phonesS", '<i class="pv-chev2" aria-hidden="true"></i>');
+        r.scPhone.after(nl);
+        this._pv_nl = nl;
+      }
       const nav = dash.querySelector(".navlink");
       if (nav) dash.appendChild(nav);
       // The confirm before leaving "Lad nu" while it holds until the car is unplugged.
@@ -414,6 +506,7 @@ function definePremium(Base) {
       r.wrap.appendChild(dlg);
       this._pv.dlg = dlg;
       this._pv.save = this._pv_save || null; delete this._pv_save;
+      this._pv.nl = this._pv_nl || null; delete this._pv_nl;
       for (const el of root.querySelectorAll(".pv-dash [data-r]")) this._r[el.dataset.r] = el;
       if (this._pvEntering || !this._pvEntered) { this._pvEntered = true; this._pvEnter(); }
     }
@@ -604,6 +697,8 @@ function definePremium(Base) {
         this._attrSet(pv.save, "data-tone", res?.more?.charging ? "warn" : null);
       }
 
+      if (pv.nl) this._pvNotify();
+
       // Climate section: inside temperature, target with ±, power and "Klar kl.".
       const cl = (name) => this.shadowRoot.querySelector(`[data-pvcl="${name}"]`);
       if (cl("inside")) {
@@ -647,13 +742,114 @@ function definePremium(Base) {
       return this._pvParentHold;
     }
 
+    /* ------------------------------------------------------------ price chart */
+
+    _applySmart(sc) {
+      super._applySmart(sc);
+      if (this._pv && sc) this._pvChart(sc);
+    }
+
+    /** The plan's prices as soft rounded bars: planned quarters in the theme accent, "nu", Klar kl., hours, min and max. */
+    _pvChart(sc) {
+      const box = this._r.scChart;
+      if (!box || !Array.isArray(sc.chart)) return;
+      const t0 = sc.win?.t0 instanceof Date ? sc.win.t0.getTime() : Number(sc.win?.t0);
+      const t1 = sc.win?.t1 instanceof Date ? sc.win.t1.getTime() : Number(sc.win?.t1);
+      const po = overlay(sc.plans || [], sc.win?.t0, sc.win?.t1);
+      const sig = JSON.stringify([sc.chart, sc.marks, sc.limitLine, po.html, Math.floor(t0 / 60000)]);
+      if (box.dataset.pvsig === sig && box.querySelector(".pvc")) return;
+      box.dataset.pvsig = sig;
+      if (!sc.chart.length) { box.innerHTML = ""; return; }
+      const f = this._format();
+      const prices = sc.chart.map((b) => tpvBarPrice(b.title));
+      const known = prices.filter((p) => p != null);
+      const lo = known.length ? Math.min(...known) : null; const hi = known.length ? Math.max(...known) : null;
+      const iLo = lo != null && hi - lo >= 0.05 ? prices.indexOf(lo) : -1; const iHi = iLo >= 0 ? prices.indexOf(hi) : -1;
+      const edge = (left) => (left < 7 ? ' data-edge="l"' : left > 93 ? ' data-edge="r"' : "");
+      const bars = sc.chart.map((b, i) => {
+        const cls = ["pvc-b", b.on ? "on" : "", b.late ? "late" : "", b.over ? "over" : "", b.dear ? "dear" : "", b.est ? "est" : ""].filter(Boolean).join(" ");
+        const label = i === iLo || i === iHi ? `<em class="${i === iLo ? "lo" : "hi"}"${edge(b.left + b.width / 2)}>${f.number(prices[i], 2)} kr</em>` : "";
+        return `<i class="${cls}" data-gr="y" style="left:${b.left.toFixed(2)}%;width:max(calc(${b.width.toFixed(2)}% - 2px),1px);height:${(Math.max(0.04, b.h) * 88).toFixed(1)}%">${label}</i>`;
+      }).join("");
+      const at = (left) => (Number.isFinite(t0) && Number.isFinite(t1) ? new Date(t0 + (left / 100) * (t1 - t0)) : null);
+      const marks = (sc.marks || []).map((m) => {
+        const d = at(m.left);
+        const text = `${m.kind === "trip" ? "Afgang" : "Klar"}${d ? ` ${f.time(d)}` : ""}`;
+        return `<span class="pvc-mark ${m.kind}" style="left:${m.left.toFixed(2)}%"${m.left < 30 ? ' data-edge="l"' : ""}><b>${tpvEsc(text)}</b></span>`;
+      }).join("");
+      const lim = sc.limitLine ? `<span class="pvc-lim" style="bottom:${(sc.limitLine.h * 88).toFixed(1)}%"><span>Senere ca. ${tpvEsc(sc.limitLine.label)}</span></span>` : "";
+      const grid = [88, 44].map((y) => `<span class="pvc-grid" style="bottom:${y}%"></span>`).join("");
+      const ticks = Number.isFinite(t0) && Number.isFinite(t1) ? tpvHourTicks(t0, t1, (this._r.wrap?.offsetWidth || 1000) < 700 ? 5 : 8) : [];
+      const axis = `<div class="pvc-ax" aria-hidden="true"><span class="n" style="left:0">nu</span>${ticks.map((x) => `<span style="left:${x.left.toFixed(2)}%">${String(x.h).padStart(2, "0")}</span>`).join("")}</div>`;
+      box.innerHTML = `<div class="pvc" role="img" aria-label="Priser og ladetider">${grid}${bars}${lim}${marks}<span class="pvc-now" aria-hidden="true"></span></div>${axis}${po.html ? `<div class="ppo" style="--ppo-b:0px">${po.html}</div>` : ""}`;
+      const layer = box.querySelector(".ppo");
+      if (layer) mountTick(layer, po);
+      if (this._pvEntering) growBars(box);
+    }
+
+    /** The hover/tap point sits on top of the new, taller bars. */
+    _scPoint(fraction) {
+      const point = super._scPoint(fraction);
+      const bars = this._scBars;
+      if (!point || !this._pv || !bars?.length) return point;
+      const x = fraction * 100;
+      const bar = bars.find((b) => x >= b.left && x < b.left + b.width) || bars.reduce((a, b) => (Math.abs(b.left + b.width / 2 - x) < Math.abs(a.left + a.width / 2 - x) ? b : a));
+      return { ...point, y: 1 - Math.max(0.04, bar.h) * 0.88, color: bar.on ? "var(--tdc-blue)" : point.color };
+    }
+
+    /* ------------------------------------------------------------ phone messages */
+
+    _pvNotify() {
+      const nl = this._pv.nl;
+      const sw = this._sc("confirm_on_phone");
+      const show = !!sw && sw.state !== "unavailable";
+      nl.hidden = !show;
+      if (!show) return;
+      const q = (k) => nl.querySelector(`[data-pvn="${k}"]`);
+      const text = (k, v) => { const el = q(k); if (el && el.textContent !== v) el.textContent = v; };
+      const info = this._sc("notify_plan");
+      const infoOn = info && info.state !== "unavailable" ? info.state === "on" : null;
+      q("info").hidden = infoOn == null;
+      q("info").setAttribute("aria-checked", String(!!infoOn));
+      text("infoS", infoOn ? "Du får en besked, når planen er lagt eller ændret." : "Slået fra – du får ingen besked om planen.");
+      const confirmOn = sw.state === "on";
+      q("confirm").setAttribute("aria-checked", String(confirmOn));
+      text("confirmS", confirmOn ? "Planen starter først, når du har sagt ja på mobilen." : "Planen starter af sig selv uden at spørge.");
+      const phones = Array.isArray(sw.attributes?.phones) ? sw.attributes.phones : [];
+      const send = this._sc("send_plan");
+      const canSend = !!phones.length && !!send && send.state !== "unavailable";
+      q("send").hidden = !canSend;
+      const armed = this._armed === "pv:send";
+      this._attrSet(q("send"), "data-armed", armed);
+      text("sendS", armed ? "Tryk igen for at sende planen til mobilen." : "Send den nuværende plan til mobilen igen.");
+      text("sendGo", armed ? "Send nu" : "Send");
+      text("phonesT", phones.length ? `Sendes til ${phones.length} ${phones.length === 1 ? "mobil" : "mobiler"}` : "Ingen mobiler valgt");
+      const names = phones.map(tpvPhoneName).filter(Boolean).join(", ");
+      text("phonesS", phones.length ? `${names || "Valgt i EV Ledger"} · tryk for at vælge` : "Vælg mobiler i EV Ledger under Konfigurer.");
+    }
+
     _pvClick(event) {
-      const target = event.target?.closest?.("[data-pvfold],[data-pvgo],[data-pvhold],[data-pvclmore],[data-scmode]");
+      const target = event.target?.closest?.("[data-pvfold],[data-pvgo],[data-pvhold],[data-pvclmore],[data-pvsend],[data-pvphones],[data-scmode]");
       if (!target) {
         if (event.target === this._pv?.dlg) { this._pv.dlg.close?.(); event.stopImmediatePropagation(); }
         return;
       }
       const ds = target.dataset;
+      if (ds.pvsend != null) {
+        event.stopImmediatePropagation();
+        // Second tap sends: the first only asks (4 s, like the card's other confirms).
+        if (this._armed === "pv:send") { this._disarm(false); this._scCall("send_plan", "button", "press"); }
+        else { this._disarm(false); this._armed = "pv:send"; clearTimeout(this._armTimer); this._armTimer = setTimeout(() => this._disarm(true), 4000); }
+        this._pvNotify();
+        return;
+      }
+      if (ds.pvphones != null) {
+        event.stopImmediatePropagation();
+        // The phones are chosen in EV Ledger's own options.
+        const path = "/config/integrations/integration/evledger";
+        try { window.history.pushState(null, "", path); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); } catch (e) { /* not in HA */ }
+        return;
+      }
       if (ds.pvfold || ds.pvgo) {
         event.stopImmediatePropagation();
         const key = ds.pvfold || ds.pvgo;

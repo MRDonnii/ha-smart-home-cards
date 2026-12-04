@@ -10335,6 +10335,155 @@ if (!window.customCards.some((card) => card.type === TTD_TAG)) {
   });
 }
 
+// src/shared/entry-anim.js
+var EASE = "cubic-bezier(.16,1,.3,1)";
+var COUNT_MS = 1300;
+var GROW_MS = 1600;
+var REVEAL_MS = 900;
+function animOn() {
+  try {
+    if (typeof window === "undefined" || typeof document === "undefined") return false;
+    if (window.__thNoEntryAnim) return false;
+    if (document.documentElement && document.documentElement.hasAttribute("data-th-no-entry-anim")) return false;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+var fmtCache = {};
+var nf = (d) => fmtCache[d] || (fmtCache[d] = new Intl.NumberFormat("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }));
+function numNode(el) {
+  for (const n of el.childNodes) if (n.nodeType === 3) return n;
+  return el.insertBefore(document.createTextNode(""), el.firstChild);
+}
+function countUp(el, from, to, format = (v) => nf(0).format(v), { delay = 0, ms = COUNT_MS } = {}) {
+  if (!el || !Number.isFinite(to)) return;
+  const node = numNode(el);
+  if (from == null) from = el._eaV;
+  if (!Number.isFinite(from)) from = to;
+  const id = el._eaId = (el._eaId || 0) + 1;
+  el._eaV = to;
+  if (!animOn() || Math.abs(from - to) < 1e-9) {
+    node.data = format(to);
+    return;
+  }
+  node.data = format(from);
+  const t0 = performance.now() + delay;
+  const step = (t) => {
+    if (el._eaId !== id) return;
+    const p = Math.max(0, Math.min(1, (t - t0) / ms)), k3 = 1 - Math.pow(1 - p, 4);
+    node.data = format(p >= 1 ? to : from + (to - from) * k3);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+var run = (el, frames, o) => {
+  try {
+    return el.animate(frames, { duration: GROW_MS, easing: EASE, fill: "backwards", ...o });
+  } catch (e) {
+    return null;
+  }
+};
+function grow(el, axis2, from, delay) {
+  if (axis2 === "x") {
+    const to = el.style.width;
+    if (from !== to) run(el, [{ width: from }, { width: to }], { delay });
+  } else if (axis2 === "left") {
+    const to = el.style.left;
+    if (from !== to) run(el, [{ left: from }, { left: to }], { delay });
+  } else if (axis2 === "y") run(el, [{ height: "0%" }, { height: el.style.height }], { delay, duration: 1100 });
+  else if (axis2 === "clip") run(el, [{ clipPath: "inset(-20px 100% -20px 0)" }, { clipPath: "inset(-20px -20px -20px 0)" }], { delay });
+}
+function growBars(container, sel = "[data-gr]", delay = 0) {
+  if (!animOn()) return;
+  let i = 0;
+  for (const el of container.querySelectorAll(sel)) grow(el, el.dataset.gr || "x", "0%", delay + i++ * 20);
+}
+function drawRing(el, from = 0, delay = 0) {
+  if (!el || !animOn()) return;
+  const [len, c2] = (el.getAttribute("stroke-dasharray") || "").split(/[ ,]+/).map(Number);
+  if (!Number.isFinite(len) || !Number.isFinite(c2) || Math.abs(len - from) < 0.05) return;
+  run(el, [{ strokeDasharray: `${from} ${c2}` }, { strokeDasharray: `${len} ${c2}` }], { delay });
+}
+function reveal(els, { step = 90, max = 4, base = 0 } = {}) {
+  if (!animOn()) return;
+  let i = 0;
+  for (const el of els) {
+    const delay = base + Math.min(i++, max) * step;
+    el._eaDelay = delay;
+    run(el, [{ opacity: 0, transform: "translateY(16px) scale(.985)", filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "none" }], { delay, duration: REVEAL_MS });
+  }
+}
+var GROUPS = { row: { step: 70, max: 8, base: 250 } };
+var delayOf = (el) => {
+  const b = el.closest && el.closest("[data-rv]");
+  return b && b._eaDelay || 0;
+};
+function paint(root, store3, enter, blocks = "") {
+  if (!root) return;
+  const on = animOn();
+  if (enter && on) {
+    const groups = {};
+    for (const el of root.querySelectorAll(blocks ? "[data-rv]," + blocks : "[data-rv]")) (groups[el.dataset.rv || ""] = groups[el.dataset.rv || ""] || []).push(el);
+    for (const g in groups) reveal(groups[g], GROUPS[g]);
+  }
+  for (const el of root.querySelectorAll("[data-ct]")) {
+    const key2 = el.dataset.ct, to = parseFloat(el.dataset.v), d = +el.dataset.d || 0, prev = store3[key2];
+    if (!Number.isFinite(to)) continue;
+    store3[key2] = to;
+    el._eaV = enter ? 0 : prev;
+    if (!on || !enter && prev == null) continue;
+    countUp(el, enter ? 0 : prev, to, (v) => (el.dataset.p || "") + nf(d).format(v) + (el.dataset.s || ""), { delay: enter ? delayOf(el) / 3 : 0 });
+  }
+  const ys = /* @__PURE__ */ new Map();
+  for (const el of root.querySelectorAll("[data-gr]")) {
+    const ax = el.dataset.gr, key2 = el.dataset.k, cur = ax === "left" ? el.style.left : el.style.width, prev = key2 ? store3[key2] : void 0;
+    if (key2) store3[key2] = cur;
+    if (!on) continue;
+    if (enter) {
+      const n = (ys.get(el.parentNode) || 0) + 1;
+      ys.set(el.parentNode, n);
+      grow(el, ax, "0%", delayOf(el) / 2 + 100 + (ax === "y" ? Math.min(n * 18, 700) : 0));
+    } else if ((ax === "x" || ax === "left") && prev != null && prev !== cur) grow(el, ax, prev, 0);
+  }
+  for (const el of root.querySelectorAll("[data-ring]")) {
+    const key2 = "ring:" + el.dataset.ring, len = parseFloat((el.getAttribute("stroke-dasharray") || "").split(/[ ,]+/)[0]), prev = store3[key2];
+    store3[key2] = len;
+    if (!on || !Number.isFinite(len)) continue;
+    if (enter) drawRing(el, 0, delayOf(el) / 2 + 50);
+    else if (prev != null && Math.abs(prev - len) > 0.05) drawRing(el, prev, 0);
+  }
+}
+var shown = (h) => {
+  if (!h.isConnected || h.getClientRects && !h.getClientRects().length) return false;
+  const r = h.getBoundingClientRect();
+  return r.bottom > 0 && r.top < (innerHeight || 1e4);
+};
+function onEnter(host, cb) {
+  const st = { armed: true, poke() {
+    if (st.armed && shown(host)) {
+      st.armed = false;
+      cb();
+    }
+  }, dispose() {
+    if (io) io.disconnect();
+    io = null;
+    st.armed = false;
+  } };
+  let io = null;
+  if (typeof IntersectionObserver !== "undefined") {
+    io = new IntersectionObserver((en2) => {
+      for (const e of en2) {
+        if (e.isIntersecting) st.poke();
+        else if (host.getClientRects && !host.getClientRects().length) st.armed = true;
+      }
+    });
+    io.observe(host);
+  }
+  return st;
+}
+
 // src/cards/th-tesla-premium-card/th-tesla-premium-card.js
 var TPV_TAG = "th-tesla-premium-card";
 var TPV_VERSION = "0.1.0";
@@ -10419,6 +10568,30 @@ function tpvSaving({ plan = {}, plannedCost, plannedEnergy, mode, nowMs = Date.n
     out.wait = { amount: limitSaving, at: cheaper ? Date.parse(cheaper.start) : null };
   }
   return out.more || out.wait ? out : null;
+}
+function tpvBarPrice(title) {
+  const m = /·\s*(-?[\d.]*\d(?:,\d+)?)\s*kr\/kWh/.exec(String(title || ""));
+  return m ? Number(m[1].replace(/\./g, "").replace(",", ".")) : null;
+}
+function tpvHourTicks(t0, t1, max = 7) {
+  const span2 = (t1 - t0) / 36e5;
+  if (!(span2 > 0)) return [];
+  const step = [1, 2, 3, 4, 6, 12].find((s) => span2 / s <= max) || 24;
+  const out = [];
+  const d = new Date(t0);
+  d.setMinutes(0, 0, 0);
+  for (let t = d.getTime() + 36e5; t < t1; t += 36e5) {
+    const h = new Date(t).getHours();
+    if (h % step) continue;
+    const left2 = (t - t0) / (t1 - t0) * 100;
+    if (left2 > 6 && left2 < 96) out.push({ left: left2, h });
+  }
+  return out;
+}
+function tpvPhoneName(id) {
+  const s = String(id || "").replace(/^notify\./, "").replace(/^mobile_app_/, "").replace(/_/g, " ").trim();
+  const t = s.replace(/\biphone\b/gi, "iPhone").replace(/\bipad\b/gi, "iPad");
+  return t ? t[0].toUpperCase() + t.slice(1) : "";
 }
 var TPV_FOLDS = [
   ["charge", "mdi:ev-station", "Opladning"],
@@ -10620,6 +10793,55 @@ var TPV_STYLES = `
 @keyframes pvUp{from{opacity:0;transform:translateY(12px)}}
 @keyframes pvGrow{from{transform:scaleY(0)}}
 @keyframes pvGrowX{from{transform:scaleX(0)}}
+/* ---------- Smart opladning: the price chart ---------- */
+.pv-dash .sc-chart{height:150px;margin:30px 0 26px;overflow:visible}
+.pv-dash .sc-chart>.pvc{position:absolute;inset:0}
+.pvc-grid{position:absolute;left:0;right:0;height:0;border-top:1px dashed color-mix(in srgb,var(--tdc-text) 9%,transparent)}
+.pvc-b{position:absolute;bottom:0;border-radius:7px 7px 3px 3px;min-height:4px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--tdc-text) 22%,transparent),color-mix(in srgb,var(--tdc-text) 8%,transparent))}
+.pvc-b.on{background:linear-gradient(180deg,color-mix(in srgb,var(--tdc-blue) 70%,#fff),var(--tdc-blue) 55%,color-mix(in srgb,var(--tdc-blue) 45%,transparent));
+  box-shadow:0 8px 18px -8px color-mix(in srgb,var(--tdc-blue) 80%,transparent)}
+.pvc-b.on.late{background:linear-gradient(180deg,color-mix(in srgb,var(--tdc-green) 65%,#fff),color-mix(in srgb,var(--tdc-green) 50%,transparent))}
+.pvc-b.dear{box-shadow:inset 0 2px 0 color-mix(in srgb,var(--tdc-orange) 85%,transparent),0 8px 18px -8px color-mix(in srgb,var(--tdc-blue) 80%,transparent)}
+.pvc-b.over{box-shadow:inset 0 2px 0 color-mix(in srgb,var(--tdc-orange) 55%,transparent)}
+.pvc-b.est{opacity:.55}
+.pvc-b em{position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);font-style:normal;font-size:11.5px;font-weight:650;white-space:nowrap;color:var(--tdc-muted);padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--primary-background-color,#fff) 88%,transparent);box-shadow:0 2px 8px -4px rgba(15,23,42,.35)}
+.pvc-b em.lo{color:var(--tdc-green)}
+.pvc-b em[data-edge=l]{left:0;transform:none}.pvc-b em[data-edge=r]{left:auto;right:0;transform:none}
+.pvc-now{position:absolute;left:0;top:-8px;bottom:0;border-left:2px solid var(--tdc-text);opacity:.85}
+.pvc-now::after{content:"";position:absolute;left:-6px;bottom:-5px;width:10px;height:10px;border-radius:50%;background:var(--tdc-text);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--tdc-text) 14%,transparent);animation:pvNow 2.4s ease-in-out infinite}
+@keyframes pvNow{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--tdc-text) 0%,transparent)}}
+.pvc-mark{position:absolute;top:-26px;bottom:0;border-left:1.5px dashed var(--tdc-text)}
+.pvc-mark b{position:absolute;top:0;right:6px;font-size:11.5px;font-weight:650;white-space:nowrap;padding:2px 8px;border-radius:999px;
+  background:color-mix(in srgb,var(--tdc-text) 8%,transparent)}
+.pvc-mark.trip{border-color:var(--tdc-blue)}.pvc-mark.trip b{color:var(--tdc-blue)}
+.pvc-mark[data-edge=l] b{right:auto;left:6px}
+.pvc-lim{position:absolute;left:0;right:0;border-top:1.5px dashed var(--tdc-orange)}
+.pvc-lim span{position:absolute;left:8px;bottom:3px;font-size:11px;font-weight:650;color:var(--tdc-orange);white-space:nowrap}
+.pvc-ax{position:absolute;left:0;right:0;top:calc(100% + 8px);height:14px;pointer-events:none}
+.pvc-ax span{position:absolute;transform:translateX(-50%);font-size:11.5px;line-height:14px;color:var(--tdc-muted);white-space:nowrap}
+.pvc-ax span.n{transform:none;color:var(--tdc-text);font-weight:700}
+.pv-dash .sc-axis{margin-top:4px}.pv-dash .sc-axis [data-r=scAxisL]{visibility:hidden}
+/* ---------- phone messages: a settings list instead of chips ---------- */
+.pv-dash .sc-phone{display:none!important}
+.pv-nl{margin-top:16px;border-top:1px solid var(--pv-hair)}
+.pv-nl[hidden]{display:none}
+.pv-nr{display:flex;align-items:center;gap:14px;width:100%;min-width:0;padding:12px 2px;border-bottom:1px solid var(--pv-hair);border-radius:0;text-align:left}
+.pv-nr:hover{background:var(--tdc-hover)}
+.pv-nr>ha-icon{--mdc-icon-size:21px;color:var(--tdc-blue)}
+.pv-nt{display:grid;gap:2px;flex:1;min-width:0}
+.pv-nt b{font-size:15px;font-weight:600}
+.pv-nt small{font-size:13px;line-height:1.35;color:var(--tdc-muted);overflow-wrap:anywhere}
+.pv-tog{position:relative;flex:none;width:46px;height:28px;border-radius:999px;background:color-mix(in srgb,var(--tdc-text) 16%,transparent);transition:background .25s ease}
+.pv-tog::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.pv-nr[aria-checked=true] .pv-tog{background:var(--tdc-blue)}
+.pv-nr[aria-checked=true] .pv-tog::after{transform:translateX(18px)}
+.pv-go{flex:none;padding:7px 14px;border-radius:999px;border:1px solid var(--pv-hair);font-size:13px;font-weight:650;color:var(--tdc-blue);white-space:nowrap}
+.pv-nr[data-armed] .pv-go{border-color:var(--tdc-orange);color:var(--tdc-orange);background:color-mix(in srgb,var(--tdc-orange) 10%,transparent)}
+.pv-chev2{flex:none;width:8px;height:8px;margin-right:6px;border-right:1.6px solid var(--tdc-muted);border-top:1.6px solid var(--tdc-muted);transform:rotate(45deg)}
+@container ttd (max-width:699px){.pv-dash .sc-chart{height:118px}.pvc-b{border-radius:5px 5px 2px 2px}}
+@media (prefers-reduced-motion:reduce){.pvc-now::after{animation:none}.pv-tog,.pv-tog::after{transition:none}}
 @media (prefers-reduced-motion:reduce){.pv-dash[data-enter] *{animation:none!important}.pv-aura,.pv-dash .hero[data-charging] .ring-fill,.pv-fold[data-open] .pv-fi{animation:none}.pv-fb{transition:none}}
 /* ---------- tablet ---------- */
 @container ttd (max-width:1199px){
@@ -10737,6 +10959,17 @@ function definePremium(Base) {
         monta.after(save);
         this._pv_save = save;
       }
+      if (r.scPhone) {
+        const nl = document.createElement("div");
+        nl.className = "pv-nl";
+        nl.hidden = true;
+        nl.setAttribute("role", "group");
+        nl.setAttribute("aria-label", "Beskeder p\xE5 mobilen");
+        const row = (attrs, icon7, title, ref, end) => `<button type="button" class="pv-nr" ${attrs}>${tpvIcon(icon7)}<span class="pv-nt"><b data-pvn="${ref.replace(/S$/, "T")}">${title}</b><small data-pvn="${ref}"></small></span>${end}</button>`;
+        nl.innerHTML = row('role="switch" aria-checked="false" data-scinfo data-pvn="info"', "mdi:cellphone-message", "Besked om planen", "infoS", '<i class="pv-tog" aria-hidden="true"></i>') + row('role="switch" aria-checked="false" data-scphone data-pvn="confirm"', "mdi:cellphone-check", "Bekr\xE6ft p\xE5 mobilen", "confirmS", '<i class="pv-tog" aria-hidden="true"></i>') + row('data-pvsend data-pvn="send"', "mdi:send-outline", "Send planen nu", "sendS", '<span class="pv-go" data-pvn="sendGo">Send</span>') + row('data-pvphones data-pvn="phones"', "mdi:cellphone-link", "Sendes til mobilerne", "phonesS", '<i class="pv-chev2" aria-hidden="true"></i>');
+        r.scPhone.after(nl);
+        this._pv_nl = nl;
+      }
       const nav = dash.querySelector(".navlink");
       if (nav) dash.appendChild(nav);
       const dlg = document.createElement("dialog");
@@ -10747,6 +10980,8 @@ function definePremium(Base) {
       this._pv.dlg = dlg;
       this._pv.save = this._pv_save || null;
       delete this._pv_save;
+      this._pv.nl = this._pv_nl || null;
+      delete this._pv_nl;
       for (const el of root.querySelectorAll(".pv-dash [data-r]")) this._r[el.dataset.r] = el;
       if (this._pvEntering || !this._pvEntered) {
         this._pvEntered = true;
@@ -10944,6 +11179,7 @@ function definePremium(Base) {
         pv2.save.hidden = !html || !plugged;
         this._attrSet(pv2.save, "data-tone", res?.more?.charging ? "warn" : null);
       }
+      if (pv2.nl) this._pvNotify();
       const cl = (name) => this.shadowRoot.querySelector(`[data-pvcl="${name}"]`);
       if (cl("inside")) {
         cl("inside").textContent = m.hero?.inside || "\u2014";
@@ -10983,8 +11219,96 @@ function definePremium(Base) {
       }
       return this._pvParentHold;
     }
+    /* ------------------------------------------------------------ price chart */
+    _applySmart(sc) {
+      super._applySmart(sc);
+      if (this._pv && sc) this._pvChart(sc);
+    }
+    /** The plan's prices as soft rounded bars: planned quarters in the theme accent, "nu", Klar kl., hours, min and max. */
+    _pvChart(sc) {
+      const box = this._r.scChart;
+      if (!box || !Array.isArray(sc.chart)) return;
+      const t0 = sc.win?.t0 instanceof Date ? sc.win.t0.getTime() : Number(sc.win?.t0);
+      const t1 = sc.win?.t1 instanceof Date ? sc.win.t1.getTime() : Number(sc.win?.t1);
+      const po = overlay2(sc.plans || [], sc.win?.t0, sc.win?.t1);
+      const sig = JSON.stringify([sc.chart, sc.marks, sc.limitLine, po.html, Math.floor(t0 / 6e4)]);
+      if (box.dataset.pvsig === sig && box.querySelector(".pvc")) return;
+      box.dataset.pvsig = sig;
+      if (!sc.chart.length) {
+        box.innerHTML = "";
+        return;
+      }
+      const f = this._format();
+      const prices = sc.chart.map((b) => tpvBarPrice(b.title));
+      const known = prices.filter((p) => p != null);
+      const lo = known.length ? Math.min(...known) : null;
+      const hi3 = known.length ? Math.max(...known) : null;
+      const iLo = lo != null && hi3 - lo >= 0.05 ? prices.indexOf(lo) : -1;
+      const iHi = iLo >= 0 ? prices.indexOf(hi3) : -1;
+      const edge = (left2) => left2 < 7 ? ' data-edge="l"' : left2 > 93 ? ' data-edge="r"' : "";
+      const bars = sc.chart.map((b, i) => {
+        const cls = ["pvc-b", b.on ? "on" : "", b.late ? "late" : "", b.over ? "over" : "", b.dear ? "dear" : "", b.est ? "est" : ""].filter(Boolean).join(" ");
+        const label2 = i === iLo || i === iHi ? `<em class="${i === iLo ? "lo" : "hi"}"${edge(b.left + b.width / 2)}>${f.number(prices[i], 2)} kr</em>` : "";
+        return `<i class="${cls}" data-gr="y" style="left:${b.left.toFixed(2)}%;width:max(calc(${b.width.toFixed(2)}% - 2px),1px);height:${(Math.max(0.04, b.h) * 88).toFixed(1)}%">${label2}</i>`;
+      }).join("");
+      const at = (left2) => Number.isFinite(t0) && Number.isFinite(t1) ? new Date(t0 + left2 / 100 * (t1 - t0)) : null;
+      const marks = (sc.marks || []).map((m) => {
+        const d = at(m.left);
+        const text2 = `${m.kind === "trip" ? "Afgang" : "Klar"}${d ? ` ${f.time(d)}` : ""}`;
+        return `<span class="pvc-mark ${m.kind}" style="left:${m.left.toFixed(2)}%"${m.left < 30 ? ' data-edge="l"' : ""}><b>${tpvEsc(text2)}</b></span>`;
+      }).join("");
+      const lim = sc.limitLine ? `<span class="pvc-lim" style="bottom:${(sc.limitLine.h * 88).toFixed(1)}%"><span>Senere ca. ${tpvEsc(sc.limitLine.label)}</span></span>` : "";
+      const grid = [88, 44].map((y) => `<span class="pvc-grid" style="bottom:${y}%"></span>`).join("");
+      const ticks2 = Number.isFinite(t0) && Number.isFinite(t1) ? tpvHourTicks(t0, t1, (this._r.wrap?.offsetWidth || 1e3) < 700 ? 5 : 8) : [];
+      const axis2 = `<div class="pvc-ax" aria-hidden="true"><span class="n" style="left:0">nu</span>${ticks2.map((x) => `<span style="left:${x.left.toFixed(2)}%">${String(x.h).padStart(2, "0")}</span>`).join("")}</div>`;
+      box.innerHTML = `<div class="pvc" role="img" aria-label="Priser og ladetider">${grid}${bars}${lim}${marks}<span class="pvc-now" aria-hidden="true"></span></div>${axis2}${po.html ? `<div class="ppo" style="--ppo-b:0px">${po.html}</div>` : ""}`;
+      const layer = box.querySelector(".ppo");
+      if (layer) mountTick(layer, po);
+      if (this._pvEntering) growBars(box);
+    }
+    /** The hover/tap point sits on top of the new, taller bars. */
+    _scPoint(fraction) {
+      const point = super._scPoint(fraction);
+      const bars = this._scBars;
+      if (!point || !this._pv || !bars?.length) return point;
+      const x = fraction * 100;
+      const bar = bars.find((b) => x >= b.left && x < b.left + b.width) || bars.reduce((a, b) => Math.abs(b.left + b.width / 2 - x) < Math.abs(a.left + a.width / 2 - x) ? b : a);
+      return { ...point, y: 1 - Math.max(0.04, bar.h) * 0.88, color: bar.on ? "var(--tdc-blue)" : point.color };
+    }
+    /* ------------------------------------------------------------ phone messages */
+    _pvNotify() {
+      const nl = this._pv.nl;
+      const sw = this._sc("confirm_on_phone");
+      const show2 = !!sw && sw.state !== "unavailable";
+      nl.hidden = !show2;
+      if (!show2) return;
+      const q = (k3) => nl.querySelector(`[data-pvn="${k3}"]`);
+      const text2 = (k3, v) => {
+        const el = q(k3);
+        if (el && el.textContent !== v) el.textContent = v;
+      };
+      const info = this._sc("notify_plan");
+      const infoOn = info && info.state !== "unavailable" ? info.state === "on" : null;
+      q("info").hidden = infoOn == null;
+      q("info").setAttribute("aria-checked", String(!!infoOn));
+      text2("infoS", infoOn ? "Du f\xE5r en besked, n\xE5r planen er lagt eller \xE6ndret." : "Sl\xE5et fra \u2013 du f\xE5r ingen besked om planen.");
+      const confirmOn = sw.state === "on";
+      q("confirm").setAttribute("aria-checked", String(confirmOn));
+      text2("confirmS", confirmOn ? "Planen starter f\xF8rst, n\xE5r du har sagt ja p\xE5 mobilen." : "Planen starter af sig selv uden at sp\xF8rge.");
+      const phones = Array.isArray(sw.attributes?.phones) ? sw.attributes.phones : [];
+      const send = this._sc("send_plan");
+      const canSend = !!phones.length && !!send && send.state !== "unavailable";
+      q("send").hidden = !canSend;
+      const armed = this._armed === "pv:send";
+      this._attrSet(q("send"), "data-armed", armed);
+      text2("sendS", armed ? "Tryk igen for at sende planen til mobilen." : "Send den nuv\xE6rende plan til mobilen igen.");
+      text2("sendGo", armed ? "Send nu" : "Send");
+      text2("phonesT", phones.length ? `Sendes til ${phones.length} ${phones.length === 1 ? "mobil" : "mobiler"}` : "Ingen mobiler valgt");
+      const names2 = phones.map(tpvPhoneName).filter(Boolean).join(", ");
+      text2("phonesS", phones.length ? `${names2 || "Valgt i EV Ledger"} \xB7 tryk for at v\xE6lge` : "V\xE6lg mobiler i EV Ledger under Konfigurer.");
+    }
     _pvClick(event) {
-      const target2 = event.target?.closest?.("[data-pvfold],[data-pvgo],[data-pvhold],[data-pvclmore],[data-scmode]");
+      const target2 = event.target?.closest?.("[data-pvfold],[data-pvgo],[data-pvhold],[data-pvclmore],[data-pvsend],[data-pvphones],[data-scmode]");
       if (!target2) {
         if (event.target === this._pv?.dlg) {
           this._pv.dlg.close?.();
@@ -10993,6 +11317,30 @@ function definePremium(Base) {
         return;
       }
       const ds = target2.dataset;
+      if (ds.pvsend != null) {
+        event.stopImmediatePropagation();
+        if (this._armed === "pv:send") {
+          this._disarm(false);
+          this._scCall("send_plan", "button", "press");
+        } else {
+          this._disarm(false);
+          this._armed = "pv:send";
+          clearTimeout(this._armTimer);
+          this._armTimer = setTimeout(() => this._disarm(true), 4e3);
+        }
+        this._pvNotify();
+        return;
+      }
+      if (ds.pvphones != null) {
+        event.stopImmediatePropagation();
+        const path = "/config/integrations/integration/evledger";
+        try {
+          window.history.pushState(null, "", path);
+          window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+        } catch (e) {
+        }
+        return;
+      }
       if (ds.pvfold || ds.pvgo) {
         event.stopImmediatePropagation();
         const key2 = ds.pvfold || ds.pvgo;
@@ -13139,150 +13487,6 @@ if (!customElements.get("ha-tesla-glance-card")) customElements.define("ha-tesla
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-tesla-glance-card", name: "HA Tesla Glance Card", description: "Lille forsidekort med batteri, r\xE6kkevidde, opladning og forbrug", preview: true });
 console.info(`%c HA TESLA GLANCE %c v${VERSION6} `, "color:white;background:#cc0000;font-weight:700", "color:#ffb4b4;background:#111827");
-
-// src/shared/entry-anim.js
-var EASE = "cubic-bezier(.16,1,.3,1)";
-var COUNT_MS = 1300;
-var GROW_MS = 1600;
-var REVEAL_MS = 900;
-function animOn() {
-  try {
-    if (typeof window === "undefined" || typeof document === "undefined") return false;
-    if (window.__thNoEntryAnim) return false;
-    if (document.documentElement && document.documentElement.hasAttribute("data-th-no-entry-anim")) return false;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-var fmtCache = {};
-var nf = (d) => fmtCache[d] || (fmtCache[d] = new Intl.NumberFormat("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }));
-function numNode(el) {
-  for (const n of el.childNodes) if (n.nodeType === 3) return n;
-  return el.insertBefore(document.createTextNode(""), el.firstChild);
-}
-function countUp(el, from, to, format = (v) => nf(0).format(v), { delay = 0, ms = COUNT_MS } = {}) {
-  if (!el || !Number.isFinite(to)) return;
-  const node = numNode(el);
-  if (from == null) from = el._eaV;
-  if (!Number.isFinite(from)) from = to;
-  const id = el._eaId = (el._eaId || 0) + 1;
-  el._eaV = to;
-  if (!animOn() || Math.abs(from - to) < 1e-9) {
-    node.data = format(to);
-    return;
-  }
-  node.data = format(from);
-  const t0 = performance.now() + delay;
-  const step = (t) => {
-    if (el._eaId !== id) return;
-    const p = Math.max(0, Math.min(1, (t - t0) / ms)), k3 = 1 - Math.pow(1 - p, 4);
-    node.data = format(p >= 1 ? to : from + (to - from) * k3);
-    if (p < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-var run = (el, frames, o) => {
-  try {
-    return el.animate(frames, { duration: GROW_MS, easing: EASE, fill: "backwards", ...o });
-  } catch (e) {
-    return null;
-  }
-};
-function grow(el, axis2, from, delay) {
-  if (axis2 === "x") {
-    const to = el.style.width;
-    if (from !== to) run(el, [{ width: from }, { width: to }], { delay });
-  } else if (axis2 === "left") {
-    const to = el.style.left;
-    if (from !== to) run(el, [{ left: from }, { left: to }], { delay });
-  } else if (axis2 === "y") run(el, [{ height: "0%" }, { height: el.style.height }], { delay, duration: 1100 });
-  else if (axis2 === "clip") run(el, [{ clipPath: "inset(-20px 100% -20px 0)" }, { clipPath: "inset(-20px -20px -20px 0)" }], { delay });
-}
-function drawRing(el, from = 0, delay = 0) {
-  if (!el || !animOn()) return;
-  const [len, c2] = (el.getAttribute("stroke-dasharray") || "").split(/[ ,]+/).map(Number);
-  if (!Number.isFinite(len) || !Number.isFinite(c2) || Math.abs(len - from) < 0.05) return;
-  run(el, [{ strokeDasharray: `${from} ${c2}` }, { strokeDasharray: `${len} ${c2}` }], { delay });
-}
-function reveal(els, { step = 90, max = 4, base = 0 } = {}) {
-  if (!animOn()) return;
-  let i = 0;
-  for (const el of els) {
-    const delay = base + Math.min(i++, max) * step;
-    el._eaDelay = delay;
-    run(el, [{ opacity: 0, transform: "translateY(16px) scale(.985)", filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "none" }], { delay, duration: REVEAL_MS });
-  }
-}
-var GROUPS = { row: { step: 70, max: 8, base: 250 } };
-var delayOf = (el) => {
-  const b = el.closest && el.closest("[data-rv]");
-  return b && b._eaDelay || 0;
-};
-function paint(root, store3, enter, blocks = "") {
-  if (!root) return;
-  const on = animOn();
-  if (enter && on) {
-    const groups = {};
-    for (const el of root.querySelectorAll(blocks ? "[data-rv]," + blocks : "[data-rv]")) (groups[el.dataset.rv || ""] = groups[el.dataset.rv || ""] || []).push(el);
-    for (const g in groups) reveal(groups[g], GROUPS[g]);
-  }
-  for (const el of root.querySelectorAll("[data-ct]")) {
-    const key2 = el.dataset.ct, to = parseFloat(el.dataset.v), d = +el.dataset.d || 0, prev = store3[key2];
-    if (!Number.isFinite(to)) continue;
-    store3[key2] = to;
-    el._eaV = enter ? 0 : prev;
-    if (!on || !enter && prev == null) continue;
-    countUp(el, enter ? 0 : prev, to, (v) => (el.dataset.p || "") + nf(d).format(v) + (el.dataset.s || ""), { delay: enter ? delayOf(el) / 3 : 0 });
-  }
-  const ys = /* @__PURE__ */ new Map();
-  for (const el of root.querySelectorAll("[data-gr]")) {
-    const ax = el.dataset.gr, key2 = el.dataset.k, cur = ax === "left" ? el.style.left : el.style.width, prev = key2 ? store3[key2] : void 0;
-    if (key2) store3[key2] = cur;
-    if (!on) continue;
-    if (enter) {
-      const n = (ys.get(el.parentNode) || 0) + 1;
-      ys.set(el.parentNode, n);
-      grow(el, ax, "0%", delayOf(el) / 2 + 100 + (ax === "y" ? Math.min(n * 18, 700) : 0));
-    } else if ((ax === "x" || ax === "left") && prev != null && prev !== cur) grow(el, ax, prev, 0);
-  }
-  for (const el of root.querySelectorAll("[data-ring]")) {
-    const key2 = "ring:" + el.dataset.ring, len = parseFloat((el.getAttribute("stroke-dasharray") || "").split(/[ ,]+/)[0]), prev = store3[key2];
-    store3[key2] = len;
-    if (!on || !Number.isFinite(len)) continue;
-    if (enter) drawRing(el, 0, delayOf(el) / 2 + 50);
-    else if (prev != null && Math.abs(prev - len) > 0.05) drawRing(el, prev, 0);
-  }
-}
-var shown = (h) => {
-  if (!h.isConnected || h.getClientRects && !h.getClientRects().length) return false;
-  const r = h.getBoundingClientRect();
-  return r.bottom > 0 && r.top < (innerHeight || 1e4);
-};
-function onEnter(host, cb) {
-  const st = { armed: true, poke() {
-    if (st.armed && shown(host)) {
-      st.armed = false;
-      cb();
-    }
-  }, dispose() {
-    if (io) io.disconnect();
-    io = null;
-    st.armed = false;
-  } };
-  let io = null;
-  if (typeof IntersectionObserver !== "undefined") {
-    io = new IntersectionObserver((en2) => {
-      for (const e of en2) {
-        if (e.isIntersecting) st.poke();
-        else if (host.getClientRects && !host.getClientRects().length) st.armed = true;
-      }
-    });
-    io.observe(host);
-  }
-  return st;
-}
 
 // src/cards/ha-ev-simple-card/ha-ev-simple-card.js
 var DEAD2 = /* @__PURE__ */ new Set(["unavailable", "unknown", "none", ""]);
