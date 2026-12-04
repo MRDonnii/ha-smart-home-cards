@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.407 */
+/* MRDonnii Smart Home Cards v0.5.408 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -11420,7 +11420,7 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 .bar{position:relative;height:10px;border-radius:10px;background:rgba(255,255,255,.07);margin:18px 4px 0}
 .bar b{position:absolute;inset:0 auto 0 0;border-radius:10px;background:linear-gradient(90deg,rgba(63,201,139,.45),#6be3a8)}
 .bar i{position:absolute;top:-6px;bottom:-6px;width:4px;margin-left:-2px;border-radius:4px;background:var(--gold);box-shadow:0 0 10px var(--gold)}
-@media(max-width:1100px){:host{padding:max(10px,env(safe-area-inset-top)) 0 112px}}
+@media(max-width:1100px){:host{padding:calc(env(safe-area-inset-top,0px) + 14px) 0 112px}}
 @media(max-width:420px){.w{padding:20px 14px 16px}.say{font-size:20px}.tile{padding:14px 12px 13px}.tile .t{gap:7px}.tile .t .k{letter-spacing:.1em}.tile .v{font-size:30px}
   .stp{grid-template-columns:66px minmax(0,1fr) 66px}.rb{width:66px;height:66px;border-radius:20px}.b .bl{font-size:17px}.b .s{font-size:12px}.seg button{gap:7px;padding:8px 6px}.seg .ico{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -44875,6 +44875,11 @@ var HaHomeStatusCard = class extends HTMLElement {
       :host([v2]) .item:not(.security) :is(.value,.detail){--bleed:var(--vb);margin-inline:calc(-1 * var(--vb));padding-inline:var(--vb);max-width:none;text-overflow:clip}
       /* Room for descenders (g, p, y) under the title; the font draws below its line box (Claude AI, 2026-12-03). */
       :host([v2]) .item:not(.security) .value{padding-block:2px 4px;margin-block:-2px -4px}
+      /* The security tile's title sits as high as the other tiles' (Claude AI, 2026-12-04; user: the four bottom tiles were not
+         alike \u2013 "\xC5ben" sat 6 px lower than "Auto"). Its title box now has the same size as theirs on every screen, and the low (compact) tiles start at the top, so a
+         row with the taller pill row still lines up. */
+      :host([v2]) .item.security .value{padding-block:2px 4px;margin-block:-2px -4px}
+      @media(min-width:601px){:host([v2][compact]) .item.security .value{line-height:18px}:host([v2][compact]) .item{align-content:start}:host([v2][compact]) .item.security .detail{line-height:14px}}
       :host([v2]) .item:not(.security) .label{--bleed:var(--px);margin-inline:calc(-1 * var(--px));padding-inline:var(--px);max-width:none;text-overflow:clip;border-top-color:transparent;background:linear-gradient(color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent),color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)) var(--px) 0/calc(100% - 2 * var(--px)) 1px no-repeat;background-origin:border-box}
       :host([v2]) .item:not(.security) .marquee{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 calc(var(--bleed) * .85),#000 calc(100% - var(--bleed) * .85),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 calc(var(--bleed) * .85),#000 calc(100% - var(--bleed) * .85),transparent 100%)}
       @media(prefers-reduced-motion:reduce){:host([v2]) .chip ha-icon{animation:none}}

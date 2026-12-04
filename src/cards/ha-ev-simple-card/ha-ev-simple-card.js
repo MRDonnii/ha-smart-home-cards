@@ -328,7 +328,7 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 .bar{position:relative;height:10px;border-radius:10px;background:rgba(255,255,255,.07);margin:18px 4px 0}
 .bar b{position:absolute;inset:0 auto 0 0;border-radius:10px;background:linear-gradient(90deg,rgba(63,201,139,.45),#6be3a8)}
 .bar i{position:absolute;top:-6px;bottom:-6px;width:4px;margin-left:-2px;border-radius:4px;background:var(--gold);box-shadow:0 0 10px var(--gold)}
-@media(max-width:1100px){:host{padding:max(10px,env(safe-area-inset-top)) 0 112px}}
+@media(max-width:1100px){:host{padding:calc(env(safe-area-inset-top,0px) + 14px) 0 112px}}
 @media(max-width:420px){.w{padding:20px 14px 16px}.say{font-size:20px}.tile{padding:14px 12px 13px}.tile .t{gap:7px}.tile .t .k{letter-spacing:.1em}.tile .v{font-size:30px}
   .stp{grid-template-columns:66px minmax(0,1fr) 66px}.rb{width:66px;height:66px;border-radius:20px}.b .bl{font-size:17px}.b .s{font-size:12px}.seg button{gap:7px;padding:8px 6px}.seg .ico{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
