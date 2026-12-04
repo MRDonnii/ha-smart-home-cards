@@ -1,0 +1,154 @@
+{
+  "type": "custom:grid-layout",
+  "path": "tesla-premium",
+  "title": "Tesla (ny)",
+  "icon": "mdi:ev-plug-ccs1",
+  "subview": true,
+  "cards": [
+    {
+      "type": "custom:gap-card",
+      "height": 12
+    },
+    {
+      "type": "custom:th-tesla-premium-card",
+      "name": "Min Tesla",
+      "vehicle": {
+        "model": "auto",
+        "image": "/local/tesla/dashboard/model-3-rwd-charcoal.webp",
+        "photos": {
+          "charging": "/local/tesla/modelgray/lader.webp",
+          "parked": "/local/tesla/modelgray/parked.webp",
+          "top": "/local/tesla/modelgray/top.webp",
+          "top_wheels": {
+            "fl": [
+              12.8,
+              18.9
+            ],
+            "fr": [
+              87.1,
+              18.9
+            ],
+            "rl": [
+              12.5,
+              79.2
+            ],
+            "rr": [
+              87.4,
+              79.1
+            ]
+          },
+          "cable": {
+            "path": "M524.0 252.0 L519.0 258.0 L513.2 264.0 L507.9 270.0 L503.6 276.0 L500.4 282.0 L498.0 288.0 L496.0 294.0 L494.1 300.0 L492.4 306.0 L490.5 312.0 L488.8 318.0 L487.4 324.0 L486.0 330.0 L484.5 336.0 L483.0 342.0 L481.6 348.0 L480.5 354.0 L479.5 360.0 L478.2 366.0 L476.8 372.0 L475.5 378.0 L474.2 384.0 L472.8 390.0 L471.5 396.0 L470.2 402.0 L468.8 408.0 L467.2 414.0 L465.8 420.0 L464.2 426.0 L462.4 432.0 L460.1 438.0 L457.6 444.0 L453.8 450.5 L448.1 457.4 L442.0 463.1 L436.0 467.2 L430.0 470.5 L424.0 473.4 L418.0 476.0 L412.0 478.2 L406.0 480.1 L400.0 482.0 L394.0 483.8 L388.0 485.1 L382.0 486.4 L376.0 487.6 L370.0 488.9 L364.0 490.0",
+            "width": 889,
+            "height": 504
+          }
+        }
+      },
+      "location_entity": "device_tracker.tesla_location_tracker",
+      "entities": {
+        "battery": "sensor.tesla_battery",
+        "range": "sensor.tesla_range",
+        "odometer": "sensor.tesla_odometer",
+        "temperature_inside": "sensor.tesla_temperature_inside",
+        "temperature_outside": "sensor.tesla_temperature_outside",
+        "last_update": "sensor.tesla_data_last_update_time",
+        "online": "binary_sensor.tesla_online",
+        "asleep": "binary_sensor.tesla_asleep",
+        "charger": "binary_sensor.tesla_plugged_in",
+        "charging": "binary_sensor.tesla_charging",
+        "charging_rate": "sensor.tesla_charging_rate",
+        "tpms_front_left": "sensor.tesla_tpms_front_left",
+        "tpms_front_right": "sensor.tesla_tpms_front_right",
+        "tpms_rear_left": "sensor.tesla_tpms_rear_left",
+        "tpms_rear_right": "sensor.tesla_tpms_rear_right",
+        "daily_energy": "sensor.tesla_distance_today",
+        "charger_power": "sensor.tesla_home_charging_power",
+        "charger_mode": "sensor.wallbox_charger_mode",
+        "efficiency_score": "sensor.tesla_battery_efficiency_score",
+        "trips": "sensor.tesla_trips",
+        "last_trip": "sensor.tesla_last_trip",
+        "total_distance": "sensor.tesla_total_distance",
+        "cost_per_km": "sensor.tesla_cost_per_km",
+        "monthly_performance": "sensor.tesla_monthly_performance",
+        "charges": "sensor.tesla_charges",
+        "last_charge": "sensor.tesla_last_charge",
+        "charges_needing_price": "sensor.tesla_charges_needing_price"
+      },
+      "controls": {},
+      "tpms": {
+        "unit": "bar"
+      },
+      "chart": {
+        "energy_entity": "sensor.wallbox_energy_meter"
+      },
+      "map": {
+        "theme_mode": "dark",
+        "style": "satellite",
+        "driving_entity": "sensor.tesla_shift_state"
+      },
+      "smart_charge": "select.tesla_charge_mode",
+      "charger_label": "Zaptec",
+      "car_controls": {
+        "lock": [
+          "lock.tesla_ble_doors",
+          "lock.tesla_lock"
+        ],
+        "climate": [
+          "climate.tesla_ble_climate",
+          "climate.tesla_climate"
+        ],
+        "charge_port": [
+          "cover.tesla_ble_charge_port_door",
+          "cover.tesla_charge_port_door"
+        ],
+        "sentry": [
+          "switch.tesla_ble_sentry_mode",
+          "switch.tesla_sentry_mode_2"
+        ],
+        "flash": [
+          "button.tesla_ble_flash_lights",
+          "button.tesla_flash_lights_2"
+        ],
+        "charge_limit": [
+          "number.tesla_ble_charge_limit",
+          "number.tesla_charge_limit_2"
+        ],
+        "charge_current": [
+          "number.tesla_ble_charging_amps",
+          "number.tesla_charge_current"
+        ]
+      },
+      "ready_schedule": {
+        "weekly": "input_boolean.tesla_klar_kl_aktiv",
+        "time": "input_datetime.tesla_klar_kl_tid",
+        "days": "input_text.tesla_klar_kl_dage",
+        "once": "input_text.tesla_klar_kl_engang",
+        "temperature": "input_number.tesla_klar_kl_temperatur",
+        "lead": "input_number.tesla_klar_kl_forvarmning",
+        "stop_after": "input_number.tesla_klar_kl_stop_efter",
+        "min_battery": "input_number.tesla_klar_kl_min_batteri",
+        "allow_away": "input_boolean.tesla_klar_kl_ude",
+        "last_goal": "input_text.tesla_klar_kl_sidste_maal",
+        "stop_at": "input_text.tesla_klar_kl_stop_ved",
+        "status": "input_text.tesla_klar_kl_status",
+        "route": "input_text.tesla_klar_kl_rute"
+      }
+    },
+    {
+      "type": "custom:gap-card",
+      "height": 112
+    },
+    {
+      "type": "custom:ha-navbar-card",
+      "config_url": "/local/ha-navbar-card/navbar.json"
+    }
+  ],
+  "layout": {
+    "margin": "0 auto",
+    "width": "100%",
+    "max-width": "1500px",
+    "grid-template-columns": "minmax(0, 1fr)",
+    "place-content": "center",
+    "padding": "0 10px 24px 10px"
+  }
+}
