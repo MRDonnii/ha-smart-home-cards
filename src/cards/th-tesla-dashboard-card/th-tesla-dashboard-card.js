@@ -17,6 +17,7 @@
 
 import { CTL_CSS, ctlBattery, ctlLine, ctlParts, ctlStatus, ctlSummary, ctlTips, ctlTrack } from "../../shared/charge-timeline.js";
 import { chartHover } from "../../shared/chart-hover.js";
+import { onEnter, paint } from "../../shared/entry-anim.js";
 import { collectPlans, overlay, mountTick, keepInside, legendHtml, plugOn, PLAN_CSS } from "../shared/price-plan.js";
 import { rsClock, rsDateInput, rsDays, rsEpoch, rsLabel, rsNearestAt, rsNext, rsOnceAt, rsQuickDate, rsTime } from "../../shared/ready-schedule.js";
 
@@ -336,6 +337,29 @@ function ttdUnit(unit) {
   if (unit == null) return "";
   const text = String(unit).trim();
   return TTD_UNIT_LABELS[text] ?? text;
+}
+
+// Entry animation (shared/entry-anim.js): these refs count up when the view is entered and tween on later changes.
+const TTD_COUNT_REFS = new Set(["soc", "chargeSoc", "range", "odometer", "inside", "outside", "power", "rate", "month", "totalDist",
+  "tripCount", "lastTrip", "costKm", "effScore", "monthly", "chargeCount", "wallet", "lcKwh", "lcPrice", "tFLV", "tFRV", "tRLV", "tRRV"]);
+const TTD_COUNT_NF = {};
+
+/** Marks `el` as a count-up number when `text` is [prefix] number [suffix] and the number reads exactly as entry-anim
+ *  formats it (da-DK, same decimals); otherwise the marks are removed. Returns whether it is marked. */
+function ttdCountMark(el, key, text) {
+  const m = /^([^\d-]*)(-?\d[\d.]*(?:,\d+)?)/.exec(text);
+  let ok = false;
+  if (m && !/\d/.test(text.slice(m[0].length, m[0].length + 1))) {
+    const d = m[2].includes(",") ? m[2].length - m[2].indexOf(",") - 1 : 0;
+    const v = Number(m[2].replace(/\./g, "").replace(",", "."));
+    const nf = TTD_COUNT_NF[d] || (TTD_COUNT_NF[d] = new Intl.NumberFormat("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }));
+    if (Number.isFinite(v) && nf.format(v) === m[2]) {
+      ok = true;
+      Object.assign(el.dataset, { ct: key, v: String(v), d: String(d), p: m[1], s: text.slice(m[0].length) });
+    }
+  }
+  if (!ok && el.dataset.ct) for (const k of ["ct", "v", "d", "p", "s"]) delete el.dataset[k];
+  return ok;
 }
 
 function ttdJoin(value, unit) {
@@ -661,7 +685,7 @@ function ttdTemplate(cfg) {
   </div>
   <div class="hero-car"><img data-r="carImg" alt="${e(cfg.model || "Tesla")}" decoding="async" width="900" height="434"><svg class="cable" data-r="heroCable" hidden aria-hidden="true"><path class="cable-base"/><path class="cable-flow"/><circle class="cable-port" r="5"/></svg></div>
   <button class="ring-wrap" data-more="battery" data-r="ring">
-    <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="52"/><circle class="ring-fill" data-r="ringFill" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="0 100"/></svg>
+    <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="52"/><circle class="ring-fill" data-r="ringFill" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="0 100" data-ring="soc"/></svg>
     <span class="ring-t"><span class="soc"><small class="soc-ca" data-r="socCa" hidden>ca.</small><b data-r="soc">${TTD_DASH}</b><small data-r="socUnit">%</small>${ttdIcon("mdi:lightning-bolt", "bolt")}</span><span class="soc-est" data-r="socEst" hidden>anslået</span><span class="range" data-r="range">${TTD_DASH}</span><span class="muted">rækkevidde</span></span>
   </button>
   ${quickHtml}
@@ -670,7 +694,7 @@ function ttdTemplate(cfg) {
 <section class="panel charge" data-r="charge" aria-label="Opladning">
   <header class="ph">${ttdIcon("mdi:lightning-bolt", "ph-i green")}<div class="ph-t"><h3>Opladning</h3><p data-r="chargeSub">${TTD_DASH}</p></div><span class="badge" data-r="chargeBadge">${ttdIcon("mdi:power-plug", "")}<span data-r="chargeBadgeText">${TTD_DASH}</span></span></header>
   <div class="soc-row"><b data-r="chargeSoc">${TTD_DASH}</b><span data-r="chargeTarget"></span></div>
-  <div class="bar" data-r="bar"><i class="bar-fill" data-r="barFill"></i><i class="bar-mark" data-r="barMark"></i></div>
+  <div class="bar" data-r="bar"><i class="bar-fill" data-r="barFill" data-gr="clip"></i><i class="bar-mark" data-r="barMark"></i></div>
   <div class="box kpis">${kpi("charger_power", "mdi:flash", "power", "Aktuel effekt")}${kpi("charging_rate", "mdi:speedometer", "rate", "Ladehastighed")}${kpi("charging_finish_time", "mdi:flag-checkered", "finish", "Forventet slut")}${kpi("charging_time_remaining", "mdi:timer-sand", "remaining", "Resttid")}</div>
   ${cfg.smart_charge ? `<div class="box ctl-host ptl" data-r="ptl" hidden><div class="ptl-h"><span class="ptl-bat" data-r="ptlBat"></span><span class="ptl-t"><b data-r="ptlTitle">Ladeplan</b><small data-r="ptlStatus"></small></span></div><div class="ctl-tl" data-r="ptlTrack"></div><p class="ptl-line" data-r="ptlLine"></p><p class="mhold" data-r="ptlHold" hidden>${ttdIcon("mdi:lock-outline")}<span data-r="ptlHoldT"></span></p><div class="ptl-acts" data-r="ptlActs" hidden></div></div>` : ""}
   <div class="box monta">
@@ -1550,6 +1574,9 @@ class ThTeslaDashboardCard extends HTMLElement {
     this._connected = true;
     if (!this._tick) this._tick = setInterval(() => this._onTick(), 60000);
     this._observe();
+    // Entry animation: numbers count up, the battery ring and bar grow, panels slide in (shared/entry-anim.js).
+    // Armed at the first update with content (_flush), so it is not spent on the empty card.
+    this._ea = {}; this._en?.dispose(); this._en = null;
     if (this._hass) this._queue(true);
   }
 
@@ -1566,6 +1593,7 @@ class ThTeslaDashboardCard extends HTMLElement {
     clearTimeout(this._chargerRetry);
     clearTimeout(this._pendingTimer);
     this._disarm(false);
+    this._en?.dispose();
   }
 
   /* ------------------------------------------------------ update loop */
@@ -1589,6 +1617,14 @@ class ThTeslaDashboardCard extends HTMLElement {
     if (this._map) this._map.hass = this._hass;
     this._apply(this._model());
     this._renderChart(false);
+    if (this._ea) {
+      // paint() only when a marked number or the ring changed: a paint with the same values would cut a running count-up short.
+      const sig = [...TTD_COUNT_REFS].map((ref) => this._r[ref]?.dataset.v).join() + "|" + this._r.ringFill?.getAttribute("stroke-dasharray");
+      if (!this._en) this._en = onEnter(this, () => paint(this.shadowRoot, this._ea, true, "section.panel"));
+      else if (!this._en.armed && sig !== this._enSig) paint(this.shadowRoot, this._ea, false);
+      this._enSig = sig;
+      this._en.poke();
+    }
     if (this._map && !this._satMap && !this._styleTimer && Date.now() - (this._styleGaveUp || 0) > 30000) this._applyMapStyle(0);
   }
 
@@ -3692,6 +3728,12 @@ class ThTeslaDashboardCard extends HTMLElement {
   _t(ref, value) {
     const el = this._r[ref];
     const text = value == null ? "" : String(value);
+    if (el && TTD_COUNT_REFS.has(ref)) {
+      // While a marked number counts up, the same final text is not written over it again.
+      const counted = ttdCountMark(el, ref, text);
+      if (counted && el._ttdText === text) return;
+      el._ttdText = counted ? text : null;
+    }
     if (el && el.textContent !== text) el.textContent = text;
   }
 

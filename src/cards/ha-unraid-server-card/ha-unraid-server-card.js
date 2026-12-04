@@ -1,3 +1,5 @@
+import { onEnter, paint } from "../../shared/entry-anim.js";
+
 const VERSION = "0.2.0";
 
 class HAUnraidServerCard extends HTMLElement {
@@ -26,6 +28,22 @@ class HAUnraidServerCard extends HTMLElement {
       vms: [],
     };
   }
+  connectedCallback() {
+    // Entry animation: numbers count up, bars grow, tiles slide in (shared/entry-anim.js).
+    this._ea = {}; this._en?.dispose();
+    this._en = onEnter(this, () => paint(this.shadowRoot, this._ea, true));
+    if (this._hass) this._en.poke();
+  }
+
+  disconnectedCallback() {
+    this._en?.dispose();
+  }
+
+  // Count-up markers for a number whose text is nf(d)(v) + suffix.
+  _ct(key, v, d = 0, s = "") {
+    return Number.isFinite(v) ? ` data-ct="${key}" data-v="${v}" data-d="${d}"${s ? ` data-s="${this._esc(s)}"` : ""}` : "";
+  }
+
   setConfig(config) {
     this._config = { title: "Server", disks: [], containers: [], vms: [], ...config };
     this._render();
@@ -136,28 +154,28 @@ class HAUnraidServerCard extends HTMLElement {
     if (!Number.isFinite(pct)) return "var(--secondary-text-color)";
     return pct >= 85 ? "var(--danger)" : pct >= 65 ? "var(--warn)" : "var(--good)";
   }
-  _statTile(label, value, icon) {
-    return `<div class="stat-tile"><ha-icon icon="${this._esc(icon)}"></ha-icon><span class="stat-text"><b>${this._esc(value)}</b><span>${this._esc(label)}</span></span></div>`;
+  _statTile(label, value, icon, ct = "") {
+    return `<div class="stat-tile" data-rv><ha-icon icon="${this._esc(icon)}"></ha-icon><span class="stat-text"><b${ct}>${this._esc(value)}</b><span>${this._esc(label)}</span></span></div>`;
   }
   _gauge(label, id, unit) {
     const v = this._num(id);
     const color = this._barColor(v);
-    return `<div class="gauge" data-more="${this._esc(id)}">
-      <div class="gauge-head"><span>${this._esc(label)}</span><b style="color:${color}">${Number.isFinite(v) ? `${this._fmt(v, 1)}${unit}` : "—"}</b></div>
-      <div class="track"><i style="width:${Math.min(100, v || 0)}%;background:${color}"></i></div>
+    return `<div class="gauge" data-rv data-more="${this._esc(id)}">
+      <div class="gauge-head"><span>${this._esc(label)}</span><b style="color:${color}"${this._ct("g:" + id, v, 1, unit)}>${Number.isFinite(v) ? `${this._fmt(v, 1)}${unit}` : "—"}</b></div>
+      <div class="track"><i data-gr="x" data-k="gb:${this._esc(id)}" style="width:${Math.min(100, v || 0)}%;background:${color}"></i></div>
     </div>`;
   }
-  _infoChip(label, value) {
-    return `<div class="info-chip"><span>${this._esc(label)}</span><b>${this._esc(value)}</b></div>`;
+  _infoChip(label, value, ct = "") {
+    return `<div class="info-chip"><span>${this._esc(label)}</span><b${ct}>${this._esc(value)}</b></div>`;
   }
   _diskRow(disk) {
     const usage = this._num(disk.usage_entity);
     const healthy = disk.health_entity ? this._on(disk.health_entity) : undefined;
     const color = this._barColor(usage);
-    return `<div class="disk-row">
+    return `<div class="disk-row" data-rv="row">
       <span class="disk-name">${this._esc(disk.name)}</span>
-      <div class="track"><i style="width:${Math.min(100, usage || 0)}%;background:${color}"></i></div>
-      <span class="disk-usage">${Number.isFinite(usage) ? `${this._fmt(usage, 1)}%` : "—"}</span>
+      <div class="track"><i data-gr="x" data-k="db:${this._esc(disk.name)}" style="width:${Math.min(100, usage || 0)}%;background:${color}"></i></div>
+      <span class="disk-usage"${this._ct("d:" + this._esc(disk.name), usage, 1, "%")}>${Number.isFinite(usage) ? `${this._fmt(usage, 1)}%` : "—"}</span>
       ${healthy !== undefined ? `<ha-icon class="disk-health ${healthy ? "ok" : "bad"}" icon="${healthy ? "mdi:check-circle" : "mdi:alert-circle"}"></ha-icon>` : ""}
     </div>`;
   }
@@ -237,8 +255,8 @@ class HAUnraidServerCard extends HTMLElement {
         ${this._statTile("Disk health", this._s(c.disk_health_entity) || "—", "mdi:heart-pulse")}
         ${this._statTile("Docker", this._s(c.docker_running_entity) || "—", "mdi:docker")}
         ${this._statTile("VM", this._s(c.vm_running_entity) || "—", "mdi:monitor")}
-        ${this._statTile("Power", Number.isFinite(power) ? `${this._fmt(power)} W` : "—", "mdi:flash")}
-        ${this._statTile("CPU temp", Number.isFinite(cpuTemp) ? `${this._fmt(cpuTemp, 1)}°C` : "—", "mdi:thermometer")}
+        ${this._statTile("Power", Number.isFinite(power) ? `${this._fmt(power)} W` : "—", "mdi:flash", this._ct("power", power, 0, " W"))}
+        ${this._statTile("CPU temp", Number.isFinite(cpuTemp) ? `${this._fmt(cpuTemp, 1)}°C` : "—", "mdi:thermometer", this._ct("ctemp", cpuTemp, 1, "°C"))}
         ${this._statTile("Notifikationer", this._s(c.notifications_entity) || "0", "mdi:bell-outline")}
         ${this._statTile("Opdateringer", this._s(c.updates_entity) || "0", "mdi:package-up")}
       </div>
@@ -269,8 +287,8 @@ class HAUnraidServerCard extends HTMLElement {
         (c.containers || []).length
           ? `<div class="section-title">Docker containere</div>
         <div class="info-row">
-          ${c.docker_cpu_entity ? this._infoChip("Docker CPU", Number.isFinite(this._num(c.docker_cpu_entity)) ? `${this._fmt(this._num(c.docker_cpu_entity), 1)}%` : "—") : ""}
-          ${c.docker_ram_entity ? this._infoChip("Docker RAM", Number.isFinite(this._num(c.docker_ram_entity)) ? `${this._fmt(this._num(c.docker_ram_entity), 1)}%` : "—") : ""}
+          ${c.docker_cpu_entity ? this._infoChip("Docker CPU", Number.isFinite(this._num(c.docker_cpu_entity)) ? `${this._fmt(this._num(c.docker_cpu_entity), 1)}%` : "—", this._ct("dcpu", this._num(c.docker_cpu_entity), 1, "%")) : ""}
+          ${c.docker_ram_entity ? this._infoChip("Docker RAM", Number.isFinite(this._num(c.docker_ram_entity)) ? `${this._fmt(this._num(c.docker_ram_entity), 1)}%` : "—", this._ct("dram", this._num(c.docker_ram_entity), 1, "%")) : ""}
         </div>
         <div class="toggles" style="margin-top:8px">${c.containers.map((ct) => this._toggleRow(ct)).join("")}</div>`
           : ""
@@ -289,6 +307,7 @@ class HAUnraidServerCard extends HTMLElement {
     this.shadowRoot.querySelectorAll(".gauge[data-more]").forEach((el) => {
       el.addEventListener("click", () => this._more(el.dataset.more));
     });
+    if (this._en && this._hass) { if (!this._en.armed) paint(this.shadowRoot, this._ea, false); this._en.poke(); }
   }
   getCardSize() {
     return 20;

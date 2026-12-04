@@ -1,4 +1,5 @@
 import { isNewLook } from "../../shared/look.js";
+import { onEnter, paint } from "../../shared/entry-anim.js";
 
 const VERSION = "0.4.0";
 
@@ -21,6 +22,22 @@ class HAHeatEconomyCard extends HTMLElement {
       price_entity: "sensor.example_current_price",
       tomorrow_entity: "binary_sensor.example_tomorrow_available",
     };
+  }
+  connectedCallback() {
+    // Entry animation: prices/facts count up, price bars grow, blocks slide in (shared/entry-anim.js).
+    this._ea = {}; this._en?.dispose();
+    const en = this._en = onEnter(this, () => { if (!this._hass) { en.armed = true; return; } paint(this.shadowRoot, this._ea, true, "ha-card > div"); });
+    this._en.poke();
+  }
+  disconnectedCallback() {
+    this._en?.dispose();
+  }
+  // data-ct attributes for an entry count-up; only when the value is a number (else the card shows "—").
+  _ct(key, v, d = 2, s = "") {
+    return Number.isFinite(v) ? ` data-ct="${key}" data-v="${v}" data-d="${d}"${s ? ` data-s="${s}"` : ""}` : "";
+  }
+  _afterRender() {
+    if (this._en) { if (!this._en.armed) paint(this.shadowRoot, this._ea, false); this._en.poke(); }
   }
   setConfig(config) {
     this._config = { title: "Varmepumpe vs. Fjernvarme", spa_kw: 3.2, ...config };
@@ -182,12 +199,12 @@ class HAHeatEconomyCard extends HTMLElement {
         <div class="price-box ${cheaper === "vp" ? "win" : ""}" data-more="${this._esc(c.vp_price_entity)}">
           <ha-icon icon="mdi:heat-pump"></ha-icon>
           <span>Varmepumpe</span>
-          <b>${this._fmt(vp)} kr</b>
+          <b${this._ct("vp", vp, 2, " kr")}>${this._fmt(vp)} kr</b>
         </div>
         <div class="price-box ${cheaper === "fj" ? "win" : ""}" data-more="${this._esc(c.fj_price_entity)}">
           <ha-icon icon="mdi:fire"></ha-icon>
           <span>Fjernvarme</span>
-          <b>${this._fmt(fj)} kr</b>
+          <b${this._ct("fj", fj, 2, " kr")}>${this._fmt(fj)} kr</b>
         </div>
       </div>
       ${
@@ -197,9 +214,9 @@ class HAHeatEconomyCard extends HTMLElement {
       }
 
       <div class="stats">
-        <div class="stat"><span>Break-even</span><b>${this._fmt(breakEven)} kr</b></div>
-        <div class="stat"><span>COP nu</span><b>${this._fmt(cop, 1)}</b></div>
-        <div class="stat"><span>Ude</span><b>${this._fmt(outdoor, 1)}°</b></div>
+        <div class="stat"><span>Break-even</span><b${this._ct("be", breakEven, 2, " kr")}>${this._fmt(breakEven)} kr</b></div>
+        <div class="stat"><span>COP nu</span><b${this._ct("cop", cop, 1)}>${this._fmt(cop, 1)}</b></div>
+        <div class="stat"><span>Ude</span><b${this._ct("ude", outdoor, 1, "°")}>${this._fmt(outdoor, 1)}°</b></div>
       </div>
 
       <div class="section-title">Bedste timer i dag til varmepumpe</div>
@@ -225,6 +242,7 @@ class HAHeatEconomyCard extends HTMLElement {
     </ha-card>`;
 
     this._bind();
+    this._afterRender();
   }
   // ---- 0.4.0 (Claude AI, 2026-11-03): "Billigste varmekilde" – window, saving, automatik button, units, new look ----
   // Optional fields (all entity ids):
@@ -347,8 +365,8 @@ class HAHeatEconomyCard extends HTMLElement {
     const tile = (key, icon, label, price, sub, entity) => `
       <div class="src ${cheaper === key ? "win" : ""}" data-more="${this._esc(entity)}">
         <div class="src-top"><ha-icon icon="${icon}"></ha-icon><span>${label}</span>${cheaper === key ? '<em>Billigst</em>' : ""}</div>
-        <b>${this._fmt(price)}<small> kr/kWh</small></b>
-        <div class="bar"><i style="width:${Number.isFinite(price) && max > 0 ? Math.max(4, Math.min(100, (price / max) * 100)).toFixed(1) : 0}%"></i></div>
+        <b${this._ct(key, price)}>${this._fmt(price)}<small> kr/kWh</small></b>
+        <div class="bar"><i data-gr="x" data-k="bar-${key}" style="width:${Number.isFinite(price) && max > 0 ? Math.max(4, Math.min(100, (price / max) * 100)).toFixed(1) : 0}%"></i></div>
         <p>${sub}</p>
       </div>`;
     this.shadowRoot.innerHTML = `<style>
@@ -411,10 +429,10 @@ class HAHeatEconomyCard extends HTMLElement {
         ${tile("fj", "mdi:radiator", "Fjernvarme", fj, "variabel pris pr. leveret kWh", c.fj_price_entity)}
       </div>
       <div class="facts">
-        ${c.saving_entity ? `<div class="fact" data-more="${this._esc(c.saving_entity)}"><span>Sparer nu</span><b>${this._fmt(saving)} kr/t</b></div>` : ""}
-        <div class="fact" data-more="${this._esc(c.cop_entity)}"><span>COP nu</span><b>${this._fmt(cop, 1)}</b></div>
-        <div class="fact" data-more="${this._esc(c.outdoor_entity)}"><span>Ude</span><b>${this._fmt(outdoor, 1)}°</b></div>
-        <div class="fact"><span>Lige ved el</span><b>${this._fmt(breakEven)} kr</b></div>
+        ${c.saving_entity ? `<div class="fact" data-more="${this._esc(c.saving_entity)}"><span>Sparer nu</span><b${this._ct("save", saving, 2, " kr/t")}>${this._fmt(saving)} kr/t</b></div>` : ""}
+        <div class="fact" data-more="${this._esc(c.cop_entity)}"><span>COP nu</span><b${this._ct("cop", cop, 1)}>${this._fmt(cop, 1)}</b></div>
+        <div class="fact" data-more="${this._esc(c.outdoor_entity)}"><span>Ude</span><b${this._ct("ude", outdoor, 1, "°")}>${this._fmt(outdoor, 1)}°</b></div>
+        <div class="fact"><span>Lige ved el</span><b${this._ct("be", breakEven, 2, " kr")}>${this._fmt(breakEven)} kr</b></div>
       </div>
       ${c.window_entity ? `<div class="win-row ${st.tone === "good" ? "good" : ""}" data-more="${this._esc(c.window_entity)}">
         <ha-icon icon="${w?.preheat ? "mdi:thermometer-plus" : "mdi:clock-star-four-points-outline"}"></ha-icon>
@@ -424,6 +442,7 @@ class HAHeatEconomyCard extends HTMLElement {
       ${this._unitChips("units")}
     </ha-card>`;
     this._bind();
+    this._afterRender();
   }
 
   getCardSize() {

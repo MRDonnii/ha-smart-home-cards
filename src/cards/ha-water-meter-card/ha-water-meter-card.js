@@ -1,3 +1,5 @@
+import { onEnter, paint } from "../../shared/entry-anim.js";
+
 const VERSION = "0.2.0";
 
 class HAWaterMeterCard extends HTMLElement {
@@ -84,9 +86,11 @@ class HAWaterMeterCard extends HTMLElement {
       maximumFractionDigits: digits,
     });
   }
-  _statItem(id, label, formatter) {
+  _statItem(id, label, digits, suffix) {
     if (!this._hasData(id)) return "";
-    return `<div class="stat"><span>${label}</span><b>${formatter(id)}</b></div>`;
+    const v = this._num(id);
+    const ct = Number.isFinite(v) ? ` data-ct="${this._esc(id)}" data-v="${v}" data-d="${digits}" data-s="${suffix}"` : "";
+    return `<div class="stat"><span>${label}</span><b${ct}>${this._fmt(v, digits)}${suffix}</b></div>`;
   }
   _open(id) {
     if (!id) return;
@@ -108,16 +112,16 @@ class HAWaterMeterCard extends HTMLElement {
     const waveTop = 100 - fillPct;
 
     const dailyStats = [
-      this._statItem(this._config.daily_usage, "I dag", (id) => `${this._fmt(this._num(id), 3)} m³`),
-      this._statItem(this._config.daily_price, "Pris i dag", (id) => `${this._fmt(this._num(id), 2)} kr`),
-      this._statItem(this._config.monthly_usage, "Denne måned", (id) => `${this._fmt(this._num(id), 3)} m³`),
-      this._statItem(this._config.monthly_price, "Pris måned", (id) => `${this._fmt(this._num(id), 2)} kr`),
+      this._statItem(this._config.daily_usage, "I dag", 3, " m³"),
+      this._statItem(this._config.daily_price, "Pris i dag", 2, " kr"),
+      this._statItem(this._config.monthly_usage, "Denne måned", 3, " m³"),
+      this._statItem(this._config.monthly_price, "Pris måned", 2, " kr"),
     ].filter(Boolean);
     const tempStats = [
-      this._statItem(this._config.water_temp, "Vandtemperatur", (id) => `${this._fmt(this._num(id), 1)}°`),
-      this._statItem(this._config.meter_temp, "Målertemperatur", (id) => `${this._fmt(this._num(id), 1)}°`),
-      this._statItem(this._config.heat_energy, "Varmeenergi", (id) => `${this._fmt(this._num(id), 2)} kWh`),
-      this._statItem(this._config.cooling_energy, "Køleenergi", (id) => `${this._fmt(this._num(id), 2)} kWh`),
+      this._statItem(this._config.water_temp, "Vandtemperatur", 1, "°"),
+      this._statItem(this._config.meter_temp, "Målertemperatur", 1, "°"),
+      this._statItem(this._config.heat_energy, "Varmeenergi", 2, " kWh"),
+      this._statItem(this._config.cooling_energy, "Køleenergi", 2, " kWh"),
     ].filter(Boolean);
     const updateOn = this._config.update_available
       ? this._s(this._config.update_available) === "on"
@@ -192,13 +196,13 @@ class HAWaterMeterCard extends HTMLElement {
             <span class="status"><i></i>${flowing ? "Vand løber" : "I ro"}</span>
           </div>
         </div>
-        <div class="total" data-open="${this._esc(this._config.total)}"><strong>${Number.isFinite(total) ? this._fmt(total, 3) : "—"} m³</strong><span>Målerstand</span></div>
+        <div class="total" data-open="${this._esc(this._config.total)}"><strong${Number.isFinite(total) ? ` data-ct="total" data-v="${total}" data-d="3" data-s=" m³"` : ""}>${Number.isFinite(total) ? this._fmt(total, 3) : "—"} m³</strong><span>Målerstand</span></div>
       </div>
-      <div class="hero">
+      <div class="hero" data-rv>
         <div class="dial ${flowing ? "" : "idle"}">
           <div class="waves"><div class="wave"></div><div class="wave b"></div></div>
           <div class="droplets"><i></i><i></i><i></i><i></i></div>
-          <div class="dial-center"><strong>${this._fmt(flow, flow < 10 ? 1 : 0)}</strong><span>L/time</span></div>
+          <div class="dial-center"><strong data-ct="flow" data-v="${flow}" data-d="${flow < 10 ? 1 : 0}">${this._fmt(flow, flow < 10 ? 1 : 0)}</strong><span>L/time</span></div>
         </div>
         <div class="hero-info">
           <div class="flow-label"><ha-icon icon="mdi:water"></ha-icon>Aktuelt flow</div>
@@ -213,6 +217,19 @@ class HAWaterMeterCard extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-open]").forEach((el) =>
       el.addEventListener("click", () => this._open(el.dataset.open)),
     );
+    if (this._en) {
+      if (!this._en.armed) paint(this.shadowRoot, this._ea, false);
+      this._en.poke();
+    }
+  }
+  connectedCallback() {
+    this._ea = {};
+    this._en?.dispose();
+    this._en = onEnter(this, () => paint(this.shadowRoot, this._ea, true, ".stat, .chips"));
+    this._en.poke();
+  }
+  disconnectedCallback() {
+    this._en?.dispose();
   }
 }
 

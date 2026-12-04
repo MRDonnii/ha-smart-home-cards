@@ -215,7 +215,9 @@ The pictures below are made with neutral example data.
 2. `connectedCallback`: `this._ea = {}; this._en = onEnter(this, () => paint(root, this._ea, true)); this._en.poke();` and `disconnectedCallback`: `this._en?.dispose();`
 3. After each render: `if (!this._en.armed) paint(root, this._ea, false); this._en.poke();`
 
-Used by `ha-ev-simple-card` and `th-security-card`.
+Cards that load history or statistics first must not spend the entry on the loading text: the observer can fire before the data is there, so re-arm (`this._en.armed = true`) in the callback until the real content is rendered. Cards that already mark numbers with `data-count` use the wrappers in `src/cards/shared/count-up.js` (`entryConnect`, `entryRendered`, `entryDisconnect`), which also add `ea-still` to the host after entry so the card's own CSS entry animations stay quiet on later re-renders.
+
+Used by `ha-ev-simple-card`, `th-security-card`, the energy page (`ha-energy-center-card`, `ha-elforbrug-historik-card`, `ha-elforbrug-kr-card`, `ha-heat-insight-card`), the price examples (`ha-electricity-overview-card`, `ha-gas-savings-card`, `ha-ev-history-card`), Varme Center (`ha-room-climate-card`, `ha-fjernvarme-house-card(-v2)`, `ha-heat-economy-card`, `ha-ventilation-insight-card`), `ha-weather-charts-card`, `ha-water-meter-card`, `ha-air-quality-card`, `th-tesla-dashboard-card`, `ha-unraid-server-card` and `ha-kiosk-server-card`.
 
 ## Demo dashboard
 

@@ -6,7 +6,7 @@
 // Money and kWh come from Home Assistant's long-term statistics: the grid meter (kWh) and its energy cost (kr, the
 // energy dashboard's cost sensor), and the charger's meter for the car (its share of the kr at the month's average price).
 import { keepScroll } from "../shared/keep-scroll.js";
-import { countUp } from "../shared/count-up.js";
+import { entryConnect, entryDisconnect, entryRendered } from "../shared/count-up.js";
 import { PRICE_HERO_STYLE } from "../shared/price-hero.js";
 import { collectPlans, overlay, mountTick, keepInside, legendHtml, plugId, PLAN_CSS } from "../shared/price-plan.js";
 
@@ -76,8 +76,9 @@ class HAElectricityOverviewCard extends HTMLElement {
   }
   connectedCallback() {
     if (!this._ro && window.ResizeObserver) { this._ro = new ResizeObserver(() => { const w = this._wide(); if (w !== this._wasWide) { this._wasWide = w; this._render(); } }); this._ro.observe(this); }
+    entryConnect(this);
   }
-  disconnectedCallback() { this._ro?.disconnect(); this._ro = null; }
+  disconnectedCallback() { this._ro?.disconnect(); this._ro = null; entryDisconnect(this); }
   _wide() { const l = this._config?.layout; return l === "wide" || (l !== "compact" && (this.clientWidth || 0) >= 1000); }
   getCardSize() { return 9; }
   // Plans in the price graphs (Claude AI, 2026-12-03; bruger: "Det er alle steder, de grafer skal være de samme"): the shared layer
@@ -118,7 +119,7 @@ class HAElectricityOverviewCard extends HTMLElement {
     this._render();
   }
 
-  _render() { if (this.shadowRoot && this._config) keepScroll(this, () => { this._ppoO = []; this.shadowRoot.innerHTML = `<style>${STYLE}${PRICE_HERO_STYLE}${PLAN_CSS}.eo{--xa:var(--lv)}</style>${this._html()}`; this._liveAt = 0; this._live(); countUp(this.shadowRoot); this._mountPlans(); }); }
+  _render() { if (this.shadowRoot && this._config) keepScroll(this, () => { this._ppoO = []; this.shadowRoot.innerHTML = `<style>${STYLE}${PRICE_HERO_STYLE}${PLAN_CSS}.eo{--xa:var(--lv)}</style>${this._html()}`; this._liveAt = 0; this._live(); entryRendered(this, this.shadowRoot, !!this._days); this._mountPlans(); }); }
   _mountPlans() {
     const layers = [...this.shadowRoot.querySelectorAll(".ppo")]; layers.forEach((l) => mountTick(l, this._ppoO?.[l.dataset.k]));
     if (layers.length) requestAnimationFrame(() => layers.forEach((l) => keepInside(l, l.parentElement?.getBoundingClientRect())));
@@ -463,6 +464,7 @@ const STYLE = `
 .krt{font-style:normal;font-size:11.5px;font-weight:800;color:var(--e)}
 @media(max-width:720px){.curve{height:210px}.clab{font-size:10px;padding:3px 7px}.duel{grid-template-columns:1fr;gap:8px}.vs{display:none}.dt b{font-size:26px}.stack2{min-height:80px;width:38px}.app{grid-template-columns:22px minmax(0,1fr) 70px;row-gap:4px}.app .ab{grid-column:1/-1;order:5}.app em{grid-column:2/-1;text-align:right;margin-top:-4px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+:host([ea-still]) :is(.hero,.panel,.fpair i,.bar i,.curve .area,.curve .cl,.clab,.stack2 i,.app,.ab i,.ring .arc,.pc i,.chart .pl,.stack i,.donut .dh,.donut .dc,.dp i){animation:none}
 
 .eo{--e:#ffc53d;--c:#b388ff;--lv:#ffc53d}.eo.lv-cheap{--lv:var(--ok)}.eo.lv-dear{--lv:var(--bad)}
 .eo .hero{border-left-color:var(--lv)}.eo .panel{border-left-color:var(--e)}.eo .stat{border-left-color:var(--l)}

@@ -4,7 +4,7 @@
 // statistics) → what the same heat would have cost on gas that month (m³ = kWh ÷ (kWh per m³ × boiler efficiency) ×
 // that month's all-in gas price + the gas side's fixed amounts) → minus what district heating cost (kWh × price + fixed).
 import { keepScroll } from "../shared/keep-scroll.js";
-import { countUp } from "../shared/count-up.js";
+import { entryConnect, entryDisconnect, entryRendered } from "../shared/count-up.js";
 import { PRICE_HERO_STYLE } from "../shared/price-hero.js";
 
 const VERSION = "1.5.0";
@@ -86,8 +86,9 @@ class HAGasSavingsCard extends HTMLElement {
       this._ro = new ResizeObserver(() => { const w = this._wide(); if (w !== this._wasWide) { this._wasWide = w; this._render(); } });
       this._ro.observe(this);
     }
+    entryConnect(this);
   }
-  disconnectedCallback() { this._ro?.disconnect(); this._ro = null; }
+  disconnectedCallback() { this._ro?.disconnect(); this._ro = null; entryDisconnect(this); }
   // Monthly gas prices {"2026-11": 14.94, …}. gas_price_months_entity (an attribute holding all months) wins over the
   // older gas_price_months text helper, which only fits the latest months; both are merged so nothing is lost.
   _gasMonths() {
@@ -251,7 +252,7 @@ class HAGasSavingsCard extends HTMLElement {
     this._render();
   }
 
-  _render() { if (this.shadowRoot && this._config) keepScroll(this, () => { this.shadowRoot.innerHTML = `<style>${STYLE}${PRICE_HERO_STYLE}.gs{--xa:var(--ok)}.gs.neg{--xa:var(--bad)}</style>${this._html()}`; countUp(this.shadowRoot); }); }
+  _render() { if (this.shadowRoot && this._config) keepScroll(this, () => { this.shadowRoot.innerHTML = `<style>${STYLE}${PRICE_HERO_STYLE}.gs{--xa:var(--ok)}.gs.neg{--xa:var(--bad)}</style>${this._html()}`; entryRendered(this, this.shadowRoot, !!this._rows); }); }
 
   _html() {
     const c = this._config;
@@ -376,6 +377,7 @@ const STYLE = `
 .scen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}.sc2{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:16px;background:color-mix(in srgb,var(--primary-text-color) 4%,transparent);box-shadow:inset 0 0 0 1px var(--l)}.sc2 ha-icon{--mdc-icon-size:22px}.sc2 span{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--secondary-text-color)}.sc2 b{font-size:22px;font-weight:850}.sc2 small{font-size:11px;color:var(--secondary-text-color)}.sc2.dn ha-icon{color:var(--ok)}.sc2.upx ha-icon{color:var(--bad)}.sc2.mid{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--g) 45%,transparent);background:color-mix(in srgb,var(--g) 8%,transparent)}.sc2.mid ha-icon{color:var(--g)}
 @media(max-width:720px){.sv,.svh{grid-template-columns:78px minmax(0,1fr) 84px 54px;gap:7px;padding-left:6px;padding-right:6px}.scen{grid-template-columns:1fr}.pbars2{height:110px;gap:2px}.pp span{font-size:8.5px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+:host([ea-still]) :is(.hero,.panel,.ring .arc,.fpair i,.bar i,.sv,.pp i){animation:none}
 `;
 
 if (!customElements.get("ha-gas-savings-card")) customElements.define("ha-gas-savings-card", HAGasSavingsCard);

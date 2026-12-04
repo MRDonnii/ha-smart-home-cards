@@ -8,7 +8,7 @@
  * Gas (Elregning 0.2.0's gasregninger) kan vælges, når der er gasregninger.
  */
 import { PRICE_HERO_STYLE } from "../shared/price-hero.js";
-import { countUp } from "../shared/count-up.js";
+import { entryConnect, entryDisconnect, entryRendered } from "../shared/count-up.js";
 import { buildCostSeries, key, sumYear, heatMonths, heatingSeries, heatingCompare, DEFAULT_HEAT_TARIFFS } from "./cost-series.js";
 
 const CARD_TAG = "ha-elforbrug-kr-card";
@@ -91,6 +91,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:
 .yrs .now .m em{color:var(--ok)}
 @container (max-width:720px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.mrow{grid-template-columns:52px minmax(0,1fr) 70px;gap:8px}.bar small{display:none}.head{flex-wrap:wrap}.fsum{font-size:18px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+:host([ea-still]) :is(.hero,.panel,.ring .arc,.mrow,.bar i){animation:none}
 `;
 
 const TEMPLATE = `
@@ -157,11 +158,13 @@ class HaElforbrugKrCard extends HTMLElement {
     this._ro.observe(this._ref("chart"));
     this._timer = setInterval(() => { if (!document.hidden) this._load(); }, 30 * 60 * 1000);
     if (this._hass && this.config && !this._stats) this._load();
+    entryConnect(this);
   }
 
   disconnectedCallback() {
     this._ro.disconnect();
     clearInterval(this._timer);
+    entryDisconnect(this);
   }
 
   async _load() {
@@ -305,8 +308,7 @@ class HaElforbrugKrCard extends HTMLElement {
       <div class="xstat"><small>Dyreste måned (12 mdr.)</small><b>${fmt(peak?.v)} kr</b><em>${peak ? `${MONTHS_LONG[peak.m]} ${peak.y}` : "&nbsp;"}</em></div>
       <div class="xstat ${fc != null && prevFull ? (fc <= prevFull.v ? "ok" : "bad") : ""}"><small>Bud på hele ${cy}</small><b>${fc != null ? `ca. ${fmt(fc)} kr` : "–"}</b><em>${fc != null && prevFull ? `${fc <= prevFull.v ? "−" : "+"}${fmt(Math.abs(fc - prevFull.v))} kr mod ${cy - 1}` : "&nbsp;"}</em></div>
     </div>`;
-    const sig = `${Math.round(main.v)}|${Math.round(share || 0)}`;
-    if (sig !== this._heroSig) { this._heroSig = sig; countUp(hero); }
+    entryRendered(this, hero);
   }
 
   // kWh for et år fra netselskabets historik, kun for de måneder der også har kroner.

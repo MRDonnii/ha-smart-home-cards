@@ -1,4 +1,5 @@
 import "../ha-ai-usage-card/ha-card-list-editor.js";
+import { onEnter, paint } from "../../shared/entry-anim.js";
 import { chartHover, nearestPoint, hoverTime } from "../../shared/chart-hover.js";
 import { AIR_COLORS, AIR_LABELS, AIR_TONES, AIR_DEFAULTS, airQuality, co2Rank, pm25Rank, qualityRank } from "../shared/air-quality.js";
 
@@ -127,11 +128,27 @@ class HAAirQualityCard extends HTMLElement {
   connectedCallback() {
     this._ensureHistory();
     if (!this._timer) this._timer = setInterval(() => this._ensureHistory(), 60000);
+    this._ea = {}; this._en?.dispose(); this._en = null;
+    this._entry();
+  }
+
+  // Entry animation waits for the history, so it is not spent on "Historik indlæses". onEnter is only created
+  // then, because its IntersectionObserver would otherwise fire on the loading state by itself.
+  _entry() {
+    if (!this._ea || !this.isConnected || !this._ready()) return;
+    if (!this._en) this._en = onEnter(this, () => paint(this.shadowRoot, this._ea, true, ".tiles .tile, section.chart"));
+    else if (!this._en.armed) paint(this.shadowRoot, this._ea, false);
+    this._en.poke();
+  }
+
+  _ready() {
+    return !this._loading && (!!this._fetchedAt || (!this._hass?.callWS && !this._hass?.callApi));
   }
 
   disconnectedCallback() {
     clearInterval(this._timer);
     this._timer = undefined;
+    this._en?.dispose(); this._en = null;
   }
 
   getCardSize() { return 9; }
@@ -300,7 +317,7 @@ class HAAirQualityCard extends HTMLElement {
     const labels = shown.map((limit) => `<span class="lim" style="left:${pct(W - PAD.r)};top:${y(limit.value).toFixed(1)}px;color:var(--${limit.above})">${this._escape(limit.label)}</span>`).join("");
     const hours = this._hours();
     const ticks = [0, 0.25, 0.5, 0.75].map((f) => `<span class="tick${f === 0 ? " first" : ""}" style="left:${pct(PAD.l + f * (W - PAD.l - PAD.r))}">-${Math.round(hours * (1 - f))} t</span>`).join("") + `<span class="tick last" style="left:${pct(W - PAD.r)}">Nu</span>`;
-    return `<div class="plot${small ? " small" : ""}" data-plot="${kind}"><svg viewBox="0 0 ${W} ${height}" preserveAspectRatio="none" role="img" aria-label="${kind === "co2" ? "CO₂" : "PM2,5"} de seneste ${hours} timer"><defs>${gradient}</defs>${lines}<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${bottom}" y2="${bottom}" class="axis"/><polygon points="${area}" fill="url(#${kind}-fill)"/><polyline points="${line}" class="line" stroke="url(#${kind}-line)"/></svg>${labels}${ticks}</div>`;
+    return `<div class="plot${small ? " small" : ""}" data-plot="${kind}"><svg data-gr="clip" viewBox="0 0 ${W} ${height}" preserveAspectRatio="none" role="img" aria-label="${kind === "co2" ? "CO₂" : "PM2,5"} de seneste ${hours} timer"><defs>${gradient}</defs>${lines}<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${bottom}" y2="${bottom}" class="axis"/><polygon points="${area}" fill="url(#${kind}-fill)"/><polyline points="${line}" class="line" stroke="url(#${kind}-line)"/></svg>${labels}${ticks}</div>`;
   }
 
   _co2Chart(points) {
@@ -353,7 +370,7 @@ class HAAirQualityCard extends HTMLElement {
       return `<i style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%;background:var(--${tone})"></i>`;
     }).join("");
     const legend = [...seen].map(([label, tone]) => `<span><b style="background:var(--${tone})"></b>${this._escape(label)}</span>`).join("");
-    return `<section class="chart quality"><div class="chart-head"><strong>Målerens vurdering</strong><span>${this._hours()} timer</span></div><div class="timeline">${bars}</div><div class="legend">${legend}</div></section>`;
+    return `<section class="chart quality"><div class="chart-head"><strong>Målerens vurdering</strong><span>${this._hours()} timer</span></div><div class="timeline" data-gr="clip">${bars}</div><div class="legend">${legend}</div></section>`;
   }
 
   // Nærmeste punkt på CO₂-/PM-kurven; svg'en fylder hele .plot, så kun den indre PAD skal regnes fra.
@@ -391,11 +408,17 @@ class HAAirQualityCard extends HTMLElement {
     if (isId(id)) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: id } }));
   }
 
-  _tile(label, id, value, unit, rank, sub) {
+  _tile(label, id, value, unit, rank, sub, num, digits = 0) {
     const tone = rank === undefined ? "" : AIR_TONES[rank];
     const disabled = !isId(id) ? " disabled" : "";
     const shown = value === undefined ? DASH : this._escape(value);
-    return `<button class="tile ${tone}" type="button" data-open="${this._escape(id || "")}"${disabled} aria-label="${this._escape(`${label}: ${value ?? "ingen data"} ${unit}`)}"><span>${label}</span><strong>${shown}${value !== undefined && unit ? `<small>${unit}</small>` : ""}</strong><em>${this._escape(sub)}</em></button>`;
+    return `<button class="tile ${tone}" type="button" data-open="${this._escape(id || "")}"${disabled} aria-label="${this._escape(`${label}: ${value ?? "ingen data"} ${unit}`)}"><span>${label}</span><strong${this._countable(num, digits, value) ? ` data-ct="${this._escape(label)}" data-v="${num}" data-d="${digits}"` : ""}>${shown}${value !== undefined && unit ? `<small>${unit}</small>` : ""}</strong><em>${this._escape(sub)}</em></button>`;
+  }
+
+  // Count-up only where the shared da-DK format gives the exact same text as the card.
+  _countable(num, digits, text) {
+    if (!Number.isFinite(num) || text === undefined) return false;
+    return new Intl.NumberFormat("da-DK", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(num) === text;
   }
 
   _render() {
@@ -413,8 +436,8 @@ class HAAirQualityCard extends HTMLElement {
     const advice = air.offline ? "Måleren svarer ikke lige nu – kurverne viser den seneste historik." : worstIsPm && air.rank >= 2 ? "Mange partikler i luften – fx fra madlavning, stearinlys eller støv." : ADVICE[air.rank ?? 0];
     const title = cfg.title || (cfg.name ? `Luftkvalitet · ${cfg.name}` : "Luftkvalitet");
     const tiles = [
-      isId(cfg.co2) ? this._tile("CO₂", cfg.co2, air.co2 === undefined ? undefined : this._format(air.co2), "ppm", co2, co2 === undefined ? "Ingen data" : AIR_LABELS[co2]) : "",
-      isId(cfg.pm25) ? this._tile("PM2,5", cfg.pm25, air.pm25 === undefined ? undefined : this._format(air.pm25, air.pm25 < 10 ? 1 : 0), "µg/m³", pm, pm === undefined ? "Ingen data" : AIR_LABELS[pm]) : "",
+      isId(cfg.co2) ? this._tile("CO₂", cfg.co2, air.co2 === undefined ? undefined : this._format(air.co2), "ppm", co2, co2 === undefined ? "Ingen data" : AIR_LABELS[co2], air.co2) : "",
+      isId(cfg.pm25) ? this._tile("PM2,5", cfg.pm25, air.pm25 === undefined ? undefined : this._format(air.pm25, air.pm25 < 10 ? 1 : 0), "µg/m³", pm, pm === undefined ? "Ingen data" : AIR_LABELS[pm], air.pm25, air.pm25 < 10 ? 1 : 0) : "",
       this._tile("Samlet", cfg.air_quality, air.offline ? undefined : air.label, "", air.offline ? undefined : air.rank, air.offline ? "Måleren er offline" : deviceRank !== undefined ? "Målerens vurdering" : "Beregnet af CO₂/PM2,5"),
     ].join("");
     this._series = {};
@@ -425,6 +448,7 @@ class HAAirQualityCard extends HTMLElement {
       <div class="advice">${this._escape(advice)}</div>
       <div class="tiles">${tiles}</div>${charts}</div></ha-card>`;
     this.shadowRoot.querySelectorAll("[data-open]").forEach((button) => button.addEventListener("click", () => this._open(button.dataset.open)));
+    this._entry();
   }
 }
 

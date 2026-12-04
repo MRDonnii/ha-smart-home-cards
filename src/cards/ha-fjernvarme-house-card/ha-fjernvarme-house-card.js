@@ -1,3 +1,4 @@
+import { onEnter, paint } from "../../shared/entry-anim.js";
 const VERSION = "0.3.4";
 
 const FIELDS = [
@@ -36,6 +37,9 @@ class HAFjernvarmeHouseCard extends HTMLElement {
     this.shadowRoot.addEventListener("keydown", event => this._handleMoreInfo(event));
   }
   connectedCallback() {
+    // Entry animation: readings count up, blocks slide in (shared/entry-anim.js).
+    this._ea = {}; this._en?.dispose();
+    const en = this._en = onEnter(this, () => { if (!this._hass) { en.armed = true; return; } paint(this.shadowRoot, this._ea, true, "header, .diagram, aside .metric, .details section"); });
     // Catch up on state that arrived while this tab was unselected. Forcing the
     // structural rebuild (_render(true)) is what restarts the pipe-flow
     // animations cleanly rather than morphing into a half-animated tree.
@@ -44,8 +48,9 @@ class HAFjernvarmeHouseCard extends HTMLElement {
       this._detachedSignature = undefined;
       this._render(true);
     }
+    this._en.poke();
   }
-  disconnectedCallback() { this._closeDetailsPopup(); }
+  disconnectedCallback() { this._en?.dispose(); this._closeDetailsPopup(); }
   setConfig(config) {
     if (!config) throw new Error("Ugyldig konfiguration");
     const nextConfig = { title: "Fjernvarme", animation: true, show_details: true,details_title: "Calefa styring", ...config, entities: { ...(config.entities || {}) }, details_entities: { ...(config.details_entities || {}) } };
@@ -89,6 +94,17 @@ class HAFjernvarmeHouseCard extends HTMLElement {
     return `${n.toLocaleString(lang,{maximumFractionDigits:digits})}${unit ? ` ${unit}` : ""}`;
   }
   _esc(v) { return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]); }
+  // data-ct attributes for the entry count-up, only when the shown number equals the shared da-DK format (else none).
+  _ct(key, digits = 1, fallbackUnit = "") {
+    const e = this._entity(key); if (!e || ["unknown","unavailable",""].includes(e.state)) return "";
+    const n = this._num(key); if (!Number.isFinite(n)) return "";
+    const lang = this._hass?.locale?.language || this._hass?.language || "da";
+    const txt = n.toLocaleString(lang,{maximumFractionDigits:digits});
+    let d = 0; while (d <= digits && new Intl.NumberFormat("da-DK",{minimumFractionDigits:d,maximumFractionDigits:d}).format(n) !== txt) d++;
+    if (d > digits) return "";
+    const unit = e.attributes?.unit_of_measurement || fallbackUnit;
+    return ` data-ct="${this._esc(key)}.${this._ctN = (this._ctN || 0) + 1}" data-v="${n}" data-d="${d}"${unit ? ` data-s=" ${this._esc(unit)}"` : ""}`;
+  }
   _temp(key) { const n=this._num(key); return Number.isFinite(n) ? `${this._fmt(key,1,"°C")}` : "—"; }
   _tempColor(value) {
     if (!Number.isFinite(value)) return "#8295a5";
@@ -110,7 +126,7 @@ class HAFjernvarmeHouseCard extends HTMLElement {
     const duration = 6.1 + count * .08;
     return `<g class="pipe ${cls} ${active ? "active" : ""}"><path class="pipe-rim" d="${path}"/><path class="pipe-core" d="${path}"/><path class="pipe-heat" d="${path}"/><path class="water-sheen" d="${path}"/>${Array.from({length:count},(_,i)=>`<g class="water-pulse"><ellipse cx="0" cy="0" rx="4.5" ry="1.8"/><circle cx="-8" cy="0" r=".8"/><animateMotion dur="${duration}s" begin="-${(i*duration/count).toFixed(2)}s" repeatCount="indefinite" rotate="auto" path="${path}"/></g>`).join("")}</g>`;
   }
-  _metric(label,key,digits=1,cls="") { return `<div class="metric entity-hit ${cls}" data-key="${key}" tabindex="0"><small>${label}</small><strong>${this._fmt(key,digits)}</strong></div>`; }
+  _metric(label,key,digits=1,cls="") { return `<div class="metric entity-hit ${cls}" data-key="${key}" tabindex="0"><small>${label}</small><strong${this._ct(key,digits)}>${this._fmt(key,digits)}</strong></div>`; }
   _status(label,key) { const e=this._entity(key), bad=/fejl|alarm|kritisk/i.test(key)&&this._on(key); return `<div class="metric entity-hit ${bad?"bad":""}" data-key="${key}" tabindex="0"><small>${label}</small><strong>${e?this._esc(e.state):"—"}</strong></div>`; }
   _standbyStatus() { const e=this._entity("auto_standby_status"), countdown=e?.attributes?.countdown; const value=e?`${this._esc(e.state)}${countdown?` · ${this._esc(countdown)}`:""}`:"—"; return `<div class="metric entity-hit" data-key="auto_standby_status" tabindex="0"><small>Auto standby</small><strong>${value}</strong></div>`; }
   _binaryStatus(label,key,onText,offText) { const e=this._entity(key); return `<div class="metric entity-hit" data-key="${key}" tabindex="0"><small>${label}</small><strong>${e?(this._on(key)?onText:offText):"—"}</strong></div>`; }
@@ -356,6 +372,7 @@ class HAFjernvarmeHouseCard extends HTMLElement {
   }
   _render(forceStructure = false) {
     if (!this.shadowRoot) return;
+    this._ctN = 0;
     const ps=this._num("primary_supply"), pr=this._num("primary_return"), cs=this._num("ch_supply"), cr=this._num("ch_return"), hot=this._num("dhw_hot_out"), cold=this._num("dhw_cold_in");
     const primaryReturn=this._returnColor(ps,pr), radiatorReturn=this._returnColor(cs,cr);
     const primaryActive=this._flowing("meter_flow");
@@ -383,14 +400,14 @@ class HAFjernvarmeHouseCard extends HTMLElement {
         ${this._pipe("primary-supply","M24 132 H200",primaryActive,7)}${this._pipe("primary-return","M200 360 H24",primaryActive,7)}
         ${this._pipe("dhw-hot","M380 350 H620 Q640 350 640 330",dhwActive,7)}${this._pipe("dhw-cold","M500 495 V430 H380",dhwActive,7)}
         <g class="unit"><rect x="200" y="80" width="180" height="400" rx="20"/><text class="unit-title" x="290" y="102" text-anchor="middle">WAVIN CALEFA</text>
-          <g class="exchanger"><rect x="216" y="110" width="148" height="150" rx="12"/><text class="ex-title" x="290" y="130" text-anchor="middle">RADIATOR</text><g class="exchanger-metrics" text-anchor="middle"><text class="k" x="290" y="151">VENTIL</text><text class="v entity-hit" data-key="ch_valve" tabindex="0" x="290" y="167">${this._fmt("ch_valve",0)}</text><text class="k" x="290" y="188">FLOW</text><text class="v entity-hit" data-key="ch_flow" tabindex="0" x="290" y="204">${this._fmt("ch_flow",1)}</text><text class="k" x="290" y="225">EFFEKT</text><text class="v entity-hit" data-key="ch_power" tabindex="0" x="290" y="241">${this._fmt("ch_power",1)}</text></g></g>
-          <g class="exchanger dhw-exchanger"><rect x="216" y="272" width="148" height="197" rx="12"/><text class="ex-title" x="290" y="292" text-anchor="middle">VARMT VAND</text><g class="exchanger-metrics" text-anchor="middle"><text class="k" x="290" y="313">VENTIL</text><text class="v entity-hit" data-key="dhw_valve" tabindex="0" x="290" y="329">${this._fmt("dhw_valve",0)}</text><text class="k" x="290" y="350">FLOW</text><text class="v entity-hit" data-key="dhw_flow" tabindex="0" x="290" y="366">${this._fmt("dhw_flow",1)}</text><text class="k" x="290" y="387">EFFEKT</text><text class="v entity-hit" data-key="dhw_power" tabindex="0" x="290" y="403">${this._fmt("dhw_power",1)}</text></g></g>
-          <g class="dhw-bypass ${bypass ? "active" : ""} entity-hit" data-key="bvv_bypass_status" tabindex="0"><rect class="bypass-hit" x="223" y="421" width="134" height="44" rx="8"/><text class="bypass-status" x="290" y="430" text-anchor="middle">BYPASS ${bypass ? "AKTIV" : "LUKKET"}</text><g class="bypass-values" text-anchor="middle"><text class="k" x="258" y="440">FLOW</text><text class="v entity-hit" data-key="dhw_flow" tabindex="0" x="258" y="450">${this._fmt("dhw_flow",1)}</text><text class="k" x="322" y="440">TEMP</text><text class="v entity-hit" data-key="circulation_bypass_temp" tabindex="0" x="322" y="450">${this._temp("circulation_bypass_temp")}</text></g><path class="bypass-track" d="M230 459 H350"/><path class="bypass-flow" pathLength="100" d="M230 459 H350"/></g>
+          <g class="exchanger"><rect x="216" y="110" width="148" height="150" rx="12"/><text class="ex-title" x="290" y="130" text-anchor="middle">RADIATOR</text><g class="exchanger-metrics" text-anchor="middle"><text class="k" x="290" y="151">VENTIL</text><text class="v entity-hit" data-key="ch_valve" tabindex="0" x="290" y="167"${this._ct("ch_valve",0)}>${this._fmt("ch_valve",0)}</text><text class="k" x="290" y="188">FLOW</text><text class="v entity-hit" data-key="ch_flow" tabindex="0" x="290" y="204"${this._ct("ch_flow",1)}>${this._fmt("ch_flow",1)}</text><text class="k" x="290" y="225">EFFEKT</text><text class="v entity-hit" data-key="ch_power" tabindex="0" x="290" y="241"${this._ct("ch_power",1)}>${this._fmt("ch_power",1)}</text></g></g>
+          <g class="exchanger dhw-exchanger"><rect x="216" y="272" width="148" height="197" rx="12"/><text class="ex-title" x="290" y="292" text-anchor="middle">VARMT VAND</text><g class="exchanger-metrics" text-anchor="middle"><text class="k" x="290" y="313">VENTIL</text><text class="v entity-hit" data-key="dhw_valve" tabindex="0" x="290" y="329"${this._ct("dhw_valve",0)}>${this._fmt("dhw_valve",0)}</text><text class="k" x="290" y="350">FLOW</text><text class="v entity-hit" data-key="dhw_flow" tabindex="0" x="290" y="366"${this._ct("dhw_flow",1)}>${this._fmt("dhw_flow",1)}</text><text class="k" x="290" y="387">EFFEKT</text><text class="v entity-hit" data-key="dhw_power" tabindex="0" x="290" y="403"${this._ct("dhw_power",1)}>${this._fmt("dhw_power",1)}</text></g></g>
+          <g class="dhw-bypass ${bypass ? "active" : ""} entity-hit" data-key="bvv_bypass_status" tabindex="0"><rect class="bypass-hit" x="223" y="421" width="134" height="44" rx="8"/><text class="bypass-status" x="290" y="430" text-anchor="middle">BYPASS ${bypass ? "AKTIV" : "LUKKET"}</text><g class="bypass-values" text-anchor="middle"><text class="k" x="258" y="440">FLOW</text><text class="v entity-hit" data-key="dhw_flow" tabindex="0" x="258" y="450"${this._ct("dhw_flow",1)}>${this._fmt("dhw_flow",1)}</text><text class="k" x="322" y="440">TEMP</text><text class="v entity-hit" data-key="circulation_bypass_temp" tabindex="0" x="322" y="450"${this._ct("circulation_bypass_temp",1,"°C")}>${this._temp("circulation_bypass_temp")}</text></g><path class="bypass-track" d="M230 459 H350"/><path class="bypass-flow" pathLength="100" d="M230 459 H350"/></g>
           <circle cx="200" cy="132" r="5"/><circle cx="200" cy="360" r="5"/><circle cx="380" cy="119" r="5"/><circle cx="380" cy="220" r="5"/><circle cx="380" cy="350" r="5"/><circle cx="380" cy="430" r="5"/>
         </g>
         <g class="radiator" transform="translate(587 102)"><rect width="146" height="135" rx="12"/></g>${this._pipe("ch-circuit","M380 119 H612 V205 H628 V119 H644 V205 H660 V119 H676 V205 H692 V119 H708 V220 H380",chActive,8)}
-        <g class="label inside-temp entity-hit" data-key="ch_supply" tabindex="0" transform="translate(500 68)" text-anchor="middle"><text>Radiator fremløb</text><text class="label-value" style="font-size:29.25px" y="29">${this._temp("ch_supply")}</text></g><g class="label inside-temp entity-hit" data-key="ch_return" tabindex="0" transform="translate(500 169)" text-anchor="middle"><text>Radiator retur</text><text class="label-value" style="font-size:29.25px" y="29">${this._temp("ch_return")}</text></g><g class="label inside-temp entity-hit" data-key="dhw_hot_out" tabindex="0" transform="translate(500 299)" text-anchor="middle"><text>Varmt brugsvand</text><text class="label-value" style="font-size:29.25px" y="29">${this._temp("dhw_hot_out")}</text></g><g class="label inside-temp entity-hit" data-key="dhw_cold_in" tabindex="0" transform="translate(520 447)" text-anchor="start"><text>Koldtvand ind</text><text class="label-value" style="font-size:29.25px" y="29">${this._temp("dhw_cold_in")}</text></g><g class="tap ${dhwActive ? "active" : ""}" transform="translate(610 270)"><path class="tap-body" d="M30 60 V31 Q30 16 45 16 H78 Q90 16 90 28 V35"/><path class="tap-handle" d="M20 31 H40 M30 21 V41"/><path class="tap-outlet" d="M90 35 V47"/><path class="basin" d="M7 68 H108 L98 88 Q58 99 17 88 Z"/><path class="drop" d="M90 54 C81 66 85 75 90 75 C96 75 100 66 90 54Z"/><text x="58" y="111" text-anchor="middle">VARMT VAND</text></g>
-        <g class="label primary in entity-hit" data-key="primary_supply" tabindex="0" transform="translate(75 68)" text-anchor="middle"><text>Fjernvarme fremløb</text><text class="label-value" style="font-size:31.5px" y="30">${this._temp("primary_supply")}</text></g><g class="delta entity-hit" data-key="primary_cooling" tabindex="0" transform="translate(75 205)"><text text-anchor="middle">AFKØLING</text><text class="label-value" style="font-size:20px" text-anchor="middle" y="26">${this._fmt("primary_cooling",1)}</text></g><g class="flow-metric entity-hit" data-key="meter_flow" tabindex="0" transform="translate(75 270)"><text text-anchor="middle">FLOW</text><text class="label-value" style="font-size:20px" text-anchor="middle" y="26">${this._fmt("meter_flow",1)}</text></g><g class="label primary out entity-hit" data-key="primary_return" tabindex="0" transform="translate(75 400)" text-anchor="middle"><text>Retur</text><text class="label-value" style="font-size:31.5px" y="31">${this._temp("primary_return")}</text></g><g class="outdoor-value entity-hit" data-key="ch_outdoor" tabindex="0" transform="translate(430 -42)" text-anchor="middle"><text>UDETEMPERATUR</text><text class="value" style="font-size:22.5px" y="24">${this._temp("ch_outdoor")}</text></g>
+        <g class="label inside-temp entity-hit" data-key="ch_supply" tabindex="0" transform="translate(500 68)" text-anchor="middle"><text>Radiator fremløb</text><text class="label-value" style="font-size:29.25px" y="29"${this._ct("ch_supply",1,"°C")}>${this._temp("ch_supply")}</text></g><g class="label inside-temp entity-hit" data-key="ch_return" tabindex="0" transform="translate(500 169)" text-anchor="middle"><text>Radiator retur</text><text class="label-value" style="font-size:29.25px" y="29"${this._ct("ch_return",1,"°C")}>${this._temp("ch_return")}</text></g><g class="label inside-temp entity-hit" data-key="dhw_hot_out" tabindex="0" transform="translate(500 299)" text-anchor="middle"><text>Varmt brugsvand</text><text class="label-value" style="font-size:29.25px" y="29"${this._ct("dhw_hot_out",1,"°C")}>${this._temp("dhw_hot_out")}</text></g><g class="label inside-temp entity-hit" data-key="dhw_cold_in" tabindex="0" transform="translate(520 447)" text-anchor="start"><text>Koldtvand ind</text><text class="label-value" style="font-size:29.25px" y="29"${this._ct("dhw_cold_in",1,"°C")}>${this._temp("dhw_cold_in")}</text></g><g class="tap ${dhwActive ? "active" : ""}" transform="translate(610 270)"><path class="tap-body" d="M30 60 V31 Q30 16 45 16 H78 Q90 16 90 28 V35"/><path class="tap-handle" d="M20 31 H40 M30 21 V41"/><path class="tap-outlet" d="M90 35 V47"/><path class="basin" d="M7 68 H108 L98 88 Q58 99 17 88 Z"/><path class="drop" d="M90 54 C81 66 85 75 90 75 C96 75 100 66 90 54Z"/><text x="58" y="111" text-anchor="middle">VARMT VAND</text></g>
+        <g class="label primary in entity-hit" data-key="primary_supply" tabindex="0" transform="translate(75 68)" text-anchor="middle"><text>Fjernvarme fremløb</text><text class="label-value" style="font-size:31.5px" y="30"${this._ct("primary_supply",1,"°C")}>${this._temp("primary_supply")}</text></g><g class="delta entity-hit" data-key="primary_cooling" tabindex="0" transform="translate(75 205)"><text text-anchor="middle">AFKØLING</text><text class="label-value" style="font-size:20px" text-anchor="middle" y="26"${this._ct("primary_cooling",1)}>${this._fmt("primary_cooling",1)}</text></g><g class="flow-metric entity-hit" data-key="meter_flow" tabindex="0" transform="translate(75 270)"><text text-anchor="middle">FLOW</text><text class="label-value" style="font-size:20px" text-anchor="middle" y="26"${this._ct("meter_flow",1)}>${this._fmt("meter_flow",1)}</text></g><g class="label primary out entity-hit" data-key="primary_return" tabindex="0" transform="translate(75 400)" text-anchor="middle"><text>Retur</text><text class="label-value" style="font-size:31.5px" y="31"${this._ct("primary_return",1,"°C")}>${this._temp("primary_return")}</text></g><g class="outdoor-value entity-hit" data-key="ch_outdoor" tabindex="0" transform="translate(430 -42)" text-anchor="middle"><text>UDETEMPERATUR</text><text class="value" style="font-size:22.5px" y="24"${this._ct("ch_outdoor",1,"°C")}>${this._temp("ch_outdoor")}</text></g>
         
         
 
@@ -399,6 +416,7 @@ class HAFjernvarmeHouseCard extends HTMLElement {
     const currentCard = this.shadowRoot.querySelector("ha-card");
     if (forceStructure || !currentCard) {
       this.shadowRoot.innerHTML = markup;
+      this._afterRender();
       return;
     }
     const template = document.createElement("template");
@@ -409,6 +427,10 @@ class HAFjernvarmeHouseCard extends HTMLElement {
       if (nextStyles[index] && style.textContent !== nextStyles[index].textContent) style.textContent = nextStyles[index].textContent;
     });
     this._morphNode(currentCard, template.content.querySelector("ha-card"));
+    this._afterRender();
+  }
+  _afterRender() {
+    if (this._en) { if (!this._en.armed) paint(this.shadowRoot, this._ea, false); this._en.poke(); }
   }
   _morphNode(current, next) {
     if (!current || !next) return;
