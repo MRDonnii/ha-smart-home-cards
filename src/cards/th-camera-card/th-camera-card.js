@@ -139,10 +139,10 @@ const VC_CSS = `
 .sheet{position:fixed;inset:0;z-index:1000;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#030408;animation:fd .25s both;
   padding:0 10px max(24px,env(safe-area-inset-bottom))}
 .sh-in{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
-.sh-top{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;background:#030408;padding:max(10px,env(safe-area-inset-top)) 0 4px}
+.sh-top{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;background:#030408;padding:calc(env(safe-area-inset-top,0px) + 14px) 0 4px}
 .sh-top .x{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.12);cursor:pointer;display:grid;place-items:center}
 .sh-top .flt{margin:0;flex:1;min-width:0}
-.sh-pl{position:sticky;top:calc(max(10px,env(safe-area-inset-top)) + 46px);z-index:2;background:#030408;padding-bottom:6px}
+.sh-pl{position:sticky;top:calc(env(safe-area-inset-top,0px) + 60px);z-index:2;background:#030408;padding-bottom:6px}
 /* Stor visning: kameraet så stort som skærmen tillader, de andre kameraer i en række i bunden (Claude AI, 2026-11-03) */
 .vw{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#030408;animation:fd .2s both;
   padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}

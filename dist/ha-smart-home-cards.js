@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.409 */
+/* MRDonnii Smart Home Cards v0.5.410 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -56713,10 +56713,10 @@ var VC_CSS = `
 .sheet{position:fixed;inset:0;z-index:1000;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#030408;animation:fd .25s both;
   padding:0 10px max(24px,env(safe-area-inset-bottom))}
 .sh-in{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
-.sh-top{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;background:#030408;padding:max(10px,env(safe-area-inset-top)) 0 4px}
+.sh-top{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;background:#030408;padding:calc(env(safe-area-inset-top,0px) + 14px) 0 4px}
 .sh-top .x{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.12);cursor:pointer;display:grid;place-items:center}
 .sh-top .flt{margin:0;flex:1;min-width:0}
-.sh-pl{position:sticky;top:calc(max(10px,env(safe-area-inset-top)) + 46px);z-index:2;background:#030408;padding-bottom:6px}
+.sh-pl{position:sticky;top:calc(env(safe-area-inset-top,0px) + 60px);z-index:2;background:#030408;padding-bottom:6px}
 /* Stor visning: kameraet s\xE5 stort som sk\xE6rmen tillader, de andre kameraer i en r\xE6kke i bunden (Claude AI, 2026-11-03) */
 .vw{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#030408;animation:fd .2s both;
   padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
@@ -84734,7 +84734,7 @@ a.mi{color:var(--mut);font-size:11px;cursor:pointer;text-decoration:underline}
 var STYLE3D = `
 .scene{padding:0}
 :host{padding-top:12px}
-@media(max-width:1100px){:host{padding-top:max(10px,env(safe-area-inset-top))}}
+@media(max-width:1100px){:host{padding-top:calc(env(safe-area-inset-top,0px) + 14px)}}
 .stage{position:relative;width:100%;aspect-ratio:16/10;border-radius:var(--r);overflow:hidden;background:linear-gradient(#1b2433,#0f1520)}
 :host(.narrow) .stage{aspect-ratio:4/4.2}
 .stage canvas{display:block;width:100%!important;height:100%!important;touch-action:none;cursor:grab}
@@ -87138,7 +87138,7 @@ button{font:inherit;color:inherit}
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 .c8{grid-column:span 8}.c7{grid-column:span 7}.c5{grid-column:span 5}.c4{grid-column:span 4}
 @media(max-width:1280px){.c8,.c7{grid-column:span 7}.c5,.c4{grid-column:span 5}}
-@media(max-width:1100px){:host{padding-top:max(10px,env(safe-area-inset-top))}.page{padding:0 10px;gap:8px}.c8,.c7,.c5,.c4{grid-column:span 12}:host{padding-bottom:112px}}
+@media(max-width:1100px){:host{padding-top:calc(env(safe-area-inset-top,0px) + 14px)}.page{padding:0 10px;gap:8px}.c8,.c7,.c5,.c4{grid-column:span 12}:host{padding-bottom:112px}}
 .k{font-size:10.5px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
 .hd h3{margin:4px 0 0;font-size:19px;font-weight:500;letter-spacing:-.01em}
@@ -90911,7 +90911,7 @@ var VP_CSS = `
 :host{display:block;--ink:#f4f1ea;--mut:rgba(244,241,234,.56);--faint:rgba(244,241,234,.3);--hair:rgba(244,241,234,.09);
   --gold:#e8c37e;--ice:#8ed1ff;--emer:#6be3a8;--vio:#b7a4ff;--coral:#ff9e7a;--red:#ff6b7d;--amber:#ffd27a;
   color:var(--ink);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;padding:12px 0 100px}
-@media(max-width:1100px){:host{padding:max(10px,env(safe-area-inset-top)) 10px 112px}}
+@media(max-width:1100px){:host{padding:calc(env(safe-area-inset-top,0px) + 14px) 10px 112px}}
 *{box-sizing:border-box}button{font:inherit;color:inherit}
 .g{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
 .t{grid-column:span 12;position:relative;overflow:hidden;isolation:isolate;border-radius:24px;padding:16px 18px;min-width:0;

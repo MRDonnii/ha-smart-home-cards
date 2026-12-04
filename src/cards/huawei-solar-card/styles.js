@@ -164,7 +164,7 @@ a.mi{color:var(--mut);font-size:11px;cursor:pointer;text-decoration:underline}
 export const STYLE3D = `
 .scene{padding:0}
 :host{padding-top:12px}
-@media(max-width:1100px){:host{padding-top:max(10px,env(safe-area-inset-top))}}
+@media(max-width:1100px){:host{padding-top:calc(env(safe-area-inset-top,0px) + 14px)}}
 .stage{position:relative;width:100%;aspect-ratio:16/10;border-radius:var(--r);overflow:hidden;background:linear-gradient(#1b2433,#0f1520)}
 :host(.narrow) .stage{aspect-ratio:4/4.2}
 .stage canvas{display:block;width:100%!important;height:100%!important;touch-action:none;cursor:grab}

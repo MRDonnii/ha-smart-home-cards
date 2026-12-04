@@ -3,7 +3,7 @@ export const VP_CSS = `
 :host{display:block;--ink:#f4f1ea;--mut:rgba(244,241,234,.56);--faint:rgba(244,241,234,.3);--hair:rgba(244,241,234,.09);
   --gold:#e8c37e;--ice:#8ed1ff;--emer:#6be3a8;--vio:#b7a4ff;--coral:#ff9e7a;--red:#ff6b7d;--amber:#ffd27a;
   color:var(--ink);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;padding:12px 0 100px}
-@media(max-width:1100px){:host{padding:max(10px,env(safe-area-inset-top)) 10px 112px}}
+@media(max-width:1100px){:host{padding:calc(env(safe-area-inset-top,0px) + 14px) 10px 112px}}
 *{box-sizing:border-box}button{font:inherit;color:inherit}
 .g{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px}
 .t{grid-column:span 12;position:relative;overflow:hidden;isolation:isolate;border-radius:24px;padding:16px 18px;min-width:0;
