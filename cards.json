@@ -63,6 +63,13 @@
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   },
   {
+    "slug": "th-tesla-premium-card",
+    "name": "TH Tesla Premium Card",
+    "filename": "th-tesla-premium-card.js",
+    "category": "Devices and controls",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
     "slug": "ha-tesla-glance-card",
     "name": "HA Tesla Glance Card",
     "filename": "ha-tesla-glance-card.js",

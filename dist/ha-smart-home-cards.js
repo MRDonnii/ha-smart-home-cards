@@ -10186,6 +10186,716 @@ if (!window.customCards.some((card) => card.type === TTD_TAG)) {
   });
 }
 
+// src/cards/th-tesla-premium-card/th-tesla-premium-card.js
+var TPV_TAG = "th-tesla-premium-card";
+var TPV_VERSION = "0.1.0";
+var TPV_BASE_TAG = "th-tesla-dashboard-card";
+var TPV_COUNT_REFS = /* @__PURE__ */ new Set([
+  "soc",
+  "range",
+  "power",
+  "rate",
+  "chargeSoc",
+  "odometer",
+  "inside",
+  "outside",
+  "month",
+  "totalDist",
+  "tripCount",
+  "costKm",
+  "effScore",
+  "monthly",
+  "chargeCount",
+  "lcKwh",
+  "lcPrice",
+  "scCost",
+  "costYear",
+  "tFLV",
+  "tFRV",
+  "tRLV",
+  "tRRV"
+]);
+var TPV_ENTER_MS = 2600;
+var tpvCalm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+var TPV_TYRE_MONTHS = /* @__PURE__ */ new Set([3, 4, 10, 11]);
+var TPV_AWAY_CHARGE_DAYS = 3;
+var tpvEsc = (value) => String(value ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var tpvIcon = (icon7, cls = "") => `<ha-icon icon="${icon7}"${cls ? ` class="${cls}"` : ""}></ha-icon>`;
+var tpvOn = (value) => value != null && value !== false && value !== "false" && value !== 0 && value !== "";
+function tpvParse(text2) {
+  const match = /^(-?\d{1,3}(?:\.\d{3})*(?:,\d+)?|-?\d+(?:,\d+)?)(\D*)$/.exec(String(text2 ?? "").trim());
+  if (!match) return null;
+  const n = Number(match[1].replace(/\./g, "").replace(",", "."));
+  if (!Number.isFinite(n)) return null;
+  return { n, digits: (match[1].split(",")[1] || "").length, post: match[2] };
+}
+function tpvFormat(n, digits) {
+  return new Intl.NumberFormat("da-DK", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n);
+}
+function tpvSaving({ plan = {}, plannedCost, plannedEnergy, mode, nowMs = Date.now(), minSaving = 2 } = {}) {
+  const num11 = (v) => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
+  const blocks = (Array.isArray(plan.blocks) ? plan.blocks : []).map((b) => ({ s: Date.parse(b.start), e: Date.parse(b.end), kwh: num11(b.kwh), cost: num11(b.cost) })).filter((b) => Number.isFinite(b.s) && Number.isFinite(b.e) && b.e > b.s);
+  const prices = (Array.isArray(plan.prices) ? plan.prices : []).map((x) => ({ t: Date.parse(x.t ?? x.start), p: num11(x.p ?? x.price) })).filter((x) => Number.isFinite(x.t) && x.p != null).sort((a, b) => a.t - b.t);
+  const slotMs = (num11(plan.slot_minutes) || 15) * 6e4;
+  const alt = plan.alternatives || {};
+  const need = num11(plannedEnergy) ?? (blocks.length && blocks.every((b) => b.kwh != null) ? blocks.reduce((a, b) => a + b.kwh, 0) : null);
+  const avg2 = (from, ms) => {
+    const list = prices.filter((x) => x.t + slotMs > from && x.t < from + ms);
+    return list.length ? list.reduce((a, x) => a + x.p, 0) / list.length : null;
+  };
+  const charging = mode === "now";
+  const planAlt = charging ? alt.smart || alt[plan.default_mode] : alt[mode];
+  let planCost = num11(planAlt?.cost) ?? (charging ? null : num11(plannedCost));
+  if (planCost == null && !charging && blocks.length && blocks.every((b) => b.cost != null)) planCost = blocks.reduce((a, b) => a + b.cost, 0);
+  if (planCost == null && need != null && blocks.length) {
+    const ms = blocks.reduce((a, b) => a + (b.e - b.s), 0);
+    const parts = blocks.map((b) => [avg2(b.s, b.e - b.s), b.e - b.s]).filter(([p]) => p != null);
+    if (parts.length) planCost = need * parts.reduce((a, [p, w]) => a + p * w, 0) / ms;
+  }
+  let nowCost = num11(alt.now?.cost);
+  if (nowCost == null && need != null) {
+    const ms = blocks.reduce((a, b) => a + (b.e - b.s), 0) || need / 11 * 36e5;
+    const p = avg2(nowMs, ms);
+    if (p != null) nowCost = need * p;
+  }
+  const out = { more: null, wait: null };
+  if (planCost != null && nowCost != null) {
+    const diff = Math.round(nowCost - planCost);
+    const start = blocks.map((b) => b.s).filter((s) => s > nowMs).sort((a, b) => a - b)[0];
+    if (diff >= minSaving) out.more = { amount: diff, charging, at: charging ? null : start ?? null };
+  }
+  const limitSaving = Math.round(num11(plan.limit_saving) ?? 0);
+  if (plan.limit_wait === false && limitSaving >= minSaving) {
+    const cheaper = Array.isArray(plan.limit_cheaper) ? plan.limit_cheaper[0] : null;
+    out.wait = { amount: limitSaving, at: cheaper ? Date.parse(cheaper.start) : null };
+  }
+  return out.more || out.wait ? out : null;
+}
+var TPV_FOLDS = [
+  ["charge", "mdi:ev-station", "Opladning"],
+  ["climate", "mdi:fan", "Klima"],
+  ["map", "mdi:map-marker-radius-outline", "Placering"],
+  ["tpms", "mdi:car-tire-alert", "D\xE6ktryk"],
+  ["tyres", "mdi:tire", "Hjul"],
+  ["history", "mdi:chart-timeline-variant", "K\xF8rsel og \xF8konomi"]
+];
+var TPV_STYLES = `
+/* ---------- one surface ---------- */
+.wrap .pv-dash{display:block;position:relative;isolation:isolate;padding:28px 32px 18px;border-radius:30px;overflow:hidden;
+  --pv-glass:color-mix(in srgb,var(--tdc-panel) 78%,transparent);--pv-hair:color-mix(in srgb,var(--tdc-text) 10%,transparent);
+  --pv-glow:color-mix(in srgb,var(--tdc-blue) 26%,transparent);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--tdc-text) 3%,transparent),transparent 40%),var(--pv-glass);
+  border:1px solid color-mix(in srgb,#fff 38%,transparent);
+  box-shadow:0 1px 0 color-mix(in srgb,#fff 50%,transparent) inset,0 30px 60px -30px rgba(15,23,42,.35),0 8px 24px -12px rgba(15,23,42,.18);
+  -webkit-backdrop-filter:blur(26px) saturate(1.4);backdrop-filter:blur(26px) saturate(1.4);
+  margin-top:env(safe-area-inset-top,0px);font-variant-numeric:tabular-nums}
+.wrap.dark .pv-dash{border-color:color-mix(in srgb,#fff 10%,transparent);box-shadow:0 1px 0 color-mix(in srgb,#fff 8%,transparent) inset,0 30px 70px -30px rgba(0,0,0,.7)}
+.pv-dash[data-pv=charging]{--pv-glow:color-mix(in srgb,var(--tdc-green) 34%,transparent)}
+.pv-dash[data-pv=away]{--pv-glow:color-mix(in srgb,var(--tdc-amber) 22%,transparent)}
+.pv-dash[data-pv=idle]{--pv-glow:color-mix(in srgb,var(--tdc-text) 10%,transparent)}
+.pv-aura{position:absolute;z-index:-1;left:50%;top:40px;width:min(1100px,120%);height:520px;transform:translateX(-50%);pointer-events:none;
+  background:radial-gradient(50% 46% at 50% 56%,var(--pv-glow),transparent 72%);transition:background .9s ease;animation:pvBreath 7s ease-in-out infinite}
+.pv-dash[data-pv=charging] .pv-aura{animation-duration:3.2s}
+@keyframes pvBreath{0%,100%{opacity:.75}50%{opacity:1}}
+/* every panel of the dashboard card becomes plain typography on the surface */
+.pv-dash .panel{grid-area:auto;grid-column:auto;grid-row:auto;min-height:0;background:none;border:0;border-radius:0;box-shadow:none;padding:0;overflow:visible}
+.pv-dash .box,.pv-dash .stat,.pv-dash .kpi,.pv-dash .cell,.pv-dash .lc,.pv-dash .tire{background:none;border-color:transparent;box-shadow:none}
+.pv-dash .ph{margin-bottom:12px}
+.pv-dash .ph-i{display:none}
+.pv-dash .ph h3{font-size:12px;font-weight:650;letter-spacing:.14em;text-transform:uppercase;color:var(--tdc-muted)}
+.pv-dash .ph h3 .light{display:none}
+.pv-dash .ph p{font-size:14px}
+.pv-dash .icon-btn,.pv-dash .range-sel{border-radius:999px}
+/* ---------- hero ---------- */
+.wrap .pv-dash .hero{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2.3fr) minmax(230px,1fr);
+  grid-template-areas:"info car ring" "facts car ring" "qc qc qc";grid-template-rows:auto 1fr auto;column-gap:24px;row-gap:6px;
+  padding:0 0 18px;background:none;overflow:visible}
+.pv-dash .hero-info{grid-area:info;align-self:start}
+.pv-dash .name{font-size:46px;font-weight:300;letter-spacing:-.03em}
+.pv-dash .hero-title{flex-wrap:wrap;row-gap:4px}
+.pv-dash .pill{font-size:15px;font-weight:600}
+.pv-dash .model{font-size:15px;letter-spacing:.02em;margin-top:2px}
+.pv-dash .updated{margin-top:10px;font-size:13px;display:flex;gap:6px}
+.pv-dash .hero-car{grid-area:car;position:relative;height:400px;padding:0;align-items:center}
+.pv-dash .hero-car>img{max-height:100%}
+.pv-dash .hero-car:has(.charge-art:not([hidden]))>img{display:none}
+.pv-dash .hero-car .charge-art{position:absolute;inset:0;margin:0;min-height:0}
+.pv-dash .hero-car .charge-art img{filter:drop-shadow(0 26px 22px rgba(0,0,0,.28))}
+.pv-dash .hero-car::after{content:"";position:absolute;left:14%;right:14%;bottom:4%;height:18px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(0,0,0,.28),transparent);z-index:-1}
+.pv-dash .hero[data-plugin] .charge-art img{animation:pvPlugIn 1.4s cubic-bezier(.2,.8,.2,1)}
+.pv-dash .hero[data-plugin] .cable .cable-base{animation:pvCableDraw 1.4s ease-out}
+@keyframes pvPlugIn{0%{opacity:.4;transform:translateY(8px) scale(.985)}100%{opacity:1;transform:none}}
+@keyframes pvCableDraw{0%{stroke-dasharray:0 2000px}100%{stroke-dasharray:2000px 0}}
+.pv-dash .ring-wrap{grid-area:ring;align-self:center;justify-self:end;--ring:206px}
+.pv-dash .ring circle{stroke-width:5}
+.pv-dash .ring-track{stroke:color-mix(in srgb,var(--tdc-text) 9%,transparent)}
+.pv-dash .hero[data-charging] .ring-fill{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--tone) 70%,transparent));animation:pvRingGlow 2.6s ease-in-out infinite}
+@keyframes pvRingGlow{0%,100%{opacity:1}50%{opacity:.72}}
+.pv-dash .ring-wrap[data-est] .ring-fill{stroke-dasharray:2 2.2;stroke-linecap:butt}
+.pv-dash .soc b{font-weight:250;letter-spacing:-.04em}
+.pv-est{display:none;margin-top:2px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--tdc-orange);background:color-mix(in srgb,var(--tdc-orange) 14%,transparent)}
+.ring-wrap[data-est] .pv-est{display:inline-block}
+.pv-dash .hero-stats{grid-area:facts;align-self:center;display:grid;grid-template-columns:1fr;gap:0;margin:0}
+.pv-dash .stat{padding:9px 0;border-radius:0;border:0;border-top:1px solid var(--pv-hair)}
+.pv-dash .stat:first-child{border-top:0}
+.pv-dash .stat ha-icon{--mdc-icon-size:18px;opacity:.7}
+.pv-dash .stat-t{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:baseline;gap:12px;width:100%}
+.pv-dash .stat b{font-size:16px;font-weight:550}
+.pv-dash .stat small{font-size:13px}
+.pv-dash .stat[data-more=last_update]{display:none}
+.wrap .pv-dash .qc{grid-area:qc;justify-self:center;margin:8px 0 0;padding:6px;background:color-mix(in srgb,var(--tdc-panel) 60%,transparent);
+  box-shadow:0 10px 30px -14px rgba(15,23,42,.35)}
+.pv-dash .qc-b{height:42px;min-width:42px;background:transparent}
+.pv-dash .qc-b:hover{background:var(--tdc-hover)}
+/* the status line under the hero: manual hold and what is wrong, only when there is something to say */
+.pv-notes{display:grid;gap:8px;margin:2px 0 14px}
+.pv-notes:empty{display:none}
+.pv-note{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;border-radius:14px;font-size:14px;text-align:left;
+  background:color-mix(in srgb,var(--tone,var(--tdc-orange)) 11%,transparent);color:var(--tdc-text)}
+.pv-note ha-icon{color:var(--tone,var(--tdc-orange));--mdc-icon-size:20px}
+.pv-note b{font-weight:650}
+.pv-note small{margin-left:auto;color:var(--tdc-muted);white-space:nowrap}
+.pv-note[data-tone=info]{--tone:var(--tdc-blue)}
+/* ---------- folding sections ---------- */
+.pv-fold{border-top:1px solid var(--pv-hair)}
+.pv-fh{display:flex;align-items:center;gap:14px;width:100%;padding:15px 4px;border-radius:12px;min-height:56px}
+.pv-fh:hover{background:var(--tdc-hover)}
+.pv-fh>ha-icon{--mdc-icon-size:21px;color:var(--tdc-muted)}
+.pv-ft{display:flex;align-items:baseline;gap:12px;min-width:0;flex:1}
+.pv-ft b{font-size:12px;font-weight:650;letter-spacing:.14em;text-transform:uppercase;color:var(--tdc-muted);white-space:nowrap}
+.pv-ft small{font-size:15px;color:var(--tdc-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pv-chev{flex:none;width:9px;height:9px;margin-right:6px;border-right:1.6px solid var(--tdc-muted);border-bottom:1.6px solid var(--tdc-muted);transform:rotate(45deg);transition:transform .3s ease}
+.pv-fold[data-open] .pv-chev{transform:rotate(225deg)}
+.pv-fold[data-open] .pv-ft small{color:var(--tdc-muted)}
+.pv-fb{display:grid;grid-template-rows:0fr;transition:grid-template-rows .42s cubic-bezier(.2,.8,.2,1)}
+.pv-fold[data-open] .pv-fb{grid-template-rows:1fr}
+.pv-fi{min-height:0;overflow:hidden}
+.pv-fold[data-open] .pv-fi{overflow:visible;animation:pvFade .5s ease}
+.pv-fold:not([data-open]) .pv-fi{visibility:hidden}
+@keyframes pvFade{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.pv-pad{padding:4px 4px 22px}
+.pv-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:0 40px}
+.pv-two>.panel+.panel{border-left:1px solid var(--pv-hair);padding-left:40px}
+/* charging: figures instead of tiles, the photo moved up into the hero */
+.pv-dash .charge .soc-row b{font-size:30px;font-weight:300}
+.pv-dash .bar{height:6px}
+.pv-dash .kpis{border:0;margin-top:6px}
+.pv-dash .kpi{padding:12px 14px 12px 0}
+.pv-dash .kpi+.kpi{padding-left:14px;border-left:1px solid var(--pv-hair)}
+.pv-dash .kpi .tile-i{display:none}
+.pv-dash .kpi b{font-size:22px;font-weight:350}
+.pv-dash .kpi small{font-size:12px}
+.pv-dash .monta,.pv-dash .ptl{border:0;border-top:1px solid var(--pv-hair);border-radius:0;padding-left:0;padding-right:0}
+.pv-dash .plan-top{border:0;border-top:1px solid var(--pv-hair);border-bottom:1px solid var(--pv-hair);border-radius:0}
+.pv-dash .plan-top .cell ha-icon{display:none}
+.pv-dash .plan-top .cell b{font-size:20px;font-weight:350}
+.pv-dash .sc-trip{background:none;border:0;border-top:1px solid var(--pv-hair);border-radius:0}
+.pv-dash .sc-trip-h{padding-left:0;padding-right:0}
+.pv-dash .cmp-i{border-color:var(--pv-hair);background:none}
+.pv-dash .cmp-i[aria-checked=true]{background:color-mix(in srgb,var(--tdc-blue) 9%,transparent)}
+.pv-dash .monta{background:none!important;box-shadow:none!important;border:0!important;border-top:1px solid var(--pv-hair)!important;border-radius:0!important;margin-top:10px}
+.pv-dash .charge .ph h3,.pv-dash .charge .badge{display:none}
+.pv-dash .tile-i,.pv-dash .lc-i,.pv-dash .stat>ha-icon,.pv-dash .cell>ha-icon,.pv-dash .tire>ha-icon{display:none!important}
+.pv-dash .cell em,.pv-dash .tire em,.pv-dash .cell small,.pv-dash .tire small,.pv-dash .kpi small,.pv-dash .lc small{padding-right:0}
+.pv-save{display:flex;align-items:flex-start;gap:10px;margin:10px 0 2px;font-size:14px;line-height:1.4;color:var(--tdc-text)}
+.pv-save ha-icon{--mdc-icon-size:18px;color:var(--tdc-green);margin-top:1px}
+.pv-save[data-tone=warn] ha-icon{color:var(--tdc-orange)}
+.pv-save b{font-weight:650}
+/* climate */
+.pv-cl{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:14px 30px}
+.pv-cl-t{display:grid;gap:2px}
+.pv-cl-t small{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--tdc-muted)}
+.pv-cl-t b{font-size:30px;font-weight:300}
+.pv-cl-step{display:inline-flex;align-items:center;gap:6px}
+.pv-cl-step button,.pv-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:42px;min-width:42px;padding:0 14px;border-radius:999px;
+  border:1px solid var(--pv-hair);font-size:14px;font-weight:600;transition:background .2s ease,border-color .2s ease}
+.pv-cl-step button{padding:0}
+.pv-cl-step button:hover,.pv-btn:hover{background:var(--tdc-hover)}
+.pv-btn[data-on]{border-color:color-mix(in srgb,var(--tdc-blue) 60%,transparent);background:color-mix(in srgb,var(--tdc-blue) 14%,transparent);color:var(--tdc-blue)}
+.pv-btn ha-icon,.pv-cl-step ha-icon{--mdc-icon-size:19px;color:inherit}
+.pv-cl-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.pv-cl-line{grid-column:1/-1;font-size:14px;color:var(--tdc-muted)}
+/* map, tyres */
+.pv-dash .map>.map-body{flex:0 0 auto;height:420px;min-height:0;border-radius:20px;overflow:hidden}
+.pv-dash .tpms-body{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto;gap:0}
+.pv-dash .tpms .topcar{display:none}
+.pv-dash .tire{grid-area:auto;display:grid;justify-items:start;align-content:start;gap:1px;padding:6px 16px;border-left:1px solid var(--pv-hair);border-radius:0;text-align:left;align-items:flex-start}
+.pv-dash .tire:first-child{border-left:0;padding-left:0}
+.pv-dash .tire>*{justify-self:start!important;margin-left:0!important;margin-right:0!important}
+.pv-dash .tire{justify-content:start!important;justify-self:stretch!important;align-self:start!important;width:100%;margin:0!important}
+.pv-dash .tire,.pv-dash .tire *{text-align:left!important;justify-items:start!important;align-items:flex-start!important}
+/* the fold line already names these sections and says their state */
+.pv-dash .tpms .ph-t,.pv-dash .map .ph-t{visibility:hidden}
+.pv-dash .tire b{font-size:22px;font-weight:350}
+.pv-dash .tyres{padding:0}
+/* history: two calm columns, then the charts */
+.pv-hist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 40px}
+.pv-hist>.panel{min-width:0}
+.pv-hist>.panel+.panel{border-left:1px solid var(--pv-hair);padding-left:40px}
+.pv-hist>.daily,.pv-hist>.cost{border-top:1px solid var(--pv-hair);padding-top:22px}
+.pv-hist>.daily{border-left:0!important;padding-left:0!important}
+.pv-hist>.cost{grid-column:span 2}
+.pv-dash .row{padding-left:0;padding-right:0;border-color:var(--pv-hair)}
+.pv-dash .lc-grid{gap:0}
+.pv-dash .lc{padding:10px 0;border-radius:0;border-top:1px solid var(--pv-hair)}
+.pv-dash .lc-i{display:none}
+.pv-dash .lc b{font-size:18px;font-weight:450}
+.pv-dash .navlink{border-top:1px solid var(--pv-hair);border-radius:0;padding:16px 4px}
+/* the confirm before leaving "Lad nu" */
+.pv-dlg{border:0;padding:0;border-radius:22px;max-width:min(420px,calc(100vw - 32px));background:var(--tdc-dlg-bg,var(--tdc-panel));color:var(--tdc-text);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.pv-dlg::backdrop{background:rgba(8,12,18,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.pv-dlg-b{display:grid;gap:12px;padding:22px}
+.pv-dlg-b h3{font-size:19px;font-weight:600}
+.pv-dlg-b p{font-size:15px;color:var(--tdc-muted)}
+.pv-dlg-a{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+.pv-btn.go{background:var(--tdc-blue);border-color:var(--tdc-blue);color:#fff}
+/* ---------- page entry (each time the view is opened) ---------- */
+.pv-dash[data-enter] .hero-car{animation:pvCarIn 1.1s cubic-bezier(.16,1,.3,1) both}
+.pv-dash[data-enter] .ring-fill{animation:pvRingIn 1.4s cubic-bezier(.65,0,.35,1) both}
+.pv-dash[data-enter] .hero-info,.pv-dash[data-enter] .hero-stats,.pv-dash[data-enter] .qc{animation:pvUp .8s cubic-bezier(.16,1,.3,1) both}
+.pv-dash[data-enter] .hero-stats{animation-delay:.12s}.pv-dash[data-enter] .qc{animation-delay:.25s}
+.pv-dash[data-enter] .pv-fold{animation:pvUp .7s cubic-bezier(.16,1,.3,1) both}
+.pv-dash[data-enter] .pv-fold:nth-of-type(2){animation-delay:.08s}.pv-dash[data-enter] .pv-fold:nth-of-type(3){animation-delay:.14s}
+.pv-dash[data-enter] .pv-fold:nth-of-type(4){animation-delay:.2s}.pv-dash[data-enter] .pv-fold:nth-of-type(5){animation-delay:.26s}
+.pv-dash[data-enter] .pv-fold:nth-of-type(6){animation-delay:.32s}.pv-dash[data-enter] .pv-fold:nth-of-type(7){animation-delay:.38s}
+.pv-dash[data-enter] .bar-fill{animation:pvGrowX 1.2s .2s cubic-bezier(.65,0,.35,1) both;transform-origin:left center}
+.pv-dash[data-enter] .sc-chart svg rect,.pv-dash[data-enter] .cost-bar,.pv-dash[data-enter] .cost-before,.pv-dash[data-enter] .bars i{
+  transform-box:fill-box;transform-origin:50% 100%;animation:pvGrow 1.1s cubic-bezier(.16,1,.3,1) both}
+.pv-dash[data-enter] .sc-chart svg rect:nth-child(3n+1),.pv-dash[data-enter] .cost-m:nth-child(3n+1) .cost-bar{animation-delay:.08s}
+.pv-dash[data-enter] .sc-chart svg rect:nth-child(3n+2),.pv-dash[data-enter] .cost-m:nth-child(3n+2) .cost-bar{animation-delay:.16s}
+.pv-dash[data-enter] .ctl-tl{animation:pvUp .9s .3s both}
+@keyframes pvCarIn{from{opacity:0;transform:translateY(18px) scale(.97);filter:blur(4px)}}
+@keyframes pvRingIn{from{stroke-dasharray:0 100}}
+@keyframes pvUp{from{opacity:0;transform:translateY(12px)}}
+@keyframes pvGrow{from{transform:scaleY(0)}}
+@keyframes pvGrowX{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.pv-dash[data-enter] *{animation:none!important}.pv-aura,.pv-dash .hero[data-charging] .ring-fill,.pv-fold[data-open] .pv-fi{animation:none}.pv-fb{transition:none}}
+/* ---------- tablet ---------- */
+@container ttd (max-width:1199px){
+  .wrap .pv-dash .hero{grid-template-columns:minmax(200px,1fr) minmax(0,1.8fr) minmax(180px,.9fr)}
+  .pv-hist{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pv-hist>.panel:nth-child(3){border-left:0;padding-left:0}
+  .pv-hist>.cost{grid-column:1/-1}
+  .pv-hist>.daily{grid-column:1/-1}
+}
+@container ttd (max-width:899px){
+  .pv-two{grid-template-columns:minmax(0,1fr)}
+  .pv-two>.panel+.panel{border-left:0;padding-left:0;border-top:1px solid var(--pv-hair);padding-top:20px;margin-top:20px}
+}
+/* ---------- phone ---------- */
+@container ttd (max-width:699px){
+  .wrap .pv-dash{padding:18px 16px 6px;border-radius:26px}
+  .wrap .pv-dash .hero{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"info info" "car car" "facts ring" "qc qc";column-gap:14px;padding-bottom:12px}
+  .pv-dash .name{font-size:34px}
+  .pv-dash .hero-car{height:220px;margin:0 -8px}
+  .pv-dash .ring-wrap{--ring:132px;--soc-size:30px;align-self:center}
+  .pv-dash .hero-stats{align-self:center}
+  .pv-dash .stat{padding:7px 0}
+  .pv-dash .stat b{font-size:15px}
+  .wrap .pv-dash .qc{justify-self:stretch;justify-content:space-between;margin-top:10px}
+  .pv-aura{top:80px;height:360px}
+  .pv-ft{flex-direction:column;gap:1px}
+  .pv-ft small{font-size:14px;max-width:100%}
+  .pv-fh{padding:12px 2px;min-height:52px}
+  .pv-cl{grid-template-columns:auto minmax(0,1fr)}
+  .pv-cl-acts{grid-column:1/-1;justify-content:flex-start}
+  .pv-dash .map>.map-body{height:340px}
+  .pv-dash .tpms-body{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pv-dash .tire{padding:8px 0 8px 14px}.pv-dash .tire:nth-child(odd){border-left:0;padding-left:0}
+  .pv-hist{grid-template-columns:minmax(0,1fr);gap:0}
+  .pv-hist>.cost,.pv-hist>.daily{grid-column:auto}
+  .pv-hist>.panel+.panel{border-left:0;padding-left:0;border-top:1px solid var(--pv-hair);padding-top:18px;margin-top:18px}
+  .pv-dash .kpi b{font-size:19px}
+  .pv-note small{display:none}
+}
+`;
+function definePremium(Base) {
+  return class ThTeslaPremiumCard extends Base {
+    static getStubConfig() {
+      return Base.getStubConfig();
+    }
+    constructor() {
+      super();
+      this._pvOpen = {};
+      this._pvRel = {};
+      this.shadowRoot.addEventListener("click", (event) => this._pvClick(event), true);
+    }
+    getCardSize() {
+      return 12;
+    }
+    /* ------------------------------------------------------------ build */
+    _build() {
+      super._build();
+      this._pvCompose();
+    }
+    _pvCompose() {
+      const root = this.shadowRoot;
+      const r = this._r;
+      const dash = r.wrap?.querySelector(".dash");
+      if (!dash || !r.hero) return;
+      const style = document.createElement("style");
+      style.textContent = TPV_STYLES;
+      root.appendChild(style);
+      dash.classList.add("pv-dash");
+      const aura = document.createElement("div");
+      aura.className = "pv-aura";
+      aura.setAttribute("aria-hidden", "true");
+      dash.prepend(aura);
+      const heroCar = r.hero.querySelector(".hero-car");
+      if (r.chargeArt && heroCar) heroCar.appendChild(r.chargeArt);
+      r.topPhoto?.remove();
+      const ringText = r.ring?.querySelector(".ring-t");
+      if (ringText) {
+        const est = document.createElement("span");
+        est.className = "pv-est";
+        est.textContent = "ansl\xE5et";
+        ringText.appendChild(est);
+      }
+      const notes = document.createElement("div");
+      notes.className = "pv-notes";
+      notes.setAttribute("aria-live", "polite");
+      r.hero.after(notes);
+      this._pv = { dash, notes, folds: {}, sums: {} };
+      let anchor = notes;
+      const fold = (key2, nodes, cls = "pv-pad") => {
+        const [, icon7, title] = TPV_FOLDS.find(([k3]) => k3 === key2);
+        const list = nodes.filter(Boolean);
+        if (!list.length) return;
+        const sec = document.createElement("section");
+        sec.className = "pv-fold";
+        sec.dataset.fold = key2;
+        sec.innerHTML = `<button type="button" class="pv-fh" data-pvfold="${key2}" aria-expanded="false">${tpvIcon(icon7)}<span class="pv-ft"><b>${title}</b><small data-pvsum></small></span><i class="pv-chev" aria-hidden="true"></i></button><div class="pv-fb"><div class="pv-fi"><div class="${cls}"></div></div></div>`;
+        sec.querySelector(`.${cls.split(" ")[0]}`).append(...list);
+        anchor.after(sec);
+        anchor = sec;
+        this._pv.folds[key2] = sec;
+        this._pv.sums[key2] = sec.querySelector("[data-pvsum]");
+      };
+      fold("charge", [r.charge, r.plan?.hidden && !this._cfg.smart_charge ? null : r.plan], "pv-pad pv-two");
+      fold("climate", [this._pvClimateNode()]);
+      fold("map", [r.mapPanel]);
+      fold("tpms", [r.tpms]);
+      fold("tyres", [r.tyres]);
+      fold("history", [r.drive, r.econ, r.last, r.daily, r.cost], "pv-pad pv-hist");
+      const monta = r.charge?.querySelector(".monta");
+      if (monta && this._cfg.smart_charge) {
+        const save = document.createElement("p");
+        save.className = "pv-save";
+        save.hidden = true;
+        save.setAttribute("aria-live", "polite");
+        monta.after(save);
+        this._pv_save = save;
+      }
+      const nav = dash.querySelector(".navlink");
+      if (nav) dash.appendChild(nav);
+      const dlg = document.createElement("dialog");
+      dlg.className = "pv-dlg";
+      dlg.dataset.r = "pvHoldDlg";
+      dlg.innerHTML = `<div class="pv-dlg-b"><h3>Skift ladeplan?</h3><p>Lad nu g\xE6lder, til bilen tages fra. Vil du skifte til <b data-pvmode></b> nu i stedet?</p><div class="pv-dlg-a"><button type="button" class="pv-btn" data-pvhold="keep">Behold Lad nu</button><button type="button" class="pv-btn go" data-pvhold="switch">Skift</button></div></div>`;
+      r.wrap.appendChild(dlg);
+      this._pv.dlg = dlg;
+      this._pv.save = this._pv_save || null;
+      delete this._pv_save;
+      for (const el of root.querySelectorAll(".pv-dash [data-r]")) this._r[el.dataset.r] = el;
+      if (this._pvEntering || !this._pvEntered) {
+        this._pvEntered = true;
+        this._pvEnter();
+      }
+    }
+    _pvClimateNode() {
+      if (!this._cfg.carControls?.climate) return null;
+      const box = document.createElement("div");
+      box.className = "pv-cl";
+      box.innerHTML = `<div class="pv-cl-t"><small>Inde</small><b data-pvcl="inside">\u2014</b></div>
+        <div class="pv-cl-t"><small>M\xE5l</small><span class="pv-cl-step"><button type="button" data-qctemp="-1" aria-label="Koldere">${tpvIcon("mdi:minus")}</button><b data-pvcl="target">\u2014</b><button type="button" data-qctemp="1" aria-label="Varmere">${tpvIcon("mdi:plus")}</button></span></div>
+        <div class="pv-cl-acts"><button type="button" class="pv-btn" data-qcpower data-pvcl="power">${tpvIcon("mdi:power")}<span data-pvcl="powerText">T\xE6nd</span></button>${this._cfg.readySchedule ? `<button type="button" class="pv-btn" data-rsopen>${tpvIcon("mdi:clock-check-outline")}<span>Klar kl.</span></button>` : ""}<button type="button" class="pv-btn" data-pvclmore aria-label="Flere klimaindstillinger">${tpvIcon("mdi:dots-horizontal")}</button></div>
+        <p class="pv-cl-line" data-pvcl="line"></p>`;
+      return box;
+    }
+    /* ------------------------------------------------------------ update */
+    _apply(m) {
+      super._apply(m);
+      if (this._pv) this._pvApply(m);
+      if (this._pvEntering) this._pvEntering = false;
+    }
+    /** Every time the view is entered (HA attaches the card again): numbers count up, rings, bars and charts grow in. */
+    connectedCallback() {
+      super.connectedCallback();
+      this._pvEnter();
+    }
+    _pvEnter() {
+      if (tpvCalm()) return;
+      this._pvEntering = true;
+      for (const ref of TPV_COUNT_REFS) {
+        const el = this._r?.[ref];
+        if (el) delete el.dataset.pvTo;
+      }
+      const dash = this._pv?.dash;
+      if (dash) {
+        dash.removeAttribute("data-enter");
+        void dash.offsetWidth;
+        dash.setAttribute("data-enter", "");
+        clearTimeout(this._pvEnterTimer);
+        this._pvEnterTimer = setTimeout(() => dash.removeAttribute("data-enter"), TPV_ENTER_MS);
+      }
+      this._force = true;
+      if (this._hass && this._built) this._queue(true);
+    }
+    /** Numbers glide to their new value instead of jumping. */
+    _t(ref, value) {
+      const el = this._r?.[ref];
+      if (!el || !TPV_COUNT_REFS.has(ref) || typeof requestAnimationFrame !== "function") {
+        super._t(ref, value);
+        return;
+      }
+      const text2 = value == null ? "" : String(value);
+      if (el.dataset.pvTo === text2) return;
+      const to = tpvParse(text2);
+      const from = to && this._pvEntering ? { ...to, n: 0 } : tpvParse(el.textContent);
+      el.dataset.pvTo = text2;
+      if (!from || !to || from.post !== to.post || from.n === to.n || tpvCalm()) {
+        el.textContent = text2;
+        return;
+      }
+      const start = performance.now();
+      const ms = this._pvEntering ? 1100 : 700;
+      const step = (now) => {
+        if (el.dataset.pvTo !== text2) return;
+        const k3 = Math.min(1, (now - start) / ms);
+        const e = 1 - (1 - k3) ** 4;
+        el.textContent = k3 >= 1 ? text2 : `${tpvFormat(from.n + (to.n - from.n) * e, to.digits)}${to.post}`;
+        if (k3 < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+    _pvState(id) {
+      return id ? this._hass?.states?.[id] : void 0;
+    }
+    _pvApply(m) {
+      const r = this._r;
+      const pv2 = this._pv;
+      const status = m.status || {};
+      const charging = !!(status.charging || m.charge?.active);
+      const plugged = !!(status.plugged || m.charge?.plugged);
+      const loc = this._pvState(this._loc());
+      const known = (o) => o && !["unknown", "unavailable", ""].includes(o.state);
+      const away = known(loc) && loc.state !== "home";
+      const ids = this._cfg.smart_charge ? this._scIds() : {};
+      const cs = this._pvState(ids.charge_status);
+      const csa = cs?.attributes || {};
+      const hold = tpvOn(csa.manual_hold);
+      this._pvHold = hold;
+      pv2.dash.dataset.pv = charging ? "charging" : plugged ? "plugged" : away ? "away" : "idle";
+      if (this._pvPlugged === false && plugged) {
+        r.hero.setAttribute("data-plugin", "");
+        clearTimeout(this._pvPlugTimer);
+        this._pvPlugTimer = setTimeout(() => r.hero.removeAttribute("data-plugin"), 1600);
+      }
+      this._pvPlugged = plugged;
+      const battery = this._so?.("battery");
+      const estimated = tpvOn(csa.battery_level_estimated) || tpvOn(battery?.attributes?.battery_level_estimated);
+      this._attrSet(r.ring, "data-est", estimated);
+      if (r.ring) r.ring.title = estimated ? "Batteriniveauet er ansl\xE5et ud fra den seneste kendte v\xE6rdi" : "";
+      const notes = [];
+      if (hold) notes.push({ tone: "info", icon: "mdi:flash", text: "<b>Lad nu g\xE6lder, til bilen tages fra</b>", side: "Skift plan under Opladning", fold: "charge" });
+      if (battery && battery.state === "unavailable") notes.push({ tone: "warn", icon: "mdi:car-off", text: "<b>Bilen svarer ikke lige nu</b>", side: "Viser de sidst kendte v\xE6rdier" });
+      const tires = Object.values(m.tpms?.tires || {});
+      if (tires.some((t) => t && (t.tone === "warn" || t.tone === "crit"))) {
+        notes.push({ tone: tires.some((t) => t?.tone === "crit") ? "crit" : "warn", icon: "mdi:car-tire-alert", text: `<b>D\xE6ktryk</b> \xB7 ${tpvEsc(r.tpmsSum?.textContent || "tjek d\xE6kkene")}`, fold: "tpms" });
+      }
+      const pending = Number(this._pvState(this._id?.("charges_needing_price") || ids.pending_review)?.state) || 0;
+      if (pending > 0) notes.push({ tone: "warn", icon: "mdi:cash-edit", text: `<b>${pending} ${pending === 1 ? "opladning mangler" : "opladninger mangler"} pris</b>`, side: "Tryk for at rette", more: "charges_needing_price" });
+      if (r.scLate && !r.scLate.hidden && r.scLate.textContent) notes.push({ tone: "warn", icon: "mdi:clock-alert-outline", text: tpvEsc(r.scLate.textContent), fold: "charge" });
+      const notesHtml = notes.map((n) => `<button type="button" class="pv-note" data-tone="${n.tone}"${n.fold ? ` data-pvgo="${n.fold}"` : ""}${n.more ? ` data-more="${n.more}"` : ""}>${tpvIcon(n.icon)}<span>${n.text}</span>${n.side ? `<small>${tpvEsc(n.side)}</small>` : ""}</button>`).join("");
+      if (pv2.notes.dataset.sig !== notesHtml) {
+        pv2.notes.dataset.sig = notesHtml;
+        pv2.notes.innerHTML = notesHtml;
+      }
+      const tripActive = tpvOn(csa.trip_active);
+      const climate = this._ccState?.("climate");
+      const climateOn = !!climate && !["off", "unknown", "unavailable"].includes(climate.state);
+      const rs = this._rs?.();
+      const nowS = Math.floor(Date.now() / 1e3);
+      const warming = !!rs && rs.stopS > nowS;
+      const soon = !!rs?.next && rs.next.start - nowS < 12 * 3600 && rs.next.goal > nowS;
+      const tyreState = this._pvState(ids.tyres);
+      const tyreDue = tpvOn(tyreState?.attributes?.suggestion) || tpvOn(tyreState?.attributes?.reminder);
+      const month = (/* @__PURE__ */ new Date()).getMonth() + 1;
+      const rel = {
+        charge: plugged || charging || hold || tripActive,
+        climate: climateOn || warming || soon,
+        map: away,
+        tpms: tires.some((t) => t && (t.tone === "warn" || t.tone === "crit")),
+        tyres: tyreDue || TPV_TYRE_MONTHS.has(month),
+        // The history stands open on a wide screen; on the phone it is one line until tapped.
+        history: (this._r.wrap?.offsetWidth || 0) >= 900
+      };
+      for (const [key2, value] of Object.entries(rel)) {
+        if (this._pvRel[key2] !== void 0 && this._pvRel[key2] !== value) delete this._pvOpen[key2];
+        this._pvRel[key2] = value;
+      }
+      const last = this._pvState(this._id?.("last_charge") || ids.last_charge)?.attributes || {};
+      const lastEnd = Date.parse(last.ended_at || last.started_at || "");
+      const awayCharge = !!last.location_kind && last.location_kind !== "home" && Number.isFinite(lastEnd) && Date.now() - lastEnd < TPV_AWAY_CHARGE_DAYS * 864e5;
+      const pcRel = awayCharge || pending > 0;
+      if (this._pvPcRel !== pcRel) {
+        this._pvPcRel = pcRel;
+        if (r.pc) {
+          this._pcOpen = pcRel;
+          this._hide("pcBody", !pcRel);
+          this._attrSet("pcHead", "aria-expanded", String(pcRel));
+        }
+      }
+      const f = this._format();
+      const chargeSum = [
+        hold ? "Lad nu til bilen tages fra" : charging ? `Lader \xB7 ${r.power?.dataset.pvTo || r.power?.textContent || ""}` : plugged ? "Kabel i" : "Ikke tilsluttet",
+        r.scSub?.textContent && r.scSub.textContent !== "\u2014" ? r.scSub.textContent : r.chargeSub?.textContent
+      ].filter((x) => x && x !== "\u2014").join(" \xB7 ");
+      const target2 = this._qcTemp ?? (climate?.attributes?.temperature != null ? Number(climate.attributes.temperature) : null);
+      const rsLine = rs ? this._rsLine(rs) : "";
+      const climateSum = [climateOn ? `T\xE6ndt \xB7 ${target2 != null ? `${f.number(target2, 1)} \xB0C` : ""}` : "Slukket", rsLine ? `Klar kl.: ${rsLine}` : null].filter(Boolean).join(" \xB7 ");
+      const tyreSum = tyreState && known(tyreState) ? `${tyreState.state} p\xE5${tyreDue ? " \xB7 tid til hjulskifte" : ""}` : "";
+      const fin = (el) => el?.dataset?.pvTo || el?.textContent || "";
+      const sums = {
+        charge: chargeSum,
+        climate: climateSum,
+        map: r.mapMetaText?.textContent || "",
+        tpms: [r.tpmsSum?.textContent, tires.filter(Boolean).map((t) => t.text).join(" \xB7 ")].filter((x) => x && x !== "\u2014").join(" \xB7 "),
+        tyres: tyreSum,
+        history: [fin(r.month) && fin(r.month) !== "\u2014" ? `${fin(r.month)} denne m\xE5ned` : null, fin(r.lcPrice) && fin(r.lcPrice) !== "\u2014" ? `seneste opladning ${fin(r.lcPrice)}` : null].filter(Boolean).join(" \xB7 ")
+      };
+      for (const [key2, sec] of Object.entries(pv2.folds)) {
+        const hidden = key2 === "tyres" ? !!r.tyres?.hidden : key2 === "map" ? !this._loc() : false;
+        if (sec.hidden !== hidden) sec.hidden = hidden;
+        const el = pv2.sums[key2];
+        if (el && el.textContent !== (sums[key2] || "")) el.textContent = sums[key2] || "";
+      }
+      this._pvFolds();
+      if (pv2.save) {
+        const plan = this._pvState(ids.next_charge_start)?.attributes || {};
+        const cost = this._pvState(ids.planned_cost);
+        const res = tpvSaving({
+          plan: { ...plan, alternatives: cost?.attributes?.alternatives, default_mode: this._sc("charge_mode")?.attributes?.default_mode },
+          plannedCost: cost?.state,
+          plannedEnergy: this._pvState(ids.planned_energy)?.state,
+          mode: this._sc("charge_mode")?.state
+        });
+        const kr8 = (n) => `ca. ${f.number(n, 0)} kr.`;
+        const clock5 = (ms) => Number.isFinite(ms) ? f.time(new Date(ms)) : null;
+        const parts = [];
+        if (res?.more) parts.push(res.more.charging ? `Lader du nu, koster det <b>${kr8(res.more.amount)} mere</b> end planen.` : `Venter du${clock5(res.more.at) ? ` til kl. ${clock5(res.more.at)}` : " p\xE5 planen"}, sparer du <b>${kr8(res.more.amount)}</b> mod at lade nu.`);
+        if (res?.wait) parts.push(`Venter du med resten til en billigere dag${res.wait.at && f.relativeDay ? ` (${f.relativeDay(new Date(res.wait.at))})` : ""}, sparer du yderligere <b>${kr8(res.wait.amount)}</b>`);
+        const html = parts.length ? `${tpvIcon(res?.more?.charging ? "mdi:cash-plus" : "mdi:piggy-bank-outline")}<span>${parts.join(" ")}</span>` : "";
+        if (pv2.save.dataset.sig !== html) {
+          pv2.save.dataset.sig = html;
+          pv2.save.innerHTML = html;
+        }
+        pv2.save.hidden = !html || !plugged;
+        this._attrSet(pv2.save, "data-tone", res?.more?.charging ? "warn" : null);
+      }
+      const cl = (name) => this.shadowRoot.querySelector(`[data-pvcl="${name}"]`);
+      if (cl("inside")) {
+        cl("inside").textContent = m.hero?.inside || "\u2014";
+        cl("target").textContent = target2 != null ? `${f.number(target2, 1)} \xB0C` : "\u2014";
+        this._attrSet(cl("power"), "data-on", climateOn);
+        cl("powerText").textContent = climateOn ? "Sluk" : "T\xE6nd";
+        cl("line").textContent = [`Ude ${m.hero?.outside || "\u2014"}`, rsLine ? `Klar kl.: ${rsLine}` : "Klar kl. er ikke planlagt"].join(" \xB7 ");
+      }
+    }
+    _pvFolds() {
+      for (const [key2, sec] of Object.entries(this._pv?.folds || {})) {
+        const open = this._pvOpen[key2] ?? !!this._pvRel[key2];
+        if (sec.hasAttribute("data-open") !== open) {
+          sec.toggleAttribute("data-open", open);
+          sec.querySelector(".pv-fh")?.setAttribute("aria-expanded", String(open));
+          if (open && key2 === "map") setTimeout(() => {
+            this._map?.requestUpdate?.();
+            window.dispatchEvent(new Event("resize"));
+          }, 450);
+        }
+      }
+    }
+    /** The target temperature follows the ± taps at once, before the car answers. */
+    _applyCarControls() {
+      super._applyCarControls();
+      const el = this.shadowRoot.querySelector('[data-pvcl="target"]');
+      const climate = this._ccState?.("climate");
+      const target2 = this._qcTemp ?? (climate?.attributes?.temperature != null ? Number(climate.attributes.temperature) : null);
+      if (el) el.textContent = target2 != null ? `${this._format().number(target2, 1)} \xB0C` : "\u2014";
+    }
+    /* ------------------------------------------------------------ input */
+    /** The dashboard card already confirms leaving "Lad nu" itself from EV Ledger 0.17 on; then this card leaves it to it. */
+    _pvParentConfirms() {
+      if (this._pvParentHold === void 0) {
+        const src = [Base.prototype._chooseMode, Base.prototype._onClick].map((fn) => typeof fn === "function" ? fn.toString() : "").join("");
+        this._pvParentHold = src.includes("manual_hold");
+      }
+      return this._pvParentHold;
+    }
+    _pvClick(event) {
+      const target2 = event.target?.closest?.("[data-pvfold],[data-pvgo],[data-pvhold],[data-pvclmore],[data-scmode]");
+      if (!target2) {
+        if (event.target === this._pv?.dlg) {
+          this._pv.dlg.close?.();
+          event.stopImmediatePropagation();
+        }
+        return;
+      }
+      const ds = target2.dataset;
+      if (ds.pvfold || ds.pvgo) {
+        event.stopImmediatePropagation();
+        const key2 = ds.pvfold || ds.pvgo;
+        const open = this._pvOpen[key2] ?? !!this._pvRel[key2];
+        this._pvOpen[key2] = ds.pvgo ? true : !open;
+        this._pvFolds();
+        if (ds.pvgo) this._pv.folds[key2]?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+        return;
+      }
+      if (ds.pvclmore != null) {
+        event.stopImmediatePropagation();
+        const id = this._ccTarget("climate");
+        if (id) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: id } }));
+        return;
+      }
+      if (ds.pvhold) {
+        event.stopImmediatePropagation();
+        const mode = this._pvHoldMode;
+        this._pvHoldMode = null;
+        this._pv.dlg.close?.();
+        this._pv.dlg.removeAttribute("open");
+        if (ds.pvhold === "switch" && mode) {
+          this._armed = `mode:${mode}`;
+          this._chooseMode(mode);
+        }
+        return;
+      }
+      if (ds.scmode && this._pvHold && !this._pvParentConfirms() && this._sc("charge_mode")?.state !== ds.scmode) {
+        event.stopImmediatePropagation();
+        this._pvHoldMode = ds.scmode;
+        const label2 = target2.querySelector("span")?.textContent || ds.scmode;
+        const b = this._pv.dlg.querySelector("[data-pvmode]");
+        if (b) b.textContent = label2;
+        if (typeof this._pv.dlg.showModal === "function") this._pv.dlg.showModal();
+        else this._pv.dlg.setAttribute("open", "");
+      }
+    }
+  };
+}
+var TPV_Base = customElements.get(TPV_BASE_TAG);
+if (TPV_Base && !customElements.get(TPV_TAG)) customElements.define(TPV_TAG, definePremium(TPV_Base));
+window.customCards = window.customCards || [];
+if (!window.customCards.some((card) => card.type === TPV_TAG)) {
+  window.customCards.push({
+    type: TPV_TAG,
+    name: "TH Tesla Premium Card",
+    description: `Tesla-siden som \xE9n samlet flade: bilen i midten, sektioner der folder sig ud, n\xE5r de er aktuelle v${TPV_VERSION}`,
+    preview: false,
+    documentationURL: "https://github.com/MRDonnii/ha-smart-home-cards/tree/main/src/cards/th-tesla-premium-card"
+  });
+}
+
 // src/shared/look.js
 function isNewLook(hass, config, { entity = "style_entity", key: key2 = "style", fallback = false } = {}) {
   const id = config?.[entity];
