@@ -1,7 +1,7 @@
 // Styles of th-security-card (added after the shared page styles in styles.js). Same look as th-energy-card: dark
 // glass tiles, light big numbers, a soft glow in the alarm colour and large touch targets.
 export const SECURITY_CSS = `
-.t{padding:clamp(18px,1.6vw,24px)}
+.t{padding:clamp(18px,1.6vw,24px);animation:none}
 .hd{font-size:10.5px}.hd .ic{width:28px;height:28px}
 .pill{display:inline-flex;align-items:center;justify-content:center;padding:7px 13px;border-radius:99px;font-size:12.5px;font-weight:600;white-space:nowrap;color:var(--c);
   background:color-mix(in srgb,var(--c) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 32%,transparent)}

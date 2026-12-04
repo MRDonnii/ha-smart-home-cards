@@ -7,6 +7,8 @@
 // EV Ledger 0.17 (Claude AI): "Lad nu"/"Stop" gælder til bilen tages fra – et andet valg spørger først i et stort
 //         vindue; batteriet vises som "ca." med "anslået" når EV Ledger regner det frem mellem bilens sene målinger.
 
+import { onEnter, paint } from "../../shared/entry-anim.js";
+
 const VERSION = "0.2.0";
 void VERSION;
 const DEAD = new Set(["unavailable", "unknown", "none", ""]);
@@ -426,8 +428,8 @@ function ringSvg(soc, target, charging) {
   let arc = "", keyframes = "";
   if (len > 0.5) {
     const dash = `stroke-dasharray="${len.toFixed(1)} ${C.toFixed(1)}"`;
-    if (charging) arc += `<circle class="halo" cx="200" cy="200" r="${R}" fill="none" stroke="url(#evG)" stroke-width="18" stroke-linecap="round" ${dash} filter="url(#evB)"/>`;
-    arc += `<circle cx="200" cy="200" r="${R}" fill="none" stroke="url(#evG)" stroke-width="16" stroke-linecap="round" ${dash}/>`;
+    if (charging) arc += `<circle class="halo" data-ring="h" cx="200" cy="200" r="${R}" fill="none" stroke="url(#evG)" stroke-width="18" stroke-linecap="round" ${dash} filter="url(#evB)"/>`;
+    arc += `<circle data-ring="a" cx="200" cy="200" r="${R}" fill="none" stroke="url(#evG)" stroke-width="16" stroke-linecap="round" ${dash}/>`;
     if (charging && len > 70) {
       arc += `<circle class="comet" cx="200" cy="200" r="${R}" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-dasharray="30 ${C.toFixed(1)}"/>`;
       keyframes = `@keyframes evrun{0%{stroke-dashoffset:0;opacity:0}12%{opacity:.75}88%{opacity:.75}100%{stroke-dashoffset:${(-(len - 30)).toFixed(1)};opacity:0}}`;
@@ -775,7 +777,15 @@ class HAEvSimpleCard extends HTMLElement {
   set hass(hass) { this._hass = hass; this._render(); }
   get hass() { return this._hass; }
 
+  connectedCallback() {
+    // Entry animation: numbers count up, bars and the ring grow, blocks slide in (shared/entry-anim.js).
+    this._ea = {}; this._en?.dispose();
+    this._en = onEnter(this, () => paint(this.shadowRoot, this._ea, true, "section.blk"));
+    this._en.poke();
+  }
+
   disconnectedCallback() {
+    this._en?.dispose();
     clearTimeout(this._tTimer); clearTimeout(this._rTimer);
     for (const t of Object.values(this._flashT || {})) clearTimeout(t);
   }
@@ -905,16 +915,16 @@ class HAEvSimpleCard extends HTMLElement {
 
   _tiles(info, now) {
     const c = this._cfg, out = [];
-    const tile = (col, icon, label, value, unit, sub, viz) => `<div class="tile" style="--c:${col}"><div class="t">${ico(icon, 18)}<span class="k">${label}</span></div><div class="v">${value}${unit ? `<span class="u">${unit}</span>` : ""}</div><div class="sub">${sub}</div>${viz || ""}</div>`;
+    const tile = (col, icon, label, value, unit, sub, viz, n) => `<div class="tile" style="--c:${col}"><div class="t">${ico(icon, 18)}<span class="k">${label}</span></div><div class="v"${n ? ` data-ct="tile:${label}" data-v="${n[0]}" data-d="${n[1]}"` : ""}>${value}${unit ? `<span class="u">${unit}</span>` : ""}</div><div class="sub">${sub}</div>${viz || ""}</div>`;
     if (c.charger_power) {
       const kw = powerKw(this._st("charger_power"));
       const on = kw !== null && kw >= 0.1;
       out.push(tile("var(--emer)", "bolt", "Lader nu", kw === null ? "—" : dk(kw, 1), kw === null ? "" : "kW", kw === null ? "ingen måling" : on ? "strøm til bilen" : "lader ikke lige nu",
-        `<div class="viz${on ? " on" : ""}"><b style="width:${kw === null ? 0 : Math.round(clamp(kw / 11, 0, 1) * 100)}%"></b></div>`));
+        `<div class="viz${on ? " on" : ""}"><b data-gr="x" data-k="viz:kw" style="width:${kw === null ? 0 : Math.round(clamp(kw / 11, 0, 1) * 100)}%"></b></div>`, kw === null ? null : [kw, 1]));
     }
     if (c.session_energy) {
       const e = num(this._st("session_energy"));
-      out.push(tile("var(--ice)", "battery", "Denne ladning", e === null ? "—" : dk(e, 1), e === null ? "" : "kWh", e === null ? "ingen ladning endnu" : "ladet denne gang"));
+      out.push(tile("var(--ice)", "battery", "Denne ladning", e === null ? "—" : dk(e, 1), e === null ? "" : "kWh", e === null ? "ingen ladning endnu" : "ladet denne gang", "", e === null ? null : [e, 1]));
     }
     if (c.next_charge_start && !this._planShown) {
       const st = this._st("next_charge_start");
@@ -930,8 +940,8 @@ class HAEvSimpleCard extends HTMLElement {
     if ((c.today_energy || c.today_cost) && !(this._st("month_energy") || this._st("month_cost"))) {
       const kwh = c.today_energy ? num(this._st("today_energy")) : null;
       const kr = c.today_cost ? num(this._st("today_cost")) : null;
-      if (kwh !== null) out.push(tile("var(--vio)", "cal", "I dag", dk(kwh, 1), "kWh", kr !== null ? `pris ${dk(kr, 2)} kr` : "ladet i dag"));
-      else if (kr !== null) out.push(tile("var(--vio)", "cal", "I dag", dk(kr, 2), "kr", "pris i dag"));
+      if (kwh !== null) out.push(tile("var(--vio)", "cal", "I dag", dk(kwh, 1), "kWh", kr !== null ? `pris ${dk(kr, 2)} kr` : "ladet i dag", "", [kwh, 1]));
+      else if (kr !== null) out.push(tile("var(--vio)", "cal", "I dag", dk(kr, 2), "kr", "pris i dag", "", [kr, 2]));
       else out.push(tile("var(--vio)", "cal", "I dag", "—", "", "intet ladet endnu"));
     }
     return out.length ? `<div class="tiles t${out.length}">${out.join("")}</div>` : "";
@@ -993,7 +1003,7 @@ class HAEvSimpleCard extends HTMLElement {
       const bars = v.hours.map((h, i) => {
         const pct = Math.round(16 + ((h.p - lo) / span) * 84);
         const cls = [i === 0 ? "n" : "", inCheap(i) ? "c" : "", planned(h.t) ? "p" : ""].filter(Boolean).join(" ");
-        return `<i${cls ? ` class="${cls}"` : ""} style="height:${pct}%" title="kl. ${hhmm(new Date(h.t))}: ${dk(h.p, 2)} kr"></i>`;
+        return `<i${cls ? ` class="${cls}"` : ""} data-gr="y" style="height:${pct}%" title="kl. ${hhmm(new Date(h.t))}: ${dk(h.p, 2)} kr"></i>`;
       }).join("");
       const axis = v.hours.map((h, i) => {
         const hr = new Date(h.t).getHours();
@@ -1037,7 +1047,7 @@ class HAEvSimpleCard extends HTMLElement {
       const pct = Math.round(12 + ((h.p - lo) / span) * 88);
       const cls = [i < k ? "o" : "", i === k ? "n" : "", inCheap(i) ? "c" : "", i >= k && planned(h.t) ? "p" : ""].filter(Boolean).join(" ");
       const lab = fHi - fLo >= 0.05 && (i === iLo || i === iHi) ? `<em class="${i === iLo ? "lo" : "hi"}">${dk(h.p, 2)}</em>` : "";
-      return `<i${cls ? ` class="${cls}"` : ""} style="height:${pct}%" title="${dayWord(new Date(h.t), now)} kl. ${hhmm(new Date(h.t))}: ${dk(h.p, 2)} kr">${lab}</i>`;
+      return `<i${cls ? ` class="${cls}"` : ""} data-gr="y" style="height:${pct}%" title="${dayWord(new Date(h.t), now)} kl. ${hhmm(new Date(h.t))}: ${dk(h.p, 2)} kr">${lab}</i>`;
     }).join("");
     const mid = all.findIndex((h, i) => i > 0 && new Date(h.t).getHours() === 0);
     const midMark = mid > 0 ? `<span class="mid" style="--n:${n};--i:${mid}"><b>I morgen</b></span>` : "";
@@ -1108,7 +1118,7 @@ class HAEvSimpleCard extends HTMLElement {
     if (hasMonth) {
       const col = (label, ek, ck) => {
         const kwh = c[ek] ? num(this._st(ek)) : null, k = c[ck] ? num(this._st(ck)) : null;
-        return `<div class="st"><div class="k">${label}</div><div class="v">${kwh === null ? "—" : `${dk(kwh, kwh >= 100 ? 0 : 1)}<span class="u">kWh</span>`}</div><div class="sub">${k === null ? "—" : kr(k)}</div></div>`;
+        return `<div class="st"><div class="k">${label}</div><div class="v"${kwh === null ? "" : ` data-ct="use:${ek}" data-v="${kwh}" data-d="${kwh >= 100 ? 0 : 1}"`}>${kwh === null ? "—" : `${dk(kwh, kwh >= 100 ? 0 : 1)}<span class="u">kWh</span>`}</div><div class="sub"${k === null ? "" : ` data-ct="use:${ck}" data-v="${k}" data-d="${k >= 100 || Number.isInteger(k) ? 0 : 2}" data-s=" kr"`}>${k === null ? "—" : kr(k)}</div></div>`;
       };
       out.push(`<div class="duo">${col("I dag", "today_energy", "today_cost")}${col("Denne måned", "month_energy", "month_cost")}</div>`);
     }
@@ -1134,14 +1144,14 @@ class HAEvSimpleCard extends HTMLElement {
     const status = chargerStatus(this._st("charger_status"));
     const chip = this._st("charger_status") ? `<span class="chip" style="--c:${status ? status.c : "#c9c3b8"}">${status ? status.text : "—"}</span>` : "";
     const facts = [];
-    const fact = (label, value, unit) => `<div class="f"><span>${label}</span><div class="fv">${value}${value !== "—" && unit ? `<span class="u">${unit}</span>` : ""}</div></div>`;
-    if (this._st("charger_temperature")) { const n = num(this._st("charger_temperature")); facts.push(fact("Temperatur", n === null ? "—" : dk(n), "°C")); }
-    if (this._st("charger_max_current")) { const n = num(this._st("charger_max_current")); facts.push(fact("Største strøm", n === null ? "—" : dk(n), "A")); }
+    const fact = (label, value, unit, n) => `<div class="f"><span>${label}</span><div class="fv"${n === null || n === undefined ? "" : ` data-ct="fact:${label}" data-v="${n}" data-d="0"`}>${value}${value !== "—" && unit ? `<span class="u">${unit}</span>` : ""}</div></div>`;
+    if (this._st("charger_temperature")) { const n = num(this._st("charger_temperature")); facts.push(fact("Temperatur", n === null ? "—" : dk(n), "°C", n)); }
+    if (this._st("charger_max_current")) { const n = num(this._st("charger_max_current")); facts.push(fact("Største strøm", n === null ? "—" : dk(n), "A", n)); }
     if (this._st("charger_total")) {
       const st = this._st("charger_total");
       let n = num(st);
       if (n !== null && String(st.attributes?.unit_of_measurement || "").toLowerCase() === "mwh") n *= 1000;
-      facts.push(fact("Ladet i alt", n === null ? "—" : dk(n), "kWh"));
+      facts.push(fact("Ladet i alt", n === null ? "—" : dk(n), "kWh", n));
     }
     const charging = status ? status.charging : info.tone === "go";
     let ph = "";
@@ -1149,7 +1159,7 @@ class HAEvSimpleCard extends HTMLElement {
       const max = num(this._st("charger_max_current")) || 32;
       ph = `<div class="ph">${phases.map((p, i) => {
         const a = num(p);
-        return `<div><div class="pb"><b style="width:${a === null ? 0 : Math.round(clamp(a / max, 0, 1) * 100)}%"></b></div><div class="pl">Fase ${i + 1} · ${a === null ? "—" : `${dk(a, 1)} A`}</div></div>`;
+        return `<div><div class="pb"><b data-gr="x" data-k="phase:${i}" style="width:${a === null ? 0 : Math.round(clamp(a / max, 0, 1) * 100)}%"></b></div><div class="pl"${a === null ? "" : ` data-ct="phase:${i}" data-v="${a}" data-d="1" data-p="Fase ${i + 1} · " data-s=" A"`}>Fase ${i + 1} · ${a === null ? "—" : `${dk(a, 1)} A`}</div></div>`;
       }).join("")}</div>`;
     }
     return `<section class="blk s-charger" style="--c:var(--ice)"><div class="bh"><div class="k">Laderen</div>${chip}</div>${facts.length ? `<div class="facts">${facts.join("")}</div>` : ""}${ph}</section>`;
@@ -1170,7 +1180,7 @@ class HAEvSimpleCard extends HTMLElement {
     const ring = ringSvg(bat, t ? t.value : null, charging);
     const center = bat === null
       ? `<div><div class="k">Batteri</div><div class="pct">—</div><div class="none">Bilen er ikke forbundet endnu</div></div>`
-      : `<div>${est ? `<div class="k ek">Batteri · anslået</div>` : `<div class="k">Batteri</div>`}<div class="pct">${est ? `<span class="ca">ca.</span>` : ""}${dk(bat)}<span class="u">%</span></div>${est && measuredText(est.age) ? `<div class="ms">${measuredText(est.age)}</div>` : ""}${rng !== null ? `<div class="rg">${dk(rng)} km</div>` : ""}${t ? `<div class="mk"><i></i>Lader op til ${dk(t.value)} %</div>` : ""}</div>`;
+      : `<div>${est ? `<div class="k ek">Batteri · anslået</div>` : `<div class="k">Batteri</div>`}<div class="pct" data-ct="soc" data-v="${bat}" data-d="0">${est ? `<span class="ca">ca.</span>` : ""}${dk(bat)}<span class="u">%</span></div>${est && measuredText(est.age) ? `<div class="ms">${measuredText(est.age)}</div>` : ""}${rng !== null ? `<div class="rg">${dk(rng)} km</div>` : ""}${t ? `<div class="mk"><i></i>Lader op til ${dk(t.value)} %</div>` : ""}</div>`;
     const chip = head.chip ? `<span class="chip" style="--c:${head.chip.c}"><span class="dot${head.chip.pulse ? " p" : ""}"></span>${esc(head.chip.label)}</span>` : "";
     const aur = charging ? ["rgba(107,227,168,.55)", "rgba(142,209,255,.38)", "rgba(107,227,168,.32)"]
       : info.tone === "wait" ? ["rgba(232,195,126,.36)", "rgba(142,209,255,.34)", "rgba(107,227,168,.2)"]
@@ -1195,7 +1205,7 @@ class HAEvSimpleCard extends HTMLElement {
 
     const target = t ? `<section class="blk s-target${this._pendingTarget != null ? " dirty" : ""}" style="--c:var(--gold)"><div class="bh"><div class="k">Lad op til</div>${this._flash.target ? `<span class="chip" style="--c:var(--emer)">✓ Gemt</span>` : ""}</div>
 <div class="stp"><button class="rb" data-step="-1" aria-label="Mindre" ${t.value <= t.min ? "disabled" : ""}>${ico("minus", 30, 2.2)}</button><div class="tv"><div class="big">${dk(t.value)}<small>%</small></div></div><button class="rb" data-step="1" aria-label="Mere" ${t.value >= t.max ? "disabled" : ""}>${ico("plus", 30, 2.2)}</button></div>
-<div class="bar"><b style="width:${bat === null ? 0 : Math.round(clamp(bat, 0, 100))}%"></b><i style="left:${Math.round(clamp(t.value, 0, 100))}%"></i></div>
+<div class="bar"><b data-gr="x" data-k="bar:target" style="width:${bat === null ? 0 : Math.round(clamp(bat, 0, 100))}%"></b><i style="left:${Math.round(clamp(t.value, 0, 100))}%"></i></div>
 <p class="help">${bat === null ? `Bilen stopper ved <b>${dk(t.value)} %</b>` : `Batteriet er på <b>${ca}${dk(bat)} %</b> – bilen stopper ved <b>${dk(t.value)} %</b>`}</p></section>` : "";
 
     return `<style>${CSS}${WIDE}${ASK_CSS}${ring.keyframes}</style><div class="cq"><ha-card><div class="aur" style="--a1:${aur[0]};--a2:${aur[1]};--a3:${aur[2]}"><i></i><i></i><i></i></div><div class="w">
@@ -1229,6 +1239,7 @@ ${this._tiles(info, now)}${this._price(now, plan.blocks)}</div>
     // Loops pick up where they were (same phase) after a redraw: every loop length divides 3960 s.
     const t = -((Date.now() / 1000) % 3960);
     this.shadowRoot.innerHTML = html.replace('<div class="w">', `<div class="w" style="--t:${t.toFixed(2)}s">`).replace('<div class="aur" style="', `<div class="aur" style="--t:${t.toFixed(2)}s;`);
+    if (this._en) { if (!this._en.armed) paint(this.shadowRoot, this._ea, false); this._en.poke(); }
   }
 }
 
