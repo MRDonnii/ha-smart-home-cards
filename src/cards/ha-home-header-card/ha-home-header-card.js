@@ -4,6 +4,7 @@ import{computeInsights,insightIds,hoursHtml,INSIGHT_CSS}from"./insights.js";
 import{seasonOf,seasonalDate,seasonHtml,urlSeasonPreview}from"./seasonal-decor.js";
 import{attachAutoMarquee}from"../shared/auto-marquee.js";
 import{computeNext,nextIds,todayEvents,NEXT_CSS}from"./next-line.js";
+import{countText,onEnter,reveal}from"../../shared/entry-anim.js";
 const VERSION="0.11.0";
 
 // Vejr-baggrund "V3": port af AnasBox' "Animated Weather Card V3" (button-card)
@@ -590,4 +591,11 @@ HAHomeHeaderCard.prototype._skyAttach=function(){
 const clock=HAHomeHeaderCard.prototype._updateClock;HAHomeHeaderCard.prototype._updateClock=function(){clock.call(this);if((this._skyTick=(this._skyTick||0)+1)%10===0){if(this._sky)this._sky.set(this._skyParams());if(this._fxp)this._fxp.set(this._fxParams());if(this._ns)this._ns.set(this._nightParams(this._ns.canvas))}};
 const off=HAHomeHeaderCard.prototype.disconnectedCallback;HAHomeHeaderCard.prototype.disconnectedCallback=function(){off.call(this);this._sky?.stop();this._fxp?.stop();this._ns?.stop()};
 const on=HAHomeHeaderCard.prototype.connectedCallback;HAHomeHeaderCard.prototype.connectedCallback=function(){on.call(this);if(this._built){this._skyAttach();this._fxAttach();this._nightAttach()}};}
+// Entry animation on view entry (shared/entry-anim.js, Claude AI 2026-12-05): the status line, clock, weather and insight
+// chips slide in one after another, and the temperature and humidity count up. Only on entry, never on hass updates.
+{const P=HAHomeHeaderCard.prototype;
+const enter=h=>{const r=h.shadowRoot,w=r?.querySelector(".content .weather");if(!h._hass||!h._built||!w?.firstChild)return false;reveal([...r.querySelectorAll(".status-group,.time,.content .weather,.insights .ins")],{step:80,max:6});countText(w.querySelector(".weather-copy b"),{delay:160});countText(w.querySelector(".weather-copy strong"),{delay:240});return true};
+const render=P._render;P._render=function(){render.call(this);this._en?.poke()};
+const con=P.connectedCallback;P.connectedCallback=function(){con.call(this);this._en?.dispose();this._en=onEnter(this,()=>{if(!enter(this))this._en.armed=true});this._en.poke()};
+const dis=P.disconnectedCallback;P.disconnectedCallback=function(){dis.call(this);this._en?.dispose();this._en=null}}
 if(!customElements.get("ha-home-header-card"))customElements.define("ha-home-header-card",HAHomeHeaderCard);if(!customElements.get("ha-home-header-card-front"))customElements.define("ha-home-header-card-front",class HAHomeHeaderCardFront extends HAHomeHeaderCard{});window.customCards=window.customCards||[];window.customCards.push({type:"ha-home-header-card",name:"HA Home Header Card",description:"Samlet statusheader med vejr, alarmer og lokale vejreffekter",preview:true});console.info(`%c HA HOME HEADER CARD %c v${VERSION} `,"color:white;background:#357fc4;font-weight:700","color:#69c4ff;background:#161b22");

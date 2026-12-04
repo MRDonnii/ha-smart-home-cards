@@ -17,6 +17,7 @@
  */
 import { isNewLook, lookFormSchema, LOOK_LABELS } from '../../shared/look.js';
 import { smilPause } from '../../shared/smil-pause.js';
+import { animOn, countText, growBars, onEnter, reveal, waveDelay } from '../../shared/entry-anim.js';
 import { planLevels, runPieces, ti, TI, collectPlans, overlay, mountTick, plugId as sharedPlugId, plugOn as sharedPlugOn, nextCheap as sharedNextCheap, legendHtml, hoverHtml, PLAN_CSS } from '../shared/price-plan.js';
 export { planLevels, runPieces };
 
@@ -321,8 +322,20 @@ class ThElectricityPriceCard extends HTMLElement {
   }
   // The chart's SVG animations (sweeps, rings, bubbles, glow) run only while the card can be seen and someone uses the
   // screen (Claude AI, 2026-10-27; optimisation round: they cost layout and paint every frame and never rested).
-  disconnectedCallback() { this._ro?.disconnect(); this.closeAdvice(); this._smil?.disconnect(); }
-  connectedCallback() { if (this._ro && this.shadowRoot?.getElementById('pc')) this._ro.observe(this.shadowRoot.getElementById('pc')); (this._smil ||= smilPause(this, () => this.shadowRoot)).connect(); }
+  disconnectedCallback() { this._ro?.disconnect(); this.closeAdvice(); this._smil?.disconnect(); this._en?.dispose(); this._en = null; }
+  // Entry animation on view entry (shared/entry-anim.js, Claude AI 2026-12-05): the blocks come in one by one, the price
+  // counts up, the price parts bar grows and the chart and day bars play their grow-in again. Never on hass updates.
+  enter() {
+    const r = this.shadowRoot; if (!this._h || !this._mode) return false; if (this._mode !== 'new') return true;
+    if (!this._h || !r?.getElementById('pc') || !this.$('svg').firstChild) return false;
+    this._ak = this._pk = null; this.update(); // the chart's own grow-in (anim) plays again
+    const base = waveDelay(this);
+    reveal([...r.querySelectorAll('.pt, #ev.on, #pc, #nx.on, #days')], { base, step: 80, blur: false });
+    countText(this.$('now'), { delay: base + 120 });
+    growBars(r, '#cbar b', base + 180, 'x', 60);
+    return true;
+  }
+  connectedCallback() { this._en?.dispose(); this._en = onEnter(this, () => { if (!this.enter()) this._en.armed = true; }); this._en.poke(); if (this._ro && this.shadowRoot?.getElementById('pc')) this._ro.observe(this.shadowRoot.getElementById('pc')); (this._smil ||= smilPause(this, () => this.shadowRoot)).connect(); }
   $(id) { return this.shadowRoot.getElementById(id); }
   set(id, h) { const e = this.$(id); if (e && e._v !== h) { e.innerHTML = h; e._v = h; } }
   s(e) { const x = this._h?.states[e]; return x && !['unknown', 'unavailable'].includes(x.state) ? x : null; }
@@ -418,6 +431,7 @@ class ThElectricityPriceCard extends HTMLElement {
           ${this.holdRow(ch)}`; } }
     this.chart(ch);
     if (this._adv) this.renderAdvice(ch);
+    this._en?.poke();
   }
   esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   slots() {
@@ -665,7 +679,7 @@ class ThElectricityPriceCard extends HTMLElement {
     }
     // Indflyvning kun ved første tegning og ved skift af visning; en ny højde (fx når forsiden fylder ud til navbaren)
     // tegner bare om, så grafen ikke ser ud til at loade to gange (Claude AI, 2026-10-12).
-    const ak = this._ps + mode, anim = this._ak !== ak; this._ak = ak;
+    const ak = this._ps + mode, anim = this._ak !== ak && animOn(); this._ak = ak;
     // Boblende væske (Claude AI, 2026-10-13): ladetiden i lilla, ellers det billigste vindue i grønt. Søjlerne fyldes, og boblerne
     // stiger op over søjlen (højere op, så det er let at se). viewBox'en strækkes ulige, så boblerne tegnes som ellipser.
     const groups = evBars.length ? [{ bars: evBars.filter(b => !b.x2), col: cE, id: 'ev' }, { bars: evBars.filter(b => b.x2), col: cE, id: 'evx', hot: cB }].filter(q => q.bars.length) : [];
