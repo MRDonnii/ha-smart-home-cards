@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.404 */
+/* MRDonnii Smart Home Cards v0.5.405 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -66644,8 +66644,9 @@ var HaHomeDesktopLayoutCard2 = class extends HTMLElement {
     }
     return top;
   }
+  // Sider med kun topkort (ingen mobilkort) får også luft over navbaren (Claude AI, 2026-12-04).
   _fitMobile() {
-    const mobile = this.shadowRoot?.querySelector(".mobile"), surface = this.shadowRoot?.querySelector(".surface"), last = mobile?.lastElementChild;
+    const mobile = this.shadowRoot?.querySelector(".mobile"), surface = this.shadowRoot?.querySelector(".surface"), last = mobile?.lastElementChild || this.shadowRoot?.querySelector(".header")?.lastElementChild;
     if (!last || !surface) return;
     const desktop = window.matchMedia(`(min-width:${(this._mobileBreakpoint || 1100) + 1}px)`).matches;
     let next = 0, pad8 = desktop ? this._deskPad || 0 : 0;
