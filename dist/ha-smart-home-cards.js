@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.408 */
+/* MRDonnii Smart Home Cards v0.5.409 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -4459,7 +4459,7 @@ function runPieces(a, z, lv2) {
   if (c2 < z) out.push({ t: c2, e: z, n: null });
   return out;
 }
-var TI2 = {
+var TI = {
   bolt: '<path d="M13 2.5 5.5 13.5H11L9.8 21.5 18.5 9.5H13l1-7Z"/>',
   line: '<path d="M3 17l5-6 4 3 6-8 3 3"/>',
   bars: '<path d="M5 20v-7M10 20V8M15 20v-5M20 20V5"/>',
@@ -4478,7 +4478,7 @@ var TI2 = {
   peak: '<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17.2v.01"/>',
   leaf: '<path d="M5 19c0-9 5-14 15-14 0 10-5 15-14 15"/><path d="M5 19c3-5 6-7.5 10-9"/>'
 };
-var ti = (k3, s = 16, sw = 1.7) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none" aria-hidden="true">${TI2[k3] || ""}</svg>`;
+var ti = (k3, s = 16, sw = 1.7) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none" aria-hidden="true">${TI[k3] || ""}</svg>`;
 var esc4 = (s) => String(s ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
 var p22 = (n) => String(n).padStart(2, "0");
 var clockTxt = (d) => `${p22(d.getHours())}.${p22(d.getMinutes())}`;
@@ -4530,14 +4530,14 @@ function collectPlans(hass, cfg = {}, carFallback = false) {
     if (live2 && mode && !["off", "manual", "unknown", "unavailable"].includes(mode)) add(c2.plan, c2.name || "Bilen", "car", { car: true, live: true });
   }
   if (Array.isArray(P3)) {
-    for (const x of P3) if (x?.entity && x.entity !== c2?.plan) add(x.entity, x.name || st[x.entity]?.attributes?.friendly_name || "Plan", TI2[x.icon] ? x.icon : "bolt");
+    for (const x of P3) if (x?.entity && x.entity !== c2?.plan) add(x.entity, x.name || st[x.entity]?.attributes?.friendly_name || "Plan", TI[x.icon] ? x.icon : "bolt");
   }
   if (psOn) add(ps, "Sparetilstand", "leaf", { sav: slotSavings(st[ps]?.attributes?.forventet_pr_time) });
   const hv = ps && st[ps]?.attributes?.hvidevare_start;
   if (Array.isArray(hv)) for (const j of hv) {
     const t = Date.parse(j?.start), e = Date.parse(j?.slut);
     if (!Number.isFinite(t) || !Number.isFinite(e) || e <= now) continue;
-    out.push({ id: `${ps}#${j.del}`, name: j.navn || "Maskine", icon: TI2[j.plan_ikon] ? j.plan_ikon : "wash", blocks: [{ t, e }], runs: [{ t, e }], lv: [], col: {}, lvName: (n) => n, machine: true });
+    out.push({ id: `${ps}#${j.del}`, name: j.navn || "Maskine", icon: TI[j.plan_ikon] ? j.plan_ikon : "wash", blocks: [{ t, e }], runs: [{ t, e }], lv: [], col: {}, lvName: (n) => n, machine: true });
   }
   return out;
 }

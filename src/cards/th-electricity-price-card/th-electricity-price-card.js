@@ -17,7 +17,7 @@
  */
 import { isNewLook, lookFormSchema, LOOK_LABELS } from '../../shared/look.js';
 import { smilPause } from '../../shared/smil-pause.js';
-import { planLevels, runPieces, ti, collectPlans, overlay, mountTick, plugId as sharedPlugId, plugOn as sharedPlugOn, nextCheap as sharedNextCheap, legendHtml, hoverHtml, PLAN_CSS } from '../shared/price-plan.js';
+import { planLevels, runPieces, ti, TI, collectPlans, overlay, mountTick, plugId as sharedPlugId, plugOn as sharedPlugOn, nextCheap as sharedNextCheap, legendHtml, hoverHtml, PLAN_CSS } from '../shared/price-plan.js';
 export { planLevels, runPieces };
 
 const TEP_VER = '1.21.0';
