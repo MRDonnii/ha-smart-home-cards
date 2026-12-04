@@ -25,6 +25,21 @@ const DEFAULTS = {
   today_cost: "",
   ready_by: "",
   manual_app: "",
+  price: "",
+  price_forecast: "",
+  month_energy: "",
+  month_cost: "",
+  last_session_energy: "",
+  last_session_cost: "",
+  last_session_end: "",
+  charger_status: "",
+  charger_temperature: "",
+  charger_max_current: "",
+  charger_total: "",
+  charger_phase_currents: [],
+  planned_energy: "",
+  planned_cost: "",
+  week_plan: "",
 };
 
 const MODES = [
@@ -46,6 +61,10 @@ const IC = {
   minus: '<path d="M5.5 12h13"/>',
   plus: '<path d="M12 5.5v13M5.5 12h13"/>',
   phone: '<rect x="7" y="2.8" width="10" height="18.4" rx="2.4"/><path d="M10.5 18h3"/>',
+  tag: '<path d="M3.5 12.2V4.8c0-.7.6-1.3 1.3-1.3h7.4l8.3 8.3a1.3 1.3 0 0 1 0 1.8l-7.4 7.4a1.3 1.3 0 0 1-1.8 0Z"/><circle cx="8.2" cy="8.2" r="1.4"/>',
+  chart: '<path d="M4 20h16M7 16.5v-5M12 16.5V7M17 16.5v-8"/>',
+  history: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9M12 8v4.2l2.8 1.8"/>',
+  charger: '<rect x="5" y="3" width="10" height="18" rx="2.2"/><path d="M8 7h4M15 11h2.2a1.8 1.8 0 0 1 1.8 1.8v3.7a1.5 1.5 0 0 0 3 0V9l-2-2.5"/><path d="M10.8 10.5 9 13.6h2.4l-1.6 3"/>',
   spark: '<path d="M12 3.5c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7Z"/>',
 };
 const ico = (k, s = 18, sw = 1.7) => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ""}</svg>`;
@@ -58,6 +77,8 @@ const pad = (n) => String(n).padStart(2, "0");
 const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+/** Kroner in plain form: "512 kr", "61 kr", "38,90 kr". */
+const kr = (n) => `${dk(n, n >= 100 || Number.isInteger(n) ? 0 : 2)} kr`;
 
 /** Power in kW from a sensor that may report W or kW. */
 export function powerKw(st) {
@@ -180,6 +201,157 @@ export function flipHalf(min, half) {
   return min;
 }
 
+/* ---------- Strømpris ---------- */
+/** Price points from a sensor's `prices` attribute: [{ t, p }] sorted by start (ms). Bad entries are skipped. */
+export function parsePrices(st) {
+  const list = Array.isArray(st?.attributes?.prices) ? st.attributes.prices : [];
+  const out = [];
+  for (const x of list) {
+    const t = Date.parse(x?.start);
+    const p = Number(x?.price ?? x?.value);
+    if (Number.isFinite(t) && Number.isFinite(p)) out.push({ t, p });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+/** Quarter-hour (or hourly) points averaged per clock hour: [{ t, p }] with t at the start of the hour. */
+export function hourlyPrices(points) {
+  const m = new Map();
+  for (const { t, p } of points) {
+    const d = new Date(t); d.setMinutes(0, 0, 0);
+    const k = d.getTime();
+    const e = m.get(k) || { s: 0, n: 0 };
+    e.s += p; e.n++; m.set(k, e);
+  }
+  return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([t, e]) => ({ t, p: e.s / e.n }));
+}
+
+/** "billig" | "normal" | "dyr" for a price compared with the day's lowest and highest price, or "" when unknown. */
+export function priceLevel(p, dayPrices) {
+  if (p === null || !dayPrices.length) return "";
+  const lo = Math.min(...dayPrices), hi = Math.max(...dayPrices);
+  if (hi - lo < 0.05) return "normal";
+  const x = (p - lo) / (hi - lo);
+  return x <= 1 / 3 ? "billig" : x >= 2 / 3 ? "dyr" : "normal";
+}
+
+/** Everything the price block shows: current price, its level, the next 24 hours and the cheapest stretch. */
+export function priceView(st, fc, now = new Date()) {
+  const today = parsePrices(st);
+  const byT = new Map();
+  for (const x of [...parsePrices(fc), ...today]) byT.set(x.t, x); // today's sensor wins on overlap
+  const all = [...byT.values()].sort((a, b) => a.t - b.t);
+  const nowMs = now.getTime();
+  let cur = num(st);
+  if (cur === null) {
+    const hit = all.filter((x) => x.t <= nowMs).pop();
+    cur = hit && nowMs - hit.t < 3600000 ? hit.p : null;
+  }
+  const hour = new Date(now); hour.setMinutes(0, 0, 0);
+  const hours = hourlyPrices(all).filter((h) => h.t >= hour.getTime()).slice(0, 24);
+  const dayP = today.filter((x) => sameDay(new Date(x.t), now)).map((x) => x.p);
+  const level = priceLevel(cur, dayP.length ? dayP : hours.map((h) => h.p));
+  let cheap = null;
+  if (hours.length >= 2) {
+    const len = hours.length >= 6 ? 3 : 1;
+    for (let i = 0; i + len <= hours.length; i++) {
+      let s = 0;
+      for (let j = i; j < i + len; j++) s += hours[j].p;
+      // the window must be whole hours in a row (no gaps)
+      if (hours[i + len - 1].t - hours[i].t !== (len - 1) * 3600000) continue;
+      if (!cheap || s / len < cheap.avg - 1e-9) cheap = { i, len, avg: s / len };
+    }
+  }
+  let cheapest = null;
+  for (const h of hours) if (!cheapest || h.p < cheapest.p) cheapest = h;
+  return { now: cur, level, hours, cheap, cheapest };
+}
+
+/* ---------- Ladeplan ---------- */
+/** EV Ledger's plan blocks still ahead (or running), with touching blocks joined: [{ s, e, kwh, cost, est, now }]. */
+export function planBlocks(st, now = new Date()) {
+  const raw = Array.isArray(st?.attributes?.blocks) ? st.attributes.blocks : [];
+  const list = raw.map((b) => ({ s: Date.parse(b?.start), e: Date.parse(b?.end), kwh: Number(b?.kwh), cost: Number(b?.cost), est: b?.estimated === true }))
+    .filter((b) => Number.isFinite(b.s) && Number.isFinite(b.e) && b.e > now.getTime()).sort((a, b) => a.s - b.s);
+  const out = [];
+  for (const b of list) {
+    const last = out[out.length - 1];
+    if (last && b.s - last.e <= 60000) {
+      last.e = Math.max(last.e, b.e);
+      last.kwh = (Number.isFinite(last.kwh) ? last.kwh : 0) + (Number.isFinite(b.kwh) ? b.kwh : 0);
+      last.cost = (Number.isFinite(last.cost) ? last.cost : 0) + (Number.isFinite(b.cost) ? b.cost : 0);
+      last.est = last.est || b.est;
+    } else out.push({ ...b });
+  }
+  for (const b of out) b.now = b.s <= now.getTime() && b.e > now.getTime();
+  return out;
+}
+/** "I nat", "I aften", "I dag", "I morgen" or "5/12" for when a plan block starts. */
+export function planDay(d, now = new Date()) {
+  const tom = new Date(now); tom.setDate(tom.getDate() + 1);
+  if (sameDay(d, now)) return d.getHours() < 6 ? "I nat" : d.getHours() >= 18 ? "I aften" : "I dag";
+  if (sameDay(d, tom)) return d.getHours() < 6 ? "I nat" : "I morgen";
+  return `${d.getDate()}/${d.getMonth() + 1}`;
+}
+
+/* ---------- Ugeplan / engangstid (EV Ledger's week_plan switch, same attributes as the Tesla page) ---------- */
+const SOURCE = { once: "kun denne gang", week: "fra ugeplanen", learned: "som bilen plejer at køre", time: "samme tid hver dag" };
+/** The next ready-by time from EV Ledger's week plan: { at, source, target, once: { at, target } | null }, or null. */
+export function nextReady(st, now = new Date()) {
+  if (!st) return null;
+  const a = st.attributes || {};
+  const t = Date.parse(a.next_ready_by);
+  const target = Number.isFinite(Number(a.next_target)) && a.next_target !== null && a.next_target !== "" ? Number(a.next_target) : null;
+  const normal = Number.isFinite(Number(a.normal_target)) && a.normal_target !== null && a.normal_target !== "" ? Number(a.normal_target) : null;
+  const ot = Date.parse(a.once?.at);
+  return {
+    at: Number.isFinite(t) && t > now.getTime() - 60000 ? new Date(t) : null,
+    source: SOURCE[a.next_source] || "",
+    target: target !== null && (normal === null || Math.round(target) !== Math.round(normal)) ? target : null,
+    once: Number.isFinite(ot) && ot > now.getTime() ? { at: new Date(ot) } : null,
+    on: String(st.state) === "on",
+  };
+}
+/** "i dag kl. 07:00", "i morgen kl. 07:00" or "fredag kl. 07:00" (further ahead: "12/12 kl. 07:00"). */
+export function aheadText(d, now = new Date()) {
+  if (sameDay(d, now)) return `i dag kl. ${hhmm(d)}`;
+  const tom = new Date(now); tom.setDate(tom.getDate() + 1);
+  if (sameDay(d, tom)) return `i morgen kl. ${hhmm(d)}`;
+  const days = (d.getTime() - now.getTime()) / 86400000;
+  return days < 6.5 ? `${WEEKDAY[d.getDay()]} kl. ${hhmm(d)}` : `${d.getDate()}/${d.getMonth() + 1} kl. ${hhmm(d)}`;
+}
+
+/* ---------- Laderen ---------- */
+const CHARGER = {
+  0: ["Klar", "var(--ice)"], 1: ["Bilen er sat til", "var(--ice)"], 2: ["Venter på start", "var(--gold)"], 3: ["Lader", "var(--emer)"],
+  4: ["Færdig", "var(--emer)"], 5: ["Fejl", "var(--red)"], 6: ["Venter", "var(--gold)"], 7: ["Opdaterer", "var(--vio)"], 8: ["Starter", "var(--gold)"],
+  9: ["Alarm", "var(--red)"], 10: ["Venter på solstrøm", "var(--gold)"], 11: ["Lader på solstrøm", "var(--emer)"],
+};
+/** The charger's numeric status code in plain Danish: { text, c } or null when unknown. */
+export function chargerStatus(st) {
+  const n = num(st);
+  const e = n === null ? null : CHARGER[Math.round(n)];
+  return e ? { text: e[0], c: e[1], charging: n === 3 || n === 11 } : null;
+}
+
+const WEEKDAY = ["søndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag"];
+const MONTH = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
+/** "i dag kl. 18:30", "i går kl. 07:10", "mandag kl. 07:10" or "4. december" in plain words. */
+export function whenText(d, now = new Date()) {
+  if (sameDay(d, now)) return `i dag kl. ${hhmm(d)}`;
+  const y = new Date(now); y.setDate(y.getDate() - 1);
+  if (sameDay(d, y)) return `i går kl. ${hhmm(d)}`;
+  const days = (now.getTime() - d.getTime()) / 86400000;
+  if (days > 0 && days < 6.5) return `${WEEKDAY[d.getDay()]} kl. ${hhmm(d)}`;
+  return `${d.getDate()}. ${MONTH[d.getMonth()]}`;
+}
+/** A date from an input_datetime state ("2026-12-04 18:30:00") or an ISO string, else null. */
+export function parseWhen(st) {
+  if (!live(st)) return null;
+  const t = Date.parse(String(st.state).trim().replace(" ", "T"));
+  return Number.isFinite(t) ? new Date(t) : null;
+}
+
 // Ingen tegnet bil: kun et rigtigt foto via "image:" (fx /local/bil.png), ellers vises ringen alene.
 
 // Urskive-tikker inde i ringen (samme som energisiden).
@@ -291,8 +463,8 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 .blk.dirty{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 60%,transparent);background:color-mix(in srgb,var(--c) 6%,rgba(0,0,0,.24))}
 .bh{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:30px}
 .bh .chips{display:flex;gap:6px}
-.stp{display:grid;grid-template-columns:72px minmax(0,1fr) 72px;align-items:center;gap:10px;margin-top:10px}
-.rb{width:72px;height:72px;border-radius:22px;display:grid;place-items:center;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px var(--hair);transition:transform .2s,background .25s}
+.stp{display:grid;grid-template-columns:84px minmax(0,1fr) 84px;align-items:center;gap:10px;margin-top:10px}
+.rb{width:84px;height:84px;border-radius:24px;display:grid;place-items:center;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px var(--hair);transition:transform .2s,background .25s}
 .rb:hover{background:rgba(255,255,255,.11)}.rb:active{transform:scale(.95)}
 .rb:disabled{opacity:.3;cursor:default}
 .tv{text-align:center;min-width:0}
@@ -300,12 +472,12 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 .tv .big small{font-size:.42em;font-weight:500;letter-spacing:0;color:var(--mut);margin-left:.14em}
 .tv .part{font-size:18px;font-weight:500;color:var(--c);margin-top:7px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:16px;padding:5px;border-radius:20px;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px var(--hair)}
-.seg button{min-height:70px;border-radius:15px;background:transparent;color:var(--mut);display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 10px;text-align:left;transition:background .3s,color .3s,box-shadow .3s}
+.seg button{min-height:80px;border-radius:15px;background:transparent;color:var(--mut);display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 10px;text-align:left;transition:background .3s,color .3s,box-shadow .3s}
 .seg button b{display:block;font-size:18px;font-weight:600;color:inherit}
 .seg button small{display:block;font-size:14px;font-weight:500;margin-top:2px;opacity:.85}
 .seg button.on{color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 55%,transparent)}
 .seg button.on b{color:var(--ink)}
-.help{font-size:15px;line-height:1.45;color:var(--mut);margin:13px 2px 0}
+.help{font-size:16px;line-height:1.45;color:var(--mut);margin:13px 2px 0}
 .help b{color:var(--ink);font-weight:500}
 .note{display:flex;align-items:center;gap:12px;margin-top:14px;padding:13px 15px;border-radius:18px;font-size:15.5px;line-height:1.35;color:var(--ink);
   background:color-mix(in srgb,var(--vio) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--vio) 32%,transparent)}
@@ -315,11 +487,11 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 .who{margin-top:16px;padding-top:16px;border-top:1px solid var(--hair)}
 .who .seg{margin-top:10px}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
-.b{position:relative;min-height:112px;min-width:0;padding:14px 6px 12px;border-radius:20px;background:rgba(10,12,18,.42);box-shadow:inset 0 0 0 1px var(--hair);
+.b{position:relative;min-height:128px;min-width:0;padding:14px 6px 12px;border-radius:20px;background:rgba(10,12,18,.42);box-shadow:inset 0 0 0 1px var(--hair);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;transition:transform .25s,box-shadow .3s,background .3s}
 .b:active{transform:scale(.97)}
 .b .ic{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent)}
-.b .bl{font-size:19px;font-weight:600;line-height:1.1}
+.b .bl{font-size:21px;font-weight:600;line-height:1.1}
 .b .s{font-size:13px;color:var(--mut);line-height:1.25}
 .b.on{background:linear-gradient(160deg,color-mix(in srgb,var(--c) 26%,transparent),color-mix(in srgb,var(--c) 9%,transparent));
   box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 75%,transparent),0 18px 34px -20px var(--c)}
@@ -328,9 +500,67 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 .bar{position:relative;height:10px;border-radius:10px;background:rgba(255,255,255,.07);margin:18px 4px 0}
 .bar b{position:absolute;inset:0 auto 0 0;border-radius:10px;background:linear-gradient(90deg,rgba(63,201,139,.45),#6be3a8)}
 .bar i{position:absolute;top:-6px;bottom:-6px;width:4px;margin-left:-2px;border-radius:4px;background:var(--gold);box-shadow:0 0 10px var(--gold)}
+.pv{font-size:clamp(44px,13vw,54px);font-weight:300;letter-spacing:-.045em;line-height:1;margin-top:10px;white-space:nowrap}
+.pv .u{font-size:.36em}
+.chart{position:relative;display:grid;gap:3px;align-items:end;height:92px;margin-top:18px;padding:0 1px}
+.chart .band{position:absolute;--cw:calc((100% - 2px - (var(--n) - 1) * 3px) / var(--n));left:calc(1px + var(--i) * (var(--cw) + 3px) - 2px);width:calc(var(--l) * var(--cw) + (var(--l) - 1) * 3px + 4px);top:-6px;bottom:-4px;border-radius:10px;pointer-events:none;background:linear-gradient(180deg,rgba(107,227,168,0),rgba(107,227,168,.13));box-shadow:inset 0 -2px 0 rgba(107,227,168,.5)}
+.chart i{position:relative;display:block;min-height:4px;border-radius:4px 4px 2px 2px;background:rgba(244,241,234,.15)}
+.chart i.c{background:linear-gradient(180deg,#8ef0bd,rgba(63,201,139,.55));box-shadow:0 0 12px -2px rgba(107,227,168,.55)}
+.chart i.n{background:linear-gradient(180deg,#ffe2a6,var(--gold));box-shadow:0 0 12px -2px var(--gold)}
+.axis{display:grid;gap:3px;margin-top:7px;height:14px;padding:0 1px}
+.axis span{font-size:11.5px;line-height:14px;color:var(--faint);white-space:nowrap;overflow:visible}
+.axis span.n{color:var(--gold);font-weight:600}
+.help.lg{display:flex;align-items:center;gap:9px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none}
+.dot.c{background:#6be3a8;box-shadow:0 0 8px rgba(107,227,168,.7)}
+.chart i.p{background:linear-gradient(180deg,#bfe6ff,rgba(142,209,255,.55));box-shadow:0 0 12px -2px rgba(142,209,255,.6)}
+.chart i.n.p{background:linear-gradient(180deg,#ffe2a6,var(--gold))}
+.dot.pl{background:var(--ice);box-shadow:0 0 8px rgba(142,209,255,.7)}
+.help.sm{margin-top:6px}
+.plist{display:grid;gap:8px;margin-top:12px}
+.pr{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:18px;background:rgba(10,12,18,.42);box-shadow:inset 0 0 0 1px var(--hair)}
+.pr.on{background:color-mix(in srgb,var(--emer) 10%,rgba(10,12,18,.42));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--emer) 50%,transparent)}
+.pw{flex:none;width:76px;font-size:15px;font-weight:600;color:var(--ice)}
+.pr.on .pw{color:var(--emer)}
+.pm{flex:1;min-width:0}
+.pt{font-size:22px;font-weight:400;letter-spacing:-.02em;line-height:1.1;white-space:nowrap}
+.ps{font-size:14.5px;color:var(--mut);margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.est{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent)}
+.pnone{font-size:18px;color:var(--mut);margin:12px 2px 2px}
+.note.warn{background:color-mix(in srgb,var(--coral) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--coral) 34%,transparent)}
+.note.warn .ico{color:var(--coral)}
+.nxt,.once{display:flex;align-items:center;gap:13px;margin-top:14px;padding:14px 15px;border-radius:18px;background:rgba(10,12,18,.42);box-shadow:inset 0 0 0 1px var(--hair)}
+.nxt .ico{color:var(--ice)}
+.nl{font-size:14px;color:var(--mut)}
+.nv{font-size:20px;font-weight:500;letter-spacing:-.01em;margin-top:2px}
+.ns{font-size:14px;color:var(--ice);margin-top:2px}
+.once{justify-content:space-between;background:color-mix(in srgb,var(--gold) 9%,rgba(10,12,18,.42));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 30%,transparent)}
+.big2{flex:none;min-width:96px;min-height:60px;padding:0 18px;border-radius:18px;font-size:18px;font-weight:600;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px var(--hair)}
+.big2:active{transform:scale(.97)}.big2:disabled{opacity:.6;cursor:default}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.st{min-width:0;padding:15px 14px 14px;border-radius:18px;background:rgba(10,12,18,.42);box-shadow:inset 0 0 0 1px var(--hair)}
+.st .k{font-size:11.5px;letter-spacing:.14em}
+.st .v{font-size:32px;font-weight:300;letter-spacing:-.04em;line-height:1;margin-top:11px;white-space:nowrap}
+.st .v .u{font-size:.44em}
+.st .sub{font-size:16px;color:var(--ink);opacity:.82;margin-top:7px;white-space:nowrap}
+.last{display:flex;align-items:center;gap:13px;margin-top:12px}
+.last.sep{margin-top:14px;padding-top:14px;border-top:1px solid var(--hair)}
+.lic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;flex:none;color:var(--vio);background:color-mix(in srgb,var(--vio) 13%,transparent)}
+.lv{font-size:20px;font-weight:500;letter-spacing:-.01em;line-height:1.2}
+.ls{font-size:15px;color:var(--mut);margin-top:3px}
+.facts{margin-top:10px;padding:2px 14px;border-radius:18px;background:rgba(10,12,18,.42);box-shadow:inset 0 0 0 1px var(--hair)}
+.f{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 0;font-size:16px;color:var(--mut)}
+.f+.f{border-top:1px solid var(--hair)}
+.fv{font-size:22px;font-weight:400;letter-spacing:-.02em;line-height:1;color:var(--ink);white-space:nowrap}
+.fv .u{font-size:.62em}
+.ph{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.pb{height:8px;border-radius:8px;background:rgba(255,255,255,.07);overflow:hidden;position:relative}
+.pb b{position:absolute;inset:0 auto 0 0;border-radius:8px;background:linear-gradient(90deg,rgba(63,201,139,.45),#6be3a8)}
+.pl{font-size:13px;color:var(--mut);margin-top:7px;white-space:nowrap}
 @media(max-width:1100px){:host{padding:calc(env(safe-area-inset-top,0px) + 14px) 0 112px}}
 @media(max-width:420px){.w{padding:20px 14px 16px}.say{font-size:20px}.tile{padding:14px 12px 13px}.tile .t{gap:7px}.tile .t .k{letter-spacing:.1em}.tile .v{font-size:30px}
-  .stp{grid-template-columns:66px minmax(0,1fr) 66px}.rb{width:66px;height:66px;border-radius:20px}.b .bl{font-size:17px}.b .s{font-size:12px}.seg button{gap:7px;padding:8px 6px}.seg .ico{display:none}}
+  .stp{grid-template-columns:74px minmax(0,1fr) 74px}.rb{width:74px;height:74px;border-radius:22px}.b .bl{font-size:19px}.b .s{font-size:12px}.seg button{gap:7px;padding:8px 6px}.seg .ico{display:none}
+  .pr{gap:10px;padding:12px}.pw{width:52px}.pt{font-size:20px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 `;
 
@@ -347,6 +577,11 @@ class HAEvSimpleCard extends HTMLElement {
       e("session_energy", "sensor"), e("next_charge_start", "sensor"), e("charge_status", "sensor"),
       e("charge_mode", "select"), e("target_soc", "number"), e("ready_by", "time"), e("today_energy", "sensor"), e("today_cost", "sensor"),
       { name: "manual_app", selector: { text: {} } },
+      e("price", "sensor"), e("price_forecast", "sensor"), e("month_energy", "sensor"), e("month_cost", "sensor"),
+      e("last_session_energy", "sensor"), e("last_session_cost", "sensor"), e("last_session_end", "input_datetime"),
+      e("week_plan", "switch"), e("planned_energy", "sensor"), e("planned_cost", "sensor"),
+      e("charger_status", "sensor"), e("charger_temperature", "sensor"), e("charger_max_current", "number"), e("charger_total", "sensor"),
+      { name: "charger_phase_currents", selector: { entity: { domain: "sensor", multiple: true } } },
     ] };
   }
 
@@ -413,6 +648,13 @@ class HAEvSimpleCard extends HTMLElement {
     this._render(true);
   }
 
+  /** Remove EV Ledger's one-time ready-by time, so the normal time or the week plan is used again. */
+  _clearOnce() {
+    if (!this._cfg.week_plan) return;
+    this._hass?.callService("evledger", "clear_ready_by_once", { entity_id: this._cfg.week_plan });
+    this._flashOn("once"); this._render(true);
+  }
+
   _pickMode(option) {
     if (!this._cfg.charge_mode) return;
     this._pendingMode = option;
@@ -469,7 +711,7 @@ class HAEvSimpleCard extends HTMLElement {
       const e = num(this._st("session_energy"));
       out.push(tile("var(--ice)", "battery", "Denne ladning", e === null ? "—" : dk(e, 1), e === null ? "" : "kWh", e === null ? "ingen ladning endnu" : "ladet denne gang"));
     }
-    if (c.next_charge_start) {
+    if (c.next_charge_start && !this._planShown) {
       const st = this._st("next_charge_start");
       const start = planStart(st);
       if (info.tone === "go") {
@@ -479,7 +721,8 @@ class HAEvSimpleCard extends HTMLElement {
         out.push(tile("var(--gold)", "clock", "Næste start", hhmm(start), "", dayWord(start, now)));
       } else out.push(tile("var(--gold)", "clock", "Næste start", "—", "", "ingen plan lige nu"));
     }
-    if (c.today_energy || c.today_cost) {
+    // "I dag" moves into the Forbrug block when the month is shown there too.
+    if ((c.today_energy || c.today_cost) && !(this._st("month_energy") || this._st("month_cost"))) {
       const kwh = c.today_energy ? num(this._st("today_energy")) : null;
       const kr = c.today_cost ? num(this._st("today_cost")) : null;
       if (kwh !== null) out.push(tile("var(--vio)", "cal", "I dag", dk(kwh, 1), "kWh", kr !== null ? `pris ${dk(kr, 2)} kr` : "ladet i dag"));
@@ -507,15 +750,158 @@ class HAEvSimpleCard extends HTMLElement {
       const am = flipHalf(m, "am"), pm = flipHalf(m, "pm"), isPm = m >= 720;
       seg = `<div class="seg"><button data-half="am" class="${isPm ? "" : "on"}" aria-pressed="${!isPm}">${ico("sunrise", 26)}<span><b>Morgen</b><small>kl. ${fmtHM(am)}</small></span></button><button data-half="pm" class="${isPm ? "on" : ""}" aria-pressed="${isPm}">${ico("sun", 26)}<span><b>Eftermiddag</b><small>kl. ${fmtHM(pm)}</small></span></button></div>`;
       help = `Bilen er opladet til <b>kl. ${fmtHM(m)} ${PART_OM[part]}</b>`;
+      const nx = nextReady(this._st("week_plan"), now);
+      let extra = "";
+      if (nx && nx.at && !nx.once) {
+        const differs = nx.once || (nx.on && hhmm(nx.at) !== fmtHM(m));
+        if (differs) help = `Normal tid er <b>kl. ${fmtHM(m)}</b>`;
+        extra = `<div class="nxt">${ico("cal", 24)}<div><div class="nl">Næste gang klar</div><div class="nv">${aheadText(nx.at, now)}</div>${nx.source || nx.target !== null ? `<div class="ns">${[nx.source, nx.target !== null ? `op til ${dk(nx.target)} %` : ""].filter(Boolean).join(" · ")}</div>` : ""}</div></div>`;
+      }
+      if (nx && nx.once) {
+        const gone = this._flash.once;
+        const tgt = nx.at && Math.abs(nx.at.getTime() - nx.once.at.getTime()) < 60000 && nx.target !== null ? `<div class="ns">op til ${dk(nx.target)} %</div>` : "";
+        if (nx.once) help = `Normal tid er <b>kl. ${fmtHM(m)}</b>`;
+        extra += `<div class="once"><div><div class="nl">Kun denne gang klar</div><div class="nv">${aheadText(nx.once.at, now)}</div>${tgt}</div><button class="big2" data-once="clear"${gone ? " disabled" : ""}>${gone ? "✓ Slettet" : "Slet"}</button></div>`;
+      }
       return `<section class="blk${pending ? " dirty" : ""}" style="--c:var(--ice)"><div class="bh"><div class="k">Klar til</div><div class="chips">${saved}<span class="chip" style="--c:var(--ice)">${day}</span></div></div>
-<div class="stp"><button class="rb" data-rstep="-1" aria-label="30 minutter tidligere">${ico("minus", 30, 2.2)}</button><div class="tv">${mid}</div><button class="rb" data-rstep="1" aria-label="30 minutter senere">${ico("plus", 30, 2.2)}</button></div>${seg}<p class="help">${help}</p></section>`;
+<div class="stp"><button class="rb" data-rstep="-1" aria-label="30 minutter tidligere">${ico("minus", 30, 2.2)}</button><div class="tv">${mid}</div><button class="rb" data-rstep="1" aria-label="30 minutter senere">${ico("plus", 30, 2.2)}</button></div>${seg}<p class="help">${help}</p>${extra}</section>`;
     }
     return `<section class="blk" style="--c:var(--ice)"><div class="bh"><div class="k">Klar til</div></div>
 <div class="stp"><button class="rb" data-rstep="-1" aria-label="30 minutter tidligere"${dis}>${ico("minus", 30, 2.2)}</button><div class="tv">${mid}</div><button class="rb" data-rstep="1" aria-label="30 minutter senere"${dis}>${ico("plus", 30, 2.2)}</button></div><p class="help">${help}</p></section>`;
   }
 
+  /** Strømpris: the price now, a word for it and the next 24 hours as small bars with the cheapest hours in green. */
+  _price(now, plan) {
+    const st = this._st("price");
+    if (!st) return "";
+    const v = priceView(st, this._st("price_forecast"), now);
+    const planned = (t) => !!plan && plan.some((b) => b.s < t + 3600000 && b.e > t);
+    const LV = { billig: ["Billig nu", "var(--emer)"], normal: ["Normal pris", "var(--ice)"], dyr: ["Dyr nu", "var(--coral)"] };
+    const lv = LV[v.level];
+    const chip = lv ? `<span class="chip" style="--c:${lv[1]}">${lv[0]}</span>` : "";
+    const big = v.now === null ? `<div class="pv">—</div>` : `<div class="pv">${dk(v.now, 2)}<span class="u">kr/kWh</span></div>`;
+    let chart = "", help = "";
+    if (v.hours.length >= 2) {
+      const ps = v.hours.map((h) => h.p);
+      const lo = Math.min(...ps), hi = Math.max(...ps), span = hi - lo || 1;
+      const inCheap = (i) => v.cheap && i >= v.cheap.i && i < v.cheap.i + v.cheap.len;
+      const bars = v.hours.map((h, i) => {
+        const pct = Math.round(16 + ((h.p - lo) / span) * 84);
+        const cls = [i === 0 ? "n" : "", inCheap(i) ? "c" : "", planned(h.t) ? "p" : ""].filter(Boolean).join(" ");
+        return `<i${cls ? ` class="${cls}"` : ""} style="height:${pct}%" title="kl. ${hhmm(new Date(h.t))}: ${dk(h.p, 2)} kr"></i>`;
+      }).join("");
+      const axis = v.hours.map((h, i) => {
+        const hr = new Date(h.t).getHours();
+        const lab = i === 0 ? "nu" : hr % 6 === 0 && i > 1 && i < v.hours.length - 1 ? pad(hr) : "";
+        return `<span${i === 0 ? ' class="n"' : ""}>${lab}</span>`;
+      }).join("");
+      const cols = `grid-template-columns:repeat(${v.hours.length},minmax(0,1fr))`;
+      const band = v.cheap ? `<span class="band" style="--n:${v.hours.length};--i:${v.cheap.i};--l:${v.cheap.len}"></span>` : "";
+      chart = `<div class="chart" style="${cols}">${band}${bars}</div><div class="axis" style="${cols}">${axis}</div>`;
+      if (v.cheap) {
+        const a = new Date(v.hours[v.cheap.i].t), b = new Date(v.hours[v.cheap.i].t + v.cheap.len * 3600000);
+        const day = sameDay(a, now) ? "" : `${dayWord(a, now)} `;
+        help = `<p class="help lg"><i class="dot c"></i><span>Billigst ${day}<b>kl. ${pad(a.getHours())}–${pad(b.getHours())}</b> · ca. ${dk(v.cheap.avg, 2)} kr</span></p>`;
+      }
+      if (v.hours.some((h) => planned(h.t))) help += `<p class="help lg sm"><i class="dot pl"></i><span>Bilen lader i de blå timer</span></p>`;
+    } else help = `<p class="help">Priserne for de næste timer kan ikke ses lige nu.</p>`;
+    return `<section class="blk" style="--c:var(--gold)"><div class="bh"><div class="k">Strømpris</div>${chip}</div>${big}${chart}${help}</section>`;
+  }
+
+  /** Ladeplan: EV Ledger's planned charging periods (shown only while EV Ledger runs the charger). Returns { html, blocks }. */
+  _plan(now) {
+    const st = this._st("next_charge_start");
+    if (!st || !Array.isArray(st.attributes?.blocks)) return { html: "", blocks: null };
+    const modeSt = this._st("charge_mode");
+    const mode = this._pendingMode || (live(modeSt) ? String(modeSt.state) : "");
+    if (mode === "manual") return { html: "", blocks: null };
+    const a = st.attributes, blocks = planBlocks(st, now);
+    const MAXR = 4;
+    const rows = blocks.slice(0, MAXR).map((b) => {
+      const s = new Date(b.s), e = new Date(b.e);
+      const bits = [];
+      if (Number.isFinite(b.kwh) && b.kwh > 0) bits.push(`${dk(b.kwh, b.kwh >= 10 ? 0 : 1)} kWh`);
+      if (Number.isFinite(b.cost)) bits.push(`${b.est ? "ca. " : ""}${kr(b.cost)}`);
+      const tag = b.now ? `<span class="chip" style="--c:var(--emer)"><span class="dot p"></span>Lader nu</span>` : "";
+      return `<div class="pr${b.now ? " on" : ""}"><div class="pw">${b.now ? "Nu" : planDay(s, now)}</div><div class="pm"><div class="pt">${hhmm(s)}–${hhmm(e)}</div><div class="ps">${bits.join(" · ") || "&nbsp;"}${b.est ? `<span class="est">anslået pris</span>` : ""}</div></div>${tag}</div>`;
+    }).join("");
+    const more = blocks.length > MAXR ? `<p class="help">+ ${blocks.length - MAXR} tidsrum mere</p>` : "";
+    let body;
+    if (!blocks.length) body = `<p class="pnone">${a.charge_now === true ? "Bilen lader nu" : "Ingen ladning planlagt"}</p>`;
+    else {
+      let kwh = num(this._st("planned_energy")), cost = num(this._st("planned_cost"));
+      if (kwh === null) { const k = blocks.reduce((t, b) => t + (Number.isFinite(b.kwh) ? b.kwh : 0), 0); kwh = k > 0 ? k : null; }
+      if (cost === null && blocks.some((b) => Number.isFinite(b.cost))) cost = blocks.reduce((t, b) => t + (Number.isFinite(b.cost) ? b.cost : 0), 0);
+      const tot = kwh !== null && cost !== null ? `I alt <b>${dk(kwh, kwh >= 10 ? 0 : 1)} kWh</b> for ca. <b>${kr(cost)}</b>`
+        : kwh !== null ? `I alt <b>${dk(kwh, kwh >= 10 ? 0 : 1)} kWh</b>` : cost !== null ? `I alt ca. <b>${kr(cost)}</b>` : "";
+      body = `<div class="plist">${rows}</div>${more}${tot ? `<p class="help">${tot}</p>` : ""}`;
+    }
+    const dl = Date.parse(a.deadline);
+    const chip = Number.isFinite(dl) && dl > now.getTime() - 60000 ? `<span class="chip" style="--c:var(--ice)">Klar ${startText(new Date(dl), now)}</span>` : "";
+    const short = Number(a.shortfall_kwh);
+    const warn = Number.isFinite(short) && short > 0.05
+      ? `<div class="note warn">${ico("clock", 22)}<span><b>Bilen når ikke helt op i tide.</b> Der mangler ca. ${dk(short, short >= 10 ? 0 : 1)} kWh.</span></div>` : "";
+    return { html: `<section class="blk" style="--c:var(--ice)"><div class="bh"><div class="k">Ladeplan</div>${chip}</div>${body}${warn}</section>`, blocks };
+  }
+
+  /** Forbrug (today and this month) and the last finished charge. */
+  _usage(now) {
+    const c = this._cfg, out = [];
+    const hasMonth = !!(this._st("month_energy") || this._st("month_cost"));
+    if (hasMonth) {
+      const col = (label, ek, ck) => {
+        const kwh = c[ek] ? num(this._st(ek)) : null, k = c[ck] ? num(this._st(ck)) : null;
+        return `<div class="st"><div class="k">${label}</div><div class="v">${kwh === null ? "—" : `${dk(kwh, kwh >= 100 ? 0 : 1)}<span class="u">kWh</span>`}</div><div class="sub">${k === null ? "—" : kr(k)}</div></div>`;
+      };
+      out.push(`<div class="duo">${col("I dag", "today_energy", "today_cost")}${col("Denne måned", "month_energy", "month_cost")}</div>`);
+    }
+    const le = num(this._st("last_session_energy"));
+    if (le !== null && le > 0) {
+      const k = num(this._st("last_session_cost"));
+      const end = parseWhen(this._st("last_session_end"));
+      const parts = [`${dk(le, 1)} kWh`]; if (k !== null) parts.push(kr(k));
+      const label = hasMonth ? "Sidste ladning" : "";
+      out.push(`<div class="last${hasMonth ? " sep" : ""}"><span class="lic">${ico("history", 22)}</span><div><div class="lv">${parts.join(" · ")}</div><div class="ls">${label ? `${label} · ` : ""}${end ? esc(whenText(end, now)) : "tidspunkt ukendt"}</div></div></div>`);
+    }
+    if (!out.length) return "";
+    return `<section class="blk" style="--c:var(--vio)"><div class="bh"><div class="k">${hasMonth ? "Forbrug" : "Sidste ladning"}</div></div>${out.join("")}</section>`;
+  }
+
+  /** Laderen: status in plain words, temperature, top current, lifetime energy and the current on each phase while charging. */
+  _charger(info) {
+    const keys = ["charger_status", "charger_temperature", "charger_max_current", "charger_total"];
+    const phaseIds = (Array.isArray(this._cfg.charger_phase_currents) ? this._cfg.charger_phase_currents : String(this._cfg.charger_phase_currents || "").split(","))
+      .map((x) => String(x || "").trim()).filter(Boolean).slice(0, 3);
+    const phases = phaseIds.map((id) => this._hass?.states?.[id]).filter(Boolean);
+    if (!keys.some((k) => this._st(k)) && !phases.length) return "";
+    const status = chargerStatus(this._st("charger_status"));
+    const chip = this._st("charger_status") ? `<span class="chip" style="--c:${status ? status.c : "#c9c3b8"}">${status ? status.text : "—"}</span>` : "";
+    const facts = [];
+    const fact = (label, value, unit) => `<div class="f"><span>${label}</span><div class="fv">${value}${value !== "—" && unit ? `<span class="u">${unit}</span>` : ""}</div></div>`;
+    if (this._st("charger_temperature")) { const n = num(this._st("charger_temperature")); facts.push(fact("Temperatur", n === null ? "—" : dk(n), "°C")); }
+    if (this._st("charger_max_current")) { const n = num(this._st("charger_max_current")); facts.push(fact("Største strøm", n === null ? "—" : dk(n), "A")); }
+    if (this._st("charger_total")) {
+      const st = this._st("charger_total");
+      let n = num(st);
+      if (n !== null && String(st.attributes?.unit_of_measurement || "").toLowerCase() === "mwh") n *= 1000;
+      facts.push(fact("Ladet i alt", n === null ? "—" : dk(n), "kWh"));
+    }
+    const charging = status ? status.charging : info.tone === "go";
+    let ph = "";
+    if (phases.length && charging) {
+      const max = num(this._st("charger_max_current")) || 32;
+      ph = `<div class="ph">${phases.map((p, i) => {
+        const a = num(p);
+        return `<div><div class="pb"><b style="width:${a === null ? 0 : Math.round(clamp(a / max, 0, 1) * 100)}%"></b></div><div class="pl">Fase ${i + 1} · ${a === null ? "—" : `${dk(a, 1)} A`}</div></div>`;
+      }).join("")}</div>`;
+    }
+    return `<section class="blk" style="--c:var(--ice)"><div class="bh"><div class="k">Laderen</div>${chip}</div>${facts.length ? `<div class="facts">${facts.join("")}</div>` : ""}${ph}</section>`;
+  }
+
   _html() {
     const c = this._cfg, now = new Date();
+    const plan = this._plan(now);
+    this._planShown = !!plan.html;
     const bat = num(this._st("battery"));
     const rng = num(this._st("range"));
     const info = statusInfo(this._hass, c, now);
@@ -554,7 +940,7 @@ class HAEvSimpleCard extends HTMLElement {
 <div class="top"><div><div class="k">Elbil · ${esc(c.name)}</div><div class="say">${esc(head.text)}</div></div>${chip}</div>${banner}
 <div class="hero"><div class="ring">${ring.svg}<div class="ctr">${center}</div></div>
 ${c.image ? `<div class="car${charging ? " on" : ""}"><div class="floor"></div><img src="${esc(c.image)}" alt="${esc(c.name)}">${charging ? `<span class="badge">${ico("bolt", 20, 2)}</span>` : ""}</div>` : ""}</div>
-${this._tiles(info, now)}${this._ready(now)}${modes}${target}</div></ha-card>`;
+${this._tiles(info, now)}${this._price(now, plan.blocks)}${plan.html}${this._ready(now)}${modes}${target}${this._usage(now)}${this._charger(info)}</div></ha-card>`;
   }
 
   _render(force) {
@@ -562,7 +948,7 @@ ${this._tiles(info, now)}${this._ready(now)}${modes}${target}</div></ha-card>`;
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (ev) => {
-        const el = ev.target?.closest?.("[data-mode],[data-step],[data-rstep],[data-half],[data-ctl]");
+        const el = ev.target?.closest?.("[data-mode],[data-step],[data-rstep],[data-half],[data-ctl],[data-once]");
         if (!el || el.disabled) return;
         const d = el.dataset;
         if (d.mode) this._pickMode(d.mode);
@@ -570,6 +956,7 @@ ${this._tiles(info, now)}${this._ready(now)}${modes}${target}</div></ha-card>`;
         else if (d.rstep) this._stepReady(Number(d.rstep));
         else if (d.half) this._pickHalf(d.half);
         else if (d.ctl) this._pickControl(d.ctl);
+        else if (d.once) this._clearOnce();
       });
     }
     const html = this._html();
