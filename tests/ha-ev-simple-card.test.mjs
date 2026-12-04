@@ -14,7 +14,7 @@ const context = {
   window: { customCards: [] },
   Intl, Date, setTimeout, clearTimeout,
 };
-vm.runInNewContext(source + "\nthis.statusInfo = statusInfo; this.powerKw = powerKw;", context, { filename: filename.pathname });
+vm.runInNewContext(source + "\nObject.assign(this, { statusInfo, powerKw, headline, dayPart, stepReady, flipHalf, parseHM, fmtHM });", context, { filename: filename.pathname });
 const Card = registry.get("ha-ev-simple-card");
 assert.ok(Card, "card registers");
 assert.equal(context.window.customCards.filter((c) => c.type === "ha-ev-simple-card").length, 1);
@@ -94,6 +94,80 @@ assert.doesNotMatch(m.html(), /km|I dag/);
 // no junk strings anywhere
 for (const states of [base(), gone, dead, {}]) {
   const h = make(states).html().replace(/<style>[\s\S]*?<\/style>/, "");
+  assert.doesNotMatch(h, /undefined|NaN|null/);
+}
+// headline: charging with a plan shows when it is full; battery unknown says so in plain words
+st = base(); st["sensor.cs"] = s("charging"); st["sensor.w"] = s(7.4, { unit_of_measurement: "kW" });
+st["sensor.n"] = s("2026-12-04T19:00:00", { blocks: [{ start: "2026-12-04T19:00:00", end: "2026-12-05T04:30:00" }] });
+assert.equal(context.headline({ states: st }, cfg, now).text, "Bilen lader – fuld ca. kl. 04:30");
+st = base(); st["sensor.n"] = s("2026-12-05T02:15:00");
+assert.equal(context.headline({ states: st }, cfg, now).text, "Sat til – venter på billig strøm");
+assert.equal(context.headline({ states: {} }, cfg, now).text, "Bilen er ikke forbundet endnu");
+m = make(dead);
+assert.match(m.html(), /class="pct">—</, "empty ring shows a dash");
+assert.match(m.html(), /Bilen er ikke forbundet endnu/);
+assert.match(m.html(), /data-mode="smart"/, "buttons still work without battery data");
+
+// ready-by: words, morning/afternoon toggle, ±30 min, payload, hidden when not configured
+for (const [h, w] of [[0, "nat"], [4, "nat"], [5, "morgen"], [8, "morgen"], [9, "formiddag"], [11, "formiddag"], [12, "eftermiddag"], [17, "eftermiddag"], [18, "aften"], [23, "aften"]]) {
+  assert.equal(context.dayPart(h), w, `hour ${h}`);
+}
+assert.equal(context.parseHM("05:00:00"), 300); assert.equal(context.parseHM("unknown"), null); assert.equal(context.fmtHM(1020), "17:00");
+assert.equal(context.flipHalf(300, "pm"), 1020); assert.equal(context.flipHalf(1020, "am"), 300);
+assert.equal(context.flipHalf(300, "am"), 300); assert.equal(context.flipHalf(1020, "pm"), 1020);
+assert.equal(context.stepReady(300, 1), 330); assert.equal(context.stepReady(300, -1), 270);
+assert.equal(context.stepReady(315, 1), 330); assert.equal(context.stepReady(315, -1), 300);
+assert.equal(context.stepReady(1410, 1), 0); assert.equal(context.stepReady(0, -1), 1410);
+const withReady = () => ({ ...base(), "time.rb": s("05:00:00") });
+m = make(withReady(), { ready_by: "time.rb" });
+assert.match(m.html(), /Klar til/); assert.match(m.html(), /class="big">05:00</); assert.match(m.html(), /class="part">morgen</);
+assert.match(m.html(), /Bilen er opladet til <b>kl\. 05:00 om morgenen<\/b>/);
+assert.match(m.html(), /data-half="am" class="on"/, "morning active");
+m.card._pickHalf("pm");
+assert.equal(m.calls.length, 0, "ready-by debounced");
+assert.match(m.html(), /class="big">17:00</, "shows the new time at once"); assert.match(m.html(), /om eftermiddagen/);
+assert.match(m.html(), /data-half="pm" class="on"/);
+await new Promise((r) => setTimeout(r, 1200));
+assert.equal(JSON.stringify(m.calls), JSON.stringify([["time", "set_value", { entity_id: "time.rb", time: "17:00:00" }]]));
+assert.match(m.html(), /class="big">17:00</, "sent value stays until Home Assistant reports it");
+m.card._pickHalf("am");
+await new Promise((r) => setTimeout(r, 1200));
+assert.equal(JSON.stringify(m.calls[1]), JSON.stringify(["time", "set_value", { entity_id: "time.rb", time: "05:00:00" }]), "and back to the morning");
+m = make(withReady(), { ready_by: "time.rb" });
+m.card._stepReady(1); assert.match(m.html(), /class="big">05:30</);
+m.card._stepReady(-1); m.card._stepReady(-1); assert.match(m.html(), /class="big">04:30</); assert.match(m.html(), /class="part">nat</);
+await new Promise((r) => setTimeout(r, 1200));
+assert.equal(JSON.stringify(m.calls), JSON.stringify([["time", "set_value", { entity_id: "time.rb", time: "04:30:00" }]]), "one call after the last tap");
+m = make(base());
+assert.doesNotMatch(m.html(), /Klar til|data-rstep|data-half/, "hidden when ready_by is not set");
+m = make({ ...base(), "time.rb": s("unavailable") }, { ready_by: "time.rb" });
+assert.match(m.html(), /Klar til/); assert.match(m.html(), /data-rstep="1"[^>]*disabled/);
+m.card._pickHalf("pm"); await new Promise((r) => setTimeout(r, 1200)); assert.equal(m.calls.length, 0, "no call without a known time");
+
+// manual: the charger's own app controls it, EV Ledger stands aside
+const manualSt = () => ({ ...base(), "select.m": s("manual", { options: ["smart", "now", "off", "manual"] }), "sensor.cs": s("manual") });
+m = make(manualSt(), { manual_app: "FusionSolar" });
+assert.match(m.html(), /FusionSolar styrer laderen<\/b> – EV Ledger er slået fra/, "banner");
+assert.match(m.html(), /class="modes dim"/, "plan buttons dimmed, not hidden"); assert.match(m.html(), /data-mode="now"/);
+assert.match(m.html(), /data-ctl="app" class="on"/);
+assert.equal(context.headline({ states: manualSt() }, cfg, now).text, "Sat til – lader ikke lige nu");
+m.card._pickMode("now");
+assert.equal(JSON.stringify(m.calls), JSON.stringify([["select", "select_option", { entity_id: "select.m", option: "now" }]]), "a plan button turns EV Ledger back on");
+m = make(manualSt(), { manual_app: "FusionSolar" }); m.card._pickControl("ev");
+assert.equal(JSON.stringify(m.calls), JSON.stringify([["select", "select_option", { entity_id: "select.m", option: "smart" }]]));
+m = make(base(), { manual_app: "FusionSolar" });
+assert.doesNotMatch(m.html(), /EV Ledger er slået fra|modes dim/);
+assert.match(m.html(), /Hvem styrer laderen\?/); assert.match(m.html(), /data-ctl="ev" class="on"/);
+m.card._pickControl("ev"); assert.equal(m.calls.length, 0, "already on");
+m.card._pickControl("app");
+assert.equal(JSON.stringify(m.calls), JSON.stringify([["select", "select_option", { entity_id: "select.m", option: "manual" }]]));
+assert.match(m.html(), /EV Ledger er slået fra/, "banner at once");
+m = make({ ...base(), "select.m": s("smart", { options: ["smart", "now", "off"] }) });
+assert.doesNotMatch(m.html(), /Hvem styrer/, "no app choice when the select has no manual option");
+m = make(manualSt()); assert.match(m.html(), /Laderens app styrer laderen/, "plain default name");
+
+for (const states of [withReady(), manualSt(), { "time.rb": s("unknown") }]) {
+  const h = make(states, { ready_by: "time.rb" }).html().replace(/<style>[\s\S]*?<\/style>/, "");
   assert.doesNotMatch(h, /undefined|NaN|null/);
 }
 console.log("ha-ev-simple-card tests passed");
