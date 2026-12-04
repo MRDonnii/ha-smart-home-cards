@@ -111,9 +111,8 @@ ha-card{display:block;overflow:hidden}
 .pct{font-size:72px;line-height:1;font-weight:800;letter-spacing:-1px}.pct small{font-size:36px;font-weight:700}
 .rng{font-size:28px;font-weight:600;margin-top:4px}
 .off{font-size:24px;font-weight:700;text-align:center;margin:14px 0;color:var(--secondary-text-color,#555)}
-.st{margin:14px 0;padding:14px 16px;border-radius:16px;font-size:24px;line-height:1.25;font-weight:700;text-align:center;background:var(--secondary-background-color,#eef0f2);color:var(--primary-text-color,#111);border:2px solid transparent}
-.st.go{border-color:#1a9a4a;color:#0d7a37}.st.wait{border-color:#2b6fd6}.st.done{border-color:#1a9a4a}
-@media (prefers-color-scheme:dark){.st.go{color:#5ee08f}}
+.st{margin:14px 0;padding:14px 16px;border-radius:16px;font-size:24px;line-height:1.25;font-weight:700;text-align:center;background:color-mix(in srgb,var(--primary-text-color,#111) 9%,transparent);color:var(--primary-text-color,#111);border:2px solid color-mix(in srgb,var(--primary-text-color,#111) 18%,transparent)}
+.st.go{border-color:#1a9a4a;background:color-mix(in srgb,#1a9a4a 18%,transparent)}.st.wait{border-color:#2b6fd6;background:color-mix(in srgb,#2b6fd6 16%,transparent)}.st.done{border-color:#1a9a4a}
 .st small{display:block;font-size:18px;font-weight:600;opacity:.85;margin-top:2px}
 .btns{display:grid;gap:16px;margin-top:6px}
 button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
