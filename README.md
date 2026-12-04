@@ -207,6 +207,16 @@ The pictures below are made with neutral example data.
 <tr id="ha-dashboard-kiosk-card"><td width="280" align="center"><sub><i>No picture – not a visible card</i></sub></td><td><b>Dashboard Kiosk Mode</b><br><code>custom:ha-dashboard-kiosk-card</code><br><br>An opt-in dashboard module, not a visible card: hides the Home Assistant header and sidebar for wall tablets and kiosk screens.<br><br><sub><b>Needs:</b> Nothing; add it once to a view</sub></td></tr>
 </table>
 
+## Entry animations (shared module)
+
+`src/shared/entry-anim.js` gives any card the energy page's entry feel: numbers count up (1.3 s), bars and rings grow (1.6 s), blocks slide in (90 ms stagger). Later value changes tween from the old value. It respects `prefers-reduced-motion`, `window.__thNoEntryAnim = true` and `<html data-th-no-entry-anim>` (kiosk switch), and does no work once the animation has finished.
+
+1. Mark the markup: `data-rv` (block), `data-ct="key" data-v="12.3" data-d="1"` (number; optional `data-p`/`data-s` prefix/suffix), `data-gr="x|y|left|clip" data-k="key"` (bar), `data-ring="key"` (svg circle with a `len C` dasharray).
+2. `connectedCallback`: `this._ea = {}; this._en = onEnter(this, () => paint(root, this._ea, true)); this._en.poke();` and `disconnectedCallback`: `this._en?.dispose();`
+3. After each render: `if (!this._en.armed) paint(root, this._ea, false); this._en.poke();`
+
+Used by `ha-ev-simple-card` and `th-security-card`.
+
 ## Demo dashboard
 
 Rendered from the neutral demo dashboard used for compatibility testing – animated synthetic camera feeds and placeholder names only.

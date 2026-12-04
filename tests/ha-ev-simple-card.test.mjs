@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 
 const filename = new URL("../src/cards/ha-ev-simple-card/ha-ev-simple-card.js", import.meta.url);
-const source = (await readFile(filename, "utf8")).replace(/^export /gm, "");
+const source = (await readFile(filename, "utf8")).replace(/^export /gm, "").replace(/^import .*$/gm, "const onEnter = () => ({ armed: false, poke() {}, dispose() {} }), paint = () => {};");
 const registry = new Map();
 class HTMLElement {
   attachShadow() { this.shadowRoot = { innerHTML: "", addEventListener() {} }; }
@@ -231,9 +231,9 @@ assert.match(h, /class="chart"/);
   const wide = h.slice(h.indexOf('class="pxd"'), h.indexOf("</section>", h.indexOf('class="pxd"')));
   assert.equal((phone.match(/<i class="n/g) || []).length, 1, "current hour marked once (phone)");
   assert.equal((wide.match(/<i class="n/g) || []).length, 1, "current hour marked once (wide)");
-  assert.equal((phone.match(/<i(?: class="[^"]*")? style="height/g) || []).length, 24, "phone chart: next 24 hours");
+  assert.equal((phone.match(/<i(?: class="[^"]*")?(?: data-gr="y")? style="height/g) || []).length, 24, "phone chart: next 24 hours");
   const past = rn.getHours();
-  assert.equal((wide.match(/<i(?: class="[^"]*")? style="height/g) || []).length, 48, "wide chart: all of today and tomorrow");
+  assert.equal((wide.match(/<i(?: class="[^"]*")?(?: data-gr="y")? style="height/g) || []).length, 48, "wide chart: all of today and tomorrow");
   assert.equal((wide.match(/<i class="o/g) || []).length, past, "hours gone today are dimmed");
   assert.match(wide, /class="chart wide"/); assert.match(wide, /class="mid"[^>]*><b>I morgen</);
   assert.match(wide, /em class="lo"/); assert.match(wide, /em class="hi"/);
@@ -394,7 +394,7 @@ assert.doesNotMatch(make(wk({}), { ready_by: "time.rb", week_plan: "switch.wp" }
 {
   const st = base(); st["sensor.cs"] = s("charging", { battery_level: 63.4, battery_level_estimated: true, battery_level_age_minutes: 12.4 });
   const h = make(st).html();
-  assert.match(h, /<div class="pct"><span class="ca">ca\.<\/span>63<span class="u">%/, "the estimate replaces the late reading");
+  assert.match(h, /<div class="pct"[^>]*><span class="ca">ca\.<\/span>63<span class="u">%/, "the estimate replaces the late reading");
   assert.match(h, /<div class="k ek">Batteri · anslået<\/div>/);
   assert.match(h, /<div class="ms">sidst målt for 12 min siden<\/div>/);
   assert.match(h, /Batteriet er på <b>ca\. 63 %<\/b>/);

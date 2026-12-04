@@ -5,6 +5,7 @@ import { VBase } from './base.js';
 import { vn, vesc, vh2, vi } from './util.js';
 import { normalizeSecurityConfig } from './config.js';
 import { SECURITY_CSS } from './security-styles.js';
+import { onEnter, paint } from '../../shared/entry-anim.js';
 
 const NOTHING = '<div class="t s6"><div class="hd">Sikkerhed</div><div style="font-size:13px;color:var(--mut)">Tilføj <b>alarm</b>, <b>lock</b> og <b>doors</b> i kortets konfiguration.</div></div>';
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -39,16 +40,18 @@ export class ThSecurityCard extends VBase {
           <button data-a="disarm"><span class="bi">${vi('shieldOff', 22)}</span><b>Fra</b><small>Slå alarmen fra</small></button>
           <button data-a="arm_home"><span class="bi">${vi('home', 22)}</span><b>Hjemme</b><small>Til, mens I er hjemme</small></button>
           <button data-a="arm_away"><span class="bi">${vi('shield', 22)}</span><b>Ude</b><small>Til, når alle er ude</small></button></div></div>` : ''}${lk ? `
-      <div class="t${al ? ' s4' : ''} lockc" id="lockc" style="animation-delay:80ms"><div class="hd"><span class="ic">${vi('lock', 15)}</span>${vesc(lk.name)}</div>
+      <div class="t${al ? ' s4' : ''} lockc" id="lockc"><div class="hd"><span class="ic">${vi('lock', 15)}</span>${vesc(lk.name)}</div>
         <div class="lk"><button class="lockbtn" id="lockb"></button><div class="lx"><div class="st" id="lst">–</div><div class="sub" id="lsub"></div></div></div>
         <button class="act" id="lact"></button></div>` : ''}${dr ? `
-      <div class="t s6 doors" style="animation-delay:140ms"><div class="hd"><span class="ic">${vi('door', 15)}</span>Døre<span class="r" id="dsum"></span></div>
+      <div class="t s6 doors"><div class="hd"><span class="ic">${vi('door', 15)}</span>Døre<span class="r" id="dsum"></span></div>
         <div class="line" id="dline"></div><div class="drs" id="drs"></div></div>` : ''}${al || lk || dr ? '' : NOTHING}
       <div class="stack${dr ? ' half' : ' wide'}">
-        <div class="t wrn" id="warn" style="animation-delay:200ms"><div class="hd"><span class="ic">${vi('alert', 15)}</span>Advarsler<span class="r" id="wsum"></span></div><div class="alerts" id="als"></div></div>${fz ? `
-        <div class="t frz" style="animation-delay:240ms"><div class="hd"><span class="ic">${vi('temp', 15)}</span>${fzTitle}</div><div class="fzs" id="fz"></div></div>` : ''}${pr ? `
-        <div class="t prs" style="animation-delay:280ms"><div class="hd"><span class="ic">${vi('printer', 15)}</span>Printere · blæk</div><div class="pl" id="prs"></div></div>` : ''}
+        <div class="t wrn" id="warn"><div class="hd"><span class="ic">${vi('alert', 15)}</span>Advarsler<span class="r" id="wsum"></span></div><div class="alerts" id="als"></div></div>${fz ? `
+        <div class="t frz"><div class="hd"><span class="ic">${vi('temp', 15)}</span>${fzTitle}</div><div class="fzs" id="fz"></div></div>` : ''}${pr ? `
+        <div class="t prs"><div class="hd"><span class="ic">${vi('printer', 15)}</span>Printere · blæk</div><div class="pl" id="prs"></div></div>` : ''}
       </div>`;
+    this.$('g').querySelectorAll('.t').forEach(e => e.setAttribute('data-rv', ''));
+    this._dirty = true;
     if (al) this.$('arm').querySelectorAll('button').forEach(b => b.onclick = () => this.armPad(b.dataset.a));
     if (lk) this.$('lockb').onclick = this.$('lact').onclick = () => this.lockPad();
   }
@@ -65,7 +68,17 @@ export class ThSecurityCard extends VBase {
     return Object.keys(this._h.states).map(k => re.exec(k)).filter(Boolean)
       .map(([k, col]) => [k, ...(INK[col] || [cap(col.replace(/_/g, ' ')), '#b7a4ff']), this.n(k), order.indexOf(col) < 0 ? 9 : order.indexOf(col)])
       .sort((a, b) => a[4] - b[4]); }
+  /** Entry animation (shared/entry-anim.js): blocks slide in, freezer numbers count, scale/ink bars fill, door rows cascade. */
+  connectedCallback() { this._ea = {}; this._en?.dispose(); this._en = onEnter(this, () => paint(this._r, this._ea, true)); this._en.poke(); }
+  disconnectedCallback() { this._en?.dispose(); super.disconnectedCallback(); }
+  set(id, h) { const e = this.$(id); if (e && e._v !== h) this._dirty = true; super.set(id, h); }
   update() {
+    this._update();
+    if (!this._en) return;
+    if (!this._en.armed && this._dirty) paint(this._r, this._ea, false);
+    this._dirty = false; this._en.poke();
+  }
+  _update() {
     const c = this._c;
     const al = c.alarm ? this.st(c.alarm.entity) || 'unknown' : null;
     if (c.alarm) {
@@ -93,7 +106,7 @@ export class ThSecurityCard extends VBase {
       let open = 0;
       this.set('drs', c.doors.map(ref => { const s = this.s(ref.entity), o = s?.state === 'on', off = !s || OFF.includes(s.state); if (o) open++; const mins = s ? (Date.now() - new Date(s.last_changed)) / 6e4 : 0;
         const sub = off ? 'Ingen forbindelse' : o ? `Åben siden ${this.since(s.last_changed)}` : `Lukket for ${this.ago(s.last_changed)}`;
-        return `<div class="dr ${o ? 'open' : ''} ${o && mins > 30 ? 'long' : ''} ${off ? 'off' : ''}"><div class="ic">${vi(o ? 'doorOpen' : 'door', 20)}</div><div class="dx"><b>${vesc(this.nm(ref))}</b><small>${sub}</small></div><span class="pill">${off ? '–' : o ? 'Åben' : 'Lukket'}</span></div>`; }).join(''));
+        return `<div data-rv="row" class="dr ${o ? 'open' : ''} ${o && mins > 30 ? 'long' : ''} ${off ? 'off' : ''}"><div class="ic">${vi(o ? 'doorOpen' : 'door', 20)}</div><div class="dx"><b>${vesc(this.nm(ref))}</b><small>${sub}</small></div><span class="pill">${off ? '–' : o ? 'Åben' : 'Lukket'}</span></div>`; }).join(''));
       const n = c.doors.length;
       this.set('dsum', open ? `<span class="chip" style="--c:var(--coral)"><i></i>${open} står åben</span>` : `<span class="chip"><i></i>Alle lukket</span>`);
       this.set('dline', open ? `<b style="color:var(--coral)">${open} ${open > 1 ? 'døre står' : 'dør står'} åben</b><span>${n - open} af ${n} er lukket</span>` : `<b>Alle døre er lukket</b><span>${n} af ${n} er lukket</span>`);
@@ -101,13 +114,13 @@ export class ThSecurityCard extends VBase {
     // freezers
     if (c.freezers.length) this.set('fz', c.freezers.map(f => { const v = this.n(f.entity), ok = v <= f.max, has = Number.isFinite(v);
       const col = !has ? 'var(--mut)' : ok ? 'var(--ice)' : 'var(--red)', lo = f.max - 20, hi = f.max + 12, pos = x => Math.min(100, Math.max(0, (x - lo) / (hi - lo) * 100));
-      return `<div class="fzr" style="--c:${col}"><div class="fv big">${has ? vn(v, 1) : '–'}<small>°C</small></div><div class="fx"><b>${vesc(f.name)}</b><small>Skal være koldere end ${vn(f.max, 0)} °C</small></div>
-        <span class="pill">${!has ? 'Ingen måling' : ok ? 'Koldt nok' : 'For varm'}</span><div class="scale"><em style="left:${pos(f.max)}%"></em>${has ? `<i style="left:${pos(v)}%"></i>` : ''}</div></div>`; }).join(''));
+      return `<div class="fzr" style="--c:${col}"><div class="fv big"${has ? ` data-ct="fz:${vesc(f.entity)}" data-v="${v}" data-d="1"` : ''}>${has ? vn(v, 1) : '–'}<small>°C</small></div><div class="fx"><b>${vesc(f.name)}</b><small>Skal være koldere end ${vn(f.max, 0)} °C</small></div>
+        <span class="pill">${!has ? 'Ingen måling' : ok ? 'Koldt nok' : 'For varm'}</span><div class="scale" data-gr="clip"><em style="left:${pos(f.max)}%"></em>${has ? `<i data-gr="left" data-k="fzm:${vesc(f.entity)}" style="left:${pos(v)}%"></i>` : ''}</div></div>`; }).join(''));
     // printers
     if (c.printers.length) this.set('prs', c.printers.map(p => { const ink = this.inks(p), low = ink.filter(r => r[3] < 10);
       const word = !ink.length ? 'Ingen målinger' : low.length ? `${low.map(r => r[1]).join(' og ')} snart tom` : 'Blæk nok';
       return `<div class="pr" style="--c:${!ink.length ? 'var(--mut)' : low.length ? 'var(--amber)' : 'var(--emer)'}"><div class="ph2"><b>${vesc(p.name)}</b><span class="pill">${vesc(word)}</span></div>
-        <div class="ink">${ink.map(([, l, col, v]) => `<div class="ib${v < 10 ? ' low' : ''}"><span>${vesc(l)}</span><div class="tr"><i style="width:${Number.isFinite(v) ? Math.max(3, Math.min(100, v)) : 0}%;background:${col}"></i></div><em>${Number.isFinite(v) ? Math.round(v) + ' %' : '–'}</em></div>`).join('')}</div></div>`; }).join(''));
+        <div class="ink">${ink.map(([, l, col, v]) => `<div class="ib${v < 10 ? ' low' : ''}"><span>${vesc(l)}</span><div class="tr"><i data-gr="x" data-k="ink:${vesc(p.prefix)}:${vesc(l)}" style="width:${Number.isFinite(v) ? Math.max(3, Math.min(100, v)) : 0}%;background:${col}"></i></div><em>${Number.isFinite(v) ? Math.round(v) + ' %' : '–'}</em></div>`).join('')}</div></div>`; }).join(''));
     // warnings
     const list = [];
     if (al === 'triggered') list.push(['Alarmen er udløst!', 'Kontrollér huset nu', 'var(--red)']);
