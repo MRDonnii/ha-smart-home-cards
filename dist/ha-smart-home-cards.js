@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.417 */
+/* MRDonnii Smart Home Cards v0.5.418 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -11222,7 +11222,7 @@ function sheetLimit(pa2 = {}, { soc = NaN, mode = "", wait = "", limit = "", now
   const at = Number.isFinite(price) ? ` for h\xF8jst ${fmt(price, 2)} kr/kWh` : "";
   const kwh3 = `${fmt(above, above < 10 ? 1 : 0)} kWh`;
   const text2 = waiting ? `${nothing ? "Lader ikke nu" : `Lader til ${Math.round(reach)} % nu`} og tager de sidste ${kwh3} ${best ? sheetWhen(best.t, now) : "n\xE5r det bliver billigere"}${save}.` : `${nothing ? "Lad ikke nu" : `Lad til ${Math.round(reach)} % nu${at}`}, og vent med de sidste ${kwh3} til ${when2}${save}.`;
-  return { waiting, reach: Number.isFinite(reach) ? reach : null, above, saving, when: when2, head: waiting ? "Venter med resten" : "Lad billigere senere?", text: text2 };
+  return { waiting, reach: Number.isFinite(reach) ? reach : null, above, saving, when: when2, head: waiting ? "Venter med resten" : "Vil du vente med resten?", text: text2 };
 }
 function sheetConfig(popup = {}, extra = {}) {
   const e = popup.entities || {};
@@ -11365,7 +11365,7 @@ header{display:flex;align-items:center;gap:10px;position:relative}
 .lim .lt{margin:6px 0 0;font-size:15.5px;line-height:1.4;font-weight:550;color:#eef2f8}
 .lim .lb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .lim .act{min-height:50px;font-size:15px;border-radius:15px}
-.act[data-wait=on]{--b:var(--ok)}.act[data-wait=off]{--b:var(--info)}
+.act[data-wait=on]{--b:var(--ok)}.sw[data-armed]{box-shadow:0 0 0 2px var(--ok)}.act[data-wait=off]{--b:var(--info)}
 .act[data-wait][aria-pressed=true]{background:color-mix(in srgb,var(--b) 20%,transparent);border-color:color-mix(in srgb,var(--b) 50%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
 .warnl{display:flex;align-items:center;gap:8px;margin:10px 2px 0;font-size:13.5px;line-height:1.35;color:#fde7b0}
 .warnl svg{flex:none;width:17px;height:17px;color:var(--warn)}
@@ -11586,8 +11586,8 @@ var HaEvChargeSheet = class extends HTMLElement {
       </section>
       <p class="hold" data-r="hold" hidden>${ICON.lock}<span data-r="holdT"></span></p>
       <div class="lim rv" data-r="lim" hidden role="group" aria-labelledby="evs-lh"><p class="lh">${ICON.piggy}<span id="evs-lh" data-r="limH"></span></p><p class="lt" data-r="limT"></p>
-        <div class="lb"><button type="button" class="act" data-wait="on" aria-pressed="false"><span data-r="waitOnT">Ja, vent med resten</span></button>
-          <button type="button" class="act" data-wait="off" aria-pressed="false"><span data-r="waitOffT">Nej, lad det hele</span></button></div></div>
+        <div class="lb"><button type="button" class="act" data-wait="off" aria-pressed="true"><span data-r="waitOffT">F\xF8lg planen</span></button>
+          <button type="button" class="act" data-wait="on" aria-pressed="false"><span data-r="waitOnT">Vent med resten</span></button></div></div>
       <div class="acts">
         <button type="button" class="act" data-act="now" aria-pressed="false">${ICON.bolt}<span data-r="nowT">Lad nu</span></button>
         <button type="button" class="act" data-act="off" aria-pressed="false">${ICON.stop}<span data-r="offT">Stop</span></button>
@@ -11742,6 +11742,10 @@ var HaEvChargeSheet = class extends HTMLElement {
     const id = this._ids?.cheapDay;
     const was = this._val(id);
     if (!id || !was || this._sending) return;
+    if (was === "off" && this._armed !== "cheap") {
+      this._arm("cheap");
+      return;
+    }
     this._send("cheap", () => this._val(id) !== was, "switch", "toggle", { entity_id: id });
   }
   /** −/+ on the charge limit: only a new value to confirm (Gem), forgotten after 20 s, as the Tesla page's slider. */
@@ -12045,8 +12049,8 @@ var HaEvChargeSheet = class extends HTMLElement {
       r.lim.toggleAttribute("data-waiting", L.waiting);
       const sv2 = Number.isFinite(L.saving) && L.saving >= 1 ? `ca. ${kr(L.saving)}` : "";
       const words = {
-        on: [L.waiting ? sv2 ? `Sparer ${sv2}` : "Venter med resten" : sv2 ? `Vent og spar ${sv2}` : "Ja, vent med resten", "Tryk igen for at vente"],
-        off: [L.waiting ? "Lad som f\xF8r" : "Nej, lad det hele", "Tryk igen for at lade det hele"]
+        on: [L.waiting ? sv2 ? `Sparer ${sv2}` : "Venter med resten" : sv2 ? `Vent med resten \xB7 spar ${sv2}` : "Vent med resten", "Tryk igen for at vente"],
+        off: [L.waiting ? "F\xF8lg planen igen" : "F\xF8lger planen", "Tryk igen for at f\xF8lge planen"]
       };
       const onBtn = root.querySelector('[data-wait="on"]');
       if (L.waiting !== onBtn.hasAttribute("data-done")) {
@@ -12126,6 +12130,8 @@ var HaEvChargeSheet = class extends HTMLElement {
       sw.hidden = saved;
       sw.setAttribute("aria-checked", String(on));
       sw.toggleAttribute("data-busy", sending === "cheap");
+      sw.toggleAttribute("data-armed", this._armed === "cheap");
+      if (this._armed === "cheap") this._set("cdS", "Tryk igen for at vente p\xE5 en billigere dag");
     }
   }
   /** A new value slides in (the start time moved); the first paint just sets it. */

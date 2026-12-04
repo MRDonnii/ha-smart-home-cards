@@ -153,14 +153,14 @@ assert.equal(sheetLimit(limA, { soc: 40, mode: "smart", wait: "off", limit: "off
 // --- quick choices: wait with the rest, cheaper day, charge limit, Klar kl. ---
 const quick = (wait = "off", extra = {}) => ({ ...base(), "switch.car_wait_above_the_price_limit": s(wait), "switch.car_wait_for_a_cheaper_day": s("off"),
   "number.car_target_soc": s(80, { min: 50, max: 100, step: 1 }), "time.car_ready_by": s("07:00:00"), "switch.car_week_plan": s("off"), ...extra });
-// "Ja, vent med resten": first tap arms, the second turns the switch on.
+// "Vent med resten": first tap arms, the second turns the switch on.
 t = make(quick("off"));
 t.card.chooseWait(true);
 assert.equal(t.calls.length, 0, "first tap only arms");
 assert.equal(t.card._armed, "wait:true");
 t.card.chooseWait(true);
 assert.deepEqual(JSON.parse(JSON.stringify(t.calls)), [["switch", "turn_on", { entity_id: "switch.car_wait_above_the_price_limit" }]]);
-// "Nej, lad det hele" while waiting: two taps turn it off; a tap on "Ja" in between does not count.
+// "Følg planen igen" while waiting: two taps turn it off; a tap on "Ja" in between does not count.
 t = make(quick("on"));
 t.card.chooseWait(false); t.card.chooseWait(true);
 assert.equal(t.calls.length, 0, "Ja is chosen already: nothing");
@@ -170,8 +170,10 @@ assert.deepEqual(JSON.parse(JSON.stringify(t.calls)), [["switch", "turn_off", { 
 t = make(quick("on"));
 t.card.chooseWait(true); t.card.chooseWait(true);
 assert.equal(t.calls.length, 0);
-// Vent på billigere dag: one tap toggles (as the Tesla page's option chip).
+// Vent på billigere dag: turning it on is an active choice – the first tap only arms, the second sends.
 t = make(quick());
+t.card.toggleCheapDay();
+assert.equal(t.calls.length, 0);
 t.card.toggleCheapDay();
 assert.deepEqual(JSON.parse(JSON.stringify(t.calls)), [["switch", "toggle", { entity_id: "switch.car_wait_for_a_cheaper_day" }]]);
 // Charge limit −/+: only a value to confirm; Gem sends it, Fortryd nothing.

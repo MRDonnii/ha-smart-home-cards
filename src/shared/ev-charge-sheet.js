@@ -147,7 +147,7 @@ export function sheetLimit(pa = {}, { soc = NaN, mode = "", wait = "", limit = "
   const text = waiting
     ? `${nothing ? "Lader ikke nu" : `Lader til ${Math.round(reach)} % nu`} og tager de sidste ${kwh} ${best ? sheetWhen(best.t, now) : "når det bliver billigere"}${save}.`
     : `${nothing ? "Lad ikke nu" : `Lad til ${Math.round(reach)} % nu${at}`}, og vent med de sidste ${kwh} til ${when}${save}.`;
-  return { waiting, reach: Number.isFinite(reach) ? reach : null, above, saving, when, head: waiting ? "Venter med resten" : "Lad billigere senere?", text };
+  return { waiting, reach: Number.isFinite(reach) ? reach : null, above, saving, when, head: waiting ? "Venter med resten" : "Vil du vente med resten?", text };
 }
 
 /** The sheet's settings from the Tesla popup config the cards already have (`popup:`) and the card's own fields. */
@@ -294,7 +294,7 @@ header{display:flex;align-items:center;gap:10px;position:relative}
 .lim .lt{margin:6px 0 0;font-size:15.5px;line-height:1.4;font-weight:550;color:#eef2f8}
 .lim .lb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .lim .act{min-height:50px;font-size:15px;border-radius:15px}
-.act[data-wait=on]{--b:var(--ok)}.act[data-wait=off]{--b:var(--info)}
+.act[data-wait=on]{--b:var(--ok)}.sw[data-armed]{box-shadow:0 0 0 2px var(--ok)}.act[data-wait=off]{--b:var(--info)}
 .act[data-wait][aria-pressed=true]{background:color-mix(in srgb,var(--b) 20%,transparent);border-color:color-mix(in srgb,var(--b) 50%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
 .warnl{display:flex;align-items:center;gap:8px;margin:10px 2px 0;font-size:13.5px;line-height:1.35;color:#fde7b0}
 .warnl svg{flex:none;width:17px;height:17px;color:var(--warn)}
@@ -485,8 +485,8 @@ export class HaEvChargeSheet extends HTMLElement {
       </section>
       <p class="hold" data-r="hold" hidden>${ICON.lock}<span data-r="holdT"></span></p>
       <div class="lim rv" data-r="lim" hidden role="group" aria-labelledby="evs-lh"><p class="lh">${ICON.piggy}<span id="evs-lh" data-r="limH"></span></p><p class="lt" data-r="limT"></p>
-        <div class="lb"><button type="button" class="act" data-wait="on" aria-pressed="false"><span data-r="waitOnT">Ja, vent med resten</span></button>
-          <button type="button" class="act" data-wait="off" aria-pressed="false"><span data-r="waitOffT">Nej, lad det hele</span></button></div></div>
+        <div class="lb"><button type="button" class="act" data-wait="off" aria-pressed="true"><span data-r="waitOffT">Følg planen</span></button>
+          <button type="button" class="act" data-wait="on" aria-pressed="false"><span data-r="waitOnT">Vent med resten</span></button></div></div>
       <div class="acts">
         <button type="button" class="act" data-act="now" aria-pressed="false">${ICON.bolt}<span data-r="nowT">Lad nu</span></button>
         <button type="button" class="act" data-act="off" aria-pressed="false">${ICON.stop}<span data-r="offT">Stop</span></button>
@@ -594,6 +594,8 @@ export class HaEvChargeSheet extends HTMLElement {
     const id = this._ids?.cheapDay;
     const was = this._val(id);
     if (!id || !was || this._sending) return;
+    // Waiting for a cheaper day is an active choice: turning it on takes a second tap (user, 2026-12-05).
+    if (was === "off" && this._armed !== "cheap") { this._arm("cheap"); return; }
     this._send("cheap", () => this._val(id) !== was, "switch", "toggle", { entity_id: id });
   }
 
@@ -843,8 +845,9 @@ export class HaEvChargeSheet extends HTMLElement {
       this._html("limT", saveTxt ? esc(L.text).replace(saveTxt, `${tw("limS", Math.round(L.saving))} kr`) : esc(L.text));
       r.lim.toggleAttribute("data-waiting", L.waiting);
       const sv = Number.isFinite(L.saving) && L.saving >= 1 ? `ca. ${kr(L.saving)}` : "";
-      const words = { on: [L.waiting ? (sv ? `Sparer ${sv}` : "Venter med resten") : sv ? `Vent og spar ${sv}` : "Ja, vent med resten", "Tryk igen for at vente"],
-        off: [L.waiting ? "Lad som før" : "Nej, lad det hele", "Tryk igen for at lade det hele"] };
+      // Default is always the plan; waiting is an active choice that needs a second tap (user, 2026-12-05).
+      const words = { on: [L.waiting ? (sv ? `Sparer ${sv}` : "Venter med resten") : sv ? `Vent med resten · spar ${sv}` : "Vent med resten", "Tryk igen for at vente"],
+        off: [L.waiting ? "Følg planen igen" : "Følger planen", "Tryk igen for at følge planen"] };
       const onBtn = root.querySelector('[data-wait="on"]');
       if (L.waiting !== onBtn.hasAttribute("data-done")) {
         onBtn.toggleAttribute("data-done", L.waiting);
@@ -927,6 +930,8 @@ export class HaEvChargeSheet extends HTMLElement {
       sw.hidden = saved;
       sw.setAttribute("aria-checked", String(on));
       sw.toggleAttribute("data-busy", sending === "cheap");
+      sw.toggleAttribute("data-armed", this._armed === "cheap");
+      if (this._armed === "cheap") this._set("cdS", "Tryk igen for at vente på en billigere dag");
     }
   }
 
