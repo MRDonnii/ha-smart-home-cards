@@ -58,7 +58,7 @@ test("sparetilstand plan levels colour the planned band per level (Claude AI, 20
   assert.deepEqual(runPieces(ms(7), ms(8), []), [{ t: ms(7), e: ms(8), n: null }], "no levels = one piece");
 });
 
-test("price chart: the car's ring and legend show only when plugged in with a plan", () => {
+test("price chart: the car's charger marker and legend show only when plugged in with a plan", () => {
   const c = priceCard(); c.setConfig({ charge: { plan: "sensor.plan", mode: "select.mode", name: "Bil", cable: "binary_sensor.plug" }, planned: true });
   const day = new Date(); day.setMinutes(0, 0, 0); const base = day.getTime();
   const all = Array.from({ length: 48 }, (_, i) => ({ t: base + i * 36e5 / 2, e: base + (i + 1) * 36e5 / 2, p: 1 + (i % 7) / 3 }));
@@ -67,6 +67,6 @@ test("price chart: the car's ring and legend show only when plugged in with a pl
   const out = {}; c.slots = () => ({ act: all.slice(0, 24), lastA: all[23], all }); c.set = (k, v) => { out[k] = v; };
   c.$ = (k) => ({ clientWidth: 800, clientHeight: 200, style: { setProperty() {} }, classList: { toggle() {} }, setAttribute() {}, getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 200 }; }, querySelector() { return null; }, querySelectorAll() { return []; }, addEventListener() {}, appendChild() {}, set innerHTML(v) { out[k] = v; }, get innerHTML() { return out[k] || ""; } });
   const render = (plug) => { for (const k of Object.keys(out)) delete out[k]; c._h = hass(plug); c._ps = ""; c._pk = ""; c.chart(c.charge()); return Object.values(out).join(""); };
-  for (const plug of ["off", "unknown", "unavailable"]) { const h = render(plug); assert.ok(!/class="ppb|class="chg|class="pl[ "]/.test(h), plug); assert.ok(!/ikke sat til|Billigst at lade/.test(h), plug); }
-  const on = render("on"); assert.ok(/class="ppb ppcar/.test(on) && /<span><svg/.test(on), "ring when plugged in");
+  for (const plug of ["off", "unknown", "unavailable"]) { const h = render(plug); assert.ok(!/class="ppb|class="chg|class="pl[ "]|ppmc/.test(h), plug); assert.ok(!/ikke sat til|Billigst at lade/.test(h), plug); }
+  const on = render("on"); assert.ok(/class="ppm ppmc"/.test(on) && /<span><svg/.test(on), "charger marker when plugged in"); assert.ok(!/class="ppb ppcar/.test(on), "no stripe for the car");
 });

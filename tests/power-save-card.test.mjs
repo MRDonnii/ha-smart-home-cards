@@ -478,11 +478,14 @@ console.log("b22 card ok");
   assert.equal(logSub({ hvem: "Eksempel", hvorfor: "", n: 3, sidst_tid: "14.40" }), "Eksempel · 3 gange, sidst 14.40");
 
   const ws = [];
-  const entry = (t, type, af, hvem, tekst, enheder, dato = "2026-12-03") => ({ t, type, af, hvem, hvorfor: "Fordi", tekst, enheder, dato, klokken: "14.05" });
+  // the card groups by the real date, so the rendered log uses today/yesterday relative to now (not a fixed date)
+  const dkey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const today = dkey(new Date()), yesterday = dkey(new Date(Date.now() - 864e5));
+  const entry = (t, type, af, hvem, tekst, enheder, dato = today) => ({ t, type, af, hvem, hvorfor: "Fordi", tekst, enheder, dato, klokken: "14.05" });
   const log = { state: "3", last_updated: "2026-12-03T14:05:00+01:00", attributes: {
     poster: [entry(3, "sat_tilbage", "integration", "Sparetilstand", "Sat tilbage som før: Printer", ["switch.printer"]),
       entry(2, "overstyret", "person", "Eksempel", "Tændt i hånden: Konsol", ["switch.console"]),
-      entry(1, "slukket", "integration", "Sparetilstand", "Slukket: Printer", ["switch.printer"], "2026-12-02")],
+      entry(1, "slukket", "integration", "Sparetilstand", "Slukket: Printer", ["switch.printer"], yesterday)],
     enheder: [{ id: "switch.printer", navn: "Printer", antal: 2 }, { id: "switch.console", navn: "Konsol", antal: 1 }] } };
   const month = { state: "13.5", attributes: {
     denne_maaned: { maaned: "2026-12", navn: "december 2026", kr: 13.5, kwh: 5, enheder: [{ id: "a", navn: "Varmepumper", kr: 10, kwh: 3 }, { id: "b", navn: "Lys", kr: 3.5, kwh: 2, beregnet: true }],
