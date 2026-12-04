@@ -4,6 +4,8 @@
 // 0.1.0 – første version (Claude AI).
 // 0.2.0 – nyt design som energisiden: batteriring, felter, "Klar til" med morgen/eftermiddag og et valg, der lader
 //         laderens egen app styre (EV Ledger "manual") (Claude AI).
+// EV Ledger 0.17 (Claude AI): "Lad nu"/"Stop" gælder til bilen tages fra – et andet valg spørger først i et stort
+//         vindue; batteriet vises som "ca." med "anslået" når EV Ledger regner det frem mellem bilens sene målinger.
 
 const VERSION = "0.2.0";
 void VERSION;
@@ -65,6 +67,7 @@ const IC = {
   chart: '<path d="M4 20h16M7 16.5v-5M12 16.5V7M17 16.5v-8"/>',
   history: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9M12 8v4.2l2.8 1.8"/>',
   charger: '<rect x="5" y="3" width="10" height="18" rx="2.2"/><path d="M8 7h4M15 11h2.2a1.8 1.8 0 0 1 1.8 1.8v3.7a1.5 1.5 0 0 0 3 0V9l-2-2.5"/><path d="M10.8 10.5 9 13.6h2.4l-1.6 3"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2.5"/>',
   spark: '<path d="M12 3.5c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7Z"/>',
 };
 const ico = (k, s = 18, sw = 1.7) => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ""}</svg>`;
@@ -142,6 +145,59 @@ export function statusInfo(hass, cfg, now = new Date()) {
   }
   if (status === "starting") return { text: "Sat til – starter om lidt", tone: "wait" };
   return { text: "Sat til", tone: "wait" };
+}
+
+/** EV Ledger 0.17: "Lad nu" or "Stop" chosen while plugged in holds until the car is unplugged (attributes on the charge
+ * status). Returns { mode: "now" | "off", label, unplug, back } or null (no hold, or an older EV Ledger). */
+export function holdInfo(hass, cfg) {
+  const st = cfg?.charge_status ? hass?.states?.[cfg.charge_status] : undefined;
+  const a = st?.attributes || {};
+  if (a.manual_hold !== "now" && a.manual_hold !== "off") return null;
+  return { mode: a.manual_hold, label: a.manual_hold === "now" ? "Lad nu" : "Stop", unplug: a.hold_until === "unplug", back: a.hold_return_mode ? String(a.hold_return_mode) : "" };
+}
+
+/** The hold as one short line, e.g. "Lad nu gælder, til bilen tages fra". */
+export function holdLine(hold) {
+  if (!hold) return "";
+  return hold.unplug ? `${hold.label} gælder, til bilen tages fra` : `${hold.label} er valgt af dig`;
+}
+
+/** The plain-Danish question before another plan ends the hold: { why, ask, yes, no, c }. */
+export function holdAsk(hold, option, cfg) {
+  const app = appName(cfg);
+  const name = { smart: "Billigst", now: "Lad nu", off: "Stop", manual: app }[option] || String(option);
+  const c = { smart: "var(--emer)", now: "var(--gold)", off: "var(--red)", manual: "var(--vio)" }[option] || "var(--ice)";
+  const charging = hold.mode === "now";
+  const why = charging ? "Bilen lader nu, fordi du trykkede Lad nu." : "Laderen er stoppet, fordi du trykkede Stop.";
+  let ask; let yes;
+  if (option === "smart") { ask = charging ? "Vil du stoppe og lade EV Ledger styre efter Billigst?" : "Vil du lade EV Ledger styre efter Billigst i stedet?"; yes = "Ja, skift til Billigst"; }
+  else if (option === "now") { ask = "Vil du starte ladningen nu?"; yes = "Ja, lad nu"; }
+  else if (option === "off") { ask = "Vil du stoppe ladningen?"; yes = "Ja, stop ladningen"; }
+  else if (option === "manual") { ask = charging ? `Vil du stoppe og lade ${app} styre laderen?` : `Vil du lade ${app} styre laderen i stedet?`; yes = `Ja, lad ${app} styre`; }
+  else { ask = `Vil du skifte til ${name}?`; yes = `Ja, skift til ${name}`; }
+  const no = charging ? "Nej, fortsæt ladningen" : "Nej, lad den være stoppet";
+  const note = hold.unplug ? `Trykker du nej, gælder ${hold.label} stadig, til bilen tages fra.` : "";
+  return { why, ask, yes, no, note, c };
+}
+
+/** EV Ledger 0.17's battery level moved forward between late car readings: { value, age } (age in minutes or null), or null. */
+export function socEstimate(hass, cfg) {
+  const a = (cfg?.charge_status ? hass?.states?.[cfg.charge_status] : undefined)?.attributes;
+  if (!a || a.battery_level_estimated !== true) return null;
+  const v = Number(a.battery_level);
+  if (a.battery_level === null || a.battery_level === undefined || !Number.isFinite(v)) return null;
+  const age = Number(a.battery_level_age_minutes);
+  return { value: v, age: a.battery_level_age_minutes != null && Number.isFinite(age) ? age : null };
+}
+
+/** "sidst målt for 12 min siden" from minutes. */
+export function measuredText(age) {
+  if (age === null || age === undefined || !Number.isFinite(Number(age))) return "";
+  const m = Math.max(0, Math.round(Number(age)));
+  if (m < 1) return "sidst målt for under 1 min siden";
+  if (m < 60) return `sidst målt for ${m} min siden`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return `sidst målt for ${h} t${r ? ` ${r} min` : ""} siden`;
 }
 
 /** The name of the charger's own app (config `manual_app`), e.g. "FusionSolar". */
@@ -656,6 +712,35 @@ const WIDE = `
 }
 `;
 
+/* EV Ledger 0.17: the hold line and the question before a hold is ended (a sheet over the page, outside the card). */
+const ASK_CSS = `
+.hold{display:flex;align-items:center;gap:9px;margin:10px 0 0;padding:9px 13px;border-radius:14px;font-size:15px;font-weight:500;line-height:1.3;
+  color:var(--ink);background:color-mix(in srgb,var(--c) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 32%,transparent)}
+.hold .ico{color:var(--c)}
+.pct .ca{font-size:.3em;font-weight:500;letter-spacing:0;color:var(--mut);margin-right:.18em}
+.ctr .k.ek{color:var(--gold);letter-spacing:.18em}
+.ctr .ms{font-size:12.5px;line-height:1.2;color:var(--mut);margin-top:6px;white-space:nowrap}
+.ms+.rg{margin-top:5px}
+.ask{position:fixed;inset:0;z-index:999;display:flex;align-items:flex-end;justify-content:center;padding:14px 12px max(14px,env(safe-area-inset-bottom))}
+.ask-bg{position:absolute;inset:0;background:rgba(3,5,9,.66);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.ask.new .ask-bg{animation:askIn .2s ease-out}.ask.new .sheet{animation:askUp .26s cubic-bezier(.2,.9,.3,1)}
+.sheet{position:relative;width:min(520px,100%);padding:24px 18px 18px;border-radius:28px;text-align:center;color:var(--ink);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 14%,rgba(22,25,33,.98)),rgba(16,18,25,.98) 55%);
+  box-shadow:0 30px 80px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.08)}
+.sheet .si{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 14px;border-radius:19px;color:var(--h);background:color-mix(in srgb,var(--h) 16%,transparent)}
+.sheet .why{margin:0;font-size:17px;line-height:1.4;color:var(--mut)}
+.sheet h2{margin:8px 0 0;font-size:23px;font-weight:600;line-height:1.3;letter-spacing:-.01em}
+.sheet .nt{margin:10px 0 0;font-size:14.5px;line-height:1.4;color:var(--faint)}
+.sheet .bt{display:grid;gap:10px;margin-top:20px}
+.sheet .bt button{min-height:64px;padding:12px 16px;border-radius:20px;font-size:19px;font-weight:600;line-height:1.2}
+.sheet .yes{color:#0d0f15;background:var(--c);box-shadow:0 10px 30px -12px var(--c)}
+.sheet .no{color:var(--ink);background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+@keyframes askIn{from{opacity:0}}
+@keyframes askUp{from{transform:translateY(40px);opacity:0}}
+@media (min-width:700px){.ask{align-items:center}}
+@media (prefers-reduced-motion:reduce){.ask.new .ask-bg,.ask.new .sheet{animation:none}}
+`;
+
 const HOLD_MS = 8000; // keep showing a sent value until Home Assistant reports it (or this long)
 
 class HAEvSimpleCard extends HTMLElement {
@@ -747,11 +832,39 @@ class HAEvSimpleCard extends HTMLElement {
     this._flashOn("once"); this._render(true);
   }
 
-  _pickMode(option) {
+  _pickMode(option, sure = false) {
     if (!this._cfg.charge_mode) return;
+    // EV Ledger 0.17: during a "Lad nu"/"Stop" hold another plan ends it, so ask first in plain words.
+    const hold = holdInfo(this._hass, this._cfg);
+    const ending = this._pendingMode && hold && this._pendingMode !== hold.mode;
+    if (!sure && hold && option !== hold.mode && !ending) { this._ask = option; this._render(true); return; }
+    this._ask = "";
     this._pendingMode = option;
     this._hass?.callService("select", "select_option", { entity_id: this._cfg.charge_mode, option });
     this._flashOn("mode"); this._flashMode = option; this._render(true);
+  }
+
+  /** The answer in the question sheet: "yes" sends the plan, "no" sends nothing. */
+  _answer(yes) {
+    const option = this._ask;
+    this._ask = "";
+    if (yes && option) this._pickMode(option, true);
+    else this._render(true);
+  }
+
+  /** The question sheet while a hold would be ended (gone again when the hold ends by itself). */
+  _askHtml() {
+    if (!this._ask) { this._askDrawn = ""; return ""; }
+    const hold = holdInfo(this._hass, this._cfg);
+    if (!hold) { this._ask = ""; this._askDrawn = ""; return ""; }
+    // Slide in once: a redraw while it is open (a new state from Home Assistant) does not play it again.
+    const fresh = this._askDrawn !== this._ask;
+    this._askDrawn = this._ask;
+    const q = holdAsk(hold, this._ask, this._cfg);
+    const hc = hold.mode === "now" ? "var(--gold)" : "var(--red)";
+    return `<div class="ask${fresh ? " new" : ""}" role="dialog" aria-modal="true" aria-labelledby="askq"><div class="ask-bg" data-ask="no"></div><div class="sheet" style="--c:${q.c};--h:${hc}">
+<span class="si">${ico(hold.mode === "now" ? "bolt" : "stop", 30, 1.9)}</span><p class="why">${esc(q.why)}</p><h2 id="askq">${esc(q.ask)}</h2>${q.note ? `<p class="nt">${esc(q.note)}</p>` : ""}
+<div class="bt"><button class="yes" data-ask="yes">${esc(q.yes)}</button><button class="no" data-ask="no">${esc(q.no)}</button></div></div></div>`;
   }
 
   /** Who controls the charger: "app" hands it to the charger's own app (EV Ledger mode "manual"), "ev" takes it back (Billigst). */
@@ -1046,7 +1159,9 @@ class HAEvSimpleCard extends HTMLElement {
     const c = this._cfg, now = new Date();
     const plan = this._plan(now);
     this._planShown = !!plan.html;
-    const bat = num(this._st("battery"));
+    const est = socEstimate(this._hass, c);
+    const bat = est ? est.value : num(this._st("battery"));
+    const ca = est ? "ca. " : "";
     const rng = num(this._st("range"));
     const info = statusInfo(this._hass, c, now);
     const head = headline(this._hass, c, now);
@@ -1055,7 +1170,7 @@ class HAEvSimpleCard extends HTMLElement {
     const ring = ringSvg(bat, t ? t.value : null, charging);
     const center = bat === null
       ? `<div><div class="k">Batteri</div><div class="pct">—</div><div class="none">Bilen er ikke forbundet endnu</div></div>`
-      : `<div><div class="k">Batteri</div><div class="pct">${dk(bat)}<span class="u">%</span></div>${rng !== null ? `<div class="rg">${dk(rng)} km</div>` : ""}${t ? `<div class="mk"><i></i>Lader op til ${dk(t.value)} %</div>` : ""}</div>`;
+      : `<div>${est ? `<div class="k ek">Batteri · anslået</div>` : `<div class="k">Batteri</div>`}<div class="pct">${est ? `<span class="ca">ca.</span>` : ""}${dk(bat)}<span class="u">%</span></div>${est && measuredText(est.age) ? `<div class="ms">${measuredText(est.age)}</div>` : ""}${rng !== null ? `<div class="rg">${dk(rng)} km</div>` : ""}${t ? `<div class="mk"><i></i>Lader op til ${dk(t.value)} %</div>` : ""}</div>`;
     const chip = head.chip ? `<span class="chip" style="--c:${head.chip.c}"><span class="dot${head.chip.pulse ? " p" : ""}"></span>${esc(head.chip.label)}</span>` : "";
     const aur = charging ? ["rgba(107,227,168,.55)", "rgba(142,209,255,.38)", "rgba(107,227,168,.32)"]
       : info.tone === "wait" ? ["rgba(232,195,126,.36)", "rgba(142,209,255,.34)", "rgba(107,227,168,.2)"]
@@ -1069,7 +1184,10 @@ class HAEvSimpleCard extends HTMLElement {
     const app = esc(appName(c));
     const who = c.charge_mode && canManual ? `<div class="who"><div class="k">Hvem styrer laderen?</div><div class="seg" style="--c:var(--vio)"><button data-ctl="ev" class="${manual ? "" : "on"}" aria-pressed="${!manual}">${ico("spark", 26)}<span><b>EV Ledger</b><small>vælger tiden</small></span></button><button data-ctl="app" class="${manual ? "on" : ""}" aria-pressed="${manual}">${ico("phone", 26)}<span><b>${app}</b><small>styrer selv</small></span></button></div></div>` : "";
     const banner = manual ? `<div class="note">${ico("phone", 22)}<span><b>${app} styrer laderen</b> – EV Ledger er slået fra</span></div>` : "";
-    const modes = c.charge_mode ? `<section class="blk s-modes"><div class="bh"><div class="k">Opladning</div></div>${manual ? `<p class="help top">Tryk på en knap for at lade EV Ledger styre igen</p>` : ""}<div class="modes${manual ? " dim" : ""}">${MODES.map((m) => {
+    const hold = holdInfo(this._hass, c);
+    const holdShown = hold && (!this._pendingMode || this._pendingMode === hold.mode);
+    const holdHtml = holdShown ? `<p class="hold" style="--c:${hold.mode === "now" ? "var(--gold)" : "var(--red)"}">${ico("lock", 20, 1.9)}<span>${esc(holdLine(hold))}</span></p>` : "";
+    const modes = c.charge_mode ? `<section class="blk s-modes"><div class="bh"><div class="k">Opladning</div></div>${holdHtml}${manual ? `<p class="help top">Tryk på en knap for at lade EV Ledger styre igen</p>` : ""}<div class="modes${manual ? " dim" : ""}">${MODES.map((m) => {
       const on = cur === m.option;
       const sub = this._flash.mode && this._flashMode === m.option ? "✓ Valgt" : m.hint;
       return `<button class="b ${m.key}${on ? " on" : ""}" style="--c:${m.c}" data-mode="${m.option}" aria-pressed="${on}"><span class="ic">${ico(m.icon, 24, 1.9)}</span><span class="bl">${m.label}</span><span class="s">${sub}</span></button>`;
@@ -1078,14 +1196,14 @@ class HAEvSimpleCard extends HTMLElement {
     const target = t ? `<section class="blk s-target${this._pendingTarget != null ? " dirty" : ""}" style="--c:var(--gold)"><div class="bh"><div class="k">Lad op til</div>${this._flash.target ? `<span class="chip" style="--c:var(--emer)">✓ Gemt</span>` : ""}</div>
 <div class="stp"><button class="rb" data-step="-1" aria-label="Mindre" ${t.value <= t.min ? "disabled" : ""}>${ico("minus", 30, 2.2)}</button><div class="tv"><div class="big">${dk(t.value)}<small>%</small></div></div><button class="rb" data-step="1" aria-label="Mere" ${t.value >= t.max ? "disabled" : ""}>${ico("plus", 30, 2.2)}</button></div>
 <div class="bar"><b style="width:${bat === null ? 0 : Math.round(clamp(bat, 0, 100))}%"></b><i style="left:${Math.round(clamp(t.value, 0, 100))}%"></i></div>
-<p class="help">${bat === null ? `Bilen stopper ved <b>${dk(t.value)} %</b>` : `Batteriet er på <b>${dk(bat)} %</b> – bilen stopper ved <b>${dk(t.value)} %</b>`}</p></section>` : "";
+<p class="help">${bat === null ? `Bilen stopper ved <b>${dk(t.value)} %</b>` : `Batteriet er på <b>${ca}${dk(bat)} %</b> – bilen stopper ved <b>${dk(t.value)} %</b>`}</p></section>` : "";
 
-    return `<style>${CSS}${WIDE}${ring.keyframes}</style><div class="cq"><ha-card><div class="aur" style="--a1:${aur[0]};--a2:${aur[1]};--a3:${aur[2]}"><i></i><i></i><i></i></div><div class="w">
+    return `<style>${CSS}${WIDE}${ASK_CSS}${ring.keyframes}</style><div class="cq"><ha-card><div class="aur" style="--a1:${aur[0]};--a2:${aur[1]};--a3:${aur[2]}"><i></i><i></i><i></i></div><div class="w">
 <div class="top"><div><div class="k">Elbil · ${esc(c.name)}</div><div class="say">${esc(head.text)}</div></div>${chip}</div>${banner}
 <div class="lay"><div class="hrow"><div class="hero"><div class="ring">${ring.svg}<div class="ctr">${center}</div></div>
 ${c.image ? `<div class="car${charging ? " on" : ""}"><div class="floor"></div><img src="${esc(c.image)}" alt="${esc(c.name)}">${charging ? `<span class="badge">${ico("bolt", 20, 2)}</span>` : ""}</div>` : ""}</div>
 ${this._tiles(info, now)}${this._price(now, plan.blocks)}</div>
-<div class="cols"><div class="gl"><div class="ga">${modes}${target}</div><div class="gb">${this._ready(now)}</div></div><div class="gr"><div class="gc">${plan.html}</div><div class="gd">${this._usage(now)}${this._charger(info)}</div></div></div></div></div></ha-card></div>`;
+<div class="cols"><div class="gl"><div class="ga">${modes}${target}</div><div class="gb">${this._ready(now)}</div></div><div class="gr"><div class="gc">${plan.html}</div><div class="gd">${this._usage(now)}${this._charger(info)}</div></div></div></div></div></ha-card></div>${this._askHtml()}`;
   }
 
   _render(force) {
@@ -1093,10 +1211,11 @@ ${this._tiles(info, now)}${this._price(now, plan.blocks)}</div>
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (ev) => {
-        const el = ev.target?.closest?.("[data-mode],[data-step],[data-rstep],[data-half],[data-ctl],[data-once]");
+        const el = ev.target?.closest?.("[data-mode],[data-step],[data-rstep],[data-half],[data-ctl],[data-once],[data-ask]");
         if (!el || el.disabled) return;
         const d = el.dataset;
-        if (d.mode) this._pickMode(d.mode);
+        if (d.ask) this._answer(d.ask === "yes");
+        else if (d.mode) this._pickMode(d.mode);
         else if (d.step) this._stepTarget(Number(d.step));
         else if (d.rstep) this._stepReady(Number(d.rstep));
         else if (d.half) this._pickHalf(d.half);

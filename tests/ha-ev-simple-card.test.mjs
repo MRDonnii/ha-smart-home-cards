@@ -14,7 +14,7 @@ const context = {
   window: { customCards: [] },
   Intl, Date, setTimeout, clearTimeout,
 };
-vm.runInNewContext(source + "\nObject.assign(this, { statusInfo, powerKw, headline, dayPart, stepReady, flipHalf, parseHM, fmtHM, parsePrices, hourlyPrices, priceLevel, priceView, chargerStatus, whenText, parseWhen, planBlocks, planDay, nextReady, aheadText });", context, { filename: filename.pathname });
+vm.runInNewContext(source + "\nObject.assign(this, { statusInfo, powerKw, headline, dayPart, stepReady, flipHalf, parseHM, fmtHM, parsePrices, hourlyPrices, priceLevel, priceView, chargerStatus, whenText, parseWhen, planBlocks, planDay, nextReady, aheadText, holdInfo, holdAsk, measuredText });", context, { filename: filename.pathname });
 const Card = registry.get("ha-ev-simple-card");
 assert.ok(Card, "card registers");
 assert.equal(context.window.customCards.filter((c) => c.type === "ha-ev-simple-card").length, 1);
@@ -349,4 +349,59 @@ assert.match(h, /Bilen er opladet til <b>kl\. 07:00/, "plain sentence when the n
 assert.doesNotMatch(make(withReady(), { ready_by: "time.rb" }).html(), /Næste gang klar|Kun denne gang/, "hidden without week_plan");
 assert.doesNotMatch(make(wk({}), { ready_by: "time.rb", week_plan: "switch.wp" }).html().replace(/<style>[\s\S]*?<\/style>/, ""), /undefined|NaN|null|Næste gang klar/);
 
+// EV Ledger 0.17: "Lad nu"/"Stop" holds until the car is unplugged; another plan asks first (Claude AI, 2026-12-04).
+{
+  const held = (hold, mode = hold) => { const st = base(); st["select.m"] = s(mode, { options: ["smart", "now", "off", "manual"] }); st["sensor.cs"] = s("charging", { manual_hold: hold, hold_until: "unplug", hold_return_mode: "smart" }); return st; };
+  // No hold (older EV Ledger, or none now): no sheet, sent at once.
+  let m = make(base()); m.card._pickMode("now");
+  assert.equal(m.calls.length, 1); assert.doesNotMatch(m.html(), /class="ask/);
+  assert.doesNotMatch(m.html(), /gælder, til bilen tages fra|anslået|>ca\.</, "older EV Ledger: nothing new on the card");
+  // Hold "now": the line, and Billigst asks before anything is sent.
+  m = make(held("now"));
+  assert.match(m.html(), /class="hold"[^>]*>.*Lad nu gælder, til bilen tages fra/);
+  m.card._pickMode("now");
+  assert.equal(m.calls.length, 1, "the held plan itself needs no question"); assert.doesNotMatch(m.html(), /class="ask/);
+  m = make(held("now")); m.card._pickMode("smart");
+  assert.equal(m.calls.length, 0, "nothing sent before the answer");
+  let h = m.html();
+  assert.match(h, /Bilen lader nu, fordi du trykkede Lad nu\./);
+  assert.match(h, /Vil du stoppe og lade EV Ledger styre efter Billigst\?/);
+  assert.match(h, /data-ask="yes">Ja, skift til Billigst</); assert.match(h, /data-ask="no">Nej, fortsæt ladningen</);
+  m.card._answer(false);
+  assert.equal(m.calls.length, 0, "Nej sends nothing"); assert.doesNotMatch(m.html(), /class="ask/);
+  m.card._pickMode("smart"); m.card._answer(true);
+  assert.equal(JSON.stringify(m.calls), JSON.stringify([["select", "select_option", { entity_id: "select.m", option: "smart" }]]), "Ja sends the new plan");
+  assert.doesNotMatch(m.html(), /class="ask/); assert.doesNotMatch(m.html(), /class="hold"/, "the line goes with the hold");
+  // The charger's own app (manual) asks too, through "Hvem styrer laderen?".
+  m = make(held("now"), { manual_app: "FusionSolar" }); m.card._pickControl("app");
+  assert.equal(m.calls.length, 0); assert.match(m.html(), /Vil du stoppe og lade FusionSolar styre laderen\?/);
+  m.card._answer(true);
+  assert.equal(JSON.stringify(m.calls), JSON.stringify([["select", "select_option", { entity_id: "select.m", option: "manual" }]]));
+  // Hold "off".
+  m = make(held("off")); assert.match(m.html(), /Stop gælder, til bilen tages fra/);
+  m.card._pickMode("now"); h = m.html();
+  assert.match(h, /Laderen er stoppet, fordi du trykkede Stop\./); assert.match(h, /Vil du starte ladningen nu\?/);
+  assert.match(h, />Ja, lad nu</); assert.match(h, />Nej, lad den være stoppet</);
+  assert.equal(context.holdAsk({ mode: "off", label: "Stop", unplug: true }, "smart", {}).ask, "Vil du lade EV Ledger styre efter Billigst i stedet?");
+  // The sheet goes away when the hold ends by itself (the car unplugged).
+  m = make(held("now")); m.card._pickMode("smart");
+  const gone = base(); m.card.hass = { states: gone, callService: () => Promise.resolve() };
+  assert.doesNotMatch(m.html(), /class="ask/);
+  // manual_hold null: no hold.
+  assert.equal(context.holdInfo({ states: { "sensor.cs": s("waiting", { manual_hold: null }) } }, cfg), null);
+}
+// EV Ledger 0.17: an estimated battery level shows "ca." and when the car last measured it.
+{
+  const st = base(); st["sensor.cs"] = s("charging", { battery_level: 63.4, battery_level_estimated: true, battery_level_age_minutes: 12.4 });
+  const h = make(st).html();
+  assert.match(h, /<div class="pct"><span class="ca">ca\.<\/span>63<span class="u">%/, "the estimate replaces the late reading");
+  assert.match(h, /<div class="k ek">Batteri · anslået<\/div>/);
+  assert.match(h, /<div class="ms">sidst målt for 12 min siden<\/div>/);
+  assert.match(h, /Batteriet er på <b>ca\. 63 %<\/b>/);
+  st["sensor.cs"] = s("charging", { battery_level: 54, battery_level_estimated: false, battery_level_age_minutes: 1 });
+  assert.doesNotMatch(make(st).html(), /anslået|class="ca"/, "a fresh reading is shown as it is");
+  assert.equal(context.measuredText(0.4), "sidst målt for under 1 min siden");
+  assert.equal(context.measuredText(75), "sidst målt for 1 t 15 min siden");
+  assert.equal(context.measuredText(null), "");
+}
 console.log("ha-ev-simple-card tests passed");

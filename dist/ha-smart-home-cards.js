@@ -5018,6 +5018,8 @@ var TTD_SC_ROLES = {
   top_up_soc: "number._top_up_from_level",
   top_up_margin: "number._top_up_done_before_departure",
   top_up_window: "number._top_up_window",
+  // Charge now / Pause chosen while plugged in holds until the car is unplugged (EV Ledger 0.17).
+  manual_hold: "switch._charge_now_stop_holds_until_the_car_is_unplugged",
   weekend_ready_by: "switch._another_time_at_the_weekend",
   ready_by_weekend: "time._ready_by_at_the_weekend",
   public_charge_energy: "number._public_charge_energy",
@@ -5032,7 +5034,8 @@ var TTD_SC_OPTIONS = [
   ["ask_public_price", "Sp\xF8rg om pris ude", "mdi:message-reply-text-outline"],
   ["morning_check", "Morgentjek", "mdi:alarm-check"],
   ["low_price_alert", "Billig str\xF8m-besked", "mdi:cash-check"],
-  ["quiet_night", "Lydl\xF8s om natten", "mdi:bell-sleep"]
+  ["quiet_night", "Lydl\xF8s om natten", "mdi:bell-sleep"],
+  ["manual_hold", "Lad nu/Pause til bilen tages fra", "mdi:power-plug-off-outline"]
 ];
 var TTD_LEDGER_KEYS = {
   trips: "trips",
@@ -5075,6 +5078,39 @@ var TTD_SC_MODES = [
 ];
 var TTD_SC_DEFAULTS = ["smart", "fixed", "price_cap", "now", "manual"];
 var ttdScLabel = (mode) => TTD_SC_MODES.find(([key2]) => key2 === mode)?.[1] || ttdHumanize(mode || "");
+function ttdHoldInfo(attrs) {
+  const held = attrs?.manual_hold;
+  if (held !== "now" && held !== "off") return null;
+  return { mode: held, label: ttdScLabel(held), unplug: attrs.hold_until === "unplug", back: attrs.hold_return_mode ? String(attrs.hold_return_mode) : "" };
+}
+function ttdHoldLine(hold) {
+  if (!hold) return "";
+  const head2 = hold.unplug ? `${hold.label} g\xE6lder, til bilen tages fra` : `${hold.label} er valgt af dig`;
+  return hold.unplug && hold.back && hold.back !== hold.mode ? `${head2} \xB7 derefter ${ttdScLabel(hold.back)}` : head2;
+}
+function ttdHoldAsk(hold, option) {
+  const name = ttdScLabel(option);
+  const charging = hold.mode === "now";
+  const why = charging ? "Bilen lader nu, fordi du trykkede Lad nu." : "Laderen holder pause, fordi du trykkede Pause.";
+  let ask;
+  let yes = `Ja, skift til ${name}`;
+  if (option === "now") {
+    ask = "Vil du starte ladningen nu?";
+    yes = "Ja, lad nu";
+  } else if (option === "off") {
+    ask = "Vil du s\xE6tte ladningen p\xE5 pause?";
+    yes = "Ja, s\xE6t p\xE5 pause";
+  } else if (option === "manual") ask = charging ? "Vil du stoppe og styre laderen selv?" : "Vil du styre laderen selv i stedet?";
+  else ask = charging ? `Vil du stoppe og lade EV Ledger styre efter ${name}?` : `Vil du lade EV Ledger styre efter ${name} i stedet?`;
+  return { why, ask, yes, no: charging ? "Nej, forts\xE6t ladningen" : "Nej, behold pausen", note: hold.unplug ? `Trykker du nej, g\xE6lder ${hold.label} stadig, til bilen tages fra.` : "" };
+}
+function ttdMeasured(age) {
+  if (age === null || age === void 0 || !Number.isFinite(Number(age))) return "";
+  const m = Math.max(0, Math.round(Number(age)));
+  if (m < 1) return "sidst m\xE5lt for under 1 min siden";
+  if (m < 60) return `sidst m\xE5lt for ${m} min siden`;
+  return `sidst m\xE5lt for ${Math.floor(m / 60)} t${m % 60 ? ` ${m % 60} min` : ""} siden`;
+}
 var TTD_SC_STATUS = {
   plan_only: ["Kun plan", "muted"],
   manual: ["Manuel", "muted"],
@@ -5513,7 +5549,7 @@ function ttdTemplate(cfg) {
   <div class="hero-car"><img data-r="carImg" alt="${e(cfg.model || "Tesla")}" decoding="async" width="900" height="434"><svg class="cable" data-r="heroCable" hidden aria-hidden="true"><path class="cable-base"/><path class="cable-flow"/><circle class="cable-port" r="5"/></svg></div>
   <button class="ring-wrap" data-more="battery" data-r="ring">
     <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="52"/><circle class="ring-fill" data-r="ringFill" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="0 100"/></svg>
-    <span class="ring-t"><span class="soc"><b data-r="soc">${TTD_DASH}</b><small data-r="socUnit">%</small>${ttdIcon("mdi:lightning-bolt", "bolt")}</span><span class="range" data-r="range">${TTD_DASH}</span><span class="muted">r\xE6kkevidde</span></span>
+    <span class="ring-t"><span class="soc"><small class="soc-ca" data-r="socCa" hidden>ca.</small><b data-r="soc">${TTD_DASH}</b><small data-r="socUnit">%</small>${ttdIcon("mdi:lightning-bolt", "bolt")}</span><span class="soc-est" data-r="socEst" hidden>ansl\xE5et</span><span class="range" data-r="range">${TTD_DASH}</span><span class="muted">r\xE6kkevidde</span></span>
   </button>
   ${quickHtml}
   ${full ? `<div class="hero-stats">${stat("odometer", "mdi:speedometer", "odometer", "Kilometerstand")}${stat("temperature_inside", "mdi:thermometer", "inside", "Indetemperatur")}${stat("temperature_outside", "mdi:thermometer", "outside", "Udetemperatur")}${stat("last_update", "mdi:refresh", "updatedShort", "Sidst opdateret")}</div>` : ""}
@@ -5523,7 +5559,7 @@ function ttdTemplate(cfg) {
   <div class="soc-row"><b data-r="chargeSoc">${TTD_DASH}</b><span data-r="chargeTarget"></span></div>
   <div class="bar" data-r="bar"><i class="bar-fill" data-r="barFill"></i><i class="bar-mark" data-r="barMark"></i></div>
   <div class="box kpis">${kpi("charger_power", "mdi:flash", "power", "Aktuel effekt")}${kpi("charging_rate", "mdi:speedometer", "rate", "Ladehastighed")}${kpi("charging_finish_time", "mdi:flag-checkered", "finish", "Forventet slut")}${kpi("charging_time_remaining", "mdi:timer-sand", "remaining", "Resttid")}</div>
-  ${cfg.smart_charge ? `<div class="box ctl-host ptl" data-r="ptl" hidden><div class="ptl-h"><span class="ptl-bat" data-r="ptlBat"></span><span class="ptl-t"><b data-r="ptlTitle">Ladeplan</b><small data-r="ptlStatus"></small></span></div><div class="ctl-tl" data-r="ptlTrack"></div><p class="ptl-line" data-r="ptlLine"></p><div class="ptl-acts" data-r="ptlActs" hidden></div></div>` : ""}
+  ${cfg.smart_charge ? `<div class="box ctl-host ptl" data-r="ptl" hidden><div class="ptl-h"><span class="ptl-bat" data-r="ptlBat"></span><span class="ptl-t"><b data-r="ptlTitle">Ladeplan</b><small data-r="ptlStatus"></small></span></div><div class="ctl-tl" data-r="ptlTrack"></div><p class="ptl-line" data-r="ptlLine"></p><p class="mhold" data-r="ptlHold" hidden>${ttdIcon("mdi:lock-outline")}<span data-r="ptlHoldT"></span></p><div class="ptl-acts" data-r="ptlActs" hidden></div></div>` : ""}
   <div class="box monta">
     <button class="monta-main" data-more="${cfg.entities.monta_state ? "monta_state" : "charger_mode"}"><i class="mdot" data-r="montaDot"></i><span><b>${e(cfg.charger_label || (cfg.entities.monta_state ? "Monta" : "Lader"))}</b><small data-r="montaState">${TTD_DASH}</small></span></button>
     <div class="monta-mode" data-r="modeBox"><small>Ladertilstand</small><button class="mode-v" data-more="charger_mode" data-r="chargerMode">${TTD_DASH}</button><select class="mode-sel" data-r="modeSelect" aria-label="Ladertilstand" hidden></select></div>
@@ -5537,6 +5573,7 @@ function ttdTemplate(cfg) {
 ${cfg.smart_charge ? `<section class="panel plan sc" data-r="plan" aria-label="Smart opladning">
   <header class="ph">${ttdIcon("mdi:clock-outline", "ph-i")}<div class="ph-t"><h3>Smart opladning</h3><p data-r="scSub">${TTD_DASH}</p></div><span class="badge" data-r="scBadge"><span data-r="scBadgeText">${TTD_DASH}</span></span></header>
   <div class="sc-modes" role="radiogroup" aria-label="Ladeplan">${TTD_SC_MODES.map(([key2, label2, icon7]) => `<button type="button" role="radio" aria-checked="false" data-scmode="${key2}">${ttdIcon(icon7)}<span>${label2}</span>${ttdIcon("mdi:star", "sc-star")}</button>`).join("")}</div>
+  <p class="mhold sc-mhold" data-r="scHoldLine" hidden>${ttdIcon("mdi:lock-outline")}<span data-r="scHoldLineT"></span></p>
   <button type="button" class="btn go wide sc-confirm" data-scconfirm data-r="scConfirm" hidden>Bekr\xE6ft billigst</button>
   <div class="sc-time" data-r="scTime"><div class="sc-chart" data-r="scChart" hidden></div><div class="sc-track" data-r="scTrack"></div><div class="sc-axis"><span data-r="scAxisL">Nu</span><span data-r="scAxisM"></span><span data-r="scAxisR"></span></div><div class="ppo-lg" data-r="scPlans"></div><p class="sc-hint" data-r="scHint" hidden></p><p class="sc-hint sc-wait" data-r="scWait" hidden></p><p class="sc-hint sc-late" data-r="scLate" hidden></p></div>
   <div class="sc-hold" data-r="scHold" hidden>${ttdIcon("mdi:cash-clock", "ic amber")}<span><b data-r="scHoldT"></b><small data-r="scHoldS"></small><small class="sc-later" data-r="scHoldW"></small></span>
@@ -5638,7 +5675,7 @@ ${cfg.smart_charge ? `<section class="panel cost" data-r="cost" aria-label="Lade
 </section>
 ${cfg.tyres !== false ? `<section class="panel tyres" data-r="tyres" aria-label="Hjul" hidden><div data-r="tyresHost"></div></section>` : ""}` : ""}` : ""}
 ${cfg.navigation_path ? `<button type="button" class="panel navlink" data-nav>${ttdIcon("mdi:car-info", "ph-i")}<span>${full ? "\xC5bn hele Tesla-oversigten" : "Flere indstillinger p\xE5 Tesla-siden"}</span>${ttdIcon("mdi:chevron-right")}</button>` : ""}
-</div>${full ? `<dialog class="map-dlg" data-r="mapDlg" aria-label="Bilens placering i fuld sk\xE6rm"><div class="map-dlg-body" data-r="mapDlgBody"></div><button type="button" class="map-x" data-mapfsclose aria-label="Luk kortet">${ttdIcon("mdi:close")}</button></dialog>` : ""}${cfg.smart_charge ? `<dialog class="rb-dlg" data-r="rbDlg" aria-label="Klar senest"><div class="rb" data-r="rbBody"></div></dialog>` : ""}<dialog class="rb-dlg ce-dlg" data-r="ceDlg" aria-label="Ret opladning"><div class="rb ce" data-r="ceBody"></div></dialog>${cfg.readySchedule && cfg.carControls.climate ? `<dialog class="rb-dlg" data-r="rsDlg" aria-label="Klar kl."><div class="rb" data-r="rsBody"></div></dialog>` : ""}</div>`;
+</div>${full ? `<dialog class="map-dlg" data-r="mapDlg" aria-label="Bilens placering i fuld sk\xE6rm"><div class="map-dlg-body" data-r="mapDlgBody"></div><button type="button" class="map-x" data-mapfsclose aria-label="Luk kortet">${ttdIcon("mdi:close")}</button></dialog>` : ""}${cfg.smart_charge ? `<dialog class="rb-dlg" data-r="rbDlg" aria-label="Klar senest"><div class="rb" data-r="rbBody"></div></dialog><dialog class="rb-dlg hold-dlg" data-r="holdDlg" aria-labelledby="hold-q"><div class="rb hold-ask" data-r="holdBody"></div></dialog>` : ""}<dialog class="rb-dlg ce-dlg" data-r="ceDlg" aria-label="Ret opladning"><div class="rb ce" data-r="ceBody"></div></dialog>${cfg.readySchedule && cfg.carControls.climate ? `<dialog class="rb-dlg" data-r="rsDlg" aria-label="Klar kl."><div class="rb" data-r="rsBody"></div></dialog>` : ""}</div>`;
 }
 var TTD_STYLES = `
 :host{display:block}
@@ -5785,6 +5822,23 @@ ${CTL_CSS}
 .ptl-t small{font-size:13px;color:var(--tdc-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ptl-line{margin:6px 0 0;font-size:12.5px;color:var(--tdc-muted)}
 .ptl-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+/* EV Ledger 0.17: Lad nu / Pause holds until the car is unplugged (line), the question before it is ended, the estimated level. */
+.mhold{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:8px 12px;border-radius:12px;font-size:13.5px;font-weight:600;line-height:1.3;color:var(--tdc-text);
+  --hc:var(--tdc-amber);background:color-mix(in srgb,var(--hc) 12%,transparent);border:1px solid color-mix(in srgb,var(--hc) 38%,transparent)}
+.mhold[data-mode="off"]{--hc:var(--tdc-red)}
+.mhold ha-icon,.mhold svg{--mdc-icon-size:18px;color:var(--hc);flex:none}
+.sc-mhold{margin:-6px 0 14px}
+.soc-ca{font-size:calc(var(--soc-size,46px) * .3) !important;font-weight:600;color:var(--tdc-muted);margin:0 3px 0 0 !important}
+.soc-est{margin:3px 0 1px;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tdc-amber);background:color-mix(in srgb,var(--tdc-amber) 14%,transparent)}
+.hold-dlg{width:min(480px,calc(100vw - 20px))}
+.hold-ask{gap:0;padding:24px 20px 20px;text-align:center}
+.hold-ask .hold-i{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 14px;border-radius:18px;--mdc-icon-size:30px;color:var(--hc);background:color-mix(in srgb,var(--hc) 16%,transparent)}
+.hold-ask .why{margin:0;font-size:16px;line-height:1.4;color:var(--tdc-muted)}
+.hold-ask h3{margin:8px 0 0;font-size:21px;line-height:1.3;font-weight:650;outline:none}
+.hold-ask .nt{margin:10px 0 0;font-size:13.5px;line-height:1.4;color:var(--tdc-muted)}
+.hold-ask .bt{display:grid;gap:10px;margin-top:20px}
+.hold-ask .bt .btn{min-height:58px;border-radius:16px;font-size:17px;font-weight:650;white-space:normal;line-height:1.25;padding:10px 16px}
+.hold-ask .bt .btn.no{background:color-mix(in srgb,var(--tdc-text) 7%,transparent);color:var(--tdc-text);border:1px solid var(--tdc-line)}
 .ptl-acts .btn{flex:1 1 auto}
 .kpi{display:grid;gap:6px;min-width:0;padding:14px 16px;border-radius:0}
 .kpi+.kpi{border-left:1px solid var(--tdc-line)}
@@ -6630,6 +6684,58 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     const id = this._scIds()[role];
     return id ? this._hass?.states?.[id] : void 0;
   }
+  /** EV Ledger 0.17's estimated battery level (moved forward between late car readings): { value, age } or null. */
+  _ledgerSoc() {
+    if (!this._cfg.smart_charge) return null;
+    const a = this._sc("charge_status")?.attributes;
+    if (!a || a.battery_level_estimated !== true || a.battery_level == null || !Number.isFinite(Number(a.battery_level))) return null;
+    const age = a.battery_level_age_minutes;
+    return { value: Number(a.battery_level), age: age != null && Number.isFinite(Number(age)) ? Number(age) : null };
+  }
+  /** EV Ledger 0.17's Lad nu / Pause hold, or null. */
+  _hold() {
+    return this._cfg.smart_charge ? ttdHoldInfo(this._sc("charge_status")?.attributes) : null;
+  }
+  /** Another plan during a hold ends it: ask first in a big popup; run() sends it on "Ja". True when asked. */
+  _holdGuard(option, run) {
+    const hold = this._hold();
+    if (!hold || !option || option === hold.mode) return false;
+    this._disarm(false);
+    this._holdQ = { option, run };
+    this._holdOpen(hold);
+    return true;
+  }
+  _holdOpen(hold) {
+    const dlg = this._r?.holdDlg;
+    const body = this._r?.holdBody;
+    if (!dlg || !body) return;
+    const q = ttdHoldAsk(hold, this._holdQ.option);
+    const tone3 = hold.mode === "now" ? "var(--tdc-amber)" : "var(--tdc-red)";
+    body.innerHTML = `<span class="hold-i" style="--hc:${tone3}">${ttdIcon(hold.mode === "now" ? "mdi:lightning-bolt" : "mdi:pause")}</span>
+      <p class="why">${ttdEsc(q.why)}</p><h3 id="hold-q" tabindex="-1">${ttdEsc(q.ask)}</h3>${q.note ? `<p class="nt">${ttdEsc(q.note)}</p>` : ""}
+      <div class="bt"><button type="button" class="btn go" data-holdans="yes">${ttdEsc(q.yes)}</button><button type="button" class="btn no" data-holdans="no">${ttdEsc(q.no)}</button></div>`;
+    if (!dlg.open) {
+      if (!dlg._holdWired && typeof dlg.addEventListener === "function") {
+        dlg._holdWired = true;
+        dlg.addEventListener("close", () => {
+          this._holdQ = null;
+        });
+      }
+      if (typeof dlg.showModal === "function") dlg.showModal();
+      else dlg.setAttribute?.("open", "");
+    }
+    body.querySelector?.("h3")?.focus?.();
+  }
+  /** "Ja" sends the plan that was tapped, "Nej" (or a tap beside the popup) sends nothing. */
+  _holdAnswer(yes) {
+    const q = this._holdQ;
+    this._holdQ = null;
+    const dlg = this._r?.holdDlg;
+    if (dlg?.open && typeof dlg.close === "function") dlg.close();
+    else dlg?.removeAttribute?.("open");
+    if (yes && q) q.run();
+    this._queue(true);
+  }
   _scNum(role) {
     const stateObj = this._sc(role);
     return ttdHasValue(stateObj) ? ttdToNumber(stateObj.state) : null;
@@ -6665,7 +6771,9 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     const f = this._format();
     const cfg = this._cfg;
     const status = ttdDeriveStatus(this._snapshot());
-    const soc = this._num("battery");
+    const est = this._ledgerSoc();
+    this._socEst = est;
+    const soc = est ? est.value : this._num("battery");
     const target2 = this._targetSoc();
     const socTone = soc == null ? "muted" : soc <= cfg.battery.critical ? "crit" : soc <= cfg.battery.low ? "warn" : "ok";
     const reported = ttdToDate(this._text("last_update"));
@@ -6680,6 +6788,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       socKnown: soc != null,
       socPercent: soc == null ? 0 : ttdClamp(soc, 0, 100),
       socTone,
+      socEst: est ? ttdMeasured(est.age) ? `Ansl\xE5et, ${ttdMeasured(est.age)}` : "Ansl\xE5et" : "",
       range: this._value("range", 0),
       odometer: this._value("odometer", 0),
       inside: this._value("temperature_inside", 1),
@@ -6749,7 +6858,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       plugged: !!(status.plugged || cable === true || plug === true),
       sub: [cableText, activity].filter(Boolean).join(" \xB7 ") || TTD_DASH,
       badge: { text: TTD_TEXT.status[badgeKey], tone: TTD_STATUS_TONES[badgeKey], icon: TTD_STATUS_ICONS[badgeKey] },
-      soc: soc == null ? TTD_DASH : `${f.number(soc, 0)} %`,
+      soc: soc == null ? TTD_DASH : `${this._socEst ? "ca. " : ""}${f.number(soc, 0)} %`,
       socPercent: soc == null ? 0 : ttdClamp(soc, 0, 100),
       socTone,
       target: target2 == null ? null : planTl?.aim != null ? `I nat ca. ${f.number(planTl.aim, 0)} % \xB7 m\xE5l ${f.number(target2, 0)} %` : `M\xE5l ${f.number(target2, 0)} %`,
@@ -7566,7 +7675,8 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     const waiting = waitObj?.state === "on" && above >= 0.5;
     const goalRaw = a.deadline_target != null && Number.isFinite(Number(a.deadline_target)) ? Number(a.deadline_target) : null;
     const goal = goalRaw ?? this._scNum("plan_target_soc") ?? this._scNum("target_soc");
-    const def = modeObj.attributes?.default_mode;
+    const hold = ttdHoldInfo(this._sc("charge_status")?.attributes);
+    const def = (hold?.back && hold.back !== hold.mode ? hold.back : "") || modeObj.attributes?.default_mode;
     const acts = [];
     if (waiting && waitObj.state !== "unavailable") acts.push({ key: "full", label: goal != null ? `Lad til ${f.number(goal, 0)} %` : "Lad til m\xE5let" });
     if (def && mode !== def && ["now", "off"].includes(mode)) acts.push({ key: "back", label: `F\xF8lg planen (${ttdScLabel(def)})` });
@@ -7593,6 +7703,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       acts,
       goal,
       end: charge ? ctlSummary(parts).end : NaN,
+      hold: hold ? { line: ttdHoldLine(hold), mode: hold.mode } : null,
       // Waiting with the dear rest, tonight's level is what the plan aims for.
       aim: waiting && a.limit_soc != null && Number(a.limit_soc) > (soc ?? 0) ? Number(a.limit_soc) : null,
       battery: soc == null ? "" : ctlBattery(soc, waiting && a.limit_soc != null ? Number(a.limit_soc) : goal ?? target2 ?? 100, !!status.charging, this._cfg.battery)
@@ -7827,11 +7938,16 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       } else if (option.role === "wait_cheaper_day" && !waiting) {
         notes.push(option.attrs.daily_use_kwh == null ? "Venter p\xE5 mindst en uges ture for at kende dagligt forbrug" : `Ingen billigere dag lige nu \xB7 forbrug ca. ${f.number(Number(option.attrs.daily_use_kwh), 1)} kWh/dag`);
       } else if (option.role === "prefer_green" && !option.attrs.price_area) notes.push("Gr\xF8n str\xF8m: CO\u2082-prognosen findes kun for Danmark");
+      else if (option.role === "manual_hold") notes.push("Lad nu og Pause g\xE6lder, til bilen tages fra. V\xE6lger du selv en anden plan, slutter det med det samme");
       else if (option.role === "quiet_night" && option.attrs.from && option.attrs.until) notes.push(`Ladestart, f\xE6rdig og planbeskeder kommer uden lyd ${option.attrs.from}\u2013${option.attrs.until}${option.attrs.silent_now ? " (lydl\xF8s nu)" : ""}`);
     }
     return {
       badge: { text: label2, tone: tone3 },
       sub: sub2.join(" \xB7 ") || TTD_DASH,
+      hold: (() => {
+        const h = ttdHoldInfo(status?.attributes);
+        return h ? { line: ttdHoldLine(h), mode: h.mode } : null;
+      })(),
       mode,
       modes: Array.isArray(modeObj?.attributes?.options) ? modeObj.attributes.options.map(String) : TTD_SC_MODES.map(([key2]) => key2),
       segments,
@@ -8633,10 +8749,14 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     this._attrSet("ring", "data-tone", m.hero.socTone);
     this._t("soc", m.hero.soc);
     this._hide("socUnit", !m.hero.socKnown);
+    this._hide("socCa", !m.hero.socEst);
+    this._hide("socEst", !m.hero.socEst);
+    this._attrSet("socEst", "title", m.hero.socEst || null);
     this._attrSet("ringFill", "stroke-dasharray", `${m.hero.socPercent} 100`);
     this._attrSet("ringFill", "data-zero", m.hero.socPercent <= 0);
     this._t("range", m.hero.range);
-    this._attrSet("ring", "aria-label", `Batteri ${m.hero.soc}${m.hero.socKnown ? " %" : ""}, r\xE6kkevidde ${m.hero.range}`);
+    this._attrSet("ring", "aria-label", `Batteri ${m.hero.socEst ? "ca. " : ""}${m.hero.soc}${m.hero.socKnown ? " %" : ""}${m.hero.socEst ? ` (${m.hero.socEst.toLowerCase()})` : ""}, r\xE6kkevidde ${m.hero.range}`);
+    if (this._holdQ && !this._hold()) this._holdAnswer(false);
     this._t("odometer", m.hero.odometer);
     this._t("inside", m.hero.inside);
     this._t("outside", m.hero.outside);
@@ -8667,6 +8787,11 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       }
       this._t("ptlStatus", c2.plan.status);
       this._t("ptlLine", c2.plan.line);
+      this._hide("ptlHold", !c2.plan.hold);
+      if (c2.plan.hold) {
+        this._t("ptlHoldT", c2.plan.hold.line);
+        this._attrSet("ptlHold", "data-mode", c2.plan.hold.mode);
+      }
       if (r.ptlTrack.dataset.sig !== c2.plan.track) {
         r.ptlTrack.dataset.sig = c2.plan.track;
         r.ptlTrack.innerHTML = c2.plan.track;
@@ -8926,6 +9051,11 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     this._attrSet("scBadge", "data-tone", sc.badge.tone);
     this._t("scBadgeText", sc.badge.text);
     this._t("scSub", sc.sub);
+    this._hide("scHoldLine", !sc.hold);
+    if (sc.hold) {
+      this._t("scHoldLineT", sc.hold.line);
+      this._attrSet("scHoldLine", "data-mode", sc.hold.mode);
+    }
     for (const button of this.shadowRoot.querySelectorAll(".sc-modes [data-scmode]")) {
       const armed = this._armed === `mode:${button.dataset.scmode}`;
       this._attrSet(button, "aria-checked", String(button.dataset.scmode === sc.mode));
@@ -9729,6 +9859,15 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       this._rsClose();
       return;
     }
+    if (event.target && event.target === this._r.holdDlg) {
+      this._holdAnswer(false);
+      return;
+    }
+    const holdAns = event.target?.closest?.("[data-holdans]");
+    if (holdAns?.dataset?.holdans) {
+      this._holdAnswer(holdAns.dataset.holdans === "yes");
+      return;
+    }
     const rsTarget = event.target?.closest?.("[data-rsopen],[data-rsact]");
     if (rsTarget?.dataset && (rsTarget.dataset.rsopen != null || rsTarget.dataset.rsact)) {
       this._rsAction(rsTarget);
@@ -9989,7 +10128,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       this._showTip(index);
     } else if (event.key === "Escape") this._showTip(-1);
   }
-  _action(name) {
+  _action(name, sure = false) {
     let control = this._control(name);
     if (!control && (name === "start_charge" || name === "stop_charge") && this._cfg.smart_charge) {
       const id2 = this._scIds().charge_mode;
@@ -9997,6 +10136,10 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       if (stateObj && stateObj.state !== "unavailable") control = { id: id2, stateObj, domain: "select", option: name === "start_charge" ? "now" : "off" };
     }
     if (!control || this._busy(name, control)) return;
+    if (!sure && control.option && this._holdGuard(control.option, () => {
+      this._armed = name;
+      this._action(name, true);
+    })) return;
     if (this._armed !== name) {
       this._disarm(false);
       this._armed = name;
@@ -10024,6 +10167,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
   /** Switching plan can start or stop the charger, so it takes a second tap within a few seconds. */
   _chooseMode(mode) {
     if (this._sc("charge_mode")?.state === mode) return;
+    if (this._holdGuard(mode, () => this._scCall("charge_mode", "select", "select_option", { option: mode }))) return;
     const key2 = `mode:${mode}`;
     if (this._cfg.confirm_mode_change && this._armed !== key2) {
       this._disarm(false);
@@ -10052,6 +10196,11 @@ var ThTeslaDashboardCard = class extends HTMLElement {
   /** The plan box's overrides, each with a second tap: charge to the target after all (the plan waited with the dear
    * rest), or back to the default plan after "Lad nu" or a pause. */
   _planAct(key2) {
+    const hold = key2 === "back" ? this._hold() : null;
+    if (hold) {
+      const back = hold.back || this._sc("charge_mode")?.attributes?.default_mode;
+      if (this._holdGuard(back, () => this._scCall("charge_mode", "select", "select_option", { option: back }))) return;
+    }
     const armKey = `plan:${key2}`;
     if (this._armed !== armKey) {
       this._disarm(false);
@@ -11181,6 +11330,7 @@ var IC = {
   chart: '<path d="M4 20h16M7 16.5v-5M12 16.5V7M17 16.5v-8"/>',
   history: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9"/><path d="M4.5 4.5V9H9M12 8v4.2l2.8 1.8"/>',
   charger: '<rect x="5" y="3" width="10" height="18" rx="2.2"/><path d="M8 7h4M15 11h2.2a1.8 1.8 0 0 1 1.8 1.8v3.7a1.5 1.5 0 0 0 3 0V9l-2-2.5"/><path d="M10.8 10.5 9 13.6h2.4l-1.6 3"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2.5"/>',
   spark: '<path d="M12 3.5c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7Z"/>'
 };
 var ico = (k3, s = 18, sw = 1.7) => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k3] || ""}</svg>`;
@@ -11250,6 +11400,60 @@ function statusInfo(hass, cfg, now = /* @__PURE__ */ new Date()) {
   }
   if (status === "starting") return { text: "Sat til \u2013 starter om lidt", tone: "wait" };
   return { text: "Sat til", tone: "wait" };
+}
+function holdInfo(hass, cfg) {
+  const st = cfg?.charge_status ? hass?.states?.[cfg.charge_status] : void 0;
+  const a = st?.attributes || {};
+  if (a.manual_hold !== "now" && a.manual_hold !== "off") return null;
+  return { mode: a.manual_hold, label: a.manual_hold === "now" ? "Lad nu" : "Stop", unplug: a.hold_until === "unplug", back: a.hold_return_mode ? String(a.hold_return_mode) : "" };
+}
+function holdLine(hold) {
+  if (!hold) return "";
+  return hold.unplug ? `${hold.label} g\xE6lder, til bilen tages fra` : `${hold.label} er valgt af dig`;
+}
+function holdAsk(hold, option, cfg) {
+  const app = appName(cfg);
+  const name = { smart: "Billigst", now: "Lad nu", off: "Stop", manual: app }[option] || String(option);
+  const c2 = { smart: "var(--emer)", now: "var(--gold)", off: "var(--red)", manual: "var(--vio)" }[option] || "var(--ice)";
+  const charging = hold.mode === "now";
+  const why = charging ? "Bilen lader nu, fordi du trykkede Lad nu." : "Laderen er stoppet, fordi du trykkede Stop.";
+  let ask;
+  let yes;
+  if (option === "smart") {
+    ask = charging ? "Vil du stoppe og lade EV Ledger styre efter Billigst?" : "Vil du lade EV Ledger styre efter Billigst i stedet?";
+    yes = "Ja, skift til Billigst";
+  } else if (option === "now") {
+    ask = "Vil du starte ladningen nu?";
+    yes = "Ja, lad nu";
+  } else if (option === "off") {
+    ask = "Vil du stoppe ladningen?";
+    yes = "Ja, stop ladningen";
+  } else if (option === "manual") {
+    ask = charging ? `Vil du stoppe og lade ${app} styre laderen?` : `Vil du lade ${app} styre laderen i stedet?`;
+    yes = `Ja, lad ${app} styre`;
+  } else {
+    ask = `Vil du skifte til ${name}?`;
+    yes = `Ja, skift til ${name}`;
+  }
+  const no = charging ? "Nej, forts\xE6t ladningen" : "Nej, lad den v\xE6re stoppet";
+  const note = hold.unplug ? `Trykker du nej, g\xE6lder ${hold.label} stadig, til bilen tages fra.` : "";
+  return { why, ask, yes, no, note, c: c2 };
+}
+function socEstimate(hass, cfg) {
+  const a = (cfg?.charge_status ? hass?.states?.[cfg.charge_status] : void 0)?.attributes;
+  if (!a || a.battery_level_estimated !== true) return null;
+  const v = Number(a.battery_level);
+  if (a.battery_level === null || a.battery_level === void 0 || !Number.isFinite(v)) return null;
+  const age = Number(a.battery_level_age_minutes);
+  return { value: v, age: a.battery_level_age_minutes != null && Number.isFinite(age) ? age : null };
+}
+function measuredText(age) {
+  if (age === null || age === void 0 || !Number.isFinite(Number(age))) return "";
+  const m = Math.max(0, Math.round(Number(age)));
+  if (m < 1) return "sidst m\xE5lt for under 1 min siden";
+  if (m < 60) return `sidst m\xE5lt for ${m} min siden`;
+  const h = Math.floor(m / 60), r = m % 60;
+  return `sidst m\xE5lt for ${h} t${r ? ` ${r} min` : ""} siden`;
 }
 function appName(cfg) {
   return String(cfg?.manual_app || "").trim() || "Laderens app";
@@ -11732,6 +11936,33 @@ var WIDE = `
   .cols .gd>.blk:last-child{flex:1 0 auto}
 }
 `;
+var ASK_CSS = `
+.hold{display:flex;align-items:center;gap:9px;margin:10px 0 0;padding:9px 13px;border-radius:14px;font-size:15px;font-weight:500;line-height:1.3;
+  color:var(--ink);background:color-mix(in srgb,var(--c) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 32%,transparent)}
+.hold .ico{color:var(--c)}
+.pct .ca{font-size:.3em;font-weight:500;letter-spacing:0;color:var(--mut);margin-right:.18em}
+.ctr .k.ek{color:var(--gold);letter-spacing:.18em}
+.ctr .ms{font-size:12.5px;line-height:1.2;color:var(--mut);margin-top:6px;white-space:nowrap}
+.ms+.rg{margin-top:5px}
+.ask{position:fixed;inset:0;z-index:999;display:flex;align-items:flex-end;justify-content:center;padding:14px 12px max(14px,env(safe-area-inset-bottom))}
+.ask-bg{position:absolute;inset:0;background:rgba(3,5,9,.66);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.ask.new .ask-bg{animation:askIn .2s ease-out}.ask.new .sheet{animation:askUp .26s cubic-bezier(.2,.9,.3,1)}
+.sheet{position:relative;width:min(520px,100%);padding:24px 18px 18px;border-radius:28px;text-align:center;color:var(--ink);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 14%,rgba(22,25,33,.98)),rgba(16,18,25,.98) 55%);
+  box-shadow:0 30px 80px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.08)}
+.sheet .si{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 14px;border-radius:19px;color:var(--h);background:color-mix(in srgb,var(--h) 16%,transparent)}
+.sheet .why{margin:0;font-size:17px;line-height:1.4;color:var(--mut)}
+.sheet h2{margin:8px 0 0;font-size:23px;font-weight:600;line-height:1.3;letter-spacing:-.01em}
+.sheet .nt{margin:10px 0 0;font-size:14.5px;line-height:1.4;color:var(--faint)}
+.sheet .bt{display:grid;gap:10px;margin-top:20px}
+.sheet .bt button{min-height:64px;padding:12px 16px;border-radius:20px;font-size:19px;font-weight:600;line-height:1.2}
+.sheet .yes{color:#0d0f15;background:var(--c);box-shadow:0 10px 30px -12px var(--c)}
+.sheet .no{color:var(--ink);background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+@keyframes askIn{from{opacity:0}}
+@keyframes askUp{from{transform:translateY(40px);opacity:0}}
+@media (min-width:700px){.ask{align-items:center}}
+@media (prefers-reduced-motion:reduce){.ask.new .ask-bg,.ask.new .sheet{animation:none}}
+`;
 var HOLD_MS = 8e3;
 var HAEvSimpleCard = class extends HTMLElement {
   static getStubConfig() {
@@ -11848,13 +12079,48 @@ var HAEvSimpleCard = class extends HTMLElement {
     this._flashOn("once");
     this._render(true);
   }
-  _pickMode(option) {
+  _pickMode(option, sure = false) {
     if (!this._cfg.charge_mode) return;
+    const hold = holdInfo(this._hass, this._cfg);
+    const ending = this._pendingMode && hold && this._pendingMode !== hold.mode;
+    if (!sure && hold && option !== hold.mode && !ending) {
+      this._ask = option;
+      this._render(true);
+      return;
+    }
+    this._ask = "";
     this._pendingMode = option;
     this._hass?.callService("select", "select_option", { entity_id: this._cfg.charge_mode, option });
     this._flashOn("mode");
     this._flashMode = option;
     this._render(true);
+  }
+  /** The answer in the question sheet: "yes" sends the plan, "no" sends nothing. */
+  _answer(yes) {
+    const option = this._ask;
+    this._ask = "";
+    if (yes && option) this._pickMode(option, true);
+    else this._render(true);
+  }
+  /** The question sheet while a hold would be ended (gone again when the hold ends by itself). */
+  _askHtml() {
+    if (!this._ask) {
+      this._askDrawn = "";
+      return "";
+    }
+    const hold = holdInfo(this._hass, this._cfg);
+    if (!hold) {
+      this._ask = "";
+      this._askDrawn = "";
+      return "";
+    }
+    const fresh = this._askDrawn !== this._ask;
+    this._askDrawn = this._ask;
+    const q = holdAsk(hold, this._ask, this._cfg);
+    const hc = hold.mode === "now" ? "var(--gold)" : "var(--red)";
+    return `<div class="ask${fresh ? " new" : ""}" role="dialog" aria-modal="true" aria-labelledby="askq"><div class="ask-bg" data-ask="no"></div><div class="sheet" style="--c:${q.c};--h:${hc}">
+<span class="si">${ico(hold.mode === "now" ? "bolt" : "stop", 30, 1.9)}</span><p class="why">${esc7(q.why)}</p><h2 id="askq">${esc7(q.ask)}</h2>${q.note ? `<p class="nt">${esc7(q.note)}</p>` : ""}
+<div class="bt"><button class="yes" data-ask="yes">${esc7(q.yes)}</button><button class="no" data-ask="no">${esc7(q.no)}</button></div></div></div>`;
   }
   /** Who controls the charger: "app" hands it to the charger's own app (EV Ledger mode "manual"), "ev" takes it back (Billigst). */
   _pickControl(who) {
@@ -12156,14 +12422,16 @@ var HAEvSimpleCard = class extends HTMLElement {
     const c2 = this._cfg, now = /* @__PURE__ */ new Date();
     const plan = this._plan(now);
     this._planShown = !!plan.html;
-    const bat = num3(this._st("battery"));
+    const est = socEstimate(this._hass, c2);
+    const bat = est ? est.value : num3(this._st("battery"));
+    const ca = est ? "ca. " : "";
     const rng = num3(this._st("range"));
     const info = statusInfo(this._hass, c2, now);
     const head2 = headline(this._hass, c2, now);
     const charging = info.tone === "go";
     const t = this._targetInfo();
     const ring = ringSvg(bat, t ? t.value : null, charging);
-    const center = bat === null ? `<div><div class="k">Batteri</div><div class="pct">\u2014</div><div class="none">Bilen er ikke forbundet endnu</div></div>` : `<div><div class="k">Batteri</div><div class="pct">${dk(bat)}<span class="u">%</span></div>${rng !== null ? `<div class="rg">${dk(rng)} km</div>` : ""}${t ? `<div class="mk"><i></i>Lader op til ${dk(t.value)} %</div>` : ""}</div>`;
+    const center = bat === null ? `<div><div class="k">Batteri</div><div class="pct">\u2014</div><div class="none">Bilen er ikke forbundet endnu</div></div>` : `<div>${est ? `<div class="k ek">Batteri \xB7 ansl\xE5et</div>` : `<div class="k">Batteri</div>`}<div class="pct">${est ? `<span class="ca">ca.</span>` : ""}${dk(bat)}<span class="u">%</span></div>${est && measuredText(est.age) ? `<div class="ms">${measuredText(est.age)}</div>` : ""}${rng !== null ? `<div class="rg">${dk(rng)} km</div>` : ""}${t ? `<div class="mk"><i></i>Lader op til ${dk(t.value)} %</div>` : ""}</div>`;
     const chip = head2.chip ? `<span class="chip" style="--c:${head2.chip.c}"><span class="dot${head2.chip.pulse ? " p" : ""}"></span>${esc7(head2.chip.label)}</span>` : "";
     const aur = charging ? ["rgba(107,227,168,.55)", "rgba(142,209,255,.38)", "rgba(107,227,168,.32)"] : info.tone === "wait" ? ["rgba(232,195,126,.36)", "rgba(142,209,255,.34)", "rgba(107,227,168,.2)"] : ["rgba(142,209,255,.26)", "rgba(183,164,255,.3)", "rgba(107,227,168,.14)"];
     const modeSt = this._st("charge_mode");
@@ -12174,7 +12442,10 @@ var HAEvSimpleCard = class extends HTMLElement {
     const app = esc7(appName(c2));
     const who = c2.charge_mode && canManual ? `<div class="who"><div class="k">Hvem styrer laderen?</div><div class="seg" style="--c:var(--vio)"><button data-ctl="ev" class="${manual ? "" : "on"}" aria-pressed="${!manual}">${ico("spark", 26)}<span><b>EV Ledger</b><small>v\xE6lger tiden</small></span></button><button data-ctl="app" class="${manual ? "on" : ""}" aria-pressed="${manual}">${ico("phone", 26)}<span><b>${app}</b><small>styrer selv</small></span></button></div></div>` : "";
     const banner = manual ? `<div class="note">${ico("phone", 22)}<span><b>${app} styrer laderen</b> \u2013 EV Ledger er sl\xE5et fra</span></div>` : "";
-    const modes = c2.charge_mode ? `<section class="blk s-modes"><div class="bh"><div class="k">Opladning</div></div>${manual ? `<p class="help top">Tryk p\xE5 en knap for at lade EV Ledger styre igen</p>` : ""}<div class="modes${manual ? " dim" : ""}">${MODES.map((m) => {
+    const hold = holdInfo(this._hass, c2);
+    const holdShown = hold && (!this._pendingMode || this._pendingMode === hold.mode);
+    const holdHtml = holdShown ? `<p class="hold" style="--c:${hold.mode === "now" ? "var(--gold)" : "var(--red)"}">${ico("lock", 20, 1.9)}<span>${esc7(holdLine(hold))}</span></p>` : "";
+    const modes = c2.charge_mode ? `<section class="blk s-modes"><div class="bh"><div class="k">Opladning</div></div>${holdHtml}${manual ? `<p class="help top">Tryk p\xE5 en knap for at lade EV Ledger styre igen</p>` : ""}<div class="modes${manual ? " dim" : ""}">${MODES.map((m) => {
       const on = cur === m.option;
       const sub2 = this._flash.mode && this._flashMode === m.option ? "\u2713 Valgt" : m.hint;
       return `<button class="b ${m.key}${on ? " on" : ""}" style="--c:${m.c}" data-mode="${m.option}" aria-pressed="${on}"><span class="ic">${ico(m.icon, 24, 1.9)}</span><span class="bl">${m.label}</span><span class="s">${sub2}</span></button>`;
@@ -12182,23 +12453,24 @@ var HAEvSimpleCard = class extends HTMLElement {
     const target2 = t ? `<section class="blk s-target${this._pendingTarget != null ? " dirty" : ""}" style="--c:var(--gold)"><div class="bh"><div class="k">Lad op til</div>${this._flash.target ? `<span class="chip" style="--c:var(--emer)">\u2713 Gemt</span>` : ""}</div>
 <div class="stp"><button class="rb" data-step="-1" aria-label="Mindre" ${t.value <= t.min ? "disabled" : ""}>${ico("minus", 30, 2.2)}</button><div class="tv"><div class="big">${dk(t.value)}<small>%</small></div></div><button class="rb" data-step="1" aria-label="Mere" ${t.value >= t.max ? "disabled" : ""}>${ico("plus", 30, 2.2)}</button></div>
 <div class="bar"><b style="width:${bat === null ? 0 : Math.round(clamp(bat, 0, 100))}%"></b><i style="left:${Math.round(clamp(t.value, 0, 100))}%"></i></div>
-<p class="help">${bat === null ? `Bilen stopper ved <b>${dk(t.value)} %</b>` : `Batteriet er p\xE5 <b>${dk(bat)} %</b> \u2013 bilen stopper ved <b>${dk(t.value)} %</b>`}</p></section>` : "";
-    return `<style>${CSS2}${WIDE}${ring.keyframes}</style><div class="cq"><ha-card><div class="aur" style="--a1:${aur[0]};--a2:${aur[1]};--a3:${aur[2]}"><i></i><i></i><i></i></div><div class="w">
+<p class="help">${bat === null ? `Bilen stopper ved <b>${dk(t.value)} %</b>` : `Batteriet er p\xE5 <b>${ca}${dk(bat)} %</b> \u2013 bilen stopper ved <b>${dk(t.value)} %</b>`}</p></section>` : "";
+    return `<style>${CSS2}${WIDE}${ASK_CSS}${ring.keyframes}</style><div class="cq"><ha-card><div class="aur" style="--a1:${aur[0]};--a2:${aur[1]};--a3:${aur[2]}"><i></i><i></i><i></i></div><div class="w">
 <div class="top"><div><div class="k">Elbil \xB7 ${esc7(c2.name)}</div><div class="say">${esc7(head2.text)}</div></div>${chip}</div>${banner}
 <div class="lay"><div class="hrow"><div class="hero"><div class="ring">${ring.svg}<div class="ctr">${center}</div></div>
 ${c2.image ? `<div class="car${charging ? " on" : ""}"><div class="floor"></div><img src="${esc7(c2.image)}" alt="${esc7(c2.name)}">${charging ? `<span class="badge">${ico("bolt", 20, 2)}</span>` : ""}</div>` : ""}</div>
 ${this._tiles(info, now)}${this._price(now, plan.blocks)}</div>
-<div class="cols"><div class="gl"><div class="ga">${modes}${target2}</div><div class="gb">${this._ready(now)}</div></div><div class="gr"><div class="gc">${plan.html}</div><div class="gd">${this._usage(now)}${this._charger(info)}</div></div></div></div></div></ha-card></div>`;
+<div class="cols"><div class="gl"><div class="ga">${modes}${target2}</div><div class="gb">${this._ready(now)}</div></div><div class="gr"><div class="gc">${plan.html}</div><div class="gd">${this._usage(now)}${this._charger(info)}</div></div></div></div></div></ha-card></div>${this._askHtml()}`;
   }
   _render(force) {
     if (!this._cfg || !this._hass) return;
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (ev2) => {
-        const el = ev2.target?.closest?.("[data-mode],[data-step],[data-rstep],[data-half],[data-ctl],[data-once]");
+        const el = ev2.target?.closest?.("[data-mode],[data-step],[data-rstep],[data-half],[data-ctl],[data-once],[data-ask]");
         if (!el || el.disabled) return;
         const d = el.dataset;
-        if (d.mode) this._pickMode(d.mode);
+        if (d.ask) this._answer(d.ask === "yes");
+        else if (d.mode) this._pickMode(d.mode);
         else if (d.step) this._stepTarget(Number(d.step));
         else if (d.rstep) this._stepReady(Number(d.rstep));
         else if (d.half) this._pickHalf(d.half);

@@ -157,6 +157,8 @@ const TTD_SC_ROLES = {
   // Spare an NMC battery (EV Ledger 0.16): the part above a level is charged just before departure.
   nmc_top_up: "switch._charge_the_last_part_just_before_departure_nmc", top_up_soc: "number._top_up_from_level",
   top_up_margin: "number._top_up_done_before_departure", top_up_window: "number._top_up_window",
+  // Charge now / Pause chosen while plugged in holds until the car is unplugged (EV Ledger 0.17).
+  manual_hold: "switch._charge_now_stop_holds_until_the_car_is_unplugged",
   weekend_ready_by: "switch._another_time_at_the_weekend", ready_by_weekend: "time._ready_by_at_the_weekend",
   public_charge_energy: "number._public_charge_energy",
   public_charge_price: "number._public_charge_price", public_charge_location: "text._public_charge_location",
@@ -167,7 +169,7 @@ const TTD_SC_OPTIONS = [
   ["wait_cheaper_day", "Vent på billigere dag", "mdi:calendar-arrow-right"], ["learn_departure", "Lær køretider", "mdi:clock-start"],
   ["prefer_green", "Grøn strøm", "mdi:leaf"], ["ask_public_price", "Spørg om pris ude", "mdi:message-reply-text-outline"],
   ["morning_check", "Morgentjek", "mdi:alarm-check"], ["low_price_alert", "Billig strøm-besked", "mdi:cash-check"],
-  ["quiet_night", "Lydløs om natten", "mdi:bell-sleep"],
+  ["quiet_night", "Lydløs om natten", "mdi:bell-sleep"], ["manual_hold", "Lad nu/Pause til bilen tages fra", "mdi:power-plug-off-outline"],
 ];
 // ev_ledger: the card's entities from EV Ledger alone. Card key -> EV Ledger role ...
 const TTD_LEDGER_KEYS = {
@@ -204,6 +206,43 @@ const TTD_SC_MODES = [
 // Plans that can be the default (used when the cable goes in, and returned to after another plan has run).
 const TTD_SC_DEFAULTS = ["smart", "fixed", "price_cap", "now", "manual"];
 const ttdScLabel = (mode) => TTD_SC_MODES.find(([key]) => key === mode)?.[1] || ttdHumanize(mode || "");
+
+/** EV Ledger 0.17: Charge now ("now") or Pause ("off") chosen while plugged in holds until the car is unplugged, shown on
+ * the charge status. Returns { mode, label, unplug, back } or null (no hold, or an older EV Ledger). */
+function ttdHoldInfo(attrs) {
+  const held = attrs?.manual_hold;
+  if (held !== "now" && held !== "off") return null;
+  return { mode: held, label: ttdScLabel(held), unplug: attrs.hold_until === "unplug", back: attrs.hold_return_mode ? String(attrs.hold_return_mode) : "" };
+}
+
+/** The hold in one line: "Lad nu gælder, til bilen tages fra · derefter Billigst". */
+function ttdHoldLine(hold) {
+  if (!hold) return "";
+  const head = hold.unplug ? `${hold.label} gælder, til bilen tages fra` : `${hold.label} er valgt af dig`;
+  return hold.unplug && hold.back && hold.back !== hold.mode ? `${head} · derefter ${ttdScLabel(hold.back)}` : head;
+}
+
+/** The plain question before another plan ends the hold (Claude AI, 2026-12-04): { why, ask, yes, no, note }. */
+function ttdHoldAsk(hold, option) {
+  const name = ttdScLabel(option);
+  const charging = hold.mode === "now";
+  const why = charging ? "Bilen lader nu, fordi du trykkede Lad nu." : "Laderen holder pause, fordi du trykkede Pause.";
+  let ask; let yes = `Ja, skift til ${name}`;
+  if (option === "now") { ask = "Vil du starte ladningen nu?"; yes = "Ja, lad nu"; }
+  else if (option === "off") { ask = "Vil du sætte ladningen på pause?"; yes = "Ja, sæt på pause"; }
+  else if (option === "manual") ask = charging ? "Vil du stoppe og styre laderen selv?" : "Vil du styre laderen selv i stedet?";
+  else ask = charging ? `Vil du stoppe og lade EV Ledger styre efter ${name}?` : `Vil du lade EV Ledger styre efter ${name} i stedet?`;
+  return { why, ask, yes, no: charging ? "Nej, fortsæt ladningen" : "Nej, behold pausen", note: hold.unplug ? `Trykker du nej, gælder ${hold.label} stadig, til bilen tages fra.` : "" };
+}
+
+/** "sidst målt for 12 min siden" from minutes ("" when unknown). */
+function ttdMeasured(age) {
+  if (age === null || age === undefined || !Number.isFinite(Number(age))) return "";
+  const m = Math.max(0, Math.round(Number(age)));
+  if (m < 1) return "sidst målt for under 1 min siden";
+  if (m < 60) return `sidst målt for ${m} min siden`;
+  return `sidst målt for ${Math.floor(m / 60)} t${m % 60 ? ` ${m % 60} min` : ""} siden`;
+}
 const TTD_SC_STATUS = {
   plan_only: ["Kun plan", "muted"], manual: ["Manuel", "muted"], disconnected: ["Ikke tilsluttet", "muted"],
   other_car: ["Anden bil i laderen", "muted"], unknown: ["Ukendt", "muted"], charging: ["Lader", "ok"],
@@ -623,7 +662,7 @@ function ttdTemplate(cfg) {
   <div class="hero-car"><img data-r="carImg" alt="${e(cfg.model || "Tesla")}" decoding="async" width="900" height="434"><svg class="cable" data-r="heroCable" hidden aria-hidden="true"><path class="cable-base"/><path class="cable-flow"/><circle class="cable-port" r="5"/></svg></div>
   <button class="ring-wrap" data-more="battery" data-r="ring">
     <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="52"/><circle class="ring-fill" data-r="ringFill" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="0 100"/></svg>
-    <span class="ring-t"><span class="soc"><b data-r="soc">${TTD_DASH}</b><small data-r="socUnit">%</small>${ttdIcon("mdi:lightning-bolt", "bolt")}</span><span class="range" data-r="range">${TTD_DASH}</span><span class="muted">rækkevidde</span></span>
+    <span class="ring-t"><span class="soc"><small class="soc-ca" data-r="socCa" hidden>ca.</small><b data-r="soc">${TTD_DASH}</b><small data-r="socUnit">%</small>${ttdIcon("mdi:lightning-bolt", "bolt")}</span><span class="soc-est" data-r="socEst" hidden>anslået</span><span class="range" data-r="range">${TTD_DASH}</span><span class="muted">rækkevidde</span></span>
   </button>
   ${quickHtml}
   ${full ? `<div class="hero-stats">${stat("odometer", "mdi:speedometer", "odometer", "Kilometerstand")}${stat("temperature_inside", "mdi:thermometer", "inside", "Indetemperatur")}${stat("temperature_outside", "mdi:thermometer", "outside", "Udetemperatur")}${stat("last_update", "mdi:refresh", "updatedShort", "Sidst opdateret")}</div>` : ""}
@@ -633,7 +672,7 @@ function ttdTemplate(cfg) {
   <div class="soc-row"><b data-r="chargeSoc">${TTD_DASH}</b><span data-r="chargeTarget"></span></div>
   <div class="bar" data-r="bar"><i class="bar-fill" data-r="barFill"></i><i class="bar-mark" data-r="barMark"></i></div>
   <div class="box kpis">${kpi("charger_power", "mdi:flash", "power", "Aktuel effekt")}${kpi("charging_rate", "mdi:speedometer", "rate", "Ladehastighed")}${kpi("charging_finish_time", "mdi:flag-checkered", "finish", "Forventet slut")}${kpi("charging_time_remaining", "mdi:timer-sand", "remaining", "Resttid")}</div>
-  ${cfg.smart_charge ? `<div class="box ctl-host ptl" data-r="ptl" hidden><div class="ptl-h"><span class="ptl-bat" data-r="ptlBat"></span><span class="ptl-t"><b data-r="ptlTitle">Ladeplan</b><small data-r="ptlStatus"></small></span></div><div class="ctl-tl" data-r="ptlTrack"></div><p class="ptl-line" data-r="ptlLine"></p><div class="ptl-acts" data-r="ptlActs" hidden></div></div>` : ""}
+  ${cfg.smart_charge ? `<div class="box ctl-host ptl" data-r="ptl" hidden><div class="ptl-h"><span class="ptl-bat" data-r="ptlBat"></span><span class="ptl-t"><b data-r="ptlTitle">Ladeplan</b><small data-r="ptlStatus"></small></span></div><div class="ctl-tl" data-r="ptlTrack"></div><p class="ptl-line" data-r="ptlLine"></p><p class="mhold" data-r="ptlHold" hidden>${ttdIcon("mdi:lock-outline")}<span data-r="ptlHoldT"></span></p><div class="ptl-acts" data-r="ptlActs" hidden></div></div>` : ""}
   <div class="box monta">
     <button class="monta-main" data-more="${cfg.entities.monta_state ? "monta_state" : "charger_mode"}"><i class="mdot" data-r="montaDot"></i><span><b>${e(cfg.charger_label || (cfg.entities.monta_state ? "Monta" : "Lader"))}</b><small data-r="montaState">${TTD_DASH}</small></span></button>
     <div class="monta-mode" data-r="modeBox"><small>Ladertilstand</small><button class="mode-v" data-more="charger_mode" data-r="chargerMode">${TTD_DASH}</button><select class="mode-sel" data-r="modeSelect" aria-label="Ladertilstand" hidden></select></div>
@@ -647,6 +686,7 @@ function ttdTemplate(cfg) {
 ${cfg.smart_charge ? `<section class="panel plan sc" data-r="plan" aria-label="Smart opladning">
   <header class="ph">${ttdIcon("mdi:clock-outline", "ph-i")}<div class="ph-t"><h3>Smart opladning</h3><p data-r="scSub">${TTD_DASH}</p></div><span class="badge" data-r="scBadge"><span data-r="scBadgeText">${TTD_DASH}</span></span></header>
   <div class="sc-modes" role="radiogroup" aria-label="Ladeplan">${TTD_SC_MODES.map(([key, label, icon]) => `<button type="button" role="radio" aria-checked="false" data-scmode="${key}">${ttdIcon(icon)}<span>${label}</span>${ttdIcon("mdi:star", "sc-star")}</button>`).join("")}</div>
+  <p class="mhold sc-mhold" data-r="scHoldLine" hidden>${ttdIcon("mdi:lock-outline")}<span data-r="scHoldLineT"></span></p>
   <button type="button" class="btn go wide sc-confirm" data-scconfirm data-r="scConfirm" hidden>Bekræft billigst</button>
   <div class="sc-time" data-r="scTime"><div class="sc-chart" data-r="scChart" hidden></div><div class="sc-track" data-r="scTrack"></div><div class="sc-axis"><span data-r="scAxisL">Nu</span><span data-r="scAxisM"></span><span data-r="scAxisR"></span></div><div class="ppo-lg" data-r="scPlans"></div><p class="sc-hint" data-r="scHint" hidden></p><p class="sc-hint sc-wait" data-r="scWait" hidden></p><p class="sc-hint sc-late" data-r="scLate" hidden></p></div>
   <div class="sc-hold" data-r="scHold" hidden>${ttdIcon("mdi:cash-clock", "ic amber")}<span><b data-r="scHoldT"></b><small data-r="scHoldS"></small><small class="sc-later" data-r="scHoldW"></small></span>
@@ -748,7 +788,7 @@ ${cfg.smart_charge ? `<section class="panel cost" data-r="cost" aria-label="Lade
 </section>
 ${cfg.tyres !== false ? `<section class="panel tyres" data-r="tyres" aria-label="Hjul" hidden><div data-r="tyresHost"></div></section>` : ""}` : ""}` : ""}
 ${cfg.navigation_path ? `<button type="button" class="panel navlink" data-nav>${ttdIcon("mdi:car-info", "ph-i")}<span>${full ? "Åbn hele Tesla-oversigten" : "Flere indstillinger på Tesla-siden"}</span>${ttdIcon("mdi:chevron-right")}</button>` : ""}
-</div>${full ? `<dialog class="map-dlg" data-r="mapDlg" aria-label="Bilens placering i fuld skærm"><div class="map-dlg-body" data-r="mapDlgBody"></div><button type="button" class="map-x" data-mapfsclose aria-label="Luk kortet">${ttdIcon("mdi:close")}</button></dialog>` : ""}${cfg.smart_charge ? `<dialog class="rb-dlg" data-r="rbDlg" aria-label="Klar senest"><div class="rb" data-r="rbBody"></div></dialog>` : ""}<dialog class="rb-dlg ce-dlg" data-r="ceDlg" aria-label="Ret opladning"><div class="rb ce" data-r="ceBody"></div></dialog>${cfg.readySchedule && cfg.carControls.climate ? `<dialog class="rb-dlg" data-r="rsDlg" aria-label="Klar kl."><div class="rb" data-r="rsBody"></div></dialog>` : ""}</div>`;
+</div>${full ? `<dialog class="map-dlg" data-r="mapDlg" aria-label="Bilens placering i fuld skærm"><div class="map-dlg-body" data-r="mapDlgBody"></div><button type="button" class="map-x" data-mapfsclose aria-label="Luk kortet">${ttdIcon("mdi:close")}</button></dialog>` : ""}${cfg.smart_charge ? `<dialog class="rb-dlg" data-r="rbDlg" aria-label="Klar senest"><div class="rb" data-r="rbBody"></div></dialog><dialog class="rb-dlg hold-dlg" data-r="holdDlg" aria-labelledby="hold-q"><div class="rb hold-ask" data-r="holdBody"></div></dialog>` : ""}<dialog class="rb-dlg ce-dlg" data-r="ceDlg" aria-label="Ret opladning"><div class="rb ce" data-r="ceBody"></div></dialog>${cfg.readySchedule && cfg.carControls.climate ? `<dialog class="rb-dlg" data-r="rsDlg" aria-label="Klar kl."><div class="rb" data-r="rsBody"></div></dialog>` : ""}</div>`;
 }
 
 const TTD_STYLES = `
@@ -896,6 +936,23 @@ ${CTL_CSS}
 .ptl-t small{font-size:13px;color:var(--tdc-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ptl-line{margin:6px 0 0;font-size:12.5px;color:var(--tdc-muted)}
 .ptl-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+/* EV Ledger 0.17: Lad nu / Pause holds until the car is unplugged (line), the question before it is ended, the estimated level. */
+.mhold{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:8px 12px;border-radius:12px;font-size:13.5px;font-weight:600;line-height:1.3;color:var(--tdc-text);
+  --hc:var(--tdc-amber);background:color-mix(in srgb,var(--hc) 12%,transparent);border:1px solid color-mix(in srgb,var(--hc) 38%,transparent)}
+.mhold[data-mode="off"]{--hc:var(--tdc-red)}
+.mhold ha-icon,.mhold svg{--mdc-icon-size:18px;color:var(--hc);flex:none}
+.sc-mhold{margin:-6px 0 14px}
+.soc-ca{font-size:calc(var(--soc-size,46px) * .3) !important;font-weight:600;color:var(--tdc-muted);margin:0 3px 0 0 !important}
+.soc-est{margin:3px 0 1px;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tdc-amber);background:color-mix(in srgb,var(--tdc-amber) 14%,transparent)}
+.hold-dlg{width:min(480px,calc(100vw - 20px))}
+.hold-ask{gap:0;padding:24px 20px 20px;text-align:center}
+.hold-ask .hold-i{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 14px;border-radius:18px;--mdc-icon-size:30px;color:var(--hc);background:color-mix(in srgb,var(--hc) 16%,transparent)}
+.hold-ask .why{margin:0;font-size:16px;line-height:1.4;color:var(--tdc-muted)}
+.hold-ask h3{margin:8px 0 0;font-size:21px;line-height:1.3;font-weight:650;outline:none}
+.hold-ask .nt{margin:10px 0 0;font-size:13.5px;line-height:1.4;color:var(--tdc-muted)}
+.hold-ask .bt{display:grid;gap:10px;margin-top:20px}
+.hold-ask .bt .btn{min-height:58px;border-radius:16px;font-size:17px;font-weight:650;white-space:normal;line-height:1.25;padding:10px 16px}
+.hold-ask .bt .btn.no{background:color-mix(in srgb,var(--tdc-text) 7%,transparent);color:var(--tdc-text);border:1px solid var(--tdc-line)}
 .ptl-acts .btn{flex:1 1 auto}
 .kpi{display:grid;gap:6px;min-width:0;padding:14px 16px;border-radius:0}
 .kpi+.kpi{border-left:1px solid var(--tdc-line)}
@@ -1777,6 +1834,55 @@ class ThTeslaDashboardCard extends HTMLElement {
     return id ? this._hass?.states?.[id] : undefined;
   }
 
+  /** EV Ledger 0.17's estimated battery level (moved forward between late car readings): { value, age } or null. */
+  _ledgerSoc() {
+    if (!this._cfg.smart_charge) return null;
+    const a = this._sc("charge_status")?.attributes;
+    if (!a || a.battery_level_estimated !== true || a.battery_level == null || !Number.isFinite(Number(a.battery_level))) return null;
+    const age = a.battery_level_age_minutes;
+    return { value: Number(a.battery_level), age: age != null && Number.isFinite(Number(age)) ? Number(age) : null };
+  }
+
+  /** EV Ledger 0.17's Lad nu / Pause hold, or null. */
+  _hold() {
+    return this._cfg.smart_charge ? ttdHoldInfo(this._sc("charge_status")?.attributes) : null;
+  }
+
+  /** Another plan during a hold ends it: ask first in a big popup; run() sends it on "Ja". True when asked. */
+  _holdGuard(option, run) {
+    const hold = this._hold();
+    if (!hold || !option || option === hold.mode) return false;
+    this._disarm(false);
+    this._holdQ = { option, run };
+    this._holdOpen(hold);
+    return true;
+  }
+
+  _holdOpen(hold) {
+    const dlg = this._r?.holdDlg; const body = this._r?.holdBody;
+    if (!dlg || !body) return;
+    const q = ttdHoldAsk(hold, this._holdQ.option);
+    const tone = hold.mode === "now" ? "var(--tdc-amber)" : "var(--tdc-red)";
+    body.innerHTML = `<span class="hold-i" style="--hc:${tone}">${ttdIcon(hold.mode === "now" ? "mdi:lightning-bolt" : "mdi:pause")}</span>
+      <p class="why">${ttdEsc(q.why)}</p><h3 id="hold-q" tabindex="-1">${ttdEsc(q.ask)}</h3>${q.note ? `<p class="nt">${ttdEsc(q.note)}</p>` : ""}
+      <div class="bt"><button type="button" class="btn go" data-holdans="yes">${ttdEsc(q.yes)}</button><button type="button" class="btn no" data-holdans="no">${ttdEsc(q.no)}</button></div>`;
+    if (!dlg.open) {
+      if (!dlg._holdWired && typeof dlg.addEventListener === "function") { dlg._holdWired = true; dlg.addEventListener("close", () => { this._holdQ = null; }); }
+      if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute?.("open", "");
+    }
+    body.querySelector?.("h3")?.focus?.();
+  }
+
+  /** "Ja" sends the plan that was tapped, "Nej" (or a tap beside the popup) sends nothing. */
+  _holdAnswer(yes) {
+    const q = this._holdQ;
+    this._holdQ = null;
+    const dlg = this._r?.holdDlg;
+    if (dlg?.open && typeof dlg.close === "function") dlg.close(); else dlg?.removeAttribute?.("open");
+    if (yes && q) q.run();
+    this._queue(true);
+  }
+
   _scNum(role) {
     const stateObj = this._sc(role);
     return ttdHasValue(stateObj) ? ttdToNumber(stateObj.state) : null;
@@ -1817,7 +1923,10 @@ class ThTeslaDashboardCard extends HTMLElement {
     const f = this._format();
     const cfg = this._cfg;
     const status = ttdDeriveStatus(this._snapshot());
-    const soc = this._num("battery");
+    // EV Ledger 0.17: between late car readings while charging the level is moved forward; shown with "ca." and "anslået".
+    const est = this._ledgerSoc();
+    this._socEst = est;
+    const soc = est ? est.value : this._num("battery");
     const target = this._targetSoc();
     const socTone = soc == null ? "muted" : soc <= cfg.battery.critical ? "crit" : soc <= cfg.battery.low ? "warn" : "ok";
     // A car that is not loaded yet reports time 0 (1 Jan 1970): no time rather than a wrong one.
@@ -1828,6 +1937,7 @@ class ThTeslaDashboardCard extends HTMLElement {
       updatedLong: lastUpdate ? f.dayTime(lastUpdate) : TTD_DASH,
       updatedShort: lastUpdate ? (f.dayDiff(lastUpdate) === 0 ? f.time(lastUpdate) : f.date(lastUpdate)) : TTD_DASH,
       soc: soc == null ? TTD_DASH : f.number(soc, 0), socKnown: soc != null, socPercent: soc == null ? 0 : ttdClamp(soc, 0, 100), socTone,
+      socEst: est ? (ttdMeasured(est.age) ? `Anslået, ${ttdMeasured(est.age)}` : "Anslået") : "",
       range: this._value("range", 0), odometer: this._value("odometer", 0),
       inside: this._value("temperature_inside", 1), outside: this._value("temperature_outside", 1),
     };
@@ -1905,7 +2015,7 @@ class ThTeslaDashboardCard extends HTMLElement {
       plugged: !!(status.plugged || cable === true || plug === true),
       sub: [cableText, activity].filter(Boolean).join(" · ") || TTD_DASH,
       badge: { text: TTD_TEXT.status[badgeKey], tone: TTD_STATUS_TONES[badgeKey], icon: TTD_STATUS_ICONS[badgeKey] },
-      soc: soc == null ? TTD_DASH : `${f.number(soc, 0)} %`, socPercent: soc == null ? 0 : ttdClamp(soc, 0, 100), socTone,
+      soc: soc == null ? TTD_DASH : `${this._socEst ? "ca. " : ""}${f.number(soc, 0)} %`, socPercent: soc == null ? 0 : ttdClamp(soc, 0, 100), socTone,
       target: target == null ? null : planTl?.aim != null ? `I nat ca. ${f.number(planTl.aim, 0)} % · mål ${f.number(target, 0)} %` : `Mål ${f.number(target, 0)} %`,
       targetPercent: target == null ? null : ttdClamp(target, 0, 100),
       power: this._value("charger_power", 1), rate: rateText, finish, remaining,
@@ -2611,7 +2721,9 @@ class ThTeslaDashboardCard extends HTMLElement {
     const waiting = waitObj?.state === "on" && above >= 0.5;
     const goalRaw = a.deadline_target != null && Number.isFinite(Number(a.deadline_target)) ? Number(a.deadline_target) : null;
     const goal = goalRaw ?? this._scNum("plan_target_soc") ?? this._scNum("target_soc");
-    const def = modeObj.attributes?.default_mode;
+    const hold = ttdHoldInfo(this._sc("charge_status")?.attributes);
+    // During a hold (EV Ledger 0.17) "back" is the plan the hold returns to.
+    const def = (hold?.back && hold.back !== hold.mode ? hold.back : "") || modeObj.attributes?.default_mode;
     const acts = [];
     if (waiting && waitObj.state !== "unavailable") acts.push({ key: "full", label: goal != null ? `Lad til ${f.number(goal, 0)} %` : "Lad til målet" });
     if (def && mode !== def && ["now", "off"].includes(mode)) acts.push({ key: "back", label: `Følg planen (${ttdScLabel(def)})` });
@@ -2632,7 +2744,7 @@ class ThTeslaDashboardCard extends HTMLElement {
       title: `Ladeplan · ${ttdScLabel(mode)}`,
       status: status_ || (mode === "off" ? "På pause – planen er stoppet" : ""),
       line: charge ? `${ctlLine(parts, now)}${wait}` : "",
-      track, acts, goal, end: charge ? ctlSummary(parts).end : NaN,
+      track, acts, goal, end: charge ? ctlSummary(parts).end : NaN, hold: hold ? { line: ttdHoldLine(hold), mode: hold.mode } : null,
       // Waiting with the dear rest, tonight's level is what the plan aims for.
       aim: waiting && a.limit_soc != null && Number(a.limit_soc) > (soc ?? 0) ? Number(a.limit_soc) : null,
       battery: soc == null ? "" : ctlBattery(soc, waiting && a.limit_soc != null ? Number(a.limit_soc) : goal ?? target ?? 100, !!status.charging, this._cfg.battery),
@@ -2858,10 +2970,12 @@ class ThTeslaDashboardCard extends HTMLElement {
       } else if (option.role === "wait_cheaper_day" && !waiting) {
         notes.push(option.attrs.daily_use_kwh == null ? "Venter på mindst en uges ture for at kende dagligt forbrug" : `Ingen billigere dag lige nu · forbrug ca. ${f.number(Number(option.attrs.daily_use_kwh), 1)} kWh/dag`);
       } else if (option.role === "prefer_green" && !option.attrs.price_area) notes.push("Grøn strøm: CO₂-prognosen findes kun for Danmark");
+      else if (option.role === "manual_hold") notes.push("Lad nu og Pause gælder, til bilen tages fra. Vælger du selv en anden plan, slutter det med det samme");
       else if (option.role === "quiet_night" && option.attrs.from && option.attrs.until) notes.push(`Ladestart, færdig og planbeskeder kommer uden lyd ${option.attrs.from}–${option.attrs.until}${option.attrs.silent_now ? " (lydløs nu)" : ""}`);
     }
     return {
       badge: { text: label, tone }, sub: sub.join(" · ") || TTD_DASH,
+      hold: (() => { const h = ttdHoldInfo(status?.attributes); return h ? { line: ttdHoldLine(h), mode: h.mode } : null; })(),
       mode, modes: Array.isArray(modeObj?.attributes?.options) ? modeObj.attributes.options.map(String) : TTD_SC_MODES.map(([key]) => key),
       segments, marks, chart, late,
       // Shared plan layer (sparetilstand etc.) over the price bars; the car itself is the green bars, never a second time.
@@ -3614,10 +3728,15 @@ class ThTeslaDashboardCard extends HTMLElement {
     this._attrSet("ring", "data-tone", m.hero.socTone);
     this._t("soc", m.hero.soc);
     this._hide("socUnit", !m.hero.socKnown);
+    this._hide("socCa", !m.hero.socEst);
+    this._hide("socEst", !m.hero.socEst);
+    this._attrSet("socEst", "title", m.hero.socEst || null);
     this._attrSet("ringFill", "stroke-dasharray", `${m.hero.socPercent} 100`);
     this._attrSet("ringFill", "data-zero", m.hero.socPercent <= 0);
     this._t("range", m.hero.range);
-    this._attrSet("ring", "aria-label", `Batteri ${m.hero.soc}${m.hero.socKnown ? " %" : ""}, rækkevidde ${m.hero.range}`);
+    this._attrSet("ring", "aria-label", `Batteri ${m.hero.socEst ? "ca. " : ""}${m.hero.soc}${m.hero.socKnown ? " %" : ""}${m.hero.socEst ? ` (${m.hero.socEst.toLowerCase()})` : ""}, rækkevidde ${m.hero.range}`);
+    // The hold ended by itself (the car unplugged) while its question was open: nothing left to ask.
+    if (this._holdQ && !this._hold()) this._holdAnswer(false);
     this._t("odometer", m.hero.odometer);
     this._t("inside", m.hero.inside);
     this._t("outside", m.hero.outside);
@@ -3646,6 +3765,8 @@ class ThTeslaDashboardCard extends HTMLElement {
       if (r.ptlBat && r.ptlBat.dataset.sig !== c.plan.battery) { r.ptlBat.dataset.sig = c.plan.battery; r.ptlBat.innerHTML = c.plan.battery; }
       this._t("ptlStatus", c.plan.status);
       this._t("ptlLine", c.plan.line);
+      this._hide("ptlHold", !c.plan.hold);
+      if (c.plan.hold) { this._t("ptlHoldT", c.plan.hold.line); this._attrSet("ptlHold", "data-mode", c.plan.hold.mode); }
       if (r.ptlTrack.dataset.sig !== c.plan.track) { r.ptlTrack.dataset.sig = c.plan.track; r.ptlTrack.innerHTML = c.plan.track; }
       r.ptlTrack.hidden = !c.plan.track;
       const acts = JSON.stringify([c.plan.acts, this._armed]);
@@ -3906,6 +4027,8 @@ class ThTeslaDashboardCard extends HTMLElement {
     this._attrSet("scBadge", "data-tone", sc.badge.tone);
     this._t("scBadgeText", sc.badge.text);
     this._t("scSub", sc.sub);
+    this._hide("scHoldLine", !sc.hold);
+    if (sc.hold) { this._t("scHoldLineT", sc.hold.line); this._attrSet("scHoldLine", "data-mode", sc.hold.mode); }
     for (const button of this.shadowRoot.querySelectorAll(".sc-modes [data-scmode]")) {
       const armed = this._armed === `mode:${button.dataset.scmode}`;
       this._attrSet(button, "aria-checked", String(button.dataset.scmode === sc.mode));
@@ -4724,6 +4847,9 @@ class ThTeslaDashboardCard extends HTMLElement {
     if (event.target && event.target === this._r.rbDlg) { this._rbClose(); return; }
     if (event.target && event.target === this._r.ceDlg) { this._ceClose(); return; }
     if (event.target && event.target === this._r.rsDlg) { this._rsClose(); return; }
+    if (event.target && event.target === this._r.holdDlg) { this._holdAnswer(false); return; }
+    const holdAns = event.target?.closest?.("[data-holdans]");
+    if (holdAns?.dataset?.holdans) { this._holdAnswer(holdAns.dataset.holdans === "yes"); return; }
     const rsTarget = event.target?.closest?.("[data-rsopen],[data-rsact]");
     if (rsTarget?.dataset && (rsTarget.dataset.rsopen != null || rsTarget.dataset.rsact)) { this._rsAction(rsTarget); return; }
     const ce = event.target?.closest?.("[data-ceopen],[data-ceclose],[data-cepick],[data-cesave],[data-ceremember]");
@@ -4931,7 +5057,7 @@ class ThTeslaDashboardCard extends HTMLElement {
     } else if (event.key === "Escape") this._showTip(-1);
   }
 
-  _action(name) {
+  _action(name, sure = false) {
     let control = this._control(name);
     if (!control && (name === "start_charge" || name === "stop_charge") && this._cfg.smart_charge) {
       const id = this._scIds().charge_mode;
@@ -4939,6 +5065,8 @@ class ThTeslaDashboardCard extends HTMLElement {
       if (stateObj && stateObj.state !== "unavailable") control = { id, stateObj, domain: "select", option: name === "start_charge" ? "now" : "off" };
     }
     if (!control || this._busy(name, control)) return;
+    // EV Ledger 0.17: Lad nu / Pause on the plan's select during a hold asks in the big popup instead of the second tap.
+    if (!sure && control.option && this._holdGuard(control.option, () => { this._armed = name; this._action(name, true); })) return;
     // Two-step confirmation: the first press arms the button for a few seconds, the second one executes.
     if (this._armed !== name) {
       this._disarm(false);
@@ -4969,6 +5097,7 @@ class ThTeslaDashboardCard extends HTMLElement {
   /** Switching plan can start or stop the charger, so it takes a second tap within a few seconds. */
   _chooseMode(mode) {
     if (this._sc("charge_mode")?.state === mode) return;
+    if (this._holdGuard(mode, () => this._scCall("charge_mode", "select", "select_option", { option: mode }))) return;
     const key = `mode:${mode}`;
     if (this._cfg.confirm_mode_change && this._armed !== key) {
       this._disarm(false);
@@ -4999,6 +5128,11 @@ class ThTeslaDashboardCard extends HTMLElement {
   /** The plan box's overrides, each with a second tap: charge to the target after all (the plan waited with the dear
    * rest), or back to the default plan after "Lad nu" or a pause. */
   _planAct(key) {
+    const hold = key === "back" ? this._hold() : null;
+    if (hold) {
+      const back = hold.back || this._sc("charge_mode")?.attributes?.default_mode;
+      if (this._holdGuard(back, () => this._scCall("charge_mode", "select", "select_option", { option: back }))) return;
+    }
     const armKey = `plan:${key}`;
     if (this._armed !== armKey) {
       this._disarm(false);
