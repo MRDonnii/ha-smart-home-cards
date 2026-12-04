@@ -8,6 +8,7 @@
 
 import { isNewLook, lookFormSchema, LOOK_LABELS } from "../../shared/look.js";
 import { CTL_CSS, ctlBattery, ctlParts, ctlTips, ctlTrack } from "../../shared/charge-timeline.js";
+import { openChargeSheet, sheetConfig } from "../../shared/ev-charge-sheet.js";
 
 const VERSION = "0.8.7";
 
@@ -537,39 +538,24 @@ class HATeslaGlanceCard extends HTMLElement {
     const c = this._config; const on = (id) => ["on", "true", "connected"].includes(String(this._val(id) || "").toLowerCase());
     return on(c.plugged) || on(c.charge_plan?.cable);
   }
+  // The compact charge sheet (Claude AI, 2026-12-04; user: the whole Tesla charge layout was "lidt voldsom"): battery,
+  // what the plan does, Lad nu / Stop, the plan to charge after and a link to the whole plan. See shared/ev-charge-sheet.js.
   _openPopup() {
-    const Card = customElements.get("th-tesla-dashboard-card"); if (!Card || this._popupEl) return !!Card;
-    const backdrop = document.createElement("div");
-    backdrop.style.cssText = "position:fixed;inset:0;z-index:999999;background:rgba(8,12,18,.68);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px))";
-    const panel = document.createElement("div");
-    panel.style.cssText = "position:relative;width:100%;max-width:680px;display:flex;flex-direction:column;max-height:calc(100dvh - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))";
-    const close = document.createElement("button");
-    close.textContent = "Luk ✕"; close.setAttribute("aria-label", "Luk ladeoverblik");
-    close.style.cssText = "align-self:flex-end;flex:none;margin:0 4px 8px 0;min-height:44px;padding:10px 18px;border:1px solid var(--divider-color,rgba(255,255,255,.14));border-radius:999px;background:var(--card-background-color,rgba(8,12,18,.92));color:var(--primary-text-color,#fff);font:inherit;font-weight:700;cursor:pointer";
-    const card = new Card();
-    card.setConfig({ layout: "charge", ...this._config.popup });
-    card.hass = this._hass;
-    const scroller = document.createElement("div");
-    scroller.style.cssText = "flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;border-radius:20px;padding:12px;background:var(--primary-background-color,#0b0f16);box-shadow:0 28px 70px rgba(0,0,0,.5)";
-    scroller.appendChild(card); panel.append(close, scroller); backdrop.appendChild(panel);
-    backdrop.addEventListener("click", (event) => { if (event.target === backdrop) this._closePopup(); });
-    // The popup lies outside Home Assistant's app element: send the cards' more-info on to the app.
-    backdrop.addEventListener("hass-more-info", (event) => {
-      const app = document.querySelector("home-assistant"); if (!app) return;
-      event.stopPropagation(); app.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: event.detail }));
+    if (this._popupEl) return true;
+    const c = this._config; const p = c.popup || {}; const e = p.entities || {};
+    const { card, el } = openChargeSheet({
+      config: sheetConfig(p, { name: p.name || c.name, battery: c.battery, range: c.range, charging: c.charging,
+        power: c.charger_power || e.charger_power, finish: c.charge_finish, smart_charge: p.smart_charge || c.charge_plan?.mode,
+        navigation_path: c.navigation_path || p.navigation_path }),
+      hass: this._hass,
+      onClose: () => { this._popupEl = null; this._popupCard = null; },
     });
-    card.addEventListener("tesla-popup-close", () => this._closePopup());
-    close.addEventListener("click", () => this._closePopup());
-    this._escHandler = (event) => { if (event.key === "Escape" && !document.querySelector("home-assistant")?.contains(event.target)) this._closePopup(); };
-    document.addEventListener("keydown", this._escHandler);
-    document.body.appendChild(backdrop);
-    this._popupEl = backdrop; this._popupCard = card;
+    this._popupEl = el; this._popupCard = card;
     return true;
   }
   _closePopup() {
+    if (this._popupEl) this._popupCard?.dispatchEvent(new CustomEvent("tesla-popup-close"));
     this._popupEl?.remove(); this._popupEl = null; this._popupCard = null;
-    if (this._escHandler) document.removeEventListener("keydown", this._escHandler);
-    this._escHandler = null;
   }
   disconnectedCallback() { this._closePopup(); this._pillRo?.disconnect(); this._pillRo = null; }
 
