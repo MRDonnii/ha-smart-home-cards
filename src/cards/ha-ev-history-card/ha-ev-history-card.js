@@ -6,11 +6,14 @@
 // Data: EV Ledger's `evledger/history` (0.16.3+, every charge and trip). Older EV Ledger: the sensors' latest 20 and the
 // year sensor's month list, with a note.
 
+import { onEnter, paint } from "../../shared/entry-anim.js";
 import { STYLE as BASE } from "../ha-heat-insight-card/ha-heat-insight-card.js";
 
 const VERSION = "0.3.1";
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// Count-up markers (shared/entry-anim.js) for a number rendered as num(v, d)
+const ct = (key, v, d = 0) => (Number.isFinite(v) ? ` data-ct="${key}" data-v="${v}" data-d="${d}"` : "");
 const num = (v, d = 0) => (v == null || !Number.isFinite(Number(v)) ? "–"
   : Number(v).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }));
 // Outside Home Assistant (e.g. HA Smartdash) there is no <ha-icon>: simple line icons of our own then.
@@ -88,6 +91,22 @@ class HAEvHistoryCard extends HTMLElement {
     }
     this._data = null;
     this._render();
+  }
+
+  connectedCallback() {
+    // Entry animation: numbers count up, ring and bars grow, sections slide in (shared/entry-anim.js).
+    // Armed only once the history is loaded, so it is not spent on the "Henter…" placeholder.
+    this._ea = {}; this._en?.dispose(); this._en = null;
+    if (this._data) this._enArm();
+  }
+
+  _enArm() {
+    this._en = onEnter(this, () => paint(this.shadowRoot, this._ea, true, "section.hero, section.panel"));
+    this._en.poke();
+  }
+
+  disconnectedCallback() {
+    this._en?.dispose();
   }
 
   set hass(hass) {
@@ -318,7 +337,7 @@ class HAEvHistoryCard extends HTMLElement {
       const awayPart = stack ? (mk === "cost" ? s.costAway : s.away) : 0;
       const label = Number.isFinite(x) && x > 0 && (showVal || x >= max * 0.3) ? M.short(x) : "";
       return `<button type="button" class="bar ${s.future ? "fut" : ""} ${v.pick === s.key ? "on" : ""}" data-bar="${s.key}" aria-label="${esc(this._slotName(r, s))}: ${M.fmt(x)}">
-        <span class="bcol">${Number.isFinite(p) && p > 0 ? `<i class="ghost" style="height:${h(p)}"></i>` : ""}${Number.isFinite(x) && x > 0 ? `<i class="home ${M.stack ? "" : "solo"}" style="height:${h(x)}"></i>` : ""}${awayPart > 0 ? `<i class="away" style="height:${h(awayPart)}"></i>` : ""}${label ? `<b style="bottom:calc(${h(x)} + 3px)">${label}</b>` : ""}</span><span class="blab">${lab(s, i)}</span></button>`;
+        <span class="bcol">${Number.isFinite(p) && p > 0 ? `<i class="ghost" data-gr="y" style="height:${h(p)}"></i>` : ""}${Number.isFinite(x) && x > 0 ? `<i class="home ${M.stack ? "" : "solo"}" data-gr="y" style="height:${h(x)}"></i>` : ""}${awayPart > 0 ? `<i class="away" data-gr="y" style="height:${h(awayPart)}"></i>` : ""}${label ? `<b style="bottom:calc(${h(x)} + 3px)">${label}</b>` : ""}</span><span class="blab">${lab(s, i)}</span></button>`;
     }).join("");
     const down = { year: "month", month: "day", week: "day" }[r.kind];
     const readout = pick
@@ -330,7 +349,7 @@ class HAEvHistoryCard extends HTMLElement {
     const hours = new Array(24).fill(0);
     for (const x of charges) hours[x.start.getHours()] += x.kwh;
     const hMax = Math.max(1, ...hours), hSum = hours.reduce((a, x) => a + x, 0);
-    const hourBars = hours.map((x, hh) => `<i style="height:${((x / hMax) * 100).toFixed(1)}%" title="kl. ${pad(hh)}: ${num(x, 1)} kWh"></i>`).join("");
+    const hourBars = hours.map((x, hh) => `<i data-gr="y" style="height:${((x / hMax) * 100).toFixed(1)}%" title="kl. ${pad(hh)}: ${num(x, 1)} kWh"></i>`).join("");
     const night = hours.slice(0, 6).reduce((a, x) => a + x, 0);
 
     // Hero: the period's charging, a ring home vs away, tiles
@@ -339,21 +358,21 @@ class HAEvHistoryCard extends HTMLElement {
     let ring = `<circle class="bg" cx="75" cy="75" r="${R}"/>`;
     if (T.kwh > 0) {
       let at = 0;
-      for (const [k, color] of [[T.home / T.kwh, "var(--h)"], [T.away / T.kwh, "var(--away)"]]) {
+      for (const [k, color, rk] of [[T.home / T.kwh, "var(--h)", "home"], [T.away / T.kwh, "var(--away)", "away"]]) {
         if (k <= 0) continue;
-        ring += `<circle class="seg-a" cx="75" cy="75" r="${R}" style="stroke:${color}" stroke-dasharray="${Math.max(0, k * C - (T.away > 0 ? 3 : 0)).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-at * C).toFixed(1)}"/>`;
+        ring += `<circle class="seg-a" data-ring="${rk}" cx="75" cy="75" r="${R}" style="stroke:${color}" stroke-dasharray="${Math.max(0, k * C - (T.away > 0 ? 3 : 0)).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-at * C).toFixed(1)}"/>`;
         at += k;
       }
     }
     const st = this._hass?.states?.[String(c.entity).replace(/_charges$/, "_charge_status")]?.state;
     const status = { charging: "Lader nu", disconnected: "Ikke tilsluttet", connected: "Tilsluttet", waiting: "Venter på billig strøm", finished: "Færdig", idle: "Holder stille" }[st] || r.short;
     const diffChip = Number.isFinite(diff) ? `<span class="chip ${diff > 0 ? "up" : "down"}">${diff > 0 ? "▲" : "▼"} ${num(Math.abs(diff))} % mod ${{ year: "samme tid året før", month: "måneden før", week: "ugen før", day: "dagen før" }[r.kind]}</span>` : "";
-    const stat = (label, value, unit, sub = "") => `<div class="stat"><small>${label}</small><b>${value}<i>${unit}</i></b><em>${sub || "&nbsp;"}</em></div>`;
+    const stat = (label, value, unit, sub = "", n = "") => `<div class="stat"><small>${label}</small><b${n}>${value}<i>${unit}</i></b><em>${sub || "&nbsp;"}</em></div>`;
     const stats = [
-      stat("Kostet", num(T.cost), "kr", Number.isFinite(avgPrice) ? `snit ${num(avgPrice, 2)} kr/kWh` : `${T.n} opladninger`),
-      stat("Kørt", T.km > 0 ? num(T.km) : "–", "km", T.trips ? `${num(T.trips)} ture` : "ingen ture logget"),
-      stat("Forbrug", Number.isFinite(per100) ? num(per100, 1) : "–", "kWh/100 km", Number.isFinite(krKm) ? `${num(krKm, 2)} kr/km` : r.kind === "day" ? "vælg uge, måned eller år" : ""),
-      stat("Opladninger", num(T.n), "", T.away > 0 ? `${num(T.away, 1)} kWh ude` : "alle hjemme"),
+      stat("Kostet", num(T.cost), "kr", Number.isFinite(avgPrice) ? `snit ${num(avgPrice, 2)} kr/kWh` : `${T.n} opladninger`, ct("cost", T.cost)),
+      stat("Kørt", T.km > 0 ? num(T.km) : "–", "km", T.trips ? `${num(T.trips)} ture` : "ingen ture logget", T.km > 0 ? ct("km", T.km) : ""),
+      stat("Forbrug", Number.isFinite(per100) ? num(per100, 1) : "–", "kWh/100 km", Number.isFinite(krKm) ? `${num(krKm, 2)} kr/km` : r.kind === "day" ? "vælg uge, måned eller år" : "", ct("p100", per100, 1)),
+      stat("Opladninger", num(T.n), "", T.away > 0 ? `${num(T.away, 1)} kWh ude` : "alle hjemme", ct("n", T.n)),
     ].join("");
     const seg = `<div class="seg lv">${LEVELS.map(([k, l]) => `<button type="button" data-kind="${k}" class="${v.kind === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
     const nav = `<div class="pnav"><button type="button" data-step="-1" ${canBack ? "" : "disabled"} aria-label="Perioden før">${icon("mdi:chevron-left")}</button><b>${esc(r.label)}</b><button type="button" data-step="1" ${canFwd ? "" : "disabled"} aria-label="Perioden efter">${icon("mdi:chevron-right")}</button></div>`;
@@ -370,8 +389,8 @@ class HAEvHistoryCard extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>${BASE}${CSS}</style><div class="hi">
       <section class="hero"><div class="aurora"></div>
         <div class="top"><div class="now"><div class="eyebrow">${esc(c.title)}<span class="pill"><i class="${st === "charging" ? "live" : ""}"></i><span>${esc(status)}</span></span></div>
-          <div class="mega"><b>${num(T.kwh, T.kwh < 100 ? 1 : 0)}</b><span>kWh</span></div><div class="sub">ladet · ${esc(r.label)} · ${num(T.cost)} kr</div>${diffChip ? `<div class="chips">${diffChip}</div>` : ""}</div>
-          <div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true">${ring}</svg><div class="ring-in"><b>${Number.isFinite(homePct) ? num(homePct) : "–"}</b><span>%</span><small>ladet hjemme</small></div></div></div>
+          <div class="mega"><b${ct("kwh", T.kwh, T.kwh < 100 ? 1 : 0)}>${num(T.kwh, T.kwh < 100 ? 1 : 0)}</b><span>kWh</span></div><div class="sub">ladet · ${esc(r.label)} · ${num(T.cost)} kr</div>${diffChip ? `<div class="chips">${diffChip}</div>` : ""}</div>
+          <div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true">${ring}</svg><div class="ring-in"><b${ct("home", homePct)}>${Number.isFinite(homePct) ? num(homePct) : "–"}</b><span>%</span><small>ladet hjemme</small></div></div></div>
         <div class="pbar">${seg}${nav}</div>${crumbs ? `<div class="crumbs">${crumbs}<span class="sep">›</span><b>${esc(r.short)}</b></div>` : ""}
         <div class="stats">${stats}</div></section>
       <section class="panel">${head("mdi:chart-bar", per, M.hint(r.kind), `<b class="acc">${M.fmt(totalM)}</b>`)}
@@ -381,6 +400,8 @@ class HAEvHistoryCard extends HTMLElement {
       <section class="panel">${head(v.list === "trips" ? "mdi:car-side" : "mdi:ev-station", v.list === "trips" ? "Ture" : "Opladninger", `${esc(r.label)} · nyeste først`)}
         <div class="seg ltabs">${[["charges", `Opladninger · ${charges.length}`], ["trips", `Ture · ${trips.length}`]].map(([k, l]) => `<button type="button" data-list="${k}" class="${v.list === k ? "on" : ""}">${l}</button>`).join("")}</div>${list}</section>
       ${note}</div>`;
+    if (this._en) { if (!this._en.armed) paint(this.shadowRoot, this._ea, false); this._en.poke(); }
+    else if (this._ea && this.isConnected) this._enArm();
   }
 
   _slotName(r, s) {

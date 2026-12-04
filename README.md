@@ -218,6 +218,9 @@ The pictures below are made with neutral example data.
 Cards whose text is written by existing code can skip the markup: `countText(el)` counts the first number in an element's text up and writes the original text back at the end, `popIn(els)` pops small parts in, `waveDelay(card)` gives a delay by screen position so separate cards enter as one wave, `reveal(els, { blur: false })` is the cheaper slide-in for many tiles, and `growBars(root, sel, delay, 'y')` grows bars without a `data-gr` marker.
 
 Used by `ha-ev-simple-card`, `th-security-card` and the front page cards: `ha-home-header-card(-front)`, `ha-home-status-card`, `ha-home-summary-card`, `ha-person-overview-card`, `ha-tesla-glance-card` and `th-electricity-price-card`.
+Cards that load history or statistics first must not spend the entry on the loading text: the observer can fire before the data is there, so re-arm (`this._en.armed = true`) in the callback until the real content is rendered. Cards that already mark numbers with `data-count` use the wrappers in `src/cards/shared/count-up.js` (`entryConnect`, `entryRendered`, `entryDisconnect`), which also add `ea-still` to the host after entry so the card's own CSS entry animations stay quiet on later re-renders.
+
+Used by `ha-ev-simple-card`, `th-security-card`, the energy page (`ha-energy-center-card`, `ha-elforbrug-historik-card`, `ha-elforbrug-kr-card`, `ha-heat-insight-card`), the price examples (`ha-electricity-overview-card`, `ha-gas-savings-card`, `ha-ev-history-card`), Varme Center (`ha-room-climate-card`, `ha-fjernvarme-house-card(-v2)`, `ha-heat-economy-card`, `ha-ventilation-insight-card`), `ha-weather-charts-card`, `ha-water-meter-card`, `ha-air-quality-card`, `th-tesla-dashboard-card`, `ha-unraid-server-card` and `ha-kiosk-server-card`.
 
 ## Demo dashboard
 

@@ -19,11 +19,16 @@ import { co2Rank } from "../shared/air-quality.js";
 import { isNewLook, LOOK_LABELS } from "../../shared/look.js";
 import { PREMIUM_STYLE, DIAL_MARKUP, WX_MARKUP, wxInfo, compass, sunTimes } from "./premium.js";
 import { roomComfort, comfortScale } from "../shared/comfort.js";
+import { onEnter, paint } from "../../shared/entry-anim.js";
 
 const VERSION = "1.15.1";
 const isEnt = (id) => typeof id === "string" && id.includes(".");
 const TAG = "ha-room-climate-card";
 const DASH = "—";
+// Entry animation (shared/entry-anim.js): the room blocks slide in, temperatures and gauge values count up.
+const ENTRY_BLOCKS = ".head, .zones > .zone, .tiles > .tile, .hero .panel, .hero .stat";
+const entryFmt = {};
+const entryNf = (d) => entryFmt[d] || (entryFmt[d] = new Intl.NumberFormat("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const SPARK_W = 240;
 const SPARK_H = 44;
 const RADIATOR_MARKUP = '<div class="radiator" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>';
@@ -391,8 +396,45 @@ class HARoomClimateCard extends HARadiatorOverviewCardV2 {
   }
 
   set hass(hass) { super.hass = hass; this._applyLook(); }
-  connectedCallback() { super.connectedCallback(); this._applyLook(); }
-  disconnectedCallback() { super.disconnectedCallback(); this._wxStop(); }
+  connectedCallback() {
+    // The first poke comes from _flush, once the rooms show real values (not the "—" placeholders).
+    this._ea = {}; this._en?.dispose();
+    // The observer may fire before the first flush: stay armed until real values are rendered.
+    const en = this._en = onEnter(this, () => { if (!this._eaShown) { en.armed = true; return; } paint(this.shadowRoot, this._ea, this._config?.animation !== false, ENTRY_BLOCKS); });
+    super.connectedCallback(); this._applyLook();
+  }
+  disconnectedCallback() { this._en?.dispose(); super.disconnectedCallback(); this._wxStop(); }
+
+  // ---------- entry animation ----------
+  _flush() {
+    const rendered = this._dirty.size > 0 && this._built && this._hass;
+    super._flush();
+    if (rendered) this._eaShown = true;
+    if (rendered && this._en) { if (!this._en.armed) paint(this.shadowRoot, this._ea, false); this._en.poke(); }
+  }
+  // Marks a number element for the count-up, read from the text it was just given (only right after a render, so it is
+  // the final text). Left unmarked when the text is not exactly the shared da-DK format + suffix (e.g. "—").
+  _markNum(el, d, suffix = "", key) {
+    if (!el) return;
+    const text = el.textContent || "", num = suffix && text.endsWith(suffix) ? text.slice(0, -suffix.length) : text;
+    const v = Number(num.replace(/\./g, "").replace(",", "."));
+    if (num && Number.isFinite(v) && entryNf(d).format(v) + suffix === text) {
+      el.dataset.ct = key; el.dataset.v = String(v);
+      if (el.dataset.d !== "int") el.dataset.d = String(d);   // the dial's integer part uses data-d="int" as its name (0 decimals)
+      if (suffix) el.dataset.s = suffix; else delete el.dataset.s;
+    } else delete el.dataset.ct;
+  }
+  _markRoom(index, refs) {
+    this._markNum(refs.temp, 1, "", `t${index}`);
+    if (refs.kind !== "zone") return;
+    this._markNum(refs.host.querySelector('[data-f="dial"] [data-d="int"]'), 0, "", `d${index}`);
+    const g = refs.gauges || {};
+    this._markNum(g.humidity?.querySelector("strong"), 0, " %", `h${index}`);
+    this._markNum(g.co2?.querySelector("strong"), 0, " ppm", `c${index}`);
+    this._markNum(g.valve?.querySelector("strong"), 0, " %", `v${index}`);
+    this._markNum(g.feels?.querySelector("strong"), 1, "°", `f${index}`);
+    this._markNum(g.battery?.querySelector("strong"), 0, " %", `b${index}`);
+  }
 
   // ---------- look (style / style_entity, shared/look.js) ----------
   _applyLook() {
@@ -659,6 +701,7 @@ class HARoomClimateCard extends HARadiatorOverviewCardV2 {
     if (refs.kind === "zone") this._renderZone(room, refs, model, index);
     else if (refs.kind === "sensor") this._renderTile(room, refs, model);
     else this._renderOutdoor(room, refs, model);
+    this._markRoom(index, refs);
   }
 
   _gauge(node, text, fraction, missing, low = false) {
@@ -1184,8 +1227,10 @@ class HARoomClimateCard extends HARadiatorOverviewCardV2 {
   _sunActive(room) { return isEnt(room.sun) && this._hass?.states?.[room.sun]?.state === "on"; }
 
   _renderSummary(models) {
+    const view0 = this._summary?.view;
     super._renderSummary(models);
     const sm = this._summary;
+    if (sm && sm.view !== view0) this._markNum(sm.avg, 1, "", "avg");
     this._renderInfo(sm);
     this._lastModels = models; this._bindAvgPop();
     this._renderHumidity(models);

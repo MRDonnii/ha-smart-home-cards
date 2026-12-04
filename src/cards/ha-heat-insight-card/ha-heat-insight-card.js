@@ -3,7 +3,7 @@
 // and month by month, with supply/return, where the heat goes and what it costs. Statistics are read once every ten
 // minutes; live figures are written into the existing DOM, so the page never jumps while you read.
 import { keepScroll } from "../shared/keep-scroll.js";
-import { countUp } from "../shared/count-up.js";
+import { entryConnect, entryDisconnect, entryRendered } from "../shared/count-up.js";
 import { fetchUsage, usageHtml, USAGE_STYLE } from "./usage.js";
 
 const VERSION = "1.6.0";
@@ -149,7 +149,12 @@ class HAHeatInsightCard extends HTMLElement {
     this._live();
   }
 
-  connectedCallback() { if (this._hass && this._config && (this._days || this._has("hero"))) this._render(); }
+  connectedCallback() {
+    // Entry animation (shared/entry-anim.js): blocks slide in, numbers count, the ring, the bars and the columns grow.
+    entryConnect(this, "section.hero,section.panel");
+    if (this._hass && this._config && (this._days || this._has("hero"))) this._render();
+  }
+  disconnectedCallback() { entryDisconnect(this); }
   getCardSize() { return 14; }
   getGridOptions() { return { rows: "auto", columns: 12, min_columns: 6 }; }
 
@@ -163,8 +168,7 @@ class HAHeatInsightCard extends HTMLElement {
       this._days = d.days; this._months = d.months; this._fc = d.fc; this._err = "";
     } catch (e) { this._err = String(e?.message || e); }
     this._busy = false;
-    this._render(!this._counted);
-    this._counted = true;
+    this._render();
     if (this._has("usage")) this._loadUsage();
   }
 
@@ -211,9 +215,9 @@ class HAHeatInsightCard extends HTMLElement {
     if (ent?.dataset.entity) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: ent.dataset.entity } }));
   }
 
-  _render(count = false) {
+  _render() {
     if (!this.shadowRoot || !this._config) return;
-    keepScroll(this, () => { this.shadowRoot.innerHTML = `<style>${STYLE}${USAGE_STYLE}</style>${this._html()}`; if (count) countUp(this.shadowRoot); });
+    keepScroll(this, () => { this.shadowRoot.innerHTML = `<style>${STYLE}${USAGE_STYLE}</style>${this._html()}`; entryRendered(this, this.shadowRoot, !!this._days); });
     this._live();
   }
 
@@ -259,11 +263,11 @@ class HAHeatInsightCard extends HTMLElement {
     const stat = (cls, label, value, sub, ent = "") => `<div class="stat ${cls}" ${ent ? `data-entity="${esc(ent)}"` : ""}><small>${label}</small><b>${value}</b><em>${sub}</em></div>`;
     // Wide screens only: the last 30 days between the power and the ring.
     const top = Math.max(1, ...(this._days || []).map((r) => r.kwh || 0));
-    const mini = this._days ? `<div class="mini" aria-hidden="true"><div>${this._days.map((r, i) => `<i class="${i === this._days.length - 1 ? "t" : ""}" style="height:${((r.kwh || 0) / top * 100).toFixed(0)}%"></i>`).join("")}</div><small>Forbrug pr. dag, seneste 30 dage · mest ${fmt(top)} kWh</small></div>` : "";
+    const mini = this._days ? `<div class="mini" aria-hidden="true"><div>${this._days.map((r, i) => `<i class="${i === this._days.length - 1 ? "t" : ""}" data-gr="y" style="height:${((r.kwh || 0) / top * 100).toFixed(0)}%"></i>`).join("")}</div><small>Forbrug pr. dag, seneste 30 dage · mest ${fmt(top)} kWh</small></div>` : "";
     const todaySub = [fcToday ? `ventet ${fmt(fcToday.kwh)} kWh` : "", yest ? `i går ${fmt(yest.kwh)}` : ""].filter(Boolean).join(" · ") || "&nbsp;";
     return `<section class="hero ${good ? "" : "bad"}"><div class="aurora"></div>
 <div class="top"><div class="now" data-entity="${esc(c.power || c.energy)}"><div class="eyebrow">${esc(c.hero_title || "Fjernvarme")}<span class="pill"><i></i><span data-live="status">—</span></span></div><div class="mega"><b data-live="power">—</b><span>kW</span></div><div class="sub">Effekt lige nu</div><div class="meta">${c.flow ? `<span><small>Vand</small><b data-live="flow">—</b></span>` : ""}${c.price ? `<span><small>Pris</small><b data-live="price">—</b></span>` : ""}${c.outside ? `<span data-entity="${esc(c.outside)}"><small>Ude</small><b data-live="outside">—</b></span>` : ""}${c.pressure ? `<span data-entity="${esc(c.pressure)}"><small>Tryk</small><b data-live="pressure">—</b></span>` : ""}</div></div>${mini}
-<div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true"><circle class="bg" cx="75" cy="75" r="${R}"/><circle class="arc" cx="75" cy="75" r="${R}" stroke-dasharray="${(C * k).toFixed(1)} ${C.toFixed(1)}"/><line class="tick" x1="75" y1="${75 + R - 9}" x2="75" y2="${75 + R + 9}"/></svg><div class="ring-in"><b ${known ? `data-count="${avg.toFixed(1)}" data-dec="1"` : ""}>${fmt(avg, 1)}</b><span>K afkøling</span><small>snit af 30 dage</small></div></div></div>
+<div class="ring"><svg viewBox="0 0 150 150" aria-hidden="true"><circle class="bg" cx="75" cy="75" r="${R}"/><circle class="arc" data-ring="hero" cx="75" cy="75" r="${R}" stroke-dasharray="${(C * k).toFixed(1)} ${C.toFixed(1)}"/><line class="tick" x1="75" y1="${75 + R - 9}" x2="75" y2="${75 + R + 9}"/></svg><div class="ring-in"><b ${known ? `data-count="${avg.toFixed(1)}" data-dec="1"` : ""}>${fmt(avg, 1)}</b><span>K afkøling</span><small>snit af 30 dage</small></div></div></div>
 <div class="pipe"><div class="end hot" data-entity="${esc(c.supply)}"><small>Frem</small><b data-live="supply">—</b></div><div class="tube"><span class="flowline"></span><div class="mid" data-entity="${esc(c.cooling || "")}"><b data-live="cool">—</b><small>afkøling lige nu</small></div></div><div class="end cold" data-entity="${esc(c.return)}"><small>Tilbage</small><b data-live="ret">—</b></div></div>
 <div class="stats">${stat("sh", "I dag", `<span data-live="today">—</span> <i>kWh</i> <u data-live="todaykr"></u>`, todaySub, c.today || c.energy)}${stat("sh", `${esc(month)} indtil nu`, f ? `${fmt(f.used)} <i>kWh</i> <u>${kr(f.used)}</u>` : "—", f ? `${fmt(f.used / f.total * 100)} % af det ventede` : "&nbsp;")}${stat("sw", `Forventet i ${esc(month)}`, f ? `${fmt(r10(f.total))} <i>kWh</i> <u>${Number.isFinite(price) ? `${fmt(r10(f.total * price))} kr` : ""}</u>` : "—", f ? `${fmt(r10(f.low))}–${fmt(r10(f.high))} kWh` : "&nbsp;")}${stat(good ? "sok" : "sbad", "Krav til afkøling", known ? `${good ? "▲" : "▼"} ${fmt(Math.abs(diff), 1)} <i>K ${good ? "over" : "under"}</i>` : "—", `kravet er ${fmt(g)} K`)}</div></section>`;
   }
@@ -278,7 +282,7 @@ class HAHeatInsightCard extends HTMLElement {
     const lab = (r, n) => { const d = new Date(r.start); return months ? MONTHS[d.getMonth()] : (rows.length - 1 - n) % 7 === 0 ? `${d.getDate()}/${d.getMonth() + 1}` : ""; };
     const bits = p ? [`${fmt(p.kwh)} kWh`, `${fmt(p.vol, 1)} m³`, Number.isFinite(p.supply) ? `frem ${fmt(p.supply, 1)}°` : "", Number.isFinite(p.ret) ? `tilbage ${fmt(p.ret, 1)}°` : ""].filter(Boolean).join(" · ") : "";
     return `<div class="readout">${p ? `<b>${esc(name(p))}</b><strong class="${p.dt < g ? "neg" : "pos"}">${Number.isFinite(p.dt) ? `${p.dt < g ? "▼" : "▲"} ${fmt(p.dt, 1)} K` : "intet forbrug"}</strong><span>${bits}</span>` : ""}</div>
-<div class="cols ${months ? "few" : ""}"><div class="goal" style="bottom:${(g / max * 100).toFixed(1)}%"><span>Krav ${fmt(g)} K</span></div>${rows.map((r, n) => `<button class="col ${n === i ? "sel" : ""}" data-col="${r.start}" aria-label="${esc(name(r))}: ${fmt(r.dt, 1)} K"><i class="${r.dt < g ? "neg" : "pos"}" style="height:${Number.isFinite(r.dt) ? (r.dt / max * 100).toFixed(1) : 0}%"></i></button>`).join("")}</div>
+<div class="cols ${months ? "few" : ""}"><div class="goal" style="bottom:${(g / max * 100).toFixed(1)}%"><span>Krav ${fmt(g)} K</span></div>${rows.map((r, n) => `<button class="col ${n === i ? "sel" : ""}" data-col="${r.start}" aria-label="${esc(name(r))}: ${fmt(r.dt, 1)} K"><i class="${r.dt < g ? "neg" : "pos"}" data-gr="y" style="height:${Number.isFinite(r.dt) ? (r.dt / max * 100).toFixed(1) : 0}%"></i></button>`).join("")}</div>
 <div class="xlab ${months ? "few" : ""}">${rows.map((r, n) => `<span>${lab(r, n)}</span>`).join("")}</div>`;
   }
 
@@ -297,11 +301,11 @@ class HAHeatInsightCard extends HTMLElement {
     const basis = [f.fcDays ? `vejrudsigten for ${f.fcDays} ${f.fcDays === 1 ? "dag" : "dage"}` : "", f.normalDays ? `normalt ${esc(name)}svejr de sidste ${f.normalDays} ${f.normalDays === 1 ? "dag" : "dage"}` : ""].filter(Boolean).join(" og ");
     return `<section class="panel"><div class="ph"><h3>Forventet forbrug i ${esc(name)}</h3><small>${basis ? `Bygger på jeres eget forbrug, ${basis}.` : "Sidste dag i måneden."}</small></div>
 <div class="exp"><div><b class="big" data-count="${Math.round(r10(f.total))}" data-dec="0">${fmt(r10(f.total))}</b><span class="unit">kWh</span></div>${Number.isFinite(price) ? `<div class="kr"><b>ca. ${fmt(r10(f.total * price))} kr</b><small>uden faste afgifter</small></div>` : ""}</div>
-<div class="prog"><i class="done" style="width:${pc(f.used)}"></i><i class="rest" style="left:${pc(f.used)};width:calc(${pc(f.total)} - ${pc(f.used)})"></i>${prev ? `<u style="left:${pc(prev.kwh)}"></u>` : ""}</div>
+<div class="prog"><i class="done" data-gr="x" data-k="prog" style="width:${pc(f.used)}"></i><i class="rest" style="left:${pc(f.used)};width:calc(${pc(f.total)} - ${pc(f.used)})"></i>${prev ? `<u style="left:${pc(prev.kwh)}"></u>` : ""}</div>
 <div class="lg"><span><i class="h"></i>Brugt indtil nu <b>${fmt(f.used)} kWh</b></span><span><i class="soft"></i>Ventet resten <b>${fmt(f.rest)} kWh</b></span>${prev ? `<span><i class="mark"></i>${esc(prevName)} <b>${fmt(prev.kwh)} kWh</b></span>` : ""}</div>
 <div class="chips"><span class="chip">Sandsynligvis mellem ${fmt(r10(f.low))} og ${fmt(r10(f.high))} kWh</span>${prev ? `<span class="chip">${fmt(Math.abs(r10(diff)))} kWh ${diff >= 0 ? "mere" : "mindre"} end ${esc(prevName)}</span>` : ""}${f.perDegree > 0 ? `<span class="chip">1 grad koldere koster ca. ${fmt(f.perDegree, 1)} kWh i døgnet</span>` : ""}</div>
 <div class="readout ex">${pick ? `<b>${pick.d}. ${esc(name)}</b><strong>${fmt(pick.kwh)} kWh</strong><span>${what[pick.kind]}${Number.isFinite(pick.temp) ? ` · ${fmt(pick.temp, 1)}° ude` : ""}</span>` : "<span>Tryk på en dag for detaljer.</span>"}</div>
-<div class="cols ecols">${f.days.map((d) => `<button class="col ${d.d === this._day ? "sel" : ""}" data-day="${d.d}" aria-label="${d.d}. ${esc(name)}: ${fmt(d.kwh)} kWh, ${what[d.kind]}"><i class="e ${d.kind}" style="height:${(d.kwh / max * 100).toFixed(1)}%;${d.kind === "today" ? `--done:${(d.done / d.kwh * 100).toFixed(0)}%` : ""}"></i></button>`).join("")}</div>
+<div class="cols ecols">${f.days.map((d) => `<button class="col ${d.d === this._day ? "sel" : ""}" data-day="${d.d}" aria-label="${d.d}. ${esc(name)}: ${fmt(d.kwh)} kWh, ${what[d.kind]}"><i class="e ${d.kind}" data-gr="y" style="height:${(d.kwh / max * 100).toFixed(1)}%;${d.kind === "today" ? `--done:${(d.done / d.kwh * 100).toFixed(0)}%` : ""}"></i></button>`).join("")}</div>
 <div class="xlab">${f.days.map((d) => `<span>${d.d === 1 || d.d % 7 === 0 ? d.d : ""}</span>`).join("")}</div>
 <div class="lg"><span><i class="h"></i>Brugt</span><span><i class="soft"></i>Efter vejrudsigten</span><span><i class="faint"></i>Normalt vejr</span></div></section>`;
   }

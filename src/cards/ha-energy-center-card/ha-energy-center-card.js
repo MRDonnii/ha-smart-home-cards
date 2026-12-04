@@ -28,6 +28,7 @@ import { HeatSection } from "./sections/heat.js";
 import { WaterSection } from "./sections/water.js";
 import { EvSection } from "./sections/ev.js";
 import { BillSection } from "./sections/bill.js";
+import { onEnter, paint } from "../../shared/entry-anim.js";
 
 const VERSION = "0.4.0";
 const CARD_TAG = "ha-energy-center-card";
@@ -172,11 +173,26 @@ class HaEnergyCenterCard extends HTMLElement {
       for (const el of this._lazy.keys()) this._lazyIo.observe(el);
     }
     this._current()?.section.flow?.connect();
+    // Entry animation when the view is entered: the tab's blocks fade in one after another, the heroes count up
+    // and draw (premium.js EcHero.enter). The tab-switch fade (.panel.enter) would replay on re-attach, so it goes.
+    this.shadowRoot?.querySelectorAll(".panel.enter").forEach((p) => p.classList.remove("enter"));
+    this._ea = {};
+    this._en?.dispose();
+    this._en = onEnter(this, () => this._enterView());
+    if (this._current()?.built) this._en.poke();
     this._updateActivity();
+  }
+
+  _enterView() {
+    const entry = this._current();
+    if (!entry?.built) { this._en.armed = true; return; } // no content yet: play when the section is built
+    paint(entry.el, this._ea, true, ".layout > *");
+    entry.el.querySelectorAll("ec-hero").forEach((h) => h.enter?.());
   }
 
   disconnectedCallback() {
     this._connected = false;
+    this._en?.dispose();
     document.removeEventListener("visibilitychange", this._onVisibility);
     this._io?.disconnect();
     this._io = undefined;
@@ -253,6 +269,7 @@ class HaEnergyCenterCard extends HTMLElement {
     this.metrics.flushes += 1;
     const entry = this._ensureSection(this._tab);
     if (entry) this._updateSection(entry, false);
+    if (entry?.built) this._en?.poke();
     if (this._dlg?.open) (this._dlgMode === "units" ? this._units?.update() : this._updateDialog());
     this.metrics.lastUpdateMs = performance.now() - t0;
   }

@@ -1,3 +1,5 @@
+import { onEnter, paint } from "../../shared/entry-anim.js";
+
 const VERSION = "0.2.0";
 
 class HAKioskServerCard extends HTMLElement {
@@ -18,6 +20,22 @@ class HAKioskServerCard extends HTMLElement {
       actions: [],
     };
   }
+  connectedCallback() {
+    // Entry animation: numbers count up, bars grow, tiles slide in (shared/entry-anim.js).
+    this._ea = {}; this._en?.dispose();
+    this._en = onEnter(this, () => paint(this.shadowRoot, this._ea, true));
+    if (this._hass) this._en.poke();
+  }
+
+  disconnectedCallback() {
+    this._en?.dispose();
+  }
+
+  // Count-up markers for a number whose text is nf(d)(v) + suffix.
+  _ct(key, v, d = 0, s = "") {
+    return Number.isFinite(v) ? ` data-ct="${key}" data-v="${v}" data-d="${d}"${s ? ` data-s="${this._esc(s)}"` : ""}` : "";
+  }
+
   setConfig(config) {
     this._config = { title: "Kiosk-pc", actions: [], ...config };
     this._render();
@@ -144,19 +162,19 @@ class HAKioskServerCard extends HTMLElement {
     if (!Number.isFinite(pct)) return "var(--secondary-text-color)";
     return pct >= 85 ? "var(--danger)" : pct >= 65 ? "var(--warn)" : "var(--good)";
   }
-  _statTile(label, value, icon) {
-    return `<div class="stat-tile"><ha-icon icon="${this._esc(icon)}"></ha-icon><span class="stat-text"><b>${this._esc(value)}</b><span>${this._esc(label)}</span></span></div>`;
+  _statTile(label, value, icon, ct = "") {
+    return `<div class="stat-tile" data-rv><ha-icon icon="${this._esc(icon)}"></ha-icon><span class="stat-text"><b${ct}>${this._esc(value)}</b><span>${this._esc(label)}</span></span></div>`;
   }
   _gauge(label, id, unit) {
     const v = this._num(id);
     const color = this._barColor(v);
-    return `<div class="gauge" data-more="${this._esc(id)}">
-      <div class="gauge-head"><span>${this._esc(label)}</span><b style="color:${color}">${Number.isFinite(v) ? `${this._fmt(v, 1)}${unit}` : "—"}</b></div>
-      <div class="track"><i style="width:${Math.min(100, v || 0)}%;background:${color}"></i></div>
+    return `<div class="gauge" data-rv data-more="${this._esc(id)}">
+      <div class="gauge-head"><span>${this._esc(label)}</span><b style="color:${color}"${this._ct("g:" + id, v, 1, unit)}>${Number.isFinite(v) ? `${this._fmt(v, 1)}${unit}` : "—"}</b></div>
+      <div class="track"><i data-gr="x" data-k="gb:${this._esc(id)}" style="width:${Math.min(100, v || 0)}%;background:${color}"></i></div>
     </div>`;
   }
-  _infoChip(label, value) {
-    return `<div class="info-chip"><span>${this._esc(label)}</span><b>${this._esc(value)}</b></div>`;
+  _infoChip(label, value, ct = "") {
+    return `<div class="info-chip"><span>${this._esc(label)}</span><b${ct}>${this._esc(value)}</b></div>`;
   }
   _runAction(action) {
     if (!action?.entity) return;
@@ -259,14 +277,14 @@ class HAKioskServerCard extends HTMLElement {
         <span class="pill">${healthy ? "Online" : "Offline"}</span>
       </div>
       <div class="stat-grid">
-        ${this._statTile("CPU", Number.isFinite(cpu) ? `${this._fmt(cpu, 1)}%` : "—", "mdi:cpu-64-bit")}
-        ${this._statTile("RAM", Number.isFinite(ram) ? `${this._fmt(ram, 1)}%` : "—", "mdi:memory")}
-        ${this._statTile("Temp", Number.isFinite(temp) ? `${this._fmt(temp, 1)}°C` : "—", "mdi:thermometer")}
+        ${this._statTile("CPU", Number.isFinite(cpu) ? `${this._fmt(cpu, 1)}%` : "—", "mdi:cpu-64-bit", this._ct("cpu", cpu, 1, "%"))}
+        ${this._statTile("RAM", Number.isFinite(ram) ? `${this._fmt(ram, 1)}%` : "—", "mdi:memory", this._ct("ram", ram, 1, "%"))}
+        ${this._statTile("Temp", Number.isFinite(temp) ? `${this._fmt(temp, 1)}°C` : "—", "mdi:thermometer", this._ct("temp", temp, 1, "°C"))}
         ${this._statTile("Oppetid", this._uptime(c.uptime_entity), "mdi:clock-outline")}
         ${this._statTile("Chrome", this._on(c.chrome_entity) || this._s(c.chrome_entity) === "on" ? "Kører" : this._s(c.chrome_entity) || "—", "mdi:google-chrome")}
         ${this._statTile("Opgraderinger", this._s(c.upgrades_entity) || "0", "mdi:package-up")}
         ${this._statTile("Sidst aktiv", this._relTime(c.last_active_entity), "mdi:motion-sensor")}
-        ${this._statTile("Effekt", Number.isFinite(power) ? `${this._fmt(power)} W` : "—", "mdi:flash")}
+        ${this._statTile("Effekt", Number.isFinite(power) ? `${this._fmt(power)} W` : "—", "mdi:flash", this._ct("power", power, 0, " W"))}
       </div>
 
       ${
@@ -357,6 +375,7 @@ class HAKioskServerCard extends HTMLElement {
         });
       });
     });
+    if (this._en && this._hass) { if (!this._en.armed) paint(this.shadowRoot, this._ea, false); this._en.poke(); }
   }
   getCardSize() {
     return 18;

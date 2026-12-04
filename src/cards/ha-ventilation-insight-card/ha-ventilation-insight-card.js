@@ -3,7 +3,7 @@
 // against their limits, a week of temperatures, month by month and the unit's condition. Read only: the controls stay in
 // the unit's own card. Same look as the heat insight card.
 import { keepScroll } from "../shared/keep-scroll.js";
-import { countUp } from "../shared/count-up.js";
+import { entryConnect, entryDisconnect, entryRendered } from "../shared/count-up.js";
 import { STYLE as BASE } from "../ha-heat-insight-card/ha-heat-insight-card.js";
 import "../ha-energy-center-card/components/premium.js";
 
@@ -59,7 +59,12 @@ class HAVentilationInsightCard extends HTMLElement {
     if (u?.card && Date.now() - u.at > 300000 && !u.u.off) u.load();
     this._live();
   }
-  connectedCallback() { if (this._config) this._render(); }
+  connectedCallback() {
+    // Entry animation (shared/entry-anim.js): blocks slide in, the efficiency ring draws and the day bars grow.
+    entryConnect(this, "section.hero,section.panel");
+    if (this._config) this._render();
+  }
+  disconnectedCallback() { entryDisconnect(this); }
   getCardSize() { return 12; }
   getGridOptions() { return { rows: "auto", columns: 12, min_columns: 6 }; }
   _has(p) { return !Array.isArray(this._config.show) || this._config.show.includes(p); }
@@ -71,20 +76,19 @@ class HAVentilationInsightCard extends HTMLElement {
     this._busy = true; this._at = Date.now();
     try { this._d = await load(this._hass, this._config); this._err = ""; } catch (e) { this._err = String(e?.message || e); }
     this._busy = false;
-    this._render(!this._counted);
-    this._counted = true;
+    this._render();
   }
 
-  _render(count = false) {
+  _render() {
     if (!this.shadowRoot) return;
     const keep = this.shadowRoot.querySelector("ec-usage");
     keepScroll(this, () => {
       this.shadowRoot.innerHTML = `<style>${BASE}${STYLE}</style><div class="hi">${this._html()}</div>`;
       const slot = this.shadowRoot.querySelector("[data-usage]");
       if (slot && this._hass) { if (keep?.card) slot.replaceWith(keep); else this._mountUsage(slot); }
-      if (count) countUp(this.shadowRoot);
     });
     this._live();
+    entryRendered(this, this.shadowRoot, !!(this._d || this._err));
   }
 
   /** The use chart from the energy center, fed with this card's own entities. */
@@ -146,8 +150,8 @@ class HAVentilationInsightCard extends HTMLElement {
     const duct = (cls, a, ak, b, bk, mid) => `<div class="duct ${cls}"><div class="end" data-entity="${esc(c[ak])}"><small>${a}</small><b data-live="${ak}">—</b></div><div class="tube"><span class="flowline"></span>${mid}</div><div class="end cold" data-entity="${esc(c[bk])}"><small>${b}</small><b data-live="${bk}">—</b></div></div>`;
     return `<section class="hero"><div class="aurora"></div>
 <div class="top"><div class="now" data-entity="${esc(c.airflow || c.extract_percent || "")}"><div class="eyebrow">${esc(c.title)}<span class="pill"><i></i><span data-live="status">—</span></span></div><div class="mega"><b data-live="mega">—</b><span>${c.airflow ? "m³/h" : "%"}</span></div><div class="sub">${c.airflow ? "Frisk luft ind lige nu" : "Udsugning lige nu"}</div><div class="meta">${c.extract_percent ? `<span><small>Udsugning</small><b data-live="ex">—</b></span>` : ""}${c.supply_percent ? `<span><small>Indblæsning</small><b data-live="su">—</b></span>` : ""}${c.power ? `<span><small>Strøm</small><b data-live="power">—</b></span>` : ""}</div></div>
-<div class="mini">${d ? `<div>${d.days.map((r, i) => `<i class="${i === d.days.length - 1 ? "t" : ""}" style="height:${Math.max(2, (r.rec || 0) / Math.max(1e-6, ...d.days.map((x) => x.rec || 0)) * 100).toFixed(0)}%"></i>`).join("")}</div><small>Genvundet varme pr. dag, seneste 30 dage</small>` : ""}</div>
-<div class="ring" ${c.efficiency ? `data-entity="${esc(c.efficiency)}"` : "hidden"}><svg viewBox="0 0 150 150" aria-hidden="true"><circle class="bg" cx="75" cy="75" r="62"/><circle class="arc" cx="75" cy="75" r="62" stroke-dasharray="0 999"/></svg><div class="ring-in"><b><span data-live="eff">—</span><s>%</s></b><span>genvinding</span><small>af varmen</small></div></div></div>
+<div class="mini">${d ? `<div>${d.days.map((r, i) => `<i class="${i === d.days.length - 1 ? "t" : ""}" data-gr="y" style="height:${Math.max(2, (r.rec || 0) / Math.max(1e-6, ...d.days.map((x) => x.rec || 0)) * 100).toFixed(0)}%"></i>`).join("")}</div><small>Genvundet varme pr. dag, seneste 30 dage</small>` : ""}</div>
+<div class="ring" ${c.efficiency ? `data-entity="${esc(c.efficiency)}"` : "hidden"}><svg viewBox="0 0 150 150" aria-hidden="true"><circle class="bg" cx="75" cy="75" r="62"/><circle class="arc" data-ring="eff" cx="75" cy="75" r="62" stroke-dasharray="0 999"/></svg><div class="ring-in"><b><span data-live="eff">—</span><s>%</s></b><span>genvinding</span><small>af varmen</small></div></div></div>
 <div class="ducts">${duct("in", "Ude", "outdoor", "Ind i huset", "supply", c.before ? `<div class="mid" data-entity="${esc(c.before)}"><b data-live="before">—</b><small>efter veksleren</small></div>` : `<div class="mid"><b>Frisk luft</b></div>`)}${duct("out", "Fra huset", "extract", "Ud igen", c.exhaust ? "exhaust" : "outdoor", `<div class="mid"><b>Brugt luft</b><small>afgiver sin varme</small></div>`)}</div>
 <div class="stats">${stat("", "Genvundet i dag", `${fmt(t.rec, 1)} <i>kWh</i> <u>${kr((t.rec || 0) * hp)}</u>`, y ? `i går ${fmt(y.rec, 1)} kWh` : "", c.recovered_energy)}${stat("sok", `${esc(month)} indtil nu`, `${fmt(m.rec, 1)} <i>kWh</i> <u>${kr(mv.net)}</u>`, Number.isFinite(mv.factor) ? `${fmt(mv.factor)} gange strømmen` : "sparet minus strøm", c.recovered_energy)}${c.co2 ? stat("", "Luften", `<span data-live="co2">—</span>`, `<span data-live="co2t">—</span>${c.co2_room ? ` · <span data-live="co2r"></span>` : ""}`, c.co2) : ""}${c.filter ? stat("", "Filter", `<span data-live="filter">—</span>`, `<span data-live="filterh"></span>`, c.filter) : ""}</div></section>`;
   }

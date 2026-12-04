@@ -4,6 +4,7 @@
  * Reads long-term statistics for one sensor (`entity`, no default) via recorder/statistics_during_period.
  * No external libraries: the charts are plain SVG.
  */
+import { onEnter, paint } from "../../shared/entry-anim.js";
 import { MONTHS, MONTHS_LONG, fmt, fmtPct, esc, buildSeries, computeModel, niceMax } from "./series.js";
 
 const CARD_TAG = "ha-elforbrug-historik-card";
@@ -110,6 +111,10 @@ const TEMPLATE = `
   <p class="note" data-ref="note"></p>
 </section>`;
 
+/** Count-up marker for a KPI figure (entry animation); only when fmt() shows a number. */
+const ct = (key, v, p = "") => (Number.isFinite(v) ? ` data-ct="${key}" data-v="${v}"${p ? ` data-p="${p}"` : ""}` : "");
+const BLOCKS = ".hero-item, .ctrl, .chart";
+
 class HaElforbrugHistorikCard extends HTMLElement {
   constructor() {
     super();
@@ -149,6 +154,14 @@ class HaElforbrugHistorikCard extends HTMLElement {
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
 
   connectedCallback() {
+    // Entry animation: KPI figures count up, blocks fade in, the chart wipes in. Waits for the statistics (Claude AI).
+    this._ea = {};
+    this._en?.dispose();
+    this._en = onEnter(this, () => {
+      if (!this._ready) { this._en.armed = true; return; } // still "Henter historik …": play when the data is drawn
+      paint(this.shadowRoot, this._ea, true, BLOCKS);
+    });
+    if (this._ready) this._en.poke();
     this._ro.observe(this._ref("chart"));
     this._timer = setInterval(() => { if (!document.hidden) this._load(); }, 30 * 60 * 1000);
     this._vis = () => { if (!document.hidden && this._stale()) this._load(); };
@@ -157,6 +170,7 @@ class HaElforbrugHistorikCard extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._en?.dispose();
     this._ro.disconnect();
     clearInterval(this._timer);
     document.removeEventListener("visibilitychange", this._vis);
@@ -199,6 +213,7 @@ class HaElforbrugHistorikCard extends HTMLElement {
       this._ref("kpis").innerHTML = "";
       this._ref("years").innerHTML = "";
       this._ref("note").textContent = "";
+      this._ready = false;
       chart.innerHTML = !this.config.entity ? `<div class="state">Vælg en energisensor (<b>entity</b>) i kortets opsætning.</div>` : `<div class="state">${this._error ? `Kunne ikke hente historikken (${esc(this._error)}).` : `Ingen statistik endnu for <b>${esc(this.config.entity)}</b>.`}</div>`;
       return;
     }
@@ -209,6 +224,8 @@ class HaElforbrugHistorikCard extends HTMLElement {
     const latest = this._series.latest;
     const source = this.config.source ? `Kilde: ${String(this.config.source).trim().replace(/\.$/, "")}. ` : "";
     this._ref("note").textContent = `${source}Den igangværende måned (${MONTHS_LONG[new Date().getMonth()]}) er foreløbig og tæller ikke med i sammenligningerne.` + (latest ? ` Seneste data: ${MONTHS_LONG[latest.m]} ${latest.y}.` : "");
+    this._ready = true;
+    if (this._en) { if (!this._en.armed) paint(this.shadowRoot, this._ea, false); this._en.poke(); }
   }
 
   _renderKpis() {
@@ -216,11 +233,11 @@ class HaElforbrugHistorikCard extends HTMLElement {
     const m = computeModel(this._series, now);
     const tone = (d) => (d == null ? "tone-muted" : d > 3 ? "tone-bad" : d < -3 ? "tone-ok" : "tone-muted");
     const items = [];
-    items.push(`<div class="hero-item tone-el"><span class="hi-label">Seneste 12 mdr</span><span class="hi-val num"><b>${fmt(m.last12)}</b><small>kWh</small></span><span class="hi-sub ${tone(m.last12Delta)}"><span class="d">${fmtPct(m.last12Delta)}</span> mod 12 mdr før</span></div>`);
-    items.push(`<div class="hero-item tone-heat"><span class="hi-label">I år hidtil</span><span class="hi-val num"><b>${fmt(m.ytd)}</b><small>kWh</small></span><span class="hi-sub ${tone(m.ytdDelta)}">${m.ytdMonths ? `<span class="d">${fmtPct(m.ytdDelta)}</span> mod samme ${m.ytdMonths} mdr sidste år` : "Ingen hele måneder endnu"}</span></div>`);
-    items.push(`<div class="hero-item tone-ev"><span class="hi-label">Gennemsnit pr. måned</span><span class="hi-val num"><b>${fmt(m.avg12)}</b><small>kWh</small></span><span class="hi-sub">${m.peak ? `Højest: ${MONTHS_LONG[m.peak.m]} ${m.peak.y} (${fmt(m.peak.v)} kWh)` : ""}</span></div>`);
+    items.push(`<div class="hero-item tone-el"><span class="hi-label">Seneste 12 mdr</span><span class="hi-val num"><b${ct("l12", m.last12)}>${fmt(m.last12)}</b><small>kWh</small></span><span class="hi-sub ${tone(m.last12Delta)}"><span class="d">${fmtPct(m.last12Delta)}</span> mod 12 mdr før</span></div>`);
+    items.push(`<div class="hero-item tone-heat"><span class="hi-label">I år hidtil</span><span class="hi-val num"><b${ct("ytd", m.ytd)}>${fmt(m.ytd)}</b><small>kWh</small></span><span class="hi-sub ${tone(m.ytdDelta)}">${m.ytdMonths ? `<span class="d">${fmtPct(m.ytdDelta)}</span> mod samme ${m.ytdMonths} mdr sidste år` : "Ingen hele måneder endnu"}</span></div>`);
+    items.push(`<div class="hero-item tone-ev"><span class="hi-label">Gennemsnit pr. måned</span><span class="hi-val num"><b${ct("avg", m.avg12)}>${fmt(m.avg12)}</b><small>kWh</small></span><span class="hi-sub">${m.peak ? `Højest: ${MONTHS_LONG[m.peak.m]} ${m.peak.y} (${fmt(m.peak.v)} kWh)` : ""}</span></div>`);
     const f = m.forecast;
-    items.push(`<div class="hero-item tone-warn"><span class="hi-label">Forventet ${f ? MONTHS_LONG[f.m] : "næste måned"}</span><span class="hi-val num"><b>${f ? "ca. " + fmt(Math.round(f.value / 10) * 10) : "–"}</b><small>kWh</small></span><span class="hi-sub">${f ? `${MONTHS[f.m]} ${f.y - 1}: ${fmt(f.base)} kWh · tendens ${fmtPct((f.ratio - 1) * 100)}` : "For lidt data"}</span></div>`);
+    items.push(`<div class="hero-item tone-warn"><span class="hi-label">Forventet ${f ? MONTHS_LONG[f.m] : "næste måned"}</span><span class="hi-val num"><b${f ? ct("fc", Math.round(f.value / 10) * 10, "ca. ") : ""}>${f ? "ca. " + fmt(Math.round(f.value / 10) * 10) : "–"}</b><small>kWh</small></span><span class="hi-sub">${f ? `${MONTHS[f.m]} ${f.y - 1}: ${fmt(f.base)} kWh · tendens ${fmtPct((f.ratio - 1) * 100)}` : "For lidt data"}</span></div>`);
     this._ref("kpis").innerHTML = items.join("");
   }
 
@@ -283,7 +300,7 @@ class HaElforbrugHistorikCard extends HTMLElement {
     const per = values[0].length;
     const bw = Math.max(3, Math.min(34, (gw * 0.78) / per));
     const y = (v) => pad.t + ph - (v / max) * ph;
-    let s = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${month ? "Elforbrug pr. måned" : "Elforbrug pr. år"}">`;
+    let s = `<svg data-gr="clip" viewBox="0 0 ${w} ${h}" role="img" aria-label="${month ? "Elforbrug pr. måned" : "Elforbrug pr. år"}">`;
     s += `<defs><pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="none"/><line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="2" opacity=".5"/></pattern></defs>`;
     s += `<g class="grid axis">`;
     for (let i = 0; i <= 4; i++) {

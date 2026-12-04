@@ -11,6 +11,7 @@
 //   charts: [temperature, precipitation, wind, clouds, atmosphere, water, pressure, month]  # which, in that order
 
 import { LUX_ACCENT } from "../../shared/lux.js";
+import { onEnter, paint, animOn } from "../../shared/entry-anim.js";
 
 const VERSION = "1.0.1";
 const H = 3600e3;
@@ -129,10 +130,28 @@ class HAWeatherChartsCard extends HTMLElement {
     }
     this._ro.observe(this);
     if (this._hass && !this._fcSub && this._hass.states[this._config?.weather]) this._subscribeForecast();
+    this._ea = {}; this._en?.dispose(); this._en = null;
+    this._entry();
   }
+
+  // Entry animation waits for the history, so the panels do not fly in as "Ingen data endnu". onEnter is only
+  // created then, because its IntersectionObserver would otherwise fire on the empty panels by itself.
+  _entry() {
+    if (!this._ea || !this.isConnected || !this._ready()) return;
+    if (!this._en) this._en = onEnter(this, () => {
+      paint(this.shadowRoot, this._ea, true, "section.p");
+      // Back on the view: let the panels' own draw-in (CSS) play again instead of showing them still.
+      if (animOn()) this.shadowRoot.querySelectorAll(".p[still]").forEach((p) => p.removeAttribute("still"));
+    });
+    else if (!this._en.armed) paint(this.shadowRoot, this._ea, false);
+    this._en.poke();
+  }
+
+  _ready() { return !!this._hass && !this._loading && (this._histDone || !this._hass.callWS); }
 
   disconnectedCallback() {
     this._ro?.disconnect();
+    this._en?.dispose(); this._en = null;
     this._fcSub?.then((unsub) => unsub?.()).catch(() => {}); this._fcSub = null;
   }
 
@@ -196,7 +215,7 @@ class HAWeatherChartsCard extends HTMLElement {
       }
     }
     this._hist = { ...day, ...week }; this._month = month;
-    this._loading = false;
+    this._loading = false; this._histDone = true;
     this._scheduleRender();
   }
 
@@ -346,6 +365,7 @@ class HAWeatherChartsCard extends HTMLElement {
     grid.querySelectorAll("[data-chart]").forEach((p) => { if (!order.includes(p.dataset.chart)) p.remove(); });
     order.forEach((k) => grid.appendChild(grid.querySelector(`[data-chart="${k}"]`)));
     grid.style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`;
+    this._entry();
   }
 
   _panel(key, ch, W) {

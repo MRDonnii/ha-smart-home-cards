@@ -115,7 +115,7 @@ export function paint(root, store, enter, blocks = '') {
     const key = el.dataset.ct, to = parseFloat(el.dataset.v), d = +el.dataset.d || 0, prev = store[key];
     if (!Number.isFinite(to)) continue;
     store[key] = to; el._eaV = enter ? 0 : prev;
-    if (!on || (!enter && prev == null)) continue;
+    if (!on || (!enter && (prev == null || prev === to))) continue; // unchanged: leave a running count-up alone
     countUp(el, enter ? 0 : prev, to, v => (el.dataset.p || '') + nf(d).format(v) + (el.dataset.s || ''), { delay: enter ? delayOf(el) / 3 : 0 });
   }
   const ys = new Map();
