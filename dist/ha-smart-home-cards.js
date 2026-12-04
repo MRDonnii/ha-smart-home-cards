@@ -90996,33 +90996,7 @@ var VP_CSS = `
 .day .rng{position:relative;height:5px;border-radius:5px;background:rgba(255,255,255,.07)}
 .day .rng i{position:absolute;top:0;bottom:0;border-radius:5px}.day .rng em{position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #0c0e14}
 
-/* ---------------- SIKKERHED ---------------- */
-.alarm{--acc:var(--c,var(--emer));display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
-.alarm.trig{animation:tin .9s both,alm 1.1s ease-in-out infinite}@keyframes alm{50%{box-shadow:0 0 0 1px var(--red),0 0 50px -6px var(--red)}}
-.sh{position:relative;width:110px;height:110px;border-radius:34px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
-.sh::before,.sh::after{content:"";position:absolute;inset:-8px;border-radius:40px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);animation:rng2 3s ease-out infinite}
-.sh::after{animation-delay:1.5s}@keyframes rng2{from{opacity:.9;transform:scale(.9)}to{opacity:0;transform:scale(1.25)}}
-.alarm .st{font-size:clamp(26px,2.6vw,36px);font-weight:400;letter-spacing:-.02em}.alarm .sub{color:var(--mut);font-size:13px;margin-top:6px}
-.arm{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
-.arm button{appearance:none;border:0;cursor:pointer;padding:13px 6px;border-radius:15px;font-weight:600;font-size:13px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--hair);transition:all .3s}
-.arm button.on{background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}
-@media(max-width:600px){.alarm{grid-template-columns:1fr;justify-items:start}.sh{width:80px;height:80px;border-radius:26px}.arm{width:100%}}
-.lockc{--acc:var(--c,var(--emer));display:flex;flex-direction:column}
-.lockbtn{appearance:none;border:0;cursor:pointer;margin:6px auto 0;width:120px;height:120px;border-radius:50%;display:grid;place-items:center;color:var(--c);
-  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 30%,transparent),color-mix(in srgb,var(--c) 8%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 40%,transparent),0 20px 40px -20px var(--c);transition:transform .3s}
-.lockbtn:active{transform:scale(.94)}
-.lockc .st{text-align:center;margin-top:14px;font-size:18px;font-weight:500}.lockc .sub{text-align:center;color:var(--mut);font-size:12px;margin-top:4px}
-.drs{display:grid;gap:6px}
-.dr{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:11px 12px;border-radius:15px;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px var(--hair);transition:all .4s}
-.dr .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--emer);background:rgba(107,227,168,.12)}
-.dr b{display:block;font-size:13.5px;font-weight:500}.dr small{font-size:11px;color:var(--mut)}
-.dr .s{font-size:11.5px;font-weight:600;color:var(--emer)}
-.dr.open{background:rgba(255,158,122,.08);box-shadow:inset 0 0 0 1px rgba(255,158,122,.35)}.dr.open .ic{color:var(--coral);background:rgba(255,158,122,.14)}.dr.open .s{color:var(--coral)}
-.dr.long{animation:alm2 1.6s infinite}@keyframes alm2{50%{box-shadow:inset 0 0 0 1px var(--red),0 0 24px -8px var(--red)}}
-.alerts{display:grid;gap:6px}
-.al{display:flex;gap:12px;align-items:center;padding:11px 12px;border-radius:15px;background:color-mix(in srgb,var(--c) 9%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent);color:var(--c)}
-.al b{display:block;color:var(--ink);font-size:13px;font-weight:500}.al small{color:var(--mut);font-size:11px}
-.calm{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:rgba(107,227,168,.07);color:var(--emer);font-size:13px}
+/* ---------------- SIKKERHED: styles live in security.js ---------------- */
 .photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 @media(max-width:600px){.photos{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ph{appearance:none;border:0;padding:0;cursor:pointer;position:relative;aspect-ratio:4/3;border-radius:15px;overflow:hidden;background:#06070b;box-shadow:inset 0 0 0 1px var(--hair)}
@@ -91099,6 +91073,8 @@ var VI = {
   cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
   printer: '<path d="M7 8V3h10v5"/><rect x="3" y="8" width="18" height="9" rx="2"/><path d="M7 14h10v7H7z"/>',
   backup: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+  home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>',
+  doorOpen: '<path d="M4 21h16M6 21V4.5A1.5 1.5 0 0 1 7.5 3H15"/><path d="m11 4.2 7-1.2v18l-7-1.2Z"/><path d="M13.5 12.5h.01"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   back: '<path d="M10 7 5 12l5 5M5 12h14"/>',
   update: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>'
@@ -91133,6 +91109,10 @@ var VBase = class extends HTMLElement {
   static normalize(c2) {
     return c2;
   }
+  /** Extra styles of one page card, added after the shared ones. */
+  static get css() {
+    return "";
+  }
   setConfig(c2) {
     this.cfg = c2 || {};
     this._c = this.constructor.normalize(this.cfg);
@@ -91150,7 +91130,7 @@ var VBase = class extends HTMLElement {
     if (!this._c) this._c = this.constructor.normalize(this.cfg || {});
     if (!this._r) {
       this._r = this.attachShadow({ mode: "open" });
-      this._r.innerHTML = `<style>${VP_CSS}</style><div class="g" id="g"></div>`;
+      this._r.innerHTML = `<style>${VP_CSS}${this.constructor.css}</style><div class="g" id="g"></div>`;
       this.build();
     }
     const t = Date.now();
@@ -91509,27 +91489,156 @@ var ThWeatherPageCard = class extends VBase {
   }
 };
 
+// src/cards/th-pages/security-styles.js
+var SECURITY_CSS = `
+.t{padding:clamp(18px,1.6vw,24px)}
+.hd{font-size:10.5px}.hd .ic{width:28px;height:28px}
+.pill{display:inline-flex;align-items:center;justify-content:center;padding:7px 13px;border-radius:99px;font-size:12.5px;font-weight:600;white-space:nowrap;color:var(--c);
+  background:color-mix(in srgb,var(--c) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 32%,transparent)}
+/* alarm */
+.hero{--acc:var(--c,var(--emer));--c:var(--ice);display:flex;flex-direction:column}
+.hero.trig{animation:tin .9s both,alm 1.1s ease-in-out infinite}@keyframes alm{50%{box-shadow:0 0 0 1px var(--red),0 0 50px -6px var(--red)}}
+.aur{position:absolute;inset:-25%;z-index:-1;filter:blur(56px);opacity:.6;pointer-events:none}
+.aur i{position:absolute;width:52%;height:62%;border-radius:50%;animation:float 24s ease-in-out infinite;transition:background 2s}
+.aur i:nth-child(1){left:6%;top:12%;background:radial-gradient(circle,color-mix(in srgb,var(--c) 55%,transparent),transparent 65%)}
+.aur i:nth-child(2){right:4%;bottom:6%;background:radial-gradient(circle,rgba(232,195,126,.22),transparent 65%);animation-delay:-9s;animation-duration:30s}
+@keyframes float{33%{transform:translate(8%,6%) scale(1.1)}66%{transform:translate(-6%,-4%) scale(.92)}}
+.htop{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.kick{font-size:10.5px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}
+#achip{--c:inherit;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent)}
+.hmain{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:center;margin-top:18px}
+.sh{position:relative;width:104px;height:104px;border-radius:32px;display:grid;place-items:center;color:var(--c);
+  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 26%,transparent),color-mix(in srgb,var(--c) 7%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 35%,transparent),0 18px 40px -22px var(--c)}
+.sh::before,.sh::after{content:"";position:absolute;inset:-7px;border-radius:38px;border:1px solid color-mix(in srgb,var(--c) 40%,transparent);animation:rng2 3.2s ease-out infinite}
+.sh::after{animation-delay:1.6s}@keyframes rng2{from{opacity:.9;transform:scale(.92)}to{opacity:0;transform:scale(1.22)}}
+.hero .st{font-size:clamp(28px,2.8vw,42px);font-weight:300;letter-spacing:-.03em;line-height:1.08}
+.hero .sub{color:var(--mut);font-size:14px;line-height:1.45;margin-top:8px}.hero .sub b{color:var(--ink);font-weight:600}
+.hero .sub span{display:block;font-size:12.5px;color:var(--faint);margin-top:4px}
+.arm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:auto;padding-top:22px}
+.arm button{appearance:none;border:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:104px;padding:14px 8px;border-radius:20px;text-align:center;
+  background:rgba(10,12,18,.38);box-shadow:inset 0 0 0 1px var(--hair);transition:background .35s,box-shadow .35s,transform .2s}
+.arm button:hover{background:rgba(255,255,255,.07)}.arm button:active{transform:scale(.97)}
+.arm .bi{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--mut);background:rgba(255,255,255,.06);transition:all .35s}
+.arm b{font-size:16px;font-weight:600}.arm small{font-size:11.5px;color:var(--mut);line-height:1.3}
+.arm button.on{background:color-mix(in srgb,var(--c) 17%,rgba(10,12,18,.4));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 60%,transparent),0 14px 30px -18px var(--c)}
+.arm button.on b{color:var(--c)}.arm button.on .bi{color:#0b1118;background:var(--c);box-shadow:0 0 18px -4px var(--c)}
+/* lock */
+.lockc{--acc:var(--c,var(--emer));display:flex;flex-direction:column}
+.lk{display:flex;flex-direction:column;align-items:center;gap:14px;margin:4px 0 18px;text-align:center}
+.lockbtn{appearance:none;border:0;cursor:pointer;flex:none;width:116px;height:116px;border-radius:50%;display:grid;place-items:center;color:var(--c);
+  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 30%,transparent),color-mix(in srgb,var(--c) 7%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 40%,transparent),0 20px 40px -20px var(--c);transition:transform .3s}
+.lockbtn:active{transform:scale(.94)}
+.lockc .st{font-size:28px;font-weight:300;letter-spacing:-.02em;color:var(--c)}.lockc .sub{color:var(--mut);font-size:13px;margin-top:4px}
+.act{appearance:none;border:0;cursor:pointer;margin-top:auto;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;padding:12px 16px;border-radius:17px;
+  font-size:15px;font-weight:600;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--hair);transition:background .25s,transform .2s}
+.act:hover{background:rgba(255,255,255,.1)}.act:active{transform:scale(.98)}
+.act.go{color:#0b1a12;background:linear-gradient(135deg,#9af0c6,#5fd69b);box-shadow:0 12px 28px -14px rgba(107,227,168,.8)}
+@media(max-width:1100px){.lk{flex-direction:row;text-align:left;gap:18px;margin:0 0 16px}.lockbtn{width:84px;height:84px}}
+@media(max-width:600px){.hmain{gap:18px}.sh{width:76px;height:76px;border-radius:24px}.sh::before,.sh::after{border-radius:30px}.sh svg{width:34px;height:34px}
+  .arm{gap:8px}.arm button{min-height:98px;padding:12px 6px}}
+/* doors */
+.doors{--acc:var(--emer)}
+.line{display:flex;flex-direction:column;gap:3px;margin:-2px 0 14px}.line b{font-size:22px;font-weight:400;letter-spacing:-.01em}.line span{font-size:13px;color:var(--mut)}
+.drs{display:grid;gap:8px}
+.dr{--c:var(--emer);display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;min-height:68px;padding:12px 14px;border-radius:18px;
+  background:rgba(10,12,18,.34);box-shadow:inset 0 0 0 1px var(--hair);transition:background .4s,box-shadow .4s}
+.dr .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent)}
+.dr b{display:block;font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dr small{display:block;font-size:12.5px;color:var(--mut);margin-top:3px}
+.dr.open{--c:var(--coral);background:color-mix(in srgb,var(--coral) 9%,rgba(10,12,18,.34));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--coral) 38%,transparent)}
+.dr.off{--c:var(--mut)}
+.dr.long{animation:alm2 1.8s infinite}@keyframes alm2{50%{box-shadow:inset 0 0 0 1px var(--red),0 0 24px -8px var(--red)}}
+/* right column */
+.stack{grid-column:span 12;display:grid;gap:8px;align-content:start;min-width:0}.stack>.t{grid-column:auto}
+.stack.wide{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+@media(min-width:1101px){.stack.half{grid-column:span 6}}
+/* warnings */
+.wrn{--acc:var(--coral)}.wrn.calmw{--acc:var(--emer)}
+.alerts{display:grid;gap:8px}
+.al,.calm{--c:var(--emer);display:flex;gap:14px;align-items:center;min-height:64px;padding:12px 14px;border-radius:18px;background:color-mix(in srgb,var(--c) 9%,rgba(10,12,18,.3));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent)}
+.ai{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+.al b,.calm b{display:block;color:var(--ink);font-size:15px;font-weight:500}.al small,.calm small{display:block;color:var(--mut);font-size:12.5px;margin-top:3px}
+/* freezers */
+.frz{--acc:var(--ice)}.fzs{display:grid;gap:8px}
+.fzr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:14px 16px 16px;border-radius:18px;background:rgba(10,12,18,.34);box-shadow:inset 0 0 0 1px var(--hair)}
+.fv{font-size:40px;color:var(--c);white-space:nowrap}.fv small{font-size:.4em;font-weight:500;color:var(--mut);margin-left:4px;letter-spacing:0}
+.fx b{display:block;font-size:16px;font-weight:500}.fx small{display:block;font-size:12.5px;color:var(--mut);margin-top:3px}
+.scale{grid-column:1/-1;position:relative;height:8px;margin-top:12px;border-radius:8px;
+  background:linear-gradient(90deg,rgba(142,209,255,.55),rgba(142,209,255,.3) 55%,rgba(255,210,122,.45) 63%,rgba(255,107,125,.6))}
+.scale em{position:absolute;top:-4px;bottom:-4px;width:2px;border-radius:2px;background:rgba(255,255,255,.55);transform:translateX(-50%)}
+.scale i{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 0 0 3px var(--c),0 0 16px var(--c)}
+@media(max-width:600px){.fzr{grid-template-columns:auto minmax(0,1fr)}.fzr .pill{grid-column:1/-1;justify-self:start;margin-top:6px}}
+/* printers */
+.prs{--acc:var(--vio)}
+.pl{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.pr{padding:14px 16px;border-radius:18px;background:rgba(10,12,18,.34);box-shadow:inset 0 0 0 1px var(--hair);min-width:0}
+.ph2{display:flex;align-items:center;justify-content:space-between;gap:10px}.ph2 b{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ink{display:grid;gap:9px;margin-top:14px}
+.ib{display:grid;grid-template-columns:64px minmax(0,1fr) 46px;gap:10px;align-items:center;font-size:13px;color:var(--mut)}
+.ib .tr{height:8px;border-radius:8px;background:rgba(255,255,255,.07);overflow:hidden}.ib .tr i{display:block;height:100%;border-radius:8px;transition:width 1.4s cubic-bezier(.16,1,.3,1)}
+.ib em{font-style:normal;text-align:right;color:var(--ink)}.ib.low em,.ib.low span{color:var(--amber);font-weight:600}
+`;
+
 // src/cards/th-pages/security.js
 var NOTHING = '<div class="t s6"><div class="hd">Sikkerhed</div><div style="font-size:13px;color:var(--mut)">Tilf\xF8j <b>alarm</b>, <b>lock</b> og <b>doors</b> i kortets konfiguration.</div></div>';
 var reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 var cap2 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+var OFF2 = ["unavailable", "unknown"];
+var INK = { black: ["Sort", "#d9dde3"], cyan: ["Cyan", "#22d3ee"], magenta: ["Magenta", "#e879f9"], yellow: ["Gul", "#facc15"] };
+var ALARM = {
+  disarmed: ["Alarmen er sl\xE5et fra", "Sl\xE5et fra", "var(--ice)"],
+  armed_home: ["Alarmen er sl\xE5et til", "Til \xB7 hjemme", "var(--emer)"],
+  armed_away: ["Alarmen er sl\xE5et til", "Til \xB7 ude", "var(--emer)"],
+  armed_night: ["Alarmen er sl\xE5et til", "Til \xB7 nat", "var(--emer)"],
+  armed_vacation: ["Alarmen er sl\xE5et til", "Til \xB7 ferie", "var(--emer)"],
+  armed_custom_bypass: ["Alarmen er sl\xE5et til", "Til", "var(--emer)"],
+  arming: ["Alarmen sl\xE5r til\u2026", "Sl\xE5r til", "var(--amber)"],
+  disarming: ["Alarmen sl\xE5r fra\u2026", "Sl\xE5r fra", "var(--amber)"],
+  pending: ["Alarmen venter\u2026", "Venter", "var(--amber)"],
+  triggered: ["ALARMEN ER UDL\xD8ST", "Udl\xF8st", "var(--red)"]
+};
+var LOCK = {
+  locked: ["L\xE5st", "var(--emer)"],
+  unlocked: ["Ul\xE5st", "var(--coral)"],
+  open: ["St\xE5r \xE5ben", "var(--coral)"],
+  opening: ["\xC5bner\u2026", "var(--amber)"],
+  locking: ["L\xE5ser\u2026", "var(--amber)"],
+  unlocking: ["L\xE5ser op\u2026", "var(--amber)"],
+  jammed: ["Sidder fast!", "var(--red)"]
+};
 var ThSecurityCard = class extends VBase {
   static normalize(c2) {
     return normalizeSecurityConfig(c2);
+  }
+  static get css() {
+    return SECURITY_CSS;
   }
   static getStubConfig() {
     return { alarm: "alarm_control_panel.home_alarm", lock: { entity: "lock.front_door", name: "Hovedd\xF8r" }, doors: [{ entity: "binary_sensor.front_door", name: "Hovedd\xF8r" }] };
   }
   build() {
-    const c2 = this._c, al = c2.alarm, lk = c2.lock;
+    const c2 = this._c, al = c2.alarm, lk = c2.lock, dr = c2.doors.length, fz = c2.freezers.length, pr = c2.printers.length;
+    const fzTitle = fz > 1 ? "Frysere" : "Fryser";
     this.$("g").innerHTML = `${al ? `
-      <div class="t${lk ? " s8" : ""} alarm" id="alarm"><div class="sh" id="shi"></div><div style="min-width:0"><div class="hd" style="margin-bottom:6px">${al.name ? `${vesc(al.name)} alarm` : "Alarm"}</div><div class="st" id="ast">\u2013</div><div class="sub" id="asub"></div>
-        <div class="arm" id="arm"><button data-a="disarm">Fra</button><button data-a="arm_home">Hjemme</button><button data-a="arm_away">Ude</button></div></div></div>` : ""}${lk ? `
-      <div class="t${al ? " s4" : ""} lockc" id="lockc" style="animation-delay:80ms"><div class="hd"><span class="ic">${vi("lock", 15)}</span>${vesc(lk.name)}</div><button class="lockbtn" id="lockb"></button><div class="st" id="lst">\u2013</div><div class="sub" id="lsub"></div></div>` : ""}${c2.doors.length ? `
-      <div class="t s6" style="animation-delay:140ms;--acc:var(--emer)"><div class="hd"><span class="ic">${vi("door", 15)}</span>D\xF8re<span class="r" id="dsum"></span></div><div class="drs" id="drs"></div></div>` : ""}${al || lk || c2.doors.length ? "" : NOTHING}
-      <div class="t${c2.doors.length || !(al || lk) ? " s6" : ""}" style="animation-delay:200ms;--acc:var(--coral)"><div class="hd"><span class="ic">${vi("alert", 15)}</span>Advarsler</div><div class="alerts" id="als"></div></div>`;
+      <div class="t${lk ? " s8" : ""} hero" id="alarm"><div class="aur"><i></i><i></i></div>
+        <div class="htop"><div class="kick">${al.name ? `${vesc(al.name)} alarm` : "Alarm"}</div><span class="chip" id="achip"></span></div>
+        <div class="hmain"><div class="sh" id="shi"></div><div class="hx"><div class="st" id="ast">\u2013</div><div class="sub" id="asub"></div></div></div>
+        <div class="arm" id="arm">
+          <button data-a="disarm"><span class="bi">${vi("shieldOff", 22)}</span><b>Fra</b><small>Sl\xE5 alarmen fra</small></button>
+          <button data-a="arm_home"><span class="bi">${vi("home", 22)}</span><b>Hjemme</b><small>Til, mens I er hjemme</small></button>
+          <button data-a="arm_away"><span class="bi">${vi("shield", 22)}</span><b>Ude</b><small>Til, n\xE5r alle er ude</small></button></div></div>` : ""}${lk ? `
+      <div class="t${al ? " s4" : ""} lockc" id="lockc" style="animation-delay:80ms"><div class="hd"><span class="ic">${vi("lock", 15)}</span>${vesc(lk.name)}</div>
+        <div class="lk"><button class="lockbtn" id="lockb"></button><div class="lx"><div class="st" id="lst">\u2013</div><div class="sub" id="lsub"></div></div></div>
+        <button class="act" id="lact"></button></div>` : ""}${dr ? `
+      <div class="t s6 doors" style="animation-delay:140ms"><div class="hd"><span class="ic">${vi("door", 15)}</span>D\xF8re<span class="r" id="dsum"></span></div>
+        <div class="line" id="dline"></div><div class="drs" id="drs"></div></div>` : ""}${al || lk || dr ? "" : NOTHING}
+      <div class="stack${dr ? " half" : " wide"}">
+        <div class="t wrn" id="warn" style="animation-delay:200ms"><div class="hd"><span class="ic">${vi("alert", 15)}</span>Advarsler<span class="r" id="wsum"></span></div><div class="alerts" id="als"></div></div>${fz ? `
+        <div class="t frz" style="animation-delay:240ms"><div class="hd"><span class="ic">${vi("temp", 15)}</span>${fzTitle}</div><div class="fzs" id="fz"></div></div>` : ""}${pr ? `
+        <div class="t prs" style="animation-delay:280ms"><div class="hd"><span class="ic">${vi("printer", 15)}</span>Printere \xB7 bl\xE6k</div><div class="pl" id="prs"></div></div>` : ""}
+      </div>`;
     if (al) this.$("arm").querySelectorAll("button").forEach((b) => b.onclick = () => this.armPad(b.dataset.a));
-    if (lk) this.$("lockb").onclick = () => this.lockPad();
+    if (lk) this.$("lockb").onclick = this.$("lact").onclick = () => this.lockPad();
   }
   /** Opens the code pad for an alarm action (disarm / arm_home / arm_away). */
   armPad(a) {
@@ -91541,65 +91650,87 @@ var ThSecurityCard = class extends VBase {
     const k3 = this._c.lock, lk = this.st(k3.entity) === "locked", act = lk ? "unlock" : "lock", d = vesc(k3.definite);
     this.keypad(lk ? `L\xE5s ${d} op` : `L\xE5s ${d}`, lk ? "var(--coral)" : "var(--emer)", (code) => this._h.callService("lock", act, { entity_id: k3.entity, ...code ? { code } : {} }));
   }
+  /** "kl. 17.26" within the last day, else the date ("2. dec."). */
+  since(iso2) {
+    if (!iso2) return "\u2013";
+    const d = new Date(iso2);
+    return Date.now() - d < 864e5 ? `kl. ${vh2(d)}` : d.toLocaleDateString("da-DK", { day: "numeric", month: "short" });
+  }
+  /** Ink sensors of one printer as [key, label, colour, value], black/cyan/magenta/yellow first. */
+  inks(p) {
+    const re = new RegExp(`^sensor\\.${reEsc(p.prefix)}(.*)_ink$`), order = Object.keys(INK);
+    return Object.keys(this._h.states).map((k3) => re.exec(k3)).filter(Boolean).map(([k3, col]) => [k3, ...INK[col] || [cap2(col.replace(/_/g, " ")), "#b7a4ff"], this.n(k3), order.indexOf(col) < 0 ? 9 : order.indexOf(col)]).sort((a, b) => a[4] - b[4]);
+  }
   update() {
     const c2 = this._c;
     const al = c2.alarm ? this.st(c2.alarm.entity) || "unknown" : null;
     if (c2.alarm) {
-      const A = {
-        disarmed: ["Alarmen er sl\xE5et fra", "var(--ice)"],
-        armed_home: ["Til \xB7 hjemme", "var(--emer)"],
-        armed_away: ["Til \xB7 ude", "var(--emer)"],
-        armed_night: ["Til \xB7 nat", "var(--emer)"],
-        arming: ["Sl\xE5r til\u2026", "var(--amber)"],
-        pending: ["Venter\u2026", "var(--amber)"],
-        triggered: ["ALARMEN ER UDL\xD8ST", "var(--red)"]
-      }[al] || [al, "var(--mut)"];
+      const s = this.s(c2.alarm.entity), off = OFF2.includes(al);
+      const A = ALARM[al] || (off ? ["Ingen kontakt til alarmen", "Ingen forbindelse", "var(--mut)"] : [cap2(al), al, "var(--mut)"]);
       const box = this.$("alarm");
-      box.style.setProperty("--c", A[1]);
+      box.style.setProperty("--c", A[2]);
       box.classList.toggle("trig", al === "triggered");
-      this.set("shi", vi(al === "disarmed" ? "shieldOff" : "shield", 46, 1.4));
+      this.set("shi", vi(al === "disarmed" || off ? "shieldOff" : "shield", 44, 1.4));
       this.set("ast", A[0]);
-      this.set("asub", `${al === "disarmed" ? "Tryk Hjemme eller Ude for at sl\xE5 til" : "Huset er beskyttet"} \xB7 \xE6ndret ${this.ago(this.s(c2.alarm.entity)?.last_changed)}`);
+      this.set("achip", `<i></i>${vesc(A[1])}`);
+      const hint = al === "disarmed" ? "Tryk p\xE5 <b>Hjemme</b> eller <b>Ude</b> for at sl\xE5 den til." : al === "triggered" ? "Kontroll\xE9r huset nu." : off ? "Alarmen svarer ikke lige nu." : "Huset er beskyttet.";
+      this.set("asub", `${hint}<span>\xC6ndret ${s ? this.ago(s.last_changed) : "\u2013"}</span>`);
       this.$("arm").querySelectorAll("button").forEach((b) => b.classList.toggle("on", { disarm: "disarmed", arm_home: "armed_home", arm_away: "armed_away" }[b.dataset.a] === al));
     }
     const lk = c2.lock ? this.st(c2.lock.entity) : void 0;
     if (c2.lock) {
-      const L = { locked: ["L\xE5st", "var(--emer)"], unlocked: ["Ul\xE5st", "var(--coral)"], locking: ["L\xE5ser\u2026", "var(--amber)"], unlocking: ["L\xE5ser op\u2026", "var(--amber)"], jammed: ["Fastklemt!", "var(--red)"] }[lk] || [lk || "\u2013", "var(--mut)"];
+      const s = this.s(c2.lock.entity), locked = lk === "locked", d = vesc(c2.lock.definite);
+      const L = LOCK[lk] || [OFF2.includes(lk) || !lk ? "Ingen forbindelse" : cap2(lk), "var(--mut)"];
       this.$("lockc").style.setProperty("--c", L[1]);
-      this.set("lockb", vi(lk === "locked" ? "lock" : "unlock", 44, 1.4));
+      this.set("lockb", vi(locked ? "lock" : "unlock", 40, 1.4));
       this.set("lst", L[0]);
-      this.set("lsub", `Tryk for at ${lk === "locked" ? "l\xE5se op" : "l\xE5se"} \xB7 ${this.ago(this.s(c2.lock.entity)?.last_changed)}`);
+      this.$("lockb").setAttribute("aria-label", locked ? `L\xE5s ${c2.lock.definite} op` : `L\xE5s ${c2.lock.definite}`);
+      this.set("lsub", s ? `${locked ? "L\xE5st" : lk === "unlocked" ? "Ul\xE5st" : "\xC6ndret"} siden ${this.since(s.last_changed)}` : "\u2013");
+      const act = this.$("lact");
+      act.classList.toggle("go", !locked);
+      this.set("lact", locked ? `${vi("unlock", 18)}L\xE5s ${d} op` : `${vi("lock", 18)}L\xE5s ${d}`);
     }
     if (c2.doors.length) {
       let open = 0;
       this.set("drs", c2.doors.map((ref) => {
-        const s = this.s(ref.entity), o = s?.state === "on";
+        const s = this.s(ref.entity), o = s?.state === "on", off = !s || OFF2.includes(s.state);
         if (o) open++;
         const mins = s ? (Date.now() - new Date(s.last_changed)) / 6e4 : 0;
-        return `<div class="dr ${o ? "open" : ""} ${o && mins > 30 ? "long" : ""}"><div class="ic">${vi("door", 18)}</div><div><b>${vesc(this.nm(ref))}</b><small>${o ? "\xC5ben siden " + vh2(new Date(s.last_changed)) : "Lukket \xB7 " + (s ? this.ago(s.last_changed) : "\u2013")}</small></div><span class="s">${o ? "\xC5ben" : "Lukket"}</span></div>`;
+        const sub2 = off ? "Ingen forbindelse" : o ? `\xC5ben siden ${this.since(s.last_changed)}` : `Lukket for ${this.ago(s.last_changed)}`;
+        return `<div class="dr ${o ? "open" : ""} ${o && mins > 30 ? "long" : ""} ${off ? "off" : ""}"><div class="ic">${vi(o ? "doorOpen" : "door", 20)}</div><div class="dx"><b>${vesc(this.nm(ref))}</b><small>${sub2}</small></div><span class="pill">${off ? "\u2013" : o ? "\xC5ben" : "Lukket"}</span></div>`;
       }).join(""));
-      this.set("dsum", open ? `<span class="chip" style="--c:var(--coral)"><i></i>${open} \xE5ben</span>` : `<span class="chip"><i></i>Alle lukket</span>`);
+      const n = c2.doors.length;
+      this.set("dsum", open ? `<span class="chip" style="--c:var(--coral)"><i></i>${open} st\xE5r \xE5ben</span>` : `<span class="chip"><i></i>Alle lukket</span>`);
+      this.set("dline", open ? `<b style="color:var(--coral)">${open} ${open > 1 ? "d\xF8re st\xE5r" : "d\xF8r st\xE5r"} \xE5ben</b><span>${n - open} af ${n} er lukket</span>` : `<b>Alle d\xF8re er lukket</b><span>${n} af ${n} er lukket</span>`);
     }
+    if (c2.freezers.length) this.set("fz", c2.freezers.map((f) => {
+      const v = this.n(f.entity), ok = v <= f.max, has = Number.isFinite(v);
+      const col = !has ? "var(--mut)" : ok ? "var(--ice)" : "var(--red)", lo = f.max - 20, hi3 = f.max + 12, pos = (x) => Math.min(100, Math.max(0, (x - lo) / (hi3 - lo) * 100));
+      return `<div class="fzr" style="--c:${col}"><div class="fv big">${has ? vn(v, 1) : "\u2013"}<small>\xB0C</small></div><div class="fx"><b>${vesc(f.name)}</b><small>Skal v\xE6re koldere end ${vn(f.max, 0)} \xB0C</small></div>
+        <span class="pill">${!has ? "Ingen m\xE5ling" : ok ? "Koldt nok" : "For varm"}</span><div class="scale"><em style="left:${pos(f.max)}%"></em>${has ? `<i style="left:${pos(v)}%"></i>` : ""}</div></div>`;
+    }).join(""));
+    if (c2.printers.length) this.set("prs", c2.printers.map((p) => {
+      const ink = this.inks(p), low = ink.filter((r) => r[3] < 10);
+      const word = !ink.length ? "Ingen m\xE5linger" : low.length ? `${low.map((r) => r[1]).join(" og ")} snart tom` : "Bl\xE6k nok";
+      return `<div class="pr" style="--c:${!ink.length ? "var(--mut)" : low.length ? "var(--amber)" : "var(--emer)"}"><div class="ph2"><b>${vesc(p.name)}</b><span class="pill">${vesc(word)}</span></div>
+        <div class="ink">${ink.map(([, l, col, v]) => `<div class="ib${v < 10 ? " low" : ""}"><span>${vesc(l)}</span><div class="tr"><i style="width:${Number.isFinite(v) ? Math.max(3, Math.min(100, v)) : 0}%;background:${col}"></i></div><em>${Number.isFinite(v) ? Math.round(v) + " %" : "\u2013"}</em></div>`).join("")}</div></div>`;
+    }).join(""));
     const list = [];
     if (al === "triggered") list.push(["Alarmen er udl\xF8st!", "Kontroll\xE9r huset nu", "var(--red)"]);
     c2.doors.forEach((ref) => {
       const s = this.s(ref.entity);
-      if (s?.state === "on" && Date.now() - new Date(s.last_changed) > 6e5) list.push([`${this.nm(ref)} st\xE5r \xE5ben`, `\xC5ben siden ${vh2(new Date(s.last_changed))}`, "var(--coral)"]);
+      if (s?.state === "on" && Date.now() - new Date(s.last_changed) > 6e5) list.push([`${this.nm(ref)} st\xE5r \xE5ben`, `\xC5ben siden ${this.since(s.last_changed)}`, "var(--coral)"]);
     });
-    if (lk === "unlocked" && Date.now() - new Date(this.s(c2.lock.entity).last_changed) > 9e5) list.push([`${cap2(c2.lock.definite)} er ikke l\xE5st`, `Ul\xE5st siden ${vh2(new Date(this.s(c2.lock.entity).last_changed))}`, "var(--amber)"]);
+    if (lk === "unlocked" && Date.now() - new Date(this.s(c2.lock.entity).last_changed) > 9e5) list.push([`${cap2(c2.lock.definite)} er ikke l\xE5st`, `Ul\xE5st siden ${this.since(this.s(c2.lock.entity).last_changed)}`, "var(--amber)"]);
     for (const f of c2.freezers) {
-      const fz = this.n(f.entity);
-      if (fz > f.max) list.push([`${f.name} er for varm`, `${vn(fz, 1)} \xB0C`, "var(--red)"]);
+      const v = this.n(f.entity);
+      if (v > f.max) list.push([`${f.name} er for varm`, `${vn(v, 1)} \xB0C \u2013 skal v\xE6re koldere end ${vn(f.max, 0)} \xB0C`, "var(--red)"]);
     }
-    for (const p of c2.printers) {
-      const re = new RegExp(`^sensor\\.${reEsc(p.prefix)}.*_ink$`);
-      Object.keys(this._h.states).filter((k3) => re.test(k3)).forEach((k3) => {
-        const v = this.n(k3);
-        if (v < 5) list.push([`Printer ${p.name}: bl\xE6k snart tomt`, `${this._h.states[k3].attributes.friendly_name}: ${v} %`, "var(--vio)"]);
-      });
-    }
-    if (c2.ent.pv && this.st(c2.ent.pv) === "unavailable") list.push(["Ingen data fra solcellerne", "Huawei\u2011integrationen svarer ikke", "var(--amber)"]);
-    this.set("als", list.length ? list.map(([t, s, col]) => `<div class="al" style="--c:${col}">${vi("alert", 18)}<div><b>${vesc(t)}</b><small>${vesc(s)}</small></div></div>`).join("") : `<div class="calm">${vi("check", 20)}Alt er roligt \u2013 ingen advarsler lige nu</div>`);
+    for (const p of c2.printers) for (const [, l, , v] of this.inks(p)) if (v < 5) list.push([`Printer ${p.name}: bl\xE6k snart tomt`, `${l} bl\xE6k: ${Math.round(v)} % tilbage`, "var(--vio)"]);
+    if (c2.ent.pv && this.st(c2.ent.pv) === "unavailable") list.push(["Ingen data fra solcellerne", "Solcelleanl\xE6gget svarer ikke lige nu", "var(--amber)"]);
+    this.set("wsum", list.length ? `<span class="chip" style="--c:var(--coral)"><i></i>${list.length} at se p\xE5</span>` : "");
+    this.$("warn").classList.toggle("calmw", !list.length);
+    this.set("als", list.length ? list.map(([t, s, col]) => `<div class="al" style="--c:${col}"><span class="ai">${vi("alert", 18)}</span><div><b>${vesc(t)}</b><small>${vesc(s)}</small></div></div>`).join("") : `<div class="calm"><span class="ai">${vi("check", 20)}</span><div><b>Alt er roligt</b><small>Ingen advarsler lige nu</small></div></div>`);
   }
 };
 

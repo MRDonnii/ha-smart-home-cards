@@ -112,9 +112,15 @@ const fire = (el, sel) => el.onclick({ target: { closest: (s) => (s === sel ? {}
   const root = card.shadowRoot;
   assert.match(root.queried("#g").innerHTML, /Example alarm/);
   assert.match(root.queried("#g").innerHTML, /<\/span>Hoveddør<\/div>/);
-  assert.equal(root.queried("#ast").innerHTML, "Til · hjemme");
+  assert.equal(root.queried("#ast").innerHTML, "Alarmen er slået til");
+  assert.match(root.queried("#achip").innerHTML, /Til · hjemme/);
   assert.equal(root.queried("#lst").innerHTML, "Ulåst");
-  assert.match(root.queried("#dsum").innerHTML, /1 åben/);
+  assert.match(root.queried("#dsum").innerHTML, /1 står åben/);
+  assert.match(root.queried("#dline").innerHTML, /1 dør står åben/);
+  assert.match(root.queried("#lact").innerHTML, /Lås hoveddøren$/);
+  assert.match(root.queried("#fz").innerHTML, /For varm/);
+  assert.match(root.queried("#prs").innerHTML, /Printer A/);
+  assert.match(root.queried("#prs").innerHTML, /Sort snart tom/);
   const als = root.queried("#als").innerHTML;
   assert.match(als, /Hoveddør står åben/);
   assert.match(als, /Hoveddøren er ikke låst/);

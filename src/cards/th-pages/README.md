@@ -60,8 +60,8 @@ printers:
 | `alarm` | – | `alarm_control_panel` entity or `{ entity, name }`; Fra / Hjemme / Ude via the code pad. Tile hidden when unset. |
 | `lock` | – | `lock` entity or `{ entity, name, name_definite }` (default "Hoveddør" / "hoveddøren"); tap to lock/unlock via the code pad. |
 | `doors` | `[]` | `[{ entity, name }]` – door contacts; a door open for more than 10 minutes becomes a warning. |
-| `freezers` | `[]` | `[{ entity, name, max }]` – a warning "<name> er for varm" above `max` (default −15 °C, name "Fryseren"). |
-| `printers` | `[]` | `[{ name, prefix }]` – every `sensor.<prefix>…_ink` below 5 % becomes a warning. |
+| `freezers` | `[]` | `[{ entity, name, max }]` – shown in a "Fryser" block (temperature, "Koldt nok"/"For varm" and a scale with the limit); a warning "<name> er for varm" above `max` (default −15 °C, name "Fryseren"). |
+| `printers` | `[]` | `[{ name, prefix }]` – a "Printere · blæk" block with a bar per `sensor.<prefix>…_ink` (below 10 % is marked); below 5 % also becomes a warning. |
 | `huawei`, `entities.pv` | Huawei Solar names | The PV power sensor; "Ingen data fra solcellerne" when it is unavailable. `huawei: false` turns it off. |
 
 Other warnings: the alarm is triggered, the lock has been unlocked for more than 15 minutes.

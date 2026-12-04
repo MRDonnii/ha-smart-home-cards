@@ -10,13 +10,15 @@ export const vico = (k, s = 18, sw = 1.6) => (!VI[k] && typeof k === 'string' &&
 export class VBase extends HTMLElement {
   /** Subclasses return their normalised config (see config.js). */
   static normalize(c) { return c; }
+  /** Extra styles of one page card, added after the shared ones. */
+  static get css() { return ''; }
   setConfig(c) {
     this.cfg = c || {}; this._c = this.constructor.normalize(this.cfg);
     if (this._r) { this.teardown(); this.build(); this.update(); }
   }
   getCardSize() { return 10; }
   set hass(h) { this._h = h; if (!this._c) this._c = this.constructor.normalize(this.cfg || {});
-    if (!this._r) { this._r = this.attachShadow({ mode: 'open' }); this._r.innerHTML = `<style>${VP_CSS}</style><div class="g" id="g"></div>`; this.build(); }
+    if (!this._r) { this._r = this.attachShadow({ mode: 'open' }); this._r.innerHTML = `<style>${VP_CSS}${this.constructor.css}</style><div class="g" id="g"></div>`; this.build(); }
     const t = Date.now(); if (!this._t || t - this._t > 700) { this._t = t; this.update(); } else if (!this._q) this._q = setTimeout(() => { this._q = null; this._t = Date.now(); this.update(); }, 700); }
   disconnectedCallback() { clearTimeout(this._q); this._q = null; this.teardown(); }
   /** Stops timers/subscriptions before a rebuild or when the card leaves the page. */

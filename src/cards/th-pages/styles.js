@@ -87,33 +87,7 @@ export const VP_CSS = `
 .day .rng{position:relative;height:5px;border-radius:5px;background:rgba(255,255,255,.07)}
 .day .rng i{position:absolute;top:0;bottom:0;border-radius:5px}.day .rng em{position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 0 0 2px #0c0e14}
 
-/* ---------------- SIKKERHED ---------------- */
-.alarm{--acc:var(--c,var(--emer));display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
-.alarm.trig{animation:tin .9s both,alm 1.1s ease-in-out infinite}@keyframes alm{50%{box-shadow:0 0 0 1px var(--red),0 0 50px -6px var(--red)}}
-.sh{position:relative;width:110px;height:110px;border-radius:34px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
-.sh::before,.sh::after{content:"";position:absolute;inset:-8px;border-radius:40px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);animation:rng2 3s ease-out infinite}
-.sh::after{animation-delay:1.5s}@keyframes rng2{from{opacity:.9;transform:scale(.9)}to{opacity:0;transform:scale(1.25)}}
-.alarm .st{font-size:clamp(26px,2.6vw,36px);font-weight:400;letter-spacing:-.02em}.alarm .sub{color:var(--mut);font-size:13px;margin-top:6px}
-.arm{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
-.arm button{appearance:none;border:0;cursor:pointer;padding:13px 6px;border-radius:15px;font-weight:600;font-size:13px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--hair);transition:all .3s}
-.arm button.on{background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 45%,transparent)}
-@media(max-width:600px){.alarm{grid-template-columns:1fr;justify-items:start}.sh{width:80px;height:80px;border-radius:26px}.arm{width:100%}}
-.lockc{--acc:var(--c,var(--emer));display:flex;flex-direction:column}
-.lockbtn{appearance:none;border:0;cursor:pointer;margin:6px auto 0;width:120px;height:120px;border-radius:50%;display:grid;place-items:center;color:var(--c);
-  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 30%,transparent),color-mix(in srgb,var(--c) 8%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 40%,transparent),0 20px 40px -20px var(--c);transition:transform .3s}
-.lockbtn:active{transform:scale(.94)}
-.lockc .st{text-align:center;margin-top:14px;font-size:18px;font-weight:500}.lockc .sub{text-align:center;color:var(--mut);font-size:12px;margin-top:4px}
-.drs{display:grid;gap:6px}
-.dr{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:11px 12px;border-radius:15px;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px var(--hair);transition:all .4s}
-.dr .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:var(--emer);background:rgba(107,227,168,.12)}
-.dr b{display:block;font-size:13.5px;font-weight:500}.dr small{font-size:11px;color:var(--mut)}
-.dr .s{font-size:11.5px;font-weight:600;color:var(--emer)}
-.dr.open{background:rgba(255,158,122,.08);box-shadow:inset 0 0 0 1px rgba(255,158,122,.35)}.dr.open .ic{color:var(--coral);background:rgba(255,158,122,.14)}.dr.open .s{color:var(--coral)}
-.dr.long{animation:alm2 1.6s infinite}@keyframes alm2{50%{box-shadow:inset 0 0 0 1px var(--red),0 0 24px -8px var(--red)}}
-.alerts{display:grid;gap:6px}
-.al{display:flex;gap:12px;align-items:center;padding:11px 12px;border-radius:15px;background:color-mix(in srgb,var(--c) 9%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent);color:var(--c)}
-.al b{display:block;color:var(--ink);font-size:13px;font-weight:500}.al small{color:var(--mut);font-size:11px}
-.calm{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:rgba(107,227,168,.07);color:var(--emer);font-size:13px}
+/* ---------------- SIKKERHED: styles live in security.js ---------------- */
 .photos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 @media(max-width:600px){.photos{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ph{appearance:none;border:0;padding:0;cursor:pointer;position:relative;aspect-ratio:4/3;border-radius:15px;overflow:hidden;background:#06070b;box-shadow:inset 0 0 0 1px var(--hair)}
