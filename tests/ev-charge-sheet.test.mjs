@@ -15,8 +15,8 @@ const context = {
   setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, clearTimeout() {},
   Intl, Date, Promise,
 };
-vm.runInNewContext(`${source}\nObject.assign(this, { sheetSaving, sheetHoldInfo, sheetHoldLine, sheetHoldAsk, sheetIds, sheetConfig, sheetWhen, sheetModeLabel });`, context, { filename: filename.pathname });
-const { sheetSaving, sheetHoldInfo, sheetHoldLine, sheetHoldAsk, sheetIds, sheetConfig, sheetWhen } = context;
+vm.runInNewContext(`${source}\nObject.assign(this, { sheetLimit, sheetSaving, sheetHoldInfo, sheetHoldLine, sheetHoldAsk, sheetIds, sheetConfig, sheetWhen, sheetModeLabel });`, context, { filename: filename.pathname });
+const { sheetLimit, sheetSaving, sheetHoldInfo, sheetHoldLine, sheetHoldAsk, sheetIds, sheetConfig, sheetWhen } = context;
 const Sheet = registry.get("ha-ev-charge-sheet");
 assert.ok(Sheet, "sheet registers");
 
@@ -133,5 +133,96 @@ assert.match(t.card._r.ask.innerHTML, /Vil du sætte ladningen på pause\?/);
 assert.equal(t.card.escape(), true);
 assert.equal(t.calls.length, 0);
 assert.equal(t.card.escape(), false);
+
+// --- price limit question (EV Ledger "Vent over prisgrænsen", as th-tesla-dashboard-card) ---
+const tomorrow = new Date(2026, 11, 5, 1, 45).getTime();
+const limA = { above_limit_kwh: 22, limit_soc: 65, price_limit: 2, limit_ask: true, limit_saving: 18.2, limit_cheaper: [{ start: new Date(tomorrow).toISOString(), saving: 18, kind: "night" }] };
+let L = sheetLimit(limA, { soc: 40, mode: "smart", wait: "off", limit: "on", now: evening });
+assert.equal(L.text, `Lad til 65 % nu for højst 2,00 kr/kWh, og vent med de sidste 22 kWh til ${sheetWhen(tomorrow, evening)} – sparer ca. 18 kr.`);
+assert.equal(L.waiting, false);
+L = sheetLimit(limA, { soc: 40, mode: "smart", wait: "on", limit: "on", now: evening });
+assert.equal(L.head, "Venter med resten");
+assert.match(L.text, /^Lader til 65 % nu og tager de sidste 22 kWh /);
+assert.match(sheetLimit({ ...limA, limit_soc: 40 }, { soc: 40, mode: "smart", wait: "off", now: evening }).text, /^Lad ikke nu, og vent/);
+assert.equal(sheetLimit({ ...limA, limit_ask: false }, { soc: 40, mode: "smart", wait: "off", now: evening }), null, "EV Ledger does not ask");
+assert.equal(sheetLimit({ ...limA, above_limit_kwh: 0.2 }, { soc: 40, mode: "smart", wait: "off", now: evening }), null, "nothing above the limit");
+assert.equal(sheetLimit(limA, { soc: 40, mode: "fixed", wait: "off", now: evening }), null, "only on Billigst");
+assert.equal(sheetLimit(limA, { soc: 40, mode: "smart", wait: "", now: evening }), null, "no wait switch");
+assert.equal(sheetLimit(limA, { soc: 40, mode: "smart", wait: "off", limit: "off", now: evening }), null, "price limit off");
+
+// --- quick choices: wait with the rest, cheaper day, charge limit, Klar kl. ---
+const quick = (wait = "off", extra = {}) => ({ ...base(), "switch.car_wait_above_the_price_limit": s(wait), "switch.car_wait_for_a_cheaper_day": s("off"),
+  "number.car_target_soc": s(80, { min: 50, max: 100, step: 1 }), "time.car_ready_by": s("07:00:00"), "switch.car_week_plan": s("off"), ...extra });
+// "Ja, vent med resten": first tap arms, the second turns the switch on.
+t = make(quick("off"));
+t.card.chooseWait(true);
+assert.equal(t.calls.length, 0, "first tap only arms");
+assert.equal(t.card._armed, "wait:true");
+t.card.chooseWait(true);
+assert.deepEqual(JSON.parse(JSON.stringify(t.calls)), [["switch", "turn_on", { entity_id: "switch.car_wait_above_the_price_limit" }]]);
+// "Nej, lad det hele" while waiting: two taps turn it off; a tap on "Ja" in between does not count.
+t = make(quick("on"));
+t.card.chooseWait(false); t.card.chooseWait(true);
+assert.equal(t.calls.length, 0, "Ja is chosen already: nothing");
+t.card.chooseWait(false); t.card.chooseWait(false);
+assert.deepEqual(JSON.parse(JSON.stringify(t.calls)), [["switch", "turn_off", { entity_id: "switch.car_wait_above_the_price_limit" }]]);
+// Waits already: "Ja" sends nothing.
+t = make(quick("on"));
+t.card.chooseWait(true); t.card.chooseWait(true);
+assert.equal(t.calls.length, 0);
+// Vent på billigere dag: one tap toggles (as the Tesla page's option chip).
+t = make(quick());
+t.card.toggleCheapDay();
+assert.deepEqual(JSON.parse(JSON.stringify(t.calls)), [["switch", "toggle", { entity_id: "switch.car_wait_for_a_cheaper_day" }]]);
+// Charge limit −/+: only a value to confirm; Gem sends it, Fortryd nothing.
+t = make(quick());
+t.card.stepTarget(1); t.card.stepTarget(1);
+assert.equal(t.calls.length, 0, "−/+ only changes the value to confirm");
+assert.equal(t.card._tgtPending, 90);
+t.card.saveTarget();
+assert.deepEqual(JSON.parse(JSON.stringify(t.calls)), [["number", "set_value", { entity_id: "number.car_target_soc", value: 90 }]]);
+t = make(quick());
+t.card.stepTarget(-1); t.card.undoTarget(); t.card.saveTarget();
+assert.equal(t.calls.length, 0, "Fortryd sends nothing");
+t = make(quick("off", { "number.car_target_soc": s(100, { min: 50, max: 100 }) }));
+t.card.stepTarget(1);
+assert.equal(t.card._tgtPending, null, "not above the max");
+// Klar kl.: closes the sheet and opens Home Assistant's dialog for the ready-by time.
+t = make(quick());
+const events = []; t.card.dispatchEvent = (e) => { events.push(e); return true; };
+t.card.openReady();
+assert.deepEqual(events.map((e) => e.type), ["tesla-popup-close", "hass-more-info"]);
+assert.equal(events[1].detail.entityId, "time.car_ready_by");
+
+// --- "Vent og spar" from Lad nu, and "Lad som før" back to exactly what it replaced ---
+t = make({ "select.car_charge_mode": s("now", { options: ["smart", "fixed", "now", "off"], default_mode: "fixed" }), "sensor.car_charge_status": s("charging") });
+t.card.saveWait();
+assert.equal(t.calls.length, 0, "first tap only arms");
+assert.equal(t.card._armed, "save");
+t.card.saveWait();
+assert.deepEqual(JSON.parse(JSON.stringify(t.calls)), [["select", "select_option", { entity_id: "select.car_charge_mode", option: "fixed" }]]);
+assert.deepEqual({ ...t.card._undo }, { mode: "now", to: "fixed" });
+t.card._busy = null;
+t.card.hass = { ...t.card.hass, states: { ...t.card.hass.states, "select.car_charge_mode": s("fixed", { options: ["smart", "fixed", "now", "off"] }) } };
+t.card.undoWait();
+assert.equal(t.calls.length, 1, "undo arms first");
+t.card.undoWait();
+assert.deepEqual(JSON.parse(JSON.stringify(t.calls[1])), ["select", "select_option", { entity_id: "select.car_charge_mode", option: "now" }]);
+assert.equal(t.card._undo, null);
+// With a Lad nu hold: back to the hold's return plan, after the hold question.
+t = make(base(held, "now"));
+t.card.saveWait();
+assert.equal(t.card._r.ask.hidden, false, "the hold asks");
+t.card._answer(true);
+assert.deepEqual(JSON.parse(JSON.stringify(t.calls)), [["select", "select_option", { entity_id: "select.car_charge_mode", option: "smart" }]]);
+assert.equal(t.card._undo.mode, "now");
+// Nothing chosen here: no undo.
+t = make(base());
+t.card.undoWait(); t.card.undoWait();
+assert.equal(t.calls.length, 0);
+// Price limit: "Lad som før" while waiting is the second tap on turn_off (tested above); cheaper day back = one tap off.
+t = make(quick("off", { "switch.car_wait_for_a_cheaper_day": s("on") }));
+t.card.toggleCheapDay();
+assert.deepEqual(JSON.parse(JSON.stringify(t.calls)), [["switch", "toggle", { entity_id: "switch.car_wait_for_a_cheaper_day" }]]);
 
 console.log("ev-charge-sheet: all tests passed");

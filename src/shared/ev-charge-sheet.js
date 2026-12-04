@@ -63,7 +63,10 @@ export function sheetIds(mode) {
   if (!m) return null;
   const p = m[1];
   return { mode, status: `sensor.${p}_charge_status`, start: `sensor.${p}_next_charge_start`, end: `sensor.${p}_next_charge_end`,
-    cost: `sensor.${p}_planned_charge_cost`, energy: `sensor.${p}_planned_charge_energy`, target: `sensor.${p}_plan_target_soc` };
+    cost: `sensor.${p}_planned_charge_cost`, energy: `sensor.${p}_planned_charge_energy`, target: `sensor.${p}_plan_target_soc`,
+    // The quick choices (th-tesla-dashboard-card's TTD_SC_ROLES, same English ids).
+    wait: `switch.${p}_wait_above_the_price_limit`, limit: `switch.${p}_price_limit_in_cheapest`, cheapDay: `switch.${p}_wait_for_a_cheaper_day`,
+    targetSoc: `number.${p}_target_soc`, readyBy: `time.${p}_ready_by`, weekPlan: `switch.${p}_week_plan`, trip: `datetime.${p}_temporary_departure` };
 }
 
 const num = (v) => { const n = Number.parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
@@ -98,7 +101,7 @@ export function sheetSaving({ plan, costState, energy, now = Date.now(), kw = 11
   const cheaper = (Array.isArray(pa.limit_cheaper) ? pa.limit_cheaper : []).map((w) => ({ ...w, t: Date.parse(w.start) })).filter((w) => Number.isFinite(w.t) && w.t > now);
   const best = cheaper.reduce((m, w) => (!m || num(w.saving) > num(m.saving) ? w : m), null);
   if (mode === "smart" && Number.isFinite(limitSave) && limitSave >= 2 && best && (num(pa.above_limit_kwh) || 0) >= 0.5) {
-    return { kind: "wait", saving: limitSave, text: `Venter du til ${sheetWhen(best.t, now)}, sparer du ca. ${kr(limitSave)}` };
+    return { kind: "wait", saving: limitSave, at: best.t, text: `Venter du til ${sheetWhen(best.t, now)}, sparer du ca. ${kr(limitSave)}` };
   }
   if (!(kwh > 0) || !Number.isFinite(planCost)) return null;
   // 2. EV Ledger's price for charging now.
@@ -116,8 +119,35 @@ export function sheetSaving({ plan, costState, energy, now = Date.now(), kw = 11
   if (!(diff >= 2)) return null;
   const first = blocks.find((b) => b.e > now) || blocks[0];
   if (charging) return { kind: "now", saving: diff, text: `Lader du efter planen i stedet, sparer du ca. ${kr(diff)}` };
-  if (first && first.t > now) return { kind: "later", saving: diff, text: `Venter du til ${sheetWhen(first.t, now)}, sparer du ca. ${kr(diff)}` };
+  if (first && first.t > now) return { kind: "later", saving: diff, at: first.t, text: `Venter du til ${sheetWhen(first.t, now)}, sparer du ca. ${kr(diff)}` };
   return { kind: "now", saving: diff, text: `Lader du nu, koster det ca. ${kr(diff)} mere end planen` };
+}
+
+/**
+ * EV Ledger's price limit question in one sentence (Claude AI, 2026-12-05; user: every "lad billigere senere" choice in the
+ * popup). Shown on Billigst when energy lies above the limit and EV Ledger asks (`limit_ask`), or the plan waits with the
+ * rest already, as on th-tesla-dashboard-card (its `relevant`). Returns null, or
+ * { waiting, reach, above, saving, when, head, text }. `wait` / `limit` = the two switches' states ("on" / "off" / "").
+ */
+export function sheetLimit(pa = {}, { soc = NaN, mode = "", wait = "", limit = "", now = Date.now() } = {}) {
+  if (mode !== "smart" || !wait || wait === "unavailable" || limit === "off") return null;
+  const above = num(pa.above_limit_kwh) || 0;
+  const waiting = wait === "on";
+  if (!(above >= 0.5) || !(pa.limit_ask == null || pa.limit_ask === true || waiting)) return null;
+  const reach = num(pa.limit_soc);
+  const price = num(pa.price_limit);
+  const cheaper = (Array.isArray(pa.limit_cheaper) ? pa.limit_cheaper : []).map((w) => ({ ...w, t: Date.parse(w.start) })).filter((w) => Number.isFinite(w.t) && w.t > now);
+  const best = cheaper.reduce((m, w) => (!m || num(w.saving) > num(m.saving) ? w : m), null);
+  const saving = Number.isFinite(num(pa.limit_saving)) ? num(pa.limit_saving) : best ? num(best.saving) : NaN;
+  const when = best ? sheetWhen(best.t, now) : "det bliver billigere";
+  const save = Number.isFinite(saving) && saving >= 1 ? ` – sparer ca. ${kr(saving)}` : "";
+  const nothing = !Number.isFinite(reach) || (Number.isFinite(soc) && reach <= soc + 0.5);
+  const at = Number.isFinite(price) ? ` for højst ${fmt(price, 2)} kr/kWh` : "";
+  const kwh = `${fmt(above, above < 10 ? 1 : 0)} kWh`;
+  const text = waiting
+    ? `${nothing ? "Lader ikke nu" : `Lader til ${Math.round(reach)} % nu`} og tager de sidste ${kwh} ${best ? sheetWhen(best.t, now) : "når det bliver billigere"}${save}.`
+    : `${nothing ? "Lad ikke nu" : `Lad til ${Math.round(reach)} % nu${at}`}, og vent med de sidste ${kwh} til ${when}${save}.`;
+  return { waiting, reach: Number.isFinite(reach) ? reach : null, above, saving, when, head: waiting ? "Venter med resten" : "Lad billigere senere?", text };
 }
 
 /** The sheet's settings from the Tesla popup config the cards already have (`popup:`) and the card's own fields. */
@@ -209,6 +239,24 @@ header{display:flex;align-items:center;gap:10px;position:relative}
 .save{display:flex;align-items:center;gap:8px;margin:10px 2px 0;font-size:13.5px;line-height:1.35;color:#d7f5e8}
 .save svg{flex:none;width:17px;height:17px;color:var(--ok)}
 .save[data-kind=now]{color:#fde7b0}.save[data-kind=now] svg{color:var(--warn)}
+.save{flex-wrap:wrap;row-gap:8px}.save .svt{flex:1 1 150px;min-width:0}
+/* A saving's own wait button, the confirmed "Sparer ca. 18 kr" and the way back (Claude AI, 2026-12-05). */
+.sb{position:relative;overflow:hidden;flex:none;min-height:40px;padding:8px 14px;border-radius:13px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;--b:var(--ok);
+  color:#fff;background:color-mix(in srgb,var(--b) 22%,transparent);border:1px solid color-mix(in srgb,var(--b) 50%,transparent);transition:transform .14s,background .25s}
+.sb:active{transform:scale(.96)}.sb[data-back]{--b:var(--info);background:rgba(255,255,255,.06);border-color:var(--line)}
+.sb[data-armed]{background:color-mix(in srgb,var(--b) 36%,transparent);border-color:var(--b)}
+.sb[data-armed]::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--b);transform-origin:left;animation:drain ${SHEET_ARM_MS}ms linear forwards}
+.okc{display:inline-flex;align-items:center;gap:5px;flex:none;padding:5px 11px 5px 8px;border-radius:999px;font-size:13.5px;font-weight:700;color:#d1fae5;
+  background:color-mix(in srgb,var(--ok) 20%,transparent);border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);box-shadow:0 0 18px -8px var(--ok);animation:okpop .5s cubic-bezier(.2,.8,.2,1.3)}
+.okc svg{width:16px;height:16px;color:var(--ok)}.okc svg path{stroke-dasharray:24;stroke-dashoffset:0;animation:draw .5s .15s ease-out backwards}
+.act[data-done]{--b:var(--ok);cursor:default;color:#d1fae5;background:color-mix(in srgb,var(--ok) 18%,transparent);border-color:color-mix(in srgb,var(--ok) 45%,transparent);animation:okpop .5s cubic-bezier(.2,.8,.2,1.3)}
+.act[data-done]:active{transform:none}.act[data-done] svg{width:18px;height:18px;color:var(--ok)}
+.act[data-done] svg path{stroke-dasharray:24;animation:draw .5s .15s ease-out backwards}
+.tlb{position:relative;width:100%;height:6px;margin:7px 0 1px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.tlb i{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,color-mix(in srgb,var(--ok) 70%,#fff),var(--ok));box-shadow:0 0 8px color-mix(in srgb,var(--ok) 60%,transparent);
+  transition:left .9s cubic-bezier(.2,.8,.2,1),width .9s cubic-bezier(.2,.8,.2,1),opacity .4s}
+.tlb u{position:absolute;top:-1px;bottom:-1px;width:2px;margin-left:-1px;background:#fff;opacity:.8;transition:left .9s cubic-bezier(.2,.8,.2,1)}
+.mo{display:inline-block;animation:morph .6s cubic-bezier(.2,.8,.2,1)}
 .hint{margin:8px 2px 0;font-size:13px;color:var(--muted);text-align:center}
 .hint:empty{margin:0}
 .hint[data-tone=err]{color:var(--crit)}
@@ -237,6 +285,51 @@ header{display:flex;align-items:center;gap:10px;position:relative}
 .ask .bt button:active{transform:scale(.97)}
 .ask .yes{color:#06140d;background:var(--ok);border:0}
 .ask .no{color:#fff;background:rgba(255,255,255,.07);border:1px solid var(--line)}
+/* The price limit question (EV Ledger "Vent over prisgrænsen"), the quick glance tiles and the cheaper-day switch. */
+.lim{position:relative;margin:14px 0 0;padding:13px 14px 14px;border-radius:20px;--lc:var(--warn);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--lc) 15%,transparent),rgba(255,255,255,.03) 70%);border:1px solid color-mix(in srgb,var(--lc) 32%,transparent)}
+.lim[data-waiting]{--lc:var(--ok)}
+.lim .lh{display:flex;align-items:center;gap:8px;margin:0;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--lc) 80%,#fff)}
+.lim .lh svg{width:17px;height:17px;flex:none}
+.lim .lt{margin:6px 0 0;font-size:15.5px;line-height:1.4;font-weight:550;color:#eef2f8}
+.lim .lb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.lim .act{min-height:50px;font-size:15px;border-radius:15px}
+.act[data-wait=on]{--b:var(--ok)}.act[data-wait=off]{--b:var(--info)}
+.act[data-wait][aria-pressed=true]{background:color-mix(in srgb,var(--b) 20%,transparent);border-color:color-mix(in srgb,var(--b) 50%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.warnl{display:flex;align-items:center;gap:8px;margin:10px 2px 0;font-size:13.5px;line-height:1.35;color:#fde7b0}
+.warnl svg{flex:none;width:17px;height:17px;color:var(--warn)}
+.gl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.tl{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;min-height:72px;padding:10px 12px;border-radius:16px;text-align:left;
+  font:inherit;color:inherit;background:rgba(255,255,255,.045);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.tl.wide{grid-column:1 / -1}
+button.tl{cursor:pointer;transition:background .2s,transform .14s}button.tl:hover{background:rgba(255,255,255,.075)}button.tl:active{transform:scale(.98)}
+button.tl .go{position:absolute;top:10px;right:9px;width:16px;height:16px;color:var(--muted)}
+.tk{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.tl b{font-size:20px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl small{font-size:12.5px;color:#aeb7c4;line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{display:flex;align-items:center;gap:6px;width:100%}
+.st b{flex:1;text-align:center}
+.st button{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-size:22px;font-weight:600;line-height:1;cursor:pointer;transition:background .2s,transform .12s}
+.st button:active{transform:scale(.92)}.st button:disabled{opacity:.35;cursor:default}
+.tl[data-pending] b{color:var(--warn)}
+.ok{display:flex;align-items:center;gap:8px;margin:8px 0 0;padding:8px 8px 8px 12px;border-radius:14px;font-size:14px;font-weight:600;background:color-mix(in srgb,var(--warn) 12%,transparent);border:1px solid color-mix(in srgb,var(--warn) 34%,transparent)}
+.ok span{flex:1;min-width:0}
+.ok button{min-height:40px;padding:6px 14px;border-radius:12px;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+.ok .no{color:#fff;background:rgba(255,255,255,.07);border:1px solid var(--line)}.ok .go{color:#06140d;background:var(--ok);border:0}
+.cd{display:flex;align-items:center;gap:10px;margin-top:8px;padding:8px 8px 8px 12px;border-radius:16px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.cd>svg{flex:none;width:18px;height:18px;color:var(--info)}
+.cd .cdt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.cd .cdt b{font-size:14.5px;font-weight:650}.cd .cdt small{font-size:12.5px;line-height:1.3;color:#aeb7c4}
+.sw{flex:none;position:relative;width:52px;height:44px;border:0;background:none;cursor:pointer;padding:0}
+.sw::before{content:"";position:absolute;left:2px;right:2px;top:9px;height:26px;border-radius:13px;background:rgba(255,255,255,.14);transition:background .25s}
+.sw i{position:absolute;top:12px;left:5px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.sw[aria-checked=true]::before{background:var(--ok)}.sw[aria-checked=true] i{transform:translateX(22px)}
+.sw[data-busy]{opacity:.6}
+.rv{animation:rise .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * 70ms + 140ms)}
+@keyframes okpop{0%{opacity:0;transform:scale(.8)}60%{opacity:1;transform:scale(1.05)}100%{transform:scale(1)}}
+@keyframes draw{from{stroke-dashoffset:24}}
+@keyframes morph{0%{opacity:0;transform:translateY(60%);filter:blur(3px)}100%{opacity:1;transform:none;filter:none}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
 @keyframes flow{to{stroke-dashoffset:-36}}
 @keyframes breathe{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:.95;transform:scale(1.04)}}
 @keyframes pulse{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.18);opacity:1}}
@@ -245,7 +338,7 @@ header{display:flex;align-items:center;gap:10px;position:relative}
 @keyframes fade{from{opacity:0}}
 @keyframes pop{from{opacity:0;transform:scale(.94)}}
 @media (max-width:600px){.sheet{border-radius:26px 26px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px))}.grab{display:block}
-  .ring{width:118px;height:118px}.ring .soc b{font-size:34px}.big{font-size:20px}.hero{gap:14px}}
+  .ring{width:118px;height:118px}.ring .soc b{font-size:34px}.big{font-size:20px}.hero{gap:14px}.lim .lt{font-size:15px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
 `;
 
@@ -256,6 +349,9 @@ const ICON = {
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 17a2 2 0 0 0 2-2 2 2 0 0 0-2-2 2 2 0 0 0-2 2 2 2 0 0 0 2 2m6-9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2h1V6a5 5 0 0 1 5-5 5 5 0 0 1 5 5v2zm-6-5a3 3 0 0 0-3 3v2h6V6a3 3 0 0 0-3-3"/></svg>',
   piggy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15 10a1 1 0 0 1 1 1 1 1 0 0 1-1 1 1 1 0 0 1-1-1 1 1 0 0 1 1-1M8 9h5V7H8zm14-1.5v6.97l-2.82.94L17.5 21H12v-2h-2v2H4.5S2 12.54 2 9.5 4.46 4 7.5 4h5c.91-1.21 2.36-2 4-2a1.5 1.5 0 0 1 1.5 1.5c0 .21-.04.4-.12.58-.14.34-.26.73-.32 1.15l2.27 2.27z"/></svg>',
   arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.59 16.58 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 3h-1V1h-2v2H8V1H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7v-2H5V8h14v3h2V5a2 2 0 0 0-2-2m-1.5 9.5L22 17l-4.5 4.5-1.41-1.41L18.17 18H13v-2h5.17l-2.08-2.09z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13 14h-2V9h2m0 9h-2v-2h2M1 21h22L12 2z"/></svg>',
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16m0-18a10 10 0 1 1 0 20 10 10 0 0 1 0-20m.5 5v5.25l4.5 2.67-.75 1.23L11 13V7z"/></svg>',
 };
 
@@ -273,7 +369,7 @@ export class HaEvChargeSheet extends HTMLElement {
   get hass() { return this._hass; }
 
   disconnectedCallback() {
-    clearTimeout(this._armTimer); clearTimeout(this._pendingTimer);
+    clearTimeout(this._armTimer); clearTimeout(this._pendingTimer); clearTimeout(this._sendTimer); clearTimeout(this._tgtTimer);
   }
 
   _st(id) { return id ? this._hass?.states?.[id] : undefined; }
@@ -322,7 +418,19 @@ export class HaEvChargeSheet extends HTMLElement {
     const ownNow = mode === "now" || hold?.mode === "now";
     const saving = charging && !ownNow ? null : sheetSaving({ plan, costState: this._st(ids.cost), energy: this._val(ids.energy), now, kw: Number.isFinite(power) && power > 0.5 ? power : c.max_kw,
       mode, charging: charging && ownNow });
-    return { status, mode, options, soc, est, target, power, charging, next, startT, endT, finishT, cost, hold, saving, range: num(this._val(c.range)) };
+    // The quick glance and choices (EV Ledger's plan attributes and its switches).
+    const pa = plan?.attributes || {};
+    const future = blocks.filter((b) => b.e > now);
+    const tgtObj = this._st(ids.targetSoc);
+    const trip = Date.parse(this._val(ids.trip));
+    return { status, mode, options, soc, est, target, power, charging, next, startT, endT, finishT, cost, hold, saving, range: num(this._val(c.range)),
+      limit: status === "disconnected" ? null : sheetLimit(pa, { soc, mode, wait: this._val(ids.wait), limit: this._val(ids.limit), now }),
+      wait: this._val(ids.wait), energy: num(this._val(ids.energy)), periods: future.length, future, lastEnd: future.length ? Math.max(...future.map((b) => b.e)) : NaN,
+      deadline: Date.parse(pa.deadline), goal: pa.deadline_target != null && Number.isFinite(num(pa.deadline_target)) ? num(pa.deadline_target) : target,
+      trip: Number.isFinite(trip) && trip > now ? trip : NaN, shortfall: num(pa.shortfall_kwh),
+      waitFor: pa.waiting_for && typeof pa.waiting_for === "object" ? pa.waiting_for : null, cheapDay: this._val(ids.cheapDay),
+      tgt: tgtObj && !["unknown", "unavailable"].includes(tgtObj.state) ? { v: num(tgtObj.state), min: num(tgtObj.attributes?.min) || 50, max: num(tgtObj.attributes?.max) || 100 } : null,
+      weekPlan: this._val(ids.weekPlan) === "on", readyBy: !!this._val(ids.readyBy) };
   }
 
   _texts(m, now = Date.now()) {
@@ -346,7 +454,7 @@ export class HaEvChargeSheet extends HTMLElement {
     } else if ((m.next && m.next.t > now) || (Number.isFinite(m.startT) && m.startT > now)) {
       const t = m.next && m.next.t > now ? m.next.t : m.startT;
       big = `Lader ${sheetWhen(t, now)}`;
-      sub = Number.isFinite(endAt) ? `Klar ${sheetWhen(endAt, now)}${aim}` : aim.replace(" · ", "");
+      sub = Number.isFinite(endAt) ? `Færdig ${sheetWhen(endAt, now)}${aim}` : aim.replace(" · ", "");
     } else if (m.status === "awaiting_confirmation") {
       big = "Planen venter på dig";
       sub = "Godkend den på telefonen eller på Tesla-siden";
@@ -354,7 +462,7 @@ export class HaEvChargeSheet extends HTMLElement {
       big = chip || "Bilen er sat i";
       sub = aim.replace(" · ", "");
     }
-    if (planName) sub2 = `Plan: ${esc(planName)}${Number.isFinite(m.cost) && m.cost > 0 ? ` · ca. ${tw("cost", Math.round(m.cost))} kr` : ""}`;
+    if (planName) sub2 = `Plan: ${esc(planName)}`;
     return { chip: chip || (m.charging ? "Lader" : "Sat i"), tone: m.charging ? "ok" : tone, big, sub, sub2 };
   }
 
@@ -376,11 +484,27 @@ export class HaEvChargeSheet extends HTMLElement {
         <div class="info"><p class="big" data-r="big"></p><p class="sub" data-r="sub"></p><p class="sub2" data-r="sub2"></p></div>
       </section>
       <p class="hold" data-r="hold" hidden>${ICON.lock}<span data-r="holdT"></span></p>
+      <div class="lim rv" data-r="lim" hidden role="group" aria-labelledby="evs-lh"><p class="lh">${ICON.piggy}<span id="evs-lh" data-r="limH"></span></p><p class="lt" data-r="limT"></p>
+        <div class="lb"><button type="button" class="act" data-wait="on" aria-pressed="false"><span data-r="waitOnT">Ja, vent med resten</span></button>
+          <button type="button" class="act" data-wait="off" aria-pressed="false"><span data-r="waitOffT">Nej, lad det hele</span></button></div></div>
       <div class="acts">
         <button type="button" class="act" data-act="now" aria-pressed="false">${ICON.bolt}<span data-r="nowT">Lad nu</span></button>
         <button type="button" class="act" data-act="off" aria-pressed="false">${ICON.stop}<span data-r="offT">Stop</span></button>
       </div>
-      <p class="save" data-r="save" hidden>${ICON.piggy}<span data-r="saveT"></span></p>
+      <div class="save" data-r="save" hidden>${ICON.piggy}<span class="svt" data-r="saveT"></span><span class="okc" data-r="saveOk" hidden>${ICON.check}<span data-r="saveOkT"></span></span>
+        <button type="button" class="sb" data-saveact data-r="saveB" hidden></button></div>
+      <p class="warnl" data-r="short" hidden>${ICON.alert}<span data-r="shortT"></span></p>
+      <div class="gl" data-r="gl">
+        <button type="button" class="tl rv" style="--i:0" data-r="tReady" data-ready><span class="tk" data-r="readyK">Klar kl.</span><b data-r="readyV"></b><small data-r="readyS"></small><span class="go">${ICON.arrow}</span></button>
+        <div class="tl rv" style="--i:1" data-r="tNext"><span class="tk">Næste ladning</span><b data-r="nextV"></b><small data-r="nextS"></small><span class="tlb" data-r="tlb" aria-hidden="true"></span></div>
+        <div class="tl rv" style="--i:2" data-r="tCost"><span class="tk">Planlagt</span><b data-r="costV"></b><small data-r="costS"></small></div>
+        <div class="tl rv" style="--i:3" data-r="tTgt"><span class="tk">Ladegrænse</span><div class="st"><button type="button" data-step="-1" aria-label="Lavere ladegrænse">−</button><b data-r="tgtV"></b><button type="button" data-step="1" aria-label="Højere ladegrænse">+</button></div></div>
+      </div>
+      <div class="ok" data-r="tgtOk" hidden role="group" aria-label="Bekræft ny ladegrænse"><span data-r="tgtOkT"></span><button type="button" class="no" data-tgt="undo">Fortryd</button><button type="button" class="go" data-tgt="save">Gem</button></div>
+      <div class="cd rv" style="--i:4" data-r="cd" hidden>${ICON.cal}<span class="cdt"><b>Vent på billigere dag</b><small data-r="cdS"></small></span>
+        <span class="okc" data-r="cdOk" hidden>${ICON.check}<span data-r="cdOkT"></span></span>
+        <button type="button" class="sb" data-back data-cheapback data-r="cdBack" hidden>Lad som før</button>
+        <button type="button" class="sw" role="switch" data-cheap aria-checked="false" aria-label="Vent på billigere dag"><i></i></button></div>
       <p class="hint" data-r="hint" aria-live="polite"></p>
       <div data-r="modesBox"><p class="mh">Lad efter</p><div class="modes" role="radiogroup" aria-label="Lad efter" data-r="modes"></div></div>
       <button type="button" class="more" data-more hidden>Se hele planen ${ICON.arrow}</button>
@@ -400,16 +524,119 @@ export class HaEvChargeSheet extends HTMLElement {
     if (t === this._r.ask) { this._answer(false); return; }
     const ans = hit("[data-ans]");
     if (ans) { this._answer(ans.dataset.ans === "yes"); return; }
-    if (hit("[data-more]")) {
-      const path = this._cfg.navigation_path;
-      this._emitClose();
-      if (path) { history.pushState(null, "", path); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); }
-      return;
-    }
+    if (hit("[data-more]")) { this._goPlan(); return; }
     const act = hit("[data-act]");
     if (act) { this.press(act.dataset.act); return; }
+    const wait = hit("[data-wait]");
+    if (wait) { this.chooseWait(wait.dataset.wait === "on"); return; }
+    const step = hit("[data-step]");
+    if (step) { this.stepTarget(Number(step.dataset.step)); return; }
+    const tgt = hit("[data-tgt]");
+    if (tgt) { if (tgt.dataset.tgt === "save") this.saveTarget(); else this.undoTarget(); return; }
+    if (hit("[data-cheap]") || hit("[data-cheapback]")) { this.toggleCheapDay(); return; }
+    const sa = hit("[data-saveact]");
+    if (sa) { if (sa.dataset.saveact === "back") this.undoWait(); else this.saveWait(); return; }
+    if (hit("[data-ready]")) { this.openReady(); return; }
     const mode = hit("[data-mode]");
     if (mode) this.choose(mode.dataset.mode);
+  }
+
+  _goPlan() {
+    const path = this._cfg.navigation_path;
+    this._emitClose();
+    if (path) { history.pushState(null, "", path); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); }
+  }
+
+  /**
+   * The price limit question: "Ja, vent med resten" turns EV Ledger's "Vent over prisgrænsen" on, "Nej, lad det hele"
+   * off. A second tap within a few seconds sends, as th-tesla-dashboard-card's _chooseWait.
+   */
+  chooseWait(on) {
+    const id = this._ids?.wait;
+    if (!id || this._sending || (this._val(id) === "on") === on) return;
+    const key = `wait:${on}`;
+    if (this._armed !== key) { this._arm(key); return; }
+    this._disarm();
+    this._send(key, () => (this._val(id) === "on") === on, "switch", on ? "turn_on" : "turn_off", { entity_id: id });
+  }
+
+  /**
+   * "Vent og spar" on the savings line while Lad nu runs: back to the plan that charges at the cheaper time (the hold's
+   * return plan, else EV Ledger's default), as th-tesla-dashboard-card's _planAct("back"): the hold question when Lad nu
+   * holds, else a second tap. What it replaced is kept, so "Lad som før" restores exactly that.
+   */
+  saveWait() {
+    const id = this._ids?.mode;
+    if (!id || this._busy) return;
+    const was = this._val(id);
+    const hold = sheetHoldInfo(this._st(this._ids.status)?.attributes);
+    const back = hold?.back || this._st(id)?.attributes?.default_mode || "smart";
+    if (!was || back === was) return;
+    const send = () => { this._undo = { mode: was, to: back }; return this._select(back); };
+    if (this._guard(back, send)) return;
+    if (this._armed !== "save") { this._arm("save"); return; }
+    this._disarm();
+    send();
+  }
+
+  /** "Lad som før": the plan the wait replaced, with a second tap (it can start the charger). */
+  undoWait() {
+    const u = this._undo; const id = this._ids?.mode;
+    if (!u || !id || this._busy || this._val(id) === u.mode) return;
+    if (this._armed !== "undo") { this._arm("undo"); return; }
+    this._disarm();
+    this._undo = null;
+    this._select(u.mode);
+  }
+
+  /** "Vent på billigere dag" on or off: one tap, as on the Tesla page's option chips. */
+  toggleCheapDay() {
+    const id = this._ids?.cheapDay;
+    const was = this._val(id);
+    if (!id || !was || this._sending) return;
+    this._send("cheap", () => this._val(id) !== was, "switch", "toggle", { entity_id: id });
+  }
+
+  /** −/+ on the charge limit: only a new value to confirm (Gem), forgotten after 20 s, as the Tesla page's slider. */
+  stepTarget(dir) {
+    const m = this._model();
+    if (!m.tgt || this._sending) return;
+    const from = this._tgtPending ?? m.tgt.v;
+    const next = Math.max(m.tgt.min, Math.min(m.tgt.max, Math.round((from + dir * 5) / 5) * 5));
+    clearTimeout(this._tgtTimer);
+    this._tgtPending = Math.round(next) === Math.round(m.tgt.v) ? null : next;
+    if (this._tgtPending != null) this._tgtTimer = setTimeout(() => { this._tgtPending = null; this._render(); }, 20000);
+    this._render();
+  }
+
+  saveTarget() {
+    const value = this._tgtPending; const id = this._ids?.targetSoc;
+    this._tgtPending = null; clearTimeout(this._tgtTimer);
+    if (value == null || !id) { this._render(); return; }
+    this._send("tgt", () => Math.round(num(this._val(id))) === Math.round(value), "number", "set_value", { entity_id: id, value });
+  }
+
+  undoTarget() { this._tgtPending = null; clearTimeout(this._tgtTimer); this._render(); }
+
+  /** Klar kl.: the one time in Home Assistant's own dialog; with the week plan on, the whole plan instead. */
+  openReady() {
+    const id = this._ids?.readyBy;
+    if (!id || !this._val(id) || this._val(this._ids.weekPlan) === "on") { this._goPlan(); return; }
+    this._emitClose();
+    // The sheet lies over Home Assistant: close it first so the dialog is not under it.
+    const app = typeof document !== "undefined" ? document.querySelector("home-assistant") : null;
+    (app || this).dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: id } }));
+  }
+
+  /** A switch or number: busy until Home Assistant shows the new state (or 8 s). */
+  _send(key, done, domain, service, data) {
+    this._sending = { key, done }; this._err = false;
+    clearTimeout(this._sendTimer);
+    this._sendTimer = setTimeout(() => { this._sending = null; this._render(); }, SHEET_PENDING_MS);
+    this._render();
+    return this._call(domain, service, data).catch(() => {
+      clearTimeout(this._sendTimer); this._sending = null; this._err = true; this._render();
+    });
   }
 
   _emitClose() { this.dispatchEvent(new CustomEvent("tesla-popup-close", { bubbles: true, composed: true })); }
@@ -497,6 +724,7 @@ export class HaEvChargeSheet extends HTMLElement {
     const tx = this._texts(m, now);
     // The tapped control's plan arrived: the wait is over.
     if (this._busy && m.mode === this._busy) { clearTimeout(this._pendingTimer); this._busy = null; }
+    if (this._sending && this._sending.done()) { clearTimeout(this._sendTimer); this._sending = null; }
     // The hold ended by itself (the car was unplugged) while its question was open: nothing left to ask.
     if (this._q && !m.hold) this._answer(false);
     const sheet = this.shadowRoot.querySelector(".sheet");
@@ -544,9 +772,11 @@ export class HaEvChargeSheet extends HTMLElement {
       this._set(`${key}T`, this._busy === key ? "Sender …" : armed ? actText[key][2] : on ? actText[key][1] : actText[key][0]);
     }
     // What waiting saves, next to Lad nu (hidden when Lad nu runs already, or under 2 kr).
-    const save = m.saving && (m.mode !== "now" || m.saving.kind === "now") ? m.saving : null;
+    // (The price limit question says the same as a "wait" line, so that line gives way to it.)
+    const save = m.saving && (m.mode !== "now" || m.saving.kind === "now") && !(m.limit && m.saving.kind === "wait") ? m.saving : null;
     r.save.hidden = !save;
-    if (save) { this._html("saveT", esc(save.text).replace(kr(save.saving), `${tw("save", Math.round(save.saving))} kr`)); r.save.dataset.kind = save.kind; }
+    if (save) this._saveLine(m, save, now);
+    this._quick(m, now);
     // The plans.
     r.modesBox.hidden = !m.options.length;
     const sig = m.options.join("|");
@@ -562,12 +792,167 @@ export class HaEvChargeSheet extends HTMLElement {
       const span = btn.querySelector("span"); if (span && span.textContent !== label) span.textContent = label;
     });
     // One line under the buttons: what is armed, on its way or went wrong.
-    const hint = this._err ? "Det lykkedes ikke. Prøv igen." : this._busy ? `Skifter til ${sheetModeLabel(this._busy)} …`
+    const hint = this._err ? "Det lykkedes ikke. Prøv igen." : this._busy ? `Skifter til ${sheetModeLabel(this._busy)} …` : this._sending ? "Sender …"
       : this._armed?.startsWith("mode:") ? `Tryk igen for at lade efter ${sheetModeLabel(this._armed.slice(5))}` : "";
     this._set("hint", hint); r.hint.dataset.tone = this._err ? "err" : "";
     const more = this.shadowRoot.querySelector("[data-more]");
     if (more) more.hidden = !this._cfg.navigation_path;
     this._tweens();
+  }
+
+  /**
+   * The savings line. Lad nu runs while the plan would be cheaper: "Vent og spar ca. 18 kr". The plan waits for the
+   * cheaper time: "Venter til …" with the confirmed "Sparer ca. 18 kr", and "Lad som før" when the wait was chosen here.
+   */
+  _saveLine(m, save, now) {
+    const r = this._r;
+    const amount = `ca. ${kr(save.saving)}`;
+    const back = this._undo && m.mode !== this._undo.mode && m.mode === this._undo.to ? this._undo : null;
+    let text; let ok = ""; let btn = null;
+    if (save.kind === "now" && m.charging && (m.mode === "now" || m.hold?.mode === "now")) {
+      text = esc(save.text).replace(kr(save.saving), `${tw("save", Math.round(save.saving))} kr`);
+      btn = { act: "go", label: this._busy ? "Sender …" : this._armed === "save" ? "Tryk igen for at vente" : `Vent og spar ${amount}` };
+    } else if ((save.kind === "later" || save.kind === "wait") && Number.isFinite(save.at)) {
+      text = esc(`Venter til ${sheetWhen(save.at, now)}`);
+      ok = `Sparer ${amount}`;
+      if (back) btn = { act: "back", label: this._armed === "undo" ? "Tryk igen" : back.mode === "now" ? "Lad alligevel nu" : "Lad som før" };
+    } else text = esc(save.text).replace(kr(save.saving), `${tw("save", Math.round(save.saving))} kr`);
+    this._html("saveT", text);
+    r.save.dataset.kind = ok ? "ok" : save.kind;
+    r.saveOk.hidden = !ok;
+    if (ok) this._set("saveOkT", ok);
+    r.saveB.hidden = !btn;
+    if (btn) {
+      r.saveB.dataset.saveact = btn.act;
+      r.saveB.toggleAttribute("data-back", btn.act === "back");
+      r.saveB.toggleAttribute("data-armed", this._armed === (btn.act === "back" ? "undo" : "save"));
+      this._set("saveB", btn.label);
+    }
+  }
+
+  /** The price limit question, the warning when the target is not reached, the glance tiles and the cheaper-day switch. */
+  _quick(m, now) {
+    const r = this._r; const root = this.shadowRoot;
+    const sending = this._sending?.key;
+    // Price limit question.
+    const L = m.limit;
+    r.lim.hidden = !L;
+    if (L) {
+      this._set("limH", L.head);
+      const saveTxt = Number.isFinite(L.saving) && L.saving >= 1 ? kr(L.saving) : null;
+      this._html("limT", saveTxt ? esc(L.text).replace(saveTxt, `${tw("limS", Math.round(L.saving))} kr`) : esc(L.text));
+      r.lim.toggleAttribute("data-waiting", L.waiting);
+      const sv = Number.isFinite(L.saving) && L.saving >= 1 ? `ca. ${kr(L.saving)}` : "";
+      const words = { on: [L.waiting ? (sv ? `Sparer ${sv}` : "Venter med resten") : sv ? `Vent og spar ${sv}` : "Ja, vent med resten", "Tryk igen for at vente"],
+        off: [L.waiting ? "Lad som før" : "Nej, lad det hele", "Tryk igen for at lade det hele"] };
+      const onBtn = root.querySelector('[data-wait="on"]');
+      if (L.waiting !== onBtn.hasAttribute("data-done")) {
+        onBtn.toggleAttribute("data-done", L.waiting);
+        onBtn.innerHTML = `${L.waiting ? ICON.check : ""}<span data-r="waitOnT"></span>`;
+        r.waitOnT = onBtn.querySelector("span");
+      }
+      for (const key of ["on", "off"]) {
+        const btn = root.querySelector(`[data-wait="${key}"]`);
+        const k = `wait:${key === "on"}`;
+        const armed = this._armed === k;
+        btn.setAttribute("aria-pressed", String(L.waiting === (key === "on")));
+        btn.toggleAttribute("data-armed", armed);
+        btn.toggleAttribute("data-busy", sending === k);
+        this._set(key === "on" ? "waitOnT" : "waitOffT", sending === k ? "Sender …" : armed ? words[key][1] : words[key][0]);
+      }
+    }
+    // The target is not reached by Klar kl.
+    const short = Number.isFinite(m.shortfall) && m.shortfall >= 0.5 && m.status !== "done";
+    r.short.hidden = !short;
+    if (short) this._set("shortT", `Målet nås ikke${Number.isFinite(m.deadline) ? ` ${sheetWhen(m.deadline, now)}` : ""}: der mangler ca. ${fmt(m.shortfall, m.shortfall < 10 ? 1 : 0)} kWh`);
+    // Glance tiles: Klar kl., the next charge, the planned cost and the charge limit, each only when it has something.
+    const day = (t) => sheetWhen(t, now).replace(/\s*kl\.\s*\d\d.\d\d$/, "") || "i dag";
+    const tripFirst = Number.isFinite(m.trip) && (!Number.isFinite(m.deadline) || m.trip <= m.deadline + 60000);
+    const readyT = tripFirst ? m.trip : m.deadline;
+    const shown = [];
+    r.tReady.hidden = !Number.isFinite(readyT) || readyT <= now;
+    if (!r.tReady.hidden) {
+      shown.push(r.tReady);
+      this._set("readyK", tripFirst ? "Afgang" : "Klar kl.");
+      this._set("readyV", hm(readyT));
+      this._set("readyS", [day(readyT), Number.isFinite(m.goal) ? `${Math.round(m.goal)} %` : ""].filter(Boolean).join(" · "));
+      r.tReady.setAttribute("aria-label", `${tripFirst ? "Afgang" : "Klar"} ${sheetWhen(readyT, now)}${Number.isFinite(m.goal) ? `, ${Math.round(m.goal)} %` : ""}. Tryk for at ændre`);
+    }
+    const nextShown = m.charging || (!!m.next && m.status !== "done" && m.mode !== "off");
+    r.tNext.hidden = !nextShown;
+    if (nextShown) {
+      shown.push(r.tNext);
+      const endAt = m.charging && Number.isFinite(m.finishT) && m.finishT > now ? m.finishT : m.lastEnd;
+      const inNow = m.charging || m.next.t <= now;
+      this._morph("nextV", inNow ? "Nu" : hm(m.next.t));
+      this._timeline(m, now);
+      this._set("nextS", [inNow ? "" : day(m.next.t), Number.isFinite(endAt) ? `til ${hm(endAt)}` : "", m.periods > 1 ? `${m.periods} perioder` : ""].filter(Boolean).join(" · "));
+    }
+    const costShown = (Number.isFinite(m.cost) && m.cost > 0) || (Number.isFinite(m.energy) && m.energy > 0);
+    r.tCost.hidden = !costShown;
+    if (costShown) {
+      shown.push(r.tCost);
+      this._html("costV", Number.isFinite(m.cost) && m.cost > 0 ? `${tw("cost", Math.round(m.cost))} kr` : "–");
+      this._html("costS", Number.isFinite(m.energy) && m.energy > 0 ? `${tw("kwh", m.energy, 1)} kWh` : "");
+    }
+    r.tTgt.hidden = !m.tgt;
+    if (m.tgt) {
+      shown.push(r.tTgt);
+      const v = this._tgtPending ?? m.tgt.v;
+      this._set("tgtV", Number.isFinite(v) ? `${Math.round(v)} %` : "–");
+      r.tTgt.toggleAttribute("data-pending", this._tgtPending != null);
+      const [down, up] = r.tTgt.querySelectorAll("[data-step]");
+      if (down) down.disabled = !(v > m.tgt.min) || !!sending;
+      if (up) up.disabled = !(v < m.tgt.max) || !!sending;
+    }
+    // An odd last tile takes the whole row.
+    [r.tReady, r.tNext, r.tCost, r.tTgt].forEach((el) => el.classList.toggle("wide", shown.length % 2 === 1 && el === shown[shown.length - 1]));
+    r.gl.hidden = !shown.length;
+    r.tgtOk.hidden = this._tgtPending == null;
+    if (this._tgtPending != null) this._set("tgtOkT", `Ny ladegrænse ${Math.round(this._tgtPending)} %`);
+    // Wait for a cheaper day (EV Ledger), on Billigst.
+    const cd = m.mode === "smart" && !!m.cheapDay && m.status !== "disconnected";
+    r.cd.hidden = !cd;
+    if (cd) {
+      const on = m.cheapDay === "on"; const w = m.waitFor;
+      const wd = w ? Date.parse(w.deadline) : NaN;
+      const text = on && w && Number.isFinite(wd)
+        ? `Venter til ${new Date(wd).toLocaleDateString("da-DK", { weekday: "long" })}: ca. ${fmt(num(w.price), 2)} mod ${fmt(num(w.price_now), 2)} kr/kWh${Number.isFinite(num(w.saving)) ? ` – sparer ca. ${kr(num(w.saving))}` : ""}`
+        : on ? "Ingen billigere dag lige nu" : "Slået fra: lader inden Klar kl.";
+      const saved = on && w && Number.isFinite(wd) && Number.isFinite(num(w.saving)) && num(w.saving) >= 1;
+      this._set("cdS", saved ? text.replace(/ – sparer ca\. .*$/, "") : text);
+      r.cdOk.hidden = !saved; r.cdBack.hidden = !saved;
+      if (saved) this._set("cdOkT", `Sparer ca. ${kr(num(w.saving))}`);
+      const sw = root.querySelector("[data-cheap]");
+      sw.hidden = saved;
+      sw.setAttribute("aria-checked", String(on));
+      sw.toggleAttribute("data-busy", sending === "cheap");
+    }
+  }
+
+  /** A new value slides in (the start time moved); the first paint just sets it. */
+  _morph(key, text) {
+    const el = this._r[key];
+    if (!el || el._t === text) return;
+    const first = el._t == null; el._t = text;
+    el.innerHTML = first ? esc(text) : `<span class="mo">${esc(text)}</span>`;
+  }
+
+  /** The plan's charge blocks from now to Klar kl. (or the last block); they glide when the plan moves. */
+  _timeline(m, now) {
+    const bar = this._r.tlb;
+    const ends = [m.lastEnd, m.deadline, m.trip].filter((t) => Number.isFinite(t) && t > now);
+    const t1 = Math.min(now + 96 * 3600000, Math.max(now + 3 * 3600000, ...ends) + 1800000);
+    const at = (t) => Math.max(0, Math.min(100, ((t - now) / (t1 - now)) * 100));
+    const blocks = (m.charging && !(m.future || []).some((b) => b.t <= now) ? [{ t: now, e: Number.isFinite(m.finishT) ? m.finishT : now + 3600000 }, ...(m.future || [])] : m.future || []).slice(0, 8);
+    while (bar.children.length < 9) bar.appendChild(document.createElement(bar.children.length ? "i" : "u"));
+    const mark = bar.children[0]; const ready = Number.isFinite(m.deadline) && m.deadline > now ? m.deadline : NaN;
+    mark.hidden = !Number.isFinite(ready); if (!mark.hidden) mark.style.left = `${at(ready)}%`;
+    for (let i = 1; i < 9; i += 1) {
+      const el = bar.children[i]; const b = blocks[i - 1];
+      if (!b) { el.style.opacity = "0"; el.style.width = "0%"; continue; }
+      const l = at(b.t); el.style.opacity = "1"; el.style.left = `${l}%`; el.style.width = `${Math.max(1.5, at(b.e) - l)}%`;
+    }
   }
 
   /** Every [data-n] number counts from 0 on open and glides to a new value later; at once with reduced motion. */
