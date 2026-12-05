@@ -1,3 +1,4 @@
+import { withEntry } from "../../shared/entry-auto.js"; // entry animation on every view entry (Claude AI, 2026-12-05)
 const VERSION = "0.4.0";
 
 const HISTORY_REFRESH_MS = 5 * 60 * 1000;
@@ -330,7 +331,7 @@ class HADoorWindowCard extends HTMLElement {
   }
 }
 
-if (!customElements.get("ha-door-window-card")) customElements.define("ha-door-window-card", HADoorWindowCard);
+if (!customElements.get("ha-door-window-card")) customElements.define('ha-door-window-card', withEntry(HADoorWindowCard, { blocks: 'ha-card > .head, ha-card > .summary, .grid > .tile' }));
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "ha-door-window-card",

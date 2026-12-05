@@ -1,4 +1,5 @@
 import "../ha-ai-usage-card/ha-card-list-editor.js";
+import { withEntry } from "../../shared/entry-auto.js"; // entry animation on every view entry (Claude AI, 2026-12-05)
 
 const VERSION = "0.2.15";
 
@@ -209,7 +210,7 @@ class HABambuLabDashboardCard extends HTMLElement {
   }
 }
 
-if (!customElements.get("ha-bambulab-dashboard-card")) customElements.define("ha-bambulab-dashboard-card", HABambuLabDashboardCard);
+if (!customElements.get("ha-bambulab-dashboard-card")) customElements.define('ha-bambulab-dashboard-card', withEntry(HABambuLabDashboardCard, { blocks: '.shell > header, .main > section, .side > section' }));
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-bambulab-dashboard-card", name: "HA Bambu Lab Dashboard Card", description: "Samlet responsivt 3D-printerkort med kamera, status, AMS, energi og styring", preview: true });
 console.info(`%c HA BAMBU LAB DASHBOARD CARD %c v${VERSION} `,"color:white;background:#0ea5e9;font-weight:700","color:#67e8f9;background:#111827");

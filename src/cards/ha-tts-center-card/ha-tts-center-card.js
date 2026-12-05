@@ -1,4 +1,5 @@
 import "../ha-ai-usage-card/ha-card-list-editor.js";
+import { withEntry } from "../../shared/entry-auto.js"; // entry animation on every view entry (Claude AI, 2026-12-05)
 
 const VERSION = "0.1.0";
 const DAYS = [["mon","Man"],["tue","Tir"],["wed","Ons"],["thu","Tor"],["fri","Fre"],["sat","Lør"],["sun","Søn"]];
@@ -27,6 +28,6 @@ class HATtsCenterCard extends HTMLElement {
   getCardSize(){return 8;}
 }
 
-if(!customElements.get("ha-tts-center-card"))customElements.define("ha-tts-center-card",HATtsCenterCard);
+if(!customElements.get("ha-tts-center-card"))customElements.define('ha-tts-center-card', withEntry(HATtsCenterCard, { blocks: '.shell > header, .composer > *, .shell > :not(header):not(.composer)' }));
 window.customCards=window.customCards||[];window.customCards.push({type:"ha-tts-center-card",name:"HA TTS Center Card",description:"Samlet center til direkte og planlagte TTS-beskeder",preview:true});
 console.info(`%c HA-TTS-CENTER-CARD %c ${VERSION} `,"color:#00131c;background:#16c7ff;font-weight:800","color:#16c7ff;background:#102030");

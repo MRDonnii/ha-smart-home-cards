@@ -27,6 +27,7 @@
  * i en række i bunden; ‹ › og tastaturets ←/→ skifter, ✕, Esc og telefonens tilbage-knap lukker. Hændelser åbner som før.
  */
 import './player.js';
+import { withEntry } from "../../shared/entry-auto.js"; // entry animation on every view entry (Claude AI, 2026-12-05)
 
 const VC_VER = '2.6.0';
 const VC_CACHE = 'th-camera-card:events';
@@ -737,5 +738,5 @@ class ThCameraCard extends HTMLElement {
     e.thumbS = await this._sign(path); e.thumbAt = this._signed[path]?.at || Date.now(); return e.thumbS;
   }
 }
-if (!customElements.get('th-camera-card')) customElements.define('th-camera-card', ThCameraCard);
+if (!customElements.get('th-camera-card')) customElements.define('th-camera-card', withEntry(ThCameraCard, { blocks: '.p' }));
 console.info(`%c TH-CAMERA %c ${VC_VER} `, 'background:#e8c37e;color:#111;font-weight:700', 'background:#222;color:#fff');

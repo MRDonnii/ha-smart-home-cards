@@ -6,6 +6,7 @@
 import { keepScroll } from "../shared/keep-scroll.js";
 import { entryConnect, entryDisconnect, entryRendered } from "../shared/count-up.js";
 import { PRICE_HERO_STYLE } from "../shared/price-hero.js";
+import { withEntry } from "../../shared/entry-auto.js"; // entry animation on every view entry (Claude AI, 2026-12-05)
 
 const VERSION = "1.5.0";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
@@ -380,7 +381,7 @@ const STYLE = `
 :host([ea-still]) :is(.hero,.panel,.ring .arc,.fpair i,.bar i,.sv,.pp i){animation:none}
 `;
 
-if (!customElements.get("ha-gas-savings-card")) customElements.define("ha-gas-savings-card", HAGasSavingsCard);
+if (!customElements.get("ha-gas-savings-card")) customElements.define('ha-gas-savings-card', withEntry(HAGasSavingsCard, { blocks: 'section.panel' }));
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-gas-savings-card", name: "HA Gas Savings Card", description: "Hvad fjernvarmen sparer i forhold til gas med samme varmeforbrug", preview: false });
 console.info(`%c HA-GAS-SAVINGS-CARD %c ${VERSION} `, "color:#111;background:#4fe0a6;font-weight:700", "color:#4fe0a6;background:#111");

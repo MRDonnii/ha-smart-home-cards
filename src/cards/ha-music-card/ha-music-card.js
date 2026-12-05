@@ -12,6 +12,7 @@ import {
   barHtml, miniHtml, fullPlayerHtml, menuHtml, LIB_TYPES, artistNames
 } from "./views.js";
 import { sampleColor, tone } from "./color.js";
+import { withEntry } from "../../shared/entry-auto.js"; // entry animation on every view entry (Claude AI, 2026-12-05)
 
 const VERSION = "0.1.6";
 const GROUPING = 524288;
@@ -1345,7 +1346,7 @@ function errText(e) {
   return String(msg).slice(0, 140);
 }
 
-if (!customElements.get("ha-music-card")) customElements.define("ha-music-card", HaMusicCard);
+if (!customElements.get("ha-music-card")) customElements.define('ha-music-card', withEntry(HaMusicCard, { blocks: '.shell > .side, .main > .top, .main > .content, .shell > .panel, .shell > .bar, .shell > .mini, .shell > .tabs' }));
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "ha-music-card")) {
   window.customCards.push({ type: "ha-music-card", name: "HA Music Card", description: "Musik-app til Music Assistant: bibliotek, søgning, kø og højttalere", preview: false });

@@ -14,6 +14,7 @@
 import { keepScroll } from "../shared/keep-scroll.js";
 import { calibrate, label, mapRooms } from "./geometry.js";
 import { ROBOT_HERO_STYLE, batteryRing, robotHero, wearRows } from "../shared/robot-hero.js";
+import { withEntry } from "../../shared/entry-auto.js"; // entry animation on every view entry (Claude AI, 2026-12-05)
 
 const VERSION = "0.4.0";
 const RUNNING = new Set(["cleaning", "returning"]);
@@ -716,7 +717,7 @@ select{padding:9px 10px;border-radius:11px;border:1px solid var(--edge);backgrou
 @container (max-width:420px){:host([premium]) .tab{font-size:12.5px;gap:5px}:host([premium]) .block{padding:14px}}
 `;
 
-if (!customElements.get("ha-dreame-vacuum-card")) customElements.define("ha-dreame-vacuum-card", HADreameVacuumCard);
+if (!customElements.get("ha-dreame-vacuum-card")) customElements.define('ha-dreame-vacuum-card', withEntry(HADreameVacuumCard, { blocks: '.card > .stage, .card > .tabs, .card > .pane' }));
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-dreame-vacuum-card", name: "HA Dreame Vacuum Card", description: "Dreame-robot med kortet som scene: tryk på rum, én stor start-knap, tilstande, station og slid", preview: false });
 console.info(`%c HA DREAME VACUUM %c v${VERSION} `, "color:white;background:#187cb0;font-weight:700", "color:#57d4ff;background:#111827");

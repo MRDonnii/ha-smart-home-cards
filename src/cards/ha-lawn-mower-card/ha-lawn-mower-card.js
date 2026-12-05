@@ -1,5 +1,6 @@
 import { keepScroll } from "../shared/keep-scroll.js";
 import { ROBOT_HERO_STYLE, batteryRing, robotHero } from "../shared/robot-hero.js";
+import { withEntry } from "../../shared/entry-auto.js"; // entry animation on every view entry (Claude AI, 2026-12-05)
 const VERSION = "0.5.0";
 
 const PREMIUM_STYLE = `
@@ -527,7 +528,7 @@ class HALawnMowerCard extends HTMLElement {
 }
 
 if (!customElements.get("ha-lawn-mower-card"))
-  customElements.define("ha-lawn-mower-card", HALawnMowerCard);
+  customElements.define('ha-lawn-mower-card', withEntry(HALawnMowerCard, {}));
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "ha-lawn-mower-card",

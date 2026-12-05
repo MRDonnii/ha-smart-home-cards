@@ -1,4 +1,5 @@
 import { keepScroll } from "../shared/keep-scroll.js";
+import { withEntry } from "../../shared/entry-auto.js"; // entry animation on every view entry (Claude AI, 2026-12-05)
 const VERSION = "0.4.1";
 
 class HARoborockVacuumCard extends HTMLElement {
@@ -491,7 +492,7 @@ class HARoborockVacuumCard extends HTMLElement {
 }
 
 if (!customElements.get("ha-roborock-vacuum-card"))
-  customElements.define("ha-roborock-vacuum-card", HARoborockVacuumCard);
+  customElements.define('ha-roborock-vacuum-card', withEntry(HARoborockVacuumCard, {}));
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "ha-roborock-vacuum-card",

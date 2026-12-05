@@ -1,6 +1,7 @@
 import "../ha-ai-usage-card/ha-card-list-editor.js";
 
 import { deviceName } from "../shared/alert-rules.js";
+import { withEntry } from "../../shared/entry-auto.js"; // entry animation on every view entry (Claude AI, 2026-12-05)
 
 const VERSION = "0.2.0";
 
@@ -34,6 +35,6 @@ class HABatteryStatusCard extends HTMLElement {
   getCardSize(){return 10;}
 }
 
-if(!customElements.get("ha-battery-status-card"))customElements.define("ha-battery-status-card",HABatteryStatusCard);
+if(!customElements.get("ha-battery-status-card"))customElements.define('ha-battery-status-card', withEntry(HABatteryStatusCard, { blocks: '.shell > header, .shell > .toolbar, .grid > .battery', nums: '.health strong' }));
 window.customCards=window.customCards||[];window.customCards.push({type:"ha-battery-status-card",name:"HA Battery Status Card",description:"Automatisk animeret oversigt over Home Assistant-batterisensorer",preview:true});
 console.info(`%c HA-BATTERY-STATUS-CARD %c ${VERSION} `,"color:#fff;background:#20e3a2;font-weight:700","color:#20e3a2;background:#102030");

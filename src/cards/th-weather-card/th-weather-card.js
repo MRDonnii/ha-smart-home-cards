@@ -4,6 +4,7 @@
  * valgfrit: radar_image_entity, satellite_image_entity, radar_details[], detail_sections[], pollen[]
  */
 import { chartHover } from '../../shared/chart-hover.js';
+import { withEntry } from "../../shared/entry-auto.js"; // entry animation on every view entry (Claude AI, 2026-12-05)
 const VWH_VER = '3.2.0';
 const fmt = (v, d = 1) => (Number.isFinite(v) ? v : 0).toLocaleString('da-DK', { minimumFractionDigits: d, maximumFractionDigits: d });
 const hhmm = d => `${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`;
@@ -602,7 +603,7 @@ class ThWeatherCard extends HTMLElement {
     tip.style.left = Math.max(lo, Math.min(hi, L)) + 'px'; tip.classList.add('on');
   }
 }
-if (!customElements.get('th-weather-card')) customElements.define('th-weather-card', ThWeatherCard);
+if (!customElements.get('th-weather-card')) customElements.define('th-weather-card', withEntry(ThWeatherCard, { blocks: '#c > :not(.sky):not(.glow)' }));
 window.customCards = window.customCards || [];
 if (!window.customCards.some(c => c.type === 'th-weather-card')) window.customCards.push({ type: 'th-weather-card', name: 'TH vejr', description: 'Animeret vejrkort med himmel, sol/måne, nowcast, målinger og time-for-time', preview: true });
 console.info(`%c TH-WEATHER %c ${VWH_VER} `, 'background:#8ed1ff;color:#0b0d12;font-weight:700', 'color:#8ed1ff');
