@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.428 */
+/* MRDonnii Smart Home Cards v0.5.429 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -12040,7 +12040,10 @@ function sheetConfig(popup = {}, extra = {}) {
     smart_charge: extra.smart_charge || popup.smart_charge,
     navigation_path: extra.navigation_path || popup.navigation_path || "",
     image: extra.image || photos.charging || popup.vehicle?.image || "",
-    max_kw: Number(extra.max_kw) || 11
+    max_kw: Number(extra.max_kw) || 11,
+    // Optional quick car buttons (th-tesla-front-card): an object with carItems() and pressCar(key), and the car's page.
+    car: extra.car || null,
+    car_page: extra.car_page || ""
   };
 }
 var tw = (key2, v, d = 0) => `<span data-n="${key2}" data-v="${v}" data-d="${d}">${fmt(0, d)}</span>`;
@@ -12143,6 +12146,22 @@ header{display:flex;align-items:center;gap:10px;position:relative}
 .mode:active{transform:scale(.96)}
 .mode[aria-checked=true]{color:#fff;background:color-mix(in srgb,var(--b) 22%,transparent);border-color:color-mix(in srgb,var(--b) 55%,transparent);box-shadow:0 0 16px -6px var(--b)}
 .mode[data-armed]{background:color-mix(in srgb,var(--b) 30%,transparent);border-color:var(--b);color:#fff}
+/* quick car buttons: compact, two taps each (the host card sends them, Bluetooth first) */
+.car{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:8px;margin-top:12px}
+.cb{position:relative;overflow:hidden;display:grid;justify-items:center;gap:3px;min-height:58px;padding:8px 4px;border-radius:15px;cursor:pointer;font:inherit;color:#fff;
+  border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.05);transition:transform .14s ease,background .25s,border-color .25s}
+.cb:active{transform:scale(.96)}
+.cb ha-icon{--mdc-icon-size:22px;color:var(--muted)}
+.cb b{font-size:12.5px;font-weight:700;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.cb small{font-size:10.5px;color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.cb[data-tone=on]{background:color-mix(in srgb,var(--info) 16%,transparent);border-color:color-mix(in srgb,var(--info) 40%,transparent)}.cb[data-tone=on] ha-icon{color:var(--info)}
+.cb[data-tone=bad]{background:color-mix(in srgb,var(--warn) 15%,transparent);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}.cb[data-tone=bad] ha-icon{color:var(--warn)}
+.cb[data-tone=ok] ha-icon{color:var(--ok)}
+.cb[data-armed]{border-color:var(--info)}
+.cb[data-armed]::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--info);transform-origin:left;animation:cbDrain ${SHEET_ARM_MS}ms linear forwards}
+.cb[data-busy]{opacity:.7;pointer-events:none}
+@keyframes cbDrain{to{transform:scaleX(0)}}
+.links{display:flex}.links .more{flex:1}
 .more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:12px;padding:8px;border:0;border-top:1px solid var(--line);background:none;
   font:inherit;font-size:14px;font-weight:600;color:#cfe0ff;cursor:pointer}
 .more svg{width:16px;height:16px;transition:transform .2s}.more:hover svg{transform:translateX(3px)}
@@ -12387,6 +12406,7 @@ var HaEvChargeSheet = class extends HTMLElement {
         </div>
         <div class="info"><p class="big" data-r="big"></p><p class="sub" data-r="sub"></p><p class="sub2" data-r="sub2"></p></div>
       </section>
+      <div class="car" data-r="car" hidden role="group" aria-label="Bilen"></div>
       <p class="hold" data-r="hold" hidden>${ICON.lock}<span data-r="holdT"></span></p>
       <div class="lim rv" data-r="lim" hidden role="group" aria-labelledby="evs-lh"><p class="lh">${ICON.piggy}<span id="evs-lh" data-r="limH"></span></p><p class="lt" data-r="limT"></p>
         <div class="lb"><button type="button" class="act" data-wait="off" aria-pressed="true"><span data-r="waitOffT">F\xF8lg planen</span></button>
@@ -12411,7 +12431,8 @@ var HaEvChargeSheet = class extends HTMLElement {
         <button type="button" class="sw" role="switch" data-cheap aria-checked="false" aria-label="Vent p\xE5 billigere dag"><i></i></button></div>
       <p class="hint" data-r="hint" aria-live="polite"></p>
       <div data-r="modesBox"><p class="mh">Lad efter</p><div class="modes" role="radiogroup" aria-label="Lad efter" data-r="modes"></div></div>
-      <button type="button" class="more" data-more hidden>Se hele planen ${ICON.arrow}</button>
+      <div class="links"><button type="button" class="more" data-more hidden>Se hele planen ${ICON.arrow}</button>
+        <button type="button" class="more" data-carpage hidden>Bilens side ${ICON.arrow}</button></div>
       <div class="ask" data-r="ask" hidden role="alertdialog" aria-modal="true" aria-labelledby="evs-q"></div>
     </div>`;
     this._r = {};
@@ -12440,6 +12461,15 @@ var HaEvChargeSheet = class extends HTMLElement {
     }
     if (hit("[data-more]")) {
       this._goPlan();
+      return;
+    }
+    if (hit("[data-carpage]")) {
+      this._go(this._cfg.car_page);
+      return;
+    }
+    const cb = hit("[data-car]");
+    if (cb) {
+      this._cfg.car?.pressCar?.(cb.dataset.car);
       return;
     }
     const act = hit("[data-act]");
@@ -12481,7 +12511,9 @@ var HaEvChargeSheet = class extends HTMLElement {
     if (mode) this.choose(mode.dataset.mode);
   }
   _goPlan() {
-    const path = this._cfg.navigation_path;
+    this._go(this._cfg.navigation_path);
+  }
+  _go(path) {
     this._emitClose();
     if (path) {
       history.pushState(null, "", path);
@@ -12703,6 +12735,34 @@ var HaEvChargeSheet = class extends HTMLElement {
     const el = this._r[key2];
     if (el && el.textContent !== text2) el.textContent = text2;
   }
+  /** The quick car buttons, keyed and updated in place (no redraw under the finger). */
+  _carButtons() {
+    const box = this._r.car;
+    const items = this._cfg.car?.carItems?.() || [];
+    box.hidden = !items.length;
+    box.style.setProperty("--n", String(Math.max(1, items.length)));
+    const keep = new Set(items.map((x) => x.key));
+    for (const el of [...box.children]) if (!keep.has(el.dataset.car)) el.remove();
+    items.forEach((x, i) => {
+      let el = box.querySelector(`[data-car="${x.key}"]`);
+      if (!el) {
+        el = document.createElement("button");
+        el.type = "button";
+        el.className = "cb";
+        el.dataset.car = x.key;
+        el.innerHTML = "<ha-icon></ha-icon><b></b><small></small>";
+      }
+      if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+      el.dataset.tone = x.tone || "";
+      el.toggleAttribute("data-armed", !!x.armed);
+      el.toggleAttribute("data-busy", !!x.busy);
+      const ic2 = el.children[0];
+      if (ic2.getAttribute("icon") !== x.icon) ic2.setAttribute("icon", x.icon);
+      if (el.children[1].textContent !== x.label) el.children[1].textContent = x.label;
+      if (el.children[2].textContent !== (x.sub || "")) el.children[2].textContent = x.sub || "";
+      el.title = x.title || x.label;
+    });
+  }
   _html(key2, html) {
     const el = this._r[key2];
     if (el && el._h !== html) {
@@ -12804,7 +12864,10 @@ var HaEvChargeSheet = class extends HTMLElement {
     this._set("hint", hint);
     r.hint.dataset.tone = this._err ? "err" : "";
     const more = this.shadowRoot.querySelector("[data-more]");
-    if (more) more.hidden = !this._cfg.navigation_path;
+    if (more) more.hidden = !this._cfg.navigation_path || this._cfg.navigation_path === this._cfg.car_page;
+    const cp = this.shadowRoot.querySelector("[data-carpage]");
+    if (cp) cp.hidden = !this._cfg.car_page;
+    this._carButtons();
     this._tweens();
   }
   /**
@@ -13986,7 +14049,7 @@ var RING_C = 2 * Math.PI * RING_R;
 var TF_CC_BUSY_MS = 9e4;
 var TF_PRESSURE_TO_BAR = { bar: 1, psi: 0.0689476, kpa: 0.01, pa: 1e-5, hpa: 1e-3, mbar: 1e-3 };
 var TF_TYRES = [["front_left", "VF"], ["front_right", "HF"], ["rear_left", "VB"], ["rear_right", "HB"]];
-var TF_CC_TWINS = { lock: (id) => /_(doors|lock)$/.test(id) && !id.includes("charge"), climate: () => true, sentry: (id) => id.includes("sentry") };
+var TF_CC_TWINS = { lock: (id) => /_(doors|lock)$/.test(id) && !id.includes("charge"), climate: () => true, sentry: (id) => id.includes("sentry"), charge_port: (id) => id.includes("charge_port") };
 var num4 = (v) => {
   const n = Number.parseFloat(String(v ?? "").replace(",", "."));
   return Number.isFinite(n) ? n : NaN;
@@ -14098,7 +14161,7 @@ function tfConfig(config = {}) {
   c2.arrival_time = config.arrival_time || "";
   c2.distance_to_arrival = config.distance_to_arrival || "";
   const cc = config.car_controls || p.car_controls || {};
-  c2.cc = { lock: ccList(cc.lock || config.lock), climate: ccList(cc.climate || config.climate), sentry: ccList(cc.sentry || config.sentry) };
+  c2.cc = { lock: ccList(cc.lock || config.lock), climate: ccList(cc.climate || config.climate), sentry: ccList(cc.sentry || config.sentry), charge_port: ccList(cc.charge_port || config.charge_port) };
   const pre = /^sensor\.(.+)_battery(_level)?$/.exec(String(config.battery || ""))?.[1];
   c2.tpms = TF_TYRES.map(([k, short2]) => [config.tpms?.[k] || (pre ? `sensor.${pre}_tpms_${k}` : ""), short2]).filter(([id]) => id);
   c2.tpmsLimits = { warning_low: 2.6, critical_low: 2.2, warning_high: 3.5, critical_high: 3.8, ...config.tpms_limits || {} };
@@ -14390,6 +14453,20 @@ function tfInfo(m) {
   if (m.state === "unplugged" && m.cheap) return { tone: "idle", icon: "mdi:power-plug-outline", text: `S\xE6t bilen i \u2013 billigst ${sheetWhen(m.cheap.t)} til ${hm3(m.cheap.e)}` };
   return null;
 }
+var planFaceOf = (m) => !!(m.hasPlan && m.home && (m.plugged || m.cheap));
+function tfCalm(m, face = "car") {
+  return face === "car" && !m.charging && !["charging", "away_charging", "driving"].includes(m.state);
+}
+function tfFlags(m) {
+  const lock = m.cc?.lock?.obj?.state;
+  const clim = m.cc?.climate?.obj?.state;
+  return {
+    lock: ["unlocked", "open", "locking", "unlocking"].includes(lock),
+    climate: !!clim && !["off", "unknown", "unavailable"].includes(clim),
+    sentry: m.cc?.sentry?.obj?.state === "on",
+    plan: !!(m.hasPlan && m.home && m.blocks?.length)
+  };
+}
 function tfActions(m) {
   if (!m.hasPlan || !m.home || !m.plugged) return [];
   const out = [];
@@ -14651,6 +14728,27 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 .st small{display:block;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st b{font-size:13px;font-weight:700;white-space:nowrap}
 .st b em{font-style:normal;font-size:10px;font-weight:600;color:var(--mu);margin-left:2px}
+/* the calm idle face: the battery big, status flags only when something is on; the controls live in the car sheet */
+.tf[data-calm] .main{grid-template-rows:minmax(0,1fr) 0}
+.tf[data-calm] .faces,.tf[data-calm] .dots{display:none}
+.tf[data-calm] .head{gap:14px}
+.tf[data-calm] .ring{width:84px;height:84px}
+.tf[data-calm] .ring circle.arc,.tf[data-calm] .ring circle.trk{stroke-width:3}
+.tf[data-calm] .soc{font-size:26px}.tf[data-calm][data-full] .soc{font-size:23px}
+.tf[data-calm] .soc small{font-size:12px}
+.tf[data-calm] .txt{gap:4px}
+.tf[data-calm] .t2{font-size:13px}
+.tf[data-calm] .chips{height:20px;gap:4px;margin:0;-webkit-mask-image:none;mask-image:none}
+.tf[data-calm] .chips:not(:has(>:not([hidden]))){display:none}
+.tf[data-calm] .chips .c{height:20px;padding:0 7px 0 5px;font-size:10.5px;border-width:0}
+.tf[data-calm] .chips .c ha-icon{--mdc-icon-size:13px}
+.tf[data-calm] .chips .cc.on ha-icon{animation:none}
+.tf[data-calm] .chips .c.flag{color:color-mix(in srgb,var(--info) 80%,var(--tx));background:color-mix(in srgb,var(--info) 13%,transparent)}
+.tf[data-calm] .chips .c.flag ha-icon{color:var(--info)}
+.tf[data-calm] .chips .c.bad{color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)}
+.tf[data-calm] .chips .c.bad ha-icon{color:var(--warn)}
+@container (max-width:420px){.tf[data-calm] .head{gap:10px}.tf[data-calm] .ring{width:64px;height:64px}.tf[data-calm] .soc{font-size:20px}.tf[data-calm][data-full] .soc{font-size:18px}
+  .tf[data-calm] .t2{font-size:12px}.tf[data-calm] .t2 .chip{display:none}.tf[data-calm] .chips .c:not(.bad) span{display:none}.tf[data-calm] .chips .c:not(.bad){padding:0 5px}}
 /* the question during an EV Ledger hold, over the whole card */
 .ask{position:absolute;inset:-10px -12px;z-index:5;display:grid;align-content:center;gap:4px;padding:8px 14px;cursor:default;
   background:color-mix(in srgb,var(--ha-card-background,var(--card-background-color,#fff)) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
@@ -14838,7 +14936,7 @@ var ThTeslaFrontCard = class extends HTMLElement {
           <div class="ring" data-r="ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="trk" cx="24" cy="24" r="${RING_R}"/><circle class="halo" cx="24" cy="24" r="23"/>
             <circle class="gh" data-r="gh" cx="24" cy="24" r="${RING_R}" stroke-dasharray="0 ${C3}"/><circle class="arc" data-r="arc" data-ring="soc" cx="24" cy="24" r="${RING_R}" stroke-dasharray="0 ${C3}"/><circle class="aim" data-r="aim" cx="24" cy="24" r="${RING_R}" stroke-dasharray="1.2 ${C3}"/></svg>
             <span class="soc"><span><span data-r="soc" data-ct="soc" data-v="0">\u2013</span><small>%</small></span><i data-r="est" hidden>ca.</i></span></div>
-          <div class="txt"><div class="t1"><span data-r="title"></span><span class="kw" data-r="kwBox" hidden>\xB7 <span data-r="kw" data-ct="kw" data-d="1" data-v="0">0</span> kW</span></div>
+          <div class="txt" data-r="txt"><div class="t1"><span data-r="title"></span><span class="kw" data-r="kwBox" hidden>\xB7 <span data-r="kw" data-ct="kw" data-d="1" data-v="0">0</span> kW</span></div>
             <div class="t2"><span class="chip" data-r="chip"><b></b><span data-r="chipT"></span></span><span data-r="sub"></span></div></div>
         </div>
         <div class="faces" data-r="faces" data-rv>
@@ -14970,7 +15068,6 @@ var ThTeslaFrontCard = class extends HTMLElement {
       r.kw.dataset.v = tx.kw.toFixed(1);
     }
     this._set("chipT", tx.chip);
-    this._set("sub", tx.sub);
     r.when.hidden = !tx.time;
     if (tx.time) {
       this._set("whenL", tx.time.label);
@@ -14978,7 +15075,7 @@ var ThTeslaFrontCard = class extends HTMLElement {
       this._set("whenS", tx.time.sub || "");
     }
     this._car(m);
-    const planFace = !!(m.hasPlan && m.home && (m.plugged || m.cheap));
+    const planFace = planFaceOf(m);
     const carFace = true;
     const auto = planFace && m.planFirst ? "plan" : "car";
     if (prevState !== m.state) this._face = null;
@@ -14988,6 +15085,14 @@ var ThTeslaFrontCard = class extends HTMLElement {
     this._attr(r.fp, "data-on", this._curFace === "plan" || null);
     this._attr(r.fc, "data-on", this._curFace === "car" || null);
     for (const d of r.dots.children) this._attr(d, "data-on", d.dataset.faceTo === this._curFace || null);
+    const calm = tfCalm(m, this._curFace);
+    this._calm = calm;
+    this._attr(tf, "data-calm", calm || null);
+    const home = calm ? r.txt : r.fc;
+    if (r.chips.parentNode !== home) home.insertBefore(r.chips, calm ? null : r.fc.firstChild);
+    this._sheetCard?._render?.();
+    const kwh3 = Number.isFinite(m.cap) && m.cap > 0 && Number.isFinite(m.soc) ? `${fmt2(m.cap * m.soc / 100)} kWh` : "";
+    this._set("sub", calm && kwh3 && tx.sub ? tx.sub.replace(/^([^·]*?km)/, `$1 \xB7 ${kwh3}`) : tx.sub);
     this._plan(m, now);
     this._carFace(m, now);
     if (this._en && !this._en.armed) paint(this.shadowRoot, this._ea, false);
@@ -15216,6 +15321,29 @@ var ThTeslaFrontCard = class extends HTMLElement {
     r.cAdd.hidden = !showAdd;
     if (showAdd) this._set("cAddT", `+${fmt2(m.added, 1)} kWh`);
     r.cPlan.hidden = !(m.hasPlan && m.home);
+    if (this._calm) {
+      const fl = tfFlags(m);
+      const keep = (k) => this._armed === `cc:${k}` || !!this._ccBusy?.[k] || this._ccErr?.key === k && this._ccErr.until > now;
+      if (!fl.lock && !keep("lock")) r.ccLock.hidden = true;
+      if (!fl.climate && !keep("climate")) r.ccClim.hidden = true;
+      else if (!r.ccClim.hidden && fl.climate && !keep("climate")) {
+        const t = num4(clim.attributes?.temperature);
+        this._set("ccClimT", Number.isFinite(t) ? `Klima ${fmt2(t)}\xB0` : "Klima til");
+      }
+      if (!r.ccLock.hidden && fl.lock && !keep("lock")) r.ccLock.classList.add("bad");
+      if (!r.cSentry.hidden) {
+        r.cSentry.className = "c flag";
+        this._set("cSentryT", "Sentry");
+      }
+      r.cPlan.hidden = !fl.plan;
+      if (!r.cPlan.hidden) {
+        r.cPlan.classList.add("flag");
+        r.cPlan.lastElementChild.textContent = m.blocks?.[0]?.t > now ? `Plan ${hm3(m.blocks[0].t)}` : "Plan";
+      }
+    } else if (r.cPlan.lastElementChild.textContent !== "Plan") {
+      r.cPlan.lastElementChild.textContent = "Plan";
+      r.cPlan.classList.remove("flag");
+    }
     const c2 = this._cfg;
     const line = (...xs) => xs.filter(Boolean).join(" \xB7 ");
     const stat = (key2, v, html, id, tip) => {
@@ -15264,6 +15392,13 @@ var ThTeslaFrontCard = class extends HTMLElement {
     if (key2 === "lock") {
       const lock = ["unlocked", "open"].includes(o.state);
       this._ccCall(key2, cc.targets, "lock", lock ? "lock" : "unlock", (s) => s.state === (lock ? "locked" : "unlocked"), lock ? "L\xE5ser \u2026" : "L\xE5ser op \u2026");
+    } else if (key2 === "sentry" || key2 === "charge_port") {
+      const id = cc.targets[0] || "";
+      const domain = id.split(".")[0];
+      const on2 = key2 === "sentry" ? o.state === "on" : ["open", "opening", "on"].includes(o.state);
+      const svc = domain === "cover" ? on2 ? "close_cover" : "open_cover" : on2 ? "turn_off" : "turn_on";
+      const want = domain === "cover" ? on2 ? "closed" : "open" : on2 ? "off" : "on";
+      this._ccCall(key2, cc.targets, domain, svc, (s) => s.state === want, key2 === "sentry" ? on2 ? "Slukker Sentry \u2026" : "T\xE6nder Sentry \u2026" : on2 ? "Lukker ladeport \u2026" : "\xC5bner ladeport \u2026");
     } else if (key2 === "climate") {
       const on2 = ["off", "unknown"].includes(o.state);
       this._ccCall(key2, cc.targets, "climate", on2 ? "turn_on" : "turn_off", (s) => on2 ? s.state !== "off" : s.state === "off", on2 ? "T\xE6nder klima \u2026" : "Slukker klima \u2026");
@@ -15427,11 +15562,9 @@ var ThTeslaFrontCard = class extends HTMLElement {
   }
   /** A tap on the card: the charge sheet while plugged in at home, else the car's page, else the battery's more-info. */
   _tap() {
-    const m = this._m;
-    if (m?.hasPlan && m.home && m.plugged) {
-      this.openSheet();
-      return;
-    }
+    this.openSheet();
+  }
+  _tapPage() {
     const path = this._cfg.navigation_path;
     if (path) {
       history.pushState(null, "", path);
@@ -15440,8 +15573,42 @@ var ThTeslaFrontCard = class extends HTMLElement {
     }
     this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: this._cfg.battery } }));
   }
+  /**
+   * The quick car buttons in the charge sheet (Claude AI, 2026-12-05; user: no buttons on the calm card, the controls in
+   * the popup): climate (preheat), lock, Sentry and the charge port, two taps each, Bluetooth first then Tesla Fleet.
+   */
+  carItems() {
+    const m = this._m;
+    if (!m) return [];
+    const now = Date.now();
+    const out = [];
+    const add = (k, icon7, label2, sub2, tone3, again) => {
+      const o = m.cc[k]?.obj;
+      if (!o || o.state === "unavailable") return;
+      const busy = this._ccBusy?.[k];
+      const armed = this._armed === `cc:${k}`;
+      const err = this._ccErr?.key === k && this._ccErr.until > now;
+      out.push({ key: k, icon: busy ? "mdi:timer-sand" : icon7, label: label2, sub: busy ? busy.text : err ? "Svarede ikke" : armed ? "Tryk igen" : sub2, tone: tone3, armed, busy: !!busy, title: armed ? again : `${label2} \u2013 tryk to gange` });
+    };
+    const cl = m.cc.climate?.obj;
+    const climOn = !!cl && !["off", "unknown", "unavailable"].includes(cl.state);
+    const inside = Number.isFinite(m.inside) ? m.inside : num4(cl?.attributes?.current_temperature);
+    const tgt = num4(cl?.attributes?.temperature);
+    add("climate", climOn ? "mdi:fan" : "mdi:fan-off", climOn ? "Klima til" : "Forvarm", climOn && Number.isFinite(tgt) ? `m\xE5l ${fmt2(tgt)}\xB0` : Number.isFinite(inside) ? `inde ${fmt2(inside)}\xB0` : "", climOn ? "on" : "", climOn ? "Tryk igen for at slukke" : "Tryk igen for at t\xE6nde");
+    const open = ["unlocked", "open"].includes(m.cc.lock?.obj?.state);
+    add("lock", open ? "mdi:lock-open-variant" : "mdi:lock", open ? "Ul\xE5st" : "L\xE5st", open ? "tryk for at l\xE5se" : "l\xE5s op", open ? "bad" : "ok", open ? "Tryk igen for at l\xE5se" : "Tryk igen for at l\xE5se op");
+    const se = m.cc.sentry?.obj?.state === "on";
+    add("sentry", "mdi:shield-car", "Sentry", se ? "til" : "fra", se ? "on" : "", se ? "Tryk igen for at slukke" : "Tryk igen for at t\xE6nde");
+    const po = ["open", "opening", "on"].includes(m.cc.charge_port?.obj?.state);
+    add("charge_port", "mdi:ev-plug-type2", "Ladeport", po ? "\xE5ben" : "lukket", po ? "on" : "", po ? "Tryk igen for at lukke" : "Tryk igen for at \xE5bne");
+    return out;
+  }
   openSheet() {
-    if (this._sheetEl || !this._cfg.ids?.mode) return;
+    if (this._sheetEl) return;
+    if (!this._cfg.ids?.mode) {
+      this._tapPage();
+      return;
+    }
     const c2 = this._cfg;
     const p = c2.popup || {};
     const e = p.entities || {};
@@ -15455,7 +15622,9 @@ var ThTeslaFrontCard = class extends HTMLElement {
         finish: c2.charge_finish,
         smart_charge: c2.smart_charge,
         navigation_path: c2.navigation_path,
-        image: c2.image_charging
+        image: c2.image_charging,
+        car: this,
+        car_page: c2.car_page || c2.navigation_path
       }),
       hass: this._hass,
       onClose: () => {
