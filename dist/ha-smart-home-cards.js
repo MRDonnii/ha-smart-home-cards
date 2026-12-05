@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.423 */
+/* MRDonnii Smart Home Cards v0.5.424 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -13817,9 +13817,9 @@ function tfDuration(ms2) {
 function tfDay(t, now) {
   return sheetWhen(t, now).replace(/\s*kl\.\s*\d\d.\d\d$/, "");
 }
-function tfAgo(ms) {
-  if (!(ms >= 0)) return "";
-  const m = Math.round(ms / 6e4);
+function tfAgo(ms2) {
+  if (!(ms2 >= 0)) return "";
+  const m = Math.round(ms2 / 6e4);
   if (m < 2) return "lige nu";
   if (m < 60) return `${m} min siden`;
   const h = Math.round(m / 60);
