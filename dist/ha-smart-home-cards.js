@@ -14749,6 +14749,22 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 .tf[data-calm] .chips .c.bad ha-icon{color:var(--warn)}
 @container (max-width:420px){.tf[data-calm] .head{gap:10px}.tf[data-calm] .ring{width:64px;height:64px}.tf[data-calm] .soc{font-size:20px}.tf[data-calm][data-full] .soc{font-size:18px}
   .tf[data-calm] .t2{font-size:12px}.tf[data-calm] .t2 .chip{display:none}.tf[data-calm] .chips .c:not(.bad) span{display:none}.tf[data-calm] .chips .c:not(.bad){padding:0 5px}}
+/* calm: "Klar kl." as a line under the range, the side holds only a big car */
+.t3{display:flex;align-items:center;gap:5px;min-width:0;font-size:12.5px;color:var(--mu);white-space:nowrap}
+.t3[hidden]{display:none}
+.t3>span{overflow:hidden;text-overflow:ellipsis}
+.t3 ha-icon{--mdc-icon-size:15px;flex:none;color:color-mix(in srgb,var(--tone) 80%,var(--tx))}
+.t3 b{font-weight:700;color:color-mix(in srgb,var(--tone) 70%,var(--tx))}
+.t3 [data-r=t3V]{font-weight:700;color:var(--tx)}
+.tf[data-calm]{--side:42%;column-gap:4px}
+.tf[data-calm][data-t3] .when{display:none}
+.tf[data-calm] .side{container-type:size}
+.tf[data-calm] .car{height:min(100cqh,calc(100cqw * 504 / 889));right:-8px;bottom:50%;transform:translateY(50%)}
+/* many flags: icons only, so the row never runs under the car */
+.tf[data-calm] .chips:has(>:not([hidden])~:not([hidden])~:not([hidden])) .c:not(.bad) span{display:none}
+.tf[data-calm] .chips:has(>:not([hidden])~:not([hidden])~:not([hidden])) .c:not(.bad){padding:0 5px}
+@container (max-width:420px){.tf[data-calm]{--side:34%}.t3{font-size:12px;gap:4px}.t3 b{display:none}.t3 ha-icon{--mdc-icon-size:14px}}
+@container (min-width:700px){.tf[data-calm]{--side:44%}.tf[data-calm] .side .car{height:min(100cqh,calc(100cqw * 504 / 889));bottom:50%;right:-8px}}
 /* the question during an EV Ledger hold, over the whole card */
 .ask{position:absolute;inset:-10px -12px;z-index:5;display:grid;align-content:center;gap:4px;padding:8px 14px;cursor:default;
   background:color-mix(in srgb,var(--ha-card-background,var(--card-background-color,#fff)) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
@@ -14937,7 +14953,8 @@ var ThTeslaFrontCard = class extends HTMLElement {
             <circle class="gh" data-r="gh" cx="24" cy="24" r="${RING_R}" stroke-dasharray="0 ${C3}"/><circle class="arc" data-r="arc" data-ring="soc" cx="24" cy="24" r="${RING_R}" stroke-dasharray="0 ${C3}"/><circle class="aim" data-r="aim" cx="24" cy="24" r="${RING_R}" stroke-dasharray="1.2 ${C3}"/></svg>
             <span class="soc"><span><span data-r="soc" data-ct="soc" data-v="0">\u2013</span><small>%</small></span><i data-r="est" hidden>ca.</i></span></div>
           <div class="txt" data-r="txt"><div class="t1"><span data-r="title"></span><span class="kw" data-r="kwBox" hidden>\xB7 <span data-r="kw" data-ct="kw" data-d="1" data-v="0">0</span> kW</span></div>
-            <div class="t2"><span class="chip" data-r="chip"><b></b><span data-r="chipT"></span></span><span data-r="sub"></span></div></div>
+            <div class="t2"><span class="chip" data-r="chip"><b></b><span data-r="chipT"></span></span><span data-r="sub"></span></div>
+            <div class="t3" data-r="t3" hidden><ha-icon icon="mdi:clock-check-outline"></ha-icon><span><b data-r="t3L"></b> <span data-r="t3V"></span><span data-r="t3S"></span></span></div></div>
         </div>
         <div class="faces" data-r="faces" data-rv>
           <div class="face fp" data-face="plan" data-r="fp">
@@ -15092,6 +15109,14 @@ var ThTeslaFrontCard = class extends HTMLElement {
     if (r.chips.parentNode !== home) home.insertBefore(r.chips, calm ? null : r.fc.firstChild);
     this._sheetCard?._render?.();
     const kwh3 = Number.isFinite(m.cap) && m.cap > 0 && Number.isFinite(m.soc) ? `${fmt2(m.cap * m.soc / 100)} kWh` : "";
+    const t3 = calm && tx.time ? tx.time : null;
+    r.t3.hidden = !t3;
+    this._attr(tf, "data-t3", t3 ? "" : null);
+    if (t3) {
+      this._set("t3L", t3.label);
+      this._set("t3V", t3.value);
+      this._set("t3S", t3.sub ? ` \xB7 ${t3.sub}` : "");
+    }
     this._set("sub", calm && kwh3 && tx.sub ? tx.sub.replace(/^([^·]*?km)/, `$1 \xB7 ${kwh3}`) : tx.sub);
     this._plan(m, now);
     this._carFace(m, now);

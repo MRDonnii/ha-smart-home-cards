@@ -675,7 +675,7 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 /* many flags: icons only, so the row never runs under the car */
 .tf[data-calm] .chips:has(>:not([hidden])~:not([hidden])~:not([hidden])) .c:not(.bad) span{display:none}
 .tf[data-calm] .chips:has(>:not([hidden])~:not([hidden])~:not([hidden])) .c:not(.bad){padding:0 5px}
-@container (max-width:420px){.tf[data-calm]{--side:38%}.t3{font-size:12px}.t3 b{display:none}}
+@container (max-width:420px){.tf[data-calm]{--side:34%}.t3{font-size:12px;gap:4px}.t3 b{display:none}.t3 ha-icon{--mdc-icon-size:14px}}
 @container (min-width:700px){.tf[data-calm]{--side:44%}.tf[data-calm] .side .car{height:min(100cqh,calc(100cqw * 504 / 889));bottom:50%;right:-8px}}
 /* the question during an EV Ledger hold, over the whole card */
 .ask{position:absolute;inset:-10px -12px;z-index:5;display:grid;align-content:center;gap:4px;padding:8px 14px;cursor:default;
