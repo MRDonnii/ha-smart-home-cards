@@ -214,7 +214,7 @@ function states(kind) {
     "device_tracker.car": s(kind === "away" ? "not_home" : "home", { latitude: 1, longitude: 2 }),
     "select.car_charge_mode": s(kind === "charging" ? "now" : "smart", { options: ["smart", "fixed", "now", "price_cap", "off", "manual"] }),
     "sensor.car_charge_status": s(kind === "charging" ? "charging" : plugged ? "waiting" : "disconnected", {
-      manual_hold: kind === "charging", battery_level_estimated: kind === "away" ? true : undefined, trip_active: false }),
+      manual_hold: kind === "charging", battery_level_estimated: kind === "away" ? true : kind === "charging" ? false : undefined, battery_level: kind === "away" ? 66 : kind === "charging" ? 49.5 : undefined, battery_level_age_minutes: kind === "away" ? 6 : undefined, trip_active: false }),
     "sensor.car_next_charge_start": s(iso(3600e3), { blocks: [], prices: [] }),
     "sensor.car_last_charge": s(40, kind === "away"
       ? { location_kind: "public", started_at: iso(-5 * 3600e3), ended_at: iso(-4 * 3600e3), kwh: 20, price: 40 }
@@ -298,8 +298,22 @@ const isOpen = (root, key) => fold(root, key).hasAttribute("data-open");
   assert.ok(isOpen(root, "tpms"), "low tyre: tyre pressure opens");
   assert.match(root.querySelector(".pv-notes").textContent, /Dæktryk/, "a warning only when something is wrong");
   assert.ok(card._r.ring.hasAttribute("data-est"), "estimated battery marked");
+  // One indication, the ring filled to the estimated value (never a full dashed circle), the range from the same value.
+  assert.equal(root.querySelector('[data-r="soc"]').textContent, "66");
+  assert.equal(card._r.ringFill.getAttribute("stroke-dasharray").split(" ")[0], "66");
+  assert.equal(root.querySelectorAll(".pv-est").length, 0, "no second anslået tag");
+  assert.ok(!root.querySelector('[data-r="socEst"]').hidden, "the one anslået tag");
+  assert.match(root.querySelector('[data-r="range"]').textContent, /^283\s?km$/, "range 300 km × 66/70");
+  assert.doesNotMatch(card.constructor.styles || root.querySelector("style")?.textContent || "", /data-est\][^{]*\.ring-fill\{stroke-dasharray/, "no CSS dash pattern over the fill");
   assert.equal(card._pcOpen, true, "public charging opens after a charge away from home");
   assert.equal(root.querySelector('[data-pvcl="powerText"]').textContent, "Sluk");
+}
+{
+  // Charging with a fresh car reading: EV Ledger's level is shown, without "anslået".
+  const { root, card } = render("charging");
+  assert.equal(root.querySelector('[data-r="soc"]').textContent, "50");
+  assert.ok(!card._r.ring.hasAttribute("data-est"), "fresh: not estimated");
+  assert.ok(root.querySelector('[data-r="socEst"]').hidden);
 }
 
 /* ------------------------------------------------------------------ folding by hand */

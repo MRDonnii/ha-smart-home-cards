@@ -1791,8 +1791,13 @@ class ThTeslaDashboardCard extends HTMLElement {
     return Number.isInteger(precision) ? precision : fallback;
   }
 
-  _value(key, digits, unitFallback = "") {
-    const value = this._num(key);
+  /** The range under the battery figure (the premium card scales it to the level it shows). */
+  _heroRange() {
+    return this._value("range", 0);
+  }
+
+  _value(key, digits, unitFallback = "", given) {
+    const value = given === undefined ? this._num(key) : given;
     return value == null ? TTD_DASH : ttdJoin(this._format().number(value, this._digits(key, digits)), this._unit(key, unitFallback));
   }
 
@@ -1960,8 +1965,9 @@ class ThTeslaDashboardCard extends HTMLElement {
     const cfg = this._cfg;
     const status = ttdDeriveStatus(this._snapshot());
     // EV Ledger 0.17: between late car readings while charging the level is moved forward; shown with "ca." and "anslået".
+    // A subclass may return EV Ledger's level also when it is fresh ({ fresh: true }): then it is the value but not "ca.".
     const est = this._ledgerSoc();
-    this._socEst = est;
+    this._socEst = est && !est.fresh ? est : null;
     const soc = est ? est.value : this._num("battery");
     const target = this._targetSoc();
     const socTone = soc == null ? "muted" : soc <= cfg.battery.critical ? "crit" : soc <= cfg.battery.low ? "warn" : "ok";
@@ -1973,8 +1979,8 @@ class ThTeslaDashboardCard extends HTMLElement {
       updatedLong: lastUpdate ? f.dayTime(lastUpdate) : TTD_DASH,
       updatedShort: lastUpdate ? (f.dayDiff(lastUpdate) === 0 ? f.time(lastUpdate) : f.date(lastUpdate)) : TTD_DASH,
       soc: soc == null ? TTD_DASH : f.number(soc, 0), socKnown: soc != null, socPercent: soc == null ? 0 : ttdClamp(soc, 0, 100), socTone,
-      socEst: est ? (ttdMeasured(est.age) ? `Anslået, ${ttdMeasured(est.age)}` : "Anslået") : "",
-      range: this._value("range", 0), odometer: this._value("odometer", 0),
+      socEst: this._socEst ? (ttdMeasured(this._socEst.age) ? `Anslået, ${ttdMeasured(this._socEst.age)}` : "Anslået") : "",
+      range: this._heroRange(soc), odometer: this._value("odometer", 0),
       inside: this._value("temperature_inside", 1), outside: this._value("temperature_outside", 1),
     };
     return {
