@@ -14149,6 +14149,7 @@ function tfConfig(config = {}) {
   c2.image_charging = config.image_charging || photos.charging || "";
   c2.cable = config.cable || photos.cable || null;
   c2.charger_power = config.charger_power || e.charger_power || "";
+  c2.phase_currents = (Array.isArray(config.phase_currents) ? config.phase_currents : []).filter(Boolean).slice(0, 3);
   c2.charger_mode = config.charger_mode || config.charge_plan?.charger_mode || e.charger_mode || "";
   c2.navigation_path = config.navigation_path || p.navigation_path || "";
   c2.inside_temperature = config.inside_temperature || e.temperature_inside || "";
@@ -14172,6 +14173,19 @@ function tfConfig(config = {}) {
   c2.needs_price = config.needs_price || (evp ? `sensor.${evp}_charges_needing_price` : "");
   c2.ids = { ...sheetIds(c2.smart_charge) || {}, ...config.plan_entities || {} };
   return c2;
+}
+function tfPhases(hass, cfg, m) {
+  const st = hass?.states || {};
+  const amps = (cfg.phase_currents || []).map((id) => num4(st[id]?.state));
+  if (m.home && amps.some(Number.isFinite)) return [0, 1, 2].map((i) => {
+    const a2 = amps[i];
+    return { on: m.charging && a2 >= 1, a: Number.isFinite(a2) ? a2 : 0 };
+  });
+  const n = Math.round(num4(st[cfg.charger_power]?.attributes?.charger_phases));
+  if (!m.charging) return [0, 1, 2].map(() => ({ on: false, a: 0 }));
+  const k = Number.isFinite(n) && n >= 1 && n <= 3 ? n : Number.isFinite(m.kw) && m.kw > 7.4 ? 3 : 1;
+  const a = Number.isFinite(m.kw) && m.kw > 0 ? m.kw * 1e3 / (230 * k) : 10;
+  return [0, 1, 2].map((i) => ({ on: i < k, a: i < k ? a : 0 }));
 }
 function tfModel(hass, cfg, now = Date.now()) {
   const S = (id) => id ? hass?.states?.[id] : void 0;
@@ -14748,15 +14762,15 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 .tf[data-calm] .chips .c.bad ha-icon{color:var(--warn)}
 @container (max-width:420px){.tf[data-calm] .head{gap:10px}.tf[data-calm] .ring{width:64px;height:64px}.tf[data-calm] .soc{font-size:20px}.tf[data-calm][data-full] .soc{font-size:18px}
   .tf[data-calm] .t2{font-size:12px}.tf[data-calm] .t2 .chip{display:none}.tf[data-calm] .chips .c:not(.bad) span{display:none}.tf[data-calm] .chips .c:not(.bad){padding:0 5px}}
-/* calm: faint energy lines behind the text and the car, the same family as the front tiles' background art
+/* faint lines behind, one per charging phase; a phase in use flows, faster and brighter with more current; idle = still and fainter;
+   calm: faint energy lines behind the text and the car, the same family as the front tiles' background art
    (opacity .2, the tile colour, a slow dash flow; still when animations are off, paused off-screen) \u2013 Claude AI, 2026-12-05 */
-.flow{display:none}
-.tf[data-calm] .flow{display:block;position:absolute;z-index:-1;left:-12px;right:-12px;bottom:-10px;width:calc(100% + 24px);height:62%;pointer-events:none;opacity:.2}
-.flow path{fill:none;stroke:var(--tone);stroke-width:1.7;stroke-linecap:round;stroke-dasharray:7 9;vector-effect:non-scaling-stroke;animation:tfFlow 3.2s linear infinite}
-.flow path+path{opacity:.6;animation-duration:4.1s}
-@keyframes tfFlow{to{stroke-dashoffset:-32}}
+.flow{position:absolute;z-index:-1;left:-12px;right:-12px;bottom:-10px;width:calc(100% + 24px);height:62%;pointer-events:none;opacity:.2}
+.flow path{fill:none;stroke:var(--tone);stroke-width:1.7;stroke-linecap:round;stroke-dasharray:7 9;vector-effect:non-scaling-stroke;opacity:.3}
+.flow path[data-on]{opacity:var(--o,1);animation:tfPhase var(--d,3s) linear infinite}
+@keyframes tfPhase{to{stroke-dashoffset:-32}}
 /* calm: a footer row under a thin line, like the front consumption tiles (.cost in ha-home-status-grid-card) */
-.t3{display:flex;align-items:baseline;gap:5px;min-width:0;margin-top:7px;padding-top:7px;border-top:1px solid color-mix(in srgb,var(--primary-text-color,#fff) 9%,transparent);
+.t3{display:flex;align-items:baseline;gap:5px;min-width:0;margin-top:7px;padding-top:7px;border-top:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--tone) 30%,color-mix(in srgb,#fff 10%,transparent)) 30%,color-mix(in srgb,#fff 9%,transparent) 70%,transparent) 0 0/100% 1px no-repeat;
   font-size:11px;line-height:14px;color:var(--secondary-text-color,var(--mu));white-space:nowrap}
 .t3[hidden]{display:none}
 .t3>span{overflow:hidden;text-overflow:ellipsis}
@@ -14899,6 +14913,7 @@ var ThTeslaFrontCard = class extends HTMLElement {
       c2.destination,
       c2.arrival_time,
       c2.distance_to_arrival,
+      ...c2.phase_currents || [],
       ...Object.values(c2.cc || {}).flat(),
       ...(c2.tpms || []).map(([id]) => id),
       ...Object.values(c2.ready_schedule || {})
@@ -14910,6 +14925,14 @@ var ThTeslaFrontCard = class extends HTMLElement {
     this._hass = hass;
     if (this._sheetCard) this._sheetCard.hass = hass;
     if (!this._cfg) return;
+    if (!this._cfg.phase_currents.length && !this._phScan) {
+      this._phScan = true;
+      const pre = Object.keys(hass.states).map((id) => /^sensor\.(.+)_current_phase_1$/.exec(id)?.[1]).find((p) => p && hass.states[`sensor.${p}_allocated_charge_current`]);
+      if (pre) {
+        this._cfg.phase_currents = [1, 2, 3].map((i) => `sensor.${pre}_current_phase_${i}`);
+        this._watch.push(...this._cfg.phase_currents);
+      }
+    }
     const sig = this._watch.map((id) => {
       const s = hass.states[id];
       return s ? `${s.state}|${s.last_updated}` : "-";
@@ -14954,7 +14977,7 @@ var ThTeslaFrontCard = class extends HTMLElement {
     const root = this.shadowRoot;
     const C3 = RING_C.toFixed(2);
     const btn = (k) => `<button type="button" class="btn" data-act="${k}" hidden><ha-icon icon="${ICON2[k]}"></ha-icon><span>${LABEL[k]}</span></button>`;
-    root.innerHTML = `<style>${TF_CSS}</style><ha-card><div class="tf" data-r="tf"><div class="aura"></div><svg class="flow" viewBox="0 0 240 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34 C30 22 50 22 80 34 S130 46 160 34 S210 22 240 34"/><path d="M0 44 C30 34 50 34 80 44 S130 54 160 44 S210 34 240 44"/></svg>
+    root.innerHTML = `<style>${TF_CSS}</style><ha-card><div class="tf" data-r="tf"><div class="aura"></div><svg class="flow" viewBox="0 0 240 60" preserveAspectRatio="none" aria-hidden="true"><path data-r="ph0" d="M0 30 C30 19 50 19 80 30 S130 41 160 30 S210 19 240 30"/><path data-r="ph1" d="M0 39 C30 28 50 28 80 39 S130 50 160 39 S210 28 240 39"/><path data-r="ph2" d="M0 48 C30 37 50 37 80 48 S130 59 160 48 S210 37 240 48"/></svg>
       <div class="main" data-r="main">
         <div class="head" data-rv>
           <div class="ring" data-r="ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="trk" cx="24" cy="24" r="${RING_R}"/><circle class="halo" cx="24" cy="24" r="23"/>
@@ -15128,6 +15151,14 @@ var ThTeslaFrontCard = class extends HTMLElement {
       this._set("t3S", t3.sub ? ` \xB7 ${t3.sub}` : "");
     }
     this._set("sub", calm && kwh3 && tx.sub ? tx.sub.replace(/^([^·]*?km)/, `$1 \xB7 ${kwh3}`) : tx.sub);
+    tfPhases(this._hass, c2, m).forEach((ph, i) => {
+      const el = r[`ph${i}`];
+      if (!el) return;
+      const f = Math.max(0, Math.min(1, ph.a / 16));
+      this._attr(el, "data-on", ph.on || null);
+      el.style.setProperty("--d", `${(4.2 - 2.4 * f).toFixed(2)}s`);
+      el.style.setProperty("--o", (0.55 + 0.45 * f).toFixed(2));
+    });
     this._plan(m, now);
     this._carFace(m, now);
     if (this._en && !this._en.armed) paint(this.shadowRoot, this._ea, false);

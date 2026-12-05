@@ -427,3 +427,15 @@ console.log("th-tesla-front-card: ok");
   eqJ(items.map((x) => x.key), ["climate", "lock", "sentry"]);
   c3.pressCar("lock"); assert.equal(c3.carItems().find((x) => x.key === "lock").armed, true, "first tap arms the button in the sheet");
 }
+
+// one background line per charging phase (Claude AI, 2026-12-05)
+{
+  const { tfPhases } = context.TF;
+  const on = (r) => r.map((x) => x.on).join();
+  const pc = { phase_currents: ["sensor.p1", "sensor.p2", "sensor.p3"], charger_power: "sensor.cp" };
+  const H = (a, b, c, ph) => ({ states: { "sensor.p1": { state: a }, "sensor.p2": { state: b }, "sensor.p3": { state: c }, "sensor.cp": { state: "7", attributes: { charger_phases: ph } } } });
+  assert.equal(on(tfPhases(H("15.8", "0.2", "0.3"), pc, { home: true, charging: true, kw: 3.6 })), "true,false,false", "1 phase from the charger");
+  assert.equal(on(tfPhases(H("15", "15", "15"), pc, { home: true, charging: true, kw: 11 })), "true,true,true", "3 phases");
+  assert.equal(on(tfPhases(H("0.3", "0.3", "0.3"), pc, { home: true, charging: false })), "false,false,false", "standby trickle stays still");
+  assert.equal(on(tfPhases(H("x", "x", "x", 1), { charger_power: "sensor.cp" }, { home: false, charging: true, kw: 7 })), "true,false,false", "the car's phase count away");
+}
