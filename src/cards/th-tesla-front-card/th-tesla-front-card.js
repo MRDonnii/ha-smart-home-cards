@@ -379,6 +379,25 @@ export function tfInfo(m) {
 }
 
 /** The buttons in the plan face, primary first. */
+/**
+ * The calm idle face (Claude AI, 2026-12-05; user: no Lås / Klima / Plan buttons when nothing is going on): parked and not
+ * charging, the card shows only what is out of the ordinary. Locked and climate off show nothing; unlocked, climate on,
+ * Sentry on and a plan for tonight show as small status flags. The controls live on the car's page (a tap on the card).
+ */
+const planFaceOf = (m) => !!(m.hasPlan && m.home && (m.plugged || m.cheap));
+export function tfCalm(m, face = "car") {
+  return face === "car" && !m.charging && !["charging", "away_charging", "driving"].includes(m.state);
+}
+export function tfFlags(m) {
+  const lock = m.cc?.lock?.obj?.state; const clim = m.cc?.climate?.obj?.state;
+  return {
+    lock: ["unlocked", "open", "locking", "unlocking"].includes(lock),
+    climate: !!clim && !["off", "unknown", "unavailable"].includes(clim),
+    sentry: m.cc?.sentry?.obj?.state === "on",
+    plan: !!(m.hasPlan && m.home && m.blocks?.length),
+  };
+}
+
 export function tfActions(m) {
   if (!m.hasPlan || !m.home || !m.plugged) return [];
   const out = [];
@@ -618,6 +637,24 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 .st small{display:block;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st b{font-size:13px;font-weight:700;white-space:nowrap}
 .st b em{font-style:normal;font-size:10px;font-weight:600;color:var(--mu);margin-left:2px}
+/* the calm idle face: a bigger battery ring, status flags only when something is on, the numbers below */
+.tf[data-calm] .main{grid-template-rows:58px minmax(0,1fr)}
+.tf[data-calm] .head{align-items:flex-start;gap:12px}
+.tf[data-calm] .ring{width:58px;height:58px}
+.tf[data-calm] .ring circle.arc,.tf[data-calm] .ring circle.trk{stroke-width:3.4}
+.tf[data-calm] .soc{font-size:19px}.tf[data-calm][data-full] .soc{font-size:17px}
+.tf[data-calm] .soc small{font-size:10px}
+.tf[data-calm] .txt{padding-top:1px}
+.tf[data-calm] .fc{align-content:end}
+.tf[data-calm] .chips{position:absolute;left:70px;right:0;top:-24px;height:20px;gap:4px;margin:0;-webkit-mask-image:none;mask-image:none}
+.tf[data-calm] .chips .c{height:19px;padding:0 7px 0 5px;font-size:10.5px;border-width:0}
+.tf[data-calm] .chips .c ha-icon{--mdc-icon-size:13px}
+.tf[data-calm] .chips .cc.on ha-icon{animation:none}
+.tf[data-calm] .chips .c.flag{color:color-mix(in srgb,var(--info) 80%,var(--tx));background:color-mix(in srgb,var(--info) 13%,transparent)}
+.tf[data-calm] .chips .c.flag ha-icon{color:var(--info)}
+.tf[data-calm] .chips .c.bad{color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)}
+.tf[data-calm] .chips .c.bad ha-icon{color:var(--warn)}
+@container (max-width:420px){.tf[data-calm] .chips .cc.pl span{display:inline}}
 /* the question during an EV Ledger hold, over the whole card */
 .ask{position:absolute;inset:-10px -12px;z-index:5;display:grid;align-content:center;gap:4px;padding:8px 14px;cursor:default;
   background:color-mix(in srgb,var(--ha-card-background,var(--card-background-color,#fff)) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
@@ -825,14 +862,14 @@ class ThTeslaFrontCard extends HTMLElement {
     r.kwBox.hidden = !showKw;
     if (showKw) { this._set("kw", fmt(tx.kw, 1)); r.kw.dataset.v = tx.kw.toFixed(1); }
     this._set("chipT", tx.chip);
-    this._set("sub", tx.sub);
+
     // when
     r.when.hidden = !tx.time;
     if (tx.time) { this._set("whenL", tx.time.label); this._set("whenV", tx.time.value); this._set("whenS", tx.time.sub || ""); }
     this._car(m);
     // faces
     // The plan first only when there is one to follow or the car charges; otherwise the car itself.
-    const planFace = !!(m.hasPlan && m.home && (m.plugged || m.cheap));
+    const planFace = planFaceOf(m);
     const carFace = true;
     const auto = planFace && m.planFirst ? "plan" : "car";
     if (prevState !== m.state) this._face = null;
@@ -842,6 +879,12 @@ class ThTeslaFrontCard extends HTMLElement {
     this._attr(r.fp, "data-on", this._curFace === "plan" || null);
     this._attr(r.fc, "data-on", this._curFace === "car" || null);
     for (const d of r.dots.children) this._attr(d, "data-on", d.dataset.faceTo === this._curFace || null);
+    // The calm idle face: a bigger ring, and the stored energy next to the range.
+    const calm = tfCalm(m, this._curFace);
+    this._calm = calm;
+    this._attr(tf, "data-calm", calm || null);
+    const kwh = Number.isFinite(m.cap) && m.cap > 0 && Number.isFinite(m.soc) ? `${fmt((m.cap * m.soc) / 100)} kWh` : "";
+    this._set("sub", calm && kwh && tx.sub ? tx.sub.replace(/^([^·]*?km)/, `$1 · ${kwh}`) : tx.sub);
     this._plan(m, now);
     this._carFace(m, now);
     if (this._en && !this._en.armed) paint(this.shadowRoot, this._ea, false);
@@ -990,6 +1033,19 @@ class ThTeslaFrontCard extends HTMLElement {
     const showAdd = m.charging && Number.isFinite(m.added) && m.added > 0;
     r.cAdd.hidden = !showAdd; if (showAdd) this._set("cAddT", `+${fmt(m.added, 1)} kWh`);
     r.cPlan.hidden = !(m.hasPlan && m.home);
+    if (this._calm) {
+      // Only what is out of the ordinary; a chip being pressed, sent or failing stays until it settles.
+      const fl = tfFlags(m); const keep = (k) => this._armed === `cc:${k}` || !!this._ccBusy?.[k] || (this._ccErr?.key === k && this._ccErr.until > now);
+      if (!fl.lock && !keep("lock")) r.ccLock.hidden = true;
+      if (!fl.climate && !keep("climate")) r.ccClim.hidden = true;
+      else if (!r.ccClim.hidden && fl.climate && !keep("climate")) {
+        const t = num(clim.attributes?.temperature); this._set("ccClimT", Number.isFinite(t) ? `Klima ${fmt(t)}°` : "Klima til");
+      }
+      if (!r.ccLock.hidden && fl.lock && !keep("lock")) r.ccLock.classList.add("bad");
+      if (!r.cSentry.hidden) { r.cSentry.className = "c flag"; this._set("cSentryT", "Sentry"); }
+      r.cPlan.hidden = !fl.plan;
+      if (!r.cPlan.hidden) { r.cPlan.classList.add("flag"); r.cPlan.lastElementChild.textContent = m.blocks?.[0]?.t > now ? `Plan ${hm(m.blocks[0].t)}` : "Plan"; }
+    } else if (r.cPlan.lastElementChild.textContent !== "Plan") { r.cPlan.lastElementChild.textContent = "Plan"; r.cPlan.classList.remove("flag"); }
     // Three numbers only, each opens its own history; the odometer and Wh/km live on the car's page (a tap on the card).
     const c = this._cfg; const line = (...xs) => xs.filter(Boolean).join(" · ");
     const stat = (key, v, html, id, tip) => { r[key].hidden = !Number.isFinite(v); if (Number.isFinite(v)) { const el = r[`${key}V`]; if (el._h !== html) { el._h = html; el.innerHTML = html; } r[key].dataset.moreId = id || ""; r[key].title = tip || ""; } return Number.isFinite(v); };
