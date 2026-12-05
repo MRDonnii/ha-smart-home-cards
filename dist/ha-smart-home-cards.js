@@ -23935,6 +23935,57 @@ function smilPause(host, rootOf) {
   };
 }
 
+// src/shared/state-watch.js
+var StateWatch = class {
+  constructor(maxAge = 3e4) {
+    this.maxAge = maxAge;
+    this.ids = null;
+  }
+  // Call right before a full update: starts a fresh list of read entities.
+  begin(hass) {
+    this.ids = /* @__PURE__ */ new Map();
+    this.all = false;
+    this.ent = hass?.entities;
+    this.dark = hass?.themes?.darkMode;
+    this.lang = hass?.language;
+    this.at = Date.now();
+  }
+  same(hass) {
+    if (!this.ids || this.all || !hass) return false;
+    if (hass.entities !== this.ent || hass.themes?.darkMode !== this.dark || hass.language !== this.lang || Date.now() - this.at > this.maxAge) return false;
+    const states = hass.states || {};
+    for (const [id, st] of this.ids) if (states[id] !== st) return false;
+    return true;
+  }
+  // A hass whose states record what is read. Reads after the update (clicks, timers) also count, which only makes the
+  // card redraw a bit more often, never less.
+  wrap(hass) {
+    if (!hass || !hass.states || typeof Proxy === "undefined") {
+      this.all = true;
+      return hass;
+    }
+    const w = this, raw = hass.states;
+    const states = new Proxy(raw, {
+      get(t, k) {
+        const v = t[k];
+        if (typeof k === "string" && w.ids && !w.ids.has(k)) w.ids.set(k, v);
+        return v;
+      },
+      has(t, k) {
+        if (typeof k === "string" && w.ids && !w.ids.has(k)) w.ids.set(k, t[k]);
+        return k in t;
+      },
+      ownKeys(t) {
+        w.all = true;
+        return Reflect.ownKeys(t);
+      }
+    });
+    return new Proxy(hass, { get(t, k) {
+      return k === "states" ? states : Reflect.get(t, k);
+    } });
+  }
+};
+
 // src/cards/th-electricity-price-card/th-electricity-price-card.js
 init_entry_anim();
 var TEP_VER = "1.21.0";
@@ -24224,6 +24275,12 @@ var ThElectricityPriceCard = class extends HTMLElement {
       if (this._cl) this._cl.hass = h;
       return;
     }
+    const w = this._w || (this._w = new StateWatch(3e4));
+    if (!this._q && w.same(h)) {
+      this._h = w.wrap(h);
+      return;
+    }
+    this._h = w.wrap(h);
     const t = Date.now();
     if (!this._t || t - this._t > 900) {
       this._t = t;
@@ -24496,6 +24553,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
   }
   update() {
     if (this._mode !== "new" || !this._h || !this.$("pc")) return;
+    this._w?.begin(this._h);
     const C3 = this.cfg, cur = this.n(C3.current), mean = this.n(C3.mean);
     const live3 = this.s(C3.current) && Date.now() - new Date(this.s(C3.current).last_updated) < 2 * 36e5;
     const lv2 = this.$("live");
@@ -48109,15 +48167,24 @@ var HAHomeHeaderCard = class extends HTMLElement {
       this._updN = n2;
     }
     const n = this._updN || 0;
-    dot.hidden = !n;
-    btn.title = n ? `\xC5bn sidemenu \xB7 ${n} ${n === 1 ? "opdatering" : "opdateringer"} klar` : "\xC5bn sidemenu";
-    btn.setAttribute("aria-label", btn.title);
+    if (dot.hidden !== !n) dot.hidden = !n;
+    const title = n ? `\xC5bn sidemenu \xB7 ${n} ${n === 1 ? "opdatering" : "opdateringer"} klar` : "\xC5bn sidemenu";
+    if (btn.title !== title) {
+      btn.title = title;
+      btn.setAttribute("aria-label", title);
+    }
   }
   set hass(h) {
     this._hass = h;
     this._updBadge(false);
     this._wxSub();
-    this.style.setProperty("--header-accent-width", h?.states?.["input_boolean.dashboard_venstre_accent"]?.state === "on" ? "4px" : "0px");
+    {
+      const aw2 = h?.states?.["input_boolean.dashboard_venstre_accent"]?.state === "on" ? "4px" : "0px";
+      if (aw2 !== this._aw) {
+        this._aw = aw2;
+        this.style.setProperty("--header-accent-width", aw2);
+      }
+    }
     if (this._popupCard) this._popupCard.hass = h;
     const ids = [this._config.weather, this._config.outdoor_temperature, this._config.wind_speed_entity, this._config.mode_entity, this._config.snooze_entity, ...(this._config.alerts || []).flatMap((a) => [a.entity, a.snapshot, ...(a.conditions || []).map((c2) => c2.entity)]), ...(this._config.activities || []).flatMap((a) => [a.entity, a.battery, a.charging, a.error]), ...(this._config.notes || []).map((n) => n?.entity), ...insightIds(this._config.insights), ...nextIds(this._config.next)].filter(Boolean);
     const states = h?.states || {};
@@ -48590,8 +48657,10 @@ var HAHomeHeaderCard = class extends HTMLElement {
     const root = this.shadowRoot;
     if (!root) return;
     const now = /* @__PURE__ */ new Date(), clock5 = root.querySelector(".clock"), date3 = root.querySelector(".date");
-    if (clock5) clock5.textContent = now.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
-    if (date3) date3.textContent = now.toLocaleDateString("da-DK", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }).replace(".", "");
+    const ct3 = now.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+    if (clock5 && clock5.textContent !== ct3) clock5.textContent = ct3;
+    const dt = now.toLocaleDateString("da-DK", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }).replace(".", "");
+    if (date3 && date3.textContent !== dt) date3.textContent = dt;
     if (this._config.weather_style_v3 === true) {
       const bucket2 = `${this._v3Category()}|${this._v3TimeOfDay()}`;
       if (bucket2 !== this._v3Bucket) {
@@ -64004,13 +64073,24 @@ var HaHomeCameraCard = class extends HTMLElement {
     this._generation += 1;
     this._feedEntities = {};
     this._hassSignature = "";
+    this._watchedIds = null;
+    this._watchedStates = null;
     this._renderShell();
     this._update();
   }
   set hass(hass) {
     this._hass = hass;
-    this._preloadSnapshots();
-    const signature2 = this._allWatched().map((id) => {
+    const now = Date.now();
+    if (!this._preloadAt || now - this._preloadAt > 5e3) {
+      this._preloadAt = now;
+      this._preloadSnapshots();
+    }
+    const ids = this._watchedIds || (this._watchedIds = this._allWatched());
+    const states = ids.map((id) => hass?.states?.[id]);
+    const prev = this._watchedStates;
+    this._watchedStates = states;
+    if (prev && prev.length === states.length && states.every((state2, i) => state2 === prev[i])) return;
+    const signature2 = ids.map((id) => {
       const state2 = hass?.states?.[id];
       return `${id}:${state2?.state || ""}:${state2?.last_changed || ""}:${state2?.attributes?.entity_picture || ""}`;
     }).join("|");

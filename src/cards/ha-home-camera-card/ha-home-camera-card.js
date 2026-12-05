@@ -114,14 +114,25 @@ class HaHomeCameraCard extends HTMLElement {
     this._generation += 1;
     this._feedEntities = {};
     this._hassSignature = "";
+    this._watchedIds = null;
+    this._watchedStates = null;
     this._renderShell();
     this._update();
   }
 
   set hass(hass) {
     this._hass = hass;
-    this._preloadSnapshots();
-    const signature = this._allWatched().map((id) => {
+    // Perf (Claude AI, 2026-12-05): the front page gets ~4 hass ticks a second. The snapshot preload only acts every 30 s,
+    // so it is checked at most every 5 s, and the watched ids depend on the config only. When none of the watched state
+    // objects changed (HA keeps unchanged ones by reference) nothing is rebuilt.
+    const now = Date.now();
+    if (!this._preloadAt || now - this._preloadAt > 5000) { this._preloadAt = now; this._preloadSnapshots(); }
+    const ids = this._watchedIds || (this._watchedIds = this._allWatched());
+    const states = ids.map((id) => hass?.states?.[id]);
+    const prev = this._watchedStates;
+    this._watchedStates = states;
+    if (prev && prev.length === states.length && states.every((state, i) => state === prev[i])) return;
+    const signature = ids.map((id) => {
       const state = hass?.states?.[id];
       return `${id}:${state?.state || ""}:${state?.last_changed || ""}:${state?.attributes?.entity_picture || ""}`;
     }).join("|");

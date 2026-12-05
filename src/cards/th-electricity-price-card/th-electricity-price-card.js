@@ -17,6 +17,7 @@
  */
 import { isNewLook, lookFormSchema, LOOK_LABELS } from '../../shared/look.js';
 import { smilPause } from '../../shared/smil-pause.js';
+import { StateWatch } from '../../shared/state-watch.js';
 import { animOn, countText, growBars, onEnter, reveal, waveDelay } from '../../shared/entry-anim.js';
 import { planLevels, runPieces, ti, TI, collectPlans, overlay, mountTick, plugId as sharedPlugId, plugOn as sharedPlugOn, nextCheap as sharedNextCheap, legendHtml, hoverHtml, PLAN_CSS } from '../shared/price-plan.js';
 export { planLevels, runPieces };
@@ -282,6 +283,10 @@ class ThElectricityPriceCard extends HTMLElement {
     this._h = h; const mode = isNewLook(h, this.cfg, { entity: this.cfg.style_entity ? 'style_entity' : 'switch_entity', fallback: true }) ? 'new' : 'classic';
     if (mode !== this._mode) { this._mode = mode; this.mount(); }
     if (mode === 'classic') { if (this._cl) this._cl.hass = h; return; }
+    // Perf (Claude AI, 2026-12-05): skip the redraw when none of the entities the card read changed (at most 30 s old)
+    const w = this._w || (this._w = new StateWatch(30000));
+    if (!this._q && w.same(h)) { this._h = w.wrap(h); return; }
+    this._h = w.wrap(h);
     const t = Date.now(); if (!this._t || t - this._t > 900) { this._t = t; this.update(); }
     else if (!this._q) this._q = setTimeout(() => { this._q = null; this._t = Date.now(); this.update(); }, 900);
   }
@@ -397,6 +402,7 @@ class ThElectricityPriceCard extends HTMLElement {
   holdRow(ch) { const hold = this.holdText(ch); return hold && !ch.charging ? `<div class="hold on"><span>${hold}</span>${ch.limit.canWait ? this.waitBtn(ch) : ''}</div>` : ''; }
   update() {
     if (this._mode !== 'new' || !this._h || !this.$('pc')) return;
+    this._w?.begin(this._h);
     const C = this.cfg, cur = this.n(C.current), mean = this.n(C.mean);
     const live = this.s(C.current) && Date.now() - new Date(this.s(C.current).last_updated) < 2 * 36e5; const lv = this.$('live'); lv.classList.toggle('off', !live); lv.title = live ? 'Strømligning live' : 'Strømligning ikke live';
     const rel = mean ? cur / mean : 1, lv0 = this.level(cur), col = LEVEL_COL[lv0];
