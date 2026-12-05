@@ -6,7 +6,7 @@ import { roomComfort } from "../shared/comfort.js";
 import { psIds, psNow, clock as psClock, sameDay as psSameDay, moneyRound, daySummary, levelName, levelNames, levelColor, pauseWhen } from "../shared/power-save.js";
 import { openChargeSheet, sheetConfig } from "../../shared/ev-charge-sheet.js";
 import { onEnter } from "../../shared/entry-anim.js";
-import { enterStatus, enterSummary, lateSummary } from "./entry.js";
+import { enterStatus, enterSummary, lateSummary, redrawSummary } from "./entry.js";
 
 const AC_MODES = { off: ["Fra", "mdi:power"], heat: ["Varme", "mdi:heat-pump-outline"], cool: ["Køl", "mdi:snowflake"], heat_cool: ["Auto", "mdi:sun-snowflake-variant"], auto: ["Auto", "mdi:thermostat-auto"], dry: ["Tør", "mdi:water-percent"], fan_only: ["Blæs", "mdi:fan"] };
 const AC_FANS = { auto: "Auto", low: "Lav", medium: "Mellem", high: "Høj", silent: "Stille", turbo: "Turbo", quiet: "Stille" };
@@ -2407,7 +2407,7 @@ ${LUX_KEYFRAMES}
     card.classList.toggle("no-titles",c.section_titles===false);
     const gap=c.room_gap===""||c.room_gap==null?Number.NaN:Number(c.room_gap);card.classList.toggle("room-gap",Number.isFinite(gap));if(Number.isFinite(gap))card.style.setProperty("--room-gap",`${gap}px`);else card.style.removeProperty("--room-gap");
     const health=this.shadowRoot.querySelector(".health")||document.createElement("span"); health.textContent=healthy?"Alt ser normalt ud":"Kræver opmærksomhed"; health.style.color=healthy?"var(--success-color,#20e3a2)":"var(--warning-color,#fb923c)";
-    const utilityKeys={".electricity":"monthly_energy_entity",".water":"water_month_entity",".heat":"heat_month_entity",".car":"car_month_entity"};const off=(k)=>k==="car_month_entity"?!c[k]:c[k]==="";const shown=Object.values(utilityKeys).filter((k)=>!off(k)).length;this.shadowRoot.querySelector(".utilities")?.style.setProperty("--utility-count",String(Math.max(shown,1)));const utility=(sel,icon,label,value,unit,cost,valid)=>{const tile=this.shadowRoot.querySelector(sel);tile.hidden=off(utilityKeys[sel]);if(tile.hidden)return;tile.style.setProperty("--accent",valid?"var(--success-color,#20e3a2)":"var(--error-color,#ef4444)");const x=this._utilMonth(c[utilityKeys[sel]],sel===".car"?"__car":c[{".electricity":"electric_month_cost_entity",".water":"water_month_cost_entity",".heat":"heat_month_cost_entity"}[sel]],unit);tile._util=x.hover;tile.innerHTML=`<ha-icon class="utility-bg" icon="${icon}"></ha-icon><div class="utility-head">${label}${x.chip}</div><div class="use"><b>${value}</b><span>${unit}</span>${x.bars}</div><div class="cost">${x.foot ? "Indtil nu" : "Månedspris"}<b>${cost} kr</b></div>${x.foot}${sel===".car"?"":x.pace}`;tile.classList.toggle("has-pace",sel!==".car"&&!!x.pace);};
+    const utilityKeys={".electricity":"monthly_energy_entity",".water":"water_month_entity",".heat":"heat_month_entity",".car":"car_month_entity"};const off=(k)=>k==="car_month_entity"?!c[k]:c[k]==="";const shown=Object.values(utilityKeys).filter((k)=>!off(k)).length;this.shadowRoot.querySelector(".utilities")?.style.setProperty("--utility-count",String(Math.max(shown,1)));let utilNew=false;const utility=(sel,icon,label,value,unit,cost,valid)=>{const tile=this.shadowRoot.querySelector(sel);tile.hidden=off(utilityKeys[sel]);if(tile.hidden)return;tile.style.setProperty("--accent",valid?"var(--success-color,#20e3a2)":"var(--error-color,#ef4444)");const x=this._utilMonth(c[utilityKeys[sel]],sel===".car"?"__car":c[{".electricity":"electric_month_cost_entity",".water":"water_month_cost_entity",".heat":"heat_month_cost_entity"}[sel]],unit);tile._util=x.hover;const html=`<ha-icon class="utility-bg" icon="${icon}"></ha-icon><div class="utility-head">${label}${x.chip}</div><div class="use"><b>${value}</b><span>${unit}</span>${x.bars}</div><div class="cost">${x.foot ? "Indtil nu" : "Månedspris"}<b>${cost} kr</b></div>${x.foot}${sel===".car"?"":x.pace}`;if(tile._html!==html){tile._html=html;tile.innerHTML=html;utilNew=true;}tile.classList.toggle("has-pace",sel!==".car"&&!!x.pace);};
     this._utilStats(); this._paceStats();
     utility(".electricity","mdi:lightning-bolt","Strøm",this._fmt(monthly,0),"kWh",this._fmt(electricCost,0),Number.isFinite(monthly)&&Number.isFinite(electricCost));
     utility(".water","mdi:water","Vand",this._fmt(water,3),"m³",this._fmt(waterCost,0),Number.isFinite(water)&&Number.isFinite(waterCost));
@@ -2443,7 +2443,8 @@ ${LUX_KEYFRAMES}
     if(vc){this._vcRooms(rooms);this._updateRobots();this._renderEvents();this._observeMarquees();return;}
     if(rooms._vc){rooms._vc.remove();rooms._vc=null;rooms._html="";}
     rooms.classList.toggle("old",classicTiles);
-    if(rooms._html!==roomsHtml){rooms._html=roomsHtml;for(const node of this._robotNodes.values())node.remove();this._robotNodes.clear();rooms.style.setProperty("--wc",((Date.now()/1000)%86400).toFixed(2));rooms.innerHTML=roomsHtml;}
+    let roomsNew=false;if(rooms._html!==roomsHtml){rooms._html=roomsHtml;for(const node of this._robotNodes.values())node.remove();this._robotNodes.clear();rooms.style.setProperty("--wc",((Date.now()/1000)%86400).toFixed(2));rooms.innerHTML=roomsHtml;roomsNew=true;}
+    redrawSummary(this,roomsNew,utilNew); // entry animation continues on redrawn tiles (entry.js)
     this._updateRobots();
     this._renderEvents();
     this._observeMarquees();
