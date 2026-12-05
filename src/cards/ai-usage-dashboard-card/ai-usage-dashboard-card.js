@@ -1,3 +1,4 @@
+import { onEnter, reveal, countText, growBars, waveDelay, animOn } from '../../shared/entry-anim.js';
 // Generic placeholders only; real account names and entity prefixes belong in the dashboard config (`accounts`).
 const ACCOUNTS = [
   { name: 'ChatGPT · Konto 1', kind: 'chatgpt', prefix: 'chatgpt_usage_', refresh: 'button.chatgpt_usage_refresh_usage' },
@@ -43,7 +44,31 @@ class AIUsageDashboardCard extends HTMLElement {
     this._build();
     if (this.hass) this._update();
   }
-  set hass(value) { this._hass = value; if (this.config && this.shadowRoot.firstChild) this._update(); }
+  set hass(value) { this._hass = value; if (this.config && this.shadowRoot.firstChild) this._update(); this._en?.poke(); }
+  // Entry animation (Claude AI): only on view entry, and only once the data is there; hass updates never replay it.
+  connectedCallback() { this._en?.dispose(); const en = this._en = onEnter(this, () => { if (!this.data) { en.armed = true; return; } this._enter(); }); en.poke(); }
+  disconnectedCallback() { this._en?.dispose(); this._en = null; }
+  _enter() {
+    if (!animOn()) return;
+    const r = this.shadowRoot, base = waveDelay(this), accounts = [...r.querySelectorAll('.account')];
+    reveal([r.querySelector('.header'), ...accounts, r.querySelector('.detail:not(.hide)'), r.querySelector('.compare')].filter(Boolean), { base, blur: false });
+    accounts.forEach((el, i) => { const d = base / 3 + Math.min(i, 4) * 30; this._gauge(el.querySelector('.gauge'), d * 2 + 50); countText(el.querySelector('[data-k="remaining"]'), { delay: d }); countText(el.querySelector('[data-k="weeklyUsage"]'), { delay: d }); });
+    growBars(r, '.account .meter span, .detail .meter span, .compareItem .meter span', base / 2 + 100, 'x');
+    r.querySelectorAll('.compareItem [data-k="remaining"]').forEach((el, i) => countText(el, { delay: base / 3 + i * 30 }));
+  }
+  // The ring is a conic-gradient on --v, which WAAPI cannot tween: one rAF loop that ends and writes the rendered value back.
+  _gauge(el, delay) {
+    const to = el && el.style.getPropertyValue('--v'), v = parseFloat(to);
+    if (!el || !(v > 0)) return;
+    let last = '0%'; el.style.setProperty('--v', last);
+    const t0 = performance.now() + delay, step = t => {
+      if (el.style.getPropertyValue('--v') !== last) return; // a hass update wrote a new value: leave it
+      const p = Math.max(0, Math.min(1, (t - t0) / 1600)), k = 1 - Math.pow(1 - p, 4);
+      el.style.setProperty('--v', last = p >= 1 ? to : `${(v * k).toFixed(2)}%`);
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
   getCardSize() { return 12; }
   getGridOptions() { return {columns:12,rows:'auto',min_columns:12}; }
   _state(id) { return this._hass?.states?.[id]; }

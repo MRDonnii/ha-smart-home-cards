@@ -1,5 +1,6 @@
 import "../ha-ai-usage-card/ha-card-list-editor.js";
 import { luxCss, LUX_ACCENT, LUX_KEYFRAMES } from "../../shared/lux.js";
+import { onEnter, reveal, countText, growBars, waveDelay, animOn } from "../../shared/entry-anim.js";
 
 // Family calendar, rebuilt (Claude AI, 2026-10-13; user: "Den kalender side er virkelig dårlig – lav den langt federe og
 // bedre"). Now / next with a countdown, today's timeline, agenda, a real week grid with times and the school timetable;
@@ -67,8 +68,22 @@ class HAFamilyCalendarCard extends HTMLElement {
     this._tick();
     if (this._view === "school") { const s = hass.states[this._config.school_entity]; if (s !== this._schoolState) { this._schoolState = s; this._render(); } }
   }
-  connectedCallback() { if (this._config && this._hass) this._ensure(); clearInterval(this._clock); this._clock = setInterval(() => this._tick(), 30000); }
-  disconnectedCallback() { clearInterval(this._clock); clearTimeout(this._refresh); this._closeSheet(); }
+  connectedCallback() {
+    if (this._config && this._hass) this._ensure(); clearInterval(this._clock); this._clock = setInterval(() => this._tick(), 30000);
+    // Entry animation (Claude AI): on view entry, once the events are loaded (not on the loading text).
+    this._en?.dispose(); const en = this._en = onEnter(this, () => { if (!this._eaReady()) { en.armed = true; return; } this._enter(); }); en.poke();
+  }
+  disconnectedCallback() { clearInterval(this._clock); clearTimeout(this._refresh); this._closeSheet(); this._en?.dispose(); this._en = null; }
+  _eaReady() { return this._built && (this._view === "school" || !!this._range || (!!this._error && !this._loading)); }
+  _enter() {
+    if (!animOn()) return;
+    const r = this.shadowRoot, base = waveDelay(this), q = (s) => [...r.querySelectorAll(s)];
+    reveal([...q(".top,.hero>.panel,ha-card>.bar"), ...q("[data-body] .day,[data-body] .wk,[data-body] .school-person,[data-body] .msg")], { base, blur: false });
+    q("[data-nx] .nx").forEach((el, i) => reveal([el], { base: base + 200 + i * 90, blur: false }));
+    growBars(r, "[data-tl] .blk", base / 2 + 150, "clip", 60);
+    growBars(r, "[data-nx] .prog i", base / 2 + 150, "x");
+    q("[data-sum] b,[data-tlh]").forEach((el) => countText(el, { delay: base / 3 + 100 }));
+  }
   getCardSize() { return 12; }
   getGridOptions() { return { columns: 12, rows: "auto" }; }
 
@@ -296,6 +311,7 @@ ${LUX_KEYFRAMES}
     const rg = r.querySelector("[data-range]"); rg.textContent = this._view === "agenda" ? `Viser ${Math.max(14, Number(this._config.days) || 30)} dage frem` : this._view === "week" ? `Uge ${this._weekNo(this._week)}` : "Skoleskema denne uge";
     r.querySelector("[data-upd]").textContent = this._range ? `Opdateret ${hhmm(new Date())}` : "";
     this._paintNow();
+    this._en?.poke();
   }
   _renderSeg() {
     const views = [["agenda", "mdi:format-list-text", "Agenda"], ["week", "mdi:calendar-week", "Uge"], ...(this._config.school_entity ? [["school", "mdi:school-outline", "Skoleskema"]] : [])];

@@ -1,3 +1,5 @@
+import { onEnter, reveal, countText, waveDelay, animOn } from "../../shared/entry-anim.js";
+
 const VERSION = "0.7.2";
 
 const TABS = [
@@ -72,6 +74,7 @@ class HASettingsCenterCard extends HTMLElement {
       this._stateSig = sig;
       this._patch();
     }
+    this._en?.poke();
   }
 
   getCardSize() {
@@ -89,11 +92,24 @@ class HASettingsCenterCard extends HTMLElement {
     this._tickTimer = setInterval(() => {
       this.shadowRoot.querySelectorAll('[data-view="profile"]').forEach((n) => this._renderOverrideStatus(n));
     }, 1000);
+    // Entry animation (Claude AI): on view entry, once hass has filled the states in.
+    this._en?.dispose(); const en = this._en = onEnter(this, () => { if (!this._hass) { en.armed = true; return; } this._enter(); }); en.poke();
   }
 
   disconnectedCallback() {
     this._closeStatusPopup();
     if (this._tickTimer) clearInterval(this._tickTimer);
+    this._en?.dispose(); this._en = null;
+  }
+
+  // Blocks of the shown tab slide in, then its rows and tiles; numbers count up. Later updates never replay it.
+  _enter() {
+    if (!animOn()) return;
+    const r = this.shadowRoot, base = waveDelay(this), page = r.querySelector("[data-page]:not([hidden])");
+    reveal([r.querySelector(".head"), r.querySelector(".tabs"), ...(page ? page.querySelectorAll(".section") : [])].filter(Boolean), { base, blur: false });
+    if (!page) return;
+    reveal(page.querySelectorAll(".row-list > *, .mode-row > *, .toggle-grid > *, .subgrid > *"), { base: base + 250, step: 40, max: 8, blur: false });
+    [r.querySelector("[data-health-detail]"), ...page.querySelectorAll('[data-view="metric"] [data-state], [data-view="number"] [data-value]')].forEach((el) => el && countText(el, { delay: base / 3 + 150 }));
   }
 
   _e(id) {
