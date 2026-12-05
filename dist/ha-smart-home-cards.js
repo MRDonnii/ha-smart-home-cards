@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.430 */
+/* MRDonnii Smart Home Cards v0.5.431 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -24491,7 +24491,8 @@ var TEP_CSS = PLAN_CSS + `
 .pc .band.cheaper::after{height:4px;box-shadow:0 0 0 1px rgba(10,12,18,.55),0 0 10px 1px color-mix(in srgb,var(--good) 55%,transparent)}
 .pc .chg span{color:#fff;background:color-mix(in srgb,var(--ev) 55%,rgba(10,12,18,.85));box-shadow:0 0 0 1px rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.45)}
 .pc .band.cheaper span{color:#fff;background:color-mix(in srgb,var(--good) 45%,rgba(10,12,18,.85));box-shadow:0 0 0 1px rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.45)}
-.pc .tip{position:absolute;top:0;padding:7px 10px;border-radius:11px;background:var(--surface,rgba(14,16,24,.95));box-shadow:0 10px 30px -8px rgba(0,0,0,.6),inset 0 0 0 1px var(--hair);font-size:11px;color:var(--mut);white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,-110%);transition:opacity .15s;z-index:3}
+/* Tip follows the theme: light theme got a dark box with dark text (Claude AI, 2026-12-05; bruger: "kan ikke se noget som helst") */
+.pc .tip{position:absolute;top:0;padding:7px 10px;border-radius:11px;background:color-mix(in srgb,var(--primary-background-color,#0e1018) 94%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);box-shadow:0 10px 30px -8px rgba(0,0,0,.35),inset 0 0 0 1px var(--hair);font-size:11px;color:var(--mut);white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,-110%);transition:opacity .15s;z-index:3}
 .pc .tip b{font-size:14px;color:var(--ink)}.pc .tip em{font-style:normal;color:var(--ev);font-weight:700}
 /* Anbefalinger: modal <dialog> i browserens top-lag, centreret midt p\xE5 sk\xE6rmen (ligger over navbar og uden for kortets afklipning) */
 dialog.adv{position:fixed;inset:0;margin:auto;padding:0;border:0;width:min(540px,calc(100vw - 20px));height:fit-content;max-height:min(700px,calc(100vh - 36px));max-height:min(700px,calc(100dvh - 36px));
