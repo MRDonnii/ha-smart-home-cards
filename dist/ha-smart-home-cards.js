@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.422 */
+/* MRDonnii Smart Home Cards v0.5.423 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
