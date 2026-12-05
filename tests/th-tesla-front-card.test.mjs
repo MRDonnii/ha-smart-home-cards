@@ -422,7 +422,7 @@ console.log("th-tesla-front-card: ok");
   ({ c2: c3 } = makeIdle(idle())); c3._curFace = "car"; let sheets = 0; c3.openSheet = () => { sheets++; };
   c3._tap(); assert.equal(sheets, 1);
   // Calm: the "Klar kl." is a line in the text block (same text as the side block), so the side holds only the car.
-  if (c3._r && c3._r.t3) { assert.equal(c3._r.t3.hidden, c3._r.when.hidden, "t3 follows the time"); if (!c3._r.t3.hidden) assert.equal(c3._r.t3L.textContent, c3._r.whenL.textContent); }
+  if (c3._r && c3._r.t3) { if (!c3._r.when.hidden) assert.equal(c3._r.t3L.textContent, c3._r.whenL.textContent); }
   const items = c3.carItems();
   eqJ(items.map((x) => x.key), ["climate", "lock", "sentry"]);
   c3.pressCar("lock"); assert.equal(c3.carItems().find((x) => x.key === "lock").armed, true, "first tap arms the button in the sheet");

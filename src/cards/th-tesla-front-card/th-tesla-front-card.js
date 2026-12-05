@@ -641,12 +641,11 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 .st b{font-size:13px;font-weight:700;white-space:nowrap}
 .st b em{font-style:normal;font-size:10px;font-weight:600;color:var(--mu);margin-left:2px}
 /* the calm idle face: the battery big, status flags only when something is on; the controls live in the car sheet */
-.tf[data-calm] .main{grid-template-rows:minmax(0,1fr) 0}
 .tf[data-calm] .faces,.tf[data-calm] .dots{display:none}
 .tf[data-calm] .head{gap:14px}
-.tf[data-calm] .ring{width:84px;height:84px}
+.tf[data-calm] .ring{width:70px;height:70px}
 .tf[data-calm] .ring circle.arc,.tf[data-calm] .ring circle.trk{stroke-width:3}
-.tf[data-calm] .soc{font-size:26px}.tf[data-calm][data-full] .soc{font-size:23px}
+.tf[data-calm] .soc{font-size:23px}.tf[data-calm][data-full] .soc{font-size:20px}
 .tf[data-calm] .soc small{font-size:12px}
 .tf[data-calm] .txt{gap:4px}
 .tf[data-calm] .t2{font-size:13px}
@@ -661,13 +660,22 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 .tf[data-calm] .chips .c.bad ha-icon{color:var(--warn)}
 @container (max-width:420px){.tf[data-calm] .head{gap:10px}.tf[data-calm] .ring{width:64px;height:64px}.tf[data-calm] .soc{font-size:20px}.tf[data-calm][data-full] .soc{font-size:18px}
   .tf[data-calm] .t2{font-size:12px}.tf[data-calm] .t2 .chip{display:none}.tf[data-calm] .chips .c:not(.bad) span{display:none}.tf[data-calm] .chips .c:not(.bad){padding:0 5px}}
-/* calm: "Klar kl." as a line under the range, the side holds only a big car */
-.t3{display:flex;align-items:center;gap:5px;min-width:0;font-size:12.5px;color:var(--mu);white-space:nowrap}
+/* calm: faint energy lines behind the text and the car, the same family as the front tiles' background art
+   (opacity .2, the tile colour, a slow dash flow; still when animations are off, paused off-screen) – Claude AI, 2026-12-05 */
+.flow{display:none}
+.tf[data-calm] .flow{display:block;position:absolute;z-index:-1;left:-12px;right:-12px;bottom:-10px;width:calc(100% + 24px);height:62%;pointer-events:none;opacity:.2}
+.flow path{fill:none;stroke:var(--tone);stroke-width:1.7;stroke-linecap:round;stroke-dasharray:7 9;vector-effect:non-scaling-stroke;animation:tfFlow 3.2s linear infinite}
+.flow path+path{opacity:.6;animation-duration:4.1s}
+@keyframes tfFlow{to{stroke-dashoffset:-32}}
+/* calm: a footer row under a thin line, like the front consumption tiles (.cost in ha-home-status-grid-card) */
+.t3{display:flex;align-items:baseline;gap:5px;min-width:0;margin-top:7px;padding-top:7px;border-top:1px solid color-mix(in srgb,var(--primary-text-color,#fff) 9%,transparent);
+  font-size:11px;line-height:14px;color:var(--secondary-text-color,var(--mu));white-space:nowrap}
 .t3[hidden]{display:none}
 .t3>span{overflow:hidden;text-overflow:ellipsis}
-.t3 ha-icon{--mdc-icon-size:15px;flex:none;color:color-mix(in srgb,var(--tone) 80%,var(--tx))}
-.t3 b{font-weight:700;color:color-mix(in srgb,var(--tone) 70%,var(--tx))}
-.t3 [data-r=t3V]{font-weight:700;color:var(--tx)}
+.t3 ha-icon{--mdc-icon-size:13px;flex:none;align-self:center;color:color-mix(in srgb,var(--tone) 80%,var(--tx))}
+.t3 b{font-weight:600}
+.t3 [data-r=t3V]{font-size:13px;font-weight:700;color:var(--primary-text-color,var(--tx))}
+.tf[data-calm] .main{grid-template-rows:minmax(0,1fr) auto;row-gap:0}
 .tf[data-calm]{--side:42%;column-gap:4px}
 .tf[data-calm][data-t3] .when{display:none}
 .tf[data-calm] .side{container-type:size}
@@ -675,7 +683,7 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 /* many flags: icons only, so the row never runs under the car */
 .tf[data-calm] .chips:has(>:not([hidden])~:not([hidden])~:not([hidden])) .c:not(.bad) span{display:none}
 .tf[data-calm] .chips:has(>:not([hidden])~:not([hidden])~:not([hidden])) .c:not(.bad){padding:0 5px}
-@container (max-width:420px){.tf[data-calm]{--side:34%}.t3{font-size:12px;gap:4px}.t3 b{display:none}.t3 ha-icon{--mdc-icon-size:14px}}
+@container (max-width:420px){.tf[data-calm]{--side:34%}.t3{gap:4px}}
 @container (min-width:700px){.tf[data-calm]{--side:44%}.tf[data-calm] .side .car{height:min(100cqh,calc(100cqw * 504 / 889));bottom:50%;right:-8px}}
 /* the question during an EV Ledger hold, over the whole card */
 .ask{position:absolute;inset:-10px -12px;z-index:5;display:grid;align-content:center;gap:4px;padding:8px 14px;cursor:default;
@@ -776,8 +784,8 @@ class ThTeslaFrontCard extends HTMLElement {
     const root = this.shadowRoot;
     const C = RING_C.toFixed(2);
     const btn = (k) => `<button type="button" class="btn" data-act="${k}" hidden><ha-icon icon="${ICON[k]}"></ha-icon><span>${LABEL[k]}</span></button>`;
-    root.innerHTML = `<style>${TF_CSS}</style><ha-card><div class="tf" data-r="tf"><div class="aura"></div>
-      <div class="main">
+    root.innerHTML = `<style>${TF_CSS}</style><ha-card><div class="tf" data-r="tf"><div class="aura"></div><svg class="flow" viewBox="0 0 240 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34 C30 22 50 22 80 34 S130 46 160 34 S210 22 240 34"/><path d="M0 44 C30 34 50 34 80 44 S130 54 160 44 S210 34 240 44"/></svg>
+      <div class="main" data-r="main">
         <div class="head" data-rv>
           <div class="ring" data-r="ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="trk" cx="24" cy="24" r="${RING_R}"/><circle class="halo" cx="24" cy="24" r="23"/>
             <circle class="gh" data-r="gh" cx="24" cy="24" r="${RING_R}" stroke-dasharray="0 ${C}"/><circle class="arc" data-r="arc" data-ring="soc" cx="24" cy="24" r="${RING_R}" stroke-dasharray="0 ${C}"/><circle class="aim" data-r="aim" cx="24" cy="24" r="${RING_R}" stroke-dasharray="1.2 ${C}"/></svg>
@@ -911,8 +919,12 @@ class ThTeslaFrontCard extends HTMLElement {
     this._sheetCard?._render?.();
     const kwh = Number.isFinite(m.cap) && m.cap > 0 && Number.isFinite(m.soc) ? `${fmt((m.cap * m.soc) / 100)} kWh` : "";
     // calm: the "Klar kl." moves into the text block, so the side is the car's alone (Claude AI, 2026-12-05)
-    const t3 = calm && tx.time ? tx.time : null;
-    r.t3.hidden = !t3; this._attr(tf, "data-t3", t3 ? "" : null);
+    // calm footer (Claude AI, 2026-12-05; user: same look as the front consumption tiles): a thin line under the battery,
+    // then one quiet fact – the ready time, or else whether the cable is in.
+    const t3 = calm ? tx.time || { label: "Ladekabel", value: m.plugged ? "Sat i" : "Ikke sat i" } : null;
+    const t3Home = calm ? r.main : r.txt;
+    if (r.t3.parentNode !== t3Home) t3Home.appendChild(r.t3);
+    r.t3.hidden = !t3; this._attr(tf, "data-t3", calm && tx.time ? "" : null);
     if (t3) { this._set("t3L", t3.label); this._set("t3V", t3.value); this._set("t3S", t3.sub ? ` · ${t3.sub}` : ""); }
     this._set("sub", calm && kwh && tx.sub ? tx.sub.replace(/^([^·]*?km)/, `$1 · ${kwh}`) : tx.sub);
     this._plan(m, now);
