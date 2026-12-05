@@ -49174,22 +49174,41 @@ function enterStatus(host) {
 function enterSummary(host) {
   const root = host.shadowRoot;
   if (!host._hass || !root?.querySelector(".utilities")) return false;
-  const base = waveDelay(host);
-  const tiles = [...root.querySelectorAll(".utility:not([hidden])")];
-  reveal(tiles, { base, step: 70, blur: false });
-  tiles.forEach((t, i) => {
+  host._eaBase = waveDelay(host);
+  host._eaT0 = performance.now();
+  host._eaLate = host._utilDays ? 0 : performance.now() + 2500;
+  summaryUtils(host, 0, true);
+  summaryRooms(host, 0);
+  return true;
+}
+function summaryUtils(host, shift, tiles) {
+  const root = host.shadowRoot, base = host._eaBase - shift;
+  const all = [...root.querySelectorAll(".utility:not([hidden])")];
+  if (tiles) reveal(all, { base, step: 70, blur: false });
+  all.forEach((t, i) => {
     countText(t.querySelector(".use b"), { delay: base + i * 70 + 120 });
     countText(t.querySelector(".cost b"), { delay: base + i * 70 + 180 });
     growBars(t, ".ubars i", base + i * 70 + 200, "y", 14);
   });
-  host._eaLate = host._utilDays ? 0 : performance.now() + 2500;
-  const rooms = [...root.querySelectorAll(".rooms > .rt, .rooms > .ro")];
+}
+function summaryRooms(host, shift) {
+  const base = host._eaBase - shift;
+  const rooms = [...host.shadowRoot.querySelectorAll(".rooms > .rt, .rooms > .ro")];
   reveal(rooms, { base: base + 120, step: 45, max: 10, blur: false });
   rooms.forEach((r, i) => countText(r.querySelector(".rt-v, .ro-temp"), { delay: base + 200 + Math.min(i, 10) * 45 }));
-  return true;
+}
+function redrawSummary(host, rooms, utils) {
+  if (host._eaT0 == null) return;
+  const shift = performance.now() - host._eaT0;
+  if (shift > 2200) {
+    host._eaT0 = null;
+    return;
+  }
+  if (utils) summaryUtils(host, shift, false);
+  if (rooms) summaryRooms(host, shift);
 }
 function lateSummary(host) {
-  if (!host._eaLate || performance.now() > host._eaLate) {
+  if (!host._eaLate || performance.now() > host._eaLate || host._eaT0 != null) {
     host._eaLate = 0;
     return;
   }
@@ -51845,6 +51864,7 @@ ${LUX_KEYFRAMES}
     const off = (k) => k === "car_month_entity" ? !c2[k] : c2[k] === "";
     const shown2 = Object.values(utilityKeys).filter((k) => !off(k)).length;
     this.shadowRoot.querySelector(".utilities")?.style.setProperty("--utility-count", String(Math.max(shown2, 1)));
+    let utilNew = false;
     const utility = (sel, icon7, label2, value, unit, cost, valid3) => {
       const tile3 = this.shadowRoot.querySelector(sel);
       tile3.hidden = off(utilityKeys[sel]);
@@ -51852,7 +51872,12 @@ ${LUX_KEYFRAMES}
       tile3.style.setProperty("--accent", valid3 ? "var(--success-color,#20e3a2)" : "var(--error-color,#ef4444)");
       const x = this._utilMonth(c2[utilityKeys[sel]], sel === ".car" ? "__car" : c2[{ ".electricity": "electric_month_cost_entity", ".water": "water_month_cost_entity", ".heat": "heat_month_cost_entity" }[sel]], unit);
       tile3._util = x.hover;
-      tile3.innerHTML = `<ha-icon class="utility-bg" icon="${icon7}"></ha-icon><div class="utility-head">${label2}${x.chip}</div><div class="use"><b>${value}</b><span>${unit}</span>${x.bars}</div><div class="cost">${x.foot ? "Indtil nu" : "M\xE5nedspris"}<b>${cost} kr</b></div>${x.foot}${sel === ".car" ? "" : x.pace}`;
+      const html = `<ha-icon class="utility-bg" icon="${icon7}"></ha-icon><div class="utility-head">${label2}${x.chip}</div><div class="use"><b>${value}</b><span>${unit}</span>${x.bars}</div><div class="cost">${x.foot ? "Indtil nu" : "M\xE5nedspris"}<b>${cost} kr</b></div>${x.foot}${sel === ".car" ? "" : x.pace}`;
+      if (tile3._html !== html) {
+        tile3._html = html;
+        tile3.innerHTML = html;
+        utilNew = true;
+      }
       tile3.classList.toggle("has-pace", sel !== ".car" && !!x.pace);
     };
     this._utilStats();
@@ -51896,13 +51921,16 @@ ${LUX_KEYFRAMES}
       rooms._html = "";
     }
     rooms.classList.toggle("old", classicTiles);
+    let roomsNew = false;
     if (rooms._html !== roomsHtml) {
       rooms._html = roomsHtml;
       for (const node of this._robotNodes.values()) node.remove();
       this._robotNodes.clear();
       rooms.style.setProperty("--wc", (Date.now() / 1e3 % 86400).toFixed(2));
       rooms.innerHTML = roomsHtml;
+      roomsNew = true;
     }
+    redrawSummary(this, roomsNew, utilNew);
     this._updateRobots();
     this._renderEvents();
     this._observeMarquees();
