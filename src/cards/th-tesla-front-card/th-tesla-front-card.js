@@ -328,7 +328,7 @@ export function tfFooter(m, tx, now = Date.now()) {
   if (m.home && tx?.time && tx.time.label !== "Ude") return { icon: "mdi:clock-check-outline", ...tx.time };
   if (m.asleep) { const t = Number.isFinite(m.seen) ? m.seen : m.since;
     return { icon: "mdi:sleep", label: "Sover", value: "", sub: line(m.home ? "" : place, Number.isFinite(t) && t <= now ? `sidst set ${at(t)}` : "") }; }
-  if (!m.home) return { icon: "mdi:map-marker-outline", label: "Parkeret", value: place || (km ? `${km} fra hjem` : "ude"),
+  if (!m.home) return { icon: "mdi:map-marker-outline", label: place.length > 12 ? "" : "Parkeret", value: place || (km ? `${km} fra hjem` : "ude"),
     sub: Number.isFinite(m.since) && m.since <= now ? `siden ${at(m.since)}` : "" };
   return m.plugged ? { icon: "mdi:power-plug-outline", label: "Sat i", value: "", sub: m.state === "paused" ? "lader ikke" : "venter på planen" }
     : { icon: "mdi:car-outline", label: "Parkeret hjemme", value: "", sub: "ikke sat i" };
@@ -1001,7 +1001,9 @@ class ThTeslaFrontCard extends HTMLElement {
     if (r.t3.parentNode !== t3Home) t3Home.appendChild(r.t3);
     r.t3.hidden = !t3; this._attr(tf, "data-t3", calm || null);
     if (t3) { this._attr(r.t3I, "icon", t3.icon); this._set("t3L", t3.label); this._set("t3V", t3.value); this._set("t3S", t3.sub ? ` · ${t3.sub}` : ""); }
-    this._set("sub", calm && kwh && tx.sub ? tx.sub.replace(/^([^·]*?km)/, `$1 · ${kwh}`) : tx.sub);
+    // calm: "set … siden" moves out of the line; the footer tells when (Claude AI, 2026-12-05)
+    const sub = calm && tx.sub ? tx.sub.split(" · ").filter((x) => !x.startsWith("set ")).join(" · ") : tx.sub;
+    this._set("sub", calm && kwh && sub ? sub.replace(/^([^·]*?km)/, `$1 · ${kwh}`) : sub);
     // one background line per charging phase (Claude AI, 2026-12-05)
     tfPhases(this._hass, c, m).forEach((ph, i) => { const el = r[`ph${i}`]; if (!el) return;
       const f = Math.max(0, Math.min(1, ph.a / 16));
