@@ -177,11 +177,11 @@ const TPV_STYLES = `
 .pv-dash .ring-track{stroke:color-mix(in srgb,var(--tdc-text) 9%,transparent)}
 .pv-dash .hero[data-charging] .ring-fill{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--tone) 70%,transparent));animation:pvRingGlow 2.6s ease-in-out infinite}
 @keyframes pvRingGlow{0%,100%{opacity:1}50%{opacity:.72}}
-.pv-dash .ring-wrap[data-est] .ring-fill{stroke-dasharray:2 2.2;stroke-linecap:butt}
 .pv-dash .soc b{font-weight:250;letter-spacing:-.04em}
-.pv-est{display:none;margin-top:2px;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;
-  color:var(--tdc-orange);background:color-mix(in srgb,var(--tdc-orange) 14%,transparent)}
-.ring-wrap[data-est] .pv-est{display:inline-block}
+/* Estimated level: one "anslået" tag under the figure (no "ca.", no dashed ring: the ring always fills to the value). */
+.pv-dash .soc-ca{display:none}
+.pv-dash .ring-t{padding:0 14%;box-sizing:border-box}
+.pv-dash .ring-t>*{max-width:100%;white-space:nowrap}
 .pv-dash .hero-stats{grid-area:facts;align-self:center;display:grid;grid-template-columns:1fr;gap:0;margin:0}
 .pv-dash .stat{padding:9px 0;border-radius:0;border:0;border-top:1px solid var(--pv-hair)}
 .pv-dash .stat:first-child{border-top:0}
@@ -384,7 +384,10 @@ const TPV_STYLES = `
   .wrap .pv-dash .hero{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"info info" "car car" "facts ring" "qc qc";column-gap:14px;padding-bottom:12px}
   .pv-dash .name{font-size:34px}
   .pv-dash .hero-car{height:220px;margin:0 -8px}
-  .pv-dash .ring-wrap{--ring:132px;--soc-size:30px;align-self:center}
+  .pv-dash .ring-wrap{--ring:132px;--soc-size:28px;align-self:center}
+  .pv-dash .soc-est{font-size:9px;padding:1px 6px;margin:1px 0 0;letter-spacing:.06em}
+  .pv-dash .ring-t .range{margin-top:1px;font-size:14px}
+  .pv-dash .ring-t .muted{font-size:10px}
   .pv-dash .hero-stats{align-self:center}
   .pv-dash .stat{padding:7px 0}
   .pv-dash .stat b{font-size:15px}
@@ -448,13 +451,6 @@ function definePremium(Base) {
       const heroCar = r.hero.querySelector(".hero-car");
       if (r.chargeArt && heroCar) heroCar.appendChild(r.chargeArt);
       r.topPhoto?.remove();
-      // "anslået" under the battery figure (EV Ledger 0.17: battery_level_estimated).
-      const ringText = r.ring?.querySelector(".ring-t");
-      if (ringText) {
-        const est = document.createElement("span");
-        est.className = "pv-est"; est.textContent = "anslået";
-        ringText.appendChild(est);
-      }
       const notes = document.createElement("div");
       notes.className = "pv-notes"; notes.setAttribute("aria-live", "polite");
       r.hero.after(notes);
@@ -574,6 +570,24 @@ function definePremium(Base) {
       requestAnimationFrame(step);
     }
 
+    // The ring shows EV Ledger's level whenever it has one (Claude AI, 2026-12-05): the car's own reading while that is
+    // fresh, moved forward between the car's late readings while charging, so the figure no longer jumps between two
+    // sources. { fresh: true } = the car's reading: no "ca.".
+    _ledgerSoc() {
+      const a = this._cfg.smart_charge ? this._sc("charge_status")?.attributes : null;
+      const value = Number(a?.battery_level);
+      if (!a || a.battery_level == null || a.battery_level === "" || !Number.isFinite(value)) return null;
+      const age = a.battery_level_age_minutes;
+      return { value, age: age != null && Number.isFinite(Number(age)) ? Number(age) : null, fresh: a.battery_level_estimated !== true };
+    }
+
+    // Range from the same level as the figure: the car's range scaled by shown level / the car's level.
+    _heroRange(soc) {
+      const range = this._num("range"); const car = this._num("battery");
+      if (range == null || soc == null || !(car > 0) || Math.abs(soc - car) < 0.05) return super._heroRange(soc);
+      return this._value("range", 0, "", (range * soc) / car);
+    }
+
     _pvState(id) {
       return id ? this._hass?.states?.[id] : undefined;
     }
@@ -600,9 +614,9 @@ function definePremium(Base) {
         this._pvPlugTimer = setTimeout(() => r.hero.removeAttribute("data-plugin"), 1600);
       }
       this._pvPlugged = plugged;
-      // Estimated battery level (EV Ledger 0.17): the ring is dashed and says "anslået".
+      // Estimated battery level (EV Ledger 0.17): tooltip; the tag comes from the dashboard card.
       const battery = this._so?.("battery");
-      const estimated = tpvOn(csa.battery_level_estimated) || tpvOn(battery?.attributes?.battery_level_estimated);
+      const estimated = !!this._socEst;
       this._attrSet(r.ring, "data-est", estimated);
       if (r.ring) r.ring.title = estimated ? "Batteriniveauet er anslået ud fra den seneste kendte værdi" : "";
 

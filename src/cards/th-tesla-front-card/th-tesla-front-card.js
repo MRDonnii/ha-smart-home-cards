@@ -189,9 +189,12 @@ export function tfModel(hass, cfg, now = Date.now()) {
   const status = V(ids.status);
   const mode = V(ids.mode);
   const modeAttrs = S(ids.mode)?.attributes || {};
-  const est = sa.battery_level_estimated === true && Number.isFinite(num(sa.battery_level));
-  const soc = est ? num(sa.battery_level) : N(cfg.battery);
-  const range = N(cfg.range);
+  // EV Ledger's level whenever it has one (the car's reading while fresh, moved forward while charging), the range scaled
+  // to it. A CSS dash pattern on the arc for "anslået" used to replace the arc's length: the ring looked full (Claude AI).
+  const ledger = num(sa.battery_level); const car = N(cfg.battery); const carRange = N(cfg.range);
+  const est = sa.battery_level_estimated === true && Number.isFinite(ledger);
+  const soc = Number.isFinite(ledger) ? ledger : car;
+  const range = Number.isFinite(carRange) && Number.isFinite(soc) && car > 0 && Math.abs(soc - car) >= 0.05 ? (carRange * soc) / car : carRange;
   const where = V(cfg.location);
   const home = where ? where === "home" : sa.car_at_home !== false;
   const placeName = where === "not_home" ? "Ude" : where && where !== "home" ? (S(`zone.${where.toLowerCase().replace(/\s+/g, "_")}`)?.attributes?.friendly_name || where) : "";
@@ -303,7 +306,8 @@ function tfTyre(S, cfg) {
 export function tfTexts(m, now = Date.now()) {
   const pct = (v) => `${Math.round(v)} %`;
   const range = Number.isFinite(m.range) ? `${fmt(m.range)} ${m.rangeUnit}` : "";
-  const toAim = Number.isFinite(m.soc) && Number.isFinite(m.aim) && m.aim > m.soc + 0.5 ? `${pct(m.soc)} → ${pct(m.aim)}` : "";
+  const toAim = Number.isFinite(m.soc) && Number.isFinite(m.aim) && m.aim > m.soc + 0.5
+    ? `${m.cap > 0 ? `${fmt((clamp(m.soc, 0, 100) / 100) * m.cap)}/${fmt(m.cap)} kWh` : pct(m.soc)} → ${pct(m.aim)}` : "";
   const goalNote = Number.isFinite(m.aim) && Number.isFinite(m.target) && Math.abs(m.aim - m.target) > 0.5 ? `mål ${pct(m.target)}` : "";
   const line = (...xs) => xs.filter(Boolean).join(" · ");
   const time = (label, t, sub) => (Number.isFinite(t) && t > now - 60000 ? { label, value: hm(t), sub: sub ?? (t > now ? `om ${tfDuration(t - now)}` : "") } : null);
@@ -315,7 +319,7 @@ export function tfTexts(m, now = Date.now()) {
   switch (m.state) {
     case "charging": {
       const full = !Number.isFinite(m.aim) || m.aim >= 99.5;
-      o = { chip: "Lader", tone: "chg", title: "Lader nu", kw: m.kw, sub: line(range, toAim, goalNote),
+      o = { chip: "Lader", tone: "chg", title: "Lader nu", kw: m.kw, sub: line(toAim, range, goalNote),
         time: time(m.blocks.length > 1 ? "Færdig kl." : full ? "Fuld kl." : "Færdig kl.", m.finishT) || ready };
       break;
     }
@@ -323,7 +327,7 @@ export function tfTexts(m, now = Date.now()) {
       const asks = m.status === "awaiting_confirmation"; const manual = m.mode === "manual";
       const title = asks ? "Planen venter på dig" : manual ? "Du styrer laderen selv" : m.next ? `Lader om ${tfDuration(m.next.t - now)}` : m.limit?.waiting ? "Venter med resten" : "Venter på planen";
       const n = m.blocks.length; const until = Number.isFinite(m.finishT) ? `til ${hm(m.finishT)}` : "";
-      o = { chip: asks ? "Venter på dig" : manual ? "Manuel" : "Venter på billig strøm", tone: asks ? "warn" : "info", title, sub: line(range, toAim, goalNote, m.next && m.cost > 0 ? `ca. ${fmt(m.cost)} kr` : ""),
+      o = { chip: asks ? "Venter på dig" : manual ? "Manuel" : "Venter på billig strøm", tone: asks ? "warn" : "info", title, sub: line(toAim, range, goalNote, m.next && m.cost > 0 ? `ca. ${fmt(m.cost)} kr` : ""),
         time: (m.next && time("Starter", m.next.t, line(tfDay(m.next.t, now), n > 1 ? `${n} perioder` : until))) || ready };
       break;
     }
@@ -437,8 +441,7 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
   -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums;color:var(--tx)}
 .tf{position:relative;height:100%;display:grid;grid-template-columns:minmax(0,1fr) var(--side,128px);grid-template-rows:minmax(0,1fr);column-gap:10px}
 @container (min-width:700px){ha-card{--tf-h:138px;padding:11px 16px}.tf{--side:312px;column-gap:16px}
-  .side .when{position:absolute;left:0;top:2px;width:96px}.side .car{height:92px;bottom:22px;right:-4px}
-  .side .tank{left:0;right:6px;bottom:0}.tank .tk-l{display:flex}.tank .tk-in{display:none}}
+  .side .when{position:absolute;left:0;top:2px;width:96px}.side .car{height:92px;bottom:6px;right:-4px}}
 /* charging away: Tesla red for DC fast charging, gold for public AC, with denser, faster flow for DC */
 .tf[data-away=dc]{--chg:#e82127}.tf[data-away=ac]{--chg:#f2a516}
 .tf[data-away=dc] .cable .cf{stroke-dasharray:.022 .045;animation-duration:.42s}
@@ -462,7 +465,6 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 .ring .trk{stroke:color-mix(in srgb,var(--tx) 10%,transparent)}
 .ring .arc{stroke:var(--bat);transition:stroke .6s ease,stroke-dasharray .9s cubic-bezier(.16,1,.3,1);filter:drop-shadow(0 0 3px color-mix(in srgb,var(--bat) 55%,transparent))}
 .ring .aim{stroke:color-mix(in srgb,var(--tx) 55%,transparent);stroke-width:7;stroke-linecap:butt;transition:stroke-dashoffset .9s cubic-bezier(.16,1,.3,1)}
-.tf[data-est] .ring .arc{stroke-dasharray:2 2.4}
 .ring .halo{stroke:var(--chg);stroke-width:1.5;opacity:0;stroke-dasharray:3 9;transform-origin:center}
 .tf[data-live] .ring .halo{opacity:.75;animation:tfSpin 6s linear infinite}
 .tf[data-live] .ring .arc{animation:tfGlow 2.2s ease-in-out infinite}
@@ -493,7 +495,7 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 .when b{display:block;font-size:22px;font-weight:300;letter-spacing:-.03em;color:color-mix(in srgb,var(--tone) 70%,var(--tx));margin-top:1px}
 .when em{display:block;font-size:10.5px;font-style:normal;color:var(--mu);margin-top:1px;white-space:nowrap}
 @container (min-width:700px){.when b{font-size:26px}.when em{font-size:11.5px}}
-.car{position:absolute;right:-6px;bottom:12px;height:48px;aspect-ratio:var(--ar,889/504)}
+.car{position:absolute;right:-6px;bottom:2px;height:48px;aspect-ratio:var(--ar,889/504)}
 /* driving: road streaks under the car and a slight bob; faster with the speed, fading out when it stops */
 .road{position:absolute;left:-10%;right:-4%;bottom:0;height:34%;z-index:-1;pointer-events:none;opacity:0;transition:opacity .9s ease;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);
@@ -504,27 +506,8 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 @keyframes tfRoad{to{background-position:-56px 100%,-90px 30%}}
 .tf[data-state=driving] .car img{animation:tfBob 1.3s ease-in-out infinite}
 @keyframes tfBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5%)}}
-/* the battery as a tank: level, tonight's reach as a ghost, the target as a tick */
-.tank{position:absolute;left:-2px;right:4px;bottom:0}
-.tank[hidden]{display:none}
-.tk-l{display:none;justify-content:space-between;gap:8px;margin-bottom:3px;font-size:10.5px;line-height:12px;color:var(--mu);white-space:nowrap}
-.tk-l b{color:var(--tx);font-weight:750}
-.tk-l span:last-child{color:color-mix(in srgb,var(--chg) 80%,var(--tx));font-weight:650;overflow:hidden;text-overflow:ellipsis}
-.tk{position:relative;height:13px;border-radius:5px;background:color-mix(in srgb,var(--tx) 8%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tx) 11%,transparent)}
-.tk::after{content:"";position:absolute;right:-4px;top:4px;width:3px;height:5px;border-radius:0 2px 2px 0;background:color-mix(in srgb,var(--tx) 22%,transparent)}
-.tk-ghost{position:absolute;left:0;top:0;bottom:0;border-radius:5px;border:1px dashed color-mix(in srgb,var(--chg) 70%,transparent);
-  background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--chg) 28%,transparent) 0 3px,transparent 3px 6px)}
-.tk-ghost[hidden]{display:none}
-.tk-fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px;overflow:hidden;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--bat) 55%,#fff),var(--bat) 50%,color-mix(in srgb,var(--bat) 78%,#000));box-shadow:0 0 10px -2px var(--bat);transition:background .6s}
-.tk-fill b{position:absolute;inset:0;opacity:0;background:repeating-linear-gradient(90deg,transparent 0 12px,rgba(255,255,255,.55) 12px 15px,transparent 15px 26px) 0 0/26px 100%}
-.tf[data-live] .tk-fill b{opacity:1;animation:tfTank .9s linear infinite}
-@keyframes tfTank{to{background-position:26px 0}}
-.tk-seg{position:absolute;inset:0;border-radius:5px;pointer-events:none;
-  background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),color-mix(in srgb,var(--ha-card-background,var(--card-background-color,#fff)) 75%,transparent) calc(10% - 1px) 10%)}
-.tk-tgt{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:color-mix(in srgb,var(--tx) 65%,transparent)}
-.tk-tgt[hidden]{display:none}
-.tk-in{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:3px;font-size:9px;font-weight:800;letter-spacing:.02em;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6);white-space:nowrap}
+/* tonight's reach on the ring: a faint arc from the level to where the plan takes it (the tank bar is gone) */
+.ring .gh{stroke:color-mix(in srgb,var(--chg) 22%,transparent);stroke-width:2;transition:stroke-dasharray .9s cubic-bezier(.16,1,.3,1)}
 .car[hidden],.cable[hidden]{display:none}
 .car img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 8px rgba(0,0,0,.22));transition:opacity .45s ease}
 .car img[data-swap]{opacity:0}
@@ -735,7 +718,7 @@ class ThTeslaFrontCard extends HTMLElement {
       <div class="main">
         <div class="head" data-rv>
           <div class="ring" data-r="ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="trk" cx="24" cy="24" r="${RING_R}"/><circle class="halo" cx="24" cy="24" r="23"/>
-            <circle class="arc" data-r="arc" data-ring="soc" cx="24" cy="24" r="${RING_R}" stroke-dasharray="0 ${C}"/><circle class="aim" data-r="aim" cx="24" cy="24" r="${RING_R}" stroke-dasharray="1.2 ${C}"/></svg>
+            <circle class="gh" data-r="gh" cx="24" cy="24" r="${RING_R}" stroke-dasharray="0 ${C}"/><circle class="arc" data-r="arc" data-ring="soc" cx="24" cy="24" r="${RING_R}" stroke-dasharray="0 ${C}"/><circle class="aim" data-r="aim" cx="24" cy="24" r="${RING_R}" stroke-dasharray="1.2 ${C}"/></svg>
             <span class="soc"><span><span data-r="soc" data-ct="soc" data-v="0">–</span><small>%</small></span><i data-r="est" hidden>ca.</i></span></div>
           <div class="txt"><div class="t1"><span data-r="title"></span><span class="kw" data-r="kwBox" hidden>· <span data-r="kw" data-ct="kw" data-d="1" data-v="0">0</span> kW</span></div>
             <div class="t2"><span class="chip" data-r="chip"><b></b><span data-r="chipT"></span></span><span data-r="sub"></span></div></div>
@@ -773,9 +756,6 @@ class ThTeslaFrontCard extends HTMLElement {
       <div class="side" data-rv>
         <div class="when" data-r="when"><small data-r="whenL"></small><b data-r="whenV"></b><em data-r="whenS"></em></div>
         <div class="car" data-r="car"><i class="road" aria-hidden="true"></i><img data-r="img" alt="" decoding="async"><svg class="cable" data-r="cable" hidden aria-hidden="true"><path class="cb" pathLength="1"/><path class="cf" pathLength="1"/><circle class="cp" r="5"/></svg></div>
-        <div class="tank" data-r="tank" hidden><div class="tk-l"><span data-r="tkL"></span><span data-r="tkR"></span></div>
-          <div class="tk" data-r="tk"><i class="tk-ghost" data-r="tkGhost" data-gr="x" data-k="tkg" hidden></i><i class="tk-fill" data-r="tkFill" data-gr="x" data-k="tkf"><b></b></i><i class="tk-seg"></i>
-            <i class="tk-tgt" data-r="tkTgt" data-gr="left" data-k="tkt" hidden></i><span class="tk-in"><span data-r="tkIn" data-ct="kwh" data-v="0"></span><span data-r="tkInU"></span></span></div></div>
       </div>
       <div class="ask" data-r="ask" hidden role="dialog" aria-modal="true"><p data-r="askWhy"></p><h3 data-r="askQ" tabindex="-1"></h3><p class="nt" data-r="askNote"></p>
         <div class="bt"><button type="button" class="yes" data-ans="yes"></button><button type="button" class="no" data-ans="no"></button></div></div>
@@ -836,7 +816,7 @@ class ThTeslaFrontCard extends HTMLElement {
     if (Number.isFinite(aimPct)) r.aim.style.strokeDashoffset = String(-((aimPct / 100) * RING_C - 0.6));
     this._set("soc", Number.isFinite(m.soc) ? fmt(m.soc) : "–"); r.soc.dataset.v = Number.isFinite(m.soc) ? String(Math.round(m.soc)) : "";
     r.est.hidden = !m.est;
-    r.ring.title = [Number.isFinite(m.soc) ? `Batteri ${Math.round(m.soc)} %` : "", Number.isFinite(m.target) ? `mål ${Math.round(m.target)} %` : "", m.est ? "anslået" : ""].filter(Boolean).join(" · ");
+    r.ring.title = [Number.isFinite(m.soc) ? `Batteri ${Math.round(m.soc)} %` : "", Number.isFinite(m.target) ? `mål ${Math.round(m.target)} %` : "", m.est ? "anslået" : "", this._tankTip].filter(Boolean).join(" · ");
     // title and line
     this._set("title", tx.title);
     const showKw = Number.isFinite(tx.kw) && tx.kw > 0.05;
@@ -894,18 +874,12 @@ class ThTeslaFrontCard extends HTMLElement {
     r.img.alt = c.name;
   }
 
-  /** The battery tank: level (kWh when the capacity is known), tonight's reach as a ghost, the target as a tick. */
+  /** Tonight's reach as a faint arc on the ring (the tank bar's ghost), kWh and reach in the ring's tooltip. */
   _tank(m, now) {
     const r = this._r; const t = tfTank(m, now);
-    r.tank.hidden = !t;
-    if (!t) return;
-    r.tkFill.style.width = `${t.fill.toFixed(2)}%`;
-    r.tkGhost.hidden = !t.ghost; if (t.ghost) r.tkGhost.style.width = `${t.ghost.toFixed(2)}%`;
-    r.tkTgt.hidden = !t.tick; if (t.tick) r.tkTgt.style.left = `${t.tick.toFixed(2)}%`;
-    if (Number.isFinite(t.kwh)) { this._set("tkIn", fmt(t.kwh)); r.tkIn.dataset.v = String(Math.round(t.kwh)); this._set("tkInU", `af ${fmt(t.cap)} kWh`); }
-    else { this._set("tkIn", fmt(m.soc)); r.tkIn.dataset.v = String(Math.round(m.soc)); this._set("tkInU", "%"); }
-    this._set("tkL", t.left); this._set("tkR", t.right);
-    r.tank.title = [t.left, t.right].filter(Boolean).join(" · ");
+    const reach = t && t.ghost ? t.ghost : 0;
+    r.gh.setAttribute("stroke-dasharray", `${((reach / 100) * RING_C).toFixed(2)} ${RING_C.toFixed(2)}`);
+    this._tankTip = t ? [t.left, t.right].filter(Boolean).join(" · ") : "";
   }
 
   _drawCable(delay) {

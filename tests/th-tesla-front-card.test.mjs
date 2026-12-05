@@ -70,7 +70,7 @@ assert.equal(v.m.state, "waiting");
 assert.equal(v.t.title, "Lader om 3 t");
 assert.equal(v.t.chip, "Venter på billig strøm");
 assert.equal(v.t.time.label, "Starter");
-assert.match(v.t.sub, /160 km · 40 % → 80 %/);
+assert.match(v.t.sub, /40 % → 80 % · 160 km/);
 eqJ([...v.acts], ["now", "plan"]);
 assert.equal(v.info.tone, "good");
 assert.match(v.info.text, /sparer du ca\. 42 kr$/);
@@ -139,6 +139,18 @@ assert.equal(v.m.state, "away");
 assert.equal(v.t.title, "Arbejde");
 assert.equal(v.m.soc, 37, "EV Ledger's estimate between late car readings");
 assert.ok(v.m.est);
+assert.equal(v.m.range, 148, "range from the same level: 160 km × 37/40");
+// A fresh EV Ledger level is used too (one source), not marked as an estimate.
+{
+  const fr = view(states({ "sensor.car_charge_status": s("charging", { battery_level_estimated: false, battery_level: 41.5, battery_capacity_kwh: 55 }) }));
+  assert.equal(fr.m.soc, 41.5); assert.ok(!fr.m.est);
+}
+// The ring always fills to the level: no CSS dash pattern may override the arc's stroke-dasharray; no tank bar left.
+{
+  const src = (await import("node:fs")).readFileSync(path.join(root, "src/cards/th-tesla-front-card/th-tesla-front-card.js"), "utf8");
+  assert.doesNotMatch(src, /\.arc\{[^}]*stroke-dasharray:\s*\d/, "no dash pattern on the arc");
+  assert.doesNotMatch(src, /data-r="tank"/, "the tank bar is folded into the ring");
+}
 assert.equal(v.m.limit, null);
 eqJ([...v.acts], []);
 // Charging away (another charger): the car's own sensors.
@@ -329,6 +341,7 @@ assert.equal(tk.left, "22 af 55 kWh · 160 km");
 assert.equal(tk.ghost, 80, "tonight's plan takes it to the target");
 assert.equal(tk.tick, 80);
 assert.match(tk.right, /^→ 80 % kl\. /);
+assert.match(tfTexts(tm, now).sub, /22\/55 kWh → 80 %/, "the tank's kWh now in the line under the title");
 tm = tfModel({ states: states({ "binary_sensor.car_plugged": s("off"), "sensor.car_charge_status": s("disconnected") }) }, cfg, now);
 tk = tfTank(tm, now);
 assert.equal(tk.ghost, 0, "no ghost without a plan");
