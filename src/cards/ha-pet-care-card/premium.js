@@ -153,7 +153,7 @@ export function premiumHtml(card) {
         ${m.meal.skip ? `<button class="pp-btn ghost" data-skip="${esc(m.meal.skip)}" data-name="${esc(m.meal.name)}" data-skipped="${m.skipped}"><ha-icon icon="${m.skipped ? "mdi:undo-variant" : "mdi:skip-next"}"></ha-icon>${m.skipped ? "Fortryd" : "Spring over"}</button>` : ""}
       </div></article>`).join("");
   const hours = [6, 9, 12, 15, 18, 21].map((h) => `<span style="left:${pct(h * 60)}%">${String(h).padStart(2, "0")}</span>`).join("");
-  return `<ha-card class="pp ${card._config.animation === false ? "still" : ""}${card._ppIntro ? "" : " intro"}">
+  return `<ha-card class="pp ${card._config.animation === false ? "still" : ""}">
   <section class="pp-hero ${mood[1]}">
     <div class="pp-aurora"></div>
     <div class="pp-paws">${[0, 1, 2, 3, 4, 5].map((i) => `<span style="--p:${i}">${pawSvg}</span>`).join("")}</div>
@@ -210,8 +210,6 @@ export const PREMIUM_STYLE = `
 .pp-ring-bg{fill:none;stroke:color-mix(in srgb,var(--primary-text-color) 8%,transparent);stroke-width:9}
 .pp-arc{fill:none;stroke-width:9;stroke-linecap:round;filter:drop-shadow(0 0 6px currentColor)}
 .pp-arc.done{color:var(--pp-good)}.pp-arc.pending{color:var(--pp-food);opacity:.55}.pp-arc.missed{color:var(--pp-danger)}.pp-arc.skipped,.pp-arc.disabled{opacity:.3;filter:none}
-.pp.intro .pp-arc{animation:ppArc 1.4s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * .18s + .2s)}
-@keyframes ppArc{from{opacity:0;stroke-width:2}}
 .pp-face{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--pp-food) 30%,var(--pp-surface)),var(--pp-surface) 72%);box-shadow:inset 0 0 0 1px var(--pp-line),0 10px 30px rgba(0,0,0,.25)}
 .pp-face ha-icon{--mdc-icon-size:54px;color:color-mix(in srgb,var(--pp-food) 75%,var(--primary-text-color));animation:ppBreath 5.5s ease-in-out infinite;transform-origin:50% 80%}
 @keyframes ppBreath{0%,100%{transform:scale(1) rotate(0)}40%{transform:scale(1.04) rotate(-3deg)}70%{transform:scale(1.02) rotate(2deg)}}
@@ -231,8 +229,6 @@ export const PREMIUM_STYLE = `
 .pp-heat{grid-column:1/-1}.pp-heat.active{order:-1}
 .pp-panel{position:relative;min-width:0;padding:18px;border-radius:22px;background:var(--pp-surface);border:1px solid var(--pp-line);border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--pp-food);box-shadow:var(--dashboard-shadow-strong,0 12px 32px rgba(0,0,0,.22))}
 .pp-supply{border-left-color:var(--pp-water)}.pp-supply.food{border-left-color:var(--pp-food)}.pp-supply.food .pp-hicon{background:color-mix(in srgb,var(--pp-food) 15%,transparent);color:var(--pp-food)}.pp-heat{border-left-color:var(--pp-heat)}
-.pp.intro .pp-panel,.pp.intro .pp-hero{animation:ppRise .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d, 0) * .08s)}
-@keyframes ppRise{from{opacity:0;transform:translateY(10px)}}
 .pp-head{display:flex;align-items:center;gap:12px;margin-bottom:14px}.pp-head>div{flex:1;min-width:0}
 .pp-head h3{margin:0;font-size:16px;font-weight:800}.pp-head p{margin:2px 0 0;font-size:12.5px;color:var(--secondary-text-color)}
 .pp-hicon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:color-mix(in srgb,var(--pp-food) 15%,transparent);color:var(--pp-food)}
@@ -255,7 +251,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pp-hours{position:relative;height:14px}.pp-hours span{position:absolute;transform:translateX(-50%);font-size:10.5px;color:var(--secondary-text-color);font-variant-numeric:tabular-nums}
 .pp-meals{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
 .pp-meal{padding:12px;border-radius:16px;background:color-mix(in srgb,var(--primary-text-color) 4%,transparent);border:1px solid var(--pp-line)}
-.pp.intro .pp-meal{animation:ppRise .6s both;animation-delay:calc(.25s + var(--i) * .08s)}
 .pp-meal.done{border-color:color-mix(in srgb,var(--pp-good) 35%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--pp-good) 10%,transparent),transparent 70%)}
 .pp-meal.missed{border-color:color-mix(in srgb,var(--pp-danger) 40%,transparent)}.pp-meal.skipped,.pp-meal.disabled{opacity:.72}
 .pp-meal-top{display:flex;align-items:center;gap:10px}.pp-meal-top>div{flex:1;min-width:0}
@@ -302,8 +297,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pp-cell{border-radius:7px;opacity:.28}.pp-cell.bleed{background:#ff5c7c}.pp-cell.fertile{background:linear-gradient(180deg,#ff7ac0,#c86bff)}.pp-cell.late{background:#ffa3c4}
 .pp-cell.past{opacity:.85}.pp-cell.today{opacity:1;box-shadow:0 0 0 2px #fff,0 0 18px var(--pp-heat);animation:ppToday 2.8s ease-in-out infinite}
 @keyframes ppToday{50%{box-shadow:0 0 0 2px #fff,0 0 28px var(--pp-heat)}}
-.pp.intro .pp-cell{animation:ppCell .5s both;animation-delay:calc(var(--i) * .03s)}.pp.intro .pp-cell.today{animation:ppCell .5s both,ppToday 2.8s ease-in-out .9s infinite}
-@keyframes ppCell{from{transform:scaleY(.2);opacity:0}}
 .pp-heat-marker{position:absolute;top:-24px;transform:translateX(-50%);font-size:11.5px;white-space:nowrap}.pp-heat-marker b{padding:2px 8px;border-radius:999px;background:var(--pp-heat);color:#fff;font-weight:800}
 .pp-legend{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:12px;font-size:12px;color:var(--secondary-text-color)}
 .pp-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}.pp-legend .bleed i{background:#ff5c7c}.pp-legend .fertile i{background:linear-gradient(180deg,#ff7ac0,#c86bff)}.pp-legend .late i{background:#ffa3c4}

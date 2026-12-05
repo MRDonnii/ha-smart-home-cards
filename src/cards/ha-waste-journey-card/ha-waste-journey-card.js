@@ -1,4 +1,5 @@
 import "../ha-ai-usage-card/ha-card-list-editor.js";
+import { onEnter, animOn, waveDelay } from "../../shared/entry-anim.js";
 
 const VERSION="0.3.0";
 
@@ -59,12 +60,12 @@ class HAWasteJourneyCard extends HTMLElement{
     if(signature!==this._signature){this._signature=signature;this._render();}
   }
   connectedCallback(){
-    // Turen spilles, når kortet første gang bliver synligt efter at være sat ind (ikke ved hver ny tilstand)
-    if(!this._io&&"IntersectionObserver" in window)this._io=new IntersectionObserver(entries=>{if(!entries.some(entry=>entry.isIntersecting)||this._shown)return;this._shown=true;if(this._rendered)this._play();else this._wantPlay=true;},{threshold:.2});
-    this._shown=false;this._io?.observe(this);
+    // The tour plays on view entry (shared/entry-anim.js onEnter, Claude AI 2026-12-05), not on each new state;
+    // it waits for the first real content
+    this._en?.dispose();this._en=onEnter(this,()=>{if(this._rendered)this._play();else this._en.armed=true;});this._en.poke();
     clearInterval(this._clock);this._clock=setInterval(()=>this._tick(),30000);
   }
-  disconnectedCallback(){this._io?.disconnect();this._shown=false;clearInterval(this._clock);this._clock=null;}
+  disconnectedCallback(){this._en?.dispose();this._en=null;clearInterval(this._clock);this._clock=null;}
   _state(entity){return entity?this._hass?.states?.[entity]:undefined;}
   _value(entity){return this._state(entity)?.state;}
   _days(entity){const days=Number.parseInt(this._value(entity),10);return Number.isFinite(days)?days:null;}
@@ -345,7 +346,7 @@ class HAWasteJourneyCard extends HTMLElement{
     this._set(root.querySelector(".convoy"),known.filter(item=>item!==lead).map((item,j)=>{const f=Math.max(0,Math.min(this._road(item.days),previous-gap));previous=f;gap=.12;return `<button class="mini" type="button" data-entity="${this._esc(item.entity)}" title="${this._esc(item.name||item.attrs.name||"Affald")} · ${this._esc(item.attrs.date_short||"")}" style="--truck:${this._esc(item.color||"#22c55e")};--f:${f.toFixed(4)};--j:${j}"><span class="tag">${item.days} d</span><span class="body">${TRUCK}</span></button>`;}).join(""));
     this._calendar(known);
     this._set(root.querySelector(".types"),types.map(item=>this._type(item,item.days!=null&&item.days===days)).join(""));
-    this._rendered=true;if(this._wantPlay){this._wantPlay=false;this._play();}
+    this._rendered=true;this._en?.poke();
   }
 
   // Kalender fra mandag i denne uge, mindst 4 og højst 6 uger, så alle kendte afhentninger kommer med
@@ -380,10 +381,12 @@ class HAWasteJourneyCard extends HTMLElement{
 
   // Indkørslen: alt starter ved genbrugspladsen og kører på plads, beholderne fyldes, tallene tæller op
   _play(){
-    const card=this.shadowRoot?.querySelector("ha-card");if(!card||!this._motion())return;
-    const now=Date.now();if(now-(this._playedAt||0)<15000)return;this._playedAt=now;
+    const card=this.shadowRoot?.querySelector("ha-card");if(!card||!this._motion()||!animOn())return;
+    // waveDelay: the cards on a page enter as one wave; the wait is a rAF loop that ends (Claude AI)
+    const start=performance.now()+waveDelay(this),id=this._playId=(this._playId||0)+1;
     clearTimeout(this._introTimer);card.classList.remove("intro");card.classList.add("pre");void card.offsetWidth;
-    requestAnimationFrame(()=>{card.classList.remove("pre");card.classList.add("intro");this.shadowRoot.querySelectorAll("[data-count]").forEach(el=>this._countUp(el));this._introTimer=setTimeout(()=>card.classList.remove("intro"),3400);});
+    const wait=t=>{if(this._playId!==id)return;if(t<start)return requestAnimationFrame(wait);card.classList.remove("pre");card.classList.add("intro");this.shadowRoot.querySelectorAll("[data-count]").forEach(el=>this._countUp(el));this._introTimer=setTimeout(()=>card.classList.remove("intro"),3400);};
+    requestAnimationFrame(wait);
   }
   _countUp(el){
     const to=Number.parseInt(el.dataset.count,10);if(!Number.isFinite(to)||to<1)return;

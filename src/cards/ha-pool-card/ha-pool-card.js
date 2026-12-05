@@ -1,4 +1,5 @@
 import { ROBOT_HERO_STYLE, robotHero, valueRing } from "../shared/robot-hero.js";
+import { onEnter, reveal, countText, growBars, popIn, animOn, waveDelay } from "../../shared/entry-anim.js";
 (() => {
 const VERSION = '0.5.0';
 const POOL_TAB_KEY = 'ha-pool-card:last-tab';
@@ -43,9 +44,46 @@ class HAPoolCard extends HTMLElement {
   }
   static getStubConfig() { return {}; }
   setConfig(config) { this.config = {...DEFAULTS, ...config}; this.signatures.clear(); if (this.isConnected) this.mount(); }
-  connectedCallback() { if (this.restoreTab()) return; this.mount(); this.fetchHistory(); }
-  disconnectedCallback() { clearInterval(this.historyTimer); clearInterval(this.timerTick); this.historyTimer = null; this.timerTick = null; this.cameraCard = null; }
-  set hass(ha) { this.ha = ha; if (this.cameraCard) this.cameraCard.hass = ha; this.update(); this.mountCamera(); this.fetchHistory(); }
+  connectedCallback() { this._en?.dispose(); this._en = onEnter(this, () => { if (!this.enter()) this._en.armed = true; }); if (this.restoreTab()) return; this.mount(); this.fetchHistory(); this._en.poke(); }
+  disconnectedCallback() { clearInterval(this.historyTimer); clearInterval(this.timerTick); this.historyTimer = null; this.timerTick = null; this.cameraCard = null; this._en?.dispose(); this._en = null; }
+  set hass(ha) { this.ha = ha; if (this.cameraCard) this.cameraCard.hass = ha; this.update(); this.mountCamera(); this.fetchHistory(); this._en?.poke(); }
+  // Entry animation on view entry (shared/entry-anim.js, Claude AI 2026-12-05): panels slide in, the numbers count up, the
+  // runtime ring and bars grow and the charts draw in (when the history arrives after the entry, then). Never on hass updates.
+  enter() {
+    const root = this.shadowRoot;
+    if (!this.ha || !root.querySelector('.rh, .kpi')) return false;
+    this.chartsWait = false;
+    if (!animOn()) return true;
+    const base = this.eaBase = waveDelay(this);
+    reveal(root.querySelectorAll('.rh, .kpi, .panel'), { base, step: 70, max: 6, blur: false });
+    root.querySelectorAll('.rh-big, .rh-ring b, .rh-stat b, .kpi strong').forEach((el, i) => countText(el, { delay: base + 100 + Math.min(i, 6) * 60 }));
+    root.querySelectorAll('.rh-ring').forEach(el => this.tweenRing(el, base + 100));
+    growBars(root, '.bar i, .progress i', base + 250, 'x');
+    this.chartsWait = !this.history.length; this.chartsIn(base + 300);
+    return true;
+  }
+  // The charts once: the line wipes in, its dots pop and the runtime bars grow.
+  chartsIn(delay, ids = ['history', 'runtime', 'forecast']) {
+    for (const id of ids) {
+      const box = this.shadowRoot.getElementById(id); if (!box) continue;
+      growBars(box, '.lc-plot>svg, :scope>svg', delay, 'clip');
+      popIn(box.querySelectorAll('.lc-plot>i'), { base: delay + 200, step: 40 });
+      growBars(box, '.bc-c span i', delay, 'y', 50);
+    }
+  }
+  // The conic ring (--p, a plain custom property) counts up in one rAF loop that ends and writes the rendered value back.
+  tweenRing(el, delay) {
+    const orig = el.style.getPropertyValue('--p'), to = parseFloat(orig);
+    if (!(to > 0)) return;
+    const t0 = performance.now() + delay; let last = '0'; el.style.setProperty('--p', last);
+    const step = t => {
+      if (!el.isConnected || el.style.getPropertyValue('--p') !== last) return;
+      const k = Math.max(0, Math.min(1, (t - t0) / 1600));
+      last = k >= 1 ? orig : (to * (1 - Math.pow(1 - k, 4))).toFixed(2); el.style.setProperty('--p', last);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
   restoreTab() { if (this.config.restore_last_tab===false || readPoolTab()!=='settings' || !/\/pool\/?$/.test(location.pathname)) return false; history.replaceState(null,'',this.settingsPath()); window.dispatchEvent(new Event('location-changed')); return true; }
   poolPath() { return `/${location.pathname.split('/')[1]}/pool`; }
   settingsPath() { return this.config.settingsPath || `/${location.pathname.split('/')[1]}/pool-indstillinger`; }
@@ -133,6 +171,7 @@ class HAPoolCard extends HTMLElement {
     if(lead&&lead.textContent!==leadText)lead.textContent=leadText;
     this.patch('history', this.lineChart(this.history.map(d=>({l:this.weekday(d.key),v:d.temp})), null, 'Henter historik …'));
     this.patch('runtime', this.barChart(this.history.map(d=>({l:this.weekday(d.key),v:d.pump})), goal));
+    if (this.chartsWait && this.history.length) { this.chartsWait = false; this.chartsIn(0, ['history', 'runtime']); }
     const fp=this.state('forecast')?.attributes?.forecast_points, est=this.num('forecast');
     let fc=(Array.isArray(fp)?fp:[]).map(p=>({l:this.dayLabel(p),v:number(p.temperature??p.temp??p.value)})).filter(p=>p.v!=null);
     if(fc.length<2)fc=est==null?[]:[{l:'Nu',v:water??est},{l:'Forventet',v:est}];
@@ -198,6 +237,7 @@ class HAPoolCard extends HTMLElement {
     <div class="actions"><button data-pump ${blocked?'disabled':''}>${this.on('pump')?'Sluk pumpe':'Start 1 time'}</button><button data-script="pause1" ${blocked?'disabled':''}>Pause 1 time</button><button data-script="pause2" ${blocked?'disabled':''}>Pause 2 timer</button><button data-after ${blocked?'disabled':''}>Efter badning</button></div>
     ${blocked?`<p class="notice warn">${this.icon('snowflake')} Pumpen er vinterblokeret. Se status nederst.</p>`:''}`);
     this.patch('history',this.historyChart()); this.patch('forecast',this.forecastChart());
+    if (this.chartsWait && this.history.length) { this.chartsWait = false; this.chartsIn(0, ['history', 'runtime']); }
     this.patch('service',this.serviceView()); this.patch('advice',this.adviceView()); this.patch('winter',this.winterView());
   }
   timer(key) {

@@ -1,3 +1,5 @@
+import { onEnter, reveal, countText, animOn, EASE, waveDelay } from "../../shared/entry-anim.js";
+
 const VERSION = "0.5.0";
 
 class HAKidTrackerCard extends HTMLElement {
@@ -66,6 +68,30 @@ class HAKidTrackerCard extends HTMLElement {
       this._sig = sig;
       this._render();
     }
+  }
+  // Entry animation on view entry (shared/entry-anim.js, Claude AI 2026-12-05): blocks slide in, the step ring
+  // draws and the numbers count up. Never on hass updates.
+  connectedCallback() {
+    this._en?.dispose();
+    this._en = onEnter(this, () => { if (!this._enter()) this._en.armed = true; });
+    this._en.poke();
+  }
+  disconnectedCallback() {
+    this._en?.dispose();
+    this._en = null;
+  }
+  _enter() {
+    const root = this.shadowRoot;
+    if (!this._hass || !root?.querySelector("ha-card")) return false;
+    const base = waveDelay(this);
+    reveal(root.querySelectorAll(".head, .hero, .gps-row, .detail"), { base, step: 70, max: 6, blur: false });
+    const ring = root.querySelector(".ring .fill");
+    if (ring && animOn()) {
+      const c = parseFloat(getComputedStyle(ring).strokeDasharray), to = getComputedStyle(ring).strokeDashoffset;
+      if (Number.isFinite(c)) try { ring.animate([{ strokeDashoffset: `${c}px` }, { strokeDashoffset: to }], { duration: 1600, easing: EASE, fill: "backwards", delay: base + 120 }); } catch (e) { /* no WAAPI */ }
+    }
+    root.querySelectorAll(".trip strong, .battery-pill, .ring-center strong, .stat b").forEach((el, i) => countText(el, { delay: base + 100 + Math.min(i, 6) * 60 }));
+    return true;
   }
   getCardSize() {
     return 8;
@@ -360,6 +386,7 @@ class HAKidTrackerCard extends HTMLElement {
         this.dispatchEvent(event);
       }),
     );
+    this._en?.poke();
   }
 }
 

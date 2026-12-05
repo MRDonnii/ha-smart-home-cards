@@ -5,6 +5,7 @@
 // Recommendation: RER = 70 × kg^0.75 (resting energy). "Lose" = 1.2 × RER of the goal weight, "Keep" = 1.4 × RER of
 // the current weight, "Active" = 1.6 × RER. A rule of thumb – the scales decide.
 import { keepScroll } from "../shared/keep-scroll.js";
+import { onEnter, reveal, countText, growBars, drawRing, popIn, waveDelay } from "../../shared/entry-anim.js";
 
 const VERSION = "1.0.0";
 const GOALS = [
@@ -65,6 +66,21 @@ class HAPetNutritionCard extends HTMLElement {
     if (sig !== this._sig) { this._sig = sig; this._render(); }
     if (c.weight && (!this._histAt || Date.now() - this._histAt > 3600000)) this._loadHistory();
   }
+  // Entry animation on view entry (shared/entry-anim.js, Claude AI 2026-12-05): panels slide in, the kcal ring draws, the
+  // table bars grow and the numbers count up. Replaces the CSS rise/grow, which replayed on every redraw. Never on updates.
+  connectedCallback() { this._en?.dispose(); this._en = onEnter(this, () => { if (!this._enter()) this._en.armed = true; }); this._en.poke(); }
+  disconnectedCallback() { this._en?.dispose(); this._en = null; }
+  _enter() {
+    const root = this.shadowRoot;
+    if (!root?.querySelector(".pn")) return false;
+    const base = waveDelay(this);
+    reveal(root.querySelectorAll(".hero, .banner, .panel"), { base });
+    drawRing(root.querySelector(".ring .arc"), 0, base + 100);
+    popIn(root.querySelectorAll(".bowl"), { base: base + 250, step: 70 });
+    growBars(root, ".row .bar i", base + 300, "x", 30);
+    root.querySelectorAll(".ring-in b, .ring-in small, .stepper.big strong, .bowl em, .rec b").forEach((el, i) => countText(el, { delay: base + 100 + Math.min(i, 6) * 60 }));
+    return true;
+  }
   getCardSize() { return 12; }
   getGridOptions() { return { rows: "auto", columns: 12, min_columns: 6 }; }
 
@@ -110,6 +126,7 @@ class HAPetNutritionCard extends HTMLElement {
   _render() {
     if (!this.shadowRoot || !this._config || !this._hass) return;
     keepScroll(this, () => { this.shadowRoot.innerHTML = `<style>${STYLE}</style>${this._html(this._model())}`; });
+    this._en?.poke();
   }
 
   _html(m) {
@@ -223,11 +240,10 @@ const STYLE = `
   --tone:var(--pn-accent);display:grid;gap:14px;color:var(--primary-text-color)}
 .pn.good{--tone:var(--pn-good)}.pn.warn{--tone:var(--pn-warn)}.pn.danger{--tone:var(--pn-danger)}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.hero,.panel,.banner{position:relative;border-radius:24px;background:var(--pn-surface);border:1px solid var(--pn-line);border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--pn-accent);box-shadow:var(--dashboard-shadow-strong,0 12px 32px rgba(0,0,0,.22));animation:pnRise .6s cubic-bezier(.2,.8,.2,1) both}
+.hero,.panel,.banner{position:relative;border-radius:24px;background:var(--pn-surface);border:1px solid var(--pn-line);border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid var(--pn-accent);box-shadow:var(--dashboard-shadow-strong,0 12px 32px rgba(0,0,0,.22))}
 .hero{isolation:isolate;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;padding:22px 24px;border-left-color:var(--tone);background:linear-gradient(135deg,color-mix(in srgb,var(--pn-surface) 90%,#000),var(--pn-surface))}
 .aurora{position:absolute;inset:-40%;z-index:-1;background:radial-gradient(38% 34% at 18% 35%,color-mix(in srgb,var(--pn-accent) 26%,transparent),transparent 70%),radial-gradient(34% 30% at 78% 28%,color-mix(in srgb,var(--tone) 22%,transparent),transparent 70%),radial-gradient(36% 36% at 60% 88%,color-mix(in srgb,var(--pn-blue) 14%,transparent),transparent 70%);filter:blur(10px);animation:pnAurora 24s ease-in-out infinite alternate}
 @keyframes pnAurora{50%{transform:translate(4%,-3%) rotate(8deg)}100%{transform:translate(-3%,4%) rotate(-6deg)}}
-@keyframes pnRise{from{opacity:0;transform:translateY(8px)}}
 .ring{position:relative;width:150px;height:150px}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring .bg{fill:none;stroke:color-mix(in srgb,var(--primary-text-color) 8%,transparent);stroke-width:11}
@@ -291,8 +307,7 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .row .kg{font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:6px}.row .kg em{font-style:normal;font-size:9.5px;font-weight:850;letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border-radius:6px;background:var(--pn-blue);color:#0b1520}
 .row.target .kg em{background:var(--pn-good)}
 .row .bar{position:relative;height:24px;border-radius:8px;background:color-mix(in srgb,var(--primary-text-color) 5%,transparent);overflow:hidden}
-.row .bar i{position:absolute;inset:0 auto 0 0;border-radius:8px;background:linear-gradient(90deg,color-mix(in srgb,var(--pn-good) 30%,transparent),color-mix(in srgb,var(--pn-good) 70%,transparent));animation:pnGrow .9s cubic-bezier(.2,.8,.2,1) both}
-@keyframes pnGrow{from{width:0}}
+.row .bar i{position:absolute;inset:0 auto 0 0;border-radius:8px;background:linear-gradient(90deg,color-mix(in srgb,var(--pn-good) 30%,transparent),color-mix(in srgb,var(--pn-good) 70%,transparent))}
 .row .bar b{position:relative;display:block;padding-left:9px;line-height:24px;font-size:12.5px;font-weight:800}
 .row .kcal{font-size:12.5px;color:var(--secondary-text-color);text-align:right;font-weight:700}
 .row .por{justify-self:end;min-width:34px;padding:4px 0;border-radius:10px;text-align:center;font-weight:850;font-size:14px;background:color-mix(in srgb,var(--pn-accent) 16%,transparent);color:color-mix(in srgb,var(--pn-accent) 85%,var(--primary-text-color))}
