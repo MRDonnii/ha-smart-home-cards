@@ -73,7 +73,7 @@ function grow(el, axis2, from, delay) {
 function growBars(container, sel = "[data-gr]", delay = 0, axis2 = "", step = 20) {
   if (!animOn() || !container) return;
   let i = 0;
-  for (const el of container.querySelectorAll(sel)) grow(el, axis2 || el.dataset.gr || "x", "0%", delay + i++ * step);
+  for (const el of Array.isArray(container) ? container : container.querySelectorAll(sel)) grow(el, axis2 || el.dataset.gr || "x", "0%", delay + i++ * step);
 }
 function drawRing(el, from = 0, delay = 0) {
   if (!el || !animOn()) return;
@@ -958,6 +958,174 @@ function fillAlertText(text2, entity, hass) {
   return String(text2).replace(/\{name\}/g, entity?.attributes?.friendly_name || entity?.entity_id || "").replace(/\{device\}/g, deviceName(hass, entity)).replace(/\{state\}/g, Number.isFinite(number3) ? String(Math.round(number3 * 10) / 10).replace(".", ",") : String(state2 ?? "")).replace(/\{unit\}/g, entity?.attributes?.unit_of_measurement || "").replace(/\{since\}/g, sinceText(entity?.last_changed));
 }
 
+// src/shared/entry-auto.js
+init_entry_anim();
+var WINDOW = 2200;
+function entryStart(host) {
+  host._eaT0 = performance.now();
+  host._eaSeen = /* @__PURE__ */ new WeakSet();
+  return host._eaBase = waveDelay(host);
+}
+function entryShift(host) {
+  if (host._eaT0 == null) return -1;
+  const s = performance.now() - host._eaT0;
+  if (s > WINDOW) {
+    host._eaT0 = null;
+    host._eaSeen = null;
+    return -1;
+  }
+  return s;
+}
+function fresh(host, els) {
+  const seen = host._eaSeen || (host._eaSeen = /* @__PURE__ */ new WeakSet()), out = [];
+  for (const e of els) if (e && !seen.has(e)) {
+    seen.add(e);
+    out.push(e);
+  }
+  return out;
+}
+function setHtml(el, html) {
+  if (!el || el._eaH === html) return false;
+  el._eaH = html;
+  el.innerHTML = html;
+  return true;
+}
+function digitNode(el) {
+  const w = document.createTreeWalker(el, 4);
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (/\d/.test(n.data)) return n;
+  return null;
+}
+function autoEntry(host, opts = {}) {
+  const rootOf = opts.root || (() => host.shadowRoot || host);
+  const played = /* @__PURE__ */ new WeakSet();
+  let en2 = null, t0 = null, base = 0;
+  const q = (root, sel) => sel ? [...root.querySelectorAll(sel)] : [];
+  const blocksOf = (root) => {
+    if (opts.blocks) return q(root, opts.blocks);
+    const card = root.querySelector("ha-card") || root.firstElementChild;
+    return card ? [...card.children].filter((e) => !/^(STYLE|SCRIPT|TEMPLATE)$/.test(e.tagName)) : [];
+  };
+  const visible = (el) => el.getClientRects().length > 0;
+  function play(shift, onlyNew) {
+    const root = rootOf();
+    if (!root) return;
+    const b = base - shift;
+    const blocks = blocksOf(root).filter(visible).slice(0, opts.max || 14);
+    const fresh2 = onlyNew ? blocks.filter((e) => !played.has(e)) : blocks;
+    if (fresh2.length) {
+      blocks.forEach((e, i) => {
+        if (fresh2.includes(e)) reveal([e], { base: b + Math.min(i, 4) * 90, blur: !!opts.blur });
+        played.add(e);
+      });
+    }
+    q(root, opts.nums).forEach((e, i) => {
+      const n = digitNode(e);
+      if (onlyNew && n && e._eaN === n) return;
+      e._eaN = n;
+      countText(e, { delay: b + 120 + Math.min(i, 8) * 40 });
+    });
+    if (opts.bars) {
+      const bars = q(root, opts.bars).filter((e) => !(onlyNew && played.has(e)));
+      bars.forEach((e, i) => {
+        played.add(e);
+        growBars([e], "", b + 200 + Math.min(i, 12) * 20, opts.axis || "");
+      });
+    }
+  }
+  let mo = null;
+  const watch = (on2) => {
+    if (!on2) {
+      mo?.disconnect();
+      mo = null;
+      return;
+    }
+    const root = rootOf();
+    if (mo || !root || typeof MutationObserver === "undefined") return;
+    mo = new MutationObserver(() => api.rendered());
+    mo.observe(root, { childList: true, subtree: true });
+    setTimeout(() => watch(false), WINDOW + 50);
+  };
+  const api = {
+    connect() {
+      en2?.dispose();
+      en2 = onEnter(host, () => {
+        const root = rootOf();
+        if (!root || opts.ready && !opts.ready() || !blocksOf(root).some(visible)) {
+          en2.armed = true;
+          return;
+        }
+        base = waveDelay(host);
+        t0 = performance.now();
+        play(0, false);
+        watch(true);
+      });
+      en2.poke();
+    },
+    disconnect() {
+      en2?.dispose();
+      en2 = null;
+      t0 = null;
+      watch(false);
+    },
+    /** Call after each render: starts a waiting entry, or continues the parts a redraw replaced during the entry. */
+    rendered() {
+      if (!en2) return;
+      if (en2.armed) {
+        en2.poke();
+        return;
+      }
+      if (t0 == null) return;
+      const shift = performance.now() - t0;
+      if (shift > WINDOW) {
+        t0 = null;
+        watch(false);
+        return;
+      }
+      play(shift, true);
+    },
+    get armed() {
+      return en2 ? en2.armed : null;
+    }
+  };
+  return api;
+}
+function withEntry(cls, opts = {}) {
+  const P3 = cls.prototype;
+  const oc = P3.connectedCallback, od = P3.disconnectedCallback;
+  P3.connectedCallback = function() {
+    const r = oc ? oc.apply(this, arguments) : void 0;
+    try {
+      if (!this._ae) this._ae = autoEntry(this, typeof opts === "function" ? opts(this) : opts);
+      this._ae.connect();
+    } catch (e) {
+    }
+    return r;
+  };
+  P3.disconnectedCallback = function() {
+    try {
+      this._ae?.disconnect();
+    } catch (e) {
+    }
+    return od ? od.apply(this, arguments) : void 0;
+  };
+  let proto = P3, d = null;
+  while (proto && !(d = Object.getOwnPropertyDescriptor(proto, "hass"))) proto = Object.getPrototypeOf(proto);
+  if (d && d.set) {
+    Object.defineProperty(P3, "hass", {
+      configurable: true,
+      get: d.get,
+      set(v) {
+        d.set.call(this, v);
+        try {
+          this._ae?.rendered();
+        } catch (e) {
+        }
+      }
+    });
+  }
+  return cls;
+}
+
 // src/cards/ha-battery-status-card/ha-battery-status-card.js
 var VERSION = "0.2.0";
 var HABatteryStatusCard = class _HABatteryStatusCard extends HTMLElement {
@@ -1146,7 +1314,7 @@ var HABatteryStatusCard = class _HABatteryStatusCard extends HTMLElement {
     return 10;
   }
 };
-if (!customElements.get("ha-battery-status-card")) customElements.define("ha-battery-status-card", HABatteryStatusCard);
+if (!customElements.get("ha-battery-status-card")) customElements.define("ha-battery-status-card", withEntry(HABatteryStatusCard, { blocks: ".shell > header, .shell > .toolbar, .grid > .battery", nums: ".health strong" }));
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-battery-status-card", name: "HA Battery Status Card", description: "Automatisk animeret oversigt over Home Assistant-batterisensorer", preview: true });
 console.info(`%c HA-BATTERY-STATUS-CARD %c ${VERSION} `, "color:#fff;background:#20e3a2;font-weight:700", "color:#20e3a2;background:#102030");
@@ -1481,7 +1649,7 @@ var HABambuLabDashboardCard = class _HABambuLabDashboardCard extends HTMLElement
     }
   }
 };
-if (!customElements.get("ha-bambulab-dashboard-card")) customElements.define("ha-bambulab-dashboard-card", HABambuLabDashboardCard);
+if (!customElements.get("ha-bambulab-dashboard-card")) customElements.define("ha-bambulab-dashboard-card", withEntry(HABambuLabDashboardCard, { blocks: ".shell > header, .main > section, .side > section" }));
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-bambulab-dashboard-card", name: "HA Bambu Lab Dashboard Card", description: "Samlet responsivt 3D-printerkort med kamera, status, AMS, energi og styring", preview: true });
 console.info(`%c HA BAMBU LAB DASHBOARD CARD %c v${VERSION2} `, "color:white;background:#0ea5e9;font-weight:700", "color:#67e8f9;background:#111827");
@@ -2919,7 +3087,7 @@ var HARoborockVacuumCard = class extends HTMLElement {
   }
 };
 if (!customElements.get("ha-roborock-vacuum-card"))
-  customElements.define("ha-roborock-vacuum-card", HARoborockVacuumCard);
+  customElements.define("ha-roborock-vacuum-card", withEntry(HARoborockVacuumCard, {}));
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "ha-roborock-vacuum-card",
@@ -3740,7 +3908,7 @@ select{padding:9px 10px;border-radius:11px;border:1px solid var(--edge);backgrou
 :host([premium]) .pill,:host([premium]) .room,:host([premium]) .now b{font-size:14px}:host([premium]) .now small,:host([premium]) .tile,:host([premium]) .muted,:host([premium]) .note,:host([premium]) .sh,:host([premium]) .more,:host([premium]) .mini small{font-size:13px}:host([premium]) .mini small{font-size:11.5px}
 @container (max-width:420px){:host([premium]) .tab{font-size:12.5px;gap:5px}:host([premium]) .block{padding:14px}}
 `;
-if (!customElements.get("ha-dreame-vacuum-card")) customElements.define("ha-dreame-vacuum-card", HADreameVacuumCard);
+if (!customElements.get("ha-dreame-vacuum-card")) customElements.define("ha-dreame-vacuum-card", withEntry(HADreameVacuumCard, { blocks: ".card > .stage, .card > .tabs, .card > .pane" }));
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-dreame-vacuum-card", name: "HA Dreame Vacuum Card", description: "Dreame-robot med kortet som scene: tryk p\xE5 rum, \xE9n stor start-knap, tilstande, station og slid", preview: false });
 console.info(`%c HA DREAME VACUUM %c v${VERSION4} `, "color:white;background:#187cb0;font-weight:700", "color:#57d4ff;background:#111827");
@@ -3932,7 +4100,7 @@ var HARobotFleetCardEditor = class extends HTMLElement {
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
   }
 };
-if (!customElements.get("ha-robot-fleet-card")) customElements.define("ha-robot-fleet-card", HARobotFleetCard);
+if (!customElements.get("ha-robot-fleet-card")) customElements.define("ha-robot-fleet-card", withEntry(HARobotFleetCard, { blocks: ".shell > header, .tabs > *" }));
 if (!customElements.get("ha-robot-fleet-card-editor")) customElements.define("ha-robot-fleet-card-editor", HARobotFleetCardEditor);
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-robot-fleet-card", name: "HA Robot Fleet Card", description: "Samlet robotcenter med live status og adaptive faner", preview: true });
@@ -16244,11 +16412,11 @@ var HAEvSimpleCard = class extends HTMLElement {
       this._askDrawn = "";
       return "";
     }
-    const fresh = this._askDrawn !== this._ask;
+    const fresh2 = this._askDrawn !== this._ask;
     this._askDrawn = this._ask;
     const q = holdAsk(hold, this._ask, this._cfg);
     const hc = hold.mode === "now" ? "var(--gold)" : "var(--red)";
-    return `<div class="ask${fresh ? " new" : ""}" role="dialog" aria-modal="true" aria-labelledby="askq"><div class="ask-bg" data-ask="no"></div><div class="sheet" style="--c:${q.c};--h:${hc}">
+    return `<div class="ask${fresh2 ? " new" : ""}" role="dialog" aria-modal="true" aria-labelledby="askq"><div class="ask-bg" data-ask="no"></div><div class="sheet" style="--c:${q.c};--h:${hc}">
 <span class="si">${ico(hold.mode === "now" ? "bolt" : "stop", 30, 1.9)}</span><p class="why">${esc8(q.why)}</p><h2 id="askq">${esc8(q.ask)}</h2>${q.note ? `<p class="nt">${esc8(q.note)}</p>` : ""}
 <div class="bt"><button class="yes" data-ask="yes">${esc8(q.yes)}</button><button class="no" data-ask="no">${esc8(q.no)}</button></div></div></div>`;
   }
@@ -19018,7 +19186,7 @@ var HALawnMowerCard = class extends HTMLElement {
   }
 };
 if (!customElements.get("ha-lawn-mower-card"))
-  customElements.define("ha-lawn-mower-card", HALawnMowerCard);
+  customElements.define("ha-lawn-mower-card", withEntry(HALawnMowerCard, {}));
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "ha-lawn-mower-card",
@@ -36289,7 +36457,7 @@ function Fd(t, e, a, l) {
 function L5(t, e = "[data-gr]", a = 0, l = "", n = 20) {
   if (!wl() || !t) return;
   let i = 0;
-  for (let o of t.querySelectorAll(e)) Fd(o, l || o.dataset.gr || "x", "0%", a + i++ * n);
+  for (let o of Array.isArray(t) ? t : t.querySelectorAll(e)) Fd(o, l || o.dataset.gr || "x", "0%", a + i++ * n);
 }
 function Wd(t, e = 0, a = 0) {
   if (!t || !wl()) return;
@@ -36865,7 +37033,7 @@ window.customCards.some((t) => t.type === "ha-dantherm-live-card") || window.cus
       }
     }
   }
-  if (!customElements.get("ha-heat-center-header-card")) customElements.define("ha-heat-center-header-card", HAHeatCenterHeaderCard);
+  if (!customElements.get("ha-heat-center-header-card")) customElements.define("ha-heat-center-header-card", withEntry(HAHeatCenterHeaderCard, { blocks: ".top > *, .stats > .stat" }));
   window.customCards = window.customCards || [];
   window.customCards.push({ type: "ha-heat-center-header-card", name: "HA Heat Center Header Card", description: "Varme Center header og faner", preview: true });
   console.info(`HA HEAT CENTER HEADER CARD v${VERSION67}`);
@@ -40911,12 +41079,12 @@ var HAPowerFlowCard = class extends HTMLElement {
     const freshBars = renderedChart ? [...renderedChart.querySelectorAll(":scope > .bar")] : [];
     if (preservedChart && renderedChart && keptBars.length === freshBars.length) {
       keptBars.forEach((bar, index) => {
-        const fresh = freshBars[index];
-        bar.className = fresh.className;
-        bar.style.cssText = fresh.style.cssText;
-        bar.dataset.tip = fresh.dataset.tip;
-        bar.setAttribute("aria-label", fresh.dataset.tip);
-        bar.querySelector("i").style.cssText = fresh.querySelector("i").style.cssText;
+        const fresh2 = freshBars[index];
+        bar.className = fresh2.className;
+        bar.style.cssText = fresh2.style.cssText;
+        bar.dataset.tip = fresh2.dataset.tip;
+        bar.setAttribute("aria-label", fresh2.dataset.tip);
+        bar.querySelector("i").style.cssText = fresh2.querySelector("i").style.cssText;
       });
       renderedChart.replaceWith(preservedChart);
     }
@@ -49135,9 +49303,9 @@ HAHomeHeaderCard.prototype._skyAttach = function() {
   if (this._sky && this._sky.gl?.isContextLost?.()) {
     this._sky.destroy();
     this._sky = null;
-    const fresh = canvas.cloneNode();
-    canvas.replaceWith(fresh);
-    canvas = fresh;
+    const fresh2 = canvas.cloneNode();
+    canvas.replaceWith(fresh2);
+    canvas = fresh2;
   }
   if (canvas && !this._sky) {
     this._sky = new V3SkyClouds(canvas);
@@ -53941,15 +54109,16 @@ var HAPetNutritionCard = class extends HTMLElement {
     this._en?.dispose();
     this._en = null;
   }
-  _enter() {
+  // shift >= 0: the card redrew during the entry (history arrived); the new elements continue from there (Claude AI, 2026-12-05)
+  _enter(shift = -1) {
     const root = this.shadowRoot;
     if (!root?.querySelector(".pn")) return false;
-    const base = waveDelay(this);
-    reveal(root.querySelectorAll(".hero, .banner, .panel"), { base });
-    drawRing(root.querySelector(".ring .arc"), 0, base + 100);
-    popIn(root.querySelectorAll(".bowl"), { base: base + 250, step: 70 });
-    growBars(root, ".row .bar i", base + 300, "x", 30);
-    root.querySelectorAll(".ring-in b, .ring-in small, .stepper.big strong, .bowl em, .rec b").forEach((el, i) => countText(el, { delay: base + 100 + Math.min(i, 6) * 60 }));
+    const base = shift >= 0 ? this._eaBase - shift : entryStart(this), q = (s) => fresh(this, [...root.querySelectorAll(s)]);
+    reveal(q(".hero, .banner, .panel"), { base });
+    q(".ring .arc").forEach((el) => drawRing(el, 0, base + 100));
+    popIn(q(".bowl"), { base: base + 250, step: 70 });
+    growBars(q(".row .bar i"), "", base + 300, "x", 30);
+    q(".ring-in b, .ring-in small, .stepper.big strong, .bowl em, .rec b").forEach((el, i) => countText(el, { delay: base + 100 + Math.min(i, 6) * 60 }));
     return true;
   }
   getCardSize() {
@@ -54002,10 +54171,15 @@ var HAPetNutritionCard = class extends HTMLElement {
   }
   _render() {
     if (!this.shadowRoot || !this._config || !this._hass) return;
+    const html = `<style>${STYLE8}</style>${this._html(this._model())}`;
+    if (html === this._lastHtml) return;
+    this._lastHtml = html;
     keepScroll(this, () => {
-      this.shadowRoot.innerHTML = `<style>${STYLE8}</style>${this._html(this._model())}`;
+      this.shadowRoot.innerHTML = html;
     });
-    this._en?.poke();
+    const sh = entryShift(this);
+    if (sh >= 0 && this._en && !this._en.armed) this._enter(sh);
+    else this._en?.poke();
   }
   _html(m) {
     const c2 = this._config;
@@ -55541,14 +55715,14 @@ var ThWeatherCard = class extends HTMLElement {
       key2 = tab.id + ents.map((e) => this._h.states[e]?.state).join("|");
     }
     if (key2 === this._dk) return;
-    const fresh = this._dlast !== tab.id;
+    const fresh2 = this._dlast !== tab.id;
     this._dlast = tab.id;
     this._dk = key2;
     if (tab.id === "radar") html = this.dRadar();
     else if (tab.id === "pollen") html = this.dPollen();
     else html = this.dSection(tab.sec);
     body.innerHTML = html;
-    if (fresh) {
+    if (fresh2) {
       body.style.animation = "none";
       void body.offsetWidth;
       body.style.animation = "";
@@ -55771,7 +55945,7 @@ var ThWeatherCard = class extends HTMLElement {
     tip.classList.add("on");
   }
 };
-if (!customElements.get("th-weather-card")) customElements.define("th-weather-card", ThWeatherCard);
+if (!customElements.get("th-weather-card")) customElements.define("th-weather-card", withEntry(ThWeatherCard, { blocks: "#c > :not(.sky):not(.glow)" }));
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c2) => c2.type === "th-weather-card")) window.customCards.push({ type: "th-weather-card", name: "TH vejr", description: "Animeret vejrkort med himmel, sol/m\xE5ne, nowcast, m\xE5linger og time-for-time", preview: true });
 console.info(`%c TH-WEATHER %c ${VWH_VER} `, "background:#8ed1ff;color:#0b0d12;font-weight:700", "color:#8ed1ff");
@@ -61866,9 +62040,9 @@ var ThProtectPlayer = class extends HTMLElement {
     const inflight = [...this._cache.values()].filter((x) => !x.ok && !x.failed);
     if (!scrub && (inflight.length >= 4 || q === "hd" && inflight.filter((x) => x.q === "hd").length >= 2)) return null;
     e = { key: key2, k, q, cid, used: Date.now(), ctrl: new AbortController() };
-    const fresh = (k + 1) * SEG > Date.now() - FRESH;
+    const fresh2 = (k + 1) * SEG > Date.now() - FRESH;
     e.p = (async () => {
-      const res = await this._fetch(this._path(cid, q, k), { signal: e.ctrl.signal, ...fresh ? { cache: "no-store" } : {} });
+      const res = await this._fetch(this._path(cid, q, k), { signal: e.ctrl.signal, ...fresh2 ? { cache: "no-store" } : {} });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const b = await res.blob();
       if (b.size < 4096) throw new Error("tom");
@@ -64010,7 +64184,7 @@ var ThCameraCard = class _ThCameraCard extends HTMLElement {
     return e.thumbS;
   }
 };
-if (!customElements.get("th-camera-card")) customElements.define("th-camera-card", ThCameraCard);
+if (!customElements.get("th-camera-card")) customElements.define("th-camera-card", withEntry(ThCameraCard, { blocks: ".p" }));
 console.info(`%c TH-CAMERA %c ${VC_VER} `, "background:#e8c37e;color:#111;font-weight:700", "background:#222;color:#fff");
 
 // src/cards/ha-door-window-card/ha-door-window-card.js
@@ -64297,7 +64471,7 @@ var HADoorWindowCard = class extends HTMLElement {
     return 26;
   }
 };
-if (!customElements.get("ha-door-window-card")) customElements.define("ha-door-window-card", HADoorWindowCard);
+if (!customElements.get("ha-door-window-card")) customElements.define("ha-door-window-card", withEntry(HADoorWindowCard, { blocks: "ha-card > .head, ha-card > .summary, .grid > .tile" }));
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "ha-door-window-card",
@@ -65540,7 +65714,7 @@ var HaLicensePlateCard = class extends HTMLElement {
     return `${WATCH_PAUSE_CSS}.empty-state .detail,.empty-state .media-badge,.empty-state .scan{display:none!important}.media-badge{gap:6px}.actions button{white-space:nowrap}:host{display:block;--accent:var(--dashboard-accent,#e8c37e);--ok:var(--success-color,#45d19a);--surface:var(--dashboard-card-bg,var(--ha-card-background,var(--card-background-color,#11151b)));color:var(--primary-text-color,#f4f7fb)}*{box-sizing:border-box}ha-card{position:relative;overflow:hidden;border-radius:20px;padding:26px;background:var(--surface);border:1px solid color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent);box-shadow:var(--dashboard-shadow-soft,var(--ha-card-box-shadow,0 18px 50px rgba(0,0,0,.24)))}.glow{position:absolute;width:360px;height:360px;right:-150px;top:-190px;border-radius:50%;background:var(--accent);filter:blur(80px);opacity:.12;pointer-events:none}header{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:20px}h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,42px);line-height:1;margin-top:5px}header p{margin-top:9px;color:var(--secondary-text-color,#9ba5b3);font-size:13px}.eyebrow{font-size:9px;font-weight:850;letter-spacing:.14em;color:var(--secondary-text-color,#9ba5b3)}.status{display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:999px;background:color-mix(in srgb,var(--ok) 11%,transparent);color:var(--ok);font-size:9px;font-weight:850;letter-spacing:.1em}.status i{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 45%,transparent);animation:pulse 2s infinite}nav{display:flex;gap:7px;align-items:center;margin:22px 0 14px}button{font:inherit;color:inherit;border:0;cursor:pointer}nav button{min-height:38px;padding:0 15px;border-radius:11px;background:color-mix(in srgb,var(--primary-text-color,#fff) 5%,transparent);color:var(--secondary-text-color,#9ba5b3);font-size:11px;font-weight:750}nav button.active{color:var(--primary-text-color,#fff);background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 20%,transparent),color-mix(in srgb,var(--accent) 7%,transparent));box-shadow:inset 3px 0 var(--accent)}nav>span{margin-left:auto;font-size:9px;font-weight:800;letter-spacing:.1em;color:var(--secondary-text-color,#9ba5b3)}main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.75fr);gap:14px}.focus,.history{border-radius:17px;background:color-mix(in srgb,var(--primary-text-color,#fff) 3.2%,transparent);border:1px solid color-mix(in srgb,var(--primary-text-color,#fff) 6%,transparent);overflow:hidden}.media{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 9%,transparent),rgba(0,0,0,.22));overflow:hidden}.media img{width:100%;height:100%;object-fit:cover;animation:reveal .35s ease}.placeholder{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;color:var(--secondary-text-color,#9ba5b3)}.placeholder ha-icon{width:52px;height:52px;opacity:.45}.media img~.placeholder{display:none}.scan{position:absolute;left:0;right:0;top:-3px;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);box-shadow:0 0 16px var(--accent);opacity:0}.media.loading .scan{opacity:.8;animation:scan 1.4s ease-in-out infinite}.media-badge{position:absolute;top:13px;left:13px;display:flex;gap:6px;align-items:center;padding:7px 9px;border-radius:9px;background:rgba(5,9,14,.72);backdrop-filter:blur(10px);font-size:8px;font-weight:850;letter-spacing:.09em}.media-badge ha-icon{width:15px;color:var(--ok)}.detail{padding:18px}.plate{display:flex;align-items:end;justify-content:space-between;gap:12px}.plate span{font:850 clamp(30px,5vw,48px)/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.05em}.plate small{padding:6px 9px;border-radius:8px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font-size:8px;font-weight:850;letter-spacing:.08em}.facts{display:grid;grid-template-columns:1.4fr .8fr .8fr;gap:8px;margin-top:16px}.facts>div{display:grid;grid-template-columns:auto 1fr;column-gap:8px;padding:11px;border-radius:11px;background:color-mix(in srgb,var(--primary-text-color,#fff) 4%,transparent);border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid color-mix(in srgb,var(--accent) 70%,transparent)}.facts ha-icon{grid-row:1/3;width:20px;color:var(--accent)}.facts span{font-size:9px;color:var(--secondary-text-color,#9ba5b3)}.facts b{font-size:12px;margin-top:3px}.actions{display:flex;gap:8px;margin-top:14px}.actions button{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;min-height:42px;border-radius:11px;background:color-mix(in srgb,var(--primary-text-color,#fff) 5%,transparent);font-size:11px;font-weight:750}.actions button:first-child{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}.actions ha-icon{width:18px}.history{padding:18px}.section-head{display:flex;justify-content:space-between;align-items:end;margin-bottom:13px}.section-head h2{font-size:20px;margin-top:4px}.counter{font-size:9px;font-weight:850;color:var(--secondary-text-color,#9ba5b3)}.event-list{display:grid;gap:7px}.event{display:grid;grid-template-columns:64px minmax(0,1fr) auto 18px;align-items:center;gap:10px;width:100%;padding:7px;border-radius:12px;background:color-mix(in srgb,var(--primary-text-color,#fff) 3.5%,transparent);text-align:left;border:1px solid transparent;animation:slide .3s both;animation-delay:var(--delay)}.event.selected{border-color:color-mix(in srgb,var(--accent) 32%,transparent);background:color-mix(in srgb,var(--accent) 9%,transparent)}.thumb{width:64px;aspect-ratio:1.5;border-radius:8px;overflow:hidden;display:grid;place-items:center;background:rgba(0,0,0,.2);color:var(--secondary-text-color,#9ba5b3)}.thumb img{width:100%;height:100%;object-fit:cover}.event strong,.event span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.event strong{font-size:14px}.event span,.event time{font-size:9px;color:var(--secondary-text-color,#9ba5b3);margin-top:4px}.event time{text-align:right;max-width:65px}.arrow{width:18px;color:var(--secondary-text-color,#9ba5b3)}.empty{min-height:240px;display:grid;place-content:center;justify-items:center;gap:10px;color:var(--secondary-text-color,#9ba5b3);font-size:12px}.empty ha-icon{width:40px;height:40px;opacity:.5}@keyframes pulse{70%{box-shadow:0 0 0 8px transparent}}@keyframes scan{50%{top:100%}}@keyframes reveal{from{opacity:0;transform:scale(1.015)}}@keyframes slide{from{opacity:0;transform:translateX(8px)}}@media(max-width:820px){ha-card{padding:18px;border-radius:18px}header p{max-width:250px}main{grid-template-columns:1fr}.history{padding:15px}.plate{align-items:flex-start;flex-direction:column}.facts{grid-template-columns:1fr 1fr}.facts>div:first-child{grid-column:1/-1}.event{grid-template-columns:58px minmax(0,1fr) auto 14px}.thumb{width:58px}nav button{padding:0 12px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`;
   }
 };
-if (!customElements.get("ha-license-plate-card")) customElements.define("ha-license-plate-card", HaLicensePlateCard);
+if (!customElements.get("ha-license-plate-card")) customElements.define("ha-license-plate-card", withEntry(HaLicensePlateCard, { blocks: "ha-card > header, ha-card > nav, main > section" }));
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-license-plate-card", name: "Protect Nummerpladevagt", description: "14 dages nummerpladehistorik med Protect-billeder" });
 
@@ -65709,7 +65883,7 @@ var HaPersonDetectionCard = class extends HTMLElement {
     return `${WATCH_PAUSE_CSS}.empty-state .detail,.empty-state .media-badge,.empty-state .scan{display:none!important}.media-badge{gap:6px}.actions button{white-space:nowrap}:host{display:block;--accent:var(--dashboard-accent,#e8c37e);--ok:var(--success-color,#45d19a);--surface:var(--dashboard-card-bg,var(--ha-card-background,var(--card-background-color,#11151b)));color:var(--primary-text-color,#f4f7fb)}*{box-sizing:border-box}ha-card{position:relative;overflow:hidden;border-radius:20px;padding:26px;background:var(--surface);border:1px solid color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent);box-shadow:var(--dashboard-shadow-soft,var(--ha-card-box-shadow,0 18px 50px rgba(0,0,0,.24)))}.glow{position:absolute;width:360px;height:360px;right:-150px;top:-190px;border-radius:50%;background:var(--accent);filter:blur(80px);opacity:.12;pointer-events:none}header{position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:20px}h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,42px);line-height:1;margin-top:5px}header p{margin-top:9px;color:var(--secondary-text-color,#9ba5b3);font-size:13px}.eyebrow{font-size:9px;font-weight:850;letter-spacing:.14em;color:var(--secondary-text-color,#9ba5b3)}.status{display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:999px;background:color-mix(in srgb,var(--ok) 11%,transparent);color:var(--ok);font-size:9px;font-weight:850;letter-spacing:.1em}.status i{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 45%,transparent);animation:pulse 2s infinite}nav{display:flex;gap:7px;align-items:center;margin:22px 0 14px}button{font:inherit;color:inherit;border:0;cursor:pointer}nav button{min-height:38px;padding:0 15px;border-radius:11px;background:color-mix(in srgb,var(--primary-text-color,#fff) 5%,transparent);color:var(--secondary-text-color,#9ba5b3);font-size:11px;font-weight:750}nav button.active{color:var(--primary-text-color,#fff);background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 20%,transparent),color-mix(in srgb,var(--accent) 7%,transparent));box-shadow:inset 3px 0 var(--accent)}nav>span{margin-left:auto;font-size:9px;font-weight:800;letter-spacing:.1em;color:var(--secondary-text-color,#9ba5b3)}main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,.75fr);gap:14px}.focus,.history{border-radius:17px;background:color-mix(in srgb,var(--primary-text-color,#fff) 3.2%,transparent);border:1px solid color-mix(in srgb,var(--primary-text-color,#fff) 6%,transparent);overflow:hidden}.media{position:relative;aspect-ratio:16/9;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 9%,transparent),rgba(0,0,0,.22));overflow:hidden}.media img{width:100%;height:100%;object-fit:cover;animation:reveal .35s ease}.placeholder{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;color:var(--secondary-text-color,#9ba5b3)}.placeholder ha-icon{width:52px;height:52px;opacity:.45}.media.loaded .placeholder{display:none}.scan{position:absolute;left:0;right:0;top:-3px;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);box-shadow:0 0 16px var(--accent);opacity:0}.media-badge{position:absolute;top:13px;left:13px;display:flex;gap:6px;align-items:center;padding:7px 9px;border-radius:9px;background:rgba(5,9,14,.72);backdrop-filter:blur(10px);font-size:8px;font-weight:850;letter-spacing:.09em}.media-badge ha-icon{width:15px;color:var(--ok)}.detail{padding:18px}.plate{display:flex;align-items:end;justify-content:space-between;gap:12px}.plate span{font:850 clamp(24px,4vw,38px)/1 ui-monospace,SFMono-Regular,monospace;letter-spacing:.02em}.plate small{padding:6px 9px;border-radius:8px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font-size:8px;font-weight:850;letter-spacing:.08em}.facts{display:grid;grid-template-columns:1.4fr .8fr .8fr;gap:8px;margin-top:16px}.facts>div{display:grid;grid-template-columns:auto 1fr;column-gap:8px;padding:11px;border-radius:11px;background:color-mix(in srgb,var(--primary-text-color,#fff) 4%,transparent);border-left:calc(var(--dashboard-left-accent-width, 0) * 3px) solid color-mix(in srgb,var(--accent) 70%,transparent)}.facts ha-icon{grid-row:1/3;width:20px;color:var(--accent)}.facts span{font-size:9px;color:var(--secondary-text-color,#9ba5b3)}.facts b{font-size:12px;margin-top:3px}.actions{display:flex;gap:8px;margin-top:14px}.actions button{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;min-height:42px;border-radius:11px;background:color-mix(in srgb,var(--primary-text-color,#fff) 5%,transparent);font-size:11px;font-weight:750}.actions button:first-child{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}.actions ha-icon{width:18px}.history{padding:18px}.section-head{display:flex;justify-content:space-between;align-items:end;margin-bottom:13px}.section-head h2{font-size:20px;margin-top:4px}.counter{font-size:9px;font-weight:850;color:var(--secondary-text-color,#9ba5b3)}.event-list{display:grid;gap:7px}.event{display:grid;grid-template-columns:64px minmax(0,1fr) auto 18px;align-items:center;gap:10px;width:100%;padding:7px;border-radius:12px;background:color-mix(in srgb,var(--primary-text-color,#fff) 3.5%,transparent);text-align:left;border:1px solid transparent;animation:slide .3s both;animation-delay:var(--delay)}.event.selected{border-color:color-mix(in srgb,var(--accent) 32%,transparent);background:color-mix(in srgb,var(--accent) 9%,transparent)}.thumb{width:64px;aspect-ratio:1.5;border-radius:8px;overflow:hidden;display:grid;place-items:center;background:rgba(0,0,0,.2);color:var(--secondary-text-color,#9ba5b3)}.thumb img{width:100%;height:100%;object-fit:cover}.event strong,.event span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.event strong{font-size:14px}.event span,.event time{font-size:9px;color:var(--secondary-text-color,#9ba5b3);margin-top:4px}.event time{text-align:right;max-width:65px}.arrow{width:18px;color:var(--secondary-text-color,#9ba5b3)}.empty{min-height:240px;display:grid;place-content:center;justify-items:center;gap:10px;color:var(--secondary-text-color,#9ba5b3);font-size:12px}.empty ha-icon{width:40px;height:40px;opacity:.5}@keyframes pulse{70%{box-shadow:0 0 0 8px transparent}}@keyframes reveal{from{opacity:0;transform:scale(1.015)}}@keyframes slide{from{opacity:0;transform:translateX(8px)}}@media(max-width:820px){ha-card{padding:18px;border-radius:18px}header p{max-width:250px}main{grid-template-columns:1fr}.history{padding:15px}.plate{align-items:flex-start;flex-direction:column}.facts{grid-template-columns:1fr 1fr}.facts>div:first-child{grid-column:1/-1}.event{grid-template-columns:58px minmax(0,1fr) auto 14px}.thumb{width:58px}nav button{padding:0 12px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}`;
   }
 };
-if (!customElements.get("ha-person-detection-card")) customElements.define("ha-person-detection-card", HaPersonDetectionCard);
+if (!customElements.get("ha-person-detection-card")) customElements.define("ha-person-detection-card", withEntry(HaPersonDetectionCard, { blocks: "ha-card > header, ha-card > nav, main > section" }));
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-person-detection-card", name: "Protect Personvagt", description: "14 dages personhistorik med Protect-billeder" });
 
@@ -68803,7 +68977,7 @@ var HATtsCenterCard = class _HATtsCenterCard extends HTMLElement {
     return 8;
   }
 };
-if (!customElements.get("ha-tts-center-card")) customElements.define("ha-tts-center-card", HATtsCenterCard);
+if (!customElements.get("ha-tts-center-card")) customElements.define("ha-tts-center-card", withEntry(HATtsCenterCard, { blocks: ".shell > header, .composer > *, .shell > :not(header):not(.composer)" }));
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-tts-center-card", name: "HA TTS Center Card", description: "Samlet center til direkte og planlagte TTS-beskeder", preview: true });
 console.info(`%c HA-TTS-CENTER-CARD %c ${VERSION51} `, "color:#00131c;background:#16c7ff;font-weight:800", "color:#16c7ff;background:#102030");
@@ -69141,13 +69315,14 @@ var HAFamilyCalendarCard = class _HAFamilyCalendarCard extends HTMLElement {
   _eaReady() {
     return this._built && (this._view === "school" || !!this._range || !!this._error && !this._loading);
   }
-  _enter() {
+  // shift >= 0: the card redrew during the entry; only the new elements animate, from where the entry is (Claude AI, 2026-12-05)
+  _enter(shift = -1) {
     if (!animOn()) return;
-    const r = this.shadowRoot, base = waveDelay(this), q = (s) => [...r.querySelectorAll(s)];
+    const r = this.shadowRoot, cont = shift >= 0, base = cont ? this._eaBase - shift : entryStart(this), q = (s) => fresh(this, [...r.querySelectorAll(s)]);
     reveal([...q(".top,.hero>.panel,ha-card>.bar"), ...q("[data-body] .day,[data-body] .wk,[data-body] .school-person,[data-body] .msg")], { base, blur: false });
     q("[data-nx] .nx").forEach((el, i) => reveal([el], { base: base + 200 + i * 90, blur: false }));
-    growBars(r, "[data-tl] .blk", base / 2 + 150, "clip", 60);
-    growBars(r, "[data-nx] .prog i", base / 2 + 150, "x");
+    growBars(q("[data-tl] .blk"), "", base / 2 + 150, "clip", 60);
+    growBars(q("[data-nx] .prog i"), "", base / 2 + 150, "x");
     q("[data-sum] b,[data-tlh]").forEach((el) => countText(el, { delay: base / 3 + 100 }));
   }
   getCardSize() {
@@ -69454,15 +69629,17 @@ ${LUX_KEYFRAMES}
     this._renderChips();
     this._renderHero(t);
     const body = r.querySelector("[data-body]");
-    if (this._view === "school") body.innerHTML = this._schoolHtml(now);
-    else if (this._loading && !this._events.length) body.innerHTML = '<div class="msg"><div><div class="spin"></div>Henter kalenderaftaler \u2026</div></div>';
-    else if (this._error && !this._events.length) body.innerHTML = `<div class="msg">${esc19(this._error)}</div>`;
-    else body.innerHTML = this._view === "week" ? this._weekHtml(t) : this._agendaHtml(t);
+    if (this._view === "school") setHtml(body, this._schoolHtml(now));
+    else if (this._loading && !this._events.length) setHtml(body, '<div class="msg"><div><div class="spin"></div>Henter kalenderaftaler \u2026</div></div>');
+    else if (this._error && !this._events.length) setHtml(body, `<div class="msg">${esc19(this._error)}</div>`);
+    else setHtml(body, this._view === "week" ? this._weekHtml(t) : this._agendaHtml(t));
     const rg = r.querySelector("[data-range]");
     rg.textContent = this._view === "agenda" ? `Viser ${Math.max(14, Number(this._config.days) || 30)} dage frem` : this._view === "week" ? `Uge ${this._weekNo(this._week)}` : "Skoleskema denne uge";
     r.querySelector("[data-upd]").textContent = this._range ? `Opdateret ${hhmm4(/* @__PURE__ */ new Date())}` : "";
     this._paintNow();
-    this._en?.poke();
+    const sh = entryShift(this);
+    if (sh >= 0 && this._en && !this._en.armed) this._enter(sh);
+    else this._en?.poke();
   }
   _renderSeg() {
     const views = [["agenda", "mdi:format-list-text", "Agenda"], ["week", "mdi:calendar-week", "Uge"], ...this._config.school_entity ? [["school", "mdi:school-outline", "Skoleskema"]] : []];
@@ -69518,14 +69695,14 @@ ${LUX_KEYFRAMES}
     const ev2 = this._visible();
     const live3 = ev2.filter((e) => this._on(e, t));
     const next = ev2.filter((e) => !e.allDay && e.s > t).slice(0, live3.length ? 1 : 2);
-    r.querySelector("[data-nxh]").innerHTML = live3.length ? `<span style="color:var(--a)">\u25CF</span> Lige nu` : "N\xE6ste";
+    setHtml(r.querySelector("[data-nxh]"), live3.length ? `<span style="color:var(--a)">\u25CF</span> Lige nu` : "N\xE6ste");
     const item2 = (e, isLive) => {
       const c2 = this._cal(e.calendar_entity);
       return `<button type="button" class="nx ${isLive ? "live" : ""}" data-ev="${e._id}" style="--c:${esc19(c2.color || "#22c9ff")}"><span class="ic"><ha-icon icon="${esc19(c2.icon || "mdi:calendar")}"></ha-icon></span>
       <span><b>${esc19(e.summary || "Uden titel")}</b><small>${isLive ? `<span class="cd" data-cd="${e.e}" data-end>${until(e.e - t).replace("om ", "slutter om ")}</span>` : `<span class="cd" data-cd="${e.s}">${until(e.s - t)}</span>`} \xB7 ${hhmm4(new Date(e.s))}\u2013${hhmm4(new Date(e.e))}${dayKey3(new Date(e.s)) !== dayKey3(new Date(t)) ? ` ${DAY2[new Date(e.s).getDay()]}` : ""} \xB7 ${esc19(c2.name || "")}${e.location ? ` \xB7 ${esc19(e.location)}` : ""}</small></span>
       ${isLive ? `<span class="prog"><i data-prog="${e.s}|${e.e}" style="width:${Math.min(100, (t - e.s) / (e.e - e.s) * 100).toFixed(1)}%"></i></span>` : ""}</button>`;
     };
-    r.querySelector("[data-nx]").innerHTML = [...live3.map((e) => item2(e, true)), ...live3.length ? next.map((e) => item2(e, false)) : next.map((e) => item2(e, false))].join("") || '<div class="empty-nx">Ingen flere aftaler i den viste periode \u{1F389}</div>';
+    setHtml(r.querySelector("[data-nx]"), [...live3.map((e) => item2(e, true)), ...live3.length ? next.map((e) => item2(e, false)) : next.map((e) => item2(e, false))].join("") || '<div class="empty-nx">Ingen flere aftaler i den viste periode \u{1F389}</div>');
     const d0 = +startOfDay(new Date(t));
     const d1 = d0 + 864e5;
     const todays = ev2.filter((e) => !e.allDay && e.e > d0 && e.s < d1);
@@ -69551,12 +69728,12 @@ ${LUX_KEYFRAMES}
     });
     const hrs = [];
     for (let h = h0; h <= h1; h += h1 - h0 > 12 ? 3 : 2) hrs.push(`<div class="hr" style="left:${x(d0 + h * HOUR2)}%"><span>${pad7(h)}</span></div>`);
-    r.querySelector("[data-tl]").innerHTML = hrs.join("") + blocks.join("") + `<div class="now" data-now-tl="${d0 + h0 * HOUR2}|${span2}"></div>`;
+    setHtml(r.querySelector("[data-tl]"), hrs.join("") + blocks.join("") + `<div class="now" data-now-tl="${d0 + h0 * HOUR2}|${span2}"></div>`);
     r.querySelector("[data-tlh]").textContent = todays.length ? `${todays.length} ${todays.length === 1 ? "aftale" : "aftaler"}` : "Fri";
     const wkEnd = +addDays(monday(new Date(t)), 7);
     const week = ev2.filter((e) => e.s >= d0 && e.s < wkEnd).length;
     const left2 = todays.filter((e) => e.s > t).length;
-    r.querySelector("[data-sum]").innerHTML = `<span><b>${left2}</b>tilbage i dag</span><span><b>${week}</b>resten af ugen</span>`;
+    setHtml(r.querySelector("[data-sum]"), `<span><b>${left2}</b>tilbage i dag</span><span><b>${week}</b>resten af ugen</span>`);
   }
   _agendaHtml(t) {
     const days = /* @__PURE__ */ new Map();
@@ -85498,7 +85675,7 @@ function errText(e) {
   const msg = e?.message || e?.error?.message || (typeof e === "string" ? e : "") || e?.code || "ukendt fejl";
   return String(msg).slice(0, 140);
 }
-if (!customElements.get("ha-music-card")) customElements.define("ha-music-card", HaMusicCard);
+if (!customElements.get("ha-music-card")) customElements.define("ha-music-card", withEntry(HaMusicCard, { blocks: ".shell > .side, .main > .top, .main > .content, .shell > .panel, .shell > .bar, .shell > .mini, .shell > .tabs" }));
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c2) => c2.type === "ha-music-card")) {
   window.customCards.push({ type: "ha-music-card", name: "HA Music Card", description: "Musik-app til Music Assistant: bibliotek, s\xF8gning, k\xF8 og h\xF8jttalere", preview: false });
@@ -86809,7 +86986,7 @@ var STYLE16 = `
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 :host([ea-still]) :is(.hero,.panel,.ring .arc,.fpair i,.bar i,.sv,.pp i){animation:none}
 `;
-if (!customElements.get("ha-gas-savings-card")) customElements.define("ha-gas-savings-card", HAGasSavingsCard);
+if (!customElements.get("ha-gas-savings-card")) customElements.define("ha-gas-savings-card", withEntry(HAGasSavingsCard, { blocks: "section.panel" }));
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-gas-savings-card", name: "HA Gas Savings Card", description: "Hvad fjernvarmen sparer i forhold til gas med samme varmeforbrug", preview: false });
 console.info(`%c HA-GAS-SAVINGS-CARD %c ${VERSION62} `, "color:#111;background:#4fe0a6;font-weight:700", "color:#4fe0a6;background:#111");
@@ -98611,8 +98788,8 @@ var MRWeatherStudioCard = class extends HTMLElement {
     return list.map((w) => `<button class="alert" data-more="${E(this._c.warnings_entity)}">${ICON4("alert-outline")}<span><strong>${E(w.overskrift || w.headline || w.type || w.event || "Vejrvarsel")}</strong><small>${E(w.beskrivelse || w.description || "Tryk for flere oplysninger.")}</small></span></button>`).join("");
   }
   _insights() {
-    const sun = this._sun(), rate = this._value("nedbor_lige_nu"), at = Date.parse(this._sensor("radartidspunkt")?.state), fresh = Number.isFinite(at) && Date.now() - at <= 35 * 60 * 1e3;
-    const radar = rate === null || !fresh ? "Radar afventer nye m\xE5linger" : rate < 0.05 ? "T\xF8rt ved huset p\xE5 seneste radar" : `Radaren m\xE5ler ${F(rate, 1)} mm regn i timen`;
+    const sun = this._sun(), rate = this._value("nedbor_lige_nu"), at = Date.parse(this._sensor("radartidspunkt")?.state), fresh2 = Number.isFinite(at) && Date.now() - at <= 35 * 60 * 1e3;
+    const radar = rate === null || !fresh2 ? "Radar afventer nye m\xE5linger" : rate < 0.05 ? "T\xF8rt ved huset p\xE5 seneste radar" : `Radaren m\xE5ler ${F(rate, 1)} mm regn i timen`;
     return `<div class="insights"><div class="insight">${ICON4(rate > 0 ? "weather-rainy" : "weather-partly-cloudy")}<div><small>Regn lige nu</small><strong>${radar}</strong></div></div><div class="insight">${ICON4("umbrella-outline")}<div><small>De n\xE6ste timer</small><strong>${E(rainInsight(this._hourly, this._current().precipitationUnit))}</strong></div></div><div class="insight">${ICON4(sun.night ? "weather-sunset-up" : "weather-sunset-down")}<div><small>${sun.label}</small><strong>${sun.valid ? `Kl. ${sun.time}` : "Soldata afventer en m\xE5ling"}</strong></div></div></div>`;
   }
   _metricHtml(label2, value, unit, mdi, id, extra = "") {
@@ -98913,9 +99090,9 @@ var ScrollStackCard = class extends HTMLElement {
     if (this._hass) el.hass = this._hass;
     el.addEventListener("ll-rebuild", (ev2) => {
       ev2.stopPropagation();
-      const fresh = this._create(cfg);
-      el.replaceWith(fresh);
-      this._cards = this._cards.map((c2) => c2 === el ? fresh : c2);
+      const fresh2 = this._create(cfg);
+      el.replaceWith(fresh2);
+      this._cards = this._cards.map((c2) => c2 === el ? fresh2 : c2);
     }, { once: true });
     this._style(el);
     return el;
