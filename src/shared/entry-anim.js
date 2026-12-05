@@ -71,9 +71,10 @@ function grow(el, axis, from, delay) {
 }
 
 /** Grows every [data-gr] bar under `container` from 0 (a one-off, e.g. when you want a bar without paint()). */
+/** container: an element (searched with `sel`) or an array of the bars themselves. */
 export function growBars(container, sel = '[data-gr]', delay = 0, axis = '', step = 20) {
   if (!animOn() || !container) return;
-  let i = 0; for (const el of container.querySelectorAll(sel)) grow(el, axis || el.dataset.gr || 'x', '0%', delay + (i++) * step);
+  let i = 0; for (const el of (Array.isArray(container) ? container : container.querySelectorAll(sel))) grow(el, axis || el.dataset.gr || 'x', '0%', delay + (i++) * step);
 }
 
 /** Draws an svg circle that has stroke-dasharray "len C" from `from` (default 0) to len. */

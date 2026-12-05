@@ -1,6 +1,7 @@
 import "../ha-ai-usage-card/ha-card-list-editor.js";
 import { luxCss, LUX_ACCENT, LUX_KEYFRAMES } from "../../shared/lux.js";
-import { onEnter, reveal, countText, growBars, waveDelay, animOn } from "../../shared/entry-anim.js";
+import { onEnter, reveal, countText, growBars, animOn } from "../../shared/entry-anim.js";
+import { entryShift, entryStart, fresh, setHtml } from "../../shared/entry-auto.js";
 
 // Family calendar, rebuilt (Claude AI, 2026-10-13; user: "Den kalender side er virkelig dårlig – lav den langt federe og
 // bedre"). Now / next with a countdown, today's timeline, agenda, a real week grid with times and the school timetable;
@@ -75,13 +76,14 @@ class HAFamilyCalendarCard extends HTMLElement {
   }
   disconnectedCallback() { clearInterval(this._clock); clearTimeout(this._refresh); this._closeSheet(); this._en?.dispose(); this._en = null; }
   _eaReady() { return this._built && (this._view === "school" || !!this._range || (!!this._error && !this._loading)); }
-  _enter() {
+  // shift >= 0: the card redrew during the entry; only the new elements animate, from where the entry is (Claude AI, 2026-12-05)
+  _enter(shift = -1) {
     if (!animOn()) return;
-    const r = this.shadowRoot, base = waveDelay(this), q = (s) => [...r.querySelectorAll(s)];
+    const r = this.shadowRoot, cont = shift >= 0, base = cont ? this._eaBase - shift : entryStart(this), q = (s) => fresh(this, [...r.querySelectorAll(s)]);
     reveal([...q(".top,.hero>.panel,ha-card>.bar"), ...q("[data-body] .day,[data-body] .wk,[data-body] .school-person,[data-body] .msg")], { base, blur: false });
     q("[data-nx] .nx").forEach((el, i) => reveal([el], { base: base + 200 + i * 90, blur: false }));
-    growBars(r, "[data-tl] .blk", base / 2 + 150, "clip", 60);
-    growBars(r, "[data-nx] .prog i", base / 2 + 150, "x");
+    growBars(q("[data-tl] .blk"), "", base / 2 + 150, "clip", 60);
+    growBars(q("[data-nx] .prog i"), "", base / 2 + 150, "x");
     q("[data-sum] b,[data-tlh]").forEach((el) => countText(el, { delay: base / 3 + 100 }));
   }
   getCardSize() { return 12; }
@@ -304,14 +306,14 @@ ${LUX_KEYFRAMES}
     this._byId = new Map(); this._visible().forEach((e, i) => { e._id = e._id || `e${i}-${e.s}`; this._byId.set(e._id, e); });
     this._renderSeg(); this._renderChips(); this._renderHero(t);
     const body = r.querySelector("[data-body]");
-    if (this._view === "school") body.innerHTML = this._schoolHtml(now);
-    else if (this._loading && !this._events.length) body.innerHTML = '<div class="msg"><div><div class="spin"></div>Henter kalenderaftaler …</div></div>';
-    else if (this._error && !this._events.length) body.innerHTML = `<div class="msg">${esc(this._error)}</div>`;
-    else body.innerHTML = this._view === "week" ? this._weekHtml(t) : this._agendaHtml(t);
+    if (this._view === "school") setHtml(body, this._schoolHtml(now));
+    else if (this._loading && !this._events.length) setHtml(body, '<div class="msg"><div><div class="spin"></div>Henter kalenderaftaler …</div></div>');
+    else if (this._error && !this._events.length) setHtml(body, `<div class="msg">${esc(this._error)}</div>`);
+    else setHtml(body, this._view === "week" ? this._weekHtml(t) : this._agendaHtml(t));
     const rg = r.querySelector("[data-range]"); rg.textContent = this._view === "agenda" ? `Viser ${Math.max(14, Number(this._config.days) || 30)} dage frem` : this._view === "week" ? `Uge ${this._weekNo(this._week)}` : "Skoleskema denne uge";
     r.querySelector("[data-upd]").textContent = this._range ? `Opdateret ${hhmm(new Date())}` : "";
     this._paintNow();
-    this._en?.poke();
+    const sh = entryShift(this); if (sh >= 0 && this._en && !this._en.armed) this._enter(sh); else this._en?.poke();
   }
   _renderSeg() {
     const views = [["agenda", "mdi:format-list-text", "Agenda"], ["week", "mdi:calendar-week", "Uge"], ...(this._config.school_entity ? [["school", "mdi:school-outline", "Skoleskema"]] : [])];
@@ -345,11 +347,11 @@ ${LUX_KEYFRAMES}
     const r = this.shadowRoot; const ev = this._visible();
     const live = ev.filter((e) => this._on(e, t));
     const next = ev.filter((e) => !e.allDay && e.s > t).slice(0, live.length ? 1 : 2);
-    r.querySelector("[data-nxh]").innerHTML = live.length ? `<span style="color:var(--a)">●</span> Lige nu` : "Næste";
+    setHtml(r.querySelector("[data-nxh]"), live.length ? `<span style="color:var(--a)">●</span> Lige nu` : "Næste");
     const item = (e, isLive) => { const c = this._cal(e.calendar_entity); return `<button type="button" class="nx ${isLive ? "live" : ""}" data-ev="${e._id}" style="--c:${esc(c.color || "#22c9ff")}"><span class="ic"><ha-icon icon="${esc(c.icon || "mdi:calendar")}"></ha-icon></span>
       <span><b>${esc(e.summary || "Uden titel")}</b><small>${isLive ? `<span class="cd" data-cd="${e.e}" data-end>${until(e.e - t).replace("om ", "slutter om ")}</span>` : `<span class="cd" data-cd="${e.s}">${until(e.s - t)}</span>`} · ${hhmm(new Date(e.s))}–${hhmm(new Date(e.e))}${dayKey(new Date(e.s)) !== dayKey(new Date(t)) ? ` ${DAY[new Date(e.s).getDay()]}` : ""} · ${esc(c.name || "")}${e.location ? ` · ${esc(e.location)}` : ""}</small></span>
       ${isLive ? `<span class="prog"><i data-prog="${e.s}|${e.e}" style="width:${Math.min(100, ((t - e.s) / (e.e - e.s)) * 100).toFixed(1)}%"></i></span>` : ""}</button>`; };
-    r.querySelector("[data-nx]").innerHTML = [...live.map((e) => item(e, true)), ...(live.length ? next.map((e) => item(e, false)) : next.map((e) => item(e, false)))].join("") || '<div class="empty-nx">Ingen flere aftaler i den viste periode 🎉</div>';
+    setHtml(r.querySelector("[data-nx]"), [...live.map((e) => item(e, true)), ...(live.length ? next.map((e) => item(e, false)) : next.map((e) => item(e, false)))].join("") || '<div class="empty-nx">Ingen flere aftaler i den viste periode 🎉</div>');
     // timeline
     const d0 = +startOfDay(new Date(t)); const d1 = d0 + 864e5;
     const todays = ev.filter((e) => !e.allDay && e.e > d0 && e.s < d1);
@@ -357,11 +359,11 @@ ${LUX_KEYFRAMES}
     h1 = Math.min(24, h1); const span = (h1 - h0) * HOUR; const x = (ms) => Math.max(0, Math.min(100, ((ms - d0 - h0 * HOUR) / span) * 100));
     const lanes = []; const blocks = todays.map((e) => { let l = lanes.findIndex((end) => end <= e.s); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = e.e; const c = this._cal(e.calendar_entity); return `<button type="button" class="blk ${e.e <= t ? "past" : ""}" data-ev="${e._id}" style="--c:${esc(c.color || "#22c9ff")};left:${x(e.s)}%;width:max(8px,${(x(e.e) - x(e.s)).toFixed(2)}%);top:${(l % 2) * 26}px" title="${esc(e.summary || "")}">${esc(e.summary || "")}</button>`; });
     const hrs = []; for (let h = h0; h <= h1; h += h1 - h0 > 12 ? 3 : 2) hrs.push(`<div class="hr" style="left:${x(d0 + h * HOUR)}%"><span>${pad(h)}</span></div>`);
-    r.querySelector("[data-tl]").innerHTML = hrs.join("") + blocks.join("") + `<div class="now" data-now-tl="${d0 + h0 * HOUR}|${span}"></div>`;
+    setHtml(r.querySelector("[data-tl]"), hrs.join("") + blocks.join("") + `<div class="now" data-now-tl="${d0 + h0 * HOUR}|${span}"></div>`);
     r.querySelector("[data-tlh]").textContent = todays.length ? `${todays.length} ${todays.length === 1 ? "aftale" : "aftaler"}` : "Fri";
     const wkEnd = +addDays(monday(new Date(t)), 7);
     const week = ev.filter((e) => e.s >= d0 && e.s < wkEnd).length; const left = todays.filter((e) => e.s > t).length;
-    r.querySelector("[data-sum]").innerHTML = `<span><b>${left}</b>tilbage i dag</span><span><b>${week}</b>resten af ugen</span>`;
+    setHtml(r.querySelector("[data-sum]"), `<span><b>${left}</b>tilbage i dag</span><span><b>${week}</b>resten af ugen</span>`);
   }
 
   _agendaHtml(t) {

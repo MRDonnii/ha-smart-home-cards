@@ -5,7 +5,8 @@
 // Recommendation: RER = 70 × kg^0.75 (resting energy). "Lose" = 1.2 × RER of the goal weight, "Keep" = 1.4 × RER of
 // the current weight, "Active" = 1.6 × RER. A rule of thumb – the scales decide.
 import { keepScroll } from "../shared/keep-scroll.js";
-import { onEnter, reveal, countText, growBars, drawRing, popIn, waveDelay } from "../../shared/entry-anim.js";
+import { onEnter, reveal, countText, growBars, drawRing, popIn } from "../../shared/entry-anim.js";
+import { entryShift, entryStart, fresh } from "../../shared/entry-auto.js";
 
 const VERSION = "1.0.0";
 const GOALS = [
@@ -70,15 +71,16 @@ class HAPetNutritionCard extends HTMLElement {
   // table bars grow and the numbers count up. Replaces the CSS rise/grow, which replayed on every redraw. Never on updates.
   connectedCallback() { this._en?.dispose(); this._en = onEnter(this, () => { if (!this._enter()) this._en.armed = true; }); this._en.poke(); }
   disconnectedCallback() { this._en?.dispose(); this._en = null; }
-  _enter() {
+  // shift >= 0: the card redrew during the entry (history arrived); the new elements continue from there (Claude AI, 2026-12-05)
+  _enter(shift = -1) {
     const root = this.shadowRoot;
     if (!root?.querySelector(".pn")) return false;
-    const base = waveDelay(this);
-    reveal(root.querySelectorAll(".hero, .banner, .panel"), { base });
-    drawRing(root.querySelector(".ring .arc"), 0, base + 100);
-    popIn(root.querySelectorAll(".bowl"), { base: base + 250, step: 70 });
-    growBars(root, ".row .bar i", base + 300, "x", 30);
-    root.querySelectorAll(".ring-in b, .ring-in small, .stepper.big strong, .bowl em, .rec b").forEach((el, i) => countText(el, { delay: base + 100 + Math.min(i, 6) * 60 }));
+    const base = shift >= 0 ? this._eaBase - shift : entryStart(this), q = (s) => fresh(this, [...root.querySelectorAll(s)]);
+    reveal(q(".hero, .banner, .panel"), { base });
+    q(".ring .arc").forEach((el) => drawRing(el, 0, base + 100));
+    popIn(q(".bowl"), { base: base + 250, step: 70 });
+    growBars(q(".row .bar i"), "", base + 300, "x", 30);
+    q(".ring-in b, .ring-in small, .stepper.big strong, .bowl em, .rec b").forEach((el, i) => countText(el, { delay: base + 100 + Math.min(i, 6) * 60 }));
     return true;
   }
   getCardSize() { return 12; }
@@ -125,8 +127,11 @@ class HAPetNutritionCard extends HTMLElement {
 
   _render() {
     if (!this.shadowRoot || !this._config || !this._hass) return;
-    keepScroll(this, () => { this.shadowRoot.innerHTML = `<style>${STYLE}</style>${this._html(this._model())}`; });
-    this._en?.poke();
+    const html = `<style>${STYLE}</style>${this._html(this._model())}`;
+    if (html === this._lastHtml) return; // a hass tick with no change keeps the DOM (and a running entry animation)
+    this._lastHtml = html;
+    keepScroll(this, () => { this.shadowRoot.innerHTML = html; });
+    const sh = entryShift(this); if (sh >= 0 && this._en && !this._en.armed) this._enter(sh); else this._en?.poke();
   }
 
   _html(m) {
