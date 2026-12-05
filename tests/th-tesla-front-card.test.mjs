@@ -119,7 +119,8 @@ assert.ok(v.info.sheet, "a tap opens the sheet");
 // --- done ---
 v = view(states({ "sensor.car_charge_status": s("done"), "sensor.car_battery": s(80), "sensor.car_next_charge_start": { attributes: { blocks: [] } } }));
 assert.equal(v.m.state, "done");
-assert.equal(v.t.title, "Fyldt til 80 %");
+assert.ok(!/klar til at køre/.test(v.t.sub), "done: the line does not repeat the title");
+assert.equal(v.t.title, "Klar til at køre");
 assert.equal(v.t.time.label, "Klar kl.");
 eqJ([...v.acts], ["plan"]);
 

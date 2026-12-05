@@ -336,7 +336,7 @@ export function tfTexts(m, now = Date.now()) {
         time: (m.next && time("Plan", m.next.t)) || ready };
       break;
     case "done":
-      o = { chip: "Fyldt", tone: "good", title: Number.isFinite(m.soc) ? `Fyldt til ${pct(m.soc)}` : "Fyldt til målet", sub: line(range, "klar til at køre"), time: warm || ready || outside };
+      o = { chip: "Fyldt", tone: "good", title: "Klar til at køre", sub: range, time: warm || ready || outside };
       break;
     case "unplugged": {
       const low = Number.isFinite(m.soc) && m.soc < 30;
@@ -471,6 +471,7 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 @keyframes tfSpin{to{transform:rotate(360deg)}}
 @keyframes tfGlow{0%,100%{filter:drop-shadow(0 0 2px var(--bat))}50%{filter:drop-shadow(0 0 7px var(--bat))}}
 .soc{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:750;letter-spacing:-.03em;line-height:1}
+.tf[data-full] .soc{font-size:12px;letter-spacing:-.05em}.tf[data-full] .soc small{display:none}
 .soc small{font-size:8px;font-weight:700;margin-left:1px;opacity:.7}
 .soc i{position:absolute;top:6px;left:50%;transform:translateX(-50%);font-size:7px;line-height:1;font-style:normal;font-weight:750;letter-spacing:.06em;color:var(--warn)}
 .tf[data-est] .soc>span{margin-top:5px}
@@ -495,7 +496,7 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 .when b{display:block;font-size:22px;font-weight:300;letter-spacing:-.03em;color:color-mix(in srgb,var(--tone) 70%,var(--tx));margin-top:1px}
 .when em{display:block;font-size:10.5px;font-style:normal;color:var(--mu);margin-top:1px;white-space:nowrap}
 @container (min-width:700px){.when b{font-size:26px}.when em{font-size:11.5px}}
-.car{position:absolute;right:-6px;bottom:2px;height:48px;aspect-ratio:var(--ar,889/504)}
+.car{position:absolute;right:-6px;bottom:0;height:56px;aspect-ratio:var(--ar,889/504)}
 /* driving: road streaks under the car and a slight bob; faster with the speed, fading out when it stops */
 .road{position:absolute;left:-10%;right:-4%;bottom:0;height:34%;z-index:-1;pointer-events:none;opacity:0;transition:opacity .9s ease;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);
@@ -532,7 +533,7 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 .faces{position:relative;min-height:0;touch-action:pan-y}
 .face{position:absolute;inset:0;display:grid;align-content:end;gap:3px}
 .face:not([data-on]){opacity:0;pointer-events:none;visibility:hidden}
-.dots{position:absolute;right:-7px;top:50%;transform:translateY(-50%);display:grid;gap:4px;z-index:2}
+.dots{position:absolute;right:-7px;bottom:6px;display:grid;gap:4px;z-index:2}
 .dots[hidden]{display:none}
 .dots button{all:unset;cursor:pointer;width:5px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--tx) 22%,transparent);transition:height .35s cubic-bezier(.16,1,.3,1),background .35s}
 .dots button[data-on]{height:13px;background:var(--tone)}
@@ -610,7 +611,7 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 @keyframes tfBusy{50%{transform:rotate(180deg)}}
 .stats{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:4px;margin-right:8px}
 .stats[hidden]{display:none}
-.st{min-width:0;padding:3px 7px;border-radius:9px;background:color-mix(in srgb,var(--tx) 4%,transparent);line-height:1.15}
+.st{all:unset;box-sizing:border-box;cursor:pointer;min-width:0;padding:3px 7px;border-radius:9px;background:color-mix(in srgb,var(--tx) 4%,transparent);line-height:1.15}
 .st[hidden]{display:none}
 .st small{display:block;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st b{font-size:13px;font-weight:700;white-space:nowrap}
@@ -743,11 +744,9 @@ class ThTeslaFrontCard extends HTMLElement {
               
             </div>
             <div class="stats" data-r="stats">
-              <div class="st" data-r="sOdo"><small>Kørt</small><b data-r="sOdoV" data-ct="odo" data-v="0"></b></div>
-              <div class="st" data-r="sToday"><small>I dag</small><b data-r="sTodayV"></b></div>
-              <div class="st" data-r="sMonth"><small>Måned</small><b data-r="sMonthV"></b></div>
-              <div class="st" data-r="sKm"><small>Pris pr. km</small><b data-r="sKmV"></b></div>
-              <div class="st" data-r="sEff"><small>Forbrug</small><b data-r="sEffV"></b></div>
+              <button type="button" class="st" data-more-id data-r="sToday"><small>I dag</small><b data-r="sTodayV"></b></button>
+              <button type="button" class="st" data-more-id data-r="sMonth"><small>Måned</small><b data-r="sMonthV"></b></button>
+              <button type="button" class="st" data-more-id data-r="sKm"><small>Pr. km</small><b data-r="sKmV"></b></button>
             </div>
           </div>
           <div class="dots" data-r="dots"><button type="button" data-face-to="plan" aria-label="Ladeplan"></button><button type="button" data-face-to="car" aria-label="Bil"></button></div>
@@ -808,6 +807,7 @@ class ThTeslaFrontCard extends HTMLElement {
     tf.style.setProperty("--road", `${Number.isFinite(m.speed) && m.speed > 0 ? clamp(48 / m.speed, 0.35, 1.6).toFixed(2) : "0.8"}s`);
     this._tank(m, now);
     this._attr(tf, "data-est", m.est || null);
+    this._attr(tf, "data-full", Number.isFinite(m.soc) && m.soc >= 99.5 ? "" : null);
     // the ring
     const soc = Number.isFinite(m.soc) ? clamp(m.soc, 0, 100) : 0;
     r.arc.setAttribute("stroke-dasharray", `${((soc / 100) * RING_C).toFixed(2)} ${RING_C.toFixed(2)}`);
@@ -975,7 +975,7 @@ class ThTeslaFrontCard extends HTMLElement {
         `Klima ${climOn ? "til" : "fra"}${Number.isFinite(inside) ? ` · ${fmt(inside)}°` : ""}`, climOn ? "on" : "");
     }
     const sentry = m.cc.sentry?.obj; const sentryOn = sentry?.state === "on";
-    r.cSentry.hidden = !sentry || ["unknown", "unavailable"].includes(sentry.state);
+    r.cSentry.hidden = !sentryOn;
     if (!r.cSentry.hidden) { r.cSentry.className = `c${sentryOn ? " ok" : ""}`; this._set("cSentryT", sentryOn ? "Sentry til" : "Sentry fra"); }
     r.cTyre.hidden = !m.tyre;
     if (m.tyre) { r.cTyre.className = `c bad${m.tyre.tone === "crit" ? " crit" : ""}`; this._set("cTyreT", m.tyre.text); }
@@ -985,17 +985,17 @@ class ThTeslaFrontCard extends HTMLElement {
     // After a public charge EV Ledger asks for its price (its own flow); the chip opens that list.
     r.cNeed.hidden = !(m.needsPrice > 0);
     if (!r.cNeed.hidden) { this._set("cNeedT", m.needsPrice === 1 ? "1 ladning mangler pris" : `${fmt(m.needsPrice)} ladninger mangler pris`); r.cNeed.dataset.moreId = this._cfg.needs_price; }
-    const showAdd = (m.charging || m.state === "done") && Number.isFinite(m.added) && m.added > 0;
+    const showAdd = m.charging && Number.isFinite(m.added) && m.added > 0;
     r.cAdd.hidden = !showAdd; if (showAdd) this._set("cAddT", `+${fmt(m.added, 1)} kWh`);
     r.cPlan.hidden = !(m.hasPlan && m.home);
-    const stat = (key, v, html) => { r[key].hidden = !Number.isFinite(v); if (Number.isFinite(v)) { const el = r[`${key}V`]; if (el._h !== html) { el._h = html; el.innerHTML = html; } } return Number.isFinite(v); };
+    // Three numbers only, each opens its own history; the odometer and Wh/km live on the car's page (a tap on the card).
+    const c = this._cfg; const line = (...xs) => xs.filter(Boolean).join(" · ");
+    const stat = (key, v, html, id, tip) => { r[key].hidden = !Number.isFinite(v); if (Number.isFinite(v)) { const el = r[`${key}V`]; if (el._h !== html) { el._h = html; el.innerHTML = html; } r[key].dataset.moreId = id || ""; r[key].title = tip || ""; } return Number.isFinite(v); };
     let n = 0;
-    n += stat("sOdo", m.odo, `${fmt(m.odo)}<em>km</em>`);
-    if (Number.isFinite(m.odo)) r.sOdoV.dataset.v = String(Math.round(m.odo));
-    n += stat("sToday", m.today, `${fmt(m.today, 1)}<em>kWh${Number.isFinite(m.todayCost) ? ` · ${fmt(m.todayCost)} kr` : ""}</em>`);
-    n += stat("sMonth", m.month, `${fmt(m.month)}<em>kWh</em>`);
-    n += stat("sKm", m.costKm, `${fmt(m.costKm, 2)}<em>kr/km</em>`);
-    n += stat("sEff", m.eff, `${fmt(m.eff)}<em>Wh/km</em>`);
+    const costToday = Number.isFinite(m.todayCost) ? `${fmt(m.todayCost)} kr` : "";
+    n += stat("sToday", m.today, `${fmt(m.today, 1)}<em>kWh</em>`, c.energy_today, line(`${fmt(m.today, 1)} kWh`, costToday));
+    n += stat("sMonth", m.month, `${fmt(m.month)}<em>kWh</em>`, c.energy_month);
+    n += stat("sKm", m.costKm, `${fmt(m.costKm, 2)}<em>kr/km</em>`, c.cost_per_km, line(Number.isFinite(m.eff) ? `${fmt(m.eff)} Wh/km` : "", Number.isFinite(m.odo) ? `kørt ${fmt(m.odo)} km` : ""));
     r.stats.hidden = !n; r.stats.style.setProperty("--n", String(Math.max(1, n)));
   }
 
