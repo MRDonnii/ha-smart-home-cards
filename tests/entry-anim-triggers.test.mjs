@@ -87,4 +87,21 @@ assert.equal(animOn(), true);
 window.__thNoEntryAnim = true; assert.equal(animOn(), false); window.__thNoEntryAnim = false;
 globalThis.matchMedia = () => ({ matches: true }); assert.equal(animOn(), false);
 
+// entry-auto.js (Claude AI, 2026-12-05): withEntry keeps the card's own hooks and hass setter; fresh() only hands out
+// elements a redraw added; entryShift() ends after the 2.2 s entry window.
+{
+  const { withEntry, entryStart, entryShift, fresh, setHtml } = await import("../src/shared/entry-auto.js");
+  let conn = 0, disc = 0, got = null;
+  class C { connectedCallback() { conn++; } disconnectedCallback() { disc++; } set hass(v) { got = v; } get hass() { return got; } }
+  withEntry(C, { blocks: ".x" });
+  const c = Object.assign(new C(), host(), { shadowRoot: null });
+  c.connectedCallback(); c.hass = 5; c.disconnectedCallback();
+  assert.equal(conn, 1); assert.equal(disc, 1); assert.equal(c.hass, 5, "hass setter and getter still work");
+  const h = host(); entryStart(h);
+  const a = {}, b = {};
+  assert.deepEqual(fresh(h, [a]), [a]); assert.deepEqual(fresh(h, [a, b]), [b], "only new elements");
+  assert.ok(entryShift(h) >= 0); h._eaT0 -= 5000; assert.equal(entryShift(h), -1, "window over");
+  const el = { innerHTML: "" }; assert.equal(setHtml(el, "x"), true); assert.equal(setHtml(el, "x"), false);
+}
+
 console.log("entry-anim trigger tests passed");
