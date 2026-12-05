@@ -167,6 +167,10 @@ export function tfConfig(config = {}) {
   c.odometer = config.odometer || e.odometer || "";
   c.last_update = config.last_update || e.last_update || "";
   c.ready_schedule = config.ready_schedule || p.ready_schedule || null;
+  // asleep / online (Tesla Fleet): given, or next to the shift state (sensor.<car>_shift_state → binary_sensor.<car>_asleep)
+  const carPre = /^sensor\.(.+)_shift_state$/.exec(c.shift_state || "")?.[1];
+  c.asleep = config.asleep || e.asleep || (carPre ? `binary_sensor.${carPre}_asleep` : "");
+  c.online = config.online || e.online || (carPre ? `binary_sensor.${carPre}_online` : "");
   c.speed = config.speed || ""; c.destination = config.destination || ""; c.arrival_time = config.arrival_time || ""; c.distance_to_arrival = config.distance_to_arrival || "";
   const cc = config.car_controls || p.car_controls || {};
   c.cc = { lock: ccList(cc.lock || config.lock), climate: ccList(cc.climate || config.climate), sentry: ccList(cc.sentry || config.sentry), charge_port: ccList(cc.charge_port || config.charge_port) };
@@ -279,9 +283,55 @@ export function tfModel(hass, cfg, now = Date.now()) {
     away: !home ? tfAwayCharge({ ci, ok, session, kw, cfg, S, V }) : null, needsPrice: N(cfg.needs_price),
     destination: V(cfg.destination), arrival: Date.parse(V(cfg.arrival_time)), toGo: N(cfg.distance_to_arrival),
     outside: N(cfg.outside_temperature), odo: N(cfg.odometer), seen: Date.parse(V(cfg.last_update)),
+    ...tfWhere(S(cfg.location), S("zone.home")),
+    asleep: V(cfg.asleep) === "on" || V(cfg.online) === "off", doneT: status === "done" ? Date.parse(statusObj?.last_changed || "") : NaN,
     warm: tfWarm(V, N, cfg.ready_schedule, now), tyre: tfTyre(S, cfg),
     cc: Object.fromEntries(Object.entries(cfg.cc || {}).map(([k, ids]) => [k, tfCc(hass, ids, k)])),
   };
+}
+
+/** Where the car is (Claude AI, 2026-12-05): since when, km to home in a straight line and whether it heads home. No coordinates leave this. */
+function tfWhere(loc, zone) {
+  const a = loc?.attributes || {}; const z = zone?.attributes || {};
+  const since = Date.parse(loc?.last_changed || "");
+  const la1 = num(a.latitude), lo1 = num(a.longitude), la2 = num(z.latitude), lo2 = num(z.longitude);
+  if (![la1, lo1, la2, lo2].every(Number.isFinite)) return { since, homeKm: NaN, toHome: false };
+  const r = Math.PI / 180; const dLa = (la2 - la1) * r; const dLo = (lo2 - lo1) * r;
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(dLo / 2) ** 2;
+  const homeKm = 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+  const brg = (Math.atan2(Math.sin(dLo) * Math.cos(la2 * r), Math.cos(la1 * r) * Math.sin(la2 * r) - Math.sin(la1 * r) * Math.cos(la2 * r) * Math.cos(dLo)) / r + 360) % 360;
+  const hd = num(a.heading); const diff = Math.abs(((hd - brg + 540) % 360) - 180);
+  return { since, homeKm, toHome: Number.isFinite(hd) && homeKm >= 0.5 && diff <= 45 };
+}
+
+/**
+ * The calm face's footer line (Claude AI, 2026-12-05; user: it should follow the situation): driving → gear, speed, where
+ * and the way home; parked away → where and since when; at home → the ready time, else whether the cable is in.
+ */
+export function tfFooter(m, tx, now = Date.now()) {
+  const line = (...xs) => xs.filter(Boolean).join(" · ");
+  const place = m.placeName && m.placeName !== "Ude" ? m.placeName : "";
+  const km = Number.isFinite(m.homeKm) && m.homeKm >= 0.5 ? `${fmt(m.homeKm, m.homeKm < 10 ? 1 : 0)} km` : "";
+  const pct = (v) => `${Math.round(v)} %`;
+  const at = (t) => `${hm(t)}${tfDay(t, now) ? ` ${tfDay(t, now)}` : ""}`;
+  const goal = Number.isFinite(m.aim) ? pct(m.aim) : Number.isFinite(m.target) ? pct(m.target) : "";
+  if (m.state === "driving") {
+    const way = m.destination ? `mod ${m.destination}` : m.toHome ? line("på vej hjem", km) : place || (km && `${km} fra hjem`);
+    return { icon: "mdi:speedometer", label: m.gear === "R" ? "Bakker" : m.gear === "N" ? "Neutral" : "Kører",
+      value: Number.isFinite(m.speed) && m.speed >= 1 ? `${fmt(m.speed)} km/t` : "", sub: line(way, m.arrival > now ? `fremme ${hm(m.arrival)}` : "") };
+  }
+  if (m.charging) return { icon: "mdi:battery-charging", label: "Lader", value: Number.isFinite(m.kw) && m.kw > 0.05 ? `${fmt(m.kw, 1)} kW` : "",
+    sub: line(Number.isFinite(m.finishT) && m.finishT > now ? `færdig ${hm(m.finishT)}` : "", goal && `til ${goal}`) };
+  if (m.home && m.plugged && m.next) return { icon: "mdi:timer-sand", label: "Lader kl.", value: hm(m.next.t), sub: line(tfDay(m.next.t, now), goal && `til ${goal}`) };
+  if (m.home && m.plugged && m.state === "done") return { icon: "mdi:battery-check", label: "Færdig", value: Number.isFinite(m.doneT) && m.doneT <= now ? `kl. ${at(m.doneT)}` : "",
+    sub: Number.isFinite(m.soc) ? pct(m.soc) : "" };
+  if (m.home && tx?.time && tx.time.label !== "Ude") return { icon: "mdi:clock-check-outline", ...tx.time };
+  if (m.asleep) { const t = Number.isFinite(m.seen) ? m.seen : m.since;
+    return { icon: "mdi:sleep", label: "Sover", value: "", sub: line(m.home ? "" : place, Number.isFinite(t) && t <= now ? `sidst set ${at(t)}` : "") }; }
+  if (!m.home) return { icon: "mdi:map-marker-outline", label: place.length > 12 ? "" : "Parkeret", value: place || (km ? `${km} fra hjem` : "ude"),
+    sub: Number.isFinite(m.since) && m.since <= now ? `siden ${at(m.since)}` : "" };
+  return m.plugged ? { icon: "mdi:power-plug-outline", label: "Sat i", value: "", sub: m.state === "paused" ? "lader ikke" : "venter på planen" }
+    : { icon: "mdi:car-outline", label: "Parkeret hjemme", value: "", sub: "ikke sat i" };
 }
 
 /** Charging away: { dc, type, where, kw, perKwh } from the car's charger attributes and EV Ledger's session and prices. */
@@ -375,7 +425,7 @@ export function tfTexts(m, now = Date.now()) {
     case "driving":
       o = { chip: m.gear === "R" ? "Bakker" : m.gear === "N" ? "Neutral" : "Kører", tone: "info", tone2: "drive",
         title: line(m.gear === "R" ? "Bakker" : m.gear === "N" ? "Står i neutral" : "Kører", Number.isFinite(m.speed) && m.speed >= 1 ? `${fmt(m.speed)} km/t` : "", m.destination ? `mod ${m.destination}` : ""),
-        sub: line(range, m.destination ? "" : m.placeName), time: m.arrival > now ? { label: "Fremme kl.", value: hm(m.arrival), sub: Number.isFinite(m.toGo) ? `${fmt(m.toGo)} km tilbage` : `om ${tfDuration(m.arrival - now)}` } : outside };
+        sub: range, time: m.arrival > now ? { label: "Fremme kl.", value: hm(m.arrival), sub: Number.isFinite(m.toGo) ? `${fmt(m.toGo)} km tilbage` : `om ${tfDuration(m.arrival - now)}` } : outside };
       break;
     default:
       o = { chip: "Ude", tone: "idle", title: m.placeName && m.placeName !== "Ude" ? m.placeName : "Parkeret ude", sub: line(range, seen), time: warm || outside };
@@ -407,7 +457,7 @@ export function tfInfo(m) {
  */
 const planFaceOf = (m) => !!(m.hasPlan && m.home && (m.plugged || m.cheap));
 export function tfCalm(m, face = "car") {
-  return face === "car" && !m.charging && !["charging", "away_charging", "driving"].includes(m.state);
+  return face === "car" && !m.charging && !["charging", "away_charging"].includes(m.state);
 }
 export function tfFlags(m) {
   const lock = m.cc?.lock?.obj?.state; const clim = m.cc?.climate?.obj?.state;
@@ -697,12 +747,13 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 .tf[data-calm]{--side:42%;column-gap:4px}
 .tf[data-calm][data-t3] .when{display:none}
 .tf[data-calm] .side{container-type:size}
-.tf[data-calm] .car{height:min(100cqh,calc(100cqw * 504 / 889));right:-8px;bottom:50%;transform:translateY(50%)}
+/* centred with top/bottom 0 + auto margins, not a transform: the entry fade must not move it (WebKit/iOS showed it half above the card) */
+.tf[data-calm] .car{height:min(100cqh,calc(100cqw * 504 / 889));right:-8px;top:0;bottom:0;margin:auto 0}
 /* many flags: icons only, so the row never runs under the car */
 .tf[data-calm] .chips:has(>:not([hidden])~:not([hidden])~:not([hidden])) .c:not(.bad) span{display:none}
 .tf[data-calm] .chips:has(>:not([hidden])~:not([hidden])~:not([hidden])) .c:not(.bad){padding:0 5px}
 @container (max-width:420px){.tf[data-calm]{--side:34%}.t3{gap:4px}}
-@container (min-width:700px){.tf[data-calm]{--side:44%}.tf[data-calm] .side .car{height:min(100cqh,calc(100cqw * 504 / 889));bottom:50%;right:-8px}}
+@container (min-width:700px){.tf[data-calm]{--side:44%}.tf[data-calm] .side .car{height:min(100cqh,calc(100cqw * 504 / 889));top:0;bottom:0;right:-8px}}
 /* the question during an EV Ledger hold, over the whole card */
 .ask{position:absolute;inset:-10px -12px;z-index:5;display:grid;align-content:center;gap:4px;padding:8px 14px;cursor:default;
   background:color-mix(in srgb,var(--ha-card-background,var(--card-background-color,#fff)) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
@@ -759,7 +810,7 @@ class ThTeslaFrontCard extends HTMLElement {
     this._watch = [...new Set([c.battery, c.range, c.charging, c.charger_power, c.energy_added, c.charge_finish, c.plugged, c.charger_mode, c.location, c.lock, c.sentry,
       c.inside_temperature, c.shift_state, c.away_charger_power, c.away_energy_added, c.energy_today, c.cost_today, c.energy_month, c.cost_per_km, c.efficiency,
       typeof c.target_soc === "string" ? c.target_soc : "", ...Object.values(ids),
-      c.charger_info, c.charging_session, c.public_price, c.needs_price, c.outside_temperature, c.odometer, c.last_update, c.speed, c.destination, c.arrival_time,
+      c.charger_info, c.charging_session, c.public_price, c.needs_price, c.outside_temperature, c.odometer, c.last_update, c.asleep, c.online, c.speed, c.destination, c.arrival_time,
       c.distance_to_arrival, ...(c.phase_currents || []), ...Object.values(c.cc || {}).flat(), ...(c.tpms || []).map(([id]) => id), ...Object.values(c.ready_schedule || {})].filter((x) => typeof x === "string" && x.includes(".")))];
     this._sig = "";
     if (this._hass) this._update();
@@ -815,7 +866,7 @@ class ThTeslaFrontCard extends HTMLElement {
             <span class="soc"><span><span data-r="soc" data-ct="soc" data-v="0">–</span><small>%</small></span><i data-r="est" hidden>ca.</i></span></div>
           <div class="txt" data-r="txt"><div class="t1"><span data-r="title"></span><span class="kw" data-r="kwBox" hidden>· <span data-r="kw" data-ct="kw" data-d="1" data-v="0">0</span> kW</span></div>
             <div class="t2"><span class="chip" data-r="chip"><b></b><span data-r="chipT"></span></span><span data-r="sub"></span></div>
-            <div class="t3" data-r="t3" hidden><ha-icon icon="mdi:clock-check-outline"></ha-icon><span><b data-r="t3L"></b> <span data-r="t3V"></span><span data-r="t3S"></span></span></div></div>
+            <div class="t3" data-r="t3" hidden><ha-icon data-r="t3I" icon="mdi:clock-check-outline"></ha-icon><span><b data-r="t3L"></b> <span data-r="t3V"></span><span data-r="t3S"></span></span></div></div>
         </div>
         <div class="faces" data-r="faces" data-rv>
           <div class="face fp" data-face="plan" data-r="fp">
@@ -845,7 +896,7 @@ class ThTeslaFrontCard extends HTMLElement {
           <div class="dots" data-r="dots"><button type="button" data-face-to="plan" aria-label="Ladeplan"></button><button type="button" data-face-to="car" aria-label="Bil"></button></div>
         </div>
       </div>
-      <div class="side" data-rv>
+      <div class="side">
         <div class="when" data-r="when"><small data-r="whenL"></small><b data-r="whenV"></b><em data-r="whenS"></em></div>
         <div class="car" data-r="car"><i class="road" aria-hidden="true"></i><img data-r="img" alt="" decoding="async"><svg class="cable" data-r="cable" hidden aria-hidden="true"><path class="cb" pathLength="1"/><path class="cf" pathLength="1"/><circle class="cp" r="5"/></svg></div>
       </div>
@@ -944,12 +995,15 @@ class ThTeslaFrontCard extends HTMLElement {
     // calm: the "Klar kl." moves into the text block, so the side is the car's alone (Claude AI, 2026-12-05)
     // calm footer (Claude AI, 2026-12-05; user: same look as the front consumption tiles): a thin line under the battery,
     // then one quiet fact – the ready time, or else whether the cable is in.
-    const t3 = calm ? tx.time || { label: "Ladekabel", value: m.plugged ? "Sat i" : "Ikke sat i" } : null;
+    // The footer follows the situation: driving, parked away, at home (tfFooter).
+    const t3 = calm ? tfFooter(m, tx, now) : null;
     const t3Home = calm ? r.main : r.txt;
     if (r.t3.parentNode !== t3Home) t3Home.appendChild(r.t3);
-    r.t3.hidden = !t3; this._attr(tf, "data-t3", calm && tx.time ? "" : null);
-    if (t3) { this._set("t3L", t3.label); this._set("t3V", t3.value); this._set("t3S", t3.sub ? ` · ${t3.sub}` : ""); }
-    this._set("sub", calm && kwh && tx.sub ? tx.sub.replace(/^([^·]*?km)/, `$1 · ${kwh}`) : tx.sub);
+    r.t3.hidden = !t3; this._attr(tf, "data-t3", calm || null);
+    if (t3) { this._attr(r.t3I, "icon", t3.icon); this._set("t3L", t3.label); this._set("t3V", t3.value); this._set("t3S", t3.sub ? ` · ${t3.sub}` : ""); }
+    // calm: "set … siden" moves out of the line; the footer tells when (Claude AI, 2026-12-05)
+    const sub = calm && tx.sub ? tx.sub.split(" · ").filter((x) => !x.startsWith("set ")).join(" · ") : tx.sub;
+    this._set("sub", calm && kwh && sub ? sub.replace(/^([^·]*?km)/, `$1 · ${kwh}`) : sub);
     // one background line per charging phase (Claude AI, 2026-12-05)
     tfPhases(this._hass, c, m).forEach((ph, i) => { const el = r[`ph${i}`]; if (!el) return;
       const f = Math.max(0, Math.min(1, ph.a / 16));
@@ -1190,7 +1244,9 @@ class ThTeslaFrontCard extends HTMLElement {
     for (const el of this._r.blks.children) try { el.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }], { duration: 1100, delay: base + 420, easing: EASE, fill: "backwards" }); } catch (e) { /* old browser */ }
     popIn([this._r.nowm, this._r.rdy, this._r.chip].filter((x) => !x.hidden), { base: base + 500, step: 90 });
     popIn([...this._r.chips.children].filter((x) => !x.hidden), { base: base + 300, step: 60 });
-    try { this._r.car.animate([{ opacity: 0, transform: "translateX(26px) scale(.96)", filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "none" }], { duration: 1100, delay: base + 120, easing: EASE, fill: "backwards" }); } catch (e) { /* old browser */ }
+    // the side only fades in: no rise, so the car is in its final spot from the first frame (Claude AI, 2026-12-05)
+    try { root.querySelector(".side").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: base, easing: EASE, fill: "backwards" }); } catch (e) { /* old browser */ }
+    try { this._r.car.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1100, delay: base + 120, easing: EASE, fill: "backwards" }); } catch (e) { /* old browser */ }
     if (!this._r.cable.hasAttribute("hidden")) this._drawCable(base + 500);
   }
 

@@ -20,7 +20,7 @@ const context = {
   Intl, Date, Promise, Math, Number, String, Object, Array, Set, Map, JSON, console: { info() {}, log: console.log },
 };
 vm.runInNewContext(`${out.outputFiles[0].text}\nthis.TF = TF;`, context);
-const { tfConfig, tfModel, tfTexts, tfInfo, tfActions, tfTimeline, tfDuration, tfCheapest, tfAgo, tfCc, tfNextFace, tfTank, tfCableState, tfCalm, tfFlags } = context.TF;
+const { tfConfig, tfModel, tfTexts, tfInfo, tfActions, tfTimeline, tfDuration, tfCheapest, tfAgo, tfCc, tfNextFace, tfTank, tfCableState, tfCalm, tfFlags, tfFooter } = context.TF;
 const Card = registry.get("th-tesla-front-card");
 assert.ok(Card, "the card registers");
 
@@ -438,4 +438,33 @@ console.log("th-tesla-front-card: ok");
   assert.equal(on(tfPhases(H("15", "15", "15"), pc, { home: true, charging: true, kw: 11 })), "true,true,true", "3 phases");
   assert.equal(on(tfPhases(H("0.3", "0.3", "0.3"), pc, { home: true, charging: false })), "false,false,false", "standby trickle stays still");
   assert.equal(on(tfPhases(H("x", "x", "x", 1), { charger_power: "sensor.cp" }, { home: false, charging: true, kw: 7 })), "true,false,false", "the car's phase count away");
+}
+
+// --- the calm footer follows the situation (Claude AI, 2026-12-05) ---
+{
+  const fc = tfConfig({ ...config, shift_state: "sensor.car_shift_state", speed: "sensor.car_speed", last_update: "sensor.car_seen" });
+  assert.equal(fc.asleep, "binary_sensor.car_asleep");
+  const zone = { "zone.home": s("1", { latitude: 56.0, longitude: 10.0 }), "zone.arbejde": s("0", { friendly_name: "Arbejde" }) };
+  const F = (over) => { const m = tfModel({ states: { ...states(), ...zone, "sensor.car_shift_state": s("P"), ...over } }, fc, now); return [m.state, tfFooter(m, tfTexts(m, now), now)]; };
+  const txt = (f) => [f.label, f.value, f.sub].filter(Boolean).join(" ");
+  const away = { "device_tracker.car": s("not_home"), "binary_sensor.car_plugged": s("off"), "sensor.car_charge_status": s("disconnected") };
+  let [st, f] = F({ ...away, "sensor.car_shift_state": s("D"), "sensor.car_speed": s(62), "device_tracker.car": s("not_home", { latitude: 56.1, longitude: 10.0, heading: 180 }) });
+  assert.equal(st, "driving"); assert.equal(f.icon, "mdi:speedometer"); assert.equal(txt(f), "Kører 62 km/t på vej hjem · 11 km");
+  [, f] = F({ ...away, "sensor.car_shift_state": s("D"), "sensor.car_speed": s(80), "device_tracker.car": s("Arbejde", { latitude: 56.1, longitude: 10.0, heading: 0 }) });
+  assert.equal(txt(f), "Kører 80 km/t Arbejde");
+  [, f] = F({ "sensor.car_charge_status": s("charging"), "sensor.car_charging": s("charging"), "sensor.car_power": s(7.4, { unit_of_measurement: "kW" }) });
+  assert.equal(f.icon, "mdi:battery-charging"); assert.match(txt(f), /^Lader 7,4 kW/);
+  [, f] = F({});
+  assert.equal(f.icon, "mdi:timer-sand"); assert.equal(f.label, "Lader kl."); assert.equal(f.value, "01.00");
+  [st, f] = F({ "sensor.car_battery": s(80), "sensor.car_charge_status": { ...s("done", { blocks: [] }), last_changed: iso(now - 2 * H) }, "sensor.car_next_charge_start": s("unknown", { blocks: [] }) });
+  assert.equal(f.icon, "mdi:battery-check"); assert.equal(txt(f), "Færdig kl. 20.00 80 %");
+  [, f] = F({ ...away, "device_tracker.car": { ...s("Arbejde"), last_changed: iso(now - 3 * H) } });
+  assert.equal(f.icon, "mdi:map-marker-outline"); assert.equal(txt(f), "Parkeret Arbejde siden 19.00");
+  [, f] = F({ ...away, "binary_sensor.car_asleep": s("on"), "sensor.car_seen": s(iso(now - 1 * H)), "device_tracker.car": s("Arbejde") });
+  assert.equal(f.icon, "mdi:sleep"); assert.equal(txt(f), "Sover Arbejde · sidst set 21.00");
+  [, f] = F({ "binary_sensor.car_plugged": s("off"), "sensor.car_charge_status": s("disconnected", { car_plugged_in: false }) });
+  assert.equal(f.icon, "mdi:car-outline"); assert.equal(f.label, "Parkeret hjemme");
+  [, f] = F({ "binary_sensor.car_plugged": s("off"), "sensor.car_charge_status": s("disconnected", { car_plugged_in: false }), "binary_sensor.car_asleep": s("on") });
+  assert.equal(f.label, "Sover");
+  assert.equal(tfCalm(tfModel({ states: { ...states(away), "sensor.car_shift_state": s("D") } }, fc, now), "car"), true, "driving is calm: the footer carries the trip");
 }
