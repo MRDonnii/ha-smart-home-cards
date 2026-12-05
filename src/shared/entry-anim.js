@@ -136,18 +136,65 @@ export function paint(root, store, enter, blocks = '') {
   }
 }
 
-const shown = h => { if (!h.isConnected || (h.getClientRects && !h.getClientRects().length)) return false; const r = h.getBoundingClientRect(); return r.bottom > 0 && r.top < (innerHeight || 1e4); };
+// A host counts as shown when it is laid out with a size and some of it is inside the window.
+const shown = h => {
+  if (!h.isConnected || (h.getClientRects && !h.getClientRects().length)) return false;
+  const r = h.getBoundingClientRect();
+  return (r.width > 0 || r.height > 0) && r.bottom > 0 && r.top < (innerHeight || 1e4);
+};
+const gone = h => !h.isConnected || (h.getClientRects && !h.getClientRects().length) || (() => { const r = h.getBoundingClientRect(); return !r.width && !r.height; })();
+
+// Every view activation is an entry (Claude AI, 2026-12-05). The observer alone missed entries: it only re-armed a
+// card when it reported it as hidden, and a card that left and came back without such a report (Home Assistant swapping
+// a cached view in and out between two observer updates, a paused/background page) stayed "already played" for good.
+// Now a change of the page path (Home Assistant's in-app navigation, the navbar, back/forward) re-arms every card that
+// already played. A card that is still on screen at that moment (the old view, until Home Assistant has swapped it out)
+// waits until it has left; a card that never leaves (it is on both pages) does not replay. Same path (a dialog, a query)
+// is not an entry. One listener for all cards; after a path change three short checks run, nothing while idle.
+const live = new Set();
+let lastPath = null, settle = [];
+const pathNow = () => { try { return location.pathname; } catch (e) { return ''; } };
+const checkAll = last => () => { for (const st of live) st.settle(last); };
+function onNav() {
+  const p = pathNow();
+  if (p === lastPath) return;
+  lastPath = p;
+  for (const st of live) st.rearm();
+  settle.forEach(clearTimeout);
+  settle = [setTimeout(checkAll(false), 60), setTimeout(checkAll(false), 300), setTimeout(checkAll(true), 900)];
+}
+function listen() {
+  if (lastPath !== null || typeof window === 'undefined' || !window.addEventListener) return;
+  lastPath = pathNow();
+  // capture: runs before Home Assistant handles the same event, so a card of the new view is never re-armed after it played
+  window.addEventListener('location-changed', onNav, true);
+  window.addEventListener('popstate', onNav, true);
+}
 
 /**
- * Calls `cb` when the host is shown: the first time, and again after the view was left (card disconnected, or its
- * view hidden with display:none) and shown again. Scrolling inside one page never re-triggers.
+ * Calls `cb` when the host is shown: the first time, and again on every view entry: after the page path changed
+ * (in-app navigation, back/forward), after the card was disconnected and attached again, and after its view was
+ * hidden (display:none / no size) and shown again. Scrolling inside one page never re-triggers, nor do hass updates.
  * poke() re-checks right away (call it after each render, so the first paint is already the start state).
+ * Setting `armed = true` in cb (content not ready yet) waits for the next poke().
  */
 export function onEnter(host, cb) {
-  const st = { armed: true, poke() { if (st.armed && shown(host)) { st.armed = false; cb(); } }, dispose() { if (io) io.disconnect(); io = null; st.armed = false; } };
+  listen();
   let io = null;
+  const st = {
+    armed: true, leaving: false,
+    poke() { if (st.armed && !st.leaving && shown(host)) { st.armed = false; cb(); } },
+    // path changed: play again on the next entry; a card still on screen first has to leave
+    rearm() { if (!st.armed) { st.armed = true; st.leaving = shown(host); } },
+    settle(last) {
+      if (st.leaving) { if (!shown(host)) st.leaving = false; else if (last) { st.leaving = false; st.armed = false; } return; }
+      st.poke();
+    },
+    dispose() { if (io) io.disconnect(); io = null; st.armed = false; st.leaving = false; live.delete(st); },
+  };
+  live.add(st);
   if (typeof IntersectionObserver !== 'undefined') {
-    io = new IntersectionObserver(en => { for (const e of en) { if (e.isIntersecting) st.poke(); else if (host.getClientRects && !host.getClientRects().length) st.armed = true; } });
+    io = new IntersectionObserver(en => { for (const e of en) { if (e.isIntersecting) st.poke(); else if (gone(host)) { st.armed = true; st.leaving = false; } } });
     io.observe(host);
   }
   return st;

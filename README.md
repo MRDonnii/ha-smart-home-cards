@@ -215,6 +215,8 @@ The pictures below are made with neutral example data.
 2. `connectedCallback`: `this._ea = {}; this._en = onEnter(this, () => paint(root, this._ea, true)); this._en.poke();` and `disconnectedCallback`: `this._en?.dispose();`
 3. After each render: `if (!this._en.armed) paint(root, this._ea, false); this._en.poke();`
 
+When it plays: on every view entry. A change of the page path (Home Assistant's in-app navigation, the navbar, back/forward) re-arms every card, a card that is disconnected and attached again or hidden (`display:none`) and shown again is re-armed too, and a re-armed card plays as soon as it is on screen. Scrolling, hass updates, dialogs and query changes (same path) never replay it, and a card that stays on screen across a navigation does not replay.
+
 Cards whose text is written by existing code can skip the markup: `countText(el)` counts the first number in an element's text up and writes the original text back at the end, `popIn(els)` pops small parts in, `waveDelay(card)` gives a delay by screen position so separate cards enter as one wave, `reveal(els, { blur: false })` is the cheaper slide-in for many tiles, and `growBars(root, sel, delay, 'y')` grows bars without a `data-gr` marker.
 
 Used by `ha-ev-simple-card`, `th-security-card` and the front page cards: `ha-home-header-card(-front)`, `ha-home-status-card`, `ha-home-summary-card`, `ha-person-overview-card`, `ha-tesla-glance-card` and `th-electricity-price-card`.
