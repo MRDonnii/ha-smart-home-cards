@@ -424,6 +424,47 @@ class HaCalefaFlowCard extends HTMLElement {
     import("../../shared/chart-hover.js")
       .then(({ chartHover }) => chartHover(this.shadowRoot, ".cf-chart", (box, fraction) => this._todayPoint(box, fraction)))
       .catch(() => {});
+    // Entry animation (Claude AI, 2026-12-05): on view entry the stage and tiles slide in, the numbers count up and
+    // the callouts and today chart wipe in. Loaded with import() for the same reason as chart-hover.
+    import("../../shared/entry-anim.js")
+      .then((mod) => { this._eaMod = mod; if (this.isConnected) this._eaArm(); })
+      .catch(() => {});
+  }
+
+  _eaArm() {
+    this._en?.dispose();
+    this._en = this._eaMod.onEnter(this, () => this._eaEnter());
+    this._en.poke();
+  }
+
+  _eaHasToday() { return Object.values(this._todayRows || {}).some((rows) => rows.length); }
+
+  // Waits for the Calefa entities (registry lookup) and the first update, so the entry is not spent on dashes.
+  _eaEnter() {
+    if (!this._hass || !this._model || this._calefaPending) { this._en.armed = true; return; }
+    const { reveal, countText, growBars, waveDelay, animOn, EASE } = this._eaMod;
+    if (!animOn()) return;
+    const root = this.shadowRoot, base = waveDelay(this);
+    this._eaAt = performance.now();
+    // Opacity only on the stage and tiles: _layout() measures them, a transform would bake an offset into the callouts.
+    const fade = (el, delay) => { try { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, delay, easing: EASE, fill: "backwards" }); } catch (e) { /* no WAAPI */ } };
+    const stage = root.querySelector(".cf-stage");
+    if (stage) fade(stage, base);
+    const tiles = [...root.querySelectorAll(".cf-side .cf-tile")];
+    tiles.forEach((tile, i) => {
+      const delay = base + 80 + Math.min(i, 10) * 60;
+      fade(tile, delay);
+      countText(tile.querySelector("[data-num]"), { delay: delay / 3 });
+    });
+    root.querySelectorAll(".cf-delta b").forEach((el) => countText(el, { delay: base / 3 + 150 }));
+    growBars(root, ".cf-callouts", base + 250, "clip");
+    const today = this._refs.today;
+    if (today) {
+      const stats = [...today.querySelectorAll(".cf-stat")];
+      reveal(stats, { base: base + 200, blur: false });
+      stats.forEach((stat) => stat.querySelectorAll("strong > b, span > b").forEach((el) => countText(el, { delay: (stat._eaDelay || 0) / 3 })));
+      if (this._eaHasToday()) growBars(today, ".cf-chart svg", base + 300, "clip"); else this._eaChartWait = true;
+    }
   }
 
   static getStubConfig(hass) {
@@ -479,7 +520,9 @@ class HaCalefaFlowCard extends HTMLElement {
     if (!connection?.sendMessagePromise || connection === this._registryConnection) return;
     this._registryConnection = connection;
     const source = this._sourceConfig;
+    this._calefaPending = true;
     calefaRegistry(this._hass).then((rows) => {
+      this._calefaPending = false;
       if (this._sourceConfig !== source || this._hass?.connection !== connection) return;
       const entries = calefaEntries(rows);
       const entry = source.calefa_entry || (entries.length === 1 ? entries[0] : "");
@@ -515,7 +558,8 @@ class HaCalefaFlowCard extends HTMLElement {
         this._build();
         this._update();
       }
-    }).catch(() => { if (this._hass?.connection === connection) this._registryConnection = null; });
+      this._en?.poke();
+    }).catch(() => { this._calefaPending = false; this._en?.poke(); if (this._hass?.connection === connection) this._registryConnection = null; });
   }
 
   get hass() { return this._hass; }
@@ -534,9 +578,12 @@ class HaCalefaFlowCard extends HTMLElement {
     }
     this._observeLayout();
     requestAnimationFrame(() => this._layout());
+    if (this._eaMod) this._eaArm();
   }
 
   disconnectedCallback() {
+    this._en?.dispose();
+    this._en = null;
     this._observer?.disconnect();
     this._observer = null;
     this._resizeObserver?.disconnect();
@@ -981,6 +1028,7 @@ class HaCalefaFlowCard extends HTMLElement {
     this._applyToday();
     this._renderFaults();
     if (this._displayOpen) this._renderDisplay();
+    this._en?.poke();
   }
 
   _metricValue(id, model) {
@@ -1369,6 +1417,11 @@ class HaCalefaFlowCard extends HTMLElement {
     const total = basis.reduce((sum, value) => sum + value, 0);
     const label = `Forbrug pr. time i dag, i alt ${this._formatNumber(total, 1)} kWh${perKwh !== null ? `, ${this._formatNumber(total * perKwh, 2)} kr` : ""}`;
     if (this._refs["today-chart"].getAttribute("aria-label") !== label) this._refs["today-chart"].setAttribute("aria-label", label);
+    // History that arrives just after the entry still wipes in.
+    if (this._eaChartWait && this._eaHasToday()) {
+      this._eaChartWait = false;
+      if (performance.now() - this._eaAt < 2000) this._eaMod.growBars(this._refs.today, ".cf-chart svg", 0, "clip");
+    }
   }
 
   // The hour under the pointer: its kWh (split into heating and hot water when stacked) and the accumulated price.

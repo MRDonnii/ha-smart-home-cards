@@ -1,6 +1,7 @@
 import "./ha-card-list-editor.js";
 import { AIR_COLORS, airQuality, pm25Rank } from "../shared/air-quality.js";
 import { chartHover, nearestPoint, hoverTime } from "../../shared/chart-hover.js";
+import { onEnter, reveal, countText, growBars, waveDelay, animOn } from "../../shared/entry-anim.js";
 
 // 3.0.0 – rumoversigt med levende rumstatus, status-chips,
 // hurtigknapper (tryk = skift, hold = detaljer), lysfarve-glød, filtre og animationer.
@@ -56,7 +57,7 @@ const STYLE = `
 *{box-sizing:border-box}button{font:inherit;color:inherit;margin:0}
 .shell{position:relative;overflow:hidden;padding:26px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:30px;background:radial-gradient(110% 80% at 100% 0%,color-mix(in srgb,var(--brand) 11%,transparent),transparent 45%),radial-gradient(70% 60% at 0% 100%,color-mix(in srgb,var(--brand) 5%,transparent),transparent 60%),var(--dashboard-card-bg,var(--ha-card-background,var(--card-background-color,#14171c)));box-shadow:var(--dashboard-shadow-deep,0 20px 50px rgba(0,0,0,.3))}
 .shell::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;background-image:linear-gradient(rgba(255,255,255,.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.02) 1px,transparent 1px);background-size:42px 42px;-webkit-mask-image:linear-gradient(180deg,#000,transparent 70%);mask-image:linear-gradient(180deg,#000,transparent 70%)}
-.top{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:22px;animation:fadeUp .7s var(--ease) backwards}
+.top{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:22px}
 .eyebrow{display:flex;align-items:center;gap:10px;color:var(--brand);font-size:11px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
 .live{position:relative;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 12px var(--ok)}
 .live::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--ok);animation:ping 2.4s cubic-bezier(0,0,.2,1) infinite}
@@ -79,7 +80,7 @@ h1{margin:8px 0 4px;font-size:clamp(28px,3vw,42px);font-weight:800;line-height:1
 .pill.sel .pi{background:var(--pc,var(--brand));color:#fff}
 .bump{animation:bump .5s var(--ease)}
 .grid{position:relative;display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:14px}
-.tile{--accent:var(--brand);--bc:var(--accent);--lrgb:255,190,110;--level:0;position:relative;isolation:isolate;min-width:0;container:tile / inline-size;border:1px solid color-mix(in srgb,var(--line) 80%,transparent);border-radius:24px;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 20%,transparent) 0%,color-mix(in srgb,var(--accent) 4%,transparent) 55%),color-mix(in srgb,var(--primary-text-color) 6%,transparent);box-shadow:0 6px 18px -8px rgba(0,0,0,.25);overflow:hidden;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;transition:transform .35s var(--ease),border-color .35s,box-shadow .35s,opacity .35s,filter .35s;animation:tileIn .75s var(--ease) backwards;animation-delay:calc(var(--i) * 55ms + 80ms)}
+.tile{--accent:var(--brand);--bc:var(--accent);--lrgb:255,190,110;--level:0;position:relative;isolation:isolate;min-width:0;container:tile / inline-size;border:1px solid color-mix(in srgb,var(--line) 80%,transparent);border-radius:24px;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 20%,transparent) 0%,color-mix(in srgb,var(--accent) 4%,transparent) 55%),color-mix(in srgb,var(--primary-text-color) 6%,transparent);box-shadow:0 6px 18px -8px rgba(0,0,0,.25);overflow:hidden;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent;transition:transform .35s var(--ease),border-color .35s,box-shadow .35s,opacity .35s,filter .35s}
 .tile::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:radial-gradient(320px circle at var(--mx,50%) var(--my,-30%),color-mix(in srgb,var(--accent) 17%,transparent),transparent 62%);opacity:0;transition:opacity .45s;pointer-events:none}
 .tile:focus-visible{box-shadow:0 0 0 2px var(--brand)}
 .tile.press{transform:scale(.985)}
@@ -88,7 +89,7 @@ h1{margin:8px 0 4px;font-size:clamp(28px,3vw,42px);font-weight:800;line-height:1
 .tile>i:first-of-type{top:var(--spark-top,0)!important;bottom:var(--spark-bottom,0)!important}.tile>span:last-of-type{top:max(2px,calc(var(--spark-top,0px) - 26px))!important}
 .tile.lit{border-color:color-mix(in srgb,rgb(var(--lrgb)) calc(18% + var(--level) * 30%),color-mix(in srgb,var(--line) 52%,transparent))}
 .tile.alarm{border-color:color-mix(in srgb,var(--bad) 58%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 22%,transparent),0 0 34px color-mix(in srgb,var(--bad) 13%,transparent)}
-.tile.critical{animation:tileIn .75s var(--ease) backwards,alarm 1.6s ease-in-out infinite}
+.tile.critical{animation:alarm 1.6s ease-in-out infinite}
 .grid[data-filter] .tile:not(.match){opacity:.24;filter:saturate(.25);transform:scale(.97)}
 .grid[data-filter] .tile.match{border-color:color-mix(in srgb,var(--accent) 60%,transparent)}
 .glow{position:absolute;z-index:-1;top:-44%;right:-30%;width:84%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(var(--lrgb),.5) 0%,rgba(var(--lrgb),.16) 36%,transparent 66%);opacity:0;scale:.55;transition:opacity 1s ease,scale 1s var(--ease),background 1s;pointer-events:none}
@@ -96,7 +97,6 @@ h1{margin:8px 0 4px;font-size:clamp(28px,3vw,42px);font-weight:800;line-height:1
 .spark{position:absolute;left:0;right:0;bottom:64px;z-index:-1;width:100%;height:76px;opacity:.6;pointer-events:none;transition:opacity .45s;overflow:visible}
 .spark .stroke{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 4px var(--accent))}
 .spark .s0{stop-color:var(--accent);stop-opacity:.42}.spark .s1{stop-color:var(--accent);stop-opacity:0}
-.spark.draw{animation:draw 1.8s cubic-bezier(.45,0,.2,1) backwards;animation-delay:calc(var(--i) * 55ms + 250ms)}
 .in{position:relative;display:grid;grid-template-rows:auto 1fr auto;gap:12px;min-height:238px;height:100%;padding:18px}
 .head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:12px}
 .badge{position:relative;display:grid;place-items:center;width:46px;height:46px;border-radius:15px;background:color-mix(in srgb,var(--accent) 24%,transparent);color:color-mix(in srgb,var(--accent) 85%,var(--primary-text-color));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 40%,transparent);transition:background .4s,color .4s}
@@ -191,14 +191,11 @@ h1{margin:8px 0 4px;font-size:clamp(28px,3vw,42px);font-weight:800;line-height:1
 @container roomcard (max-width:300px){.grid{grid-template-columns:1fr}}
 @container tile (max-width:250px){.in{gap:9px;min-height:214px;padding:12px}.head{grid-template-columns:auto minmax(0,1fr);gap:9px}.badge{width:36px;height:36px;border-radius:12px}.badge ha-icon{--mdc-icon-size:20px}.name{font-size:14.5px}.line{gap:5px;margin-top:3px;font-size:10.5px}.clim{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:6px;text-align:left}.temp{font-size:27px}.tu{font-size:13px}.meta{gap:6px;margin-top:0;font-size:10.5px}.chip{height:24px;gap:5px;padding:0 8px 0 6px;font-size:10px}.chips .chip:nth-child(n+3){display:none}.acts{gap:6px}.btn{width:34px;height:34px;border-radius:11px}.btn ha-icon{--mdc-icon-size:18px}.btn.light{min-width:34px;gap:6px;padding:0 9px 0 7px}.btn.light .ll{display:none}.lv{font-size:11px}.btn.opt{display:none}.btn.off{margin-left:-6px}.btn.off.show{width:34px;margin-left:0}.btn.armed{padding:0 9px}.btn .arm{font-size:10px}.spark{bottom:50px;height:60px}.glow{width:120%;top:-40%;right:-55%}}
 @container tile (max-width:170px){.btn.light .lv{display:none}.btn.light{flex:0 0 34px;justify-content:center;padding:0}}
-@keyframes tileIn{from{opacity:0;transform:translateY(18px) scale(.97)}}
-@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}}
 @keyframes chipIn{from{opacity:0;transform:translateY(5px) scale(.88)}}
 @keyframes chipOut{to{opacity:0;transform:scale(.85)}}
 @keyframes ping{0%{transform:scale(1);opacity:.75}80%,100%{transform:scale(2.6);opacity:0}}
 @keyframes ring{0%{transform:scale(1);opacity:.75}100%{transform:scale(1.6);opacity:0}}
 @keyframes breathe{0%,100%{scale:1}50%{scale:1.1}}
-@keyframes draw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @keyframes bump{0%{transform:none}35%{transform:translateY(-3px) scale(1.06)}100%{transform:none}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes orbit{to{--hro-a:360deg}}
@@ -285,6 +282,12 @@ class HaHomeRoomOverviewCard extends HTMLElement {
   getCardSize() { return 12; }
 
   connectedCallback() {
+    // Entry animation through the shared module (Claude AI, 2026-12-05): replaces the old CSS tileIn/fadeUp/draw,
+    // plays on view entry only and waits for the first real update.
+    this._ea = this._ea || {};
+    this._en?.dispose();
+    this._en = onEnter(this, () => this._enter());
+    if (this._eaReady) this._en.poke();
     if (!this._tick) this._tick = setInterval(() => { this._update(); this._loadHistory(); }, 30000);
     if (this._built && this._hass) this._schedule();
   }
@@ -292,6 +295,28 @@ class HaHomeRoomOverviewCard extends HTMLElement {
   disconnectedCallback() {
     clearInterval(this._tick);
     this._tick = null;
+    this._en?.dispose();
+    this._en = null;
+  }
+
+  _enter() {
+    if (!this._eaReady) { this._en.armed = true; return; }
+    if (!animOn()) return;
+    const base = waveDelay(this), now = performance.now();
+    this._eaAt = now;
+    reveal([this.shadowRoot.querySelector(".top")], { base, blur: false });
+    reveal(this._tiles.map((t) => t.el), { base: base + 80, step: 55, max: 12, blur: false });
+    const count = (el, delay) => {
+      if (!el || !el.textContent) return;
+      el._eaTo = el.textContent; el._eaUntil = now + delay + 1500;
+      countText(el, { delay });
+    };
+    Object.values(this._pills).forEach((pill) => count(pill.querySelector("b"), base / 3));
+    this._tiles.forEach((t) => {
+      const delay = (t.el._eaDelay || 0) / 3;
+      [t.tv, t.humB, t.tgtB, t.lv].forEach((el) => count(el, delay));
+      if (t.sparkDrawn) growBars(t.el, ".spark", (t.el._eaDelay || 0) + 170, "clip");
+    });
   }
 
   _normalize(room, index) {
@@ -644,6 +669,7 @@ class HaHomeRoomOverviewCard extends HTMLElement {
 
   _update() {
     if (!this._built || !this._hass) return;
+    this._eaReady = true;
     const models = this._rooms.map((room) => {
       try { return this._model(room); } catch (err) { console.warn("Room overview:", room.name, err); return null; }
     });
@@ -652,10 +678,12 @@ class HaHomeRoomOverviewCard extends HTMLElement {
       if (!model) return;
       try { this._patchTile(this._tiles[index], model); } catch (err) { console.warn("Room overview:", model.room.name, err); }
     });
+    this._en?.poke();
   }
 
   _setText(el, text, bump = false) {
     if (!el || el.textContent === text) return;
+    if (el._eaTo === text && el._eaUntil > performance.now()) return; // still counting up to this text
     const had = el.textContent !== "" && el.textContent !== "–";
     el.textContent = text;
     if (bump && had) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); }
@@ -874,7 +902,8 @@ class HaHomeRoomOverviewCard extends HTMLElement {
     t.stroke.setAttribute("points", line);
     t.area.setAttribute("d", `M${coords[0][0].toFixed(2)},40 L${line.replace(/ /g, " L")} L100,40 Z`);
     t.spark.style.display = "";
-    if (!t.sparkDrawn) { t.sparkDrawn = true; t.spark.classList.add("draw"); }
+    // History that arrives just after the entry still draws in; later it simply appears.
+    if (!t.sparkDrawn) { t.sparkDrawn = true; if (this._eaAt && performance.now() - this._eaAt < 1500) growBars(t.el, ".spark", 0, "clip"); }
   }
 
   async _loadHistory() {

@@ -8,6 +8,7 @@ import { afterheatLevelOf, afterheatReadback, valvePercentOf } from "./afterheat
 import { FROST_LOCK_BLOCKED, coolBlocked, frostLockOf, frostRefusal } from "./frostlock";
 import { ArrowRight, CloudFog, Flame, Gauge, Leaf, Roof, Snowflake, Wind, Zap } from "./icons";
 import css from "./webui.css";
+import { entryArm, type Entry } from "./entry";
 
 // The HCH5 Control WebUI overview (frontend-v2 OverviewPage) as a Home
 // Assistant card. The Pi stays source of truth: every button calls the
@@ -760,7 +761,15 @@ function Overview({ hass, config, host }: { hass: Hass; config: Config; host: HT
   );
 }
 
+/** Calls `cb` after every React commit (the entry animation pokes from here, once the content is in the DOM). */
+function AfterCommit({ cb }: { cb: () => void }) {
+  useEffect(cb);
+  return null;
+}
+
 class DanthermLiveCard extends HTMLElement {
+  private entry: Entry | null = null;
+  private readonly pokeEntry = () => this.entry?.poke();
   private config: Config | null = null;
   private hassValue: Hass | null = null;
   private root: Root | null = null;
@@ -804,7 +813,14 @@ class DanthermLiveCard extends HTMLElement {
       shadow.append(style, card);
       this.root = createRoot(card);
     }
+    this.entry?.dispose();
+    this.entry = entryArm(this);
     this.renderCard();
+  }
+
+  disconnectedCallback() {
+    this.entry?.dispose();
+    this.entry = null;
   }
 
   // The React tree is kept while HA hides the tab, so the animations and a
@@ -812,7 +828,7 @@ class DanthermLiveCard extends HTMLElement {
   getCardSize() { return 14; }
 
   private renderCard() {
-    if (this.root && this.hassValue && this.config) this.root.render(this.config.variant === "smartdash" ? <SmartdashCompact hass={this.hassValue} config={this.config}/> : <Overview hass={this.hassValue} config={this.config} host={this}/>);
+    if (this.root && this.hassValue && this.config) this.root.render(<>{this.config.variant === "smartdash" ? <SmartdashCompact hass={this.hassValue} config={this.config}/> : <Overview hass={this.hassValue} config={this.config} host={this}/>}<AfterCommit cb={this.pokeEntry}/></>);
   }
 }
 
