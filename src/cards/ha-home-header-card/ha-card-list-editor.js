@@ -43,6 +43,7 @@ class HACardListEditor extends HTMLElement {
     this._configSig = sig;
     this._render();
   }
+  get definition() { return this._definition; }
   set definition(value) { this._definition = value || { roots: [], collections: [] }; this._render(); }
 
   _sig(value) {

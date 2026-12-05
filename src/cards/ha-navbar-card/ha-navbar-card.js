@@ -1,3 +1,4 @@
+import { editorConfigChanged } from "../../shared/editor-config.js";
 const VERSION = "0.11.0";
 
 /* ha-navbar-card
@@ -1109,7 +1110,7 @@ class HaNavbarCardEditor extends HTMLElement {
   setConfig(config) {
     this._config = JSON.parse(JSON.stringify(config || {}));
     if (!Array.isArray(this._config.routes)) this._config.routes = [];
-    this._render();
+    editorConfigChanged(this, this._config) && this._render();
   }
 
   set hass(hass) {

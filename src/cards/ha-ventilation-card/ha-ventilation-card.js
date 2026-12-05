@@ -872,7 +872,7 @@ class HAVentilationCard extends HTMLElement {
 }
 
 class HAVentilationCardEditor extends HTMLElement {
-  setConfig(config) { this._config = config || {}; this._render(); }
+  setConfig(config) { this._config = config || {}; if (this._form) this._form.data = this._config; else this._render(); }
   set hass(hass) { this._hass = hass; if (this._form) this._form.hass = hass; }
   _render() {
     if (!this._config) return;

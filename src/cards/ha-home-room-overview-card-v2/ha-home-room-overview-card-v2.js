@@ -1,10 +1,11 @@
+import { editorConfigChanged } from "../../shared/editor-config.js";
 const ROOM_V2_VERSION = "2.0.0";
 
 const ROOM_V2_ACTIVE = new Set(["on", "open", "opening", "playing", "home", "heat", "cool"]);
 
 class HaHomeRoomOverviewCardV2Editor extends HTMLElement {
-  setConfig(config) { this.config = structuredClone(config || {}); this.render(); }
-  set hass(hass) { this._hass = hass; if (!this.childElementCount) this.render(); }
+  setConfig(config) { this.config = structuredClone(config || {}); editorConfigChanged(this, this.config) && this.render(); }
+  set hass(hass) { this._hass = hass; const editor = this.querySelector("ha-card-list-editor"); if (editor) editor.hass = hass; else if (!this.childElementCount) this.render(); }
   _emit() { this.dispatchEvent(new CustomEvent("config-changed", { bubbles: true, composed: true, detail: { config: structuredClone(this.config) } })); }
   render() {
     if (!this.config) return;

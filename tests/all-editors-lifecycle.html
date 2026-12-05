@@ -1,0 +1,38 @@
+<!doctype html><meta charset="utf-8"><title>All card editors DOM regression</title>
+<script type="module">
+const editors=[];
+const define=customElements.define.bind(customElements);
+customElements.define=(name,cls,...args)=>{if(name.endsWith('-editor'))editors.push(name);return define(name,cls,...args);};
+class Form extends HTMLElement { constructor(){super();this.attachShadow({mode:'open'}).innerHTML='<input><div hidden>Menu</div>';this.value='';} }
+for(const name of ['ha-entity-picker','ha-icon-picker','ha-form'])define(name,class extends Form{});
+await import('../dist/ha-smart-home-cards.js');
+const assert=(ok,message)=>{if(!ok)throw new Error(message);};
+const reverse=value=>Array.isArray(value)?value.map(reverse):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).reverse().map(k=>[k,reverse(value[k])])):value;
+const catalog=await (await fetch('../cards.json')).json();
+const configs=new Map();
+for(const card of catalog){const cls=customElements.get(card.slug);if(!cls?.getConfigElement)continue;const editor=await cls.getConfigElement();if(editor?.localName)configs.set(editor.localName,{editor,config:{...cls.getStubConfig?.(),type:'custom:'+card.slug}});}
+const results=[];
+const findControl=root=>{const direct=root.querySelector('input,textarea,select,ha-form,ha-entity-picker');if(direct)return direct;for(const child of root.querySelectorAll('*'))if(child.shadowRoot){const control=findControl(child.shadowRoot);if(control)return control;}return null;};
+for(const tag of editors){
+ const editor=configs.get(tag)?.editor || document.createElement(tag), config={title:'Test',...configs.get(tag)?.config};
+ if(tag==='ha-card-list-editor')editor.definition={roots:[{key:'title',label:'Title'},{key:'entity',label:'Entity',type:'entity'}],collections:[]};
+ const hass={states:{},language:'en',locale:{language:'en'},entities:{},devices:{},areas:{},user:{name:'Test'},localize:()=>'',callWS:async()=>[],connection:{sendMessagePromise:async()=>[]}};
+ editor.setConfig(structuredClone(config));editor.hass=hass;document.body.append(editor);
+ await new Promise(resolve=>setTimeout(resolve,30));
+ editor.addEventListener('config-changed',event=>{if(event.composedPath()[0]===editor){Object.assign(config,event.detail.config);editor.setConfig(reverse(structuredClone(event.detail.config)));}});
+ const root=editor.shadowRoot||editor;
+ const node=findControl(root);
+ assert(node,tag+': mounted controls');
+ node.focus();
+ for(let i=0;i<20;i++){editor.hass={...hass,states:{'sensor.unrelated':{state:String(i)}}};editor.setConfig(reverse(structuredClone(config)));}
+ assert(findControl(root)===node,tag+': state/config updates preserve controls');
+ // Exercise each editor's own native change handler, rather than a synthetic config-changed.
+ let changes=0;editor.addEventListener('config-changed',()=>changes++);
+ if(node.localName==='ha-form')node.dispatchEvent(new CustomEvent('value-changed',{detail:{value:{...node.data,title:'Edited'}},bubbles:true,composed:true}));
+ else if(node.localName==='ha-entity-picker')node.dispatchEvent(new CustomEvent('value-changed',{detail:{value:'sensor.new'},bubbles:true,composed:true}));
+ else {if(node.type==='checkbox')node.checked=!node.checked;else if(node.localName==='select')node.selectedIndex=(node.selectedIndex+1)%node.options.length;else node.value=node.localName==='textarea'?'[]':'Edited';node.dispatchEvent(new Event('change'));}
+ if(tag!=='ha-home-status-card-editor' || node.localName!=='select') assert(findControl(root)===node,tag+': edit/echo preserves control');
+ results.push({tag,changes,passed:true});editor.remove();
+}
+window.result={passed:true,count:results.length,results};document.body.append(' PASS '+JSON.stringify(window.result));
+</script>

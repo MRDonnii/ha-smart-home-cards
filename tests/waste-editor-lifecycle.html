@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><title>Waste Journey editor DOM regression</title>
+<script type="module">
+// Stateful picker stand-in: a removed node loses its open menu, just like HA's picker.
+class Picker extends HTMLElement {
+  constructor() { super(); this.attachShadow({mode:'open'}).innerHTML='<input><div hidden>Entity menu</div>'; this.value=''; }
+  connectedCallback() { this.shadowRoot.querySelector('input').onclick=()=>{this.shadowRoot.querySelector('div').hidden=false;}; }
+}
+customElements.define('ha-entity-picker',Picker);
+await import(new URL(location.search.includes('bundle') ? '../dist/ha-smart-home-cards.js' : '../src/cards/ha-waste-journey-card/ha-waste-journey-card.js',location.href));
+const assert=(ok,message)=>{if(!ok)throw new Error(message);};
+const config={type:'custom:ha-waste-journey-card',title:'Affald',next_entity:'sensor.next',confirm_entity:'input_text.out',animation:true,waste_types:[{name:'Pap',entity:'sensor.paper'}]};
+const editor=customElements.get('ha-waste-journey-card').getConfigElement();
+editor.setConfig(config);document.body.append(editor);editor.hass={states:{}};
+const root=editor.shadowRoot;
+let events=0;
+editor.addEventListener('config-changed',event=>{events++;editor.setConfig(event.detail.config);});
+const pickers=[...root.querySelectorAll('ha-entity-picker')];
+for(const picker of pickers){
+  const input=picker.shadowRoot.querySelector('input');input.click();input.focus();input.value='search helper';
+  for(let i=0;i<30;i++){editor.hass={states:{'sensor.unrelated':{state:String(i)}}};editor.setConfig(structuredClone(editor._config));}
+  assert(picker.isConnected,'picker survives hass/config echo');
+  assert(!picker.shadowRoot.querySelector('div').hidden,'menu stays open');
+  assert(picker.shadowRoot.activeElement===input,'search keeps focus');
+  assert(input.value==='search helper','search text retained');
+}
+const text=root.querySelector('input[data-key="title"]');text.focus();text.value='Ny titel';text.setSelectionRange(2,2);
+text.dispatchEvent(new Event('change'));editor.hass={states:{}};
+assert(root.querySelector('input[data-key="title"]')===text,'text node survives echoed change');
+assert(root.activeElement===text && text.selectionStart===2,'text focus and caret retained');
+const picker=root.querySelector('[data-key="confirm_entity"]');
+picker.dispatchEvent(new CustomEvent('value-changed',{detail:{value:'input_text.ready'},bubbles:true,composed:true}));
+assert(editor._config.confirm_entity==='input_text.ready','helper selection saved');
+assert(root.querySelector('[data-key="confirm_entity"]')===picker,'selected picker survives echo');
+const before=events;
+picker.dispatchEvent(new CustomEvent('value-changed',{detail:{value:'input_text.ready'}}));
+assert(events===before,'unchanged picker value does not emit a config loop');
+editor.setConfig({...editor._config,title:'External title',confirm_entity:'input_text.external'});
+assert(text.value==='External title' && picker.value==='input_text.external','external config updates values in place');
+const item=root.querySelector('.item');
+const name=root.querySelector('[data-scope="waste_types"][data-key="name"]');name.value='Glas';name.dispatchEvent(new Event('change'));
+assert(item.querySelector('strong').textContent==='Glas','item heading updates without replacement');
+assert(root.querySelector('.item')===item,'same structure preserves item');
+root.querySelector('[data-add]').click();assert(root.querySelectorAll('.item').length===2,'add changes structure');
+root.querySelectorAll('[data-remove]')[1].click();assert(root.querySelectorAll('.item').length===1,'remove changes structure');
+assert(editor._config.title==='External title' && editor._config.waste_types[0].name==='Glas','changes retained across add/remove');
+window.result={passed:true,pickers:pickers.length,events};document.body.append(' PASS '+JSON.stringify(window.result));
+</script>

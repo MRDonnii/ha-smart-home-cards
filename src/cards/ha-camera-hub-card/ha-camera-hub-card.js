@@ -1,3 +1,4 @@
+import { editorConfigSignature } from "../../shared/editor-config.js";
 const VERSION = "0.7.0";
 
 const EVENTS_REFRESH_MS = 30 * 1000;
@@ -1275,7 +1276,7 @@ class HACameraHubCardEditor extends HTMLElement {
     nextConfig.nvr = { ...stub.nvr, ...(nextConfig.nvr || {}) };
     nextConfig.nvr.hdd_entities ||= [];
     nextConfig.cameras ||= [];
-    const signature = JSON.stringify(nextConfig);
+    const signature = editorConfigSignature(nextConfig);
     this.config = nextConfig;
     if (signature === this._configSignature && this.shadowRoot.hasChildNodes()) return;
     this._configSignature = signature;
@@ -1290,7 +1291,7 @@ class HACameraHubCardEditor extends HTMLElement {
   }
 
   _emit() {
-    this._configSignature = JSON.stringify(this.config);
+    this._configSignature = editorConfigSignature(this.config);
     this.dispatchEvent(new CustomEvent("config-changed", { bubbles: true, composed: true, detail: { config: structuredClone(this.config) } }));
   }
 

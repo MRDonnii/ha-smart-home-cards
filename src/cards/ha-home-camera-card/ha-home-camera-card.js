@@ -1,3 +1,4 @@
+import { editorConfigSignature } from "../../shared/editor-config.js";
 import { luxCss, LUX_ACCENT } from "../../shared/lux.js";
 import { onEnter, reveal, popIn, waveDelay } from "../../shared/entry-anim.js";
 const VERSION = "0.9.0";
@@ -662,7 +663,7 @@ class HaHomeCameraCardEditor extends HTMLElement {
   setConfig(config) {
     const nextConfig = structuredClone(config || HaHomeCameraCard.getStubConfig());
     this._ensureCatalogSchema(nextConfig);
-    const signature = JSON.stringify(nextConfig);
+    const signature = editorConfigSignature(nextConfig);
     this.config = nextConfig;
     if (signature === this._configSignature && this.shadowRoot.hasChildNodes()) return;
     this._configSignature = signature;
@@ -674,7 +675,7 @@ class HaHomeCameraCardEditor extends HTMLElement {
     this._loadEntityRegistry();
   }
   _emit() {
-    this._configSignature = JSON.stringify(this.config);
+    this._configSignature = editorConfigSignature(this.config);
     this.dispatchEvent(new CustomEvent("config-changed", { bubbles: true, composed: true, detail: { config: structuredClone(this.config) } }));
   }
   _escape(value) { return String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
@@ -708,8 +709,8 @@ class HaHomeCameraCardEditor extends HTMLElement {
     this._registryConnection = connection;
     try {
       this._entityRegistry = await connection.sendMessagePromise({ type: "config/entity_registry/list" });
-      if (this.config) this._syncDiscoveredDetections();
-      if (this.isConnected && this.config) this._render();
+      const changed = this.config && this._syncDiscoveredDetections();
+      if (this.isConnected && changed) this._render();
     } catch (error) {
       this._entityRegistry = [];
       console.warn("HA Home Camera Card: smart-detektioner kunne ikke læses", error);

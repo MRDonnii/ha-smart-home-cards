@@ -1,3 +1,4 @@
+import { editorConfigChanged } from "../../shared/editor-config.js";
 import { isNewLook, lookEditorHtml, wireLookEditor } from "../../shared/look.js";
 import { animOn, countText, drawRing, EASE, growBars, onEnter, reveal, waveDelay } from "../../shared/entry-anim.js";
 import { directionId, events, fmtKm, fmtMin, fmtSince, kmOf, presence, since, timeline } from "./presence.js";
@@ -438,7 +439,7 @@ class HAPersonOverviewCard extends HTMLElement {
 class HAPersonOverviewCardEditor extends HTMLElement {
   setConfig(c) {
     this._config = c;
-    this._render();
+    editorConfigChanged(this, this._config) && this._render();
   }
   set hass(h) {
     this._hass = h;

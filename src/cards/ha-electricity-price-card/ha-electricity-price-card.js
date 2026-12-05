@@ -1,3 +1,4 @@
+import { editorConfigChanged } from "../../shared/editor-config.js";
 import { onEnter, reveal, countText, waveDelay, animOn, EASE } from "../../shared/entry-anim.js";
 import { collectPlans, overlay, mountTick, keepInside, legendHtml, hoverHtml, plugId, PLAN_CSS } from "../shared/price-plan.js";
 const VERSION = "0.12.2";
@@ -9,7 +10,7 @@ const EPC_LEDGER_ENDINGS = ["charge_mode", "next_charge_start", "next_charge_end
 class HAElectricityPriceCardEditor extends HTMLElement {
   setConfig(config) {
     this._config = config || {};
-    this._render();
+    editorConfigChanged(this, this._config) && this._render();
   }
   set hass(hass) {
     this._hass = hass;

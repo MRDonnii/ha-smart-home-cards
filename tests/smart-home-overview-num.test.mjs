@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { build } from "esbuild";
 import vm from "node:vm";
 
 const filename = new URL("../src/cards/smart-home-overview-card/smart-home-overview-card.js", import.meta.url);
-const source = await readFile(filename, "utf8");
+const { outputFiles } = await build({ entryPoints: [filename.pathname], bundle: true, format: "iife", write: false });
+const source = outputFiles[0].text;
 const registry = new Map();
 
 class HTMLElement {

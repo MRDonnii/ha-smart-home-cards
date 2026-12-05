@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.433 */
+/* MRDonnii Smart Home Cards v0.5.434 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -826,11 +826,16 @@ var HACardListEditor = class extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    this._render();
+    this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((picker) => {
+      picker.hass = hass;
+    });
   }
   setConfig(config) {
     this._config = structuredClone(config || {});
     this._render();
+  }
+  get definition() {
+    return this._definition;
   }
   set definition(value) {
     this._definition = value || { roots: [], collections: [] };
@@ -862,8 +867,32 @@ var HACardListEditor = class extends HTMLElement {
   _escape(value) {
     return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  // Only rebuild when the field structure changes. HA echoes config-changed
+  // back through setConfig and sends hass updates while picker menus are open.
+  _syncControls() {
+    this.shadowRoot.querySelectorAll("[data-scope]").forEach((control) => {
+      const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+      const value = this._get(control.dataset.key, source);
+      if (control.type === "checkbox") control.checked = value !== false;
+      else {
+        const next = String(value ?? "");
+        if (control.value !== next) control.value = next;
+      }
+    });
+    this.shadowRoot.querySelectorAll("[data-remove]").forEach((button) => {
+      const collection = this._definition.collections.find((item2) => item2.key === button.dataset.remove);
+      const index = Number(button.dataset.index);
+      button.parentElement.querySelector("strong").textContent = this._config[collection.key][index].name || `${collection.itemLabel || "Element"} ${index + 1}`;
+    });
+  }
   _render() {
     if (!this.shadowRoot) return;
+    const structure = JSON.stringify([this._definition, (this._definition.collections || []).map((collection) => Array.isArray(this._config[collection.key]) ? this._config[collection.key].length : 0)]);
+    if (structure === this._structure) {
+      this._syncControls();
+      return;
+    }
+    this._structure = structure;
     const roots = this._definition.roots || [];
     const collections = this._definition.collections || [];
     this.shadowRoot.innerHTML = `<style>
@@ -874,7 +903,12 @@ var HACardListEditor = class extends HTMLElement {
     }).join("")}</div>`;
     this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((control) => {
       control.hass = this._hass;
-      control.addEventListener("value-changed", (event) => this._change(control, event.detail.value));
+      control.allowCustomEntity = true;
+      control.value = this._get(control.dataset.key, control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope][Number(control.dataset.index)]) || "";
+      control.addEventListener("value-changed", (event) => {
+        event.stopPropagation();
+        this._change(control, event.detail.value);
+      });
     });
     this.shadowRoot.querySelectorAll("input").forEach((control) => control.addEventListener("change", () => this._change(control, control.type === "checkbox" ? control.checked : control.type === "number" ? Number(control.value) : control.value)));
     this.shadowRoot.querySelectorAll("[data-add]").forEach((button) => button.addEventListener("click", () => {
@@ -890,6 +924,8 @@ var HACardListEditor = class extends HTMLElement {
     }));
   }
   _change(control, value) {
+    const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+    if (!source || (this._get(control.dataset.key, source) ?? "") === (value ?? "")) return;
     if (control.dataset.scope === "root") this._set(control.dataset.key, value);
     else this._set(control.dataset.key, value, this._config[control.dataset.scope][Number(control.dataset.index)]);
     this._emit();
@@ -3913,6 +3949,28 @@ window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-dreame-vacuum-card", name: "HA Dreame Vacuum Card", description: "Dreame-robot med kortet som scene: tryk p\xE5 rum, \xE9n stor start-knap, tilstande, station og slid", preview: false });
 console.info(`%c HA DREAME VACUUM %c v${VERSION4} `, "color:white;background:#187cb0;font-weight:700", "color:#57d4ff;background:#111827");
 
+// src/shared/editor-config.js
+function editorConfigSignature(value) {
+  return JSON.stringify(value, (_key, item2) => item2 && typeof item2 === "object" && !Array.isArray(item2) ? Object.fromEntries(Object.keys(item2).sort().map((key2) => [key2, item2[key2]])) : item2);
+}
+var configs = /* @__PURE__ */ new WeakMap();
+function editorConfigChanged(editor, config, structure = null) {
+  let state2 = configs.get(editor);
+  if (!state2) {
+    state2 = {};
+    configs.set(editor, state2);
+    editor.addEventListener("config-changed", (event) => {
+      if (event.composedPath()[0] === editor && event.detail?.config) state2.signature = editorConfigSignature(event.detail.config);
+    }, { capture: true });
+  }
+  const signature2 = editorConfigSignature(config);
+  const shape = editorConfigSignature(structure);
+  if (state2.signature === signature2 && state2.structure === shape) return false;
+  state2.signature = signature2;
+  state2.structure = shape;
+  return true;
+}
+
 // src/cards/ha-robot-fleet-card/ha-robot-fleet-card.js
 var VERSION5 = "0.3.0";
 var PREMIUM_STYLE = `
@@ -4078,7 +4136,7 @@ var HARobotFleetCardEditor = class extends HTMLElement {
   }
   setConfig(c2) {
     this._config = c2;
-    this._render();
+    editorConfigChanged(this, this._config) && this._render();
   }
   set hass(h) {
     this._hass = h;
@@ -21329,11 +21387,16 @@ var HACardListEditor2 = class extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    this._render();
+    this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((picker) => {
+      picker.hass = hass;
+    });
   }
   setConfig(config) {
     this._config = structuredClone(config || {});
     this._render();
+  }
+  get definition() {
+    return this._definition;
   }
   set definition(value) {
     this._definition = value || { roots: [], collections: [] };
@@ -21365,8 +21428,32 @@ var HACardListEditor2 = class extends HTMLElement {
   _escape(value) {
     return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  // Only rebuild when the field structure changes. HA echoes config-changed
+  // back through setConfig and sends hass updates while picker menus are open.
+  _syncControls() {
+    this.shadowRoot.querySelectorAll("[data-scope]").forEach((control) => {
+      const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+      const value = this._get(control.dataset.key, source);
+      if (control.type === "checkbox") control.checked = value !== false;
+      else {
+        const next = String(value ?? "");
+        if (control.value !== next) control.value = next;
+      }
+    });
+    this.shadowRoot.querySelectorAll("[data-remove]").forEach((button) => {
+      const collection = this._definition.collections.find((item2) => item2.key === button.dataset.remove);
+      const index = Number(button.dataset.index);
+      button.parentElement.querySelector("strong").textContent = this._config[collection.key][index].name || `${collection.itemLabel || "Element"} ${index + 1}`;
+    });
+  }
   _render() {
     if (!this.shadowRoot) return;
+    const structure = JSON.stringify([this._definition, (this._definition.collections || []).map((collection) => Array.isArray(this._config[collection.key]) ? this._config[collection.key].length : 0)]);
+    if (structure === this._structure) {
+      this._syncControls();
+      return;
+    }
+    this._structure = structure;
     const roots = this._definition.roots || [];
     const collections = this._definition.collections || [];
     this.shadowRoot.innerHTML = `<style>
@@ -21377,7 +21464,12 @@ var HACardListEditor2 = class extends HTMLElement {
     }).join("")}</div>`;
     this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((control) => {
       control.hass = this._hass;
-      control.addEventListener("value-changed", (event) => this._change(control, event.detail.value));
+      control.allowCustomEntity = true;
+      control.value = this._get(control.dataset.key, control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope][Number(control.dataset.index)]) || "";
+      control.addEventListener("value-changed", (event) => {
+        event.stopPropagation();
+        this._change(control, event.detail.value);
+      });
     });
     this.shadowRoot.querySelectorAll("input").forEach((control) => control.addEventListener("change", () => this._change(control, control.type === "checkbox" ? control.checked : control.type === "number" ? Number(control.value) : control.value)));
     this.shadowRoot.querySelectorAll("[data-add]").forEach((button) => button.addEventListener("click", () => {
@@ -21393,6 +21485,8 @@ var HACardListEditor2 = class extends HTMLElement {
     }));
   }
   _change(control, value) {
+    const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+    if (!source || (this._get(control.dataset.key, source) ?? "") === (value ?? "")) return;
     if (control.dataset.scope === "root") this._set(control.dataset.key, value);
     else this._set(control.dataset.key, value, this._config[control.dataset.scope][Number(control.dataset.index)]);
     this._emit();
@@ -23611,7 +23705,7 @@ var EPC_LEDGER_ENDINGS = [
 var HAElectricityPriceCardEditor = class extends HTMLElement {
   setConfig(config) {
     this._config = config || {};
-    this._render();
+    editorConfigChanged(this, this._config) && this._render();
   }
   set hass(hass) {
     this._hass = hass;
@@ -26454,7 +26548,8 @@ ${error?.message || error}`);
 var HAVentilationCardEditor = class extends HTMLElement {
   setConfig(config) {
     this._config = config || {};
-    this._render();
+    if (this._form) this._form.data = this._config;
+    else this._render();
   }
   set hass(hass) {
     this._hass = hass;
@@ -37800,11 +37895,16 @@ var HACardListEditor3 = class extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    this._render();
+    this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((picker) => {
+      picker.hass = hass;
+    });
   }
   setConfig(config) {
     this._config = structuredClone(config || {});
     this._render();
+  }
+  get definition() {
+    return this._definition;
   }
   set definition(value) {
     this._definition = value || { roots: [], collections: [] };
@@ -37836,8 +37936,32 @@ var HACardListEditor3 = class extends HTMLElement {
   _escape(value) {
     return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  // Only rebuild when the field structure changes. HA echoes config-changed
+  // back through setConfig and sends hass updates while picker menus are open.
+  _syncControls() {
+    this.shadowRoot.querySelectorAll("[data-scope]").forEach((control) => {
+      const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+      const value = this._get(control.dataset.key, source);
+      if (control.type === "checkbox") control.checked = value !== false;
+      else {
+        const next = String(value ?? "");
+        if (control.value !== next) control.value = next;
+      }
+    });
+    this.shadowRoot.querySelectorAll("[data-remove]").forEach((button) => {
+      const collection = this._definition.collections.find((item2) => item2.key === button.dataset.remove);
+      const index = Number(button.dataset.index);
+      button.parentElement.querySelector("strong").textContent = this._config[collection.key][index].name || `${collection.itemLabel || "Element"} ${index + 1}`;
+    });
+  }
   _render() {
     if (!this.shadowRoot) return;
+    const structure = JSON.stringify([this._definition, (this._definition.collections || []).map((collection) => Array.isArray(this._config[collection.key]) ? this._config[collection.key].length : 0)]);
+    if (structure === this._structure) {
+      this._syncControls();
+      return;
+    }
+    this._structure = structure;
     const roots = this._definition.roots || [];
     const collections = this._definition.collections || [];
     this.shadowRoot.innerHTML = `<style>
@@ -37848,7 +37972,12 @@ var HACardListEditor3 = class extends HTMLElement {
     }).join("")}</div>`;
     this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((control) => {
       control.hass = this._hass;
-      control.addEventListener("value-changed", (event) => this._change(control, event.detail.value));
+      control.allowCustomEntity = true;
+      control.value = this._get(control.dataset.key, control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope][Number(control.dataset.index)]) || "";
+      control.addEventListener("value-changed", (event) => {
+        event.stopPropagation();
+        this._change(control, event.detail.value);
+      });
     });
     this.shadowRoot.querySelectorAll("input").forEach((control) => control.addEventListener("change", () => this._change(control, control.type === "checkbox" ? control.checked : control.type === "number" ? Number(control.value) : control.value)));
     this.shadowRoot.querySelectorAll("[data-add]").forEach((button) => button.addEventListener("click", () => {
@@ -37864,6 +37993,8 @@ var HACardListEditor3 = class extends HTMLElement {
     }));
   }
   _change(control, value) {
+    const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+    if (!source || (this._get(control.dataset.key, source) ?? "") === (value ?? "")) return;
     if (control.dataset.scope === "root") this._set(control.dataset.key, value);
     else this._set(control.dataset.key, value, this._config[control.dataset.scope][Number(control.dataset.index)]);
     this._emit();
@@ -38047,11 +38178,16 @@ var HACardListEditor4 = class extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    this._render();
+    this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((picker) => {
+      picker.hass = hass;
+    });
   }
   setConfig(config) {
     this._config = structuredClone(config || {});
     this._render();
+  }
+  get definition() {
+    return this._definition;
   }
   set definition(value) {
     this._definition = value || { roots: [], collections: [] };
@@ -38083,8 +38219,32 @@ var HACardListEditor4 = class extends HTMLElement {
   _escape(value) {
     return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  // Only rebuild when the field structure changes. HA echoes config-changed
+  // back through setConfig and sends hass updates while picker menus are open.
+  _syncControls() {
+    this.shadowRoot.querySelectorAll("[data-scope]").forEach((control) => {
+      const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+      const value = this._get(control.dataset.key, source);
+      if (control.type === "checkbox") control.checked = value !== false;
+      else {
+        const next = String(value ?? "");
+        if (control.value !== next) control.value = next;
+      }
+    });
+    this.shadowRoot.querySelectorAll("[data-remove]").forEach((button) => {
+      const collection = this._definition.collections.find((item2) => item2.key === button.dataset.remove);
+      const index = Number(button.dataset.index);
+      button.parentElement.querySelector("strong").textContent = this._config[collection.key][index].name || `${collection.itemLabel || "Element"} ${index + 1}`;
+    });
+  }
   _render() {
     if (!this.shadowRoot) return;
+    const structure = JSON.stringify([this._definition, (this._definition.collections || []).map((collection) => Array.isArray(this._config[collection.key]) ? this._config[collection.key].length : 0)]);
+    if (structure === this._structure) {
+      this._syncControls();
+      return;
+    }
+    this._structure = structure;
     const roots = this._definition.roots || [];
     const collections = this._definition.collections || [];
     this.shadowRoot.innerHTML = `<style>
@@ -38095,7 +38255,12 @@ var HACardListEditor4 = class extends HTMLElement {
     }).join("")}</div>`;
     this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((control) => {
       control.hass = this._hass;
-      control.addEventListener("value-changed", (event) => this._change(control, event.detail.value));
+      control.allowCustomEntity = true;
+      control.value = this._get(control.dataset.key, control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope][Number(control.dataset.index)]) || "";
+      control.addEventListener("value-changed", (event) => {
+        event.stopPropagation();
+        this._change(control, event.detail.value);
+      });
     });
     this.shadowRoot.querySelectorAll("input").forEach((control) => control.addEventListener("change", () => this._change(control, control.type === "checkbox" ? control.checked : control.type === "number" ? Number(control.value) : control.value)));
     this.shadowRoot.querySelectorAll("[data-add]").forEach((button) => button.addEventListener("click", () => {
@@ -38111,6 +38276,8 @@ var HACardListEditor4 = class extends HTMLElement {
     }));
   }
   _change(control, value) {
+    const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+    if (!source || (this._get(control.dataset.key, source) ?? "") === (value ?? "")) return;
     if (control.dataset.scope === "root") this._set(control.dataset.key, value);
     else this._set(control.dataset.key, value, this._config[control.dataset.scope][Number(control.dataset.index)]);
     this._emit();
@@ -40488,7 +40655,9 @@ var HRVCardEditor = class extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    this._render();
+    const form = this.shadowRoot.querySelector("ha-form");
+    if (form && this._schemaCacheKey === `${this._language()}:2.13.4-afterheat-status-layout`) form.hass = hass;
+    else this._render();
   }
   _formData() {
     const entities = this._config?.entities || {};
@@ -41052,7 +41221,7 @@ var VERSION24 = "0.5.1";
 var HAPowerFlowCardEditor = class extends HTMLElement {
   setConfig(config) {
     this._config = config || {};
-    this._render();
+    editorConfigChanged(this, this._config) && this._render();
   }
   set hass(hass) {
     this._hass = hass;
@@ -41438,11 +41607,16 @@ var HACardListEditor5 = class extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    this._render();
+    this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((picker) => {
+      picker.hass = hass;
+    });
   }
   setConfig(config) {
     this._config = structuredClone(config || {});
     this._render();
+  }
+  get definition() {
+    return this._definition;
   }
   set definition(value) {
     this._definition = value || { roots: [], collections: [] };
@@ -41474,8 +41648,32 @@ var HACardListEditor5 = class extends HTMLElement {
   _escape(value) {
     return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  // Only rebuild when the field structure changes. HA echoes config-changed
+  // back through setConfig and sends hass updates while picker menus are open.
+  _syncControls() {
+    this.shadowRoot.querySelectorAll("[data-scope]").forEach((control) => {
+      const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+      const value = this._get(control.dataset.key, source);
+      if (control.type === "checkbox") control.checked = value !== false;
+      else {
+        const next = String(value ?? "");
+        if (control.value !== next) control.value = next;
+      }
+    });
+    this.shadowRoot.querySelectorAll("[data-remove]").forEach((button) => {
+      const collection = this._definition.collections.find((item2) => item2.key === button.dataset.remove);
+      const index = Number(button.dataset.index);
+      button.parentElement.querySelector("strong").textContent = this._config[collection.key][index].name || `${collection.itemLabel || "Element"} ${index + 1}`;
+    });
+  }
   _render() {
     if (!this.shadowRoot) return;
+    const structure = JSON.stringify([this._definition, (this._definition.collections || []).map((collection) => Array.isArray(this._config[collection.key]) ? this._config[collection.key].length : 0)]);
+    if (structure === this._structure) {
+      this._syncControls();
+      return;
+    }
+    this._structure = structure;
     const roots = this._definition.roots || [];
     const collections = this._definition.collections || [];
     this.shadowRoot.innerHTML = `<style>
@@ -41486,7 +41684,12 @@ var HACardListEditor5 = class extends HTMLElement {
     }).join("")}</div>`;
     this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((control) => {
       control.hass = this._hass;
-      control.addEventListener("value-changed", (event) => this._change(control, event.detail.value));
+      control.allowCustomEntity = true;
+      control.value = this._get(control.dataset.key, control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope][Number(control.dataset.index)]) || "";
+      control.addEventListener("value-changed", (event) => {
+        event.stopPropagation();
+        this._change(control, event.detail.value);
+      });
     });
     this.shadowRoot.querySelectorAll("input").forEach((control) => control.addEventListener("change", () => this._change(control, control.type === "checkbox" ? control.checked : control.type === "number" ? Number(control.value) : control.value)));
     this.shadowRoot.querySelectorAll("[data-add]").forEach((button) => button.addEventListener("click", () => {
@@ -41502,6 +41705,8 @@ var HACardListEditor5 = class extends HTMLElement {
     }));
   }
   _change(control, value) {
+    const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+    if (!source || (this._get(control.dataset.key, source) ?? "") === (value ?? "")) return;
     if (control.dataset.scope === "root") this._set(control.dataset.key, value);
     else this._set(control.dataset.key, value, this._config[control.dataset.scope][Number(control.dataset.index)]);
     this._emit();
@@ -42116,11 +42321,16 @@ var HACardListEditor6 = class extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    this._render();
+    this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((picker) => {
+      picker.hass = hass;
+    });
   }
   setConfig(config) {
     this._config = structuredClone(config || {});
     this._render();
+  }
+  get definition() {
+    return this._definition;
   }
   set definition(value) {
     this._definition = value || { roots: [], collections: [] };
@@ -42152,8 +42362,32 @@ var HACardListEditor6 = class extends HTMLElement {
   _escape(value) {
     return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  // Only rebuild when the field structure changes. HA echoes config-changed
+  // back through setConfig and sends hass updates while picker menus are open.
+  _syncControls() {
+    this.shadowRoot.querySelectorAll("[data-scope]").forEach((control) => {
+      const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+      const value = this._get(control.dataset.key, source);
+      if (control.type === "checkbox") control.checked = value !== false;
+      else {
+        const next = String(value ?? "");
+        if (control.value !== next) control.value = next;
+      }
+    });
+    this.shadowRoot.querySelectorAll("[data-remove]").forEach((button) => {
+      const collection = this._definition.collections.find((item2) => item2.key === button.dataset.remove);
+      const index = Number(button.dataset.index);
+      button.parentElement.querySelector("strong").textContent = this._config[collection.key][index].name || `${collection.itemLabel || "Element"} ${index + 1}`;
+    });
+  }
   _render() {
     if (!this.shadowRoot) return;
+    const structure = JSON.stringify([this._definition, (this._definition.collections || []).map((collection) => Array.isArray(this._config[collection.key]) ? this._config[collection.key].length : 0)]);
+    if (structure === this._structure) {
+      this._syncControls();
+      return;
+    }
+    this._structure = structure;
     const roots = this._definition.roots || [];
     const collections = this._definition.collections || [];
     this.shadowRoot.innerHTML = `<style>
@@ -42164,7 +42398,12 @@ var HACardListEditor6 = class extends HTMLElement {
     }).join("")}</div>`;
     this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((control) => {
       control.hass = this._hass;
-      control.addEventListener("value-changed", (event) => this._change(control, event.detail.value));
+      control.allowCustomEntity = true;
+      control.value = this._get(control.dataset.key, control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope][Number(control.dataset.index)]) || "";
+      control.addEventListener("value-changed", (event) => {
+        event.stopPropagation();
+        this._change(control, event.detail.value);
+      });
     });
     this.shadowRoot.querySelectorAll("input").forEach((control) => control.addEventListener("change", () => this._change(control, control.type === "checkbox" ? control.checked : control.type === "number" ? Number(control.value) : control.value)));
     this.shadowRoot.querySelectorAll("[data-add]").forEach((button) => button.addEventListener("click", () => {
@@ -42180,6 +42419,8 @@ var HACardListEditor6 = class extends HTMLElement {
     }));
   }
   _change(control, value) {
+    const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+    if (!source || (this._get(control.dataset.key, source) ?? "") === (value ?? "")) return;
     if (control.dataset.scope === "root") this._set(control.dataset.key, value);
     else this._set(control.dataset.key, value, this._config[control.dataset.scope][Number(control.dataset.index)]);
     this._emit();
@@ -46512,11 +46753,16 @@ var HACardListEditor7 = class extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    this._render();
+    this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((picker) => {
+      picker.hass = hass;
+    });
   }
   setConfig(config) {
     this._config = structuredClone(config || {});
     this._render();
+  }
+  get definition() {
+    return this._definition;
   }
   set definition(value) {
     this._definition = value || { roots: [], collections: [] };
@@ -46548,8 +46794,32 @@ var HACardListEditor7 = class extends HTMLElement {
   _escape(value) {
     return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  // Only rebuild when the field structure changes. HA echoes config-changed
+  // back through setConfig and sends hass updates while picker menus are open.
+  _syncControls() {
+    this.shadowRoot.querySelectorAll("[data-scope]").forEach((control) => {
+      const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+      const value = this._get(control.dataset.key, source);
+      if (control.type === "checkbox") control.checked = value !== false;
+      else {
+        const next = String(value ?? "");
+        if (control.value !== next) control.value = next;
+      }
+    });
+    this.shadowRoot.querySelectorAll("[data-remove]").forEach((button) => {
+      const collection = this._definition.collections.find((item2) => item2.key === button.dataset.remove);
+      const index = Number(button.dataset.index);
+      button.parentElement.querySelector("strong").textContent = this._config[collection.key][index].name || `${collection.itemLabel || "Element"} ${index + 1}`;
+    });
+  }
   _render() {
     if (!this.shadowRoot) return;
+    const structure = JSON.stringify([this._definition, (this._definition.collections || []).map((collection) => Array.isArray(this._config[collection.key]) ? this._config[collection.key].length : 0)]);
+    if (structure === this._structure) {
+      this._syncControls();
+      return;
+    }
+    this._structure = structure;
     const roots = this._definition.roots || [];
     const collections = this._definition.collections || [];
     this.shadowRoot.innerHTML = `<style>
@@ -46560,7 +46830,12 @@ var HACardListEditor7 = class extends HTMLElement {
     }).join("")}</div>`;
     this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((control) => {
       control.hass = this._hass;
-      control.addEventListener("value-changed", (event) => this._change(control, event.detail.value));
+      control.allowCustomEntity = true;
+      control.value = this._get(control.dataset.key, control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope][Number(control.dataset.index)]) || "";
+      control.addEventListener("value-changed", (event) => {
+        event.stopPropagation();
+        this._change(control, event.detail.value);
+      });
     });
     this.shadowRoot.querySelectorAll("input").forEach((control) => control.addEventListener("change", () => this._change(control, control.type === "checkbox" ? control.checked : control.type === "number" ? Number(control.value) : control.value)));
     this.shadowRoot.querySelectorAll("[data-add]").forEach((button) => button.addEventListener("click", () => {
@@ -46576,6 +46851,8 @@ var HACardListEditor7 = class extends HTMLElement {
     }));
   }
   _change(control, value) {
+    const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+    if (!source || (this._get(control.dataset.key, source) ?? "") === (value ?? "")) return;
     if (control.dataset.scope === "root") this._set(control.dataset.key, value);
     else this._set(control.dataset.key, value, this._config[control.dataset.scope][Number(control.dataset.index)]);
     this._emit();
@@ -47161,6 +47438,9 @@ var HACardListEditor8 = class extends HTMLElement {
     if (sig === this._configSig) return;
     this._configSig = sig;
     this._render();
+  }
+  get definition() {
+    return this._definition;
   }
   set definition(value) {
     this._definition = value || { roots: [], collections: [] };
@@ -51162,7 +51442,7 @@ var HaHomeStatusCard = class extends HTMLElement {
 var HaHomeStatusCardEditor = class extends HTMLElement {
   setConfig(config) {
     this.config = structuredClone(config);
-    this.render();
+    editorConfigChanged(this, this.config, this.config.preset) && this.render();
   }
   set hass(hass) {
     this._hass = hass;
@@ -52498,7 +52778,7 @@ ${LUX_KEYFRAMES}
 var HaHomeSummaryCardEditor = class extends HTMLElement {
   setConfig(config) {
     this.config = structuredClone(config);
-    this.render();
+    editorConfigChanged(this, this.config) && this.render();
   }
   set hass(hass) {
     this._hass = hass;
@@ -53539,7 +53819,7 @@ var HAPersonOverviewCard = class extends HTMLElement {
 var HAPersonOverviewCardEditor = class extends HTMLElement {
   setConfig(c2) {
     this._config = c2;
-    this._render();
+    editorConfigChanged(this, this._config) && this._render();
   }
   set hass(h) {
     this._hass = h;
@@ -53595,11 +53875,16 @@ var HACardListEditor9 = class extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    this._render();
+    this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((picker) => {
+      picker.hass = hass;
+    });
   }
   setConfig(config) {
     this._config = structuredClone(config || {});
     this._render();
+  }
+  get definition() {
+    return this._definition;
   }
   set definition(value) {
     this._definition = value || { roots: [], collections: [] };
@@ -53631,8 +53916,32 @@ var HACardListEditor9 = class extends HTMLElement {
   _escape(value) {
     return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  // Only rebuild when the field structure changes. HA echoes config-changed
+  // back through setConfig and sends hass updates while picker menus are open.
+  _syncControls() {
+    this.shadowRoot.querySelectorAll("[data-scope]").forEach((control) => {
+      const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+      const value = this._get(control.dataset.key, source);
+      if (control.type === "checkbox") control.checked = value !== false;
+      else {
+        const next = String(value ?? "");
+        if (control.value !== next) control.value = next;
+      }
+    });
+    this.shadowRoot.querySelectorAll("[data-remove]").forEach((button) => {
+      const collection = this._definition.collections.find((item2) => item2.key === button.dataset.remove);
+      const index = Number(button.dataset.index);
+      button.parentElement.querySelector("strong").textContent = this._config[collection.key][index].name || `${collection.itemLabel || "Element"} ${index + 1}`;
+    });
+  }
   _render() {
     if (!this.shadowRoot) return;
+    const structure = JSON.stringify([this._definition, (this._definition.collections || []).map((collection) => Array.isArray(this._config[collection.key]) ? this._config[collection.key].length : 0)]);
+    if (structure === this._structure) {
+      this._syncControls();
+      return;
+    }
+    this._structure = structure;
     const roots = this._definition.roots || [];
     const collections = this._definition.collections || [];
     this.shadowRoot.innerHTML = `<style>
@@ -53643,7 +53952,12 @@ var HACardListEditor9 = class extends HTMLElement {
     }).join("")}</div>`;
     this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((control) => {
       control.hass = this._hass;
-      control.addEventListener("value-changed", (event) => this._change(control, event.detail.value));
+      control.allowCustomEntity = true;
+      control.value = this._get(control.dataset.key, control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope][Number(control.dataset.index)]) || "";
+      control.addEventListener("value-changed", (event) => {
+        event.stopPropagation();
+        this._change(control, event.detail.value);
+      });
     });
     this.shadowRoot.querySelectorAll("input").forEach((control) => control.addEventListener("change", () => this._change(control, control.type === "checkbox" ? control.checked : control.type === "number" ? Number(control.value) : control.value)));
     this.shadowRoot.querySelectorAll("[data-add]").forEach((button) => button.addEventListener("click", () => {
@@ -53659,6 +53973,8 @@ var HACardListEditor9 = class extends HTMLElement {
     }));
   }
   _change(control, value) {
+    const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+    if (!source || (this._get(control.dataset.key, source) ?? "") === (value ?? "")) return;
     if (control.dataset.scope === "root") this._set(control.dataset.key, value);
     else this._set(control.dataset.key, value, this._config[control.dataset.scope][Number(control.dataset.index)]);
     this._emit();
@@ -57028,11 +57344,16 @@ var HACardListEditor10 = class extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    this._render();
+    this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((picker) => {
+      picker.hass = hass;
+    });
   }
   setConfig(config) {
     this._config = structuredClone(config || {});
     this._render();
+  }
+  get definition() {
+    return this._definition;
   }
   set definition(value) {
     this._definition = value || { roots: [], collections: [] };
@@ -57064,8 +57385,32 @@ var HACardListEditor10 = class extends HTMLElement {
   _escape(value) {
     return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  // Only rebuild when the field structure changes. HA echoes config-changed
+  // back through setConfig and sends hass updates while picker menus are open.
+  _syncControls() {
+    this.shadowRoot.querySelectorAll("[data-scope]").forEach((control) => {
+      const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+      const value = this._get(control.dataset.key, source);
+      if (control.type === "checkbox") control.checked = value !== false;
+      else {
+        const next = String(value ?? "");
+        if (control.value !== next) control.value = next;
+      }
+    });
+    this.shadowRoot.querySelectorAll("[data-remove]").forEach((button) => {
+      const collection = this._definition.collections.find((item2) => item2.key === button.dataset.remove);
+      const index = Number(button.dataset.index);
+      button.parentElement.querySelector("strong").textContent = this._config[collection.key][index].name || `${collection.itemLabel || "Element"} ${index + 1}`;
+    });
+  }
   _render() {
     if (!this.shadowRoot) return;
+    const structure = JSON.stringify([this._definition, (this._definition.collections || []).map((collection) => Array.isArray(this._config[collection.key]) ? this._config[collection.key].length : 0)]);
+    if (structure === this._structure) {
+      this._syncControls();
+      return;
+    }
+    this._structure = structure;
     const roots = this._definition.roots || [];
     const collections = this._definition.collections || [];
     this.shadowRoot.innerHTML = `<style>
@@ -57076,7 +57421,12 @@ var HACardListEditor10 = class extends HTMLElement {
     }).join("")}</div>`;
     this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((control) => {
       control.hass = this._hass;
-      control.addEventListener("value-changed", (event) => this._change(control, event.detail.value));
+      control.allowCustomEntity = true;
+      control.value = this._get(control.dataset.key, control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope][Number(control.dataset.index)]) || "";
+      control.addEventListener("value-changed", (event) => {
+        event.stopPropagation();
+        this._change(control, event.detail.value);
+      });
     });
     this.shadowRoot.querySelectorAll("input").forEach((control) => control.addEventListener("change", () => this._change(control, control.type === "checkbox" ? control.checked : control.type === "number" ? Number(control.value) : control.value)));
     this.shadowRoot.querySelectorAll("[data-add]").forEach((button) => button.addEventListener("click", () => {
@@ -57092,6 +57442,8 @@ var HACardListEditor10 = class extends HTMLElement {
     }));
   }
   _change(control, value) {
+    const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+    if (!source || (this._get(control.dataset.key, source) ?? "") === (value ?? "")) return;
     if (control.dataset.scope === "root") this._set(control.dataset.key, value);
     else this._set(control.dataset.key, value, this._config[control.dataset.scope][Number(control.dataset.index)]);
     this._emit();
@@ -57316,11 +57668,16 @@ var HACardListEditor11 = class extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    this._render();
+    this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((picker) => {
+      picker.hass = hass;
+    });
   }
   setConfig(config) {
     this._config = structuredClone(config || {});
     this._render();
+  }
+  get definition() {
+    return this._definition;
   }
   set definition(value) {
     this._definition = value || { roots: [], collections: [] };
@@ -57352,8 +57709,32 @@ var HACardListEditor11 = class extends HTMLElement {
   _escape(value) {
     return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  // Only rebuild when the field structure changes. HA echoes config-changed
+  // back through setConfig and sends hass updates while picker menus are open.
+  _syncControls() {
+    this.shadowRoot.querySelectorAll("[data-scope]").forEach((control) => {
+      const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+      const value = this._get(control.dataset.key, source);
+      if (control.type === "checkbox") control.checked = value !== false;
+      else {
+        const next = String(value ?? "");
+        if (control.value !== next) control.value = next;
+      }
+    });
+    this.shadowRoot.querySelectorAll("[data-remove]").forEach((button) => {
+      const collection = this._definition.collections.find((item2) => item2.key === button.dataset.remove);
+      const index = Number(button.dataset.index);
+      button.parentElement.querySelector("strong").textContent = this._config[collection.key][index].name || `${collection.itemLabel || "Element"} ${index + 1}`;
+    });
+  }
   _render() {
     if (!this.shadowRoot) return;
+    const structure = JSON.stringify([this._definition, (this._definition.collections || []).map((collection) => Array.isArray(this._config[collection.key]) ? this._config[collection.key].length : 0)]);
+    if (structure === this._structure) {
+      this._syncControls();
+      return;
+    }
+    this._structure = structure;
     const roots = this._definition.roots || [];
     const collections = this._definition.collections || [];
     this.shadowRoot.innerHTML = `<style>
@@ -57364,7 +57745,12 @@ var HACardListEditor11 = class extends HTMLElement {
     }).join("")}</div>`;
     this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((control) => {
       control.hass = this._hass;
-      control.addEventListener("value-changed", (event) => this._change(control, event.detail.value));
+      control.allowCustomEntity = true;
+      control.value = this._get(control.dataset.key, control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope][Number(control.dataset.index)]) || "";
+      control.addEventListener("value-changed", (event) => {
+        event.stopPropagation();
+        this._change(control, event.detail.value);
+      });
     });
     this.shadowRoot.querySelectorAll("input").forEach((control) => control.addEventListener("change", () => this._change(control, control.type === "checkbox" ? control.checked : control.type === "number" ? Number(control.value) : control.value)));
     this.shadowRoot.querySelectorAll("[data-add]").forEach((button) => button.addEventListener("click", () => {
@@ -57380,6 +57766,8 @@ var HACardListEditor11 = class extends HTMLElement {
     }));
   }
   _change(control, value) {
+    const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+    if (!source || (this._get(control.dataset.key, source) ?? "") === (value ?? "")) return;
     if (control.dataset.scope === "root") this._set(control.dataset.key, value);
     else this._set(control.dataset.key, value, this._config[control.dataset.scope][Number(control.dataset.index)]);
     this._emit();
@@ -58593,11 +58981,13 @@ var ROOM_V2_ACTIVE = /* @__PURE__ */ new Set(["on", "open", "opening", "playing"
 var HaHomeRoomOverviewCardV2Editor = class extends HTMLElement {
   setConfig(config) {
     this.config = structuredClone(config || {});
-    this.render();
+    editorConfigChanged(this, this.config) && this.render();
   }
   set hass(hass) {
     this._hass = hass;
-    if (!this.childElementCount) this.render();
+    const editor = this.querySelector("ha-card-list-editor");
+    if (editor) editor.hass = hass;
+    else if (!this.childElementCount) this.render();
   }
   _emit() {
     this.dispatchEvent(new CustomEvent("config-changed", { bubbles: true, composed: true, detail: { config: structuredClone(this.config) } }));
@@ -60199,7 +60589,7 @@ var SmartHomeOverviewCardEditor = class extends HTMLElement {
   }
   setConfig(config) {
     this._config = config || {};
-    this._render();
+    editorConfigChanged(this, this._config) && this._render();
   }
   set hass(hass) {
     this._hass = hass;
@@ -61884,7 +62274,7 @@ var HACameraHubCardEditor = class extends HTMLElement {
     nextConfig.nvr = { ...stub.nvr, ...nextConfig.nvr || {} };
     nextConfig.nvr.hdd_entities ||= [];
     nextConfig.cameras ||= [];
-    const signature2 = JSON.stringify(nextConfig);
+    const signature2 = editorConfigSignature(nextConfig);
     this.config = nextConfig;
     if (signature2 === this._configSignature && this.shadowRoot.hasChildNodes()) return;
     this._configSignature = signature2;
@@ -61897,7 +62287,7 @@ var HACameraHubCardEditor = class extends HTMLElement {
     });
   }
   _emit() {
-    this._configSignature = JSON.stringify(this.config);
+    this._configSignature = editorConfigSignature(this.config);
     this.dispatchEvent(new CustomEvent("config-changed", { bubbles: true, composed: true, detail: { config: structuredClone(this.config) } }));
   }
   _esc(v) {
@@ -65436,7 +65826,7 @@ var HaHomeCameraCardEditor = class extends HTMLElement {
   setConfig(config) {
     const nextConfig = structuredClone(config || HaHomeCameraCard.getStubConfig());
     this._ensureCatalogSchema(nextConfig);
-    const signature2 = JSON.stringify(nextConfig);
+    const signature2 = editorConfigSignature(nextConfig);
     this.config = nextConfig;
     if (signature2 === this._configSignature && this.shadowRoot.hasChildNodes()) return;
     this._configSignature = signature2;
@@ -65450,7 +65840,7 @@ var HaHomeCameraCardEditor = class extends HTMLElement {
     this._loadEntityRegistry();
   }
   _emit() {
-    this._configSignature = JSON.stringify(this.config);
+    this._configSignature = editorConfigSignature(this.config);
     this.dispatchEvent(new CustomEvent("config-changed", { bubbles: true, composed: true, detail: { config: structuredClone(this.config) } }));
   }
   _escape(value) {
@@ -65486,8 +65876,8 @@ var HaHomeCameraCardEditor = class extends HTMLElement {
     this._registryConnection = connection;
     try {
       this._entityRegistry = await connection.sendMessagePromise({ type: "config/entity_registry/list" });
-      if (this.config) this._syncDiscoveredDetections();
-      if (this.isConnected && this.config) this._render();
+      const changed = this.config && this._syncDiscoveredDetections();
+      if (this.isConnected && changed) this._render();
     } catch (error) {
       this._entityRegistry = [];
       console.warn("HA Home Camera Card: smart-detektioner kunne ikke l\xE6ses", error);
@@ -66287,11 +66677,16 @@ var HACardListEditor12 = class extends HTMLElement {
   }
   set hass(hass) {
     this._hass = hass;
-    this._render();
+    this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((picker) => {
+      picker.hass = hass;
+    });
   }
   setConfig(config) {
     this._config = structuredClone(config || {});
     this._render();
+  }
+  get definition() {
+    return this._definition;
   }
   set definition(value) {
     this._definition = value || { roots: [], collections: [] };
@@ -66323,8 +66718,32 @@ var HACardListEditor12 = class extends HTMLElement {
   _escape(value) {
     return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  // Only rebuild when the field structure changes. HA echoes config-changed
+  // back through setConfig and sends hass updates while picker menus are open.
+  _syncControls() {
+    this.shadowRoot.querySelectorAll("[data-scope]").forEach((control) => {
+      const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+      const value = this._get(control.dataset.key, source);
+      if (control.type === "checkbox") control.checked = value === true;
+      else {
+        const next = String(value ?? "");
+        if (control.value !== next) control.value = next;
+      }
+    });
+    this.shadowRoot.querySelectorAll("[data-remove]").forEach((button) => {
+      const collection = this._definition.collections.find((item2) => item2.key === button.dataset.remove);
+      const index = Number(button.dataset.index);
+      button.parentElement.querySelector("strong").textContent = this._config[collection.key][index].name || `${collection.itemLabel || "Element"} ${index + 1}`;
+    });
+  }
   _render() {
     if (!this.shadowRoot) return;
+    const structure = JSON.stringify([this._definition, (this._definition.collections || []).map((collection) => Array.isArray(this._config[collection.key]) ? this._config[collection.key].length : 0)]);
+    if (structure === this._structure) {
+      this._syncControls();
+      return;
+    }
+    this._structure = structure;
     const roots = this._definition.roots || [];
     const collections = this._definition.collections || [];
     this.shadowRoot.innerHTML = `<style>
@@ -66335,7 +66754,12 @@ var HACardListEditor12 = class extends HTMLElement {
     }).join("")}</div>`;
     this.shadowRoot.querySelectorAll("ha-entity-picker").forEach((control) => {
       control.hass = this._hass;
-      control.addEventListener("value-changed", (event) => this._change(control, event.detail.value));
+      control.allowCustomEntity = true;
+      control.value = this._get(control.dataset.key, control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope][Number(control.dataset.index)]) || "";
+      control.addEventListener("value-changed", (event) => {
+        event.stopPropagation();
+        this._change(control, event.detail.value);
+      });
     });
     this.shadowRoot.querySelectorAll("input").forEach((control) => control.addEventListener("change", () => this._change(control, control.type === "checkbox" ? control.checked : control.type === "number" ? Number(control.value) : control.value)));
     this.shadowRoot.querySelectorAll("[data-add]").forEach((button) => button.addEventListener("click", () => {
@@ -66351,6 +66775,8 @@ var HACardListEditor12 = class extends HTMLElement {
     }));
   }
   _change(control, value) {
+    const source = control.dataset.scope === "root" ? this._config : this._config[control.dataset.scope]?.[Number(control.dataset.index)];
+    if (!source || (this._get(control.dataset.key, source) ?? "") === (value ?? "")) return;
     if (control.dataset.scope === "root") this._set(control.dataset.key, value);
     else this._set(control.dataset.key, value, this._config[control.dataset.scope][Number(control.dataset.index)]);
     this._emit();
@@ -68207,11 +68633,7 @@ var HASettingsCenterCardEditor = class extends HTMLElement {
   }
   setConfig(config) {
     this._config = config;
-    const s = JSON.stringify(config);
-    if (s !== this._sig) {
-      this._sig = s;
-      this._render();
-    }
+    if (editorConfigChanged(this, config)) this._render();
   }
   set hass(hass) {
     this._hass = hass;
@@ -74668,7 +75090,7 @@ var HaNavbarCardEditor = class extends HTMLElement {
   setConfig(config) {
     this._config = JSON.parse(JSON.stringify(config || {}));
     if (!Array.isArray(this._config.routes)) this._config.routes = [];
-    this._render();
+    editorConfigChanged(this, this._config) && this._render();
   }
   set hass(hass) {
     this._hass = hass;

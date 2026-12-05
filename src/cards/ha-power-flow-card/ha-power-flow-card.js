@@ -1,9 +1,10 @@
+import { editorConfigChanged } from "../../shared/editor-config.js";
 import { chartHover } from "../../shared/chart-hover.js";
 
 const VERSION = "0.5.1";
 
 class HAPowerFlowCardEditor extends HTMLElement {
-  setConfig(config) { this._config = config || {}; this._render(); }
+  setConfig(config) { this._config = config || {}; editorConfigChanged(this, this._config) && this._render(); }
   set hass(hass) { this._hass = hass; if (!this.childElementCount) this._render(); }
   _render() {
     this.innerHTML = `<label style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 4px"><span>Animer priser over 6 kr</span><input type="checkbox" ${this._config.high_price_animation !== false ? "checked" : ""}></label>`;

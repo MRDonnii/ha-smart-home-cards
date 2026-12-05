@@ -1,3 +1,4 @@
+import { editorConfigChanged } from "../../shared/editor-config.js";
 import { onEnter, reveal, countText, waveDelay, animOn } from "../../shared/entry-anim.js";
 
 const VERSION = "0.7.2";
@@ -1028,14 +1029,7 @@ class HASettingsCenterCardEditor extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this._sig = "";
   }
-  setConfig(config) {
-    this._config = config;
-    const s = JSON.stringify(config);
-    if (s !== this._sig) {
-      this._sig = s;
-      this._render();
-    }
-  }
+  setConfig(config) { this._config = config; if (editorConfigChanged(this, config)) this._render(); }
   set hass(hass) {
     this._hass = hass;
   }

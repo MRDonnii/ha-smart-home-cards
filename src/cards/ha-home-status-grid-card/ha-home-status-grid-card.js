@@ -1,3 +1,4 @@
+import { editorConfigChanged } from "../../shared/editor-config.js";
 import { luxCss, LUX_ACCENT, LUX_KEYFRAMES } from "../../shared/lux.js";
 import { isNewLook, lookEditorHtml, wireLookEditor } from "../../shared/look.js";
 import { chartHover, nearestPoint, hoverTime } from "../../shared/chart-hover.js";
@@ -1470,7 +1471,7 @@ class HaHomeStatusCard extends HTMLElement {
 class HaHomeStatusCardEditor extends HTMLElement {
   setConfig(config) {
     this.config = structuredClone(config);
-    this.render();
+    editorConfigChanged(this, this.config, this.config.preset) && this.render();
   }
   set hass(hass) {
     this._hass = hass;
@@ -2455,7 +2456,7 @@ ${LUX_KEYFRAMES}
 }
 
 class HaHomeSummaryCardEditor extends HTMLElement {
-  setConfig(config){this.config=structuredClone(config);this.render();}
+  setConfig(config){this.config=structuredClone(config);editorConfigChanged(this, this.config) && this.render();}
   set hass(hass){this._hass=hass;}
   render(){
     const fields=[["title","Titel"],["event_days","Kalenderdage"],["max_events","Maks. hændelser"],["rooms_navigation_path","Navigation til rum"],["rooms_style_entity","Kontakt: Varme Center-rum i stedet for fliser (valgfri)"],["default_target","Standard-setpunkt for rum uden termostat (°)"],["room_popup_dashboard","Rum-popup fra dashboard (Varme Center)"],["room_controls_dashboard","Styring til rum-popup fra dashboard"],["calendar_navigation_path","Navigation til kalender"],["today_pace","Dagens tempo under Strøm/Vand/Fjernvarme: true (sidste 14 dage), weekday (samme ugedag) eller tom"],["monthly_energy_entity","Strøm denne måned"],["electric_month_cost_entity","Akkumuleret strømpris denne måned"],["water_month_entity","Vand denne måned"],["water_month_cost_entity","Vandpris denne måned"],["heat_month_entity","Fjernvarme denne måned"],["heat_month_cost_entity","Fjernvarmepris denne måned"],["car_month_entity","Bil: kWh denne måned (valgfri flise)"],["car_month_cost_entity","Bil: pris denne måned (eller EV Ledgers ladeudgifter i år)"],["car_path","Bil: side ved tryk"],["room_gap","Afstand mellem rumfliser (px)"],["co2_entity","CO₂"],["air_quality_entity","Luftkvalitet"],["water_flow_entity","Vandflow"],["storage_entity","Protect lager"]];

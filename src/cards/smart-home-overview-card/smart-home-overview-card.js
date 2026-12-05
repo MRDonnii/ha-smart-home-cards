@@ -1,3 +1,4 @@
+import { editorConfigChanged } from "../../shared/editor-config.js";
 const VERSION = "1.0.1";
 
 const DEFAULT_ENTITIES = {
@@ -536,7 +537,7 @@ class SmartHomeOverviewCard extends HTMLElement {
 
 class SmartHomeOverviewCardEditor extends HTMLElement {
   constructor() { super(); this.attachShadow({ mode: "open" }); }
-  setConfig(config) { this._config = config || {}; this._render(); }
+  setConfig(config) { this._config = config || {}; editorConfigChanged(this, this._config) && this._render(); }
   set hass(hass) { this._hass = hass; }
 
   _render() {

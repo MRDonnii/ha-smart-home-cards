@@ -1883,7 +1883,9 @@ var HRVCardEditor = class extends HTMLElement {
 	}
 	set hass(hass) {
 		this._hass = hass;
-		this._render();
+		const form = this.shadowRoot.querySelector("ha-form");
+		if (form && this._schemaCacheKey === `${this._language()}:2.13.4-afterheat-status-layout`) form.hass = hass;
+		else this._render();
 	}
 	_formData() {
 		const entities = this._config?.entities || {};
