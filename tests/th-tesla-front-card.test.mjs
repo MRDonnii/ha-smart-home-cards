@@ -20,7 +20,7 @@ const context = {
   Intl, Date, Promise, Math, Number, String, Object, Array, Set, Map, JSON, console: { info() {}, log: console.log },
 };
 vm.runInNewContext(`${out.outputFiles[0].text}\nthis.TF = TF;`, context);
-const { tfConfig, tfModel, tfTexts, tfInfo, tfActions, tfTimeline, tfDuration, tfCheapest, tfAgo, tfCc, tfNextFace, tfTank, tfCableState } = context.TF;
+const { tfConfig, tfModel, tfTexts, tfInfo, tfActions, tfTimeline, tfDuration, tfCheapest, tfAgo, tfCc, tfNextFace, tfTank, tfCableState, tfCalm, tfFlags } = context.TF;
 const Card = registry.get("th-tesla-front-card");
 assert.ok(Card, "the card registers");
 
@@ -401,3 +401,27 @@ assert.equal(tfCableState(am), "wait");
 assert.equal(tfModel({ states: away({ "sensor.car_charging": s("stopped"), "binary_sensor.car_charger": s("off", { charging_state: "Disconnected" }) }) }, awCfg, now).state, "away");
 
 console.log("th-tesla-front-card: ok");
+
+// --- the calm idle face: flags only when something is on; Sentry two taps too ---
+{
+  const m0 = tfModel({ states: idle() }, idleCfg, now);
+  assert.equal(tfCalm(m0, "car"), true);
+  assert.equal(tfCalm(m0, "plan"), false);
+  assert.equal(tfCalm(tfModel({ states: states({ "sensor.car_charge_status": s("charging") }) }, idleCfg, now), "car"), false, "never while charging");
+  const fl = (o) => tfFlags(tfModel({ states: idle(o) }, idleCfg, now));
+  { const f0 = fl({ "lock.car": s("locked"), "lock.ble_doors": s("locked"), "climate.car": s("off"), "climate.ble": s("off"), "switch.car_sentry": s("off"), "switch.ble_sentry": s("off") }); eqJ([f0.lock, f0.climate, f0.sentry], [false, false, false]); }
+  assert.equal(fl({ "lock.car": s("unlocked"), "lock.ble_doors": s("unlocked") }).lock, true);
+  assert.equal(fl({ "climate.car": s("heat_cool"), "climate.ble": s("heat_cool") }).climate, true);
+  assert.equal(fl({ "switch.car_sentry": s("on"), "switch.ble_sentry": s("on") }).sentry, true);
+  let { c2: c3, calls: cs } = makeIdle(idle({ "switch.ble_sentry": s("off"), "switch.car_sentry": s("off") }));
+  c3.pressCar("sentry");
+  assert.equal(cs.length, 0, "one tap on Sentry sends nothing");
+  c3.pressCar("sentry");
+  eqJ(cs, [["switch", "turn_on", "switch.ble_sentry"]]);
+  // A tap on the calm card opens the charge sheet too; it carries the quick car buttons.
+  ({ c2: c3 } = makeIdle(idle())); c3._curFace = "car"; let sheets = 0; c3.openSheet = () => { sheets++; };
+  c3._tap(); assert.equal(sheets, 1);
+  const items = c3.carItems();
+  eqJ(items.map((x) => x.key), ["climate", "lock", "sentry"]);
+  c3.pressCar("lock"); assert.equal(c3.carItems().find((x) => x.key === "lock").armed, true, "first tap arms the button in the sheet");
+}

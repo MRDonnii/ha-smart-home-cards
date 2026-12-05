@@ -165,6 +165,9 @@ export function sheetConfig(popup = {}, extra = {}) {
     navigation_path: extra.navigation_path || popup.navigation_path || "",
     image: extra.image || photos.charging || popup.vehicle?.image || "",
     max_kw: Number(extra.max_kw) || 11,
+    // Optional quick car buttons (th-tesla-front-card): an object with carItems() and pressCar(key), and the car's page.
+    car: extra.car || null,
+    car_page: extra.car_page || "",
   };
 }
 
@@ -269,6 +272,22 @@ header{display:flex;align-items:center;gap:10px;position:relative}
 .mode:active{transform:scale(.96)}
 .mode[aria-checked=true]{color:#fff;background:color-mix(in srgb,var(--b) 22%,transparent);border-color:color-mix(in srgb,var(--b) 55%,transparent);box-shadow:0 0 16px -6px var(--b)}
 .mode[data-armed]{background:color-mix(in srgb,var(--b) 30%,transparent);border-color:var(--b);color:#fff}
+/* quick car buttons: compact, two taps each (the host card sends them, Bluetooth first) */
+.car{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:8px;margin-top:12px}
+.cb{position:relative;overflow:hidden;display:grid;justify-items:center;gap:3px;min-height:58px;padding:8px 4px;border-radius:15px;cursor:pointer;font:inherit;color:#fff;
+  border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.05);transition:transform .14s ease,background .25s,border-color .25s}
+.cb:active{transform:scale(.96)}
+.cb ha-icon{--mdc-icon-size:22px;color:var(--muted)}
+.cb b{font-size:12.5px;font-weight:700;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.cb small{font-size:10.5px;color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.cb[data-tone=on]{background:color-mix(in srgb,var(--info) 16%,transparent);border-color:color-mix(in srgb,var(--info) 40%,transparent)}.cb[data-tone=on] ha-icon{color:var(--info)}
+.cb[data-tone=bad]{background:color-mix(in srgb,var(--warn) 15%,transparent);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}.cb[data-tone=bad] ha-icon{color:var(--warn)}
+.cb[data-tone=ok] ha-icon{color:var(--ok)}
+.cb[data-armed]{border-color:var(--info)}
+.cb[data-armed]::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--info);transform-origin:left;animation:cbDrain ${SHEET_ARM_MS}ms linear forwards}
+.cb[data-busy]{opacity:.7;pointer-events:none}
+@keyframes cbDrain{to{transform:scaleX(0)}}
+.links{display:flex}.links .more{flex:1}
 .more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:12px;padding:8px;border:0;border-top:1px solid var(--line);background:none;
   font:inherit;font-size:14px;font-weight:600;color:#cfe0ff;cursor:pointer}
 .more svg{width:16px;height:16px;transition:transform .2s}.more:hover svg{transform:translateX(3px)}
@@ -483,6 +502,7 @@ export class HaEvChargeSheet extends HTMLElement {
         </div>
         <div class="info"><p class="big" data-r="big"></p><p class="sub" data-r="sub"></p><p class="sub2" data-r="sub2"></p></div>
       </section>
+      <div class="car" data-r="car" hidden role="group" aria-label="Bilen"></div>
       <p class="hold" data-r="hold" hidden>${ICON.lock}<span data-r="holdT"></span></p>
       <div class="lim rv" data-r="lim" hidden role="group" aria-labelledby="evs-lh"><p class="lh">${ICON.piggy}<span id="evs-lh" data-r="limH"></span></p><p class="lt" data-r="limT"></p>
         <div class="lb"><button type="button" class="act" data-wait="off" aria-pressed="true"><span data-r="waitOffT">Følg planen</span></button>
@@ -507,7 +527,8 @@ export class HaEvChargeSheet extends HTMLElement {
         <button type="button" class="sw" role="switch" data-cheap aria-checked="false" aria-label="Vent på billigere dag"><i></i></button></div>
       <p class="hint" data-r="hint" aria-live="polite"></p>
       <div data-r="modesBox"><p class="mh">Lad efter</p><div class="modes" role="radiogroup" aria-label="Lad efter" data-r="modes"></div></div>
-      <button type="button" class="more" data-more hidden>Se hele planen ${ICON.arrow}</button>
+      <div class="links"><button type="button" class="more" data-more hidden>Se hele planen ${ICON.arrow}</button>
+        <button type="button" class="more" data-carpage hidden>Bilens side ${ICON.arrow}</button></div>
       <div class="ask" data-r="ask" hidden role="alertdialog" aria-modal="true" aria-labelledby="evs-q"></div>
     </div>`;
     this._r = {};
@@ -525,6 +546,9 @@ export class HaEvChargeSheet extends HTMLElement {
     const ans = hit("[data-ans]");
     if (ans) { this._answer(ans.dataset.ans === "yes"); return; }
     if (hit("[data-more]")) { this._goPlan(); return; }
+    if (hit("[data-carpage]")) { this._go(this._cfg.car_page); return; }
+    const cb = hit("[data-car]");
+    if (cb) { this._cfg.car?.pressCar?.(cb.dataset.car); return; }
     const act = hit("[data-act]");
     if (act) { this.press(act.dataset.act); return; }
     const wait = hit("[data-wait]");
@@ -541,8 +565,9 @@ export class HaEvChargeSheet extends HTMLElement {
     if (mode) this.choose(mode.dataset.mode);
   }
 
-  _goPlan() {
-    const path = this._cfg.navigation_path;
+  _goPlan() { this._go(this._cfg.navigation_path); }
+
+  _go(path) {
     this._emitClose();
     if (path) { history.pushState(null, "", path); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); }
   }
@@ -716,6 +741,25 @@ export class HaEvChargeSheet extends HTMLElement {
   }
 
   _set(key, text) { const el = this._r[key]; if (el && el.textContent !== text) el.textContent = text; }
+  /** The quick car buttons, keyed and updated in place (no redraw under the finger). */
+  _carButtons() {
+    const box = this._r.car; const items = this._cfg.car?.carItems?.() || [];
+    box.hidden = !items.length; box.style.setProperty("--n", String(Math.max(1, items.length)));
+    const keep = new Set(items.map((x) => x.key));
+    for (const el of [...box.children]) if (!keep.has(el.dataset.car)) el.remove();
+    items.forEach((x, i) => {
+      let el = box.querySelector(`[data-car="${x.key}"]`);
+      if (!el) { el = document.createElement("button"); el.type = "button"; el.className = "cb"; el.dataset.car = x.key; el.innerHTML = "<ha-icon></ha-icon><b></b><small></small>"; }
+      if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+      el.dataset.tone = x.tone || "";
+      el.toggleAttribute("data-armed", !!x.armed); el.toggleAttribute("data-busy", !!x.busy);
+      const ic = el.children[0]; if (ic.getAttribute("icon") !== x.icon) ic.setAttribute("icon", x.icon);
+      if (el.children[1].textContent !== x.label) el.children[1].textContent = x.label;
+      if (el.children[2].textContent !== (x.sub || "")) el.children[2].textContent = x.sub || "";
+      el.title = x.title || x.label;
+    });
+  }
+
   _html(key, html) { const el = this._r[key]; if (el && el._h !== html) { el._h = html; el.innerHTML = html; } }
 
   _render() {
@@ -798,7 +842,10 @@ export class HaEvChargeSheet extends HTMLElement {
       : this._armed?.startsWith("mode:") ? `Tryk igen for at lade efter ${sheetModeLabel(this._armed.slice(5))}` : "";
     this._set("hint", hint); r.hint.dataset.tone = this._err ? "err" : "";
     const more = this.shadowRoot.querySelector("[data-more]");
-    if (more) more.hidden = !this._cfg.navigation_path;
+    if (more) more.hidden = !this._cfg.navigation_path || this._cfg.navigation_path === this._cfg.car_page;
+    const cp = this.shadowRoot.querySelector("[data-carpage]");
+    if (cp) cp.hidden = !this._cfg.car_page;
+    this._carButtons();
     this._tweens();
   }
 

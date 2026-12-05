@@ -15,8 +15,11 @@
 // Lad nu, Stop and Følg planen take a second tap within a few seconds, and while EV Ledger holds Lad nu / Pause until
 // the car is unplugged another plan asks first, in the charge sheet's words (shared/ev-charge-sheet.js). Following the
 // plan is always the default: the card never turns "Vent med resten" or "Vent på billigere dag" on; it points to the
-// sheet, where those choices live. A tap on the card opens the sheet while the car is plugged in at home (a long press
-// opens it at any time), else the car's page.
+// sheet, where those choices live. A tap on the card always opens the sheet; it also holds the quick car buttons (climate,
+// lock, Sentry, charge port) and a link to the car's page (car_page, else navigation_path).
+//
+// Calm idle face (Claude AI, 2026-12-05): parked and not charging, the battery ring is big with range and kWh, and only
+// what is out of the ordinary shows as a small flag (unlocked, climate on, Sentry, a plan); no buttons on the card.
 //
 // Built once and updated in place (no innerHTML redraws). The timeline's bars, blocks and ticks are keyed elements, so a
 // new plan morphs into place. Entry: count-up, ring and bars drawn in (shared/entry-anim.js). Endless motion only while
@@ -37,7 +40,7 @@ const TF_CC_BUSY_MS = 90000;
 const TF_PRESSURE_TO_BAR = { bar: 1, psi: 0.0689476, kpa: 0.01, pa: 0.00001, hpa: 0.001, mbar: 0.001 };
 const TF_TYRES = [["front_left", "VF"], ["front_right", "HF"], ["rear_left", "VB"], ["rear_right", "HB"]];
 // Twins in the car's other integration, by entity id (th-tesla-dashboard-card's TTD_CC_TWINS).
-const TF_CC_TWINS = { lock: (id) => /_(doors|lock)$/.test(id) && !id.includes("charge"), climate: () => true, sentry: (id) => id.includes("sentry") };
+const TF_CC_TWINS = { lock: (id) => /_(doors|lock)$/.test(id) && !id.includes("charge"), climate: () => true, sentry: (id) => id.includes("sentry"), charge_port: (id) => id.includes("charge_port") };
 
 const num = (v) => { const n = Number.parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
 const fmt = (v, d = 0) => (Number.isFinite(v) ? v.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "–");
@@ -164,7 +167,7 @@ export function tfConfig(config = {}) {
   c.ready_schedule = config.ready_schedule || p.ready_schedule || null;
   c.speed = config.speed || ""; c.destination = config.destination || ""; c.arrival_time = config.arrival_time || ""; c.distance_to_arrival = config.distance_to_arrival || "";
   const cc = config.car_controls || p.car_controls || {};
-  c.cc = { lock: ccList(cc.lock || config.lock), climate: ccList(cc.climate || config.climate), sentry: ccList(cc.sentry || config.sentry) };
+  c.cc = { lock: ccList(cc.lock || config.lock), climate: ccList(cc.climate || config.climate), sentry: ccList(cc.sentry || config.sentry), charge_port: ccList(cc.charge_port || config.charge_port) };
   const pre = /^sensor\.(.+)_battery(_level)?$/.exec(String(config.battery || ""))?.[1];
   c.tpms = TF_TYRES.map(([k, short]) => [config.tpms?.[k] || (pre ? `sensor.${pre}_tpms_${k}` : ""), short]).filter(([id]) => id);
   c.tpmsLimits = { warning_low: 2.6, critical_low: 2.2, warning_high: 3.5, critical_high: 3.8, ...(config.tpms_limits || {}) };
@@ -637,24 +640,27 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 .st small{display:block;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .st b{font-size:13px;font-weight:700;white-space:nowrap}
 .st b em{font-style:normal;font-size:10px;font-weight:600;color:var(--mu);margin-left:2px}
-/* the calm idle face: a bigger battery ring, status flags only when something is on, the numbers below */
-.tf[data-calm] .main{grid-template-rows:58px minmax(0,1fr)}
-.tf[data-calm] .head{align-items:flex-start;gap:12px}
-.tf[data-calm] .ring{width:58px;height:58px}
-.tf[data-calm] .ring circle.arc,.tf[data-calm] .ring circle.trk{stroke-width:3.4}
-.tf[data-calm] .soc{font-size:19px}.tf[data-calm][data-full] .soc{font-size:17px}
-.tf[data-calm] .soc small{font-size:10px}
-.tf[data-calm] .txt{padding-top:1px}
-.tf[data-calm] .fc{align-content:end}
-.tf[data-calm] .chips{position:absolute;left:70px;right:0;top:-24px;height:20px;gap:4px;margin:0;-webkit-mask-image:none;mask-image:none}
-.tf[data-calm] .chips .c{height:19px;padding:0 7px 0 5px;font-size:10.5px;border-width:0}
+/* the calm idle face: the battery big, status flags only when something is on; the controls live in the car sheet */
+.tf[data-calm] .main{grid-template-rows:minmax(0,1fr) 0}
+.tf[data-calm] .faces,.tf[data-calm] .dots{display:none}
+.tf[data-calm] .head{gap:14px}
+.tf[data-calm] .ring{width:84px;height:84px}
+.tf[data-calm] .ring circle.arc,.tf[data-calm] .ring circle.trk{stroke-width:3}
+.tf[data-calm] .soc{font-size:26px}.tf[data-calm][data-full] .soc{font-size:23px}
+.tf[data-calm] .soc small{font-size:12px}
+.tf[data-calm] .txt{gap:4px}
+.tf[data-calm] .t2{font-size:13px}
+.tf[data-calm] .chips{height:20px;gap:4px;margin:0;-webkit-mask-image:none;mask-image:none}
+.tf[data-calm] .chips:not(:has(>:not([hidden]))){display:none}
+.tf[data-calm] .chips .c{height:20px;padding:0 7px 0 5px;font-size:10.5px;border-width:0}
 .tf[data-calm] .chips .c ha-icon{--mdc-icon-size:13px}
 .tf[data-calm] .chips .cc.on ha-icon{animation:none}
 .tf[data-calm] .chips .c.flag{color:color-mix(in srgb,var(--info) 80%,var(--tx));background:color-mix(in srgb,var(--info) 13%,transparent)}
 .tf[data-calm] .chips .c.flag ha-icon{color:var(--info)}
 .tf[data-calm] .chips .c.bad{color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)}
 .tf[data-calm] .chips .c.bad ha-icon{color:var(--warn)}
-@container (max-width:420px){.tf[data-calm] .chips .cc.pl span{display:inline}}
+@container (max-width:420px){.tf[data-calm] .head{gap:10px}.tf[data-calm] .ring{width:64px;height:64px}.tf[data-calm] .soc{font-size:20px}.tf[data-calm][data-full] .soc{font-size:18px}
+  .tf[data-calm] .t2{font-size:12px}.tf[data-calm] .t2 .chip{display:none}.tf[data-calm] .chips .c:not(.bad) span{display:none}.tf[data-calm] .chips .c:not(.bad){padding:0 5px}}
 /* the question during an EV Ledger hold, over the whole card */
 .ask{position:absolute;inset:-10px -12px;z-index:5;display:grid;align-content:center;gap:4px;padding:8px 14px;cursor:default;
   background:color-mix(in srgb,var(--ha-card-background,var(--card-background-color,#fff)) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
@@ -760,7 +766,7 @@ class ThTeslaFrontCard extends HTMLElement {
           <div class="ring" data-r="ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="trk" cx="24" cy="24" r="${RING_R}"/><circle class="halo" cx="24" cy="24" r="23"/>
             <circle class="gh" data-r="gh" cx="24" cy="24" r="${RING_R}" stroke-dasharray="0 ${C}"/><circle class="arc" data-r="arc" data-ring="soc" cx="24" cy="24" r="${RING_R}" stroke-dasharray="0 ${C}"/><circle class="aim" data-r="aim" cx="24" cy="24" r="${RING_R}" stroke-dasharray="1.2 ${C}"/></svg>
             <span class="soc"><span><span data-r="soc" data-ct="soc" data-v="0">–</span><small>%</small></span><i data-r="est" hidden>ca.</i></span></div>
-          <div class="txt"><div class="t1"><span data-r="title"></span><span class="kw" data-r="kwBox" hidden>· <span data-r="kw" data-ct="kw" data-d="1" data-v="0">0</span> kW</span></div>
+          <div class="txt" data-r="txt"><div class="t1"><span data-r="title"></span><span class="kw" data-r="kwBox" hidden>· <span data-r="kw" data-ct="kw" data-d="1" data-v="0">0</span> kW</span></div>
             <div class="t2"><span class="chip" data-r="chip"><b></b><span data-r="chipT"></span></span><span data-r="sub"></span></div></div>
         </div>
         <div class="faces" data-r="faces" data-rv>
@@ -883,6 +889,9 @@ class ThTeslaFrontCard extends HTMLElement {
     const calm = tfCalm(m, this._curFace);
     this._calm = calm;
     this._attr(tf, "data-calm", calm || null);
+    const home = calm ? r.txt : r.fc;
+    if (r.chips.parentNode !== home) home.insertBefore(r.chips, calm ? null : r.fc.firstChild);
+    this._sheetCard?._render?.();
     const kwh = Number.isFinite(m.cap) && m.cap > 0 && Number.isFinite(m.soc) ? `${fmt((m.cap * m.soc) / 100)} kWh` : "";
     this._set("sub", calm && kwh && tx.sub ? tx.sub.replace(/^([^·]*?km)/, `$1 · ${kwh}`) : tx.sub);
     this._plan(m, now);
@@ -1075,6 +1084,11 @@ class ThTeslaFrontCard extends HTMLElement {
     if (key === "lock") {
       const lock = ["unlocked", "open"].includes(o.state);
       this._ccCall(key, cc.targets, "lock", lock ? "lock" : "unlock", (s) => s.state === (lock ? "locked" : "unlocked"), lock ? "Låser …" : "Låser op …");
+    } else if (key === "sentry" || key === "charge_port") {
+      const id = cc.targets[0] || ""; const domain = id.split(".")[0]; const on = key === "sentry" ? o.state === "on" : ["open", "opening", "on"].includes(o.state);
+      const svc = domain === "cover" ? (on ? "close_cover" : "open_cover") : on ? "turn_off" : "turn_on";
+      const want = domain === "cover" ? (on ? "closed" : "open") : on ? "off" : "on";
+      this._ccCall(key, cc.targets, domain, svc, (s) => s.state === want, key === "sentry" ? (on ? "Slukker Sentry …" : "Tænder Sentry …") : on ? "Lukker ladeport …" : "Åbner ladeport …");
     } else if (key === "climate") {
       const on = ["off", "unknown"].includes(o.state);
       this._ccCall(key, cc.targets, "climate", on ? "turn_on" : "turn_off", (s) => (on ? s.state !== "off" : s.state === "off"), on ? "Tænder klima …" : "Slukker klima …");
@@ -1185,19 +1199,48 @@ class ThTeslaFrontCard extends HTMLElement {
 
   /** A tap on the card: the charge sheet while plugged in at home, else the car's page, else the battery's more-info. */
   _tap() {
-    const m = this._m;
-    if (m?.hasPlan && m.home && m.plugged) { this.openSheet(); return; }
+    // Always the charge sheet (user, 2026-12-05): the charge controls when they matter, the quick car buttons, the car's page.
+    this.openSheet();
+  }
+
+  _tapPage() {
     const path = this._cfg.navigation_path;
     if (path) { history.pushState(null, "", path); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); return; }
     this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: this._cfg.battery } }));
   }
 
+  /**
+   * The quick car buttons in the charge sheet (Claude AI, 2026-12-05; user: no buttons on the calm card, the controls in
+   * the popup): climate (preheat), lock, Sentry and the charge port, two taps each, Bluetooth first then Tesla Fleet.
+   */
+  carItems() {
+    const m = this._m; if (!m) return [];
+    const now = Date.now(); const out = [];
+    const add = (k, icon, label, sub, tone, again) => {
+      const o = m.cc[k]?.obj; if (!o || o.state === "unavailable") return;
+      const busy = this._ccBusy?.[k]; const armed = this._armed === `cc:${k}`; const err = this._ccErr?.key === k && this._ccErr.until > now;
+      out.push({ key: k, icon: busy ? "mdi:timer-sand" : icon, label, sub: busy ? busy.text : err ? "Svarede ikke" : armed ? "Tryk igen" : sub, tone, armed, busy: !!busy, title: armed ? again : `${label} – tryk to gange` });
+    };
+    const cl = m.cc.climate?.obj; const climOn = !!cl && !["off", "unknown", "unavailable"].includes(cl.state);
+    const inside = Number.isFinite(m.inside) ? m.inside : num(cl?.attributes?.current_temperature); const tgt = num(cl?.attributes?.temperature);
+    add("climate", climOn ? "mdi:fan" : "mdi:fan-off", climOn ? "Klima til" : "Forvarm", climOn && Number.isFinite(tgt) ? `mål ${fmt(tgt)}°` : Number.isFinite(inside) ? `inde ${fmt(inside)}°` : "", climOn ? "on" : "", climOn ? "Tryk igen for at slukke" : "Tryk igen for at tænde");
+    const open = ["unlocked", "open"].includes(m.cc.lock?.obj?.state);
+    add("lock", open ? "mdi:lock-open-variant" : "mdi:lock", open ? "Ulåst" : "Låst", open ? "tryk for at låse" : "lås op", open ? "bad" : "ok", open ? "Tryk igen for at låse" : "Tryk igen for at låse op");
+    const se = m.cc.sentry?.obj?.state === "on";
+    add("sentry", "mdi:shield-car", "Sentry", se ? "til" : "fra", se ? "on" : "", se ? "Tryk igen for at slukke" : "Tryk igen for at tænde");
+    const po = ["open", "opening", "on"].includes(m.cc.charge_port?.obj?.state);
+    add("charge_port", "mdi:ev-plug-type2", "Ladeport", po ? "åben" : "lukket", po ? "on" : "", po ? "Tryk igen for at lukke" : "Tryk igen for at åbne");
+    return out;
+  }
+
   openSheet() {
-    if (this._sheetEl || !this._cfg.ids?.mode) return;
+    if (this._sheetEl) return;
+    if (!this._cfg.ids?.mode) { this._tapPage(); return; }
     const c = this._cfg; const p = c.popup || {}; const e = p.entities || {};
     const { card, el } = openChargeSheet({
       config: sheetConfig(p, { name: c.name, battery: c.battery, range: c.range, charging: c.charging, power: c.charger_power || e.charger_power,
-        finish: c.charge_finish, smart_charge: c.smart_charge, navigation_path: c.navigation_path, image: c.image_charging }),
+        finish: c.charge_finish, smart_charge: c.smart_charge, navigation_path: c.navigation_path, image: c.image_charging,
+        car: this, car_page: c.car_page || c.navigation_path }),
       hass: this._hass,
       onClose: () => { this._sheetEl = null; this._sheetCard = null; },
     });
