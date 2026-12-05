@@ -609,6 +609,8 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 .cc[data-busy]{opacity:.75;pointer-events:none}
 .cc[data-busy] ha-icon{animation:tfBusy 1.2s ease-in-out infinite}
 @keyframes tfBusy{50%{transform:rotate(180deg)}}
+/* narrow phones: the plan chip keeps only its icon so the chips fit on one line */
+@container (max-width:420px){.cc.pl{padding:0 7px}.cc.pl span{display:none}}
 .stats{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:4px;margin-right:8px}
 .stats[hidden]{display:none}
 .st{all:unset;box-sizing:border-box;cursor:pointer;min-width:0;padding:3px 7px;border-radius:9px;background:color-mix(in srgb,var(--tx) 4%,transparent);line-height:1.15}
