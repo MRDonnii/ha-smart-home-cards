@@ -6,6 +6,12 @@
 // savings hint and Lad nu / Stop / Følg planen / Plan) and "Bil" (lock, sentry, inside temperature and the consumption
 // numbers). Swipe, the dots or the wheel switch faces; the card picks the face that matters in each state.
 //
+// Idle info (Claude AI, 2026-12-05; user: without a plan and not charging, show the car itself): unplugged, away, or plugged
+// in without a plan or with a finished one, the "Bil" face comes first: Lås / Lås op and Klima as two-tap chips (the
+// car_controls lists of th-tesla-premium-card: the first reachable entity, e.g. Bluetooth, then Tesla Fleet; a failed
+// command goes the next way), Sentry, a tyre pressure warning only when there is one, the odometer, the consumption
+// numbers, where the car is and when it was last seen, inside and outside temperature, and the next "Klar kl.".
+//
 // Lad nu, Stop and Følg planen take a second tap within a few seconds, and while EV Ledger holds Lad nu / Pause until
 // the car is unplugged another plan asks first, in the charge sheet's words (shared/ev-charge-sheet.js). Following the
 // plan is always the default: the card never turns "Vent med resten" or "Vent på billigere dag" on; it points to the
@@ -17,6 +23,7 @@
 // it charges or waits for a plan, never when idle, and none for prefers-reduced-motion or the entry-anim kill switch.
 import { openChargeSheet, sheetConfig, sheetHoldAsk, sheetHoldInfo, sheetHoldLine, sheetIds, sheetLimit, sheetModeLabel, sheetSaving, sheetWhen, SHEET_ARM_MS } from "../../shared/ev-charge-sheet.js";
 import { animOn, EASE, onEnter, paint, popIn, reveal, waveDelay } from "../../shared/entry-anim.js";
+import { rsEpoch, rsNext } from "../../shared/ready-schedule.js";
 
 const TF_TAG = "th-tesla-front-card";
 const TF_VERSION = "0.1.0";
@@ -26,6 +33,11 @@ const H = 3600000;
 const DEAD = new Set(["unavailable", "unknown", "none", ""]);
 const RING_R = 20;
 const RING_C = 2 * Math.PI * RING_R;
+const TF_CC_BUSY_MS = 90000;
+const TF_PRESSURE_TO_BAR = { bar: 1, psi: 0.0689476, kpa: 0.01, pa: 0.00001, hpa: 0.001, mbar: 0.001 };
+const TF_TYRES = [["front_left", "VF"], ["front_right", "HF"], ["rear_left", "VB"], ["rear_right", "HB"]];
+// Twins in the car's other integration, by entity id (th-tesla-dashboard-card's TTD_CC_TWINS).
+const TF_CC_TWINS = { lock: (id) => /_(doors|lock)$/.test(id) && !id.includes("charge"), climate: () => true, sentry: (id) => id.includes("sentry") };
 
 const num = (v) => { const n = Number.parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
 const fmt = (v, d = 0) => (Number.isFinite(v) ? v.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "–");
@@ -43,6 +55,80 @@ export function tfDuration(ms) {
 /** "i nat", "i morgen", "fre" or "" (today), seen from `now`. */
 function tfDay(t, now) {
   return sheetWhen(t, now).replace(/\s*kl\.\s*\d\d.\d\d$/, "");
+}
+
+/** "lige nu", "12 min siden", "3 t siden", "2 dage siden". */
+export function tfAgo(ms) {
+  if (!(ms >= 0)) return "";
+  const m = Math.round(ms / 60000);
+  if (m < 2) return "lige nu";
+  if (m < 60) return `${m} min siden`;
+  const h = Math.round(m / 60);
+  return h < 36 ? `${h} t siden` : `${Math.round(h / 24)} dage siden`;
+}
+
+const ccList = (value) => (Array.isArray(value) ? value : [value]).filter((id) => typeof id === "string" && id.includes("."));
+
+/** The same control in the car's other integration (a device with the same name), as th-tesla-dashboard-card finds it. */
+function tfCcTwin(hass, ids, key) {
+  const id = ids[ids.length - 1]; const registry = hass?.entities; const devices = hass?.devices;
+  if (!id || !registry || !devices) return null;
+  const own = registry[id];
+  const name = (dev) => String(dev?.name_by_user || dev?.name || "").toLowerCase();
+  const carName = own?.device_id ? name(devices[own.device_id]) : "";
+  const domain = id.split(".")[0];
+  const twin = carName ? Object.values(registry).find((e) => e.entity_id !== id && e.entity_id.startsWith(`${domain}.`) && e.device_id && e.device_id !== own.device_id
+    && name(devices[e.device_id]) === carName && TF_CC_TWINS[key]?.(e.entity_id)) : null;
+  return twin?.entity_id || null;
+}
+
+/**
+ * A car control (car_controls, like th-tesla-premium-card): { ids, obj, targets }. The state is the first listed entity
+ * that has one (Bluetooth first, then Tesla Fleet), else the twin's, else the last entity's own; commands go to the
+ * reachable ones in that order, the last entity when none is (an unknown state still wakes the car).
+ */
+export function tfCc(hass, ids, key) {
+  const states = hass?.states || {};
+  if (!ids.length) return { ids, obj: null, targets: [] };
+  const known = (o) => o && !["unknown", "unavailable"].includes(o.state);
+  const twin = tfCcTwin(hass, ids, key);
+  let obj = ids.map((id) => states[id]).find(known);
+  if (!obj && twin && known(states[twin])) obj = states[twin];
+  if (!obj) obj = states[ids[ids.length - 1]] || null;
+  const up = (id) => !!id && !!states[id] && states[id].state !== "unavailable";
+  const targets = ids.filter(up);
+  if (up(twin) && !targets.includes(twin)) targets.push(twin);
+  return { ids, obj, targets: targets.length ? targets : ids.slice(-1) };
+}
+
+/** The cable on the photo: "charge" (pulses run in), "wait" (standby breath), "done" (steady glow) or "idle". */
+export function tfCableState(m) {
+  if (m.charging) return "charge";
+  if (m.state === "away_charging") return m.charging ? "charge" : "wait";
+  if (!m.plugged) return "idle";
+  if (m.state === "done") return "done";
+  if (m.state === "waiting") return "wait";
+  return "idle";
+}
+
+/** The tank's geometry and words: fill %, ghost % (where the plan takes it tonight), tick % (the target), kWh. */
+export function tfTank(m, now = Date.now()) {
+  if (!Number.isFinite(m.soc)) return null;
+  const fill = clamp(m.soc, 0, 100);
+  const cap = m.cap > 0 ? m.cap : NaN;
+  const kwh = Number.isFinite(cap) ? (fill / 100) * cap : NaN;
+  const reach = Number.isFinite(m.aim) && (m.charging || (m.plugged && m.blocks.length)) && m.aim > fill + 0.5 ? clamp(m.aim, 0, 100) : 0;
+  const tick = Number.isFinite(m.target) && m.target < 99.5 && m.plugged ? clamp(m.target, 0, 100) : 0;
+  const left = Number.isFinite(kwh) ? `${fmt(kwh)} af ${fmt(cap)} kWh${Number.isFinite(m.range) ? ` · ${fmt(m.range)} km` : ""}` : `${fmt(fill)} %${Number.isFinite(m.range) ? ` · ${fmt(m.range)} km` : ""}`;
+  const right = reach ? `→ ${fmt(reach)} %${Number.isFinite(m.finishT) && m.finishT > now ? ` kl. ${hm(m.finishT)}` : ""}` : "";
+  return { fill, ghost: reach, tick, cap, kwh, left, right };
+}
+
+/** The face after `cur` in `dir` (1 / -1), wrapping round like a carousel. */
+export function tfNextFace(faces, cur, dir) {
+  const n = faces.length; if (!n) return cur;
+  const i = Math.max(0, faces.indexOf(cur));
+  return faces[(((i + (dir < 0 ? -1 : 1)) % n) + n) % n];
 }
 
 /** The cheapest `hours` long run of price slots from now: { t, e, p } or null. */
@@ -71,6 +157,24 @@ export function tfConfig(config = {}) {
   c.charger_power = config.charger_power || e.charger_power || "";
   c.charger_mode = config.charger_mode || config.charge_plan?.charger_mode || e.charger_mode || "";
   c.navigation_path = config.navigation_path || p.navigation_path || "";
+  c.inside_temperature = config.inside_temperature || e.temperature_inside || "";
+  c.outside_temperature = config.outside_temperature || e.temperature_outside || "";
+  c.odometer = config.odometer || e.odometer || "";
+  c.last_update = config.last_update || e.last_update || "";
+  c.ready_schedule = config.ready_schedule || p.ready_schedule || null;
+  c.speed = config.speed || ""; c.destination = config.destination || ""; c.arrival_time = config.arrival_time || ""; c.distance_to_arrival = config.distance_to_arrival || "";
+  const cc = config.car_controls || p.car_controls || {};
+  c.cc = { lock: ccList(cc.lock || config.lock), climate: ccList(cc.climate || config.climate), sentry: ccList(cc.sentry || config.sentry) };
+  const pre = /^sensor\.(.+)_battery(_level)?$/.exec(String(config.battery || ""))?.[1];
+  c.tpms = TF_TYRES.map(([k, short]) => [config.tpms?.[k] || (pre ? `sensor.${pre}_tpms_${k}` : ""), short]).filter(([id]) => id);
+  c.tpmsLimits = { warning_low: 2.6, critical_low: 2.2, warning_high: 3.5, critical_high: 3.8, ...(config.tpms_limits || {}) };
+  const evp = /^select\.(.+)_charge_mode$/.exec(c.smart_charge || "")?.[1];
+  // Charging away (Claude AI, 2026-12-05): the car's charger attributes (fast_charger_present / _brand / _type, Tesla
+  // Custom), EV Ledger's session (location, operator, station kW) and its public prices, and the charges waiting for a price.
+  c.charger_info = config.charger_info || (pre ? `binary_sensor.${pre}_charger` : "");
+  c.charging_session = config.charging_session || (evp ? `sensor.${evp}_charging_status` : "");
+  c.public_price = config.public_price || (evp ? `number.${evp}_default_public_price_per_kwh` : "");
+  c.needs_price = config.needs_price || (evp ? `sensor.${evp}_charges_needing_price` : "");
   c.ids = { ...(sheetIds(c.smart_charge) || {}), ...(config.plan_entities || {}) };
   return c;
 }
@@ -95,8 +199,11 @@ export function tfModel(hass, cfg, now = Date.now()) {
   const plugged = ["on", "true", "connected"].includes(V(cfg.plugged).toLowerCase()) || (home && (chMode.startsWith("connected_") || (statusObj && sa.car_plugged_in === true)));
   const kwOf = (id) => { const o = S(id); const v = num(o?.state); if (!Number.isFinite(v)) return NaN; return String(o.attributes?.unit_of_measurement || "").toLowerCase() === "w" || v > 400 ? v / 1000 : v; };
   const kw = home ? kwOf(cfg.charger_power) : kwOf(cfg.away_charger_power || cfg.charger_power);
+  const ci = S(cfg.charger_info)?.attributes || {}; const ok = (v) => v != null && !/^<?invalid>?$|^none$|^unknown$/i.test(String(v)) && String(v) !== "";
+  const awayPlug = !home && ((ok(ci.charging_state) && !/disconnected/i.test(ci.charging_state)) || V(cfg.charger_info) === "on");
   const chRaw = V(cfg.charging).toLowerCase();
   const charging = (home && status === "charging") || ["on", "charging", "true", "starting"].includes(chRaw) || (plugged && kw > 0.3 && status !== "paused");
+  const session = S(cfg.charging_session)?.attributes || {};
   const added = N(home ? cfg.energy_added : (cfg.away_energy_added || cfg.energy_added));
   const plan = S(ids.start); const pa = plan?.attributes || {};
   const blocks = (Array.isArray(pa.blocks) ? pa.blocks : []).map((b) => ({ t: Date.parse(b.start), e: Date.parse(b.end), kwh: num(b.kwh), cost: num(b.cost) }))
@@ -127,7 +234,7 @@ export function tfModel(hass, cfg, now = Date.now()) {
   const driving = !charging && ["D", "R", "N"].includes(gear);
   let state;
   if (driving) state = "driving";
-  else if (!home) state = charging ? "away_charging" : "away";
+  else if (!home) state = charging || plugged || awayPlug ? "away_charging" : "away";
   else if (!plugged) state = "unplugged";
   else if (charging) state = "charging";
   else if (mode === "off" || status === "paused") state = "paused";
@@ -142,7 +249,54 @@ export function tfModel(hass, cfg, now = Date.now()) {
     lock: V(cfg.lock), sentry: V(cfg.sentry) === "on", inside: N(cfg.inside_temperature),
     today: N(cfg.energy_today), todayCost: N(cfg.cost_today), month: N(cfg.energy_month), costKm: N(cfg.cost_per_km), eff: N(cfg.efficiency),
     cheap: state === "unplugged" ? tfCheapest(prices, minutes, now) : null,
+    planFirst: charging || (home && plugged && (blocks.length > 0 || !!limit)),
+    cap: Number.isFinite(num(sa.battery_capacity_kwh)) ? num(sa.battery_capacity_kwh) : num(cfg.battery_capacity),
+    speed: (() => { const v = Number.isFinite(N(cfg.speed)) ? N(cfg.speed) : num(S(cfg.location)?.attributes?.speed); return Number.isFinite(v) ? v : NaN; })(),
+    away: !home ? tfAwayCharge({ ci, ok, session, kw, cfg, S, V }) : null, needsPrice: N(cfg.needs_price),
+    destination: V(cfg.destination), arrival: Date.parse(V(cfg.arrival_time)), toGo: N(cfg.distance_to_arrival),
+    outside: N(cfg.outside_temperature), odo: N(cfg.odometer), seen: Date.parse(V(cfg.last_update)),
+    warm: tfWarm(V, N, cfg.ready_schedule, now), tyre: tfTyre(S, cfg),
+    cc: Object.fromEntries(Object.entries(cfg.cc || {}).map(([k, ids]) => [k, tfCc(hass, ids, k)])),
   };
+}
+
+/** Charging away: { dc, type, where, kw, perKwh } from the car's charger attributes and EV Ledger's session and prices. */
+function tfAwayCharge({ ci, ok, session, kw, cfg, S, V }) {
+  const brand = ok(ci.fast_charger_brand) ? String(ci.fast_charger_brand) : ok(session.operator) ? String(session.operator) : "";
+  const stationKw = num(session.station_kw);
+  const dc = ci.fast_charger_present === true || String(ci.fast_charger_present) === "True" || kw > 22 || stationKw > 22;
+  const tesla = /tesla/i.test(brand) || /tesla|supercharg/i.test(String(ci.fast_charger_type || ""));
+  const type = dc ? (tesla ? "Supercharger" : "DC-lynlader") : "AC-lader";
+  const name = session.location_kind && session.location_kind !== "home" && ok(session.location_name) ? String(session.location_name) : "";
+  const where = [name, brand && !name.toLowerCase().includes(brand.toLowerCase()) && !(tesla && dc) ? brand : ""].filter(Boolean).join(" · ");
+  const pp = S(cfg.public_price); const ops = pp?.attributes?.operator_prices || {};
+  const op = Object.entries(ops).find(([k]) => brand && k.toLowerCase() === brand.toLowerCase())?.[1];
+  const perKwh = num(op ? (dc ? op.fast ?? op.price : op.price) : V(cfg.public_price));
+  return { dc, type, where, kw: Number.isFinite(kw) ? kw : stationKw, perKwh: perKwh > 0 ? perKwh : NaN };
+}
+
+/** The next "Klar kl." of the car's ready schedule (ready-schedule.js): { t, temp } or null. */
+function tfWarm(V, N, rs, now) {
+  if (!rs || !V(rs.time)) return null;
+  const nowS = Math.floor(now / 1000);
+  const next = rsNext({ nowS, weeklyOn: V(rs.weekly) === "on", time: V(rs.time).slice(0, 5), days: V(rs.days), onceS: rsEpoch(V(rs.once)),
+    lastS: rsEpoch(V(rs.last_goal)), leadMin: Number.isFinite(N(rs.lead)) ? N(rs.lead) : 20 });
+  return next ? { t: next.goal * 1000, temp: N(rs.temperature) } : null;
+}
+
+/** The worst tyre outside the limits (bar, whatever unit the sensor has): { text, tone } or null. */
+function tfTyre(S, cfg) {
+  const L = cfg.tpmsLimits || {}; let worst = null;
+  for (const [id, short] of cfg.tpms || []) {
+    const o = S(id); const v = num(o?.state); const f = TF_PRESSURE_TO_BAR[String(o?.attributes?.unit_of_measurement || "bar").toLowerCase()];
+    if (!Number.isFinite(v) || !f) continue;
+    const bar = v * f;
+    const tone = bar < L.critical_low || bar > L.critical_high ? "crit" : bar < L.warning_low || bar > L.warning_high ? "warn" : "";
+    if (!tone || (worst && worst.tone === "crit" && tone === "warn")) continue;
+    worst = { tone, text: `${bar < L.warning_low ? "Lavt" : "Højt"} dæktryk · ${short} ${fmt(bar, 1)} bar` };
+    if (tone === "crit") break;
+  }
+  return worst;
 }
 
 /** The texts at the top: chip, tone, title, line under it and the time to the right. */
@@ -153,6 +307,9 @@ export function tfTexts(m, now = Date.now()) {
   const goalNote = Number.isFinite(m.aim) && Number.isFinite(m.target) && Math.abs(m.aim - m.target) > 0.5 ? `mål ${pct(m.target)}` : "";
   const line = (...xs) => xs.filter(Boolean).join(" · ");
   const time = (label, t, sub) => (Number.isFinite(t) && t > now - 60000 ? { label, value: hm(t), sub: sub ?? (t > now ? `om ${tfDuration(t - now)}` : "") } : null);
+  const seen = Number.isFinite(m.seen) ? `set ${tfAgo(now - m.seen)}` : "";
+  const warm = m.warm && m.warm.t > now ? { label: "Klar kl.", value: hm(m.warm.t), sub: line(tfDay(m.warm.t, now) || "i dag", Number.isFinite(m.warm.temp) ? `${fmt(m.warm.temp)}°` : "", Number.isFinite(m.outside) ? `ude ${fmt(m.outside)}°` : "") } : null;
+  const outside = Number.isFinite(m.outside) ? { label: "Ude", value: `${fmt(m.outside)}°`, sub: Number.isFinite(m.inside) ? `inde ${fmt(m.inside)}°` : "" } : null;
   const ready = time(`${m.readyKind} kl.`, m.readyT, Number.isFinite(m.goal) ? `${tfDay(m.readyT, now) || "i dag"} · ${pct(m.goal)}` : tfDay(m.readyT, now));
   let o;
   switch (m.state) {
@@ -175,22 +332,28 @@ export function tfTexts(m, now = Date.now()) {
         time: (m.next && time("Plan", m.next.t)) || ready };
       break;
     case "done":
-      o = { chip: "Fyldt", tone: "good", title: Number.isFinite(m.soc) ? `Fyldt til ${pct(m.soc)}` : "Fyldt til målet", sub: line(range, "klar til at køre"), time: ready };
+      o = { chip: "Fyldt", tone: "good", title: Number.isFinite(m.soc) ? `Fyldt til ${pct(m.soc)}` : "Fyldt til målet", sub: line(range, "klar til at køre"), time: warm || ready || outside };
       break;
     case "unplugged": {
       const low = Number.isFinite(m.soc) && m.soc < 30;
-      o = { chip: "Ikke sat i", tone: low ? "warn" : "idle", title: low ? "Lavt batteri – sæt bilen i" : "Parkeret hjemme", sub: line(range, "ikke sat i"),
-        time: m.cheap ? { label: "Billigst", value: hm(m.cheap.t), sub: `${tfDay(m.cheap.t, now) || "i dag"} · ${fmt(m.cheap.p, 2)} kr` } : null };
+      o = { chip: "Ikke sat i", tone: low ? "warn" : "idle", title: low ? "Lavt batteri – sæt bilen i" : "Parkeret hjemme", sub: line(range, seen), time: warm || outside };
       break;
     }
-    case "away_charging":
-      o = { chip: "Lader ude", tone: "chg", title: "Lader ude", kw: m.kw, sub: line(range, m.placeName), time: time("Fuld kl.", m.finishT) };
+    case "away_charging": {
+      const a = m.away || {}; const kwh = Number.isFinite(m.added) && m.added > 0 ? m.added : NaN;
+      const price = Number.isFinite(kwh) && a.perKwh > 0 ? `ca. ${fmt(kwh * a.perKwh)} kr` : "";
+      o = { chip: a.type || "Lader ude", tone: "chg", title: m.charging ? "Lader ude" : "Sat i ude", kw: m.charging ? (Number.isFinite(m.kw) ? m.kw : a.kw) : NaN,
+        sub: line(a.where || m.placeName, Number.isFinite(kwh) ? `+${fmt(kwh, 1)} kWh` : "", price),
+        time: (m.charging && time(Number.isFinite(m.aim) && m.aim < 99.5 ? "Færdig kl." : "Fuld kl.", m.finishT)) || outside };
       break;
+    }
     case "driving":
-      o = { chip: m.gear === "R" ? "Bakker" : m.gear === "N" ? "Neutral" : "Kører", tone: "info", title: m.gear === "R" ? "Bakker" : m.gear === "N" ? "Står i neutral" : "Kører", sub: line(range, m.placeName), time: null };
+      o = { chip: m.gear === "R" ? "Bakker" : m.gear === "N" ? "Neutral" : "Kører", tone: "info", tone2: "drive",
+        title: line(m.gear === "R" ? "Bakker" : m.gear === "N" ? "Står i neutral" : "Kører", Number.isFinite(m.speed) && m.speed >= 1 ? `${fmt(m.speed)} km/t` : "", m.destination ? `mod ${m.destination}` : ""),
+        sub: line(range, m.destination ? "" : m.placeName), time: m.arrival > now ? { label: "Fremme kl.", value: hm(m.arrival), sub: Number.isFinite(m.toGo) ? `${fmt(m.toGo)} km tilbage` : `om ${tfDuration(m.arrival - now)}` } : outside };
       break;
     default:
-      o = { chip: "Ude", tone: "idle", title: m.placeName && m.placeName !== "Ude" ? m.placeName : "Parkeret ude", sub: line(range, m.lock === "locked" ? "låst" : m.lock ? "ulåst" : ""), time: null };
+      o = { chip: "Ude", tone: "idle", title: m.placeName && m.placeName !== "Ude" ? m.placeName : "Parkeret ude", sub: line(range, seen), time: warm || outside };
   }
   if (Number.isFinite(m.soc) && m.soc < 20 && !["charging", "away_charging"].includes(m.state)) o.tone = "crit";
   return o;
@@ -274,7 +437,13 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
   -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums;color:var(--tx)}
 .tf{position:relative;height:100%;display:grid;grid-template-columns:minmax(0,1fr) var(--side,128px);grid-template-rows:minmax(0,1fr);column-gap:10px}
 @container (min-width:700px){ha-card{--tf-h:138px;padding:11px 16px}.tf{--side:312px;column-gap:16px}
-  .side .when{position:absolute;left:0;top:2px;width:96px}.side .car{height:116px;bottom:-9px;right:-4px}}
+  .side .when{position:absolute;left:0;top:2px;width:96px}.side .car{height:92px;bottom:22px;right:-4px}
+  .side .tank{left:0;right:6px;bottom:0}.tank .tk-l{display:flex}.tank .tk-in{display:none}}
+/* charging away: Tesla red for DC fast charging, gold for public AC, with denser, faster flow for DC */
+.tf[data-away=dc]{--chg:#e82127}.tf[data-away=ac]{--chg:#f2a516}
+.tf[data-away=dc] .cable .cf{stroke-dasharray:.022 .045;animation-duration:.42s}
+.tf[data-away=dc] .tk-fill b{background-size:13px 100%;background-image:repeating-linear-gradient(90deg,transparent 0 6px,rgba(255,255,255,.7) 6px 8px,transparent 8px 13px);animation:tfTankDc .38s linear infinite}
+@keyframes tfTankDc{to{background-position:13px 0}}
 .tf[data-tone=chg]{--tone:var(--chg)}.tf[data-tone=good]{--tone:var(--good)}.tf[data-tone=info]{--tone:var(--info)}
 .tf[data-tone=warn]{--tone:var(--warn)}.tf[data-tone=crit]{--tone:var(--crit)}.tf[data-tone=idle]{--tone:var(--idle)}
 .tf[data-bat=crit]{--bat:var(--crit)}.tf[data-bat=warn]{--bat:var(--warn)}.tf[data-bat=chg]{--bat:var(--chg)}
@@ -324,28 +493,62 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 .when b{display:block;font-size:22px;font-weight:300;letter-spacing:-.03em;color:color-mix(in srgb,var(--tone) 70%,var(--tx));margin-top:1px}
 .when em{display:block;font-size:10.5px;font-style:normal;color:var(--mu);margin-top:1px;white-space:nowrap}
 @container (min-width:700px){.when b{font-size:26px}.when em{font-size:11.5px}}
-.car{position:absolute;right:-6px;bottom:-9px;height:62px;aspect-ratio:var(--ar,889/504)}
+.car{position:absolute;right:-6px;bottom:12px;height:48px;aspect-ratio:var(--ar,889/504)}
+/* driving: road streaks under the car and a slight bob; faster with the speed, fading out when it stops */
+.road{position:absolute;left:-10%;right:-4%;bottom:0;height:34%;z-index:-1;pointer-events:none;opacity:0;transition:opacity .9s ease;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--tx) 45%,transparent) 0 14px,transparent 14px) 0 100%/56px 2px repeat-x,
+    linear-gradient(90deg,color-mix(in srgb,var(--info) 70%,transparent) 0 18px,transparent 18px) 0 10%/90px 1.5px repeat-x,
+    linear-gradient(90deg,color-mix(in srgb,var(--tx) 25%,transparent) 0 10px,transparent 10px) 30px 55%/70px 1px repeat-x}
+.tf[data-state=driving] .road{opacity:1;animation:tfRoad var(--road,.8s) linear infinite}
+@keyframes tfRoad{to{background-position:-56px 100%,-90px 30%}}
+.tf[data-state=driving] .car img{animation:tfBob 1.3s ease-in-out infinite}
+@keyframes tfBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5%)}}
+/* the battery as a tank: level, tonight's reach as a ghost, the target as a tick */
+.tank{position:absolute;left:-2px;right:4px;bottom:0}
+.tank[hidden]{display:none}
+.tk-l{display:none;justify-content:space-between;gap:8px;margin-bottom:3px;font-size:10.5px;line-height:12px;color:var(--mu);white-space:nowrap}
+.tk-l b{color:var(--tx);font-weight:750}
+.tk-l span:last-child{color:color-mix(in srgb,var(--chg) 80%,var(--tx));font-weight:650;overflow:hidden;text-overflow:ellipsis}
+.tk{position:relative;height:13px;border-radius:5px;background:color-mix(in srgb,var(--tx) 8%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tx) 11%,transparent)}
+.tk::after{content:"";position:absolute;right:-4px;top:4px;width:3px;height:5px;border-radius:0 2px 2px 0;background:color-mix(in srgb,var(--tx) 22%,transparent)}
+.tk-ghost{position:absolute;left:0;top:0;bottom:0;border-radius:5px;border:1px dashed color-mix(in srgb,var(--chg) 70%,transparent);
+  background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--chg) 28%,transparent) 0 3px,transparent 3px 6px)}
+.tk-ghost[hidden]{display:none}
+.tk-fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px;overflow:hidden;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--bat) 55%,#fff),var(--bat) 50%,color-mix(in srgb,var(--bat) 78%,#000));box-shadow:0 0 10px -2px var(--bat);transition:background .6s}
+.tk-fill b{position:absolute;inset:0;opacity:0;background:repeating-linear-gradient(90deg,transparent 0 12px,rgba(255,255,255,.55) 12px 15px,transparent 15px 26px) 0 0/26px 100%}
+.tf[data-live] .tk-fill b{opacity:1;animation:tfTank .9s linear infinite}
+@keyframes tfTank{to{background-position:26px 0}}
+.tk-seg{position:absolute;inset:0;border-radius:5px;pointer-events:none;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),color-mix(in srgb,var(--ha-card-background,var(--card-background-color,#fff)) 75%,transparent) calc(10% - 1px) 10%)}
+.tk-tgt{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;border-radius:1px;background:color-mix(in srgb,var(--tx) 65%,transparent)}
+.tk-tgt[hidden]{display:none}
+.tk-in{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:3px;font-size:9px;font-weight:800;letter-spacing:.02em;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6);white-space:nowrap}
 .car[hidden],.cable[hidden]{display:none}
 .car img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 8px rgba(0,0,0,.22));transition:opacity .45s ease}
 .car img[data-swap]{opacity:0}
 .car::after{content:"";position:absolute;left:12%;right:12%;bottom:4%;height:10%;border-radius:50%;z-index:-1;background:radial-gradient(closest-side,rgba(0,0,0,.25),transparent)}
 .cable{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .cable path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.cable .cb{stroke:color-mix(in srgb,var(--chg) 75%,transparent);stroke-width:2.6px;filter:drop-shadow(0 0 3px var(--chg))}
-.cable .cf{stroke:#fff;stroke-width:2px;stroke-dasharray:.05 .09;opacity:0;filter:drop-shadow(0 0 3px var(--chg))}
-.cable .cp{fill:var(--chg);filter:drop-shadow(0 0 4px var(--chg));transform-box:fill-box;transform-origin:center}
-.tf[data-live] .cable .cf{opacity:1;animation:tfFlow 1.05s linear infinite}
-.tf[data-live] .cable .cp{animation:tfPort 1.6s ease-in-out infinite}
-.tf:not([data-live]) .cable .cb{stroke:color-mix(in srgb,var(--tx) 30%,transparent);filter:none}
-.tf:not([data-live]) .cable .cp{fill:color-mix(in srgb,var(--tx) 40%,transparent);filter:none}
+.cable{--cc:color-mix(in srgb,var(--tx) 35%,transparent)}
+.tf[data-cable=charge] .cable{--cc:var(--chg)}.tf[data-cable=wait] .cable{--cc:var(--info)}.tf[data-cable=done] .cable{--cc:var(--good)}
+.cable .cb{stroke:color-mix(in srgb,var(--cc) 80%,transparent);stroke-width:2.6px;transition:stroke .6s}
+.cable .cf{stroke:#fff;stroke-width:2.2px;stroke-dasharray:.04 .1;opacity:0;transition:opacity .6s}
+.cable .cp{fill:var(--cc);transition:fill .6s}
+/* charging: bright pulses run along the cable into the car, the port glows (one animation) */
+.tf[data-cable=charge] .cable{filter:drop-shadow(0 0 3px var(--chg)) drop-shadow(0 0 7px color-mix(in srgb,var(--chg) 60%,transparent))}
+.tf[data-cable=charge] .cable .cf{opacity:1;animation:tfFlow .95s linear infinite}
+/* plugged in and waiting: a slow standby breath, no flow (one animation) */
+.tf[data-cable=wait] .cable{animation:tfStandby 4.2s ease-in-out infinite}
+@keyframes tfStandby{0%,100%{opacity:.55;filter:drop-shadow(0 0 1px var(--info))}50%{opacity:1;filter:drop-shadow(0 0 6px var(--info))}}
+/* done / full: a steady gentle green glow */
+.tf[data-cable=done] .cable{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--good) 70%,transparent))}
 @keyframes tfFlow{to{stroke-dashoffset:.14}}
-@keyframes tfPort{0%,100%{transform:scale(1)}50%{transform:scale(1.6)}}
 /* ---------- bottom: two faces in the same space ---------- */
 .faces{position:relative;min-height:0;touch-action:pan-y}
-.face{position:absolute;inset:0;display:grid;align-content:end;gap:3px;transition:opacity .45s ease,transform .55s cubic-bezier(.16,1,.3,1),filter .45s ease}
-.face:not([data-on]){opacity:0;pointer-events:none;filter:blur(4px)}
-.face.fp:not([data-on]){transform:translateX(-18px)}
-.face.fc:not([data-on]){transform:translateX(18px)}
+.face{position:absolute;inset:0;display:grid;align-content:end;gap:3px}
+.face:not([data-on]){opacity:0;pointer-events:none;visibility:hidden}
 .dots{position:absolute;right:-7px;top:50%;transform:translateY(-50%);display:grid;gap:4px;z-index:2}
 .dots[hidden]{display:none}
 .dots button{all:unset;cursor:pointer;width:5px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--tx) 22%,transparent);transition:height .35s cubic-bezier(.16,1,.3,1),background .35s}
@@ -400,13 +603,29 @@ ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box
 @keyframes tfArmed{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 40%,transparent)}50%{box-shadow:0 0 0 4px color-mix(in srgb,currentColor 0%,transparent)}}
 @keyframes tfDrain{to{transform:scaleX(0)}}
 /* the car face */
-.chips{display:flex;gap:5px;min-width:0;overflow:hidden;margin-right:6px}
+.chips{display:flex;align-items:center;gap:5px;min-width:0;height:26px;overflow:hidden;margin-right:8px;-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}
 .c{flex:none;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px 0 6px;border-radius:999px;font-size:11px;font-weight:650;
   background:color-mix(in srgb,var(--tx) 6%,transparent);color:var(--tx)}
 .c[hidden]{display:none}
 .c ha-icon{--mdc-icon-size:14px;color:var(--mu)}
 .c.ok ha-icon{color:var(--good)}.c.bad{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}.c.bad ha-icon{color:var(--warn)}
-.stats{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:4px;margin-right:6px}
+.c.crit{color:var(--crit);background:color-mix(in srgb,var(--crit) 14%,transparent)}.c.crit ha-icon{color:var(--crit)}
+.cc{all:unset;flex:none;position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px 0 7px;border-radius:999px;font-size:11px;font-weight:700;
+  cursor:pointer;color:var(--tx);background:color-mix(in srgb,var(--tx) 6%,transparent);border:1px solid color-mix(in srgb,var(--tx) 9%,transparent);
+  transition:background .25s,color .25s,border-color .25s,transform .2s cubic-bezier(.2,1.6,.4,1)}
+.cc[hidden]{display:none}
+.cc:active{transform:scale(.94)}
+.cc.ok{border-color:color-mix(in srgb,var(--good) 30%,transparent)}
+.cc.bad{border-color:color-mix(in srgb,var(--warn) 40%,transparent)}
+.cc.on{color:color-mix(in srgb,var(--info) 80%,var(--tx));background:color-mix(in srgb,var(--info) 14%,transparent);border-color:color-mix(in srgb,var(--info) 35%,transparent)}
+.cc.on ha-icon{color:var(--info);animation:tfSpin 2.4s linear infinite}
+.cc.pl ha-icon{color:var(--chg)}
+.cc[data-armed]{animation:tfArmed .9s ease-in-out infinite}
+.cc[data-armed]::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:100%;background:currentColor;opacity:.8;transform-origin:left;animation:tfDrain ${SHEET_ARM_MS}ms linear forwards}
+.cc[data-busy]{opacity:.75;pointer-events:none}
+.cc[data-busy] ha-icon{animation:tfBusy 1.2s ease-in-out infinite}
+@keyframes tfBusy{50%{transform:rotate(180deg)}}
+.stats{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:4px;margin-right:8px}
 .stats[hidden]{display:none}
 .st{min-width:0;padding:3px 7px;border-radius:9px;background:color-mix(in srgb,var(--tx) 4%,transparent);line-height:1.15}
 .st[hidden]{display:none}
@@ -468,7 +687,9 @@ class ThTeslaFrontCard extends HTMLElement {
     const c = this._cfg; const ids = c.ids || {};
     this._watch = [...new Set([c.battery, c.range, c.charging, c.charger_power, c.energy_added, c.charge_finish, c.plugged, c.charger_mode, c.location, c.lock, c.sentry,
       c.inside_temperature, c.shift_state, c.away_charger_power, c.away_energy_added, c.energy_today, c.cost_today, c.energy_month, c.cost_per_km, c.efficiency,
-      typeof c.target_soc === "string" ? c.target_soc : "", ...Object.values(ids)].filter((x) => typeof x === "string" && x.includes(".")))];
+      typeof c.target_soc === "string" ? c.target_soc : "", ...Object.values(ids),
+      c.charger_info, c.charging_session, c.public_price, c.needs_price, c.outside_temperature, c.odometer, c.last_update, c.speed, c.destination, c.arrival_time,
+      c.distance_to_arrival, ...Object.values(c.cc || {}).flat(), ...(c.tpms || []).map(([id]) => id), ...Object.values(c.ready_schedule || {})].filter((x) => typeof x === "string" && x.includes(".")))];
     this._sig = "";
     if (this._hass) this._update();
   }
@@ -501,7 +722,7 @@ class ThTeslaFrontCard extends HTMLElement {
 
   disconnectedCallback() {
     this._en?.dispose(); this._en = null; this._io?.disconnect(); this._io = null;
-    clearTimeout(this._armTimer); clearTimeout(this._busyTimer); clearTimeout(this._holdTimer);
+    clearTimeout(this._armTimer); clearTimeout(this._busyTimer); clearTimeout(this._holdTimer); clearTimeout(this._ccTimer);
     this._closeSheet();
   }
 
@@ -528,15 +749,20 @@ class ThTeslaFrontCard extends HTMLElement {
           </div>
           <div class="face fc" data-face="car" data-r="fc">
             <div class="chips" data-r="chips">
-              <span class="c" data-r="cLock"><ha-icon data-r="cLockI"></ha-icon><span data-r="cLockT"></span></span>
-              <span class="c ok" data-r="cSentry" hidden><ha-icon icon="mdi:shield-car"></ha-icon>Sentry</span>
-              <span class="c" data-r="cIn" hidden><ha-icon icon="mdi:car-seat-heater"></ha-icon><span data-r="cInT"></span></span>
+              <span class="c bad" data-r="cTyre" hidden><ha-icon icon="mdi:car-tire-alert"></ha-icon><span data-r="cTyreT"></span></span>
+              <button type="button" class="c cc" data-cc="lock" data-r="ccLock" hidden><ha-icon data-r="ccLockI"></ha-icon><span data-r="ccLockT"></span></button>
+              <button type="button" class="c cc" data-cc="climate" data-r="ccClim" hidden><ha-icon data-r="ccClimI"></ha-icon><span data-r="ccClimT"></span></button>
+              <span class="c" data-r="cSentry" hidden><ha-icon icon="mdi:shield-car"></ha-icon><span data-r="cSentryT"></span></span>
+              <button type="button" class="c cc pl" data-plan-chip data-r="cPlan" hidden><ha-icon icon="mdi:tune-variant"></ha-icon><span>Plan</span></button>
+              <span class="c" data-r="cPrice" hidden><ha-icon icon="mdi:cash"></ha-icon><span data-r="cPriceT"></span></span>
+              <button type="button" class="c cc np" data-more-id data-r="cNeed" hidden><ha-icon icon="mdi:cash-edit"></ha-icon><span data-r="cNeedT"></span></button>
               <span class="c" data-r="cAdd" hidden><ha-icon icon="mdi:ev-station"></ha-icon><span data-r="cAddT"></span></span>
-              <span class="c" data-r="cPlace" hidden><ha-icon icon="mdi:map-marker-outline"></ha-icon><span data-r="cPlaceT"></span></span>
+              
             </div>
             <div class="stats" data-r="stats">
+              <div class="st" data-r="sOdo"><small>Kørt</small><b data-r="sOdoV" data-ct="odo" data-v="0"></b></div>
               <div class="st" data-r="sToday"><small>I dag</small><b data-r="sTodayV"></b></div>
-              <div class="st" data-r="sMonth"><small>Denne måned</small><b data-r="sMonthV"></b></div>
+              <div class="st" data-r="sMonth"><small>Måned</small><b data-r="sMonthV"></b></div>
               <div class="st" data-r="sKm"><small>Pris pr. km</small><b data-r="sKmV"></b></div>
               <div class="st" data-r="sEff"><small>Forbrug</small><b data-r="sEffV"></b></div>
             </div>
@@ -546,7 +772,10 @@ class ThTeslaFrontCard extends HTMLElement {
       </div>
       <div class="side" data-rv>
         <div class="when" data-r="when"><small data-r="whenL"></small><b data-r="whenV"></b><em data-r="whenS"></em></div>
-        <div class="car" data-r="car"><img data-r="img" alt="" decoding="async"><svg class="cable" data-r="cable" hidden aria-hidden="true"><path class="cb" pathLength="1"/><path class="cf" pathLength="1"/><circle class="cp" r="5"/></svg></div>
+        <div class="car" data-r="car"><i class="road" aria-hidden="true"></i><img data-r="img" alt="" decoding="async"><svg class="cable" data-r="cable" hidden aria-hidden="true"><path class="cb" pathLength="1"/><path class="cf" pathLength="1"/><circle class="cp" r="5"/></svg></div>
+        <div class="tank" data-r="tank" hidden><div class="tk-l"><span data-r="tkL"></span><span data-r="tkR"></span></div>
+          <div class="tk" data-r="tk"><i class="tk-ghost" data-r="tkGhost" data-gr="x" data-k="tkg" hidden></i><i class="tk-fill" data-r="tkFill" data-gr="x" data-k="tkf"><b></b></i><i class="tk-seg"></i>
+            <i class="tk-tgt" data-r="tkTgt" data-gr="left" data-k="tkt" hidden></i><span class="tk-in"><span data-r="tkIn" data-ct="kwh" data-v="0"></span><span data-r="tkInU"></span></span></div></div>
       </div>
       <div class="ask" data-r="ask" hidden role="dialog" aria-modal="true"><p data-r="askWhy"></p><h3 data-r="askQ" tabindex="-1"></h3><p class="nt" data-r="askNote"></p>
         <div class="bt"><button type="button" class="yes" data-ans="yes"></button><button type="button" class="no" data-ans="no"></button></div></div>
@@ -564,7 +793,7 @@ class ThTeslaFrontCard extends HTMLElement {
     this._r.faces.addEventListener("wheel", (e) => {
       if (Math.abs(e.deltaX) < Math.abs(e.deltaY) || this._r.dots.hidden) return;
       e.preventDefault(); this._wacc = (this._wacc || 0) + e.deltaX;
-      if (Math.abs(this._wacc) > 60) { this._wacc = 0; this._setFace(this._curFace === "plan" ? "car" : "plan"); }
+      if (Math.abs(this._wacc) > 60) { const dir = this._wacc > 0 ? 1 : -1; this._wacc = 0; this.step(dir); }
     }, { passive: false });
     this._r.img.addEventListener("error", () => { this._r.car.hidden = true; });
     this._r.img.addEventListener("load", () => { this._r.img.removeAttribute("data-swap"); this._r.car.hidden = false; });
@@ -593,6 +822,11 @@ class ThTeslaFrontCard extends HTMLElement {
     this._attr(tf, "data-tone", tx.tone);
     this._attr(tf, "data-bat", !Number.isFinite(m.soc) ? "good" : m.soc < 20 ? "crit" : m.soc < 35 ? "warn" : m.charging ? "chg" : "good");
     this._attr(tf, "data-live", m.charging || null);
+    this._attr(tf, "data-cable", tfCableState(m));
+    this._attr(tf, "data-away", m.state === "away_charging" ? (m.away?.dc ? "dc" : "ac") : null);
+    // Road streaks: faster with the speed (0.35–1.6 s a stretch); 0.8 s without a speed sensor.
+    tf.style.setProperty("--road", `${Number.isFinite(m.speed) && m.speed > 0 ? clamp(48 / m.speed, 0.35, 1.6).toFixed(2) : "0.8"}s`);
+    this._tank(m, now);
     this._attr(tf, "data-est", m.est || null);
     // the ring
     const soc = Number.isFinite(m.soc) ? clamp(m.soc, 0, 100) : 0;
@@ -615,17 +849,19 @@ class ThTeslaFrontCard extends HTMLElement {
     if (tx.time) { this._set("whenL", tx.time.label); this._set("whenV", tx.time.value); this._set("whenS", tx.time.sub || ""); }
     this._car(m);
     // faces
+    // The plan first only when there is one to follow or the car charges; otherwise the car itself.
     const planFace = !!(m.hasPlan && m.home && (m.plugged || m.cheap));
     const carFace = true;
-    const auto = planFace && ["charging", "waiting", "paused", "done"].includes(m.state) ? "plan" : "car";
+    const auto = planFace && m.planFirst ? "plan" : "car";
     if (prevState !== m.state) this._face = null;
+    this._faces = planFace ? ["plan", "car"] : ["car"];
     this._curFace = planFace ? (this._face || auto) : "car";
     r.dots.hidden = !(planFace && carFace);
     this._attr(r.fp, "data-on", this._curFace === "plan" || null);
     this._attr(r.fc, "data-on", this._curFace === "car" || null);
     for (const d of r.dots.children) this._attr(d, "data-on", d.dataset.faceTo === this._curFace || null);
     this._plan(m, now);
-    this._carFace(m);
+    this._carFace(m, now);
     if (this._en && !this._en.armed) paint(this.shadowRoot, this._ea, false);
     this._en?.poke();
   }
@@ -642,7 +878,7 @@ class ThTeslaFrontCard extends HTMLElement {
       if (first) r.img.setAttribute("src", src);
       else { r.img.setAttribute("data-swap", ""); clearTimeout(this._swapT); this._swapT = setTimeout(() => r.img.setAttribute("src", r.img.dataset.want), 260); }
     }
-    r.cable.hidden = !cab;
+    r.cable.toggleAttribute("hidden", !cab);
     if (cab) {
       if (r.cable._p !== cab.path) {
         r.cable._p = cab.path;
@@ -656,6 +892,20 @@ class ThTeslaFrontCard extends HTMLElement {
     }
     this._wasPlug = !!cab;
     r.img.alt = c.name;
+  }
+
+  /** The battery tank: level (kWh when the capacity is known), tonight's reach as a ghost, the target as a tick. */
+  _tank(m, now) {
+    const r = this._r; const t = tfTank(m, now);
+    r.tank.hidden = !t;
+    if (!t) return;
+    r.tkFill.style.width = `${t.fill.toFixed(2)}%`;
+    r.tkGhost.hidden = !t.ghost; if (t.ghost) r.tkGhost.style.width = `${t.ghost.toFixed(2)}%`;
+    r.tkTgt.hidden = !t.tick; if (t.tick) r.tkTgt.style.left = `${t.tick.toFixed(2)}%`;
+    if (Number.isFinite(t.kwh)) { this._set("tkIn", fmt(t.kwh)); r.tkIn.dataset.v = String(Math.round(t.kwh)); this._set("tkInU", `af ${fmt(t.cap)} kWh`); }
+    else { this._set("tkIn", fmt(m.soc)); r.tkIn.dataset.v = String(Math.round(m.soc)); this._set("tkInU", "%"); }
+    this._set("tkL", t.left); this._set("tkR", t.right);
+    r.tank.title = [t.left, t.right].filter(Boolean).join(" · ");
   }
 
   _drawCable(delay) {
@@ -723,24 +973,101 @@ class ThTeslaFrontCard extends HTMLElement {
     for (const [k, el] of map) if (!seen.has(k)) { map.delete(k); el.remove(); }
   }
 
-  _carFace(m) {
+  /** The Bil face: lock and climate as two-tap chips, sentry, a tyre warning only when there is one, and the numbers. */
+  _carFace(m, now) {
     const r = this._r;
-    const locked = m.lock === "locked";
-    r.cLock.hidden = !m.lock;
-    if (m.lock) { r.cLock.className = `c ${locked ? "ok" : "bad"}`; this._attr(r.cLockI, "icon", locked ? "mdi:lock" : "mdi:lock-open-variant"); this._set("cLockT", locked ? "Låst" : "Ulåst"); }
-    r.cSentry.hidden = !m.sentry;
-    r.cIn.hidden = !Number.isFinite(m.inside); if (Number.isFinite(m.inside)) this._set("cInT", `${fmt(m.inside)}° inde`);
+    this._ccSettle(m, now);
+    const chip = (key, el, icon, text, cls) => {
+      const busy = this._ccBusy?.[key]; const armed = this._armed === `cc:${key}`; const err = this._ccErr?.key === key && this._ccErr.until > now;
+      el.className = `c cc ${cls}`;
+      this._attr(el, "data-armed", armed || null); this._attr(el, "data-busy", busy ? "" : null);
+      this._attr(icon.el, "icon", busy ? "mdi:timer-sand" : icon.name);
+      const label = busy ? busy.text : err ? "Svarede ikke – prøv igen" : armed ? icon.again : text;
+      const span = el.lastElementChild; if (span.textContent !== label) span.textContent = label;
+      el.title = busy ? busy.text : armed ? icon.again : `${text} – tryk to gange for at ${icon.verb}`;
+    };
+    const lock = m.cc.lock?.obj; const lockState = lock?.state;
+    r.ccLock.hidden = !lock || lockState === "unavailable";
+    if (!r.ccLock.hidden) {
+      const open = ["unlocked", "open"].includes(lockState); const unknown = !["locked", "unlocked", "open", "locking", "unlocking"].includes(lockState);
+      chip("lock", r.ccLock, { el: r.ccLockI, name: open ? "mdi:lock-open-variant" : "mdi:lock", again: open ? "Tryk igen for at låse" : "Tryk igen for at låse op", verb: open ? "låse" : "låse op" },
+        unknown ? "Lås" : { locked: "Låst", unlocked: "Ulåst", open: "Åben", locking: "Låser …", unlocking: "Låser op …" }[lockState], open ? "bad" : unknown ? "" : "ok");
+    }
+    const clim = m.cc.climate?.obj; const climOn = !!clim && !["off", "unknown", "unavailable"].includes(clim.state);
+    r.ccClim.hidden = !clim || clim.state === "unavailable";
+    if (!r.ccClim.hidden) {
+      const inside = Number.isFinite(m.inside) ? m.inside : num(clim.attributes?.current_temperature);
+      chip("climate", r.ccClim, { el: r.ccClimI, name: climOn ? "mdi:fan" : "mdi:fan-off", again: climOn ? "Tryk igen for at slukke" : "Tryk igen for at tænde", verb: climOn ? "slukke" : "tænde" },
+        `Klima ${climOn ? "til" : "fra"}${Number.isFinite(inside) ? ` · ${fmt(inside)}°` : ""}`, climOn ? "on" : "");
+    }
+    const sentry = m.cc.sentry?.obj; const sentryOn = sentry?.state === "on";
+    r.cSentry.hidden = !sentry || ["unknown", "unavailable"].includes(sentry.state);
+    if (!r.cSentry.hidden) { r.cSentry.className = `c${sentryOn ? " ok" : ""}`; this._set("cSentryT", sentryOn ? "Sentry til" : "Sentry fra"); }
+    r.cTyre.hidden = !m.tyre;
+    if (m.tyre) { r.cTyre.className = `c bad${m.tyre.tone === "crit" ? " crit" : ""}`; this._set("cTyreT", m.tyre.text); }
+    const ac = m.state === "away_charging" && m.away;
+    r.cPrice.hidden = !(ac && m.away.perKwh > 0);
+    if (!r.cPrice.hidden) this._set("cPriceT", `${fmt(m.away.perKwh, 2)} kr/kWh`);
+    // After a public charge EV Ledger asks for its price (its own flow); the chip opens that list.
+    r.cNeed.hidden = !(m.needsPrice > 0);
+    if (!r.cNeed.hidden) { this._set("cNeedT", m.needsPrice === 1 ? "1 ladning mangler pris" : `${fmt(m.needsPrice)} ladninger mangler pris`); r.cNeed.dataset.moreId = this._cfg.needs_price; }
     const showAdd = (m.charging || m.state === "done") && Number.isFinite(m.added) && m.added > 0;
     r.cAdd.hidden = !showAdd; if (showAdd) this._set("cAddT", `+${fmt(m.added, 1)} kWh`);
-    const place = m.home ? "Hjemme" : m.placeName;
-    r.cPlace.hidden = !place; if (place) this._set("cPlaceT", place);
+    r.cPlan.hidden = !(m.hasPlan && m.home);
     const stat = (key, v, html) => { r[key].hidden = !Number.isFinite(v); if (Number.isFinite(v)) { const el = r[`${key}V`]; if (el._h !== html) { el._h = html; el.innerHTML = html; } } return Number.isFinite(v); };
     let n = 0;
+    n += stat("sOdo", m.odo, `${fmt(m.odo)}<em>km</em>`);
+    if (Number.isFinite(m.odo)) r.sOdoV.dataset.v = String(Math.round(m.odo));
     n += stat("sToday", m.today, `${fmt(m.today, 1)}<em>kWh${Number.isFinite(m.todayCost) ? ` · ${fmt(m.todayCost)} kr` : ""}</em>`);
     n += stat("sMonth", m.month, `${fmt(m.month)}<em>kWh</em>`);
     n += stat("sKm", m.costKm, `${fmt(m.costKm, 2)}<em>kr/km</em>`);
     n += stat("sEff", m.eff, `${fmt(m.eff)}<em>Wh/km</em>`);
     r.stats.hidden = !n; r.stats.style.setProperty("--n", String(Math.max(1, n)));
+  }
+
+  /** A command that reached the car: done when the state shows it; given up after a while. */
+  _ccSettle(m, now) {
+    for (const [key, item] of Object.entries(this._ccBusy || {})) {
+      const o = m.cc[key]?.obj;
+      if (o && item.done(o)) delete this._ccBusy[key];
+      else if (now >= item.until) { delete this._ccBusy[key]; this._ccErr = { key, until: now + 6000 }; }
+    }
+  }
+
+  /** Lås / Lås op and Klima til / fra: the first tap arms, the second sends (to Bluetooth first, then the next way). */
+  pressCar(key) {
+    const m = this._m || tfModel(this._hass, this._cfg); const cc = m.cc?.[key]; const o = cc?.obj;
+    if (!o || o.state === "unavailable" || this._ccBusy?.[key]) return;
+    if (this._armed !== `cc:${key}`) { this._arm(`cc:${key}`); return; }
+    this._disarm();
+    if (key === "lock") {
+      const lock = ["unlocked", "open"].includes(o.state);
+      this._ccCall(key, cc.targets, "lock", lock ? "lock" : "unlock", (s) => s.state === (lock ? "locked" : "unlocked"), lock ? "Låser …" : "Låser op …");
+    } else if (key === "climate") {
+      const on = ["off", "unknown"].includes(o.state);
+      this._ccCall(key, cc.targets, "climate", on ? "turn_on" : "turn_off", (s) => (on ? s.state !== "off" : s.state === "off"), on ? "Tænder klima …" : "Slukker klima …");
+    }
+  }
+
+  _ccCall(key, targets, domain, service, done, text) {
+    this._ccBusy = { ...(this._ccBusy || {}), [key]: { done, text, until: Date.now() + TF_CC_BUSY_MS } };
+    this._ccErr = null;
+    clearTimeout(this._ccTimer);
+    this._ccTimer = setTimeout(() => this._update(), TF_CC_BUSY_MS + 100);
+    this._update();
+    const send = (list) => {
+      let p;
+      try { p = Promise.resolve(this._hass?.callService?.(domain, service, { entity_id: list[0] })); } catch (err) { p = Promise.reject(err); }
+      return p.catch(() => {
+        if (list.length > 1) return send(list.slice(1));
+        if (this._ccBusy) delete this._ccBusy[key];
+        this._ccErr = { key, until: Date.now() + 6000 };
+        clearTimeout(this._ccTimer); this._ccTimer = setTimeout(() => this._update(), 6100);
+        this._update();
+        return null;
+      });
+    };
+    return send(targets);
   }
 
   /* ------------------------------------------------------------------ entry */
@@ -757,7 +1084,7 @@ class ThTeslaFrontCard extends HTMLElement {
     popIn([this._r.nowm, this._r.rdy, this._r.chip].filter((x) => !x.hidden), { base: base + 500, step: 90 });
     popIn([...this._r.chips.children].filter((x) => !x.hidden), { base: base + 300, step: 60 });
     try { this._r.car.animate([{ opacity: 0, transform: "translateX(26px) scale(.96)", filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "none" }], { duration: 1100, delay: base + 120, easing: EASE, fill: "backwards" }); } catch (e) { /* old browser */ }
-    if (!this._r.cable.hidden) this._drawCable(base + 500);
+    if (!this._r.cable.hasAttribute("hidden")) this._drawCable(base + 500);
   }
 
   /* ------------------------------------------------------------------ taps */
@@ -769,9 +1096,14 @@ class ThTeslaFrontCard extends HTMLElement {
     if (ans) { this._answer(ans.dataset.ans === "yes"); return; }
     if (hit(".ask")) return;
     const f = hit("[data-face-to]");
-    if (f) { this._setFace(f.dataset.faceTo); return; }
+    if (f) { if (f.dataset.faceTo !== this._curFace) this.step(1); return; }
     const act = hit("[data-act]");
     if (act) { this.press(act.dataset.act); return; }
+    const cc = hit("[data-cc]");
+    if (cc) { this.pressCar(cc.dataset.cc); return; }
+    if (hit("[data-plan-chip]")) { this.openSheet(); return; }
+    const more = hit("[data-more-id]");
+    if (more?.dataset.moreId) { this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: more.dataset.moreId } })); return; }
     if (hit(".info[data-sheet]")) { this.openSheet(); return; }
     this._tap();
   }
@@ -792,10 +1124,32 @@ class ThTeslaFrontCard extends HTMLElement {
     clearTimeout(this._holdTimer);
     const g = this._drag; this._drag = null; if (!g || g.id !== e.pointerId) return;
     const dx = e.clientX - g.x;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - g.y) * 1.3 && !this._r.dots.hidden) { this._swiped = true; this._setFace(dx < 0 ? "car" : "plan"); }
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - g.y) * 1.3 && !this._r.dots.hidden) { this._swiped = true; this.step(dx < 0 ? 1 : -1); }
   }
 
-  _setFace(face) { this._face = face; this._update(); }
+  /**
+   * One face on, like a carousel that wraps (user, 2026-12-05): dir 1 = the next face (swipe left, wheel right), -1 = the
+   * one before; from the last face the next is the first again. The new face always slides in from the side the swipe goes
+   * to and the old one leaves the other way, so going round looks continuous, never a jump back across the faces.
+   */
+  step(dir) {
+    const faces = this._faces || ["car"];
+    if (faces.length < 2) return;
+    const from = this._curFace || faces[0];
+    this._face = tfNextFace(faces, from, dir);
+    this._update();
+    this._slide(from, this._curFace, dir);
+  }
+
+  _slide(from, to, dir) {
+    const r = this._r; if (!r || from === to || !animOn()) return;
+    const el = (f) => (f === "plan" ? r.fp : r.fc);
+    const opt = { duration: 520, easing: EASE };
+    try {
+      el(to).animate([{ opacity: 0, visibility: "visible", transform: `translateX(${dir * 42}px)`, filter: "blur(4px)" }, { opacity: 1, visibility: "visible", transform: "none", filter: "none" }], opt);
+      el(from).animate([{ opacity: 1, visibility: "visible", transform: "none", filter: "none" }, { opacity: 0, visibility: "visible", transform: `translateX(${-dir * 42}px)`, filter: "blur(4px)" }], opt);
+    } catch (e) { /* old browser */ }
+  }
 
   /** A tap on the card: the charge sheet while plugged in at home, else the car's page, else the battery's more-info. */
   _tap() {
