@@ -1,5 +1,9 @@
 import { isNewLook, lookEditorHtml, wireLookEditor } from "../../shared/look.js";
-import { countText, drawRing, growBars, onEnter, reveal, waveDelay } from "../../shared/entry-anim.js";
+import { animOn, countText, drawRing, EASE, growBars, onEnter, reveal, waveDelay } from "../../shared/entry-anim.js";
+import { directionId, events, fmtKm, fmtMin, fmtSince, kmOf, presence, since, timeline } from "./presence.js";
+import { openPersonPopup } from "./popup.js";
+// The presence ring's fill is a registered number so it can glide between states (and draw on entry).
+try { CSS.registerProperty({ name: "--ppr", syntax: "<number>", inherits: false, initialValue: "100" }); } catch (e) { /* already registered / unsupported */ }
 const VERSION = "0.6.1";
 class HAPersonOverviewCard extends HTMLElement {
   constructor() {
@@ -44,6 +48,7 @@ class HAPersonOverviewCard extends HTMLElement {
           p.charging,
           p.distance,
           p.travel_time,
+          directionId(p),
           this._geoId(p),
         ])
         .concat([].concat(this._config?.trip_calendar || []))
@@ -55,7 +60,60 @@ class HAPersonOverviewCard extends HTMLElement {
     if (sig !== this._sig) {
       this._sig = sig;
       this._render();
+      this._pop?.update(this._model(this._pop.p));
     }
+    // Time since arrival/departure and today's timeline come from the recorder: after a restart last_changed is the
+    // restart. Fetched once, again when someone's presence changes, and at most every 10 minutes otherwise.
+    const pres = (this._config?.persons || []).map((p) => (h.states[p.tracker] || h.states[p.entity])?.state).join("|");
+    if (this._v2() && (pres !== this._presSig || Date.now() - (this._histAt || 0) > 6e5)) { this._presSig = pres; this._loadHistory(); }
+  }
+  // ---------- premium (Claude AI, 2026-12-05) ----------
+  async _loadHistory() {
+    const h = this._hass; const ids = [...new Set((this._config?.persons || []).map((p) => p.entity || p.tracker).filter(Boolean))];
+    if (!h?.callWS || !ids.length || this._histBusy) return;
+    this._histBusy = true; this._histAt = Date.now();
+    try {
+      const r = await h.callWS({ type: "history/history_during_period", start_time: new Date(Date.now() - 7 * 864e5).toISOString(), end_time: new Date().toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false });
+      this._hist = r || {}; this._histOk = true;
+      this._render(); this._pop?.update(this._model(this._pop.p));
+    } catch (e) { this._histOk = false; } finally { this._histBusy = false; }
+  }
+  /** Everything the tile and the popup show for one person. */
+  _model(p) {
+    const person = this._s(p.entity); const tracker = this._s(p.tracker) || person; const state = tracker?.state || person?.state || "unknown";
+    const km = kmOf(this._s(p.distance)); const travel = Number(this._s(p.travel_time)?.state);
+    const dir = this._s(directionId(p))?.state;
+    const pr = presence({ state, km, dir, ringKm: Number(this._config.ring_km) || 100 });
+    const color = pr.kind === "home" ? "var(--presence-home,#37e69a)" : pr.kind === "away" ? "var(--presence-away,#ffb347)" : pr.kind === "zone" ? "var(--presence-zone,#58b9ff)" : "var(--presence-unknown,#8795a5)";
+    const where = pr.kind === "away" ? this._place(p) : "";
+    const level = Number(this._s(p.battery)?.state); const battery = Number.isFinite(level) ? Math.max(0, Math.min(100, level)) : null;
+    const charging = this._charging(p);
+    const bColor = battery === null ? "var(--presence-unknown,#8795a5)" : battery < 20 ? "var(--battery-critical,#ff4665)" : battery < 40 ? "var(--battery-low,#ffb347)" : "var(--battery-good,#41d98d)";
+    const hist = this._hist?.[p.entity || p.tracker];
+    const histState = (person || tracker)?.state;
+    const t = hist ? since(hist, histState) : NaN;
+    const now = Date.now();
+    const travelText = Number.isFinite(travel) && pr.kind !== "home" ? fmtMin(travel) : "";
+    const kmText = pr.kind !== "home" ? fmtKm(km) : "";
+    const status = pr.kind === "home" ? "Hjemme" : pr.onWay ? "På vej hjem" : pr.kind === "away" ? where || "Ude" : pr.kind === "zone" ? state : "Ukendt";
+    const placeLine = pr.kind === "home" ? p.home_label || "" : pr.onWay ? where || (pr.kind === "zone" ? state : "") : pr.kind === "away" ? "" : "";
+    const zoneName = (z) => z;
+    return {
+      p, name: p.name || person?.attributes?.friendly_name || "Person", entity: p.entity || p.tracker, batteryId: p.battery || "", path: p.navigation_path || "",
+      pic: p.image || person?.attributes?.entity_picture || "", state, kind: pr.kind, onWay: pr.onWay, ring: pr.ring, color, where, status, placeLine,
+      battery, charging, bColor, km, travel, travelText, kmText, dirText: { away_from: "Kører væk", stationary: "Holder stille", arrived: "Fremme" }[String(dir || "").toLowerCase()] || "",
+      since: t, sinceText: Number.isFinite(t) ? fmtSince(t, now) : "",
+      timeline: hist ? timeline(hist, now) : [], events: hist ? events(hist, now, zoneName) : [], historyLoaded: !!this._histOk,
+    };
+  }
+  _openPopup(p) {
+    this._pop?.close();
+    const pop = openPersonPopup(this._model(p), {
+      themeFrom: this.shadowRoot.querySelector("ha-card") || this,
+      onClose: () => { if (this._pop === pop) this._pop = null; },
+      onNavigate: (path) => { if (!path) return; history.pushState(null, "", path); window.dispatchEvent(new Event("location-changed")); },
+    });
+    pop.p = p; this._pop = pop;
   }
   getCardSize() {
     return Math.ceil((this._config?.persons?.length || 1) / 2) * 2;
@@ -198,19 +256,13 @@ class HAPersonOverviewCard extends HTMLElement {
   _v2() { return isNewLook(this._hass, this._config); }
   _personV2(p) {
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-    const person = this._s(p.entity); const tracker = this._s(p.tracker) || person; const state = tracker?.state || person?.state || "unknown";
-    const home = state === "home"; const away = state === "not_home";
-    const color = home ? "var(--presence-home,#37e69a)" : away ? "var(--presence-away,#ffb347)" : this._valid(state) ? "var(--presence-zone,#58b9ff)" : "var(--presence-unknown,#8795a5)";
-    const where = away ? this._place(p) : "";
-    const status = home ? "Hjemme" : away ? where || "Ude" : this._valid(state) ? state : "Ukendt";
-    const place = home ? p.home_label || "Hjemme" : where;
-    const level = Number(this._s(p.battery)?.state); const battery = Number.isFinite(level) ? Math.max(0, Math.min(100, level)) : null;
-    const charging = this._charging(p);
-    const bColor = battery === null ? "var(--presence-unknown,#8795a5)" : battery < 20 ? "var(--battery-critical,#ff4665)" : battery < 40 ? "var(--battery-low,#ffb347)" : "var(--battery-good,#41d98d)";
-    const dist = this._km(p); const travel = Number(this._s(p.travel_time)?.state);
-    const trip = home ? "" : [Number.isFinite(travel) ? `${Math.round(travel)} min hjem` : "", Number.isFinite(dist) ? (dist < 1 ? `${Math.round(dist * 1000)} m` : `${dist.toFixed(1).replace(".", ",")} km`) : ""].filter(Boolean).join(" · ");
-    const pic = p.image || person?.attributes?.entity_picture || "";
-    const initial = esc((p.name || "?").trim()[0] || "?");
+    const m = this._model(p); const { battery, charging } = m;
+    const home = m.kind === "home", away = m.kind === "away";
+    // Third line: the trip home (time · distance) while out, else the place, at home "siden 14.32" (from history).
+    const trip = home ? "" : [m.travelText ? `${m.travelText}${m.onWay ? "" : " hjem"}` : "", m.kmText].filter(Boolean).join(" · ");
+    const line = home ? m.sinceText || m.placeLine || p.home_label || "Hjemme" : trip || (m.kind === "zone" ? m.sinceText : m.placeLine || m.where) || "";
+    const icon = home ? (m.sinceText ? "mdi:home-clock-outline" : "") : trip ? (m.onWay ? "mdi:home-import-outline" : "mdi:car-arrow-left") : "";
+    const initial = esc((m.name || "?").trim()[0] || "?");
     // battery_style: ring (Claude AI, 2026-10-27; user: "samme cirkel som alt andet til batteri med batteri% i midten … med
     // farveskift efter batteristatus"): the status tiles' ring, the level in the middle, red/amber/green by level.
     const ring = this._config.battery_style === "ring";
@@ -218,11 +270,14 @@ class HAPersonOverviewCard extends HTMLElement {
     const bat = battery === null ? "" : ring
       ? `<span class="bring${charging ? " chg" : ""}" title="Batteri ${Math.round(battery)} %${charging ? " · lader" : ""}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="tr" cx="18" cy="18" r="15"></circle><circle class="pr" cx="18" cy="18" r="15" stroke-dasharray="${(battery / 100 * C).toFixed(1)} ${C.toFixed(1)}"></circle></svg><b>${Math.round(battery)}<small>%</small></b>${charging ? '<ha-icon icon="mdi:lightning-bolt"></ha-icon>' : ""}</span>`
       : `<span class="bat${charging ? " chg" : ""}"><span class="bb"><i style="width:${battery}%"></i></span><b>${Math.round(battery)}%</b>${charging ? '<ha-icon icon="mdi:lightning-bolt"></ha-icon>' : ""}</span>`;
-    return `<button class="pv2 ${home ? "home" : away ? "away" : "zone"}${ring && bat ? " has-ring" : ""}" data-path="${esc(p.navigation_path || "")}" style="--pc:${color};--bc:${bColor}">
-      <span class="av${battery !== null && battery < 20 && !charging ? " low" : ""}"${pic ? ` style="background-image:url('${pic.replaceAll("'", "%27")}')"` : ""}>${pic ? "" : initial}</span>
-      <span class="tx"><b><span class="mq"><span>${esc(p.name || person?.attributes?.friendly_name || "Person")}</span></span></b>
-        <span class="st"><i></i><span class="mq"><span>${esc(status)}</span></span></span>
-        <small>${trip ? `<ha-icon icon="mdi:car-arrow-left"></ha-icon>` : ""}<span class="mq"><span>${esc(trip || place)}</span></span></small></span>
+    // A small battery badge on the portrait, only when low and not charging (shown where the battery itself is hidden).
+    const low = battery !== null && battery < 20 && !charging ? `<em class="lowb" title="Batteri ${Math.round(battery)} %">${Math.round(battery)}</em>` : "";
+    const key = m.entity || m.name; const prev = this._ringPrev?.[key]; (this._ringPrev ||= {})[key] = m.ring;
+    return `<button class="pv2 ${home ? "home" : away ? "away" : m.kind === "zone" ? "zone" : "unknown"}${m.onWay ? " onway" : ""}${ring && bat ? " has-ring" : ""}" data-idx="${this._config.persons.indexOf(p)}" data-path="${esc(p.navigation_path || "")}" style="--pc:${m.color};--bc:${m.bColor}" aria-label="${esc(`${m.name}: ${m.status}`)}">
+      <span class="av"${m.pic ? ` style="background-image:url('${m.pic.replaceAll("'", "%27")}')"` : ""}><i class="rg" data-to="${m.ring}" style="--ppr:${prev ?? m.ring}"></i>${m.pic ? "" : initial}${low}</span>
+      <span class="tx"><b><span class="mq"><span>${esc(m.name)}</span></span></b>
+        <span class="st"><i></i><span class="mq"><span>${esc(m.status)}</span></span></span>
+        <small>${icon ? `<ha-icon icon="${icon}"></ha-icon>` : ""}<span class="mq"><span>${esc(line)}</span></span></small></span>
       ${bat}
     </button>`;
   }
@@ -276,7 +331,13 @@ class HAPersonOverviewCard extends HTMLElement {
       + ".pv2{position:relative;isolation:isolate;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;height:92px;padding:10px 14px 10px 12px;border:0;border-radius:18px;overflow:hidden;cursor:pointer;text-align:left;font:inherit;color:var(--primary-text-color,#fff);"
       + "background:radial-gradient(90% 140% at 0% 50%,color-mix(in srgb,var(--pc) 14%,transparent),transparent 62%),var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.18))),inset 0 0 0 1px color-mix(in srgb,var(--pc) 16%,transparent);transition:transform .25s cubic-bezier(.2,1.4,.4,1),box-shadow .25s}"
       + ".pv2:hover{box-shadow:var(--dashboard-shadow-strong,none),inset 0 0 0 1px color-mix(in srgb,var(--pc) 40%,transparent),0 0 26px -10px var(--pc)}.pv2:active{transform:scale(.97)}"
-      + ".pv2 .av{width:64px;height:64px;border-radius:50%;background:center 18%/cover no-repeat color-mix(in srgb,var(--pc) 18%,#111);display:grid;place-items:center;font-size:24px;font-weight:800;color:var(--pc);box-shadow:0 0 0 3px var(--pc),0 0 0 6px color-mix(in srgb,var(--pc) 18%,transparent),0 8px 22px -6px var(--pc)}"
+      + ".pv2 .av{width:64px;height:64px;border-radius:50%;background:center 18%/cover no-repeat color-mix(in srgb,var(--pc) 18%,#111);display:grid;place-items:center;font-size:24px;font-weight:800;color:var(--pc);position:relative;box-shadow:0 8px 22px -6px color-mix(in srgb,var(--pc) 80%,transparent)}"
+      // Presence ring (Claude AI, 2026-12-05): full at home; out, it fills as the person gets closer to home and glides
+      // between values. On the way home it gets a soft outer halo. Same footprint as the old box-shadow ring.
+      + ".pv2 .av .rg{position:absolute;inset:-6px;border-radius:50%;pointer-events:none;background:conic-gradient(from 0deg,var(--pc) calc(var(--ppr,100) * 1%),color-mix(in srgb,var(--pc) 20%,transparent) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px));transition:--ppr 1.1s cubic-bezier(.16,1,.3,1)}"
+      + ".pv2.onway .av::after{content:'';position:absolute;inset:-6px;border-radius:50%;pointer-events:none;box-shadow:0 0 14px 1px color-mix(in srgb,var(--pc) 55%,transparent)}"
+      + ".pv2.unknown .av{filter:grayscale(.6)}"
+      + ".pv2 .lowb{position:absolute;right:-5px;bottom:-4px;z-index:1;display:none;min-width:17px;height:13px;padding:0 3px;border-radius:7px;font:800 8.5px/13px system-ui,sans-serif;font-style:normal;text-align:center;color:#fff;background:var(--battery-critical,#ff4665);box-shadow:0 0 0 2px var(--surface-solid,var(--card-background-color,#151a21))}"
       + ".pv2.away .av{filter:saturate(.75)}"
       + ".pv2 .tx{min-width:0;display:flex;flex-direction:column;gap:3px}.pv2 .tx b{font-size:18px;font-weight:800;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
       + ".pv2 .st{display:inline-flex;align-items:center;gap:6px;width:max-content;padding:2px 9px 2px 7px;border-radius:999px;font-size:11px;font-weight:800;color:var(--pc);background:color-mix(in srgb,var(--pc) 14%,transparent)}.pv2 .st i{width:6px;height:6px;border-radius:50%;background:var(--pc);box-shadow:0 0 8px var(--pc);animation:pvBlink 2.4s ease-in-out infinite}@keyframes pvBlink{50%{opacity:.35}}"
@@ -300,7 +361,7 @@ class HAPersonOverviewCard extends HTMLElement {
       + ".grid.combined{display:block}.combo{display:grid;grid-template-columns:repeat(var(--pn,4),minmax(0,1fr));gap:4px;padding:8px;border-radius:20px;background:radial-gradient(120% 160% at 0% 0%,color-mix(in srgb,var(--presence-home,#37e69a) 9%,transparent),transparent 55%),var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.18))),inset 0 0 0 1px color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)}"
       + ".pv2.mini{grid-template-columns:auto minmax(0,1fr);align-items:center;text-align:left;height:auto;gap:10px;padding:8px 10px;background:none;box-shadow:none;border-radius:16px}"
       + ".pv2.mini:hover{background:color-mix(in srgb,var(--pc) 8%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pc) 30%,transparent)}"
-      + ".pv2.mini .av{width:46px;height:46px;box-shadow:0 0 0 2.5px var(--pc),0 0 0 5px color-mix(in srgb,var(--pc) 16%,transparent),0 6px 16px -6px var(--pc)}.pv2.mini .tx{gap:2px;min-width:0}.pv2.mini .tx b{font-size:14.5px;padding-right:38px}.pv2.mini .st{font-size:10px;padding:1px 7px 1px 6px}.pv2.mini small{font-size:10.5px}"
+      + ".pv2.mini .av{width:46px;height:46px;box-shadow:0 6px 16px -6px color-mix(in srgb,var(--pc) 80%,transparent)}.pv2.mini .av .rg,.pv2.mini.onway .av::after{inset:-5px}.pv2.mini .tx{gap:2px;min-width:0}.pv2.mini .tx b{font-size:14.5px;padding-right:38px}.pv2.mini .st{font-size:10px;padding:1px 7px 1px 6px}.pv2.mini small{font-size:10.5px}"
       + ".pv2.mini .bat{position:absolute;top:8px;right:8px;flex-direction:row;align-items:center;gap:3px}.pv2.mini .bb{width:18px;height:9px;padding:1.5px}.pv2.mini .bb::after{top:2.5px;height:4px}.pv2.mini .bat b{font-size:10px}.pv2.mini .bat ha-icon{--mdc-icon-size:11px;margin:0}"
       + "@media(min-width:1101px) and (max-height:950px){.pv2.mini{padding:5px 8px;gap:8px}.pv2.mini .av{width:40px;height:40px}.pv2.mini .tx b{font-size:13.5px}}"
       // Phones: a strip – portrait (its ring is the status colour), the name, and the battery; the status chip and place go
@@ -309,8 +370,7 @@ class HAPersonOverviewCard extends HTMLElement {
       // Phones: all four in one row – portrait, name and status; no battery, a critical one (<20 %) shows as a faint red
       // pulse around the portrait (user, 2026-10-13).
       // … with the name and status to the right of the portrait (user: "Info skal der være plads til højre for billedet").
-      + "@media(max-width:600px){.combo{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:7px 3px}.pv2.mini{grid-template-columns:auto minmax(0,1fr);align-items:center;text-align:left;padding:4px 3px;gap:5px;border-radius:12px}.pv2.mini .av{width:32px;height:32px;font-size:13px;box-shadow:0 0 0 2px var(--pc),0 0 0 4px color-mix(in srgb,var(--pc) 16%,transparent)}.pv2.mini .tx{align-items:flex-start;gap:2px}.pv2.mini .tx b{font-size:11.5px;padding-right:0;max-width:100%}.pv2.mini .st{font-size:8.5px;padding:1px 5px 1px 4px;gap:3px;max-width:100%}.pv2.mini .st i{width:5px;height:5px;flex:none}.pv2.mini .bat,.pv2.mini .bring{display:none!important}.pv2.mini.has-ring .tx b{padding-right:0}.pv2.mini.has-ring .st{max-width:100%}.pv2.mini small{display:flex;font-size:9px;gap:2px;max-width:100%}.pv2.mini small ha-icon{--mdc-icon-size:11px}"
-      + ".pv2 .av.low{animation:avLow 2.4s ease-in-out infinite}@keyframes avLow{0%,100%{box-shadow:0 0 0 2.5px var(--pc),0 0 0 5px rgba(255,70,101,.25),0 0 10px 2px rgba(255,70,101,.25)}50%{box-shadow:0 0 0 2.5px var(--pc),0 0 0 6px rgba(255,70,101,.55),0 0 16px 5px rgba(255,70,101,.45)}}"
+      + "@media(max-width:600px){.combo{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:7px 3px}.pv2.mini{grid-template-columns:auto minmax(0,1fr);align-items:center;text-align:left;padding:4px 3px;gap:5px;border-radius:12px}.pv2.mini .av{width:32px;height:32px;font-size:13px;box-shadow:none}.pv2.mini .av .rg,.pv2.mini.onway .av::after{inset:-4px}.pv2.mini .av .rg{-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px))}.pv2.mini .lowb{display:block}.pv2.mini .tx{align-items:flex-start;gap:2px}.pv2.mini .tx b{font-size:11.5px;padding-right:0;max-width:100%}.pv2.mini .st{font-size:8.5px;padding:1px 5px 1px 4px;gap:3px;max-width:100%}.pv2.mini .st i{width:5px;height:5px;flex:none}.pv2.mini .bat,.pv2.mini .bring{display:none!important}.pv2.mini.has-ring .tx b{padding-right:0}.pv2.mini.has-ring .st{max-width:100%}.pv2.mini small{display:flex;font-size:9px;gap:2px;max-width:100%}.pv2.mini small ha-icon{--mdc-icon-size:11px}"
       + "}"
       + ".cline{display:none}"
       + "@media(max-width:0px){.grid.combined .combo{display:none}.cline{display:flex;align-items:center;gap:8px;min-height:58px;padding:7px 9px;border-radius:18px;background:var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.18))),inset 0 0 0 1px color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)}"
@@ -322,7 +382,7 @@ class HAPersonOverviewCard extends HTMLElement {
       + ".lp.wide{padding:3px 9px 3px 3px;border-radius:999px;background:color-mix(in srgb,var(--pc) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pc) 35%,transparent)}.lp.wide .lav{width:30px;height:30px;box-shadow:0 0 0 2px var(--pc)}"
       + ".lt{display:flex;flex-direction:column;min-width:0;text-align:left;line-height:1.15}.lt b{font-size:12px;white-space:nowrap}.lt small{font-size:10px;color:var(--pc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
       + ".all,.none{font-size:11.5px;font-weight:700;color:var(--secondary-text-color,#a7b2c2)}}"
-      + "@media(prefers-reduced-motion:reduce){.pv2 .st i,.pv2 .bat.chg .bb i{animation:none}}";
+      + "@media(prefers-reduced-motion:reduce){.pv2 .st i,.pv2 .bat.chg .bb i,.pv2 .bring.chg .pr{animation:none}.pv2 .av .rg{transition:none}}";
     this.shadowRoot.append(viewportStyle);
     if (this._v2()) { const g = this.shadowRoot.querySelector(".grid"); g.classList.add("v2"); g.classList.toggle("combined", this._combined()); g.innerHTML = this._gridHtml(); }
     this.shadowRoot.querySelector(".grid").style.gridTemplateColumns =
@@ -338,13 +398,14 @@ class HAPersonOverviewCard extends HTMLElement {
   // Entry animation on view entry (shared/entry-anim.js, Claude AI 2026-12-05): the people come in one by one, the battery
   // rings draw and the battery levels count up. Never on hass updates.
   connectedCallback() { this._en?.dispose(); this._en = onEnter(this, () => { if (!this._enter()) this._en.armed = true; }); this._en.poke(); }
-  disconnectedCallback() { this._en?.dispose(); this._en = null; }
+  disconnectedCallback() { this._en?.dispose(); this._en = null; this._pop?.close(); }
   _enter() {
     const root = this.shadowRoot, tiles = root ? [...root.querySelectorAll(".grid .pv2, .grid .person, .cline .lp")] : [];
     if (!this._hass || !tiles.length) return false;
     const base = waveDelay(this);
     reveal(tiles, { base, step: 70, max: 6, blur: false });
     root.querySelectorAll(".bring .pr").forEach((c, i) => drawRing(c, 0, base + 150 + i * 70));
+    if (animOn()) root.querySelectorAll(".pv2 .av .rg").forEach((r, i) => r.animate?.([{ "--ppr": 0 }, { "--ppr": Number(r.dataset.to) || 0 }], { duration: 1100, delay: base + 120 + i * 70, easing: EASE, fill: "backwards" }));
     root.querySelectorAll(".bring b, .bat b").forEach((b, i) => countText(b, { delay: base + 150 + i * 70 }));
     growBars(root, ".bat .bb i", base + 150, "x", 70);
     return true;
@@ -357,9 +418,16 @@ class HAPersonOverviewCard extends HTMLElement {
       portrait.style.right = "auto";
       portrait.style.transform = "translate(-50%, -50%)";
     });
+    // Ring glide: the tile is rebuilt with the previous fill, then moves to the new one (a CSS transition).
+    const rings = [...this.shadowRoot.querySelectorAll(".pv2 .av .rg")].filter((r) => r.style.getPropertyValue("--ppr") !== r.dataset.to);
+    if (rings.length) requestAnimationFrame(() => requestAnimationFrame(() => rings.forEach((r) => r.style.setProperty("--ppr", r.dataset.to))));
+    // v2 tiles open the person popup (tap_action: navigate keeps the old jump to navigation_path).
+    const popup = this._config.tap_action !== "navigate";
     this.shadowRoot.querySelectorAll("[data-path]").forEach(
       (b) =>
         (b.onclick = () => {
+          const p = this._config.persons[Number(b.dataset.idx)];
+          if (popup && p && b.classList.contains("pv2")) { this._openPopup(p); return; }
           if (!b.dataset.path) return;
           history.pushState(null, "", b.dataset.path);
           window.dispatchEvent(new Event("location-changed"));
@@ -377,7 +445,7 @@ class HAPersonOverviewCardEditor extends HTMLElement {
   }
   _render() {
     if (!this._config) return;
-    this.innerHTML = `<p>Redigér personer som JSON. Hver person kan bruge name, entity, tracker, city, battery, charging, distance, travel_time, image og navigation_path.</p><textarea style="width:100%;min-height:260px">${JSON.stringify(this._config.persons || [], null, 2)}</textarea>`;
+    this.innerHTML = `<p>Redigér personer som JSON. Hver person kan bruge name, entity, tracker, city, battery, charging, distance, travel_time, direction, image og navigation_path. Et tryk åbner et lille vindue (tap_action: navigate går direkte til navigation_path i stedet).</p><textarea style="width:100%;min-height:260px">${JSON.stringify(this._config.persons || [], null, 2)}</textarea>`;
     this.insertAdjacentHTML("beforeend", lookEditorHtml(this._config));
     wireLookEditor(this, this, () => this._config);
     this.querySelector("textarea").onchange = (e) => {

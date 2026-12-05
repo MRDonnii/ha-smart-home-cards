@@ -1026,9 +1026,9 @@ var HABatteryStatusCard = class _HABatteryStatusCard extends HTMLElement {
     this._hass.callWS({ type: "history/history_during_period", start_time: start, entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false }).then((result) => {
       let changed = false;
       for (const id of ids) {
-        const rows = result?.[id] || [];
-        for (let k = rows.length - 1; k >= 0; k--) {
-          const value = Number(rows[k].s);
+        const rows2 = result?.[id] || [];
+        for (let k = rows2.length - 1; k >= 0; k--) {
+          const value = Number(rows2[k].s);
           if (Number.isFinite(value)) {
             this._lastKnown[id] = Math.max(0, Math.min(100, value));
             changed = true;
@@ -1498,8 +1498,8 @@ function valueRing(pct7, value, small, tone3 = "ok") {
   const p = Number.isFinite(pct7) ? Math.max(0, Math.min(100, pct7)) : 0;
   return `<div class="rh-ring ${tone3}" style="--p:${p}" role="img" aria-label="${esc(value)} ${esc(small)}"><div><b>${esc(value)}</b><small>${esc(small)}</small></div></div>`;
 }
-function wearRows(rows) {
-  return `<div class="rw">${rows.map((r) => {
+function wearRows(rows2) {
+  return `<div class="rw">${rows2.map((r) => {
     const p = Math.max(0, Math.min(100, r.pct));
     const tone3 = p <= 10 ? "bad" : p <= 25 ? "warn" : "ok";
     return `<div class="rw-row ${tone3}"><ha-icon icon="${esc(r.icon)}"></ha-icon><div class="rw-mid"><div class="rw-l"><b>${esc(r.name)}</b><span>${esc(r.text)}</span></div><div class="rw-bar"><i style="width:${p}%"></i></div></div>${r.button || ""}</div>`;
@@ -1598,8 +1598,8 @@ init_entry_anim();
     finish: "script.pool_backwash_afslut"
   };
   const safe2 = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
-  const valid2 = (state2) => state2 && !["unknown", "unavailable", "none", ""].includes(String(state2).toLowerCase());
-  const number3 = (state2) => valid2(state2) && Number.isFinite(Number(state2)) ? Number(state2) : null;
+  const valid3 = (state2) => state2 && !["unknown", "unavailable", "none", ""].includes(String(state2).toLowerCase());
+  const number3 = (state2) => valid3(state2) && Number.isFinite(Number(state2)) ? Number(state2) : null;
   class HAPoolCard extends HTMLElement {
     constructor() {
       super();
@@ -1710,7 +1710,7 @@ init_entry_anim();
     }
     txt(id, suffix = "") {
       const v = this.raw(id);
-      return valid2(v) ? `${safe2(v)}${suffix}` : "Ikke tilg\xE6ngelig";
+      return valid3(v) ? `${safe2(v)}${suffix}` : "Ikke tilg\xE6ngelig";
     }
     num(id) {
       return number3(this.raw(id));
@@ -1779,7 +1779,7 @@ init_entry_anim();
       };
       const water = this.num("water"), rise = this.num("rise"), ready = this.num("ready"), runtime = this.num("runtime"), goal = this.num("goal");
       const ws = this.state("winter"), blocked = ws?.state !== "off", override = ws?.attributes?.status === "override", fault = ws?.attributes?.sensor_ok === false;
-      const running = this.on("running"), warn = this.raw("warning"), warned = valid2(warn) && warn !== "OK";
+      const running = this.on("running"), warn = this.raw("warning"), warned = valid3(warn) && warn !== "OK";
       const pct7 = runtime != null && goal > 0 ? 100 * runtime / goal : null;
       const sub2 = blocked ? "Vinterpause. Pumpen holdes slukket." : water != null && ready != null ? water >= ready ? "Varmt nok til at bade" : `${this.fmt(ready - water)} \xB0C under badetemperaturen p\xE5 ${this.fmt(ready, 0)} \xB0C` : "";
       this.patch("hero", robotHero({
@@ -1792,7 +1792,7 @@ init_entry_anim();
         ring: blocked ? `<div class="rh-ring none" style="--p:0"><div>${this.icon("snowflake")}</div></div>` : valueRing(pct7, runtime == null ? "\u2014" : `${this.fmt(runtime)} t`, goal == null ? "k\xF8rt i dag" : `af ${this.fmt(goal, 0)} t`, pct7 >= 100 ? "ok" : "live"),
         stats: [
           ["I dag", this.num("low") == null ? "" : `${n("low")} \u2013 ${n("high")} \xB0C`, rise == null ? "" : `${rise >= 0 ? "+" : "\u2212"}${this.fmt(Math.abs(rise))} \xB0C siden i nat`],
-          !blocked && ["Pumpe", running ? "K\xF8rer" : this.raw("running") === "off" ? "Stoppet" : "Ukendt", valid2(this.raw("status")) ? this.raw("status") : "", running ? "ok" : ""],
+          !blocked && ["Pumpe", running ? "K\xF8rer" : this.raw("running") === "off" ? "Stoppet" : "Ukendt", valid3(this.raw("status")) ? this.raw("status") : "", running ? "ok" : ""],
           ["Str\xF8m lige nu", n("power", 0, " W")],
           ["Str\xF8m i dag", n("energy", 2, " kWh"), n("cost", 2, " kr.")]
         ].filter(Boolean)
@@ -1806,7 +1806,7 @@ init_entry_anim();
       <label class="field"><span>Manuel drift</span><select data-mode>${(this.state("mode")?.attributes?.options || []).map((o) => `<option value="${safe2(o)}" ${o === this.raw("mode") ? "selected" : ""}>${safe2(o)}</option>`).join("")}</select></label>
       ${this.on("pause") ? `<p class="note warn">${this.icon("pause-circle")}<span>Pumpen er sat p\xE5 pause</span></p>` : ""}${tl("manualTimer", "Manuel drift slutter om")}${tl("afterTimer", "Efter badning slutter om")}`}`);
       const row = (icon7, label2, value, tone3 = "") => value ? `<div class="li ${tone3}">${this.icon(icon7)}<span>${label2}</span><b>${safe2(value)}</b></div>` : "";
-      const val = (id) => valid2(this.raw(id)) ? this.raw(id) : "";
+      const val = (id) => valid3(this.raw(id)) ? this.raw(id) : "";
       const maint = val("maintenance");
       this.patch("advice", `<div class="list">${row(warned ? "alert-circle-outline" : "check-circle-outline", "Status", val("warning") === "OK" ? "Alt i orden" : val("warning"), warned ? "warn" : "ok")}${row("calendar-check", "N\xE6ste handling", val("next"))}${blocked ? "" : row("weather-sunny", "Bedste badetid", val("swim"))}${blocked ? "" : row("progress-check", "Filtreret i dag", this.num("filter") == null ? "" : `${this.fmt(this.num("filter"), 0)} %`)}${row("pool", "Cover", this.raw("cover") == null ? "" : this.on("cover") ? "P\xE5" : "Af")}${row("wrench", "Vedligehold", maint, /forfalden/i.test(maint) && !blocked ? "warn" : "")}</div>`);
       const lead = this.shadowRoot.getElementById("histLead"), temps = this.history.map((d) => d.temp).filter((v) => v != null);
@@ -1939,8 +1939,8 @@ init_entry_anim();
       return `<div class="workflow">${phases.map(([label2, key2], i) => `<button class="phase ${can.includes(key2) ? "ready" : ""} ${key2 === "abort" ? "danger" : ""}" data-script="${key2}" ${!can.includes(key2) || blocked && key2 !== "abort" ? "disabled" : ""}><small>0${i + 1}</small>${this.icon(["cog", "filter", "stop", "water", "check"][i])}<b>${label2}</b></button>`).join("")}</div><div class="timers"><span>${this.icon("information-outline")}<em class="tl">Status</em> <b>${safe2(state2)}</b></span><span>${this.icon("filter")}<em class="tl">Backwash</em> <b data-timer="backwashTimer">${this.timer("backwashTimer")}</b></span><span>${this.icon("water")}<em class="tl">Rinse</em> <b data-timer="rinseTimer">${this.timer("rinseTimer")}</b></span></div><p class="hint">Flyt kun multiventilen, n\xE5r pumpen er stoppet. Bekr\xE6ft hvert trin f\xF8r start.</p>`;
     }
     adviceView() {
-      const rows = [["filter", "Filtreringsfremdrift", "progress-check"], ["warning", "Statusadvarsel", "alert-circle-outline"], ["next", "N\xE6ste handling", "calendar-check"], ["swim", "Bedste badetid", "weather-sunny"], ["cover", "Coverstatus", "pool"], ["maintenance", "Vedligeholdelse", "wrench"]];
-      return `<div class="advice-grid">${rows.map(([key2, label2, icon7]) => `<div class="advice-row">${this.icon(icon7)}<span>${label2}</span><b>${key2 === "cover" ? this.on("cover") ? "P\xE5" : "Af" : this.txt(key2)}</b></div>`).join("")}</div>`;
+      const rows2 = [["filter", "Filtreringsfremdrift", "progress-check"], ["warning", "Statusadvarsel", "alert-circle-outline"], ["next", "N\xE6ste handling", "calendar-check"], ["swim", "Bedste badetid", "weather-sunny"], ["cover", "Coverstatus", "pool"], ["maintenance", "Vedligeholdelse", "wrench"]];
+      return `<div class="advice-grid">${rows2.map(([key2, label2, icon7]) => `<div class="advice-row">${this.icon(icon7)}<span>${label2}</span><b>${key2 === "cover" ? this.on("cover") ? "P\xE5" : "Af" : this.txt(key2)}</b></div>`).join("")}</div>`;
     }
     winterView() {
       const s = this.state("winter");
@@ -3448,7 +3448,7 @@ var HADreameVacuumCard = class extends HTMLElement {
   }
   _paneCare() {
     if (this._premium()) {
-      const rows = PARTS.map(([k, name, r, icon7]) => {
+      const rows2 = PARTS.map(([k, name, r, icon7]) => {
         const pct7 = this._num(this._s(`${k}_left`)), hrs = this._num(this._s(`${k}_time_left`)), id = this._id("button", r);
         const asking = this._confirm === id;
         return Number.isFinite(pct7) && {
@@ -3459,7 +3459,7 @@ var HADreameVacuumCard = class extends HTMLElement {
           button: this._st(id) ? `<button class="reset ${asking ? "ask" : ""}" data-reset="${esc2(id)}">${asking ? "Tryk igen" : "Nulstil"}</button>` : ""
         };
       }).filter(Boolean);
-      return `<div class="block"><div class="bh"><h3>Slid og vedligehold</h3></div>${wearRows(rows)}<p class="muted">Nulstil, n\xE5r delen er skiftet eller renset.</p></div>`;
+      return `<div class="block"><div class="bh"><h3>Slid og vedligehold</h3></div>${wearRows(rows2)}<p class="muted">Nulstil, n\xE5r delen er skiftet eller renset.</p></div>`;
     }
     const parts = PARTS.map(([k, t, r, ic2]) => {
       const pct7 = this._num(this._s(`${k}_left`));
@@ -9987,34 +9987,34 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     const car = this._hass?.states?.[this._loc()]?.attributes || {};
     const unit = String(reply?.currency || "DKK") === "DKK" ? "kr" : reply?.currency;
     const money2 = (value) => Number(value).toFixed(2).replace(".", ",");
-    const esc31 = (value) => String(value ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+    const esc32 = (value) => String(value ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
     const SOURCE2 = { place: "din pris for stedet", zone: "zonens pris", station: "operat\xF8rens egen pris nu", operator: "operat\xF8rens pris", default: "standardpris" };
     for (const station of (reply?.stations || []).slice(0, TTD_MAX_CHARGERS)) {
       const color = station.kind === "supercharger" ? "#e31937" : station.kind === "place" || station.kind === "zone" ? "#8b5cf6" : station.fast ? "#f97316" : "#16a34a";
       const known = station.price != null && station.price_source && station.price_source !== "default";
       const label2 = !known ? "?" : Number(station.price) === 0 ? "Gratis" : money2(station.price);
-      const pill = `<div style="display:flex;align-items:center;gap:3px;width:max-content;padding:2px 7px 2px 3px;border-radius:999px;background:${color};color:#fff;font:700 11px/1.2 system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.45);border:1.5px solid #fff;white-space:nowrap;cursor:pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M11 21h-1l1-7H7.5c-.88 0-.33-.75-.31-.78C8.48 10.94 10.42 7.54 13.01 3h1l-1 7h3.51c.4 0 .62.19.4.66C12.97 17.55 11 21 11 21z"/></svg>${esc31(label2)}</div>`;
+      const pill = `<div style="display:flex;align-items:center;gap:3px;width:max-content;padding:2px 7px 2px 3px;border-radius:999px;background:${color};color:#fff;font:700 11px/1.2 system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.45);border:1.5px solid #fff;white-space:nowrap;cursor:pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M11 21h-1l1-7H7.5c-.88 0-.33-.75-.31-.78C8.48 10.94 10.42 7.54 13.01 3h1l-1 7h3.51c.4 0 .62.19.4.66C12.97 17.55 11 21 11 21z"/></svg>${esc32(label2)}</div>`;
       const far = Number.isFinite(car.latitude) && Number.isFinite(car.longitude) ? ttdDistanceKm(car.latitude, car.longitude, station.latitude, station.longitude) : null;
       const power2 = Number.isFinite(station.max_kw) ? `${Math.round(station.max_kw)} kW ${station.fast ? "lynlader" : "normallader"}` : null;
       const fallback = Number(reply?.default_price) > 0 ? `Lader du her, bruges din standardpris ${money2(reply.default_price)} ${unit}/kWh, til du retter den.` : "Lader du her, sp\xF8rger telefonen om prisen.";
-      const prices = !known ? `<b style="font-size:16px">Pris ukendt</b><div style="opacity:.75;margin-top:2px">${fallback.trim()} Ret pris \u2192 "Husk for stedet" s\xE6tter den her.</div>` : `<b style="font-size:16px">${Number(station.price) === 0 ? "Gratis" : `${money2(station.price)} ${unit}/kWh`}</b> <span style="opacity:.7">\xB7 ${esc31(SOURCE2[station.price_source] || "")}</span>` + (station.price_normal != null && station.price_fast != null ? `<div style="opacity:.75;margin-top:2px">${station.price_source === "station" ? "AC" : "Normal"} ${money2(station.price_normal)} \xB7 ${station.price_source === "station" ? "DC" : "lyn"} ${money2(station.price_fast)} ${unit}/kWh</div>` : "") + (station.price_source === "station" ? [
+      const prices = !known ? `<b style="font-size:16px">Pris ukendt</b><div style="opacity:.75;margin-top:2px">${fallback.trim()} Ret pris \u2192 "Husk for stedet" s\xE6tter den her.</div>` : `<b style="font-size:16px">${Number(station.price) === 0 ? "Gratis" : `${money2(station.price)} ${unit}/kWh`}</b> <span style="opacity:.7">\xB7 ${esc32(SOURCE2[station.price_source] || "")}</span>` + (station.price_normal != null && station.price_fast != null ? `<div style="opacity:.75;margin-top:2px">${station.price_source === "station" ? "AC" : "Normal"} ${money2(station.price_normal)} \xB7 ${station.price_source === "station" ? "DC" : "lyn"} ${money2(station.price_fast)} ${unit}/kWh</div>` : "") + (station.price_source === "station" ? [
         Array.isArray(station.day_range) ? `I dag ${money2(station.day_range[0])}\u2013${money2(station.day_range[1])} ${unit}/kWh` : null,
         Number(station.start_fee) > 0 ? `Startgebyr ${money2(station.start_fee)} ${unit}` : null,
         ...(station.minute_fees || []).map(([perMinute, from]) => `${money2(perMinute)} ${unit}/min${from > 0 ? ` efter ${from} min` : ""}`)
-      ].filter(Boolean).map((line) => `<div style="opacity:.75;margin-top:2px">${esc31(line)}</div>`).join("") : "");
+      ].filter(Boolean).map((line) => `<div style="opacity:.75;margin-top:2px">${esc32(line)}</div>`).join("") : "");
       const plugCount = /* @__PURE__ */ new Map();
       for (const c2 of (station.connectors || []).filter((x) => x.type || x.kw)) {
-        const key2 = `${esc31(c2.type || "Stik")}${c2.kw ? ` ${Math.round(c2.kw)} kW` : ""}`;
+        const key2 = `${esc32(c2.type || "Stik")}${c2.kw ? ` ${Math.round(c2.kw)} kW` : ""}`;
         plugCount.set(key2, (plugCount.get(key2) || 0) + (Number(c2.count) || 1));
       }
       const plugs = [...plugCount].map(([key2, count2]) => `${count2 > 1 ? `${count2} \xD7 ` : ""}${key2}`);
       const popup = `<div style="font:13px/1.35 system-ui,sans-serif;min-width:210px;max-width:260px;color:var(--primary-text-color,#111)">${[
-        `<div style="font-weight:800;font-size:14px;margin-bottom:4px">${esc31(station.name || station.operator || "Ladested")}</div>`,
+        `<div style="font-weight:800;font-size:14px;margin-bottom:4px">${esc32(station.name || station.operator || "Ladested")}</div>`,
         `<div style="margin-bottom:6px">${prices}</div>`,
-        [station.operator && !String(station.name || "").includes(station.operator) ? esc31(station.operator) : station.operator ? null : "Operat\xF8r ukendt", power2, Number.isFinite(station.points) ? `${station.points} pladser` : null].filter(Boolean).join(" \xB7 "),
+        [station.operator && !String(station.name || "").includes(station.operator) ? esc32(station.operator) : station.operator ? null : "Operat\xF8r ukendt", power2, Number.isFinite(station.points) ? `${station.points} pladser` : null].filter(Boolean).join(" \xB7 "),
         plugs.length ? `<div style="opacity:.75;margin-top:2px">${plugs.slice(0, 4).join(", ")}</div>` : "",
-        station.usage_cost ? `<div style="opacity:.7;margin-top:2px">Opgivet pris: ${esc31(station.usage_cost)}</div>` : "",
-        station.feed ? `<div style="opacity:.55;margin-top:2px;font-size:11.5px">Data: ${esc31(station.feed)} (EU's AFIR-data)</div>` : "",
+        station.usage_cost ? `<div style="opacity:.7;margin-top:2px">Opgivet pris: ${esc32(station.usage_cost)}</div>` : "",
+        station.feed ? `<div style="opacity:.55;margin-top:2px;font-size:11.5px">Data: ${esc32(station.feed)} (EU's AFIR-data)</div>` : "",
         `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px">${far != null ? `<span style="opacity:.7">${far < 1 ? `${Math.round(far * 1e3)} m` : `${far.toFixed(1).replace(".", ",")} km`} fra bilen</span>` : "<span></span>"}<a href="https://www.google.com/maps/dir/?api=1&destination=${station.latitude},${station.longitude}" target="_blank" rel="noopener" style="padding:5px 12px;border-radius:999px;background:${color};color:#fff;font-weight:700;text-decoration:none">Rute</a></div>`
       ].filter(Boolean).join("")}</div>`;
       let marker;
@@ -10054,14 +10054,14 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     const spec = TTD_CHART_RANGES[range];
     const hoursBack = range === "today" ? 26 : (spec.days + 1) * 24;
     try {
-      const rows = await this._hass.callWS({
+      const rows2 = await this._hass.callWS({
         type: "recorder/statistics_during_period",
         start_time: new Date(Date.now() - hoursBack * 36e5).toISOString(),
         statistic_ids: ids,
         period: spec.period,
         types: ["change", "state"]
       });
-      this._stats[range] = { at: Date.now(), rows: rows || {} };
+      this._stats[range] = { at: Date.now(), rows: rows2 || {} };
     } catch (err) {
       this._stats[range] = { at: Date.now(), rows: {}, error: true };
     } finally {
@@ -10097,11 +10097,11 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       });
     }
     const series = (id) => {
-      const rows = stats?.rows?.[id];
-      if (!id || !Array.isArray(rows)) return null;
+      const rows2 = stats?.rows?.[id];
+      if (!id || !Array.isArray(rows2)) return null;
       const values = /* @__PURE__ */ new Map();
       let last = null;
-      for (const row of rows) {
+      for (const row of rows2) {
         const start = typeof row.start === "number" ? row.start : Date.parse(row.start);
         if (!Number.isFinite(start)) continue;
         const key2 = range === "today" ? f.dayKey(start, tz) === todayKey ? f.hour(start, tz) : null : f.dayKey(start, tz);
@@ -16484,7 +16484,7 @@ var HAEvSimpleCard = class extends HTMLElement {
     if (mode === "manual") return { html: "", blocks: null };
     const a = st.attributes, blocks = planBlocks(st, now);
     const MAXR = 4;
-    const rows = blocks.slice(0, MAXR).map((b) => {
+    const rows2 = blocks.slice(0, MAXR).map((b) => {
       const s = new Date(b.s), e = new Date(b.e);
       const bits = [];
       if (Number.isFinite(b.kwh) && b.kwh > 0) bits.push(`${dk(b.kwh, b.kwh >= 10 ? 0 : 1)} kWh`);
@@ -16503,7 +16503,7 @@ var HAEvSimpleCard = class extends HTMLElement {
       }
       if (cost === null && blocks.some((b) => Number.isFinite(b.cost))) cost = blocks.reduce((t, b) => t + (Number.isFinite(b.cost) ? b.cost : 0), 0);
       const tot = kwh3 !== null && cost !== null ? `I alt <b>${dk(kwh3, kwh3 >= 10 ? 0 : 1)} kWh</b> for ca. <b>${kr2(cost)}</b>` : kwh3 !== null ? `I alt <b>${dk(kwh3, kwh3 >= 10 ? 0 : 1)} kWh</b>` : cost !== null ? `I alt ca. <b>${kr2(cost)}</b>` : "";
-      body = `<div class="plist">${rows}</div>${more}${tot ? `<p class="help">${tot}</p>` : ""}`;
+      body = `<div class="plist">${rows2}</div>${more}${tot ? `<p class="help">${tot}</p>` : ""}`;
     }
     const dl = Date.parse(a.deadline);
     const chip = Number.isFinite(dl) && dl > now.getTime() - 6e4 ? `<span class="chip" style="--c:var(--ice)">Klar ${startText(new Date(dl), now)}</span>` : "";
@@ -16815,11 +16815,11 @@ function usageRows(range, stats, ids, now = /* @__PURE__ */ new Date()) {
     return { start, kwh: here ? add(get(k), ids.energy, ids.live.energy) : get(k), cost: here && ids.cost ? add(get(c2), ids.cost, ids.live.cost) : get(c2), temp: get(t), state: state2 };
   });
 }
-function usageSummary(rows, prev) {
-  const has = rows.filter((r) => Number.isFinite(r.kwh)), done = has.filter((r) => r.state === "done");
+function usageSummary(rows2, prev) {
+  const has = rows2.filter((r) => Number.isFinite(r.kwh)), done = has.filter((r) => r.state === "done");
   const sum2 = (l, f) => l.reduce((a2, r) => a2 + (Number.isFinite(r[f]) ? r[f] : 0), 0);
   let a = 0, b = 0, n = 0;
-  rows.forEach((r, i) => {
+  rows2.forEach((r, i) => {
     const p = prev[i];
     if (r.state === "done" && Number.isFinite(r.kwh) && p && Number.isFinite(p.kwh)) {
       a += r.kwh;
@@ -16877,11 +16877,11 @@ function usageHtml(u2, o = {}) {
   const src = o.sources?.length > 1 ? `<div class="usrc">${o.sources.map((x) => `<button data-src="${x.key}" class="${x.key === o.source ? "on" : ""}" style="--sc:${x.color}"><i></i>${x.label}</button>`).join("")}</div>` : "";
   const head2 = `${src}<div class="ph row"><div><h3>${o.title || "Forbrug"}</h3><small>Skygge: ${before} \xB7 stiplet: snit</small></div>${seg}</div>`;
   if (!data) return `<section class="panel use"><div class="uwrap">${head2}<div class="uempty">${u2.failed ? "Kunne ikke hente forbruget." : "Indl\xE6ser\u2026"}</div></div></section>`;
-  const { rows, prev, range } = data, s = usageSummary(rows, prev);
+  const { rows: rows2, prev, range } = data, s = usageSummary(rows2, prev);
   const cost = (r) => Number.isFinite(r.cost) ? r.cost : r.kwh * price;
   const total = Number.isFinite(s.cost) ? s.cost : s.total * price;
-  const max = Math.max(1e-6, ...rows.map((r) => r.kwh || 0), ...prev.map((r) => r.kwh || 0)) * (kind === "year" ? 1.14 : 1.04);
-  const pick2 = rows.find((r) => r.start === u2.pick), pi3 = rows.indexOf(pick2);
+  const max = Math.max(1e-6, ...rows2.map((r) => r.kwh || 0), ...prev.map((r) => r.kwh || 0)) * (kind === "year" ? 1.14 : 1.04);
+  const pick2 = rows2.find((r) => r.start === u2.pick), pi3 = rows2.indexOf(pick2);
   const labels = kind === "week" || kind === "year";
   const [totV, totU] = F3.total(s.total, kind);
   const more = s.diff >= 0;
@@ -16894,8 +16894,8 @@ function usageHtml(u2, o = {}) {
 <div class="exp"><div><b class="big">${totV}</b><span class="unit">${totU}</span></div><div class="kr"><b>${Number.isFinite(total) ? `${fmt3(total)} kr` : ""}</b>${diff}</div></div>
 <div class="readout ex">${read}</div>
 <div class="uplot">${Number.isFinite(s.avg) ? `<div class="uavg" style="bottom:${(s.avg / max * 100).toFixed(1)}%"></div>` : ""}
-<div class="ucols n${rows.length}">${rows.map((r, i) => `<button class="ucol ${r.start === u2.pick ? "sel" : ""}" data-slot="${r.start}" ${Number.isFinite(r.kwh) ? "" : "disabled"} aria-label="${slotName(kind, r.start)}: ${bar(r.kwh)} ${unit}">${Number.isFinite(prev[i]?.kwh) ? `<u style="height:${(prev[i].kwh / max * 100).toFixed(1)}%"></u>` : ""}<i class="${r.state}" style="height:${Number.isFinite(r.kwh) ? (r.kwh / max * 100).toFixed(1) : 0}%;--i:${i}"></i>${labels && Number.isFinite(r.kwh) ? `<span class="uv ${kind === "year" || r.kwh / max < 0.16 ? "out" : ""}" style="bottom:${(r.kwh / max * 100).toFixed(1)}%">${bar(r.kwh)}</span>` : ""}</button>`).join("")}</div></div>
-<div class="uax n${rows.length}">${rows.map((r, i) => `<span>${axis(kind, r.start, i, rows.length)}${labels && Number.isFinite(r.temp) ? `<em>${fmt3(r.temp)}\xB0</em>` : ""}</span>`).join("")}</div>
+<div class="ucols n${rows2.length}">${rows2.map((r, i) => `<button class="ucol ${r.start === u2.pick ? "sel" : ""}" data-slot="${r.start}" ${Number.isFinite(r.kwh) ? "" : "disabled"} aria-label="${slotName(kind, r.start)}: ${bar(r.kwh)} ${unit}">${Number.isFinite(prev[i]?.kwh) ? `<u style="height:${(prev[i].kwh / max * 100).toFixed(1)}%"></u>` : ""}<i class="${r.state}" style="height:${Number.isFinite(r.kwh) ? (r.kwh / max * 100).toFixed(1) : 0}%;--i:${i}"></i>${labels && Number.isFinite(r.kwh) ? `<span class="uv ${kind === "year" || r.kwh / max < 0.16 ? "out" : ""}" style="bottom:${(r.kwh / max * 100).toFixed(1)}%">${bar(r.kwh)}</span>` : ""}</button>`).join("")}</div></div>
+<div class="uax n${rows2.length}">${rows2.map((r, i) => `<span>${axis(kind, r.start, i, rows2.length)}${labels && Number.isFinite(r.temp) ? `<em>${fmt3(r.temp)}\xB0</em>` : ""}</span>`).join("")}</div>
 <div class="stats ustats">${stat(`Snit pr. ${UNIT[kind]}`, `${bar(s.avg)} <i>${unit}</i>`, "kun hele " + { time: "timer", dag: "dage", m\u00E5ned: "m\xE5neder" }[UNIT[kind]])}${stat("Mest", `${bar(s.max?.kwh)} <i>${unit}</i>`, s.max ? short(kind, s.max.start) : "&nbsp;")}${stat("Mindst", `${bar(s.min?.kwh)} <i>${unit}</i>`, s.min ? short(kind, s.min.start) : "&nbsp;")}${Number.isFinite(s.temp) ? stat("Ude i snit", `${fmt3(s.temp, 1)}\xB0`, "i perioden") : stat("Pris pr. enhed", Number.isFinite(total) && s.total > 0 ? `${fmt3(total / s.total, 2)} <i>kr</i>` : "\u2014", "i snit")}</div></div></section>`;
 }
 var short = (kind, t) => {
@@ -16940,8 +16940,8 @@ function coolingRows(stats, ids, minVolume = 0.5) {
     return { start, q, vol: v, kwh: k, dt, supply: ok && exact ? e8[start] / v : NaN, ret: ok && exact ? e9[start] / v : NaN };
   });
 }
-function weighted(rows) {
-  const r = rows.filter((x) => Number.isFinite(x.q) && x.vol > 0);
+function weighted(rows2) {
+  const r = rows2.filter((x) => Number.isFinite(x.q) && x.vol > 0);
   const v = r.reduce((s, x) => s + x.vol, 0);
   return v > 0 ? r.reduce((s, x) => s + x.q, 0) / v : NaN;
 }
@@ -16950,9 +16950,9 @@ var dayKey = (t) => {
   const d = new Date(t);
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 };
-function monthForecast({ rows, forecast = [], normals = NORMALS, now = /* @__PURE__ */ new Date() }) {
+function monthForecast({ rows: rows2, forecast = [], normals = NORMALS, now = /* @__PURE__ */ new Date() }) {
   const today2 = dayKey(now), y = now.getFullYear(), m = now.getMonth(), n = new Date(y, m + 1, 0).getDate();
-  const past = rows.filter((r) => dayKey(r.start) !== today2 && r.start < now.getTime() && r.kwh > 0);
+  const past = rows2.filter((r) => dayKey(r.start) !== today2 && r.start < now.getTime() && r.kwh > 0);
   if (past.length < 5) return null;
   const fit = past.filter((r) => Number.isFinite(r.temp));
   const weight = (r) => 0.5 ** ((now.getTime() - r.start) / 864e5 / 14);
@@ -16975,7 +16975,7 @@ function monthForecast({ rows, forecast = [], normals = NORMALS, now = /* @__PUR
     return normals[m] + (o - normals[m]) * Math.abs(f);
   };
   const fc = new Map(forecast.filter((f) => Number.isFinite(f.temp)).map((f) => [dayKey(f.t), f.temp]));
-  const got = new Map(rows.map((r) => [dayKey(r.start), r]));
+  const got = new Map(rows2.map((r) => [dayKey(r.start), r]));
   const days = [];
   let used = 0, rest2 = 0, normalDays = 0, fcDays = 0;
   for (let d = 1; d <= n; d += 1) {
@@ -17008,7 +17008,7 @@ async function fetchForecast(h, c2) {
   try {
     const st = await h.callWS({ type: "recorder/statistics_during_period", start_time: from.toISOString(), statistic_ids: [c2.energy, c2.outdoor].filter(Boolean), period: "day", types: ["change", "mean"] });
     const temp = new Map((st[c2.outdoor] || []).map((r) => [r.start, r.mean]));
-    const rows = (st[c2.energy] || []).map((r) => ({ start: r.start, kwh: Number(r.change), temp: Number.isFinite(temp.get(r.start)) ? temp.get(r.start) : NaN }));
+    const rows2 = (st[c2.energy] || []).map((r) => ({ start: r.start, kwh: Number(r.change), temp: Number.isFinite(temp.get(r.start)) ? temp.get(r.start) : NaN }));
     let forecast = [];
     if (c2.weather) {
       try {
@@ -17017,7 +17017,7 @@ async function fetchForecast(h, c2) {
       } catch {
       }
     }
-    return monthForecast({ rows, forecast, normals: c2.normals || NORMALS });
+    return monthForecast({ rows: rows2, forecast, normals: c2.normals || NORMALS });
   } catch {
     return null;
   }
@@ -17247,24 +17247,24 @@ var HAHeatInsightCard = class extends HTMLElement {
 <div class="pipe"><div class="end hot" data-entity="${esc10(c2.supply)}"><small>Frem</small><b data-live="supply">\u2014</b></div><div class="tube"><span class="flowline"></span><div class="mid" data-entity="${esc10(c2.cooling || "")}"><b data-live="cool">\u2014</b><small>afk\xF8ling lige nu</small></div></div><div class="end cold" data-entity="${esc10(c2.return)}"><small>Tilbage</small><b data-live="ret">\u2014</b></div></div>
 <div class="stats">${stat("sh", "I dag", `<span data-live="today">\u2014</span> <i>kWh</i> <u data-live="todaykr"></u>`, todaySub, c2.today || c2.energy)}${stat("sh", `${esc10(month)} indtil nu`, f ? `${fmt4(f.used)} <i>kWh</i> <u>${kr9(f.used)}</u>` : "\u2014", f ? `${fmt4(f.used / f.total * 100)} % af det ventede` : "&nbsp;")}${stat("sw", `Forventet i ${esc10(month)}`, f ? `${fmt4(r10(f.total))} <i>kWh</i> <u>${Number.isFinite(price) ? `${fmt4(r10(f.total * price))} kr` : ""}</u>` : "\u2014", f ? `${fmt4(r10(f.low))}\u2013${fmt4(r10(f.high))} kWh` : "&nbsp;")}${stat(good ? "sok" : "sbad", "Krav til afk\xF8ling", known ? `${good ? "\u25B2" : "\u25BC"} ${fmt4(Math.abs(diff), 1)} <i>K ${good ? "over" : "under"}</i>` : "\u2014", `kravet er ${fmt4(g)} K`)}</div></section>`;
   }
-  _columns(rows, months) {
+  _columns(rows2, months) {
     const g = this._config.goal;
-    const max = Math.max(g * 1.25, ...rows.map((r) => r.dt).filter(Number.isFinite)) * 1.06;
-    const sel = rows.findIndex((r) => r.start === this._pick);
-    const i = sel >= 0 ? sel : rows.length - 1;
-    const p = rows[i];
+    const max = Math.max(g * 1.25, ...rows2.map((r) => r.dt).filter(Number.isFinite)) * 1.06;
+    const sel = rows2.findIndex((r) => r.start === this._pick);
+    const i = sel >= 0 ? sel : rows2.length - 1;
+    const p = rows2[i];
     const name = (r) => {
       const d = new Date(r.start);
       return months ? `${MONTHS3[d.getMonth()]} ${d.getFullYear()}` : d.toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" });
     };
     const lab = (r, n) => {
       const d = new Date(r.start);
-      return months ? MONTHS3[d.getMonth()] : (rows.length - 1 - n) % 7 === 0 ? `${d.getDate()}/${d.getMonth() + 1}` : "";
+      return months ? MONTHS3[d.getMonth()] : (rows2.length - 1 - n) % 7 === 0 ? `${d.getDate()}/${d.getMonth() + 1}` : "";
     };
     const bits = p ? [`${fmt4(p.kwh)} kWh`, `${fmt4(p.vol, 1)} m\xB3`, Number.isFinite(p.supply) ? `frem ${fmt4(p.supply, 1)}\xB0` : "", Number.isFinite(p.ret) ? `tilbage ${fmt4(p.ret, 1)}\xB0` : ""].filter(Boolean).join(" \xB7 ") : "";
     return `<div class="readout">${p ? `<b>${esc10(name(p))}</b><strong class="${p.dt < g ? "neg" : "pos"}">${Number.isFinite(p.dt) ? `${p.dt < g ? "\u25BC" : "\u25B2"} ${fmt4(p.dt, 1)} K` : "intet forbrug"}</strong><span>${bits}</span>` : ""}</div>
-<div class="cols ${months ? "few" : ""}"><div class="goal" style="bottom:${(g / max * 100).toFixed(1)}%"><span>Krav ${fmt4(g)} K</span></div>${rows.map((r, n) => `<button class="col ${n === i ? "sel" : ""}" data-col="${r.start}" aria-label="${esc10(name(r))}: ${fmt4(r.dt, 1)} K"><i class="${r.dt < g ? "neg" : "pos"}" data-gr="y" style="height:${Number.isFinite(r.dt) ? (r.dt / max * 100).toFixed(1) : 0}%"></i></button>`).join("")}</div>
-<div class="xlab ${months ? "few" : ""}">${rows.map((r, n) => `<span>${lab(r, n)}</span>`).join("")}</div>`;
+<div class="cols ${months ? "few" : ""}"><div class="goal" style="bottom:${(g / max * 100).toFixed(1)}%"><span>Krav ${fmt4(g)} K</span></div>${rows2.map((r, n) => `<button class="col ${n === i ? "sel" : ""}" data-col="${r.start}" aria-label="${esc10(name(r))}: ${fmt4(r.dt, 1)} K"><i class="${r.dt < g ? "neg" : "pos"}" data-gr="y" style="height:${Number.isFinite(r.dt) ? (r.dt / max * 100).toFixed(1) : 0}%"></i></button>`).join("")}</div>
+<div class="xlab ${months ? "few" : ""}">${rows2.map((r, n) => `<span>${lab(r, n)}</span>`).join("")}</div>`;
   }
   _expected() {
     const f = this._fc;
@@ -17292,8 +17292,8 @@ var HAHeatInsightCard = class extends HTMLElement {
 <div class="xlab">${f.days.map((d) => `<span>${d.d === 1 || d.d % 7 === 0 ? d.d : ""}</span>`).join("")}</div>
 <div class="lg"><span><i class="h"></i>Brugt</span><span><i class="soft"></i>Efter vejrudsigten</span><span><i class="faint"></i>Normalt vejr</span></div></section>`;
   }
-  _lines(rows) {
-    const r = rows.filter((x2) => Number.isFinite(x2.supply) && Number.isFinite(x2.ret));
+  _lines(rows2) {
+    const r = rows2.filter((x2) => Number.isFinite(x2.supply) && Number.isFinite(x2.ret));
     if (r.length < 3) return "";
     const lo = Math.floor(Math.min(...r.map((x2) => x2.ret)) / 5) * 5 - 5, hi3 = Math.ceil(Math.max(...r.map((x2) => x2.supply)) / 5) * 5;
     const W3 = 600, H4 = 170, x = (n) => n / (r.length - 1) * W3, y = (v) => H4 - (v - lo) / (hi3 - lo) * H4;
@@ -17312,12 +17312,12 @@ var HAHeatInsightCard = class extends HTMLElement {
   }
   _table() {
     const c2 = this._config, g = c2.goal, price = this._num(c2.price);
-    const rows = this._months.slice().reverse();
-    const max = Math.max(1, ...rows.map((r) => r.kwh));
-    const year = (/* @__PURE__ */ new Date()).getFullYear(), ytd = rows.filter((r) => new Date(r.start).getFullYear() === year);
+    const rows2 = this._months.slice().reverse();
+    const max = Math.max(1, ...rows2.map((r) => r.kwh));
+    const year = (/* @__PURE__ */ new Date()).getFullYear(), ytd = rows2.filter((r) => new Date(r.start).getFullYear() === year);
     const sum2 = ytd.reduce((s, r) => s + r.kwh, 0), wk = weighted(this._months);
     const now = /* @__PURE__ */ new Date();
-    return `<section class="panel"><div class="ph"><h3>M\xE5ned for m\xE5ned</h3><small>Forbrug, pris og afk\xF8ling.${Number.isFinite(price) ? ` Prisen er sk\xF8nnet med dagens ${fmt4(price, 2)} kr/kWh uden faste afgifter.` : ""}</small></div><div class="tbl">${rows.map((r) => {
+    return `<section class="panel"><div class="ph"><h3>M\xE5ned for m\xE5ned</h3><small>Forbrug, pris og afk\xF8ling.${Number.isFinite(price) ? ` Prisen er sk\xF8nnet med dagens ${fmt4(price, 2)} kr/kWh uden faste afgifter.` : ""}</small></div><div class="tbl">${rows2.map((r) => {
       const d = new Date(r.start), cur = d.getMonth() === now.getMonth() && d.getFullYear() === year;
       return `<div class="tr"><span class="tm">${MONTHS3[d.getMonth()]} <em>${d.getFullYear()}${cur ? " \xB7 indtil nu" : ""}</em></span><span class="tb"><i style="width:${(r.kwh / max * 100).toFixed(1)}%"></i></span><span class="tk"><b>${fmt4(r.kwh)} kWh</b>${Number.isFinite(price) ? `<em>${fmt4(r.kwh * price)} kr</em>` : ""}</span><span class="tc ${r.dt < g ? "neg" : "pos"}">${Number.isFinite(r.dt) ? `${r.dt < g ? "\u25BC" : "\u25B2"} ${fmt4(r.dt, 1)} K` : "\u2014"}</span></div>`;
     }).join("")}</div>
@@ -18130,7 +18130,7 @@ var HAEvTyreCard = class extends HTMLElement {
     const cmp = this._a.comparison;
     const max = Math.max(1, ...sets.flatMap((s) => Object.values(s.bands).map((b) => b.wh_per_km || 0)));
     const bands = BAND_ORDER.filter((b) => sets.some((s) => s.bands[b]));
-    const rows = bands.map((band) => `<div class="band"><span class="band-l">${BAND_LABEL[band]}</span><div class="band-b">${sets.map((s) => {
+    const rows2 = bands.map((band) => `<div class="band"><span class="band-l">${BAND_LABEL[band]}</span><div class="band-b">${sets.map((s) => {
       const v = s.bands[band];
       const k = kindOf(s.kind);
       return v ? `<div class="bar" style="--k:${k.color};--w:${(v.wh_per_km / max * 100).toFixed(1)}%" title="${esc12(s.name)}: ${num7(v.wh_per_km)} Wh/km over ${num7(v.km)} km"><i></i><em>${num7(v.wh_per_km)}</em></div>` : `<div class="bar none" title="${esc12(s.name)}: ingen ture"><i></i><em>\u2013</em></div>`;
@@ -18144,19 +18144,19 @@ var HAEvTyreCard = class extends HTMLElement {
     }).join("");
     const legend = sets.map((s) => `<span style="--k:${kindOf(s.kind).color}"><i></i>${esc12(s.name)}</span>`).join("");
     return `<section class="cmp"><header class="sh"><h4>Forbrug ved udetemperatur</h4><span class="legend">${legend}</span></header>
-      <div class="bands">${rows}</div>${lines}<p class="mini">Wh/km ud fra batteriets fald p\xE5 turene. Kulde koster mest \u2014 derfor sammenlignes s\xE6ttene kun i samme temperatur.</p></section>`;
+      <div class="bands">${rows2}</div>${lines}<p class="mini">Wh/km ud fra batteriets fald p\xE5 turene. Kulde koster mest \u2014 derfor sammenlignes s\xE6ttene kun i samme temperatur.</p></section>`;
   }
   _historyHtml() {
     const seasons = this._a.seasons || [];
     if (!seasons.length) return "";
-    const rows = seasons.map((s) => {
+    const rows2 = seasons.map((s) => {
       const set = this._set(s.set_id);
       const k = kindOf(set?.kind || s.kind);
       return `<button type="button" class="hrow" data-season="${esc12(s.change_id)}" style="--k:${k.color}">${icon2(k.icon, "h-i")}
         <span class="h-n"><b>${esc12(s.set || "Slettet s\xE6t")}</b><small>${esc12(day(s.from))} \u2013 ${s.to ? esc12(day(s.to)) : "nu"}</small></span>
         <span class="h-v"><b>${s.km != null ? `${num7(s.km)} km` : "\u2013"}</b><small>${s.wh_per_km != null ? `${num7(s.wh_per_km)} Wh/km` : ""}${s.cost_per_km != null ? ` \xB7 ${num7(s.cost_per_km, 2)} kr/km` : ""}</small></span>${icon2("mdi:chevron-right", "h-c")}</button>`;
     }).join("");
-    return `<section class="hist"><header class="sh"><h4>S\xE6soner</h4></header>${rows}</section>`;
+    return `<section class="hist"><header class="sh"><h4>S\xE6soner</h4></header>${rows2}</section>`;
   }
   // ----------------------------------------------------------------- forms
   _form(title, sub2, body, save, extra = "") {
@@ -19351,8 +19351,8 @@ var HANumberGridCard = class extends HTMLElement {
   }
   getCardSize() {
     const cols = Number(this._config.columns) || 1;
-    const rows = Math.ceil((this._config.items || []).length / cols);
-    return Math.max(2, Math.round(rows * 0.7) + 1);
+    const rows2 = Math.ceil((this._config.items || []).length / cols);
+    return Math.max(2, Math.round(rows2 * 0.7) + 1);
   }
 };
 if (!customElements.get("ha-number-grid-card"))
@@ -20839,8 +20839,8 @@ var HAToggleGridCard = class extends HTMLElement {
   getCardSize() {
     const tiles = this._config.layout === "tiles";
     const cols = Number(this._config.columns) || (tiles ? 3 : 1);
-    const rows = Math.ceil((this._config.items || []).length / cols);
-    return tiles ? rows * 2 + 1 : Math.max(2, Math.round(rows * 0.7) + 1);
+    const rows2 = Math.ceil((this._config.items || []).length / cols);
+    return tiles ? rows2 * 2 + 1 : Math.max(2, Math.round(rows2 * 0.7) + 1);
   }
 };
 if (!customElements.get("ha-toggle-grid-card"))
@@ -21242,7 +21242,7 @@ var HAACClimateCard = class extends HTMLElement {
     return Number.isFinite(at) ? new Date(at).toLocaleTimeString(this._hass?.locale?.language || "da", { hour: "2-digit", minute: "2-digit" }) : "";
   }
   _smart(unit, s) {
-    const rows = [];
+    const rows2 = [];
     const priceSw = this._entity(unit.price_control);
     const level2 = this._entity(unit.price_level);
     if (priceSw || level2) {
@@ -21254,7 +21254,7 @@ var HAACClimateCard = class extends HTMLElement {
       const end = lvl !== "off" && a.period_end ? ` til ${this._clock(a.period_end)}` : "";
       const price = Number(a.price);
       const priceTxt = lvl !== "off" && Number.isFinite(price) ? ` \xB7 ${this._format(price, 2)} kr/kWh` : "";
-      rows.push(`<div class="srow p-${lvl}"><ha-icon icon="mdi:cash-sync"></ha-icon><div><strong>Prisstyring</strong><span>${PRICE_TEXT[lvl] || lvl}${shift}${end}${priceTxt}</span></div>${priceSw ? `<button class="toggle ${on2 ? "on" : ""}" data-action="price" aria-pressed="${on2}" title="Prisstyring"><i></i></button>` : ""}</div>`);
+      rows2.push(`<div class="srow p-${lvl}"><ha-icon icon="mdi:cash-sync"></ha-icon><div><strong>Prisstyring</strong><span>${PRICE_TEXT[lvl] || lvl}${shift}${end}${priceTxt}</span></div>${priceSw ? `<button class="toggle ${on2 ? "on" : ""}" data-action="price" aria-pressed="${on2}" title="Prisstyring"><i></i></button>` : ""}</div>`);
     }
     const wakeSw = this._entity(unit.auto_wake);
     const wake2 = this._entity(unit.wake_status);
@@ -21266,11 +21266,11 @@ var HAACClimateCard = class extends HTMLElement {
       if (reason === "stalled" && a.wake_at) text2 = `Slumrer \u2013 v\xE6kkes kl. ${this._clock(a.wake_at)}`;
       const count2 = Number(a.wakes_today) || 0;
       const last = count2 && a.last_wake ? ` \xB7 v\xE6kket ${count2}\xD7 i dag, sidst ${this._clock(a.last_wake)}` : "";
-      rows.push(`<div class="srow w-${reason}"><ha-icon icon="mdi:alarm-light-outline"></ha-icon><div><strong>V\xE6kning ved slumring</strong><span>${this._esc(text2)}${last}</span></div>${wakeSw ? `<button class="toggle ${on2 ? "on" : ""}" data-action="wake" aria-pressed="${on2}" title="V\xE6kning ved slumring"><i></i></button>` : ""}</div>`);
+      rows2.push(`<div class="srow w-${reason}"><ha-icon icon="mdi:alarm-light-outline"></ha-icon><div><strong>V\xE6kning ved slumring</strong><span>${this._esc(text2)}${last}</span></div>${wakeSw ? `<button class="toggle ${on2 ? "on" : ""}" data-action="wake" aria-pressed="${on2}" title="V\xE6kning ved slumring"><i></i></button>` : ""}</div>`);
     }
     const learning = this._learning(unit);
-    if (learning) rows.push(learning);
-    return rows.length ? `<section class="block smart"><h4><ha-icon icon="mdi:brain"></ha-icon>Smart styring</h4>${rows.join("")}</section>` : "";
+    if (learning) rows2.push(learning);
+    return rows2.length ? `<section class="block smart"><h4><ha-icon icon="mdi:brain"></ha-icon>Smart styring</h4>${rows2.join("")}</section>` : "";
   }
   _learningPill(unit) {
     const l = this._entity(unit.climate)?.attributes?.follow_me_learning;
@@ -37791,18 +37791,18 @@ var HAHeatingDiagnosticsCard = class extends HTMLElement {
   }
   // Tæller perioder med tilstanden "on" i historikken og deres samlede varighed inden for vinduet.
   _onPeriods(states, start, end) {
-    let count2 = 0, onMs = 0, since;
+    let count2 = 0, onMs = 0, since2;
     states.forEach((item2, index) => {
       const at = Math.min(end, Math.max(start, (Number(item2.lc ?? item2.lu) || 0) * 1e3));
-      if (item2.s === "on" && since === void 0) {
-        since = at;
+      if (item2.s === "on" && since2 === void 0) {
+        since2 = at;
         if (index > 0) count2 += 1;
-      } else if (item2.s !== "on" && since !== void 0) {
-        onMs += at - since;
-        since = void 0;
+      } else if (item2.s !== "on" && since2 !== void 0) {
+        onMs += at - since2;
+        since2 = void 0;
       }
     });
-    if (since !== void 0) onMs += end - since;
+    if (since2 !== void 0) onMs += end - since2;
     return { count: count2, onMs };
   }
   async _loadHistory(index) {
@@ -37817,9 +37817,9 @@ var HAHeatingDiagnosticsCard = class extends HTMLElement {
     this._history[index] = { loading: true, at: end, hours };
     try {
       const result = await this._hass.callWS({ type: "history/history_during_period", start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false });
-      const rows = {};
-      for (const id of ids) rows[id] = this._onPeriods(Array.isArray(result?.[id]) ? result[id] : [], start, end);
-      this._history[index] = { at: Date.now(), hours, rows };
+      const rows2 = {};
+      for (const id of ids) rows2[id] = this._onPeriods(Array.isArray(result?.[id]) ? result[id] : [], start, end);
+      this._history[index] = { at: Date.now(), hours, rows: rows2 };
     } catch (error) {
       this._history[index] = { at: Date.now(), hours, failed: true };
     }
@@ -41920,18 +41920,18 @@ var HAAirQualityCard = class extends HTMLElement {
     this._loading = true;
     const end = Date.now();
     const start = end - this._hours() * 36e5;
-    const rows = {};
+    const rows2 = {};
     try {
       try {
         const result = await this._hass.callWS({ type: "history/history_during_period", start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false });
-        for (const [id, list] of Object.entries(result || {})) rows[id] = (list || []).map((row) => ({ t: toMs(row.lu ?? row.lc), s: row.s }));
+        for (const [id, list] of Object.entries(result || {})) rows2[id] = (list || []).map((row) => ({ t: toMs(row.lu ?? row.lc), s: row.s }));
       } catch (_) {
         const path = `history/period/${encodeURIComponent(new Date(start).toISOString())}?end_time=${encodeURIComponent(new Date(end).toISOString())}&filter_entity_id=${encodeURIComponent(ids.join(","))}&minimal_response&no_attributes`;
         for (const list of await this._hass.callApi("GET", path) || []) {
-          if (list?.length) rows[list[0].entity_id] = list.map((row) => ({ t: Date.parse(row.last_changed || row.last_updated), s: row.state }));
+          if (list?.length) rows2[list[0].entity_id] = list.map((row) => ({ t: Date.parse(row.last_changed || row.last_updated), s: row.state }));
         }
       }
-      this._raw = rows;
+      this._raw = rows2;
       this._start = start;
     } catch (error) {
       console.warn("HA Air Quality Card: history could not be loaded", error);
@@ -41988,12 +41988,12 @@ var HAAirQualityCard = class extends HTMLElement {
     if (!isId(id)) return [];
     const now = Date.now();
     const start = now - this._hours() * 36e5;
-    const rows = (this._raw[id] || []).map((row) => ({ t: Math.max(row.t, start), s: String(row.s) })).filter((row) => Number.isFinite(row.t)).sort((a, b) => a.t - b.t);
+    const rows2 = (this._raw[id] || []).map((row) => ({ t: Math.max(row.t, start), s: String(row.s) })).filter((row) => Number.isFinite(row.t)).sort((a, b) => a.t - b.t);
     const current2 = this._hass?.states?.[id]?.state;
-    if (current2 !== void 0 && (!rows.length || rows[rows.length - 1].s !== String(current2))) rows.push({ t: now, s: String(current2) });
+    if (current2 !== void 0 && (!rows2.length || rows2[rows2.length - 1].s !== String(current2))) rows2.push({ t: now, s: String(current2) });
     const segments = [];
-    rows.forEach((row, index) => {
-      const end = rows[index + 1]?.t ?? now;
+    rows2.forEach((row, index) => {
+      const end = rows2[index + 1]?.t ?? now;
       if (end <= row.t) return;
       const previous = segments[segments.length - 1];
       if (previous && previous.s === row.s) previous.end = end;
@@ -43195,8 +43195,8 @@ var HARadiatorOverviewCardV2 = class extends HTMLElement {
     try {
       const result = await this._hass.callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), end_time: end.toISOString(), statistic_ids: ids, period: this._period(), types: ["mean", "min", "max"] });
       for (const id of ids) {
-        const rows = Array.isArray(result?.[id]) ? result[id] : [];
-        const points = rows.map((row) => ({ t: this._time(row.start) + this._periodMs() / 2, v: this._number(row.mean), min: this._number(row.min), max: this._number(row.max) })).filter((point) => Number.isFinite(point.t) && point.v !== void 0);
+        const rows2 = Array.isArray(result?.[id]) ? result[id] : [];
+        const points = rows2.map((row) => ({ t: this._time(row.start) + this._periodMs() / 2, v: this._number(row.mean), min: this._number(row.min), max: this._number(row.max) })).filter((point) => Number.isFinite(point.t) && point.v !== void 0);
         if (points.length) stats[id] = points;
       }
       const missing = ids.filter((id) => !stats[id]);
@@ -43439,23 +43439,23 @@ var HARadiatorOverviewCardV2 = class extends HTMLElement {
     const empty = used ? cols - used : 0;
     const count2 = block.children.length;
     const perCell = empty ? Math.ceil(count2 / empty) : Infinity;
-    let span2 = cols, columns = Math.min(count2, cols), rows = 0;
+    let span2 = cols, columns = Math.min(count2, cols), rows2 = 0;
     if (perCell <= 2) {
       span2 = empty;
       columns = empty;
-      rows = 2;
+      rows2 = 2;
     } else if (perCell <= 4) {
       span2 = empty;
       columns = empty * 2;
-      rows = 2;
+      rows2 = 2;
     }
-    const layout = `${span2}|${columns}|${rows}`;
+    const layout = `${span2}|${columns}|${rows2}`;
     if (block.dataset.layout === layout) return;
     block.dataset.layout = layout;
     block.style.gridColumn = `span ${span2}`;
     block.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
-    block.style.gridTemplateRows = rows ? `repeat(${rows}, minmax(0, 1fr))` : "";
-    block.style.gridAutoFlow = rows ? "column" : "row";
+    block.style.gridTemplateRows = rows2 ? `repeat(${rows2}, minmax(0, 1fr))` : "";
+    block.style.gridAutoFlow = rows2 ? "column" : "row";
   }
   // ---------- Målrettede opdateringer ----------
   _dirtyAll() {
@@ -44968,15 +44968,15 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
     const isId2 = (id) => typeof id === "string" && id.includes(".");
     this._roomIds = rooms.map((room) => [room.climate, room.temperature, room.humidity, room.window, room.comfort, room.co2, room.ac?.climate, room.mould, room.sun, ...room.outdoor ? [room.weather, room.observed, room.rain_today, room.degree_days, "sun.sun"] : []].filter(isId2));
     this._summaryIds = [this._config.total_demand, this._config.data_problem, this._config.flow_advice, this._config.flow_advice_adjust, ...rooms.flatMap((room) => [room.mould, room.sun])].filter(isId2);
-    const esc31 = (v) => this._escape(v);
+    const esc32 = (v) => this._escape(v);
     const spark = (range = true) => `<div class="spark-wrap"><div class="spark-box"><svg class="spark" viewBox="0 0 ${SPARK_W2} ${SPARK_H2}" preserveAspectRatio="none" aria-hidden="true"><path class="area" d=""></path><line class="target" x1="0" x2="${SPARK_W2}" y1="-9" y2="-9"></line><path class="line" d=""></path></svg><i class="spark-dot"></i></div>${range ? `<div class="spark-range"><span>${this._config.history_hours || 24} t</span><span data-f="range">${DASH3}</span></div>` : ""}</div>`;
     const gauge = (key2, icon7, label2) => `<div class="g na" data-m="${key2}"><ha-icon icon="${icon7}"></ha-icon><span>${label2}</span><strong>${DASH3}</strong><i></i></div>`;
     const zoneMarkup = ({ room, index }) => `
       <div class="zone a-neutral" role="button" tabindex="0" data-room="${index}">
-        <i class="sheen"></i><ha-icon class="mark" icon="${esc31(room.icon || "mdi:radiator")}"></ha-icon>
+        <i class="sheen"></i><ha-icon class="mark" icon="${esc32(room.icon || "mdi:radiator")}"></ha-icon>
         <div class="z-head">
-          <span class="z-icon"><ha-icon icon="${esc31(room.icon || "mdi:radiator")}"></ha-icon></span>
-          <span class="z-title"><strong>${esc31(room.name)}</strong><span class="z-status"><b></b><em data-f="status">${DASH3}</em></span></span>
+          <span class="z-icon"><ha-icon icon="${esc32(room.icon || "mdi:radiator")}"></ha-icon></span>
+          <span class="z-title"><strong>${esc32(room.name)}</strong><span class="z-status"><b></b><em data-f="status">${DASH3}</em></span></span>
           <span class="badges">
             <span class="badge window" data-b="window" title="Vindue eller d\xF8r er \xE5ben"><ha-icon icon="mdi:window-open-variant"></ha-icon></span>
             <span class="badge sun" data-b="sun" title="Solen varmer rummet \u2013 m\xE5let er s\xE6nket midlertidigt"><ha-icon icon="mdi:weather-sunny"></ha-icon></span>
@@ -45000,10 +45000,10 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
       </div>`;
     const outdoorMarkup = ({ room, index }) => `
       <div class="zone outdoor" role="button" tabindex="0" data-room="${index}">
-        <ha-icon class="mark" icon="${esc31(room.icon || "mdi:weather-partly-cloudy")}"></ha-icon>
+        <ha-icon class="mark" icon="${esc32(room.icon || "mdi:weather-partly-cloudy")}"></ha-icon>
         <div class="z-head">
-          <span class="z-icon"><ha-icon icon="${esc31(room.icon || "mdi:weather-partly-cloudy")}"></ha-icon></span>
-          <span class="z-title"><strong>${esc31(room.name || "Udend\xF8rs")}</strong><span class="z-status"><b></b><em>Ude nu</em></span></span>
+          <span class="z-icon"><ha-icon icon="${esc32(room.icon || "mdi:weather-partly-cloudy")}"></ha-icon></span>
+          <span class="z-title"><strong>${esc32(room.name || "Udend\xF8rs")}</strong><span class="z-status"><b></b><em>Ude nu</em></span></span>
           <span class="wx-head" data-f="wxhead"></span>
         </div>
         <div class="z-body">
@@ -45019,19 +45019,19 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
       </div>`;
     const tileMarkup = ({ room, index }) => `
       <div class="tile a-neutral" role="button" tabindex="0" data-room="${index}">
-        <div class="t-top"><span class="t-ic"><ha-icon icon="${esc31(room.icon || "mdi:home-thermometer-outline")}"></ha-icon></span><strong>${esc31(room.name)}</strong><b title="Status"></b></div>
+        <div class="t-top"><span class="t-ic"><ha-icon icon="${esc32(room.icon || "mdi:home-thermometer-outline")}"></ha-icon></span><strong>${esc32(room.name)}</strong><b title="Status"></b></div>
         <div class="t-row"><div class="t-temp"><span data-f="temp">${DASH3}</span><small>\xB0C</small></div><div class="t-meta" data-f="meta">${DASH3}</div></div>
         <div class="cf" data-f="cf"><div class="cf-bar"><i class="cf-band"></i><i class="cf-dot"></i></div><span class="cf-range"></span><div class="cf-chips"></div></div>
         ${spark(false)}
       </div>`;
-    const dots = indexed.filter(({ room }) => !room.outdoor).map(({ room, index }) => `<i class="spread-dot" data-dot="${index}" title="${esc31(room.name)}" hidden></i>`).join("");
+    const dots = indexed.filter(({ room }) => !room.outdoor).map(({ room, index }) => `<i class="spread-dot" data-dot="${index}" title="${esc32(room.name)}" hidden></i>`).join("");
     const legend = [["var(--rc-cool)", "Under m\xE5l"], ["var(--rc-ok)", "P\xE5 m\xE5l"], ["var(--rc-warm)", "Over m\xE5l"], ["var(--rc-hot)", "Varmer"], ["var(--rc-open)", "\xC5ben"]].map(([c2, l]) => `<span><i style="--c:${c2}"></i>${l}</span>`).join("");
     this.shadowRoot.innerHTML = `
       <style>${STYLE7}${AC_UNIT_VISUAL_STYLE2}${PREMIUM_STYLE3}</style>
       <ha-card class="${this._config.animation === false ? "no-animation" : ""}">
         <div class="shell">
           <header class="head">
-            <div><div class="eyebrow"><i class="live"></i>Rumklima \xB7 live</div><h2>${esc31(this._config.title)}</h2><p class="sub">${zones.length} termostatzoner \xB7 ${sensors.length} m\xE5lepunkter</p></div>
+            <div><div class="eyebrow"><i class="live"></i>Rumklima \xB7 live</div><h2>${esc32(this._config.title)}</h2><p class="sub">${zones.length} termostatzoner \xB7 ${sensors.length} m\xE5lepunkter</p></div>
             <div class="head-side"><div class="flow" data-s="flow"><ha-icon icon="mdi:heat-wave"></ha-icon><div><span>Varmekreds</span><strong data-s="flowText">${DASH3}</strong></div><i class="flow-line"></i></div>
             <div class="flow curve" data-s="curve" ${isEnt(this._config.flow_advice) ? "" : "hidden"}><ha-icon icon="mdi:thermometer-auto"></ha-icon><div><span>Anbefalet freml\xF8b</span><strong data-s="curveText">${DASH3}</strong></div></div></div>
           </header>
@@ -45044,7 +45044,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
               <div class="spread" data-s="spread"><i class="spread-track"></i><i class="spread-band" data-s="band"></i>${dots}</div>
               <div class="spread-scale"><span data-s="coldest">${DASH3}</span><span data-s="warmest">${DASH3}</span></div></div>
             <div class="panel indoor humid avgp" data-s="humid" data-avgpop="hum" role="button" tabindex="0" title="Se alle rum"><span class="label">Luftfugtighed \u2013 gennemsnit</span><div class="big"><span data-s="havg">${DASH3}</span><small>%</small></div><div class="hverdict" data-s="hverdict"></div>
-              <div class="spread"><i class="spread-track"></i><i class="spread-band" data-s="hband"></i>${indexed.filter(({ room }) => !room.outdoor).map(({ room, index }) => `<i class="spread-dot" data-hdot="${index}" title="${esc31(room.name)}" hidden></i>`).join("")}</div>
+              <div class="spread"><i class="spread-track"></i><i class="spread-band" data-s="hband"></i>${indexed.filter(({ room }) => !room.outdoor).map(({ room, index }) => `<i class="spread-dot" data-hdot="${index}" title="${esc32(room.name)}" hidden></i>`).join("")}</div>
               <div class="spread-scale"><span data-s="hdry">${DASH3}</span><span data-s="hwet">${DASH3}</span></div></div>
             <dialog class="avgpop" data-s="avgpop" aria-label="Gennemsnit"></dialog>
             <div class="stats">
@@ -45168,23 +45168,23 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
     const tracks = `repeat(${cols}, minmax(0, 1fr))`;
     if (grid.style.gridTemplateColumns !== tracks) grid.style.gridTemplateColumns = tracks;
     if (!block) return;
-    let span2 = cols, columns = Math.min(sensors, cols), rows = 0;
+    let span2 = cols, columns = Math.min(sensors, cols), rows2 = 0;
     if (empty && sensors <= empty * 2) {
       span2 = empty;
       columns = Math.ceil(sensors / 2);
-      rows = 2;
+      rows2 = 2;
     } else if (empty && sensors <= empty * 4) {
       span2 = empty;
       columns = Math.ceil(sensors / 2);
-      rows = 2;
+      rows2 = 2;
     }
-    const layout = `${span2}|${columns}|${rows}`;
+    const layout = `${span2}|${columns}|${rows2}`;
     if (block.dataset.layout === layout) return;
     block.dataset.layout = layout;
     block.style.gridColumn = `span ${span2}`;
     block.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
-    block.style.gridTemplateRows = rows ? "repeat(2, minmax(0, 1fr))" : "";
-    block.style.gridAutoFlow = rows ? "column" : "row";
+    block.style.gridTemplateRows = rows2 ? "repeat(2, minmax(0, 1fr))" : "";
+    block.style.gridAutoFlow = rows2 ? "column" : "row";
   }
   _renderRoom(index, model) {
     const refs = this._refs[index];
@@ -45312,11 +45312,11 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
   // Premium measuring points: is the climate comfortable for this kind of room (the bedroom by sleeping temperature,
   // the bathroom warmer and wetter), with the comfort band on a 14–28° bar and humidity/CO₂ marked when they are off.
   _renderComfortTile(room, refs, model) {
-    const esc31 = (v) => this._escape(v), co2 = model.air?.co2, c2 = roomComfort(room, model.current, model.humidity, co2);
+    const esc32 = (v) => this._escape(v), co2 = model.air?.co2, c2 = roomComfort(room, model.current, model.humidity, co2);
     const accent = { ok: "ok", cool: "cold", cold: "cold", humid: "cold", warm: "warm", dry: "warm", hot: "warn", air: "warn" }[c2.tone] || "neutral";
     refs.host.className = `tile a-${Number.isFinite(model.current) ? accent : "neutral"} cf-${c2.tone}`;
     this._setText(refs.temp, this._format(model.current));
-    const meta = `<span class="cf-pill"><i></i>${esc31(c2.label)}</span><small>${esc31(c2.detail)}</small>`;
+    const meta = `<span class="cf-pill"><i></i>${esc32(c2.label)}</span><small>${esc32(c2.detail)}</small>`;
     if (refs.meta && refs.meta._h !== meta) {
       refs.meta._h = meta;
       refs.meta.innerHTML = meta;
@@ -45337,7 +45337,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
       if (model.humidity !== void 0) chips.push([model.humidity < hlo || model.humidity > hhi ? "bad" : "", "mdi:water-percent", `${this._format(model.humidity, 0)} %`]);
       if (room.co2) chips.push([co2 !== void 0 && co2 >= 1e3 ? "bad" : "", "mdi:molecule-co2", co2 === void 0 ? DASH3 : `${this._format(co2, 0)} ppm`]);
       if (model.feels !== void 0) chips.push(["", "mdi:thermometer", `f\xF8les ${this._format(model.feels)}\xB0`]);
-      const html = chips.map(([cls, icon7, text2]) => `<span class="cf-chip ${cls}"><ha-icon icon="${icon7}"></ha-icon>${esc31(text2)}</span>`).join("");
+      const html = chips.map(([cls, icon7, text2]) => `<span class="cf-chip ${cls}"><ha-icon icon="${icon7}"></ha-icon>${esc32(text2)}</span>`).join("");
       const box = cf.querySelector(".cf-chips");
       if (box._h !== html) {
         box._h = html;
@@ -45364,7 +45364,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
   }
   // ---------- premium Udendørs: the weather through the day ----------
   _renderWeather(room, refs, model, points) {
-    const host = refs.host, esc31 = (v) => this._escape(v), st = (id) => this._entity(id), fmt19 = (v, digits = 1) => this._format(v, digits);
+    const host = refs.host, esc32 = (v) => this._escape(v), st = (id) => this._entity(id), fmt19 = (v, digits = 1) => this._format(v, digits);
     const f = (name) => host.querySelector(`[data-f="${name}"]`), p211 = (n) => String(n).padStart(2, "0"), clock5 = (t) => `${p211(t.getHours())}:${p211(t.getMinutes())}`;
     const lat = Number(this._hass.config?.latitude), lon = Number(this._hass.config?.longitude), now = /* @__PURE__ */ new Date();
     const days = /* @__PURE__ */ new Map();
@@ -45411,7 +45411,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
     if (dd !== void 0) chips.push(["mdi:home-thermometer-outline", "var(--rc-hot)", `Graddage ${fmt19(dd)}`]);
     const uv2 = this._number(a.uv_index);
     if (uv2 !== void 0 && uv2 >= 3) chips.push(["mdi:sun-wireless-outline", "#fbbf24", `UV ${fmt19(uv2, 0)}`]);
-    const chipHtml = chips.map(([icon7, color, text2, sub2, rot]) => `<span class="wx-chip" style="--cc:${color}"${sub2 ? ` title="${esc31(sub2)}"` : ""}>${rot !== void 0 ? `<span class="arrow" style="transform:rotate(${Math.round(rot)}deg)"><ha-icon icon="${icon7}"></ha-icon></span>` : `<ha-icon icon="${icon7}"></ha-icon>`}${esc31(text2)}</span>`).join("");
+    const chipHtml = chips.map(([icon7, color, text2, sub2, rot]) => `<span class="wx-chip" style="--cc:${color}"${sub2 ? ` title="${esc32(sub2)}"` : ""}>${rot !== void 0 ? `<span class="arrow" style="transform:rotate(${Math.round(rot)}deg)"><ha-icon icon="${icon7}"></ha-icon></span>` : `<ha-icon icon="${icon7}"></ha-icon>`}${esc32(text2)}</span>`).join("");
     const chipsEl = f("wxhead");
     if (chipsEl && chipsEl._h !== chipHtml) {
       chipsEl._h = chipHtml;
@@ -45420,7 +45420,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
     const hoursHtml2 = hourly2.map((x, i) => {
       const t = new Date(x.datetime), hi3 = wxInfo(x.condition, night(t)), pr = Math.max(0, Math.min(100, this._number(x.precipitation_probability) ?? 0)), mm = this._number(x.precipitation) ?? 0;
       const title = `${p211(t.getHours())}:00 \xB7 ${hi3.label} \xB7 ${fmt19(x.temperature)}\xB0 \xB7 ${fmt19(pr, 0)} % regn${mm >= 0.1 ? ` \xB7 ${fmt19(mm)} mm` : ""}`;
-      return `<div class="hr${i === 0 ? " now" : ""}" style="--hc:${hi3.color}" title="${esc31(title)}"><span>${i === 0 ? "Nu" : p211(t.getHours())}</span><ha-icon icon="${hi3.icon}"></ha-icon><b>${Math.round(this._number(x.temperature) ?? 0)}\xB0</b><i style="--p:${pr}%"></i></div>`;
+      return `<div class="hr${i === 0 ? " now" : ""}" style="--hc:${hi3.color}" title="${esc32(title)}"><span>${i === 0 ? "Nu" : p211(t.getHours())}</span><ha-icon icon="${hi3.icon}"></ha-icon><b>${Math.round(this._number(x.temperature) ?? 0)}\xB0</b><i style="--p:${pr}%"></i></div>`;
     }).join("");
     const hoursEl = f("hours");
     if (hoursEl && hoursEl._h !== hoursHtml2) {
@@ -45788,12 +45788,12 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
   // Info lines that only appear when there is something to tell: mould risk from 70 % and rooms lowered for sun.
   _renderInfo(sm) {
     if (!sm?.info) return;
-    const rooms = this._config.rooms || [], esc31 = (v) => this._escape(v);
+    const rooms = this._config.rooms || [], esc32 = (v) => this._escape(v);
     const risky = rooms.map((room) => [room.name, this._mould(room)]).filter(([, v]) => v !== void 0 && v >= 70).sort((a, b) => b[1] - a[1]);
     const sunny = rooms.filter((room) => this._sunActive(room)).map((room) => room.name);
     const lines = [];
-    if (risky.length) lines.push(`<div class="mould${risky[0][1] >= 80 ? " bad" : ""}"><ha-icon icon="mdi:wall"></ha-icon><span>Skimmelrisiko ved v\xE6ggen (3 d\xF8gn): ${risky.map(([n, v]) => `${esc31(n)} ${this._format(v, 0)} %`).join(", ")} \u2013 luft ud eller hold rummet varmere</span></div>`);
-    if (sunny.length) lines.push(`<div class="sun"><ha-icon icon="mdi:weather-sunny"></ha-icon><span>Solen varmer ${esc31(sunny.join(" og "))} \u2013 m\xE5let er s\xE6nket midlertidigt</span></div>`);
+    if (risky.length) lines.push(`<div class="mould${risky[0][1] >= 80 ? " bad" : ""}"><ha-icon icon="mdi:wall"></ha-icon><span>Skimmelrisiko ved v\xE6ggen (3 d\xF8gn): ${risky.map(([n, v]) => `${esc32(n)} ${this._format(v, 0)} %`).join(", ")} \u2013 luft ud eller hold rummet varmere</span></div>`);
+    if (sunny.length) lines.push(`<div class="sun"><ha-icon icon="mdi:weather-sunny"></ha-icon><span>Solen varmer ${esc32(sunny.join(" og "))} \u2013 m\xE5let er s\xE6nket midlertidigt</span></div>`);
     const html = lines.join("");
     if (sm.info._h !== html) {
       sm.info._h = html;
@@ -45881,33 +45881,33 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
     const rooms = this._config.rooms || [];
     const models = this._lastModels || [];
     const list = models.map((m, i) => ({ m, room: rooms[i] })).filter(({ m, room }) => room && !room.outdoor && m.kind !== "outdoor");
-    const esc31 = (v) => this._escape(v);
+    const esc32 = (v) => this._escape(v);
     const f = (v, d) => this._format(v, d);
-    let head2 = "", body = "", rows = [];
+    let head2 = "", body = "", rows2 = [];
     if (kind === "temp") {
-      rows = list.filter(({ m }) => Number.isFinite(m.current)).sort((a, b) => b.m.current - a.m.current);
-      const avg2 = rows.reduce((s, r) => s + r.m.current, 0) / (rows.length || 1);
-      const lo = Math.min(...rows.map((r) => Math.min(r.m.current, r.m.target ?? r.m.current))) - 0.5, hi3 = Math.max(...rows.map((r) => Math.max(r.m.current, r.m.target ?? r.m.current))) + 0.5;
+      rows2 = list.filter(({ m }) => Number.isFinite(m.current)).sort((a, b) => b.m.current - a.m.current);
+      const avg2 = rows2.reduce((s, r) => s + r.m.current, 0) / (rows2.length || 1);
+      const lo = Math.min(...rows2.map((r) => Math.min(r.m.current, r.m.target ?? r.m.current))) - 0.5, hi3 = Math.max(...rows2.map((r) => Math.max(r.m.current, r.m.target ?? r.m.current))) + 0.5;
       const pos = (v) => (v - lo) / (hi3 - lo || 1) * 100;
-      head2 = `<div class="aph"><span class="apic t"><ha-icon icon="mdi:thermometer"></ha-icon></span><div><b>Temperatur \u2013 gennemsnit</b><small>${f(avg2)} \xB0C i gennemsnit i ${rows.length} rum</small></div><button class="apx" aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div>
+      head2 = `<div class="aph"><span class="apic t"><ha-icon icon="mdi:thermometer"></ha-icon></span><div><b>Temperatur \u2013 gennemsnit</b><small>${f(avg2)} \xB0C i gennemsnit i ${rows2.length} rum</small></div><button class="apx" aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div>
         <p class="apt">Gennemsnittet af temperaturen i alle rum. Den lodrette streg p\xE5 hver linje er rummets m\xE5l \u2013 er prikken ved stregen, er rummet, som det skal v\xE6re.</p>`;
-      body = rows.map(({ m, room }) => {
+      body = rows2.map(({ m, room }) => {
         const t = m.target;
         const d = Number.isFinite(t) ? m.current - t : NaN;
         const st = !Number.isFinite(d) ? ["none", "M\xE5les kun \u2013 intet m\xE5l"] : d < -0.5 ? ["cold", `${f(-d)}\xB0 under m\xE5l`] : d > 0.8 ? ["warm", `${f(d)}\xB0 over m\xE5l`] : ["ok", "P\xE5 m\xE5l"];
-        return `<div class="apr ${st[0]}"><span class="apn">${esc31(room.name)}<small>${st[1]}${Number.isFinite(t) ? ` \xB7 m\xE5l ${f(t)}\xB0` : ""}</small></span><span class="apb">${Number.isFinite(t) ? `<i class="tg" style="left:${pos(t).toFixed(1)}%"></i>` : ""}<i class="dt" style="left:${pos(m.current).toFixed(1)}%"></i></span><b>${f(m.current)}\xB0</b></div>`;
+        return `<div class="apr ${st[0]}"><span class="apn">${esc32(room.name)}<small>${st[1]}${Number.isFinite(t) ? ` \xB7 m\xE5l ${f(t)}\xB0` : ""}</small></span><span class="apb">${Number.isFinite(t) ? `<i class="tg" style="left:${pos(t).toFixed(1)}%"></i>` : ""}<i class="dt" style="left:${pos(m.current).toFixed(1)}%"></i></span><b>${f(m.current)}\xB0</b></div>`;
       }).join("");
     } else {
-      rows = list.filter(({ m }) => Number.isFinite(m.humidity)).sort((a, b) => a.m.humidity - b.m.humidity);
-      const avg2 = rows.reduce((s, r) => s + r.m.humidity, 0) / (rows.length || 1);
+      rows2 = list.filter(({ m }) => Number.isFinite(m.humidity)).sort((a, b) => a.m.humidity - b.m.humidity);
+      const avg2 = rows2.reduce((s, r) => s + r.m.humidity, 0) / (rows2.length || 1);
       const zone = (v) => v < 30 ? ["dry2", "Meget t\xF8rt"] : v < 40 ? ["dry", "T\xF8rt"] : v <= 60 ? ["ok", "Godt"] : v <= 65 ? ["wet", "Lidt fugtigt"] : ["wet2", "For fugtigt"];
       const pos = (v) => Math.max(0, Math.min(100, (v - 20) / 55 * 100));
-      head2 = `<div class="aph"><span class="apic h"><ha-icon icon="mdi:water-percent"></ha-icon></span><div><b>Luftfugtighed \u2013 gennemsnit</b><small>${f(avg2, 0)} % i gennemsnit i ${rows.length} rum</small></div><button class="apx" aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div>
+      head2 = `<div class="aph"><span class="apic h"><ha-icon icon="mdi:water-percent"></ha-icon></span><div><b>Luftfugtighed \u2013 gennemsnit</b><small>${f(avg2, 0)} % i gennemsnit i ${rows2.length} rum</small></div><button class="apx" aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div>
         <p class="apt">Godt indeklima ligger mellem <b>40 og 60 %</b>. Under 40 % er luften t\xF8r \u2013 det kan give t\xF8rre \xF8jne og slimhinder, og en befugter vil hj\xE6lpe. Over 60 % er luften fugtig, og der kan komme skimmel \u2013 s\xE5 skal der luftes ud.</p>
         <div class="apz"><span class="dry2">under 30 %<b>Meget t\xF8rt</b></span><span class="dry">30\u201340 %<b>T\xF8rt</b></span><span class="ok">40\u201360 %<b>Godt</b></span><span class="wet">60\u201365 %<b>Lidt fugtigt</b></span><span class="wet2">over 65 %<b>For fugtigt</b></span></div>`;
-      body = rows.map(({ m, room }) => {
+      body = rows2.map(({ m, room }) => {
         const z = zone(m.humidity);
-        return `<div class="apr h-${z[0]}"><span class="apn">${esc31(room.name)}<small>${z[1]}</small></span><span class="apb hum"><i class="gz" style="left:${pos(40).toFixed(1)}%;width:${(pos(60) - pos(40)).toFixed(1)}%"></i><i class="dt" style="left:${pos(m.humidity).toFixed(1)}%"></i></span><b>${f(m.humidity, 0)} %</b></div>`;
+        return `<div class="apr h-${z[0]}"><span class="apn">${esc32(room.name)}<small>${z[1]}</small></span><span class="apb hum"><i class="gz" style="left:${pos(40).toFixed(1)}%;width:${(pos(60) - pos(40)).toFixed(1)}%"></i><i class="dt" style="left:${pos(m.humidity).toFixed(1)}%"></i></span><b>${f(m.humidity, 0)} %</b></div>`;
       }).join("");
     }
     dlg.innerHTML = `${head2}<div class="apl">${body || '<p class="apt">Ingen m\xE5linger endnu.</p>'}</div>`;
@@ -46808,7 +46808,7 @@ function computeInsights(hass, cfg = {}, hourly2 = []) {
     return Number.isFinite(v) ? v : NaN;
   };
   const fname = (id) => S(id)?.attributes?.friendly_name || id;
-  const valid2 = (v) => v != null && !["unknown", "unavailable", ""].includes(String(v));
+  const valid3 = (v) => v != null && !["unknown", "unavailable", ""].includes(String(v));
   const out = [], now = /* @__PURE__ */ new Date();
   const add = (prio, item2) => out.push({ prio, ...item2 });
   const away = cfg.away && st(cfg.away) === "on";
@@ -46830,8 +46830,8 @@ function computeInsights(hass, cfg = {}, hourly2 = []) {
   if (away) {
     const sinceEnt = cfg.away_since && S(cfg.away_since) ? S(cfg.away_since) : S(cfg.away);
     const holiday = String(st(cfg.away_since) || "").toLowerCase() === "ferie";
-    const since = sinceEnt?.last_changed ? new Date(sinceEnt.last_changed) : null;
-    add(4, { key: "away", icon: holiday ? "mdi:palm-tree" : "mdi:home-export-outline", tone: "info", text: `${holiday ? "Ferie \xB7 tomt" : "Tomt"}${since ? ` siden ${when(since)}` : ""}${armed ? " \xB7 alarm til" : ""}`, entity: cfg.alarm || cfg.away });
+    const since2 = sinceEnt?.last_changed ? new Date(sinceEnt.last_changed) : null;
+    add(4, { key: "away", icon: holiday ? "mdi:palm-tree" : "mdi:home-export-outline", tone: "info", text: `${holiday ? "Ferie \xB7 tomt" : "Tomt"}${since2 ? ` siden ${when(since2)}` : ""}${armed ? " \xB7 alarm til" : ""}`, entity: cfg.alarm || cfg.away });
   }
   if (cfg.forecast !== false && hourly2.length) {
     const next = hourly2.filter((h) => new Date(h.datetime).getTime() > now.getTime() - 59 * 6e4).slice(0, 6);
@@ -46854,7 +46854,7 @@ function computeInsights(hass, cfg = {}, hourly2 = []) {
   }
   if (soon) add(6, { key: "cal", icon: "mdi:calendar-clock", tone: "info", text: `${soon.all ? soon.start.getDate() === now.getDate() ? "I dag" : "I morgen" : when(soon.start).replace(/^kl\./, "Kl.")} \xB7 ${soon.text}`, entity: soon.id });
   const pw2 = S(cfg.power), price = num13(cfg.price);
-  if (pw2 && valid2(pw2.state) && Number.isFinite(price)) {
+  if (pw2 && valid3(pw2.state) && Number.isFinite(price)) {
     const w = parseFloat(pw2.state) * (String(pw2.attributes?.unit_of_measurement || "W").toLowerCase() === "kw" ? 1e3 : 1);
     const mean = num13(cfg.price_mean), min = num13(cfg.price_min), at = S(cfg.price_min)?.attributes?.at;
     const tone3 = Number.isFinite(mean) ? price <= mean * 0.85 ? "ok" : price >= mean * 1.15 ? "warn" : "info" : "info";
@@ -46871,19 +46871,19 @@ function computeInsights(hass, cfg = {}, hourly2 = []) {
     const s = st(r.entity);
     if (!["cleaning", "returning", "mowing"].includes(s)) continue;
     const room = st(r.room);
-    add(6, { key: `robot-${r.entity}`, icon: String(r.entity).startsWith("lawn_mower.") ? "mdi:robot-mower" : "mdi:robot-vacuum", tone: "accent", text: s === "returning" ? `${r.name} k\xF8rer hjem i dock` : `${r.name} g\xF8r rent${valid2(room) ? ` i ${room}` : ""}`, entity: r.entity });
+    add(6, { key: `robot-${r.entity}`, icon: String(r.entity).startsWith("lawn_mower.") ? "mdi:robot-mower" : "mdi:robot-vacuum", tone: "accent", text: s === "returning" ? `${r.name} k\xF8rer hjem i dock` : `${r.name} g\xF8r rent${valid3(room) ? ` i ${room}` : ""}`, entity: r.entity });
   }
   const car = cfg.car;
   if (car?.battery && Number.isFinite(num13(car.battery))) {
     const bat = Math.round(num13(car.battery)), plugged = car.plugged && st(car.plugged) === "on";
-    const start = car.next_start && valid2(st(car.next_start)) ? new Date(st(car.next_start)) : null;
+    const start = car.next_start && valid3(st(car.next_start)) ? new Date(st(car.next_start)) : null;
     const range = num13(car.range);
     const tail = plugged ? start && start > now ? `lader ${when(start)}` : "tilsluttet" : Number.isFinite(range) ? `${Math.round(range)} km` : "";
     add(9, { key: "car", icon: plugged ? "mdi:car-electric" : "mdi:car-side", tone: bat < 20 ? "warn" : "info", text: `${car.name || "Bil"} ${bat} %${tail ? ` \xB7 ${tail}` : ""}`, path: car.path, entity: car.path ? void 0 : car.battery });
   }
   return out.sort((a, b) => a.prio - b.prio);
 }
-function hoursHtml(hass, hourly2 = [], esc31 = (v) => v) {
+function hoursHtml(hass, hourly2 = [], esc32 = (v) => v) {
   const now = /* @__PURE__ */ new Date(), lat = Number(hass?.config?.latitude), lon = Number(hass?.config?.longitude);
   const next = hourly2.filter((h) => new Date(h.datetime).getTime() > now.getTime() - 59 * 6e4).slice(0, 6);
   const sunCache = /* @__PURE__ */ new Map();
@@ -46895,7 +46895,7 @@ function hoursHtml(hass, hourly2 = [], esc31 = (v) => v) {
   };
   return next.map((h, i) => {
     const t = new Date(h.datetime), w = wxInfo(h.condition, night(t)), pr = Math.max(0, Math.min(100, Number(h.precipitation_probability) || 0));
-    return `<span class="h6${i === 0 ? " now" : ""}" title="${esc31(`${p23(t.getHours())}:00 \xB7 ${w.label} \xB7 ${Math.round(Number(h.temperature))}\xB0 \xB7 ${pr} % regn`)}"><small>${i === 0 ? "Nu" : p23(t.getHours())}</small><ha-icon icon="${w.icon}" style="color:${w.color}"></ha-icon><b>${Math.round(Number(h.temperature))}\xB0</b><i style="--p:${pr}%"></i></span>`;
+    return `<span class="h6${i === 0 ? " now" : ""}" title="${esc32(`${p23(t.getHours())}:00 \xB7 ${w.label} \xB7 ${Math.round(Number(h.temperature))}\xB0 \xB7 ${pr} % regn`)}"><small>${i === 0 ? "Nu" : p23(t.getHours())}</small><ha-icon icon="${w.icon}" style="color:${w.color}"></ha-icon><b>${Math.round(Number(h.temperature))}\xB0</b><i style="--p:${pr}%"></i></span>`;
   }).join("");
 }
 var INSIGHT_CSS = `
@@ -47147,7 +47147,7 @@ function nextIds(cfg = {}) {
   const ps = cfg.power_save || {};
   return [cfg.warnings, cfg.rain_now, cfg.waste, car.weekly, car.time, car.days, car.once, car.last_goal, ps.entity, ps.level, ps.plan, ps.plan_active, ps.saved_today, ps.status].filter(Boolean);
 }
-function computeNext(hass, cfg = {}, hourly2 = [], events = [], now = /* @__PURE__ */ new Date()) {
+function computeNext(hass, cfg = {}, hourly2 = [], events2 = [], now = /* @__PURE__ */ new Date()) {
   const S = (id) => id ? hass?.states?.[id] : void 0, st = (id) => S(id)?.state;
   const out = [];
   const add = (prio, item2) => out.push({ prio, ...item2 });
@@ -47199,7 +47199,7 @@ function computeNext(hass, cfg = {}, hourly2 = [], events = [], now = /* @__PURE
       add(4, { key: "car", icon: "mdi:car-clock", tone: "car", text: `${car.name || "Bilen"} er klar ${dayWord4(now, d)}kl. ${clock2(d)}`, path: car.path });
     }
   }
-  const ev2 = events.filter((e) => e.start > now && sameDay4(e.start, now)).sort((a, b) => a.start - b.start)[0];
+  const ev2 = events2.filter((e) => e.start > now && sameDay4(e.start, now)).sort((a, b) => a.start - b.start)[0];
   if (ev2) add(5, { key: "cal", icon: "mdi:calendar-clock", tone: "cal", text: `Kl. ${clock2(ev2.start)} \xB7 ${String(ev2.summary || "Aftale").trim()}`, path: cfg.calendar_path });
   return out.sort((a, b) => a.prio - b.prio);
 }
@@ -50506,7 +50506,7 @@ var HaHomeStatusCard = class extends HTMLElement {
       }
       this._decorationType = item2.type;
     }
-    const esc31 = (v) => String(v ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+    const esc32 = (v) => String(v ?? "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
     const marquee = item2.type !== "security";
     const setText = (selector, html) => {
       const el = this.shadowRoot.querySelector(selector);
@@ -50520,14 +50520,14 @@ var HaHomeStatusCard = class extends HTMLElement {
     };
     const premium = isNewLook(this._hass, this.config) && this.config.premium === true;
     const unitMatch = premium ? /^([-+−]?\d[\d.,]*)\s?([a-zA-Zæøå°%³/]{1,5})$/.exec(String(item2.value ?? "")) : null;
-    setText(".value", unitMatch ? `${esc31(unitMatch[1])}<span class="u">${esc31(unitMatch[2])}</span>` : esc31(item2.value));
+    setText(".value", unitMatch ? `${esc32(unitMatch[1])}<span class="u">${esc32(unitMatch[2])}</span>` : esc32(item2.value));
     const meter = this.shadowRoot.querySelector(".meter");
     const segmentStates = item2.segmentStates || Array.from({ length: item2.segments || 5 }, (_, i) => i + 1 <= item2.meter ? "on" : "");
     if (meter.children.length !== segmentStates.length) meter.innerHTML = meterHtml;
     else segmentStates.forEach((state2, index) => {
       meter.children[index].className = `seg ${segClass(state2)}`;
     });
-    setText(".detail", esc31(item2.detail || " "));
+    setText(".detail", esc32(item2.detail || " "));
     this.shadowRoot.querySelector(".detail").classList.toggle("heat", !!item2.detailHeat);
     if (item2.type === "heating" || item2.type === "ventilation") {
       const l = this.shadowRoot.querySelector(".label");
@@ -50545,8 +50545,8 @@ var HaHomeStatusCard = class extends HTMLElement {
       const q = item2.secV2;
       const open = q.windows + q.doors;
       const det = q.triggered ? "Alarmen er udl\xF8st" : q.hasError ? "En l\xE5s svarer ikke" : q.awayOpen ? `${open} ${open > 1 ? "\xE5bne" : "\xE5ben"} \xB7 ingen hjemme` : `${q.locked} af ${q.total} l\xE5st${open ? ` \xB7 ${open} ${open > 1 ? "\xE5bne" : "\xE5ben"}` : ""}`;
-      const pill = (cls, c2, inner, title) => `<span class="sp ${cls}" style="--c:${c2}" title="${esc31(title)}">${inner}</span>`;
-      const rows = q.alarms.slice(0, this.config.show_secondary_alarm ? 2 : 1).map(([img, ic2, col, name, brand]) => pill("alarm", col, `<img src="${img}" alt=""><ha-icon icon="${ic2}"></ha-icon><b>${esc31(name)}</b>`, `${brand}: ${name}`)).join("") + pill(q.windows ? "on" : "shut", q.windowColor, `<ha-icon icon="${q.windows ? "mdi:window-open-variant" : "mdi:window-closed-variant"}"></ha-icon><b>${q.windows}</b>`, q.windows ? `${q.windows} vinduer \xE5bne` : "Alle vinduer lukket") + pill(q.doors ? "on" : "shut", q.doorColor, `<ha-icon icon="${q.doors ? "mdi:door-open" : "mdi:door-closed"}"></ha-icon><b>${q.doors}</b>`, q.doors ? `${q.doors} d\xF8re \xE5bne` : "Alle d\xF8re lukket");
+      const pill = (cls, c2, inner, title) => `<span class="sp ${cls}" style="--c:${c2}" title="${esc32(title)}">${inner}</span>`;
+      const rows2 = q.alarms.slice(0, this.config.show_secondary_alarm ? 2 : 1).map(([img, ic2, col, name, brand]) => pill("alarm", col, `<img src="${img}" alt=""><ha-icon icon="${ic2}"></ha-icon><b>${esc32(name)}</b>`, `${brand}: ${name}`)).join("") + pill(q.windows ? "on" : "shut", q.windowColor, `<ha-icon icon="${q.windows ? "mdi:window-open-variant" : "mdi:window-closed-variant"}"></ha-icon><b>${q.windows}</b>`, q.windows ? `${q.windows} vinduer \xE5bne` : "Alle vinduer lukket") + pill(q.doors ? "on" : "shut", q.doorColor, `<ha-icon icon="${q.doors ? "mdi:door-open" : "mdi:door-closed"}"></ha-icon><b>${q.doors}</b>`, q.doors ? `${q.doors} d\xF8re \xE5bne` : "Alle d\xF8re lukket");
       const d = this.shadowRoot.querySelector(".detail");
       d._marqueeHtml = void 0;
       d.classList.remove("marquee");
@@ -50554,7 +50554,7 @@ var HaHomeStatusCard = class extends HTMLElement {
       const l = this.shadowRoot.querySelector(".label");
       l._marqueeHtml = void 0;
       l.classList.remove("marquee");
-      l.innerHTML = `<span class="sec2">${rows}</span>`;
+      l.innerHTML = `<span class="sec2">${rows2}</span>`;
     }
     if (v2) {
       this.shadowRoot.querySelector(".chip ha-icon").setAttribute("icon", item2.icon || "mdi:information-outline");
@@ -51222,19 +51222,19 @@ ${LUX_KEYFRAMES}
     const target2 = Number.isFinite(pend[room.climate]) ? pend[room.climate] : Number(r.a.temperature);
     const modes = (r.a.hvac_modes || []).filter((m) => ["heat", "off", "auto", "cool", "heat_cool"].includes(m));
     const MODE = { heat: ["Varme", "mdi:fire"], off: ["Fra", "mdi:power"], auto: ["Auto", "mdi:thermostat-auto"], cool: ["K\xF8l", "mdi:snowflake"], heat_cool: ["Varme/k\xF8l", "mdi:sun-snowflake-variant"] };
-    const rows = [];
-    if (r.cl) rows.push(r.heating ? ["hot", "mdi:fire", "Varmer nu", "kalder p\xE5 varme"] : ["", "mdi:fire-off", "Hviler", r.cl.state === "off" ? "termostaten er slukket" : "m\xE5let er n\xE5et"]);
-    if (r.window) rows.push(["warn", "mdi:window-open-variant", "Vindue \xE5bent", "varmen holder pause"]);
-    if (Number.isFinite(r.valve)) rows.push(["", "mdi:valve", `${f(r.valve, 0)} %`, "ventil\xE5bning"]);
-    if (Number.isFinite(r.battery)) rows.push([r.lowBattery ? "bad" : "", r.lowBattery ? "mdi:battery-alert-variant-outline" : "mdi:battery-high", `${f(r.battery, 0)} %`, "laveste batteri"]);
-    if (room.presence) rows.push([r.present ? "warn" : "", r.present ? "mdi:motion-sensor" : "mdi:motion-sensor-off", r.present ? "Nogen er her" : "Tomt", "tilstedev\xE6relse"]);
+    const rows2 = [];
+    if (r.cl) rows2.push(r.heating ? ["hot", "mdi:fire", "Varmer nu", "kalder p\xE5 varme"] : ["", "mdi:fire-off", "Hviler", r.cl.state === "off" ? "termostaten er slukket" : "m\xE5let er n\xE5et"]);
+    if (r.window) rows2.push(["warn", "mdi:window-open-variant", "Vindue \xE5bent", "varmen holder pause"]);
+    if (Number.isFinite(r.valve)) rows2.push(["", "mdi:valve", `${f(r.valve, 0)} %`, "ventil\xE5bning"]);
+    if (Number.isFinite(r.battery)) rows2.push([r.lowBattery ? "bad" : "", r.lowBattery ? "mdi:battery-alert-variant-outline" : "mdi:battery-high", `${f(r.battery, 0)} %`, "laveste batteri"]);
+    if (room.presence) rows2.push([r.present ? "warn" : "", r.present ? "mdi:motion-sensor" : "mdi:motion-sensor-off", r.present ? "Nogen er her" : "Tomt", "tilstedev\xE6relse"]);
     box.innerHTML = `<div class="hd"><span class="ic"><ha-icon icon="${this._esc(room.icon || "mdi:thermometer")}"></ha-icon></span><div><h4>${this._esc(room.name)}</h4><small>${Number.isFinite(r.target) ? `${r.acTarget ? "AC-m\xE5l" : "M\xE5l"} ${f(r.target)}\xB0` : "Ingen termostat"}${Number.isFinite(r.delta) ? ` \xB7 ${r.delta > 0 ? "+" : ""}${f(r.delta)}\xB0 fra m\xE5let` : ""}</small></div><button type="button" class="x" data-close aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div>
       <div class="hero"><div class="now"><b>${f(r.temp)}\xB0</b><span>${this._esc(trend)}</span></div><div class="side">${Number.isFinite(r.humidity) ? `<span><b>${f(r.humidity, 0)} %</b> fugt</span>` : ""}${range ? `<span>${range}</span>` : ""}</div></div>
       <div class="chart">${chart}</div>
       ${r.cl ? `${r.ac ? '<h5><ha-icon icon="mdi:radiator"></ha-icon>Radiatorer</h5>' : ""}<div class="ctl"><button type="button" class="step" data-step="-1" data-ent="${room.climate}" aria-label="S\xE6nk" ${r.cl.state === "off" ? "disabled" : ""}>\u2212</button><div class="tgt ${Number.isFinite(pend[room.climate]) ? "pend" : ""}"><span>Setpunkt</span><b>${r.cl.state === "off" ? "Fra" : `${f(target2)}\xB0`}</b></div><button type="button" class="step" data-step="1" data-ent="${room.climate}" aria-label="H\xE6v" ${r.cl.state === "off" ? "disabled" : ""}>+</button></div>
         ${modes.length > 1 ? `<div class="modes">${modes.map((m) => `<button type="button" data-mode="${m}" data-ent="${room.climate}" class="${r.cl.state === m ? "on" : ""}"><ha-icon icon="${MODE[m][1]}"></ha-icon>${MODE[m][0]}</button>`).join("")}</div>` : ""}` : ""}
       ${this._acSection(r.ac, pend)}
-      ${rows.length ? `<div class="rows">${rows.map(([cls, ic2, b, sub2]) => `<div class="row ${cls}"><ha-icon icon="${ic2}"></ha-icon><div><b>${b}</b><span>${sub2}</span></div></div>`).join("")}</div>` : ""}
+      ${rows2.length ? `<div class="rows">${rows2.map(([cls, ic2, b, sub2]) => `<div class="row ${cls}"><ha-icon icon="${ic2}"></ha-icon><div><b>${b}</b><span>${sub2}</span></div></div>`).join("")}</div>` : ""}
       <button type="button" class="close" data-close>Luk</button>`;
   }
   // ---------- month tiles (Claude AI, 2026-10-13; user: "Hvad med mine måneds forbrug kort") ----------
@@ -51323,21 +51323,21 @@ ${LUX_KEYFRAMES}
     const H4 = now.getHours();
     const frac = now.getMinutes() / 60;
     const weekday = this._paceMode() === "weekday";
-    const rows = [];
+    const rows2 = [];
     for (const [key2, hrs] of days) {
       if (key2 >= today2 || weekday && new Date(key2).getDay() !== now.getDay()) continue;
       if (hrs.filter((v) => v !== null).length < 22 || hrs.some((v) => v !== null && v < -1e-6)) continue;
       const by = hrs.slice(0, H4).reduce((a, v) => a + (v ?? 0), 0) + (hrs[H4] ?? 0) * frac;
       const full = hrs.reduce((a, v) => a + (v ?? 0), 0);
-      rows.push({ by, full });
+      rows2.push({ by, full });
     }
     const med = (xs) => {
       const a = [...xs].sort((x, y) => x - y);
       const n = a.length;
       return n ? n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2 : Number.NaN;
     };
-    const mFull = med(rows.map((r) => r.full));
-    const kept = rows.filter((r) => !(mFull > 0 && r.full > mFull * 6));
+    const mFull = med(rows2.map((r) => r.full));
+    const kept = rows2.filter((r) => !(mFull > 0 && r.full > mFull * 6));
     if (kept.length < (weekday ? 2 : 5)) return null;
     return { by: med(kept.map((r) => r.by)), full: med(kept.map((r) => r.full)), n: kept.length };
   }
@@ -51518,11 +51518,11 @@ ${LUX_KEYFRAMES}
       const start = /* @__PURE__ */ new Date();
       const days = Math.min(31, Math.max(1, Number(this.config.event_days) || 14));
       const end = new Date(start.getTime() + days * 864e5);
-      const events = [];
+      const events2 = [];
       const lists = await Promise.all(calendars.map((cal) => this._hass.callApi("GET", `calendars/${encodeURIComponent(cal.entity)}?start=${encodeURIComponent(start.toISOString())}&end=${encodeURIComponent(end.toISOString())}`)));
-      calendars.forEach((cal, index) => (lists[index] || []).forEach((event) => events.push({ ...event, calendar: cal })));
+      calendars.forEach((cal, index) => (lists[index] || []).forEach((event) => events2.push({ ...event, calendar: cal })));
       const limit = Math.min(100, Math.max(1, Number(this.config.max_events) || 40));
-      this._events = events.sort((a, b) => new Date(a.start?.dateTime || a.start?.date) - new Date(b.start?.dateTime || b.start?.date)).slice(0, limit);
+      this._events = events2.sort((a, b) => new Date(a.start?.dateTime || a.start?.date) - new Date(b.start?.dateTime || b.start?.date)).slice(0, limit);
       this._eventsKey = key2;
       this._eventsAt = Date.now();
       this._renderEvents();
@@ -51550,11 +51550,11 @@ ${LUX_KEYFRAMES}
   _renderEvents() {
     const host = this.shadowRoot?.querySelector(".events");
     if (!host) return;
-    const events = this._events.length ? this._events : this._fallbackEvents();
-    const sig = JSON.stringify(events.map((e) => [e.summary, e.start, e.calendar?.entity]));
+    const events2 = this._events.length ? this._events : this._fallbackEvents();
+    const sig = JSON.stringify(events2.map((e) => [e.summary, e.start, e.calendar?.entity]));
     if (sig === this._eventsSig) return;
     this._eventsSig = sig;
-    host.innerHTML = events.length ? events.map((event) => {
+    host.innerHTML = events2.length ? events2.map((event) => {
       const raw = event.start?.dateTime || event.start?.date, date3 = raw ? new Date(raw) : /* @__PURE__ */ new Date();
       const day2 = date3.toLocaleDateString("da-DK", { weekday: "short" }).replace(".", "");
       const number3 = date3.toLocaleDateString("da-DK", { day: "numeric" });
@@ -51865,11 +51865,11 @@ ${LUX_KEYFRAMES}
     const off = (k) => k === "car_month_entity" ? !c2[k] : c2[k] === "";
     const shown2 = Object.values(utilityKeys).filter((k) => !off(k)).length;
     this.shadowRoot.querySelector(".utilities")?.style.setProperty("--utility-count", String(Math.max(shown2, 1)));
-    const utility = (sel, icon7, label2, value, unit, cost, valid2) => {
+    const utility = (sel, icon7, label2, value, unit, cost, valid3) => {
       const tile3 = this.shadowRoot.querySelector(sel);
       tile3.hidden = off(utilityKeys[sel]);
       if (tile3.hidden) return;
-      tile3.style.setProperty("--accent", valid2 ? "var(--success-color,#20e3a2)" : "var(--error-color,#ef4444)");
+      tile3.style.setProperty("--accent", valid3 ? "var(--success-color,#20e3a2)" : "var(--error-color,#ef4444)");
       const x = this._utilMonth(c2[utilityKeys[sel]], sel === ".car" ? "__car" : c2[{ ".electricity": "electric_month_cost_entity", ".water": "water_month_cost_entity", ".heat": "heat_month_cost_entity" }[sel]], unit);
       tile3._util = x.hover;
       tile3.innerHTML = `<ha-icon class="utility-bg" icon="${icon7}"></ha-icon><div class="utility-head">${label2}${x.chip}</div><div class="use"><b>${value}</b><span>${unit}</span>${x.bars}</div><div class="cost">${x.foot ? "Indtil nu" : "M\xE5nedspris"}<b>${cost} kr</b></div>${x.foot}${sel === ".car" ? "" : x.pace}`;
@@ -52337,6 +52337,240 @@ customElements.whenDefined("ha-home-status-card").then(() => {
 
 // src/cards/ha-person-overview-card/ha-person-overview-card.js
 init_entry_anim();
+
+// src/cards/ha-person-overview-card/presence.js
+var BAD2 = ["unknown", "unavailable", "none", ""];
+var valid = (v) => v != null && !BAD2.includes(String(v).trim().toLowerCase());
+function kmOf(s) {
+  const v = Number(s?.state);
+  if (!s || !Number.isFinite(v)) return NaN;
+  const u2 = String(s.attributes?.unit_of_measurement || "km").toLowerCase();
+  return u2 === "m" ? v / 1e3 : u2 === "mi" ? v * 1.609344 : u2 === "ft" ? v * 3048e-7 : v;
+}
+function directionId(p) {
+  if (p?.direction) return p.direction;
+  const d = String(p?.distance || "");
+  return /_distance$/.test(d) ? d.replace(/_distance$/, "_direction_of_travel") : "";
+}
+function presence({ state: state2, km, dir, ringKm = 100 }) {
+  const kind = state2 === "home" ? "home" : state2 === "not_home" ? "away" : valid(state2) ? "zone" : "unknown";
+  const onWay = kind !== "home" && kind !== "unknown" && String(dir || "").toLowerCase() === "towards" && !(km < 0.15);
+  let ring = 100;
+  if (kind === "unknown") ring = 0;
+  else if (kind !== "home") ring = Number.isFinite(km) ? Math.round(Math.max(6, Math.min(94, 100 * (1 - Math.log10(1 + Math.max(0, km)) / Math.log10(1 + ringKm))))) : 100;
+  return { kind, onWay, ring };
+}
+function fmtMin(m) {
+  if (!Number.isFinite(m)) return "";
+  const r = Math.max(0, Math.round(m));
+  if (r < 60) return `${r} min`;
+  const h = Math.floor(r / 60), mm = r % 60;
+  return mm ? `${h} t ${mm} min` : `${h} t`;
+}
+function fmtKm(km) {
+  if (!Number.isFinite(km)) return "";
+  if (km < 1) return `${Math.round(km * 1e3 / 10) * 10} m`;
+  return km < 20 ? `${km.toFixed(1).replace(".", ",")} km` : `${Math.round(km)} km`;
+}
+var hhmm2 = (d) => `${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`;
+var DAYS2 = ["s\xF8n.", "man.", "tirs.", "ons.", "tors.", "fre.", "l\xF8r."];
+function fmtSince(t, now = Date.now()) {
+  if (!Number.isFinite(t)) return "";
+  const d = new Date(t), n = new Date(now);
+  const day2 = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((day2(n) - day2(d)) / 864e5);
+  if (days <= 0) return `siden ${hhmm2(d)}`;
+  if (days === 1) return `siden i g\xE5r ${hhmm2(d)}`;
+  if (days < 7) return `siden ${DAYS2[d.getDay()]} ${hhmm2(d)}`;
+  return "i over en uge";
+}
+function rows(list) {
+  const out = [];
+  for (const r of list || []) {
+    const s = r.s ?? r.state;
+    const t = r.lu != null ? r.lu * 1e3 : Date.parse(r.last_changed || r.last_updated);
+    if (!valid(s) || !Number.isFinite(t)) continue;
+    if (out.length && out[out.length - 1].s === s) continue;
+    out.push({ s, t });
+  }
+  return out;
+}
+function since(list, current2) {
+  const r = rows(list);
+  if (!r.length) return NaN;
+  const last = r[r.length - 1];
+  if (last.s !== current2) return NaN;
+  return r.length > 1 ? last.t : NaN;
+}
+function timeline(list, now = Date.now()) {
+  const d = new Date(now), start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), span2 = Math.max(1, now - start);
+  const r = rows(list);
+  const out = [];
+  for (let i = 0; i < r.length; i++) {
+    const from = Math.max(start, r[i].t), to = Math.min(now, i + 1 < r.length ? r[i + 1].t : now);
+    if (to <= start || to <= from) continue;
+    out.push({ s: r[i].s, from: (from - start) / span2, to: (to - start) / span2, t: from });
+  }
+  return out;
+}
+function events(list, now = Date.now(), name = (s) => s) {
+  const d = new Date(now), start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const r = rows(list);
+  const out = [];
+  for (let i = 1; i < r.length; i++) {
+    if (r[i].t < start) continue;
+    const a = r[i - 1].s, b = r[i].s;
+    const text2 = b === "home" ? "Kom hjem" : a === "home" ? b === "not_home" ? "Tog hjemmefra" : `Tog hjemmefra \xB7 ${name(b)}` : b === "not_home" ? `Forlod ${name(a)}` : `Kom til ${name(b)}`;
+    out.push({ t: r[i].t, time: hhmm2(new Date(r[i].t)), text: text2 });
+  }
+  return out.reverse();
+}
+
+// src/cards/ha-person-overview-card/popup.js
+init_entry_anim();
+var CSS7 = `.ppo-back{position:fixed;inset:0;z-index:999999;display:grid;place-items:center;padding:16px;background:rgba(6,10,16,.46);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-family:var(--paper-font-body1_-_font-family,inherit)}
+.ppo{--pc:#37e69a;position:relative;width:min(380px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:18px 16px 14px;border-radius:24px;color:var(--primary-text-color,#e8eef5);background:radial-gradient(120% 70% at 0% 0%,color-mix(in srgb,var(--pc) 16%,transparent),transparent 60%),var(--card-background-color,var(--surface-solid,#172536));box-shadow:0 24px 60px -12px rgba(0,0,0,.55),inset 0 0 0 1px color-mix(in srgb,var(--pc) 22%,transparent)}
+.ppo *{box-sizing:border-box}.ppo button{font:inherit;color:inherit}
+.ppo .x:focus{outline:none}.ppo .x:focus-visible{outline:2px solid var(--pc)}.ppo .x{position:absolute;top:10px;right:10px;width:32px;height:32px;border:0;border-radius:50%;background:color-mix(in srgb,var(--primary-text-color,#fff) 8%,transparent);cursor:pointer;display:grid;place-items:center}.ppo .x ha-icon{--mdc-icon-size:18px}
+.ppo .hd{display:flex;align-items:center;gap:14px;padding-right:34px}
+.ppo .pav{position:relative;flex:none;width:64px;height:64px;border-radius:50%;background:center 18%/cover no-repeat color-mix(in srgb,var(--pc) 18%,#111);display:grid;place-items:center;font-size:24px;font-weight:800;color:var(--pc)}
+.ppo .pav .rg{position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(var(--pc) calc(var(--ppr,100) * 1%),color-mix(in srgb,var(--pc) 20%,transparent) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px))}
+.ppo .nm{min-width:0;display:flex;flex-direction:column;gap:4px}.ppo .nm b{font-size:20px;font-weight:800;line-height:1.1}
+.ppo .chip{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;padding:3px 10px 3px 8px;border-radius:999px;font-size:12px;font-weight:800;color:var(--pc);background:color-mix(in srgb,var(--pc) 15%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ppo .chip i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--pc);box-shadow:0 0 8px var(--pc)}
+.ppo .nm small{font-size:12px;color:var(--secondary-text-color,#a7b2c2)}
+.ppo .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.ppo .st{display:flex;flex-direction:column;gap:3px;padding:10px;border-radius:16px;background:color-mix(in srgb,var(--primary-text-color,#fff) 5%,transparent);min-width:0}
+.ppo .st span{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--secondary-text-color,#a7b2c2)}
+.ppo .st b{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ppo .st small{font-size:11px;color:var(--secondary-text-color,#a7b2c2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ppo .st.bt b{color:var(--bc)}
+.ppo h4{margin:16px 0 8px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--secondary-text-color,#a7b2c2)}
+.ppo .tl{position:relative;height:12px;border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)}
+.ppo .tl i{position:absolute;top:0;bottom:0;border-radius:2px}
+.ppo .ax{display:flex;justify-content:space-between;margin-top:4px;font-size:10px;color:var(--secondary-text-color,#a7b2c2)}
+.ppo .ev{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}.ppo .ev li{display:flex;gap:10px;font-size:12.5px}.ppo .ev time{flex:none;width:40px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--secondary-text-color,#a7b2c2)}
+.ppo .none{font-size:12px;color:var(--secondary-text-color,#a7b2c2)}
+.ppo .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin-top:16px}
+.ppo .acts button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:0;border-radius:14px;cursor:pointer;font-size:11.5px;font-weight:700;background:color-mix(in srgb,var(--pc) 12%,transparent)}
+.ppo .acts button:hover{background:color-mix(in srgb,var(--pc) 22%,transparent)}.ppo .acts ha-icon{--mdc-icon-size:20px;color:var(--pc)}
+@media(prefers-reduced-motion:reduce){.ppo-back,.ppo{transition:none!important;animation:none!important}}`;
+var esc14 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var STATE_COLOR = { home: "var(--presence-home,#37e69a)", not_home: "var(--presence-away,#ffb347)", zone: "var(--presence-zone,#58b9ff)" };
+function openPersonPopup(v, { onClose, onNavigate, themeFrom } = {}) {
+  const back = document.createElement("div");
+  back.className = "ppo-back";
+  if (themeFrom) {
+    try {
+      const probe = document.createElement("span");
+      probe.style.display = "none";
+      themeFrom.appendChild(probe);
+      for (const k of ["--primary-text-color", "--secondary-text-color", "--card-background-color", "--surface-solid", "--presence-home", "--presence-away", "--presence-zone", "--presence-unknown", "--battery-critical", "--battery-low", "--battery-good"]) {
+        probe.style.color = "";
+        probe.style.color = `var(${k})`;
+        const val = probe.style.color && getComputedStyle(probe).color;
+        if (val && getComputedStyle(themeFrom).getPropertyValue(k).trim()) back.style.setProperty(k, val);
+      }
+      back.style.fontFamily = getComputedStyle(themeFrom).fontFamily;
+      probe.remove();
+    } catch (e) {
+    }
+  }
+  const style = document.createElement("style");
+  style.textContent = CSS7;
+  const sheet = document.createElement("div");
+  sheet.className = "ppo";
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "true");
+  back.append(style, sheet);
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener("keydown", key2);
+    const done = () => {
+      back.remove();
+      onClose?.();
+    };
+    if (animOn() && back.animate) {
+      back.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: "ease-in" }).onfinish = done;
+    } else done();
+  };
+  const key2 = (e) => {
+    if (e.key === "Escape") close();
+  };
+  back.addEventListener("click", (e) => {
+    if (e.target === back) return close();
+    const b = e.target.closest?.("[data-act]");
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === "close") return close();
+    if (act === "more") {
+      back.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: b.dataset.id } }));
+      return;
+    }
+    if (act === "nav") {
+      close();
+      onNavigate?.(b.dataset.path);
+    }
+  });
+  back.addEventListener("hass-more-info", (e) => {
+    const app = document.querySelector("home-assistant");
+    if (!app || e.target === app) return;
+    e.stopPropagation();
+    app.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: e.detail }));
+  });
+  document.addEventListener("keydown", key2);
+  const draw = (m, first) => {
+    sheet.style.setProperty("--pc", m.color);
+    sheet.style.setProperty("--bc", m.bColor);
+    const segs2 = m.timeline.map((x) => `<i style="left:${(x.from * 100).toFixed(2)}%;width:${(Math.max(4e-3, x.to - x.from) * 100).toFixed(2)}%;background:${x.s === "home" ? STATE_COLOR.home : x.s === "not_home" ? STATE_COLOR.not_home : STATE_COLOR.zone}"></i>`).join("");
+    const acts = [
+      m.entity ? `<button data-act="more" data-id="${esc14(m.entity)}"><ha-icon icon="mdi:map-marker-radius"></ha-icon>Kort</button>` : "",
+      m.batteryId ? `<button data-act="more" data-id="${esc14(m.batteryId)}"><ha-icon icon="mdi:cellphone"></ha-icon>Telefon</button>` : "",
+      m.path ? `<button data-act="nav" data-path="${esc14(m.path)}"><ha-icon icon="mdi:account-details"></ha-icon>Personside</button>` : ""
+    ].join("");
+    sheet.innerHTML = `<button class="x" data-act="close" aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button>
+      <div class="hd"><span class="pav"${m.pic ? ` style="background-image:url('${esc14(m.pic.replaceAll("'", "%27"))}')"` : ""}><i class="rg" style="--ppr:${m.ring}"></i>${m.pic ? "" : esc14(m.name[0] || "?")}</span>
+      <span class="nm"><b>${esc14(m.name)}</b><span class="chip"><i></i>${esc14(m.status)}</span><small>${esc14([m.placeLine, m.sinceText].filter(Boolean).join(" \xB7 "))}</small></span></div>
+      <div class="stats">
+        <div class="st"><span>Hjem om</span><b>${esc14(m.kind === "home" ? "Hjemme" : m.travelText || "\u2013")}</b><small>${esc14(m.kind === "home" ? "" : m.onWay ? "P\xE5 vej hjem" : m.dirText)}</small></div>
+        <div class="st"><span>Afstand</span><b>${esc14(m.kind === "home" ? "0 m" : m.kmText || "\u2013")}</b><small>${esc14(m.kind === "home" ? "Hjemme" : "fra hjem")}</small></div>
+        <div class="st bt"><span>Batteri</span><b>${m.battery == null ? "\u2013" : `${Math.round(m.battery)} %`}</b><small>${m.charging ? "Lader" : m.battery != null && m.battery < 20 ? "Lavt" : ""}</small></div>
+      </div>
+      <h4>I dag</h4>
+      ${m.timeline.length ? `<div class="tl">${segs2}</div><div class="ax"><span>00</span><span>06</span><span>12</span><span>18</span><span>Nu</span></div>` : `<div class="none">${m.historyLoaded ? "Ingen historik i dag" : "Henter historik \u2026"}</div>`}
+      ${m.events.length ? `<ul class="ev">${m.events.slice(0, 4).map((x) => `<li><time>${esc14(x.time)}</time><span>${esc14(x.text)}</span></li>`).join("")}</ul>` : m.historyLoaded && m.timeline.length ? `<div class="none" style="margin-top:8px">Ingen ture i dag</div>` : ""}
+      ${acts ? `<div class="acts">${acts}</div>` : ""}`;
+    const ax = sheet.querySelector(".ax");
+    if (ax) {
+      const n = /* @__PURE__ */ new Date(), s0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime(), span2 = Math.max(1, n - s0);
+      ax.style.cssText = "position:relative;height:14px";
+      [...ax.children].forEach((el, i) => {
+        const f = i === 4 ? 1 : Math.min(1, i * 6 * 36e5 / span2);
+        el.style.cssText = `position:absolute;left:${(f * 100).toFixed(1)}%;transform:translateX(${i === 0 ? 0 : i === 4 ? -100 : -50}%)`;
+        if (i > 0 && i < 4 && f > 0.9) el.remove();
+      });
+    }
+    if (first && animOn()) {
+      back.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+      sheet.animate([{ opacity: 0, transform: "translateY(14px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: 380, easing: EASE });
+      sheet.querySelector(".rg")?.animate([{ "--ppr": 0 }, { "--ppr": m.ring }], { duration: 900, delay: 120, easing: EASE });
+      sheet.querySelectorAll(".tl i").forEach((el, i) => el.animate([{ transform: "scaleX(0)", transformOrigin: "left" }, { transform: "none", transformOrigin: "left" }], { duration: 700, delay: 160 + i * 40, easing: EASE, fill: "backwards" }));
+      sheet.querySelectorAll(".st b").forEach((b, i) => countText(b, { delay: 140 + i * 60 }));
+    }
+  };
+  draw(v, true);
+  document.body.appendChild(back);
+  sheet.querySelector(".x")?.focus?.({ preventScroll: true });
+  return { update: (m) => {
+    if (!closed) draw(m, false);
+  }, close, el: back };
+}
+
+// src/cards/ha-person-overview-card/ha-person-overview-card.js
+try {
+  CSS.registerProperty({ name: "--ppr", syntax: "<number>", inherits: false, initialValue: "100" });
+} catch (e) {
+}
 var VERSION33 = "0.6.1";
 var HAPersonOverviewCard = class extends HTMLElement {
   constructor() {
@@ -52379,6 +52613,7 @@ var HAPersonOverviewCard = class extends HTMLElement {
       p.charging,
       p.distance,
       p.travel_time,
+      directionId(p),
       this._geoId(p)
     ]).concat([].concat(this._config?.trip_calendar || [])).concat(this._config?.style_entity || []).filter(Boolean) || [];
     const sig = JSON.stringify(
@@ -52387,7 +52622,102 @@ var HAPersonOverviewCard = class extends HTMLElement {
     if (sig !== this._sig) {
       this._sig = sig;
       this._render();
+      this._pop?.update(this._model(this._pop.p));
     }
+    const pres = (this._config?.persons || []).map((p) => (h.states[p.tracker] || h.states[p.entity])?.state).join("|");
+    if (this._v2() && (pres !== this._presSig || Date.now() - (this._histAt || 0) > 6e5)) {
+      this._presSig = pres;
+      this._loadHistory();
+    }
+  }
+  // ---------- premium (Claude AI, 2026-12-05) ----------
+  async _loadHistory() {
+    const h = this._hass;
+    const ids = [...new Set((this._config?.persons || []).map((p) => p.entity || p.tracker).filter(Boolean))];
+    if (!h?.callWS || !ids.length || this._histBusy) return;
+    this._histBusy = true;
+    this._histAt = Date.now();
+    try {
+      const r = await h.callWS({ type: "history/history_during_period", start_time: new Date(Date.now() - 7 * 864e5).toISOString(), end_time: (/* @__PURE__ */ new Date()).toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false });
+      this._hist = r || {};
+      this._histOk = true;
+      this._render();
+      this._pop?.update(this._model(this._pop.p));
+    } catch (e) {
+      this._histOk = false;
+    } finally {
+      this._histBusy = false;
+    }
+  }
+  /** Everything the tile and the popup show for one person. */
+  _model(p) {
+    const person = this._s(p.entity);
+    const tracker = this._s(p.tracker) || person;
+    const state2 = tracker?.state || person?.state || "unknown";
+    const km = kmOf(this._s(p.distance));
+    const travel = Number(this._s(p.travel_time)?.state);
+    const dir = this._s(directionId(p))?.state;
+    const pr = presence({ state: state2, km, dir, ringKm: Number(this._config.ring_km) || 100 });
+    const color = pr.kind === "home" ? "var(--presence-home,#37e69a)" : pr.kind === "away" ? "var(--presence-away,#ffb347)" : pr.kind === "zone" ? "var(--presence-zone,#58b9ff)" : "var(--presence-unknown,#8795a5)";
+    const where = pr.kind === "away" ? this._place(p) : "";
+    const level2 = Number(this._s(p.battery)?.state);
+    const battery = Number.isFinite(level2) ? Math.max(0, Math.min(100, level2)) : null;
+    const charging = this._charging(p);
+    const bColor = battery === null ? "var(--presence-unknown,#8795a5)" : battery < 20 ? "var(--battery-critical,#ff4665)" : battery < 40 ? "var(--battery-low,#ffb347)" : "var(--battery-good,#41d98d)";
+    const hist = this._hist?.[p.entity || p.tracker];
+    const histState = (person || tracker)?.state;
+    const t = hist ? since(hist, histState) : NaN;
+    const now = Date.now();
+    const travelText = Number.isFinite(travel) && pr.kind !== "home" ? fmtMin(travel) : "";
+    const kmText = pr.kind !== "home" ? fmtKm(km) : "";
+    const status = pr.kind === "home" ? "Hjemme" : pr.onWay ? "P\xE5 vej hjem" : pr.kind === "away" ? where || "Ude" : pr.kind === "zone" ? state2 : "Ukendt";
+    const placeLine = pr.kind === "home" ? p.home_label || "" : pr.onWay ? where || (pr.kind === "zone" ? state2 : "") : pr.kind === "away" ? "" : "";
+    const zoneName = (z) => z;
+    return {
+      p,
+      name: p.name || person?.attributes?.friendly_name || "Person",
+      entity: p.entity || p.tracker,
+      batteryId: p.battery || "",
+      path: p.navigation_path || "",
+      pic: p.image || person?.attributes?.entity_picture || "",
+      state: state2,
+      kind: pr.kind,
+      onWay: pr.onWay,
+      ring: pr.ring,
+      color,
+      where,
+      status,
+      placeLine,
+      battery,
+      charging,
+      bColor,
+      km,
+      travel,
+      travelText,
+      kmText,
+      dirText: { away_from: "K\xF8rer v\xE6k", stationary: "Holder stille", arrived: "Fremme" }[String(dir || "").toLowerCase()] || "",
+      since: t,
+      sinceText: Number.isFinite(t) ? fmtSince(t, now) : "",
+      timeline: hist ? timeline(hist, now) : [],
+      events: hist ? events(hist, now, zoneName) : [],
+      historyLoaded: !!this._histOk
+    };
+  }
+  _openPopup(p) {
+    this._pop?.close();
+    const pop = openPersonPopup(this._model(p), {
+      themeFrom: this.shadowRoot.querySelector("ha-card") || this,
+      onClose: () => {
+        if (this._pop === pop) this._pop = null;
+      },
+      onNavigate: (path) => {
+        if (!path) return;
+        history.pushState(null, "", path);
+        window.dispatchEvent(new Event("location-changed"));
+      }
+    });
+    pop.p = p;
+    this._pop = pop;
   }
   getCardSize() {
     return Math.ceil((this._config?.persons?.length || 1) / 2) * 2;
@@ -52491,8 +52821,8 @@ var HAPersonOverviewCard = class extends HTMLElement {
     const bActive = battery === null ? 0 : Math.max(1, Math.ceil(battery / 20));
     const dist = this._km(p), travel = Number(this._s(p.travel_time)?.state), tripMain = home ? "Hjemme" : Number.isFinite(travel) ? `${Math.round(travel)} min` : "Hjemtur", tripLabel = home ? "Ankommet" : Number.isFinite(dist) ? `${dist < 1 ? Math.round(dist * 1e3) + " m" : dist.toFixed(1) + " km"}` : "Afstand ukendt";
     const pic = p.image || person?.attributes?.entity_picture || "";
-    const esc31 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
-    return `<button class="person" data-path="${esc31(p.navigation_path || "")}" style="--person-color:${color}"><span class="portrait" style="${pic ? `background-image:url('${esc31(pic.replaceAll("'", "%27"))}')` : ""}"></span><span class="main"><b>${esc31(p.name || person?.attributes?.friendly_name || "Person")}</b><strong style="color:${color}">${esc31(status)}</strong><small>${esc31(place)}</small></span><span class="mini battery"><b>${battery === null ? "--" : Math.round(battery) + "%"}</b>${this._segments(bActive, bColor, `color-mix(in srgb,${bColor} 45%,transparent)`)}<small>${charging ? "Lader" : "Batteri"}</small></span><span class="mini trip"><b>${tripMain}</b>${this._segments(home ? 5 : Number.isFinite(dist) ? Math.max(1, 5 - Math.floor(dist / 5)) : 0, color, glow)}<small>${tripLabel}</small></span></button>`;
+    const esc32 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+    return `<button class="person" data-path="${esc32(p.navigation_path || "")}" style="--person-color:${color}"><span class="portrait" style="${pic ? `background-image:url('${esc32(pic.replaceAll("'", "%27"))}')` : ""}"></span><span class="main"><b>${esc32(p.name || person?.attributes?.friendly_name || "Person")}</b><strong style="color:${color}">${esc32(status)}</strong><small>${esc32(place)}</small></span><span class="mini battery"><b>${battery === null ? "--" : Math.round(battery) + "%"}</b>${this._segments(bActive, bColor, `color-mix(in srgb,${bColor} 45%,transparent)`)}<small>${charging ? "Lader" : "Batteri"}</small></span><span class="mini trip"><b>${tripMain}</b>${this._segments(home ? 5 : Number.isFinite(dist) ? Math.max(1, 5 - Math.floor(dist / 5)) : 0, color, glow)}<small>${tripLabel}</small></span></button>`;
   }
   // v2 (Claude AI, 2026-10-13; user: "byg noget helt nyt … med samme mulighed for at skifte tilbage"): a round portrait
   // in a presence-coloured ring, the name with a status chip, the place or the trip home, and a battery pill.
@@ -52500,33 +52830,26 @@ var HAPersonOverviewCard = class extends HTMLElement {
     return isNewLook(this._hass, this._config);
   }
   _personV2(p) {
-    const esc31 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
-    const person = this._s(p.entity);
-    const tracker = this._s(p.tracker) || person;
-    const state2 = tracker?.state || person?.state || "unknown";
-    const home = state2 === "home";
-    const away = state2 === "not_home";
-    const color = home ? "var(--presence-home,#37e69a)" : away ? "var(--presence-away,#ffb347)" : this._valid(state2) ? "var(--presence-zone,#58b9ff)" : "var(--presence-unknown,#8795a5)";
-    const where = away ? this._place(p) : "";
-    const status = home ? "Hjemme" : away ? where || "Ude" : this._valid(state2) ? state2 : "Ukendt";
-    const place = home ? p.home_label || "Hjemme" : where;
-    const level2 = Number(this._s(p.battery)?.state);
-    const battery = Number.isFinite(level2) ? Math.max(0, Math.min(100, level2)) : null;
-    const charging = this._charging(p);
-    const bColor = battery === null ? "var(--presence-unknown,#8795a5)" : battery < 20 ? "var(--battery-critical,#ff4665)" : battery < 40 ? "var(--battery-low,#ffb347)" : "var(--battery-good,#41d98d)";
-    const dist = this._km(p);
-    const travel = Number(this._s(p.travel_time)?.state);
-    const trip = home ? "" : [Number.isFinite(travel) ? `${Math.round(travel)} min hjem` : "", Number.isFinite(dist) ? dist < 1 ? `${Math.round(dist * 1e3)} m` : `${dist.toFixed(1).replace(".", ",")} km` : ""].filter(Boolean).join(" \xB7 ");
-    const pic = p.image || person?.attributes?.entity_picture || "";
-    const initial = esc31((p.name || "?").trim()[0] || "?");
+    const esc32 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+    const m = this._model(p);
+    const { battery, charging } = m;
+    const home = m.kind === "home", away = m.kind === "away";
+    const trip = home ? "" : [m.travelText ? `${m.travelText}${m.onWay ? "" : " hjem"}` : "", m.kmText].filter(Boolean).join(" \xB7 ");
+    const line = home ? m.sinceText || m.placeLine || p.home_label || "Hjemme" : trip || (m.kind === "zone" ? m.sinceText : m.placeLine || m.where) || "";
+    const icon7 = home ? m.sinceText ? "mdi:home-clock-outline" : "" : trip ? m.onWay ? "mdi:home-import-outline" : "mdi:car-arrow-left" : "";
+    const initial = esc32((m.name || "?").trim()[0] || "?");
     const ring = this._config.battery_style === "ring";
     const C3 = 2 * Math.PI * 15;
     const bat = battery === null ? "" : ring ? `<span class="bring${charging ? " chg" : ""}" title="Batteri ${Math.round(battery)} %${charging ? " \xB7 lader" : ""}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="tr" cx="18" cy="18" r="15"></circle><circle class="pr" cx="18" cy="18" r="15" stroke-dasharray="${(battery / 100 * C3).toFixed(1)} ${C3.toFixed(1)}"></circle></svg><b>${Math.round(battery)}<small>%</small></b>${charging ? '<ha-icon icon="mdi:lightning-bolt"></ha-icon>' : ""}</span>` : `<span class="bat${charging ? " chg" : ""}"><span class="bb"><i style="width:${battery}%"></i></span><b>${Math.round(battery)}%</b>${charging ? '<ha-icon icon="mdi:lightning-bolt"></ha-icon>' : ""}</span>`;
-    return `<button class="pv2 ${home ? "home" : away ? "away" : "zone"}${ring && bat ? " has-ring" : ""}" data-path="${esc31(p.navigation_path || "")}" style="--pc:${color};--bc:${bColor}">
-      <span class="av${battery !== null && battery < 20 && !charging ? " low" : ""}"${pic ? ` style="background-image:url('${pic.replaceAll("'", "%27")}')"` : ""}>${pic ? "" : initial}</span>
-      <span class="tx"><b><span class="mq"><span>${esc31(p.name || person?.attributes?.friendly_name || "Person")}</span></span></b>
-        <span class="st"><i></i><span class="mq"><span>${esc31(status)}</span></span></span>
-        <small>${trip ? `<ha-icon icon="mdi:car-arrow-left"></ha-icon>` : ""}<span class="mq"><span>${esc31(trip || place)}</span></span></small></span>
+    const low = battery !== null && battery < 20 && !charging ? `<em class="lowb" title="Batteri ${Math.round(battery)} %">${Math.round(battery)}</em>` : "";
+    const key2 = m.entity || m.name;
+    const prev = this._ringPrev?.[key2];
+    (this._ringPrev ||= {})[key2] = m.ring;
+    return `<button class="pv2 ${home ? "home" : away ? "away" : m.kind === "zone" ? "zone" : "unknown"}${m.onWay ? " onway" : ""}${ring && bat ? " has-ring" : ""}" data-idx="${this._config.persons.indexOf(p)}" data-path="${esc32(p.navigation_path || "")}" style="--pc:${m.color};--bc:${m.bColor}" aria-label="${esc32(`${m.name}: ${m.status}`)}">
+      <span class="av"${m.pic ? ` style="background-image:url('${m.pic.replaceAll("'", "%27")}')"` : ""}><i class="rg" data-to="${m.ring}" style="--ppr:${prev ?? m.ring}"></i>${m.pic ? "" : initial}${low}</span>
+      <span class="tx"><b><span class="mq"><span>${esc32(m.name)}</span></span></b>
+        <span class="st"><i></i><span class="mq"><span>${esc32(m.status)}</span></span></span>
+        <small>${icon7 ? `<ha-icon icon="${icon7}"></ha-icon>` : ""}<span class="mq"><span>${esc32(line)}</span></span></small></span>
       ${bat}
     </button>`;
   }
@@ -52541,7 +52864,7 @@ var HAPersonOverviewCard = class extends HTMLElement {
   // Phones (user, 2026-10-13: "Person kort skal laves helt om på mobilen"): one low line grouped by status – who is home as
   // overlapping portraits, who is out with their trip home or zone. Each portrait opens the person's page.
   _personLine() {
-    const esc31 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+    const esc32 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
     const info = this._config.persons.map((p) => {
       const person = this._s(p.entity);
       const tracker = this._s(p.tracker) || person;
@@ -52555,14 +52878,14 @@ var HAPersonOverviewCard = class extends HTMLElement {
       const spot = away ? this._place(p) : "";
       const where = home ? "" : away ? [spot, Number.isFinite(travel) ? `${Math.round(travel)} min hjem` : ""].filter(Boolean).join(" \xB7 ") || "Ude" : this._valid(state2) ? state2 : "Ukendt";
       const pic = p.image || person?.attributes?.entity_picture || "";
-      const av2 = `<span class="lav${low ? " low" : ""}" style="--pc:${color}${pic ? `;background-image:url('${pic.replaceAll("'", "%27")}')` : ""}">${pic ? "" : esc31((p.name || "?")[0])}</span>`;
+      const av2 = `<span class="lav${low ? " low" : ""}" style="--pc:${color}${pic ? `;background-image:url('${pic.replaceAll("'", "%27")}')` : ""}">${pic ? "" : esc32((p.name || "?")[0])}</span>`;
       return { p, home, where, av: av2, color, name: p.name || person?.attributes?.friendly_name || "Person" };
     });
     const homes = info.filter((x) => x.home);
     const outs = info.filter((x) => !x.home);
-    const btn = (x, inner, cls = "") => `<button class="lp ${cls}" data-path="${esc31(x.p.navigation_path || "")}" title="${esc31(x.name)}" style="--pc:${x.color}">${inner}</button>`;
+    const btn = (x, inner, cls = "") => `<button class="lp ${cls}" data-path="${esc32(x.p.navigation_path || "")}" title="${esc32(x.name)}" style="--pc:${x.color}">${inner}</button>`;
     return `<div class="cline"><div class="lg home"><span class="ll"><i></i>Hjemme <b>${homes.length}</b></span><span class="lavs">${homes.map((x) => btn(x, x.av)).join("") || '<span class="none">Ingen</span>'}</span></div>
-      <div class="lg out">${outs.length ? outs.map((x) => btn(x, `${x.av}<span class="lt"><b>${esc31(x.name)}</b><small>${esc31(x.where)}</small></span>`, "wide")).join("") : '<span class="all">Alle er hjemme</span>'}</div></div>`;
+      <div class="lg out">${outs.length ? outs.map((x) => btn(x, `${x.av}<span class="lt"><b>${esc32(x.name)}</b><small>${esc32(x.where)}</small></span>`, "wide")).join("") : '<span class="all">Alle er hjemme</span>'}</div></div>`;
   }
   _gridHtml() {
     if (this._combined()) return `<div class="combo">${this._config.persons.map((p) => this._personMini(p)).join("")}</div>${this._personLine()}`;
@@ -52583,7 +52906,7 @@ var HAPersonOverviewCard = class extends HTMLElement {
     this._built = true;
     this.shadowRoot.innerHTML = `<style>:host{display:block}*{box-sizing:border-box}ha-card{overflow:visible;border:0;border-radius:0;background:none;box-shadow:none}.grid{display:grid;grid-template-columns:repeat(${this._config.columns || 2},minmax(0,1fr));gap:10px}.person{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) 104px;grid-template-rows:1fr 1fr;grid-template-areas:'main battery' 'main trip';height:92px;overflow:hidden;padding:10px 14px;border:0;border-left:calc(var(--dashboard-left-accent-width, 0) * 4px) solid var(--person-color);border-radius:18px;background:var(--surface,var(--ha-card-background,var(--card-background-color,#142332)));box-shadow:var(--state-card-shadow,var(--dashboard-shadow-strong, var(--ha-card-box-shadow, 0 8px 22px rgba(0,0,0,.18))));color:var(--primary-text-color);text-align:left;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}.person:hover{transform:translateY(calc(var(--dashboard-card-highlight, 1) * -2px));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,none)),0 calc(var(--dashboard-card-highlight, 1) * 12px) calc(var(--dashboard-card-highlight, 1) * 26px) rgba(0,0,0,calc(var(--dashboard-card-highlight, 1) * .26))}.person:active{transform:translateY(0)}@media(prefers-reduced-motion:reduce){.person{transition:none}.person:hover{transform:none}}.portrait{position:absolute;z-index:-1;right:66px;top:50%;width:122px;height:122px;transform:translateY(-50%);border-radius:50%;background-position:center;background-size:cover;opacity:.28;filter:saturate(1.04) contrast(1.03)}.main{grid-area:main;display:flex;min-width:0;flex-direction:column;justify-content:center;gap:5px}.main b{overflow:hidden;font-size:16px;text-overflow:ellipsis;white-space:nowrap;color:var(--gray800,var(--primary-text-color))}.main strong{font-size:11px}.main small,.mini small{overflow:hidden;color:var(--gray600,var(--secondary-text-color));text-overflow:ellipsis;white-space:nowrap}.main small{font-size:11px}.mini{display:flex;min-width:0;flex-direction:column;align-items:flex-end;justify-content:center}.battery{grid-area:battery}.trip{grid-area:trip}.mini b{font-size:12px}.mini small{font-size:8px}.segments{display:flex;gap:2px;margin:3px 0}.segments i{width:9px;height:5px;border-radius:999px}@media(max-width:600px){.grid{gap:8px}.person{grid-template-columns:minmax(0,1fr) 88px;height:92px;padding:9px 11px}.portrait{right:49px}.main b{font-size:15px}.segments i{width:8px}}@media(max-width:430px){.grid{grid-template-columns:1fr}}</style><ha-card><div class="grid">${this._config.persons.map((p) => this._person(p)).join("")}</div></ha-card>`;
     const viewportStyle = document.createElement("style");
-    viewportStyle.textContent = "@media(min-width:1101px) and (max-height:950px){.grid{gap:6px}.person{height:70px;padding:5px 12px}.portrait{width:98px;height:98px}.main{gap:2px}}.pv2{position:relative;isolation:isolate;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;height:92px;padding:10px 14px 10px 12px;border:0;border-radius:18px;overflow:hidden;cursor:pointer;text-align:left;font:inherit;color:var(--primary-text-color,#fff);background:radial-gradient(90% 140% at 0% 50%,color-mix(in srgb,var(--pc) 14%,transparent),transparent 62%),var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.18))),inset 0 0 0 1px color-mix(in srgb,var(--pc) 16%,transparent);transition:transform .25s cubic-bezier(.2,1.4,.4,1),box-shadow .25s}.pv2:hover{box-shadow:var(--dashboard-shadow-strong,none),inset 0 0 0 1px color-mix(in srgb,var(--pc) 40%,transparent),0 0 26px -10px var(--pc)}.pv2:active{transform:scale(.97)}.pv2 .av{width:64px;height:64px;border-radius:50%;background:center 18%/cover no-repeat color-mix(in srgb,var(--pc) 18%,#111);display:grid;place-items:center;font-size:24px;font-weight:800;color:var(--pc);box-shadow:0 0 0 3px var(--pc),0 0 0 6px color-mix(in srgb,var(--pc) 18%,transparent),0 8px 22px -6px var(--pc)}.pv2.away .av{filter:saturate(.75)}.pv2 .tx{min-width:0;display:flex;flex-direction:column;gap:3px}.pv2 .tx b{font-size:18px;font-weight:800;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pv2 .st{display:inline-flex;align-items:center;gap:6px;width:max-content;padding:2px 9px 2px 7px;border-radius:999px;font-size:11px;font-weight:800;color:var(--pc);background:color-mix(in srgb,var(--pc) 14%,transparent)}.pv2 .st i{width:6px;height:6px;border-radius:50%;background:var(--pc);box-shadow:0 0 8px var(--pc);animation:pvBlink 2.4s ease-in-out infinite}@keyframes pvBlink{50%{opacity:.35}}.pv2 small{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--secondary-text-color,#a7b2c2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pv2 small ha-icon{--mdc-icon-size:15px;color:var(--pc);flex:none}.pv2 .bat{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:12px}.pv2 .bat b{font-size:13px;font-weight:800}.pv2 .bb{position:relative;width:34px;height:14px;border-radius:4px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--primary-text-color,#fff) 35%,transparent);padding:2px}.pv2 .bb::after{content:'';position:absolute;right:-4px;top:4px;width:2.5px;height:6px;border-radius:0 2px 2px 0;background:color-mix(in srgb,var(--primary-text-color,#fff) 35%,transparent)}.pv2 .bb i{display:block;height:100%;border-radius:2px;background:var(--bc);box-shadow:0 0 6px var(--bc)}.pv2 .bat.chg .bb i{animation:pvChg 1.6s ease-in-out infinite}@keyframes pvChg{50%{opacity:.5}}.pv2 .bat ha-icon{--mdc-icon-size:14px;color:#ffd166;margin-top:-2px}.pv2 .bring{position:relative;display:grid;place-items:center;width:42px;height:42px;flex:none}.pv2 .bring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}.pv2 .bring circle{fill:none;stroke-width:4;stroke-linecap:round}.pv2 .bring .tr{stroke:color-mix(in srgb,var(--primary-text-color,#fff) 9%,transparent)}.pv2 .bring .pr{stroke:var(--bc);filter:drop-shadow(0 0 3px color-mix(in srgb,var(--bc) 70%,transparent));transition:stroke-dasharray .9s cubic-bezier(.16,1,.3,1),stroke .9s ease}.pv2 .bring b{position:relative;display:flex;align-items:baseline;font-size:11.5px;font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--bc) 30%,var(--primary-text-color,#fff))}.pv2 .bring b small{font-size:.68em;font-weight:700;margin-left:.5px;opacity:.8}.pv2 .bring ha-icon{position:absolute;right:-4px;bottom:-3px;--mdc-icon-size:12px;width:15px;height:15px;display:grid;place-items:center;border-radius:50%;color:#ffd166;background:var(--surface,var(--ha-card-background,var(--card-background-color,#172536)))}.pv2 .bring.chg .pr{animation:pvChg 1.6s ease-in-out infinite}.pv2.mini .bring{position:absolute;top:8px;right:8px;width:36px;height:36px}.pv2.mini .bring b{font-size:10px}.pv2.mini.has-ring .tx b{padding-right:42px}.pv2.mini.has-ring .st{max-width:calc(100% - 42px)}@media(min-width:1101px) and (max-height:950px){.pv2{height:72px;padding:6px 12px 6px 10px}.pv2 .av{width:50px;height:50px}.pv2 .tx b{font-size:16px}.pv2 .bring{width:36px;height:36px}.pv2.mini .bring{top:5px;right:6px;width:32px;height:32px}.pv2.mini .bring b{font-size:9.5px}}.pv2 .st{max-width:100%;overflow:hidden;white-space:nowrap}.pv2 .tx b,.pv2 small{min-width:0;max-width:100%;text-overflow:clip}.pv2 .tx>*{min-width:0}.mq{display:block;min-width:0;overflow:hidden}.mq>span{display:inline-block;white-space:nowrap}.mq.run{mask-image:linear-gradient(90deg,#000 85%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)}.mq.run>span{animation:mqRoll var(--mqd,5s) ease-in-out infinite alternate}@keyframes mqRoll{0%,18%{transform:translateX(0)}82%,100%{transform:translateX(calc(-1 * var(--mqx,0px)))}}@media(prefers-reduced-motion:reduce){.mq.run>span{animation:none}}@media(max-width:600px){.pv2{grid-template-columns:auto minmax(0,1fr);gap:9px;padding:9px 10px;height:84px}.pv2 .av{width:48px;height:48px}.pv2 .tx b{font-size:15px;padding-right:46px}.pv2 .st{font-size:10px;padding:1px 7px 1px 6px}.pv2 small{font-size:10.5px}.pv2 .bat{position:absolute;right:9px;top:9px;flex-direction:row;align-items:center;gap:4px}.pv2 .bb{width:20px;height:10px;padding:1.5px}.pv2 .bb::after{top:3px;height:4px}.pv2 .bat b{font-size:10.5px}.pv2 .bat ha-icon{--mdc-icon-size:12px;margin:0}}.grid.combined{display:block}.combo{display:grid;grid-template-columns:repeat(var(--pn,4),minmax(0,1fr));gap:4px;padding:8px;border-radius:20px;background:radial-gradient(120% 160% at 0% 0%,color-mix(in srgb,var(--presence-home,#37e69a) 9%,transparent),transparent 55%),var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.18))),inset 0 0 0 1px color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)}.pv2.mini{grid-template-columns:auto minmax(0,1fr);align-items:center;text-align:left;height:auto;gap:10px;padding:8px 10px;background:none;box-shadow:none;border-radius:16px}.pv2.mini:hover{background:color-mix(in srgb,var(--pc) 8%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pc) 30%,transparent)}.pv2.mini .av{width:46px;height:46px;box-shadow:0 0 0 2.5px var(--pc),0 0 0 5px color-mix(in srgb,var(--pc) 16%,transparent),0 6px 16px -6px var(--pc)}.pv2.mini .tx{gap:2px;min-width:0}.pv2.mini .tx b{font-size:14.5px;padding-right:38px}.pv2.mini .st{font-size:10px;padding:1px 7px 1px 6px}.pv2.mini small{font-size:10.5px}.pv2.mini .bat{position:absolute;top:8px;right:8px;flex-direction:row;align-items:center;gap:3px}.pv2.mini .bb{width:18px;height:9px;padding:1.5px}.pv2.mini .bb::after{top:2.5px;height:4px}.pv2.mini .bat b{font-size:10px}.pv2.mini .bat ha-icon{--mdc-icon-size:11px;margin:0}@media(min-width:1101px) and (max-height:950px){.pv2.mini{padding:5px 8px;gap:8px}.pv2.mini .av{width:40px;height:40px}.pv2.mini .tx b{font-size:13.5px}}@media(max-width:600px){.combo{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:7px 3px}.pv2.mini{grid-template-columns:auto minmax(0,1fr);align-items:center;text-align:left;padding:4px 3px;gap:5px;border-radius:12px}.pv2.mini .av{width:32px;height:32px;font-size:13px;box-shadow:0 0 0 2px var(--pc),0 0 0 4px color-mix(in srgb,var(--pc) 16%,transparent)}.pv2.mini .tx{align-items:flex-start;gap:2px}.pv2.mini .tx b{font-size:11.5px;padding-right:0;max-width:100%}.pv2.mini .st{font-size:8.5px;padding:1px 5px 1px 4px;gap:3px;max-width:100%}.pv2.mini .st i{width:5px;height:5px;flex:none}.pv2.mini .bat,.pv2.mini .bring{display:none!important}.pv2.mini.has-ring .tx b{padding-right:0}.pv2.mini.has-ring .st{max-width:100%}.pv2.mini small{display:flex;font-size:9px;gap:2px;max-width:100%}.pv2.mini small ha-icon{--mdc-icon-size:11px}.pv2 .av.low{animation:avLow 2.4s ease-in-out infinite}@keyframes avLow{0%,100%{box-shadow:0 0 0 2.5px var(--pc),0 0 0 5px rgba(255,70,101,.25),0 0 10px 2px rgba(255,70,101,.25)}50%{box-shadow:0 0 0 2.5px var(--pc),0 0 0 6px rgba(255,70,101,.55),0 0 16px 5px rgba(255,70,101,.45)}}}.cline{display:none}@media(max-width:0px){.grid.combined .combo{display:none}.cline{display:flex;align-items:center;gap:8px;min-height:58px;padding:7px 9px;border-radius:18px;background:var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.18))),inset 0 0 0 1px color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)}.lg{display:flex;align-items:center;gap:6px;min-width:0}.lg.home{flex:0 0 auto}.lg.out{flex:1;justify-content:flex-end;gap:5px;overflow:hidden}.ll{display:flex;flex-direction:column;font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--presence-home,#37e69a)}.ll i{display:none}.ll b{font-size:15px;letter-spacing:0;color:var(--primary-text-color,#fff)}.lavs{display:flex;padding-left:8px}.lavs .lp{margin-left:-8px}.lp{display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;min-width:0}.lav{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:center 18%/cover no-repeat color-mix(in srgb,var(--pc) 20%,#111);font-weight:800;font-size:14px;color:var(--pc);box-shadow:0 0 0 2px var(--pc),0 0 0 4px var(--surface-solid,#151a21);position:relative}.lav.low::after{content:'';position:absolute;right:-1px;top:-1px;width:9px;height:9px;border-radius:50%;background:#ff4665;box-shadow:0 0 0 2px #151a21}.lp.wide{padding:3px 9px 3px 3px;border-radius:999px;background:color-mix(in srgb,var(--pc) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pc) 35%,transparent)}.lp.wide .lav{width:30px;height:30px;box-shadow:0 0 0 2px var(--pc)}.lt{display:flex;flex-direction:column;min-width:0;text-align:left;line-height:1.15}.lt b{font-size:12px;white-space:nowrap}.lt small{font-size:10px;color:var(--pc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.all,.none{font-size:11.5px;font-weight:700;color:var(--secondary-text-color,#a7b2c2)}}@media(prefers-reduced-motion:reduce){.pv2 .st i,.pv2 .bat.chg .bb i{animation:none}}";
+    viewportStyle.textContent = "@media(min-width:1101px) and (max-height:950px){.grid{gap:6px}.person{height:70px;padding:5px 12px}.portrait{width:98px;height:98px}.main{gap:2px}}.pv2{position:relative;isolation:isolate;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;height:92px;padding:10px 14px 10px 12px;border:0;border-radius:18px;overflow:hidden;cursor:pointer;text-align:left;font:inherit;color:var(--primary-text-color,#fff);background:radial-gradient(90% 140% at 0% 50%,color-mix(in srgb,var(--pc) 14%,transparent),transparent 62%),var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.18))),inset 0 0 0 1px color-mix(in srgb,var(--pc) 16%,transparent);transition:transform .25s cubic-bezier(.2,1.4,.4,1),box-shadow .25s}.pv2:hover{box-shadow:var(--dashboard-shadow-strong,none),inset 0 0 0 1px color-mix(in srgb,var(--pc) 40%,transparent),0 0 26px -10px var(--pc)}.pv2:active{transform:scale(.97)}.pv2 .av{width:64px;height:64px;border-radius:50%;background:center 18%/cover no-repeat color-mix(in srgb,var(--pc) 18%,#111);display:grid;place-items:center;font-size:24px;font-weight:800;color:var(--pc);position:relative;box-shadow:0 8px 22px -6px color-mix(in srgb,var(--pc) 80%,transparent)}.pv2 .av .rg{position:absolute;inset:-6px;border-radius:50%;pointer-events:none;background:conic-gradient(from 0deg,var(--pc) calc(var(--ppr,100) * 1%),color-mix(in srgb,var(--pc) 20%,transparent) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px));transition:--ppr 1.1s cubic-bezier(.16,1,.3,1)}.pv2.onway .av::after{content:'';position:absolute;inset:-6px;border-radius:50%;pointer-events:none;box-shadow:0 0 14px 1px color-mix(in srgb,var(--pc) 55%,transparent)}.pv2.unknown .av{filter:grayscale(.6)}.pv2 .lowb{position:absolute;right:-5px;bottom:-4px;z-index:1;display:none;min-width:17px;height:13px;padding:0 3px;border-radius:7px;font:800 8.5px/13px system-ui,sans-serif;font-style:normal;text-align:center;color:#fff;background:var(--battery-critical,#ff4665);box-shadow:0 0 0 2px var(--surface-solid,var(--card-background-color,#151a21))}.pv2.away .av{filter:saturate(.75)}.pv2 .tx{min-width:0;display:flex;flex-direction:column;gap:3px}.pv2 .tx b{font-size:18px;font-weight:800;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pv2 .st{display:inline-flex;align-items:center;gap:6px;width:max-content;padding:2px 9px 2px 7px;border-radius:999px;font-size:11px;font-weight:800;color:var(--pc);background:color-mix(in srgb,var(--pc) 14%,transparent)}.pv2 .st i{width:6px;height:6px;border-radius:50%;background:var(--pc);box-shadow:0 0 8px var(--pc);animation:pvBlink 2.4s ease-in-out infinite}@keyframes pvBlink{50%{opacity:.35}}.pv2 small{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--secondary-text-color,#a7b2c2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pv2 small ha-icon{--mdc-icon-size:15px;color:var(--pc);flex:none}.pv2 .bat{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:12px}.pv2 .bat b{font-size:13px;font-weight:800}.pv2 .bb{position:relative;width:34px;height:14px;border-radius:4px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--primary-text-color,#fff) 35%,transparent);padding:2px}.pv2 .bb::after{content:'';position:absolute;right:-4px;top:4px;width:2.5px;height:6px;border-radius:0 2px 2px 0;background:color-mix(in srgb,var(--primary-text-color,#fff) 35%,transparent)}.pv2 .bb i{display:block;height:100%;border-radius:2px;background:var(--bc);box-shadow:0 0 6px var(--bc)}.pv2 .bat.chg .bb i{animation:pvChg 1.6s ease-in-out infinite}@keyframes pvChg{50%{opacity:.5}}.pv2 .bat ha-icon{--mdc-icon-size:14px;color:#ffd166;margin-top:-2px}.pv2 .bring{position:relative;display:grid;place-items:center;width:42px;height:42px;flex:none}.pv2 .bring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);overflow:visible}.pv2 .bring circle{fill:none;stroke-width:4;stroke-linecap:round}.pv2 .bring .tr{stroke:color-mix(in srgb,var(--primary-text-color,#fff) 9%,transparent)}.pv2 .bring .pr{stroke:var(--bc);filter:drop-shadow(0 0 3px color-mix(in srgb,var(--bc) 70%,transparent));transition:stroke-dasharray .9s cubic-bezier(.16,1,.3,1),stroke .9s ease}.pv2 .bring b{position:relative;display:flex;align-items:baseline;font-size:11.5px;font-weight:800;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--bc) 30%,var(--primary-text-color,#fff))}.pv2 .bring b small{font-size:.68em;font-weight:700;margin-left:.5px;opacity:.8}.pv2 .bring ha-icon{position:absolute;right:-4px;bottom:-3px;--mdc-icon-size:12px;width:15px;height:15px;display:grid;place-items:center;border-radius:50%;color:#ffd166;background:var(--surface,var(--ha-card-background,var(--card-background-color,#172536)))}.pv2 .bring.chg .pr{animation:pvChg 1.6s ease-in-out infinite}.pv2.mini .bring{position:absolute;top:8px;right:8px;width:36px;height:36px}.pv2.mini .bring b{font-size:10px}.pv2.mini.has-ring .tx b{padding-right:42px}.pv2.mini.has-ring .st{max-width:calc(100% - 42px)}@media(min-width:1101px) and (max-height:950px){.pv2{height:72px;padding:6px 12px 6px 10px}.pv2 .av{width:50px;height:50px}.pv2 .tx b{font-size:16px}.pv2 .bring{width:36px;height:36px}.pv2.mini .bring{top:5px;right:6px;width:32px;height:32px}.pv2.mini .bring b{font-size:9.5px}}.pv2 .st{max-width:100%;overflow:hidden;white-space:nowrap}.pv2 .tx b,.pv2 small{min-width:0;max-width:100%;text-overflow:clip}.pv2 .tx>*{min-width:0}.mq{display:block;min-width:0;overflow:hidden}.mq>span{display:inline-block;white-space:nowrap}.mq.run{mask-image:linear-gradient(90deg,#000 85%,transparent);-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent)}.mq.run>span{animation:mqRoll var(--mqd,5s) ease-in-out infinite alternate}@keyframes mqRoll{0%,18%{transform:translateX(0)}82%,100%{transform:translateX(calc(-1 * var(--mqx,0px)))}}@media(prefers-reduced-motion:reduce){.mq.run>span{animation:none}}@media(max-width:600px){.pv2{grid-template-columns:auto minmax(0,1fr);gap:9px;padding:9px 10px;height:84px}.pv2 .av{width:48px;height:48px}.pv2 .tx b{font-size:15px;padding-right:46px}.pv2 .st{font-size:10px;padding:1px 7px 1px 6px}.pv2 small{font-size:10.5px}.pv2 .bat{position:absolute;right:9px;top:9px;flex-direction:row;align-items:center;gap:4px}.pv2 .bb{width:20px;height:10px;padding:1.5px}.pv2 .bb::after{top:3px;height:4px}.pv2 .bat b{font-size:10.5px}.pv2 .bat ha-icon{--mdc-icon-size:12px;margin:0}}.grid.combined{display:block}.combo{display:grid;grid-template-columns:repeat(var(--pn,4),minmax(0,1fr));gap:4px;padding:8px;border-radius:20px;background:radial-gradient(120% 160% at 0% 0%,color-mix(in srgb,var(--presence-home,#37e69a) 9%,transparent),transparent 55%),var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.18))),inset 0 0 0 1px color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)}.pv2.mini{grid-template-columns:auto minmax(0,1fr);align-items:center;text-align:left;height:auto;gap:10px;padding:8px 10px;background:none;box-shadow:none;border-radius:16px}.pv2.mini:hover{background:color-mix(in srgb,var(--pc) 8%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pc) 30%,transparent)}.pv2.mini .av{width:46px;height:46px;box-shadow:0 6px 16px -6px color-mix(in srgb,var(--pc) 80%,transparent)}.pv2.mini .av .rg,.pv2.mini.onway .av::after{inset:-5px}.pv2.mini .tx{gap:2px;min-width:0}.pv2.mini .tx b{font-size:14.5px;padding-right:38px}.pv2.mini .st{font-size:10px;padding:1px 7px 1px 6px}.pv2.mini small{font-size:10.5px}.pv2.mini .bat{position:absolute;top:8px;right:8px;flex-direction:row;align-items:center;gap:3px}.pv2.mini .bb{width:18px;height:9px;padding:1.5px}.pv2.mini .bb::after{top:2.5px;height:4px}.pv2.mini .bat b{font-size:10px}.pv2.mini .bat ha-icon{--mdc-icon-size:11px;margin:0}@media(min-width:1101px) and (max-height:950px){.pv2.mini{padding:5px 8px;gap:8px}.pv2.mini .av{width:40px;height:40px}.pv2.mini .tx b{font-size:13.5px}}@media(max-width:600px){.combo{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:7px 3px}.pv2.mini{grid-template-columns:auto minmax(0,1fr);align-items:center;text-align:left;padding:4px 3px;gap:5px;border-radius:12px}.pv2.mini .av{width:32px;height:32px;font-size:13px;box-shadow:none}.pv2.mini .av .rg,.pv2.mini.onway .av::after{inset:-4px}.pv2.mini .av .rg{-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px))}.pv2.mini .lowb{display:block}.pv2.mini .tx{align-items:flex-start;gap:2px}.pv2.mini .tx b{font-size:11.5px;padding-right:0;max-width:100%}.pv2.mini .st{font-size:8.5px;padding:1px 5px 1px 4px;gap:3px;max-width:100%}.pv2.mini .st i{width:5px;height:5px;flex:none}.pv2.mini .bat,.pv2.mini .bring{display:none!important}.pv2.mini.has-ring .tx b{padding-right:0}.pv2.mini.has-ring .st{max-width:100%}.pv2.mini small{display:flex;font-size:9px;gap:2px;max-width:100%}.pv2.mini small ha-icon{--mdc-icon-size:11px}}.cline{display:none}@media(max-width:0px){.grid.combined .combo{display:none}.cline{display:flex;align-items:center;gap:8px;min-height:58px;padding:7px 9px;border-radius:18px;background:var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.18))),inset 0 0 0 1px color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)}.lg{display:flex;align-items:center;gap:6px;min-width:0}.lg.home{flex:0 0 auto}.lg.out{flex:1;justify-content:flex-end;gap:5px;overflow:hidden}.ll{display:flex;flex-direction:column;font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--presence-home,#37e69a)}.ll i{display:none}.ll b{font-size:15px;letter-spacing:0;color:var(--primary-text-color,#fff)}.lavs{display:flex;padding-left:8px}.lavs .lp{margin-left:-8px}.lp{display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;min-width:0}.lav{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:center 18%/cover no-repeat color-mix(in srgb,var(--pc) 20%,#111);font-weight:800;font-size:14px;color:var(--pc);box-shadow:0 0 0 2px var(--pc),0 0 0 4px var(--surface-solid,#151a21);position:relative}.lav.low::after{content:'';position:absolute;right:-1px;top:-1px;width:9px;height:9px;border-radius:50%;background:#ff4665;box-shadow:0 0 0 2px #151a21}.lp.wide{padding:3px 9px 3px 3px;border-radius:999px;background:color-mix(in srgb,var(--pc) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pc) 35%,transparent)}.lp.wide .lav{width:30px;height:30px;box-shadow:0 0 0 2px var(--pc)}.lt{display:flex;flex-direction:column;min-width:0;text-align:left;line-height:1.15}.lt b{font-size:12px;white-space:nowrap}.lt small{font-size:10px;color:var(--pc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.all,.none{font-size:11.5px;font-weight:700;color:var(--secondary-text-color,#a7b2c2)}}@media(prefers-reduced-motion:reduce){.pv2 .st i,.pv2 .bat.chg .bb i,.pv2 .bring.chg .pr{animation:none}.pv2 .av .rg{transition:none}}";
     this.shadowRoot.append(viewportStyle);
     if (this._v2()) {
       const g = this.shadowRoot.querySelector(".grid");
@@ -52617,6 +52940,7 @@ var HAPersonOverviewCard = class extends HTMLElement {
   disconnectedCallback() {
     this._en?.dispose();
     this._en = null;
+    this._pop?.close();
   }
   _enter() {
     const root = this.shadowRoot, tiles = root ? [...root.querySelectorAll(".grid .pv2, .grid .person, .cline .lp")] : [];
@@ -52624,6 +52948,7 @@ var HAPersonOverviewCard = class extends HTMLElement {
     const base = waveDelay(this);
     reveal(tiles, { base, step: 70, max: 6, blur: false });
     root.querySelectorAll(".bring .pr").forEach((c2, i) => drawRing(c2, 0, base + 150 + i * 70));
+    if (animOn()) root.querySelectorAll(".pv2 .av .rg").forEach((r, i) => r.animate?.([{ "--ppr": 0 }, { "--ppr": Number(r.dataset.to) || 0 }], { duration: 1100, delay: base + 120 + i * 70, easing: EASE, fill: "backwards" }));
     root.querySelectorAll(".bring b, .bat b").forEach((b, i) => countText(b, { delay: base + 150 + i * 70 }));
     growBars(root, ".bat .bb i", base + 150, "x", 70);
     return true;
@@ -52636,8 +52961,16 @@ var HAPersonOverviewCard = class extends HTMLElement {
       portrait.style.right = "auto";
       portrait.style.transform = "translate(-50%, -50%)";
     });
+    const rings = [...this.shadowRoot.querySelectorAll(".pv2 .av .rg")].filter((r) => r.style.getPropertyValue("--ppr") !== r.dataset.to);
+    if (rings.length) requestAnimationFrame(() => requestAnimationFrame(() => rings.forEach((r) => r.style.setProperty("--ppr", r.dataset.to))));
+    const popup = this._config.tap_action !== "navigate";
     this.shadowRoot.querySelectorAll("[data-path]").forEach(
       (b) => b.onclick = () => {
+        const p = this._config.persons[Number(b.dataset.idx)];
+        if (popup && p && b.classList.contains("pv2")) {
+          this._openPopup(p);
+          return;
+        }
         if (!b.dataset.path) return;
         history.pushState(null, "", b.dataset.path);
         window.dispatchEvent(new Event("location-changed"));
@@ -52655,7 +52988,7 @@ var HAPersonOverviewCardEditor = class extends HTMLElement {
   }
   _render() {
     if (!this._config) return;
-    this.innerHTML = `<p>Redig\xE9r personer som JSON. Hver person kan bruge name, entity, tracker, city, battery, charging, distance, travel_time, image og navigation_path.</p><textarea style="width:100%;min-height:260px">${JSON.stringify(this._config.persons || [], null, 2)}</textarea>`;
+    this.innerHTML = `<p>Redig\xE9r personer som JSON. Hver person kan bruge name, entity, tracker, city, battery, charging, distance, travel_time, direction, image og navigation_path. Et tryk \xE5bner et lille vindue (tap_action: navigate g\xE5r direkte til navigation_path i stedet).</p><textarea style="width:100%;min-height:260px">${JSON.stringify(this._config.persons || [], null, 2)}</textarea>`;
     this.insertAdjacentHTML("beforeend", lookEditorHtml(this._config));
     wireLookEditor(this, this, () => this._config);
     this.querySelector("textarea").onchange = (e) => {
@@ -52783,8 +53116,8 @@ var MEAL_COLORS = { done: "var(--pp-good)", pending: "var(--pp-food)", missed: "
 var DAY_START = 6 * 60;
 var DAY_END = 22 * 60;
 var pawSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.35 3c1.18-.17 2.43 1.12 2.79 2.9.36 1.77-.29 3.35-1.47 3.53-1.17.18-2.43-1.11-2.8-2.89C6.5 4.77 7.17 3.19 8.35 3m7.15 0c1.19.19 1.85 1.77 1.5 3.54-.38 1.78-1.63 3.07-2.81 2.89-1.19-.18-1.84-1.76-1.47-3.53.36-1.78 1.61-3.07 2.78-2.9M3 7.6c1.14-.49 2.69.4 3.5 1.95.76 1.58.5 3.24-.63 3.73-1.13.49-2.67-.39-3.46-1.96C1.62 9.75 1.9 8.08 3 7.6m18 0c1.1.48 1.38 2.15.59 3.72-.79 1.57-2.33 2.45-3.46 1.96-1.13-.49-1.39-2.15-.63-3.73C18.31 8 19.86 7.11 21 7.6m-1.67 10.78c.04.94-.68 1.98-1.54 2.37-1.79.82-3.91-.88-5.9-.88-1.99 0-4.13 1.77-5.89.88-1-.49-1.69-1.79-1.56-2.87.18-1.49 1.95-2.29 3.01-3.38 1.41-1.41 2.41-4.06 4.44-4.06 2.02 0 3.08 2.61 4.44 4.06 1.12 1.23 2.99 2.27 3 3.88"/></svg>';
-var minutes = (hhmm4) => {
-  const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm4 || ""));
+var minutes = (hhmm5) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm5 || ""));
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 };
 var nowMinutes = () => {
@@ -52860,7 +53193,7 @@ function heatModel(card) {
     soon: inHeat || !Number.isFinite(Number(a.dage_til_naeste)) || a.dage_til_naeste == null || a.dage_til_naeste > 14 || a.dage_til_naeste < -30 ? "" : a.dage_til_naeste > 1 ? `L\xF8betid om ca. ${a.dage_til_naeste} dage` : a.dage_til_naeste === 1 ? "L\xF8betid ca. i morgen" : "L\xF8betid ventes nu"
   };
 }
-function heatHtml(card, H4, esc31) {
+function heatHtml(card, H4, esc32) {
   if (!H4) return "";
   const cells = Array.from({ length: H4.duration }, (_, i) => {
     const d = i + 1;
@@ -52874,19 +53207,19 @@ function heatHtml(card, H4, esc31) {
   const days = (n) => n === 0 ? "i dag" : n === 1 ? "i morgen" : `om ${n} dage`;
   return `<section class="pp-panel pp-heat${H4.inHeat ? " active" : ""}" style="--d:3">
     <header class="pp-head"><span class="pp-hicon"><ha-icon icon="mdi:flower-tulip-outline"></ha-icon></span><div><h3>L\xF8betid</h3>
-      <p>${H4.inHeat ? `<b>${esc31(H4.phaseText[H4.phase])}</b> \xB7 dag ${H4.day} af ca. ${H4.duration} \xB7 hold hanner v\xE6k` : "Ikke i l\xF8betid lige nu"}</p></div>${ring}</header>
+      <p>${H4.inHeat ? `<b>${esc32(H4.phaseText[H4.phase])}</b> \xB7 dag ${H4.day} af ca. ${H4.duration} \xB7 hold hanner v\xE6k` : "Ikke i l\xF8betid lige nu"}</p></div>${ring}</header>
     ${H4.inHeat ? `<div class="pp-ribbon">${cells}${marker}</div>
     <div class="pp-legend"><span class="bleed"><i></i>Bl\xF8dning (dag 1\u20138)</span><span class="fertile"><i></i>Mest frugtbar (9\u201314)</span><span class="late"><i></i>Sidste del</span></div>` : ""}
     <div class="pp-facts">
-      ${H4.start ? `<div><small>${H4.inHeat ? "Startede" : "Sidst startet"}</small><b>${esc31(H4.start)}</b></div>` : ""}
-      ${H4.inHeat && H4.end ? `<div><small>Slutter ca.</small><b>${esc31(H4.end)}</b><em>${H4.left} ${H4.left === 1 ? "dag" : "dage"} tilbage</em></div>` : ""}
-      ${H4.nextPhase ? `<div><small>N\xE6ste fase</small><b>${esc31(H4.nextPhase.name)}</b><em>fra ${esc31(H4.nextPhase.date)} \xB7 ${days(H4.nextPhase.in)}</em></div>` : ""}
-      ${!H4.inHeat && H4.watch && H4.daysToNext > 14 ? `<div><small>Hold \xF8je fra</small><b>${esc31(H4.watch)}</b><em>${days(H4.daysToNext - 14)}</em></div>` : ""}
-      ${H4.next ? `<div><small>${H4.inHeat ? "N\xE6ste l\xF8betid ca." : "N\xE6ste ca."}</small><b>${esc31(H4.next)}</b>${Number.isFinite(H4.daysToNext) && H4.daysToNext >= 0 ? `<em>${days(H4.daysToNext)}</em>` : ""}</div>` : ""}
+      ${H4.start ? `<div><small>${H4.inHeat ? "Startede" : "Sidst startet"}</small><b>${esc32(H4.start)}</b></div>` : ""}
+      ${H4.inHeat && H4.end ? `<div><small>Slutter ca.</small><b>${esc32(H4.end)}</b><em>${H4.left} ${H4.left === 1 ? "dag" : "dage"} tilbage</em></div>` : ""}
+      ${H4.nextPhase ? `<div><small>N\xE6ste fase</small><b>${esc32(H4.nextPhase.name)}</b><em>fra ${esc32(H4.nextPhase.date)} \xB7 ${days(H4.nextPhase.in)}</em></div>` : ""}
+      ${!H4.inHeat && H4.watch && H4.daysToNext > 14 ? `<div><small>Hold \xF8je fra</small><b>${esc32(H4.watch)}</b><em>${days(H4.daysToNext - 14)}</em></div>` : ""}
+      ${H4.next ? `<div><small>${H4.inHeat ? "N\xE6ste l\xF8betid ca." : "N\xE6ste ca."}</small><b>${esc32(H4.next)}</b>${Number.isFinite(H4.daysToNext) && H4.daysToNext >= 0 ? `<em>${days(H4.daysToNext)}</em>` : ""}</div>` : ""}
     </div>
-    ${card._heatForm ? heatFormHtml(card, H4, esc31) : `<div class="pp-actions">
+    ${card._heatForm ? heatFormHtml(card, H4, esc32) : `<div class="pp-actions">
       ${H4.script ? H4.inHeat ? `<button class="pp-btn ghost" data-heatform><ha-icon icon="mdi:calendar-edit"></ha-icon>Ret startdato</button>` : `<button class="pp-btn heat" data-heatform><ha-icon icon="mdi:calendar-start"></ha-icon>Hun er g\xE5et i l\xF8betid</button>` : ""}
-      ${H4.calendar ? `<button class="pp-btn ghost" data-info="${esc31(H4.calendar)}"><ha-icon icon="mdi:calendar-heart"></ha-icon>Kalender</button>` : ""}
+      ${H4.calendar ? `<button class="pp-btn ghost" data-info="${esc32(H4.calendar)}"><ha-icon icon="mdi:calendar-heart"></ha-icon>Kalender</button>` : ""}
     </div>`}
     <p class="pp-note">Et sk\xF8n for en Labrador: ca. 3 uger hver ca. 6. m\xE5ned. Det bliver mere pr\xE6cist med hendes egne datoer.</p>
   </section>`;
@@ -52898,21 +53231,21 @@ var daysAgo = (n) => {
   d.setDate(d.getDate() - n);
   return isoDay3(d);
 };
-function heatFormHtml(card, H4, esc31) {
+function heatFormHtml(card, H4, esc32) {
   const f = card._heatForm;
   const today2 = daysAgo(0);
   const quick = [[0, "I dag"], [1, "I g\xE5r"], [2, "I forg\xE5rs"]].map(([n, t]) => `<button class="pp-quick${f.value === daysAgo(n) ? " on" : ""}" data-hday="${n}">${t}</button>`).join("");
   const note = H4.inHeat ? "Den nuv\xE6rende l\xF8betid i kalenderen bliver erstattet af den nye dato, og sk\xF8nnet for den n\xE6ste bliver regnet om." : "Den sidste l\xF8betid bliver i kalenderen som historik. Den nye bliver lagt ind, og sk\xF8nnet for den n\xE6ste bliver regnet om.";
   return `<div class="pp-heatform">
     <h4>${H4.inHeat ? "Hvorn\xE5r startede l\xF8betiden?" : "Hvorn\xE5r gik hun i l\xF8betid?"}</h4>
-    <div class="pp-quicks">${quick}<input type="date" data-hdate value="${esc31(f.value)}" max="${today2}"></div>
-    <p>${note}</p>${f.error ? `<p class="err">${esc31(f.error)}</p>` : ""}
+    <div class="pp-quicks">${quick}<input type="date" data-hdate value="${esc32(f.value)}" max="${today2}"></div>
+    <p>${note}</p>${f.error ? `<p class="err">${esc32(f.error)}</p>` : ""}
     <div class="pp-actions"><button class="pp-btn heat" data-hsave${f.busy ? " disabled" : ""}><ha-icon icon="mdi:check"></ha-icon>${f.busy ? "Gemmer \u2026" : "Gem"}</button>
       <button class="pp-btn ghost" data-hcancel><ha-icon icon="mdi:close"></ha-icon>Annull\xE9r</button></div></div>`;
 }
 function premiumHtml(card) {
   const c2 = card._config;
-  const esc31 = (v) => card._escape(v);
+  const esc32 = (v) => card._escape(v);
   const meals = c2.meals || [];
   const info = meals.map((meal, i) => {
     const skipped = card._on(meal.skip);
@@ -52942,19 +53275,19 @@ function premiumHtml(card) {
   const arcs = info.map((m, i) => `<circle class="pp-arc ${m.tone}" cx="60" cy="60" r="52" style="stroke:${MEAL_COLORS[m.tone]};stroke-dasharray:${seg.toFixed(2)} ${(C3 - seg).toFixed(2)};stroke-dashoffset:${(-(i * (seg + gap) + gap / 2)).toFixed(2)};--i:${i}"/>`).join("");
   const chips = [
     `<span class="pp-chip food"><ha-icon icon="mdi:food-drumstick"></ha-icon>${done} af ${planned.length} m\xE5ltider</span>`,
-    next ? `<span class="pp-chip next"><ha-icon icon="mdi:clock-outline"></ha-icon>${esc31(next.meal.name)} ${esc31(next.meal.time)} \xB7 <b data-countdown="${next.i}">${premiumCountdown(next.meal)}</b></span>` : `<span class="pp-chip good"><ha-icon icon="mdi:check-circle"></ha-icon>Dagens m\xE5ltider er givet</span>`,
+    next ? `<span class="pp-chip next"><ha-icon icon="mdi:clock-outline"></ha-icon>${esc32(next.meal.name)} ${esc32(next.meal.time)} \xB7 <b data-countdown="${next.i}">${premiumCountdown(next.meal)}</b></span>` : `<span class="pp-chip good"><ha-icon icon="mdi:check-circle"></ha-icon>Dagens m\xE5ltider er givet</span>`,
     c2.water ? `<span class="pp-chip ${water ? "water" : "danger"}"><ha-icon icon="${water ? "mdi:water" : "mdi:water-off"}"></ha-icon>${water ? "Vand i sk\xE5len" : "Mangler vand"}</span>` : "",
     H4?.inHeat ? `<span class="pp-chip heat"><ha-icon icon="mdi:flower-tulip"></ha-icon>L\xF8betid dag ${H4.day}/${H4.duration}</span>` : H4?.soon ? `<span class="pp-chip heat"><ha-icon icon="mdi:flower-tulip-outline"></ha-icon>${H4.soon}</span>` : ""
   ].filter(Boolean).join("");
-  const nodes = info.filter((m) => m.t != null).map((m) => `<button class="pp-node ${m.tone}" style="left:${pct3(m.t)}%" data-info="${esc31(m.meal.status || "")}" title="${esc31(`${m.meal.name} ${m.meal.time}`)}"><ha-icon icon="${m.tone === "done" ? "mdi:check" : m.tone === "missed" ? "mdi:close" : m.tone === "skipped" ? "mdi:debug-step-over" : esc31(m.meal.icon || "mdi:bowl-mix")}"></ha-icon></button>`).join("");
+  const nodes = info.filter((m) => m.t != null).map((m) => `<button class="pp-node ${m.tone}" style="left:${pct3(m.t)}%" data-info="${esc32(m.meal.status || "")}" title="${esc32(`${m.meal.name} ${m.meal.time}`)}"><ha-icon icon="${m.tone === "done" ? "mdi:check" : m.tone === "missed" ? "mdi:close" : m.tone === "skipped" ? "mdi:debug-step-over" : esc32(m.meal.icon || "mdi:bowl-mix")}"></ha-icon></button>`).join("");
   const label2 = { done: "Givet", pending: "Afventer", missed: "Misset", skipped: "Springes over", disabled: "Sl\xE5et fra" };
   const mealCards = info.map((m) => `<article class="pp-meal ${m.tone}" style="--i:${m.i}">
-      <div class="pp-meal-top"><span class="pp-micon"><ha-icon icon="${esc31(m.meal.icon || "mdi:bowl-mix")}"></ha-icon></span>
-        <div><h4>${esc31(m.meal.name || `M\xE5ltid ${m.i + 1}`)}</h4><button class="pp-status" data-info="${esc31(m.meal.status || "")}">${esc31(m.meal.time || "\u2014")}<i></i>${label2[m.tone]}</button></div>
-        ${m.meal.enabled ? `<button class="pp-tog${m.enabled ? " on" : ""}" data-toggle="${esc31(m.meal.enabled)}" aria-label="${esc31(m.meal.name)} til/fra"><i></i></button>` : ""}</div>
+      <div class="pp-meal-top"><span class="pp-micon"><ha-icon icon="${esc32(m.meal.icon || "mdi:bowl-mix")}"></ha-icon></span>
+        <div><h4>${esc32(m.meal.name || `M\xE5ltid ${m.i + 1}`)}</h4><button class="pp-status" data-info="${esc32(m.meal.status || "")}">${esc32(m.meal.time || "\u2014")}<i></i>${label2[m.tone]}</button></div>
+        ${m.meal.enabled ? `<button class="pp-tog${m.enabled ? " on" : ""}" data-toggle="${esc32(m.meal.enabled)}" aria-label="${esc32(m.meal.name)} til/fra"><i></i></button>` : ""}</div>
       <div class="pp-meal-actions">
-        ${m.meal.feed_action ? `<button class="pp-btn" data-feed="${esc31(m.meal.feed_action)}" data-name="${esc31(m.meal.name)}"><ha-icon icon="mdi:food-drumstick-outline"></ha-icon>Giv nu</button>` : ""}
-        ${m.meal.skip ? `<button class="pp-btn ghost" data-skip="${esc31(m.meal.skip)}" data-name="${esc31(m.meal.name)}" data-skipped="${m.skipped}"><ha-icon icon="${m.skipped ? "mdi:undo-variant" : "mdi:skip-next"}"></ha-icon>${m.skipped ? "Fortryd" : "Spring over"}</button>` : ""}
+        ${m.meal.feed_action ? `<button class="pp-btn" data-feed="${esc32(m.meal.feed_action)}" data-name="${esc32(m.meal.name)}"><ha-icon icon="mdi:food-drumstick-outline"></ha-icon>Giv nu</button>` : ""}
+        ${m.meal.skip ? `<button class="pp-btn ghost" data-skip="${esc32(m.meal.skip)}" data-name="${esc32(m.meal.name)}" data-skipped="${m.skipped}"><ha-icon icon="${m.skipped ? "mdi:undo-variant" : "mdi:skip-next"}"></ha-icon>${m.skipped ? "Fortryd" : "Spring over"}</button>` : ""}
       </div></article>`).join("");
   const hours = [6, 9, 12, 15, 18, 21].map((h) => `<span style="left:${pct3(h * 60)}%">${String(h).padStart(2, "0")}</span>`).join("");
   return `<ha-card class="pp ${card._config.animation === false ? "still" : ""}">
@@ -52962,13 +53295,13 @@ function premiumHtml(card) {
     <div class="pp-aurora"></div>
     <div class="pp-paws">${[0, 1, 2, 3, 4, 5].map((i) => `<span style="--p:${i}">${pawSvg}</span>`).join("")}</div>
     <div class="pp-avatar"><svg class="pp-ring" viewBox="0 0 120 120"><circle class="pp-ring-bg" cx="60" cy="60" r="52"/>${arcs}</svg>
-      <div class="pp-face"><ha-icon icon="${esc31(c2.icon || "mdi:dog-side")}"></ha-icon></div><span class="pp-count">${done}/${planned.length}</span></div>
-    <div class="pp-id"><span class="pp-eyebrow">${esc31(c2.title || "K\xE6ledyrspleje")}</span><h2>${esc31(c2.pet_name || "K\xE6ledyr")}</h2>
-      <p class="pp-mood ${mood[1]}"><i></i>${esc31(mood[0])}</p><div class="pp-chips">${chips}</div></div>
+      <div class="pp-face"><ha-icon icon="${esc32(c2.icon || "mdi:dog-side")}"></ha-icon></div><span class="pp-count">${done}/${planned.length}</span></div>
+    <div class="pp-id"><span class="pp-eyebrow">${esc32(c2.title || "K\xE6ledyrspleje")}</span><h2>${esc32(c2.pet_name || "K\xE6ledyr")}</h2>
+      <p class="pp-mood ${mood[1]}"><i></i>${esc32(mood[0])}</p><div class="pp-chips">${chips}</div></div>
   </section>
   <div class="pp-grid">
     <section class="pp-panel pp-day" style="--d:1">
-      <header class="pp-head"><span class="pp-hicon"><ha-icon icon="mdi:calendar-clock"></ha-icon></span><div><h3>Dagens m\xE5ltider</h3><p>${done} af ${planned.length} givet${next ? ` \xB7 n\xE6ste ${esc31(next.meal.name.toLowerCase())} kl. ${esc31(next.meal.time)}` : ""}</p></div>
+      <header class="pp-head"><span class="pp-hicon"><ha-icon icon="mdi:calendar-clock"></ha-icon></span><div><h3>Dagens m\xE5ltider</h3><p>${done} af ${planned.length} givet${next ? ` \xB7 n\xE6ste ${esc32(next.meal.name.toLowerCase())} kl. ${esc32(next.meal.time)}` : ""}</p></div>
         ${c2.feeder_mode ? `<button class="pp-mode ${mode === "schedule" ? "on" : ""}" data-mode><ha-icon icon="${mode === "schedule" ? "mdi:calendar-check" : "mdi:hand-back-right"}"></ha-icon>${mode === "schedule" ? "Plan" : "Manuel"}</button>` : ""}</header>
       <div class="pp-timeline"><div class="pp-track"><span class="pp-progress" style="width:${pct3(now)}%"></span><span class="pp-now" style="left:${pct3(now)}%"><i></i></span>${nodes}</div><div class="pp-hours">${hours}</div></div>
       <div class="pp-meals">${mealCards}</div>
@@ -52976,7 +53309,7 @@ function premiumHtml(card) {
     <section class="pp-panel pp-supply${c2.water ? "" : " food"}" style="--d:2">
       <header class="pp-head"><span class="pp-hicon"><ha-icon icon="mdi:silo-outline"></ha-icon></span><div><h3>${c2.water ? "Foder og vand" : "Foder"}</h3><p>${error ? "Foderautomaten melder fejl" : `${card._format(percent2)} % i beholderen`}</p></div></header>
       <div class="pp-supply-row">
-        <button class="pp-silo ${level2}" data-info="${esc31(c2.container_percent || c2.container_grams || "")}" aria-label="Foderbeholder ${card._format(percent2)} %">
+        <button class="pp-silo ${level2}" data-info="${esc32(c2.container_percent || c2.container_grams || "")}" aria-label="Foderbeholder ${card._format(percent2)} %">
           <span class="pp-silo-fill" style="height:${percent2}%"><span class="pp-wave"></span></span><span class="pp-silo-glass"></span><b>${card._format(percent2)}<small>%</small></b></button>
         <div class="pp-stats">
           <div><small>I beholderen</small><b>${Number.isFinite(grams) ? `${card._format(grams)} g` : "\u2014"}</b></div>
@@ -52984,12 +53317,12 @@ function premiumHtml(card) {
           <div><small>Pr. dag</small><b>${Number.isFinite(daily) ? `${card._format(daily)} g` : "\u2014"}</b></div>
           ${c2.refill_action ? `<button class="pp-btn ghost" data-refill><ha-icon icon="mdi:refresh"></ha-icon>Fyldt op</button>` : ""}
         </div>
-        ${c2.water ? `<button class="pp-bowl ${water ? "ok" : "empty"}" data-info="${esc31(c2.water)}" aria-label="${water ? "Vand i sk\xE5len" : "Mangler vand"}">
+        ${c2.water ? `<button class="pp-bowl ${water ? "ok" : "empty"}" data-info="${esc32(c2.water)}" aria-label="${water ? "Vand i sk\xE5len" : "Mangler vand"}">
           <span class="pp-bowl-water"><i></i><i></i></span>
           <b>${water ? "Vand" : "Tom"}</b>${c2.water_battery ? `<small>${card._format(card._number(c2.water_battery))} % batteri</small>` : ""}</button>` : ""}
       </div>
     </section>
-    ${heatHtml(card, H4, esc31)}
+    ${heatHtml(card, H4, esc32)}
   </div>
 </ha-card>`;
 }
@@ -53355,8 +53688,8 @@ var HAPetCareCard = class extends HTMLElement {
       return d.toISOString().slice(0, 10);
     };
     const from = !/^\d{4}-\d{2}-\d{2}$/.test(old) ? day2 : day2 <= shift(old, length) ? day2 < old ? day2 : old : shift(old, length);
-    const events = await this._hass.callApi("GET", `calendars/${heat.calendar}?start=${shift(from, -1)}T00:00:00Z&end=${shift(from, 500)}T00:00:00Z`);
-    for (const ev2 of events || []) {
+    const events2 = await this._hass.callApi("GET", `calendars/${heat.calendar}?start=${shift(from, -1)}T00:00:00Z&end=${shift(from, 500)}T00:00:00Z`);
+    for (const ev2 of events2 || []) {
       const begins = String(ev2.start?.date || ev2.start?.dateTime || ev2.start || "").slice(0, 10);
       if (!ev2.uid || begins < from || !String(ev2.description || "").includes(HEAT_MARK)) continue;
       await this._hass.callWS({ type: "calendar/event/delete", entity_id: heat.calendar, uid: ev2.uid, ...ev2.recurrence_id ? { recurrence_id: ev2.recurrence_id } : {} });
@@ -53492,7 +53825,7 @@ function kcalFor(option, map, fallback) {
   return m ? +m[1] : fallback;
 }
 var fmt6 = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
-var esc14 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var esc15 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var HAPetNutritionCard = class extends HTMLElement {
   static getStubConfig() {
     return { name: "Hund", food: "input_select.dog_food", portions: "input_number.feeder_portions", portion_weight: 6, weight: "input_number.dog_weight" };
@@ -53561,8 +53894,8 @@ var HAPetNutritionCard = class extends HTMLElement {
     try {
       const start = new Date(Date.now() - c2.history_days * 864e5).toISOString();
       const res = await this._hass.callWS({ type: "history/history_during_period", start_time: start, entity_ids: [c2.weight], minimal_response: true, no_attributes: true });
-      const rows = res?.[c2.weight] || [];
-      this._hist = rows.map((r) => [r.lu != null ? r.lu * 1e3 : Date.parse(r.last_updated || r.last_changed), parseFloat(r.s ?? r.state)]).filter(([t, v]) => Number.isFinite(t) && v > 5);
+      const rows2 = res?.[c2.weight] || [];
+      this._hist = rows2.map((r) => [r.lu != null ? r.lu * 1e3 : Date.parse(r.last_updated || r.last_changed), parseFloat(r.s ?? r.state)]).filter(([t, v]) => Number.isFinite(t) && v > 5);
       this._render();
     } catch {
     }
@@ -53607,9 +53940,9 @@ var HAPetNutritionCard = class extends HTMLElement {
     const toGoal = m.weight > 5 && m.goalWeight > 5 ? m.weight - m.goalWeight : NaN;
     const hist = this._hist || [];
     const groups = [["Hvalp", m.options.filter((o) => /hvalp|puppy|junior/i.test(o))], ["Voksen", m.options.filter((o) => !/hvalp|puppy|junior/i.test(o))]].filter(([, l]) => l.length);
-    const rows = [];
-    for (let kg = c2.table_from; kg <= c2.table_to; kg += c2.table_step) rows.push(feedingRow(kg, m.goal.factor, m.kcal100, m.pw, m.meals || 1));
-    const maxG = Math.max(...rows.map((r) => r.grams));
+    const rows2 = [];
+    for (let kg = c2.table_from; kg <= c2.table_to; kg += c2.table_step) rows2.push(feedingRow(kg, m.goal.factor, m.kcal100, m.pw, m.meals || 1));
+    const maxG = Math.max(...rows2.map((r) => r.grams));
     const near = (kg) => Number.isFinite(m.weight) && m.weight > 5 && Math.abs(m.weight - kg) < c2.table_step / 2;
     const goalNear = (kg) => m.goal.key === "lose" && m.goalWeight > 5 && Math.abs(m.goalWeight - kg) < c2.table_step / 2;
     return `<div class="pn ${m.tone}">
@@ -53623,13 +53956,13 @@ var HAPetNutritionCard = class extends HTMLElement {
     </div>
     <div class="id">
       <div class="eyebrow">Ern\xE6ring</div>
-      <h2>${esc14(c2.title || (c2.name ? `${c2.name}s foder` : "Foder"))}</h2>
-      <div class="mood"><i></i>${esc14(mood)}</div>
+      <h2>${esc15(c2.title || (c2.name ? `${c2.name}s foder` : "Foder"))}</h2>
+      <div class="mood"><i></i>${esc15(mood)}</div>
       <div class="chips">
-        <span class="chip food"><ha-icon icon="mdi:food-drumstick"></ha-icon>${esc14(m.food || "\u2014")}</span>
+        <span class="chip food"><ha-icon icon="mdi:food-drumstick"></ha-icon>${esc15(m.food || "\u2014")}</span>
         <span class="chip"><ha-icon icon="mdi:fire"></ha-icon>${fmt6(m.kcal100)} kcal/100 g</span>
         <span class="chip"><ha-icon icon="mdi:bowl-mix"></ha-icon>${fmt6(m.gramsDay)} g/dag</span>
-        ${Number.isFinite(m.age) ? `<button class="chip" data-more="${esc14(c2.birthday)}"><ha-icon icon="mdi:cake-variant"></ha-icon>${m.age} mdr.</button>` : ""}
+        ${Number.isFinite(m.age) ? `<button class="chip" data-more="${esc15(c2.birthday)}"><ha-icon icon="mdi:cake-variant"></ha-icon>${m.age} mdr.</button>` : ""}
         ${Number.isFinite(m.daysLeft) ? `<span class="chip ${m.daysLeft < 3 ? "danger" : ""}"><ha-icon icon="mdi:silo"></ha-icon>${m.daysLeft < 0.5 ? "Beholder tom" : `${fmt6(m.daysLeft)} dage i beholder`}</span>` : ""}
       </div>
     </div>
@@ -53638,29 +53971,29 @@ var HAPetNutritionCard = class extends HTMLElement {
   <div class="grid">
     <section class="panel portions">
       <div class="head"><span class="hicon"><ha-icon icon="mdi:bowl-mix"></ha-icon></span><div><h3>Portioner pr. m\xE5ltid</h3><p>${fmt6(m.pw)} g pr. portion \xB7 ${m.meals} m\xE5ltider</p></div></div>
-      <div class="stepper big"><button data-step="${esc14(c2.portions)}" data-d="-1" aria-label="F\xE6rre">\u2212</button><strong>${fmt6(m.portions)}</strong><button data-step="${esc14(c2.portions)}" data-d="1" aria-label="Flere">+</button></div>
+      <div class="stepper big"><button data-step="${esc15(c2.portions)}" data-d="-1" aria-label="F\xE6rre">\u2212</button><strong>${fmt6(m.portions)}</strong><button data-step="${esc15(c2.portions)}" data-d="1" aria-label="Flere">+</button></div>
       <div class="bowls">${Array.from({ length: Math.max(1, m.meals) }, (_, i) => `<div class="bowl" style="--i:${i}"><span class="kib" style="--f:${Math.min(1, (m.portions || 0) / 25)}"></span><em>${fmt6(m.portions * m.pw)} g</em></div>`).join("")}</div>
-      ${Number.isFinite(m.recPortions) ? `<div class="rec ${m.recPortions === m.portions ? "ok" : ""}"><span>Anbefalet <b>${m.recPortions}</b> portioner</span>${m.recPortions !== m.portions ? `<button data-set="${esc14(c2.portions)}" data-v="${m.recPortions}">Brug</button>` : `<ha-icon icon="mdi:check-circle"></ha-icon>`}</div>` : ""}
+      ${Number.isFinite(m.recPortions) ? `<div class="rec ${m.recPortions === m.portions ? "ok" : ""}"><span>Anbefalet <b>${m.recPortions}</b> portioner</span>${m.recPortions !== m.portions ? `<button data-set="${esc15(c2.portions)}" data-v="${m.recPortions}">Brug</button>` : `<ha-icon icon="mdi:check-circle"></ha-icon>`}</div>` : ""}
     </section>
     <section class="panel weight">
       <div class="head"><span class="hicon"><ha-icon icon="mdi:scale-bathroom"></ha-icon></span><div><h3>V\xE6gt</h3><p>${hist.length > 1 ? `Sidste ${c2.history_days} dage` : "Vej j\xE6vnligt \u2013 kurven bygges op"}</p></div></div>
-      <div class="stepper big"><button data-step="${esc14(c2.weight)}" data-d="-0.1" aria-label="Mindre">\u2212</button><strong>${m.weight > 5 ? `${fmt6(m.weight, 1)}<small> kg</small>` : "\u2014"}</strong><button data-step="${esc14(c2.weight)}" data-d="0.1" aria-label="Mere">+</button></div>
+      <div class="stepper big"><button data-step="${esc15(c2.weight)}" data-d="-0.1" aria-label="Mindre">\u2212</button><strong>${m.weight > 5 ? `${fmt6(m.weight, 1)}<small> kg</small>` : "\u2014"}</strong><button data-step="${esc15(c2.weight)}" data-d="0.1" aria-label="Mere">+</button></div>
       ${this._spark(hist, m.goalWeight)}
-      ${c2.goal_weight ? `<div class="goalrow"><span><ha-icon icon="mdi:flag-checkered"></ha-icon>M\xE5l</span><div class="stepper"><button data-step="${esc14(c2.goal_weight)}" data-d="-0.5">\u2212</button><strong>${m.goalWeight > 5 ? `${fmt6(m.goalWeight, 1)} kg` : "\u2014"}</strong><button data-step="${esc14(c2.goal_weight)}" data-d="0.5">+</button></div></div>
+      ${c2.goal_weight ? `<div class="goalrow"><span><ha-icon icon="mdi:flag-checkered"></ha-icon>M\xE5l</span><div class="stepper"><button data-step="${esc15(c2.goal_weight)}" data-d="-0.5">\u2212</button><strong>${m.goalWeight > 5 ? `${fmt6(m.goalWeight, 1)} kg` : "\u2014"}</strong><button data-step="${esc15(c2.goal_weight)}" data-d="0.5">+</button></div></div>
       ${Number.isFinite(toGoal) ? `<p class="togo">${Math.abs(toGoal) < 0.25 ? "P\xE5 m\xE5lv\xE6gten \u{1F389}" : toGoal > 0 ? `${fmt6(toGoal, 1)} kg til m\xE5let` : `${fmt6(-toGoal, 1)} kg under m\xE5let`}</p>` : ""}` : ""}
     </section>
   </div>
   <section class="panel choose">
     <div class="head"><span class="hicon"><ha-icon icon="mdi:food-drumstick"></ha-icon></span><div><h3>Foder og m\xE5l</h3><p>V\xE6lg foderet \u2013 kalorierne f\xF8lger med</p></div></div>
-    ${groups.map(([label2, list]) => `<div class="group"><span class="glabel">${label2}</span><div class="pills">${list.map((o) => `<button class="pill ${o === m.food ? "on" : ""}" data-select="${esc14(c2.food)}" data-option="${esc14(o)}"><b>${esc14(o.replace(/\s*\((?:voksen|adult)\)/i, ""))}</b><small>${fmt6(kcalFor(o, c2.food_kcal, NaN))} kcal</small></button>`).join("")}</div></div>`).join("")}
+    ${groups.map(([label2, list]) => `<div class="group"><span class="glabel">${label2}</span><div class="pills">${list.map((o) => `<button class="pill ${o === m.food ? "on" : ""}" data-select="${esc15(c2.food)}" data-option="${esc15(o)}"><b>${esc15(o.replace(/\s*\((?:voksen|adult)\)/i, ""))}</b><small>${fmt6(kcalFor(o, c2.food_kcal, NaN))} kcal</small></button>`).join("")}</div></div>`).join("")}
     ${c2.goal ? `<div class="seg">${(this._s(c2.goal)?.attributes?.options || []).map((o) => {
       const g = goalOf(o);
-      return `<button class="${o === this._s(c2.goal)?.state ? "on" : ""}" data-select="${esc14(c2.goal)}" data-option="${esc14(o)}"><ha-icon icon="${g.icon}"></ha-icon>${esc14(o)}</button>`;
+      return `<button class="${o === this._s(c2.goal)?.state ? "on" : ""}" data-select="${esc15(c2.goal)}" data-option="${esc15(o)}"><ha-icon icon="${g.icon}"></ha-icon>${esc15(o)}</button>`;
     }).join("")}</div>` : ""}
   </section>
   <section class="panel table">
-    <div class="head"><span class="hicon"><ha-icon icon="mdi:table-heart"></ha-icon></span><div><h3>M\xE6ngde efter v\xE6gt</h3><p>${esc14(m.food)} \xB7 ${esc14(m.goal.label.toLowerCase())}${m.goal.key === "lose" ? " (v\xE6gten = m\xE5lv\xE6gten)" : ""}</p></div></div>
-    <div class="rows">${rows.map((r) => `<div class="row ${near(r.kg) ? "now" : ""} ${goalNear(r.kg) ? "target" : ""}">
+    <div class="head"><span class="hicon"><ha-icon icon="mdi:table-heart"></ha-icon></span><div><h3>M\xE6ngde efter v\xE6gt</h3><p>${esc15(m.food)} \xB7 ${esc15(m.goal.label.toLowerCase())}${m.goal.key === "lose" ? " (v\xE6gten = m\xE5lv\xE6gten)" : ""}</p></div></div>
+    <div class="rows">${rows2.map((r) => `<div class="row ${near(r.kg) ? "now" : ""} ${goalNear(r.kg) ? "target" : ""}">
       <span class="kg">${r.kg} kg${near(r.kg) ? "<em>nu</em>" : goalNear(r.kg) ? "<em>m\xE5l</em>" : ""}</span>
       <span class="bar"><i style="width:${(r.grams / maxG * 100).toFixed(1)}%"></i><b>${r.grams} g</b></span>
       <span class="kcal">${fmt6(r.kcal)} kcal</span>
@@ -54458,8 +54791,8 @@ console.info(
 init_chart_hover();
 var VWH_VER = "3.2.0";
 var fmt7 = (v, d = 1) => (Number.isFinite(v) ? v : 0).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });
-var hhmm2 = (d) => `${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`;
-var esc15 = (v) => String(v ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
+var hhmm3 = (d) => `${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`;
+var esc16 = (v) => String(v ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
 var DIR8 = ["N", "N\xD8", "\xD8", "S\xD8", "S", "SV", "V", "NV"];
 var P = {
   sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
@@ -54542,7 +54875,7 @@ var bigIcon = (k, mp) => {
   else b = cloud(4, 0, 0.92);
   return `<svg viewBox="0 0 64 64" class="bi" aria-hidden="true">${defs}${b}</svg>`;
 };
-var CSS7 = `
+var CSS8 = `
 :host{display:block;--ink:#f4f1ea;--mut:rgba(244,241,234,.58);--faint:rgba(244,241,234,.32);--hair:rgba(244,241,234,.09);
   --gold:#e8c37e;--ice:#8ed1ff;--emer:#6be3a8;--coral:#ff9e7a;--red:#ff6b7d;--amber:#ffd27a;--vio:#b7a4ff;
   color:var(--ink);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
@@ -54770,7 +55103,7 @@ var ThWeatherCard = class extends HTMLElement {
       <text x="22" y="13.5" text-anchor="middle" font-size="5.5" fill="rgba(255,255,255,.55)" font-weight="700">N</text><g id="w-ndl" class="ndl"><path d="M22 9l3.5 13h-7Z" fill="#e8c37e"/><path d="M22 35l3.5-13h-7Z" fill="rgba(255,255,255,.3)"/></g><circle cx="22" cy="22" r="2" fill="#0c0e14"/></svg>`;
     const baro = `<svg class="vis" viewBox="0 0 44 44"><path d="M7 30a15 15 0 1 1 30 0" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4" stroke-linecap="round"/><path id="p-arc" class="ring" d="M7 30a15 15 0 1 1 30 0" fill="none" stroke="#b7a4ff" stroke-width="4" stroke-linecap="round" stroke-dasharray="47.1" stroke-dashoffset="47.1"/><g id="p-ndl" class="ndl" style="transform-origin:22px 30px"><path d="M22 30V17" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></g><circle cx="22" cy="30" r="2.4" fill="#fff"/></svg>`;
     const spark = `<div class="vis rr"><svg viewBox="0 0 44 44" id="rr-sp" style="display:block;width:100%;height:100%;overflow:visible"></svg></div>`;
-    this._r.innerHTML = `<style>${CSS7}</style><div class="c" id="c"><div class="sky" id="sky"></div>
+    this._r.innerHTML = `<style>${CSS8}</style><div class="c" id="c"><div class="sky" id="sky"></div>
       <div class="top"><div class="loc"><i></i><span id="loc">Vejret nu</span></div><div class="r" id="chips"></div></div>
       <div class="warns" id="warns"></div>
       <div class="main"><div class="now"><div id="bi"></div><div><div class="big" id="temp">\u2013</div></div><div style="min-width:0"><div class="cd" id="cd">\u2013</div><div class="meta" id="meta"></div></div></div>
@@ -54897,7 +55230,7 @@ var ThWeatherCard = class extends HTMLElement {
     const day0 = (this._daily || [])[0];
     const hi3 = this.pick(day0?.temperature, this.d("hojeste_temperatur_i_dag")), lo = this.pick(day0?.templow, this.d("laveste_temperatur_i_dag"));
     const st = this.s(this.PX + "temperatur");
-    this.set("loc", `Vejret nu${st?.attributes?.station ? " \xB7 " + st.attributes.station : ""}${st?.attributes?.m\u00E5lt ? " \xB7 m\xE5lt " + hhmm2(new Date(st.attributes.m\u00E5lt)) : ""}`);
+    this.set("loc", `Vejret nu${st?.attributes?.station ? " \xB7 " + st.attributes.station : ""}${st?.attributes?.m\u00E5lt ? " \xB7 m\xE5lt " + hhmm3(new Date(st.attributes.m\u00E5lt)) : ""}`);
     const nw2 = this.d("varsler"), lyn = this.d("lyn_sidste_30_min");
     this.set(
       "chips",
@@ -54987,11 +55320,11 @@ var ThWeatherCard = class extends HTMLElement {
           <path d="M${cx - rx} ${cy}A${rx} ${ry} 0 0 1 ${cx + rx} ${cy}Z" fill="url(#sa)" clip-path="url(#sc)" class="fi"/>
           <path d="M${cx - rx} ${cy}A${rx} ${ry} 0 0 1 ${cx + rx} ${cy}" fill="none" stroke="#e8c37e" stroke-width="2" clip-path="url(#sc)" class="draw"/>
           <line x1="6" y1="${cy}" x2="254" y2="${cy}" stroke="rgba(255,255,255,.14)"/>
-          <circle cx="${sx}" cy="${sy}" r="20" fill="url(#sg)" opacity=".55" class="pulse"/><circle cx="${sx}" cy="${sy}" r="7" fill="#fff3d0"/></svg><div class="row"><span>Sol op<b>${hhmm2(S.rise)}</b></span><span style="text-align:center">Dagslys<b>${Math.floor(dayLen / 60)} t ${Math.round(dayLen % 60)} m</b></span><span style="text-align:right">Sol ned<b>${hhmm2(S.set)}</b></span></div>`;
+          <circle cx="${sx}" cy="${sy}" r="20" fill="url(#sg)" opacity=".55" class="pulse"/><circle cx="${sx}" cy="${sy}" r="7" fill="#fff3d0"/></svg><div class="row"><span>Sol op<b>${hhmm3(S.rise)}</b></span><span style="text-align:center">Dagslys<b>${Math.floor(dayLen / 60)} t ${Math.round(dayLen % 60)} m</b></span><span style="text-align:right">Sol ned<b>${hhmm3(S.set)}</b></span></div>`;
     } else {
       const p = moonPhase(), idx = Math.round(p * 8) % 8, ill = Math.round((1 - Math.cos(2 * Math.PI * p)) / 2 * 100), tl = (S.nextRise - now) / 6e4;
       const nf4 = (0.5 - p + 1) % 1 * 29.53;
-      el.innerHTML = hdr("Natten", `sol op ${hhmm2(S.nextRise)}`) + `<div class="mn" style="margin-top:8px">${bigIcon("moon", p).replace('class="bi"', 'class="bi" style="width:72px"')}<div><b>${MOON[idx]}</b><small>${ill} % oplyst</small>
+      el.innerHTML = hdr("Natten", `sol op ${hhmm3(S.nextRise)}`) + `<div class="mn" style="margin-top:8px">${bigIcon("moon", p).replace('class="bi"', 'class="bi" style="width:72px"')}<div><b>${MOON[idx]}</b><small>${ill} % oplyst</small>
         <small>${nf4 < 1 ? "Fuldm\xE5ne i nat" : `Fuldm\xE5ne om ${Math.round(nf4)} dage`}</small><small>Lyst om ${Math.floor(tl / 60)} t ${Math.round(tl % 60)} m</small></div></div>`;
     }
   }
@@ -55082,7 +55415,7 @@ var ThWeatherCard = class extends HTMLElement {
       const t = typeof w === "string" ? w : w.headline || w.title || w.event || w.overskrift || w.type || "Varsel";
       const d = typeof w === "string" ? "" : w.description || w.beskrivelse || "", n = Number(w.level ?? w.niveau ?? w.severity_level ?? 1) || 1;
       const til = w.expires || w.ends || w.slut || w.til;
-      return `<div class="wn" style="--c:${lvl(n)}">${ico2("alert", 17, 1.8)}<div><b>${esc15(t)}</b>${esc15(String(d).slice(0, 180))}${til ? ` \xB7 til ${hhmm2(new Date(til))}` : ""}</div></div>`;
+      return `<div class="wn" style="--c:${lvl(n)}">${ico2("alert", 17, 1.8)}<div><b>${esc16(t)}</b>${esc16(String(d).slice(0, 180))}${til ? ` \xB7 til ${hhmm3(new Date(til))}` : ""}</div></div>`;
     }).join(""));
   }
   dTabs() {
@@ -55107,7 +55440,7 @@ var ThWeatherCard = class extends HTMLElement {
     if (this._dtk !== tk) {
       this._dtk = tk;
       this._dk = null;
-      this.$("dtabs").innerHTML = tabs.map((t) => `<button data-t="${t.id}" class="${t.id === this._dtab ? "on" : ""}"><ha-icon icon="${t.icon}"></ha-icon>${esc15(t.label)}</button>`).join("");
+      this.$("dtabs").innerHTML = tabs.map((t) => `<button data-t="${t.id}" class="${t.id === this._dtab ? "on" : ""}"><ha-icon icon="${t.icon}"></ha-icon>${esc16(t.label)}</button>`).join("");
       this.$("dtabs").querySelectorAll("button").forEach((b) => b.onclick = () => {
         this._dtab = b.dataset.t;
         try {
@@ -55151,14 +55484,14 @@ var ThWeatherCard = class extends HTMLElement {
     const a = st.attributes, u2 = a.unit_of_measurement || "";
     if (a.device_class === "timestamp") {
       const d = new Date(st.state), diff = (d - Date.now()) / 6e4, day2 = d.toDateString() === (/* @__PURE__ */ new Date()).toDateString();
-      return { v: `${day2 ? "" : d.toLocaleDateString("da-DK", { weekday: "short" }) + " "}${hhmm2(d)}`, u: "", sub: Math.abs(diff) < 1440 ? diff >= 0 ? `om ${diff < 60 ? Math.round(diff) + " min" : Math.floor(diff / 60) + " t " + Math.round(diff % 60) + " m"}` : `${-diff < 60 ? Math.round(-diff) + " min" : Math.floor(-diff / 60) + " t"} siden` : "", a };
+      return { v: `${day2 ? "" : d.toLocaleDateString("da-DK", { weekday: "short" }) + " "}${hhmm3(d)}`, u: "", sub: Math.abs(diff) < 1440 ? diff >= 0 ? `om ${diff < 60 ? Math.round(diff) + " min" : Math.floor(diff / 60) + " t " + Math.round(diff % 60) + " m"}` : `${-diff < 60 ? Math.round(-diff) + " min" : Math.floor(-diff / 60) + " t"} siden` : "", a };
     }
     const n = parseFloat(st.state);
     if (Number.isFinite(n) && String(+st.state) === String(n)) {
       const d = Math.abs(n) >= 100 || Number.isInteger(n) && !/°|mm|m\/s/.test(u2) ? 0 : 1;
       return { v: fmt7(n, d), n, u: u2, a };
     }
-    return { v: esc15(st.state), u: "", a };
+    return { v: esc16(st.state), u: "", a };
   }
   riskCol(p) {
     return p < 10 ? "var(--emer)" : p < 30 ? "var(--amber)" : p < 60 ? "var(--coral)" : "var(--red)";
@@ -55167,13 +55500,13 @@ var ThWeatherCard = class extends HTMLElement {
     const risk = /risiko/i.test(sec.title || "");
     let items = sec.items.map((it) => ({ it, x: this.val(it.entity) })).filter((o) => o.x);
     if (risk) items.sort((p, q) => (q.x.n ?? -1) - (p.x.n ?? -1));
-    if (!items.length) return `<div class="dsub">${esc15(sec.title)}</div><div class="dc" style="text-align:center;color:var(--mut)">Ingen data lige nu</div>`;
+    if (!items.length) return `<div class="dsub">${esc16(sec.title)}</div><div class="dc" style="text-align:center;color:var(--mut)">Ingen data lige nu</div>`;
     const src = items.find((o) => o.x.a.station || o.x.a.kilde)?.x.a;
-    return `<div class="dsub">${esc15(sec.title)}<span>${esc15(src?.station ? src.station + (src.afstand_km ? ` \xB7 ${fmt7(src.afstand_km, 0)} km` : "") : src?.kilde || "")}</span></div><div class="dg">${items.map(({ it, x }, i) => {
+    return `<div class="dsub">${esc16(sec.title)}<span>${esc16(src?.station ? src.station + (src.afstand_km ? ` \xB7 ${fmt7(src.afstand_km, 0)} km` : "") : src?.kilde || "")}</span></div><div class="dg">${items.map(({ it, x }, i) => {
       const a = x.a, isR = (risk || x.u === "%" && /risiko/i.test(it.name)) && Number.isFinite(x.n), c2 = isR ? this.riskCol(x.n) : "";
-      const extra = isR && a.tidspunkt && x.n >= 5 ? `mest sandsynligt kl. ${hhmm2(new Date(a.tidspunkt))}` : a.niveau_cm != null ? `${fmt7(a.niveau_cm, 0)} cm` : a.h\u00E6ndelse ? esc15(a.h\u00E6ndelse) : x.sub || (a.i_g\u00E5r != null ? `i g\xE5r ${fmt7(+a.i_g\u00E5r, 1)}` : "");
-      return `<div class="dc ${isR && x.n >= 30 ? "hot" : ""}" style="animation-delay:${Math.min(i * 30, 600)}ms;${c2 ? "--c:" + c2 : ""}"><div class="n"><ha-icon icon="${esc15(it.icon || a.icon || "mdi:information-outline")}"></ha-icon>${esc15(it.name)}</div>
-        <b${c2 ? ` style="color:${c2}"` : ""}>${x.v}${x.u ? `<small>${esc15(x.u)}</small>` : ""}</b>${isR ? `<div class="rb"><i style="width:${Math.max(2, Math.min(100, x.n))}%"></i></div>` : ""}${extra ? `<em>${extra}</em>` : ""}</div>`;
+      const extra = isR && a.tidspunkt && x.n >= 5 ? `mest sandsynligt kl. ${hhmm3(new Date(a.tidspunkt))}` : a.niveau_cm != null ? `${fmt7(a.niveau_cm, 0)} cm` : a.h\u00E6ndelse ? esc16(a.h\u00E6ndelse) : x.sub || (a.i_g\u00E5r != null ? `i g\xE5r ${fmt7(+a.i_g\u00E5r, 1)}` : "");
+      return `<div class="dc ${isR && x.n >= 30 ? "hot" : ""}" style="animation-delay:${Math.min(i * 30, 600)}ms;${c2 ? "--c:" + c2 : ""}"><div class="n"><ha-icon icon="${esc16(it.icon || a.icon || "mdi:information-outline")}"></ha-icon>${esc16(it.name)}</div>
+        <b${c2 ? ` style="color:${c2}"` : ""}>${x.v}${x.u ? `<small>${esc16(x.u)}</small>` : ""}</b>${isR ? `<div class="rb"><i style="width:${Math.max(2, Math.min(100, x.n))}%"></i></div>` : ""}${extra ? `<em>${extra}</em>` : ""}</div>`;
     }).join("")}</div>`;
   }
   dRadar() {
@@ -55199,7 +55532,7 @@ var ThWeatherCard = class extends HTMLElement {
         };
         n.src = st.attributes.entity_picture + (st.attributes.entity_picture.includes("?") ? "&" : "?") + "t=" + Math.floor(Date.now() / 3e5);
         const ts = new Date(st.state);
-        box.querySelector(".rt").textContent = `${k === "sat" ? "Satellit" : "Radar"} \xB7 ${isNaN(ts) ? "" : hhmm2(ts)} \xB7 DMI`;
+        box.querySelector(".rt").textContent = `${k === "sat" ? "Satellit" : "Radar"} \xB7 ${isNaN(ts) ? "" : hhmm3(ts)} \xB7 DMI`;
       }
       box.onclick = (ev2) => {
         if (ev2.target.closest(".rtabs")) return;
@@ -55223,18 +55556,18 @@ var ThWeatherCard = class extends HTMLElement {
     this.set("rcells", items.map((it, i) => {
       const x = this.val(it.entity);
       const near = /naermeste_regn/.test(it.entity);
-      return `<div class="dc" style="animation-delay:${i * 40}ms"><div class="n"><ha-icon icon="${esc15(it.icon || "mdi:information-outline")}"></ha-icon>${esc15(it.name)}</div><b>${x ? `${x.v}${x.u ? `<small>${esc15(x.u)}</small>` : ""}` : near ? '<small style="margin:0">ingen inden for 30 km</small>' : "\u2013"}</b></div>`;
+      return `<div class="dc" style="animation-delay:${i * 40}ms"><div class="n"><ha-icon icon="${esc16(it.icon || "mdi:information-outline")}"></ha-icon>${esc16(it.name)}</div><b>${x ? `${x.v}${x.u ? `<small>${esc16(x.u)}</small>` : ""}` : near ? '<small style="margin:0">ingen inden for 30 km</small>' : "\u2013"}</b></div>`;
     }).join(""));
   }
   dPollen() {
     const DA = { "no data": "Ingen data", none: "Ingen", "very low": "Meget lav", low: "Lav", moderate: "Moderat", high: "H\xF8j", "very high": "Meget h\xF8j" };
     const col = (n) => n <= 0 ? "rgba(255,255,255,.25)" : n <= 1 ? "var(--emer)" : n <= 2 ? "#b8e07a" : n <= 3 ? "var(--amber)" : n <= 4 ? "var(--coral)" : "var(--red)";
-    const rows = this.cfg.pollen.map((p) => ({ p, st: this._h.states[p.entity] })).filter((o) => o.st);
-    rows.sort((x, y) => (+y.st.attributes.index_value || 0) - (+x.st.attributes.index_value || 0));
-    return `<div class="dsub">Pollen \xB7 Google<span>i dag og de n\xE6ste dage</span></div><div class="pl">${rows.map(({ p, st }, i) => {
+    const rows2 = this.cfg.pollen.map((p) => ({ p, st: this._h.states[p.entity] })).filter((o) => o.st);
+    rows2.sort((x, y) => (+y.st.attributes.index_value || 0) - (+x.st.attributes.index_value || 0));
+    return `<div class="dsub">Pollen \xB7 Google<span>i dag og de n\xE6ste dage</span></div><div class="pl">${rows2.map(({ p, st }, i) => {
       const a = st.attributes, n = +a.index_value || 0, c2 = col(n);
       const fut = [["I morgen", a.tomorrow], ["Dag 3", a["day 3"]], ["Dag 4", a["day 4"]]].filter((f) => f[1] != null);
-      return `<div class="pr" style="--c:${c2};animation-delay:${i * 50}ms"><div><b>${esc15(p.name)}</b><small>${DA[String(st.state).toLowerCase()] || esc15(st.state)}${a.in_season === "True" || a.in_season === true ? " \xB7 i s\xE6son" : ""}</small></div>
+      return `<div class="pr" style="--c:${c2};animation-delay:${i * 50}ms"><div><b>${esc16(p.name)}</b><small>${DA[String(st.state).toLowerCase()] || esc16(st.state)}${a.in_season === "True" || a.in_season === true ? " \xB7 i s\xE6son" : ""}</small></div>
         <div class="pd">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= n ? "f" : ""}"></i>`).join("")}</div><div class="pf">${fut.map(([l, v]) => `<span style="--c:${col(+v)}"><i></i>${l}</span>`).join("")}</div></div>`;
     }).join("") || '<div class="dc">Ingen pollendata</div>'}</div>`;
   }
@@ -55305,7 +55638,7 @@ var ThWeatherCard = class extends HTMLElement {
         if (x > 4 && x < W3 - 4) {
           const dt = new Date(tt2);
           g += `<g class="fi"><line x1="${x}" y1="50" x2="${x}" y2="158" stroke="${col}" stroke-opacity=".55" stroke-dasharray="1 3"/><circle cx="${x}" cy="50" r="2.6" fill="${col}"/>
-          <text x="${x + 5}" y="53.5" font-size="9" fill="${col}" font-weight="600">${lbl2} ${hhmm2(dt)}</text></g>`;
+          <text x="${x + 5}" y="53.5" font-size="9" fill="${col}" font-weight="600">${lbl2} ${hhmm3(dt)}</text></g>`;
         }
       }
     }
@@ -55371,7 +55704,7 @@ init_entry_anim();
 var VERSION37 = "1.0.1";
 var H3 = 36e5;
 var DAY = 24 * H3;
-var DAYS2 = ["s\xF8n", "man", "tir", "ons", "tor", "fre", "l\xF8r"];
+var DAYS3 = ["s\xF8n", "man", "tir", "ons", "tor", "fre", "l\xF8r"];
 var C = {
   warm: "var(--warning-color,#f59e0b)",
   cold: "var(--info-color,#38bdf8)",
@@ -55404,7 +55737,7 @@ var KEY = {
   humidity: "luftfugtighed"
 };
 var CHARTS = ["temperature", "precipitation", "wind", "clouds", "atmosphere", "water", "pressure", "month"];
-var esc16 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var esc17 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var num8 = (v) => {
   const n = typeof v === "number" ? v : parseFloat(v);
   return Number.isFinite(n) ? n : null;
@@ -55582,8 +55915,8 @@ var HAWeatherChartsCard = class extends HTMLElement {
   }
   /** The hourly `timer` attribute of a forecast sensor as [t, value] for one field. */
   _timer(key2, field = "v") {
-    const rows = this._live(key2)?.attributes?.timer;
-    return Array.isArray(rows) ? rows.map((r) => [Date.parse(r.t), num8(r[field])]).filter(([t]) => Number.isFinite(t)) : [];
+    const rows2 = this._live(key2)?.attributes?.timer;
+    return Array.isArray(rows2) ? rows2.map((r) => [Date.parse(r.t), num8(r[field])]).filter(([t]) => Number.isFinite(t)) : [];
   }
   _fc(field, scale2 = 1) {
     return (this._forecast || []).map((f) => [Date.parse(f.datetime), num8(f[field]) == null ? null : num8(f[field]) * scale2]);
@@ -55624,7 +55957,7 @@ var HAWeatherChartsCard = class extends HTMLElement {
           significant_changes_only: false
         });
         const out = {};
-        for (const [id, rows] of Object.entries(res || {})) out[id] = rows.map((r) => [((r.lu ?? r.lc) || 0) * 1e3, num8(r.s)]).filter(([t, v]) => t && v != null);
+        for (const [id, rows2] of Object.entries(res || {})) out[id] = rows2.map((r) => [((r.lu ?? r.lc) || 0) * 1e3, num8(r.s)]).filter(([t, v]) => t && v != null);
         return out;
       } catch (e) {
         console.warn("HA Weather Charts: history", e);
@@ -55829,7 +56162,7 @@ var HAWeatherChartsCard = class extends HTMLElement {
   _render() {
     if (!this.shadowRoot || !this._config) return;
     if (!this._built) {
-      this.shadowRoot.innerHTML = `<style>${STYLE9}</style><ha-card><div class="wrap">${this._config.title ? `<h2 class="t">${esc16(this._config.title)}</h2>` : ""}<div class="grid"></div></div></ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${STYLE9}</style><ha-card><div class="wrap">${this._config.title ? `<h2 class="t">${esc17(this._config.title)}</h2>` : ""}<div class="grid"></div></div></ha-card>`;
       this.shadowRoot.querySelector(".grid").addEventListener("click", (e) => {
         const chip = e.target.closest("[data-chip]");
         if (!chip) return;
@@ -55922,7 +56255,7 @@ var HAWeatherChartsCard = class extends HTMLElement {
     const dayXs = [];
     for (let t = dayStart.getTime(); t <= to; t += DAY) {
       if (t > from) svg += `<line class="dl" x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="${y0}" y2="${y12}"/>`;
-      const label2 = ch.days ? `${new Date(t).getDate()}.` : `${DAYS2[new Date(t).getDay()]} ${new Date(t).getDate()}.`;
+      const label2 = ch.days ? `${new Date(t).getDate()}.` : `${DAYS3[new Date(t).getDay()]} ${new Date(t).getDate()}.`;
       const lx = ch.days ? X(t + DAY / 2) : X(Math.max(t, from)) + 4;
       if (!ch.days && t < from && from - t > 18 * H3) continue;
       if (!ch.days) dayXs.push(lx);
@@ -55959,8 +56292,8 @@ var HAWeatherChartsCard = class extends HTMLElement {
         if (p.length < 2) return;
         defs.push(`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".42"/><stop offset="1" stop-color="${s.color}" stop-opacity=".04"/></linearGradient>`);
         const line = smoothPath2(p);
-        const valid2 = p.filter(([, y]) => y != null);
-        svg += `<path d="${line}L${valid2[valid2.length - 1][0].toFixed(1)},${y12}L${valid2[0][0].toFixed(1)},${y12}Z" fill="url(#${id})"/><path class="ln" d="${line}" style="--c:${s.color};--w:1.4"/>`;
+        const valid3 = p.filter(([, y]) => y != null);
+        svg += `<path d="${line}L${valid3[valid3.length - 1][0].toFixed(1)},${y12}L${valid3[0][0].toFixed(1)},${y12}Z" fill="url(#${id})"/><path class="ln" d="${line}" style="--c:${s.color};--w:1.4"/>`;
       } else if (s.type === "bar" || s.type === "ghost") {
         const w = barW(s);
         const base = A.Y(Math.max(A.lo, 0));
@@ -55985,7 +56318,7 @@ var HAWeatherChartsCard = class extends HTMLElement {
     });
     if (heatH) ch.heat.forEach(([name, color, pts], r) => {
       const y = y12 + 24 + r * 13;
-      svg += `<text class="hl" x="${x0 - 6}" y="${y + 8.5}" text-anchor="end">${esc16(name)}</text>`;
+      svg += `<text class="hl" x="${x0 - 6}" y="${y + 8.5}" text-anchor="end">${esc17(name)}</text>`;
       const inPts = pts.filter((p) => p[0] >= from && p[0] <= to);
       const w = inPts.length > 1 ? Math.max(1, X(inPts[1][0]) - X(inPts[0][0])) : 6;
       for (const [t, v] of inPts) {
@@ -56000,9 +56333,9 @@ var HAWeatherChartsCard = class extends HTMLElement {
       svg += `<line class="now" x1="${x}" x2="${x}" y1="${y0 - 2}" y2="${y12}"/><text class="nowl" x="${x}" y="${y0 + 8}" text-anchor="middle">nu</text>`;
     }
     svg += `<line class="cross" x1="0" x2="0" y1="${y0}" y2="${y12}" style="display:none"/>`;
-    const legend = ch.series.map((s) => `<button type="button" class="chip${hidden[s.name] ? " off" : ""}" data-chip="${esc16(key2)}|${esc16(s.name)}" style="--c:${s.color}"><i class="${s.type}${s.dash ? " dash" : ""}"></i>${esc16(s.name)}</button>`).join("");
+    const legend = ch.series.map((s) => `<button type="button" class="chip${hidden[s.name] ? " off" : ""}" data-chip="${esc17(key2)}|${esc17(s.name)}" style="--c:${s.color}"><i class="${s.type}${s.dash ? " dash" : ""}"></i>${esc17(s.name)}</button>`).join("");
     const empty = !L && !R3;
-    return `<header><div><h3>${esc16(ch.title)}</h3><p>${esc16(ch.sub || "")}</p></div><span class="unit">${esc16(ch.unit)}${ch.right ? ` \xB7 ${esc16(ch.right.unit)}` : ""}</span></header>
+    return `<header><div><h3>${esc17(ch.title)}</h3><p>${esc17(ch.sub || "")}</p></div><span class="unit">${esc17(ch.unit)}${ch.right ? ` \xB7 ${esc17(ch.right.unit)}` : ""}</span></header>
       ${empty ? `<div class="empty">Ingen data endnu</div>` : `<svg viewBox="0 0 ${W3} ${Hh}" width="${W3}" height="${Hh}" data-x0="${x0}" data-x1="${x12}" data-from="${from}" data-to="${to}"><defs>${defs.join("")}</defs>${svg}</svg>`}
       <div class="tip" hidden></div><div class="legend">${legend}</div>`;
   }
@@ -56026,24 +56359,24 @@ var HAWeatherChartsCard = class extends HTMLElement {
         }
         return best && Math.abs(best[0] - t) <= Math.max(2 * H3, (to - from) / 40) ? best : null;
       };
-      const rows = ch.series.filter((s) => !hidden[s.name]).map((s) => {
+      const rows2 = ch.series.filter((s) => !hidden[s.name]).map((s) => {
         const unit = (s.axis || "left") === "right" ? ch.right.unit : ch.unit;
         const d = (s.axis || "left") === "right" ? ch.right.d : ch.d;
         if (s.type === "band" || s.type === "range") {
           const p3 = near((s.band || s.range).map(([tt2, a, b]) => [tt2, a, b]));
-          return p3 ? `<span style="--c:${s.color}"><i></i>${esc16(s.name)}<b>${fmt8(p3[1], d)}\u2013${fmt8(p3[2], d)} ${esc16(unit)}</b></span>` : "";
+          return p3 ? `<span style="--c:${s.color}"><i></i>${esc17(s.name)}<b>${fmt8(p3[1], d)}\u2013${fmt8(p3[2], d)} ${esc17(unit)}</b></span>` : "";
         }
         const p = near(s.points);
-        return p ? `<span style="--c:${s.color}"><i></i>${esc16(s.name)}<b>${fmt8(p[1], d)} ${esc16(unit)}</b></span>` : "";
+        return p ? `<span style="--c:${s.color}"><i></i>${esc17(s.name)}<b>${fmt8(p[1], d)} ${esc17(unit)}</b></span>` : "";
       }).filter(Boolean);
       for (const [name, color, pts] of ch.heat || []) {
         const p = near(pts);
-        if (p) rows.push(`<span style="--c:${color}"><i></i>${esc16(name)} skyer<b>${fmt8(p[1], 0)} %</b></span>`);
+        if (p) rows2.push(`<span style="--c:${color}"><i></i>${esc17(name)} skyer<b>${fmt8(p[1], 0)} %</b></span>`);
       }
       const when2 = new Date(t);
-      const head2 = ch.days ? `${DAYS2[when2.getDay()]} ${when2.getDate()}.${when2.getMonth() + 1}.` : `${DAYS2[when2.getDay()]} ${when2.getDate()}. kl. ${hh(t)}.${String(Math.round(when2.getMinutes() / 10) * 10 % 60).padStart(2, "0")}`;
+      const head2 = ch.days ? `${DAYS3[when2.getDay()]} ${when2.getDate()}.${when2.getMonth() + 1}.` : `${DAYS3[when2.getDay()]} ${when2.getDate()}. kl. ${hh(t)}.${String(Math.round(when2.getMinutes() / 10) * 10 % 60).padStart(2, "0")}`;
       const tip = panel.querySelector(".tip");
-      tip.innerHTML = `<em>${head2}</em>${rows.join("") || "<span>Ingen v\xE6rdier</span>"}`;
+      tip.innerHTML = `<em>${head2}</em>${rows2.join("") || "<span>Ingen v\xE6rdier</span>"}`;
       tip.hidden = false;
       const left2 = e.clientX - panel.getBoundingClientRect().left;
       tip.style.left = `${Math.min(Math.max(8, left2 + 14), panel.clientWidth - tip.offsetWidth - 8)}px`;
@@ -56295,11 +56628,11 @@ var HaHomeRoomOverviewCard = class extends HTMLElement {
     const temp = this._number(room.temperature);
     const humidity = this._number(room.humidity);
     const light = this._state(room.light)?.state === "on";
-    const presence = room.presence ? this._active(room.presence) : false;
+    const presence2 = room.presence ? this._active(room.presence) : false;
     const open = room.opening ? this._active(room.opening) : false;
     const alert2 = room.alert ? room.alert.above != null ? (this._number(room.alert.entity) ?? 0) > room.alert.above : this._active(room.alert.entity) : false;
     const humidityCritical = humidity != null && !room.outdoor && humidity >= (room.humidity_critical ?? 70);
-    return { temp, humidity, light, presence, open, alert: alert2, humidityCritical };
+    return { temp, humidity, light, presence: presence2, open, alert: alert2, humidityCritical };
   }
   _sparkline(entity) {
     const points = this._history.get(entity) || [];
@@ -56530,7 +56863,7 @@ try {
 } catch (_) {
 }
 var arr = (value) => Array.isArray(value) ? value : value == null || value === "" ? [] : [value];
-var esc17 = (value) => String(value ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var esc18 = (value) => String(value ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var clamp3 = (value, min, max) => Math.min(max, Math.max(min, value));
 var item = (value) => typeof value === "string" ? { entity: value } : { ...value || {} };
 function kelvinRgb(kelvin) {
@@ -56971,9 +57304,9 @@ var HaHomeRoomOverviewCard2 = class extends HTMLElement {
       if (parsed && typeof parsed === "object") Object.values(parsed).forEach((x) => values.push(Number(x?.battery)));
     }
     arr(room.batteries).forEach((id) => values.push(this._num(id)));
-    const valid2 = values.filter((v) => Number.isFinite(v));
-    if (!valid2.length) return null;
-    const min = Math.min(...valid2);
+    const valid3 = values.filter((v) => Number.isFinite(v));
+    if (!valid3.length) return null;
+    const min = Math.min(...valid3);
     return min <= (room.battery_low ?? this.config.battery_low ?? 15) ? Math.round(min) : null;
   }
   _statusChip(cfg, index) {
@@ -57061,14 +57394,14 @@ var HaHomeRoomOverviewCard2 = class extends HTMLElement {
         return { text: `${label2}${Number.isFinite(wind) ? ` \xB7 ${this._fmt(wind, 0)} ${unit}` : ""}`, cls: "weather" };
       }
     }
-    const presence = this._state(room.presence);
-    if (presence) {
-      if (DEAD6.has(presence.state)) return { text: "Sensor offline", cls: "off" };
-      const motion = presence.attributes?.device_class === "motion";
+    const presence2 = this._state(room.presence);
+    if (presence2) {
+      if (DEAD6.has(presence2.state)) return { text: "Sensor offline", cls: "off" };
+      const motion = presence2.attributes?.device_class === "motion";
       if (ctx.present) return { text: motion ? "Bev\xE6gelse nu" : "Aktivitet nu", cls: "live" };
-      const since = this._since(presence);
-      if (since != null && since < 2) return { text: motion ? "Stille lige nu" : "Lige forladt", cls: "" };
-      return { text: since == null ? motion ? "Stille" : "Tomt" : `${motion ? "Stille" : "Tomt"} i ${this._dur(since)}`, cls: "" };
+      const since2 = this._since(presence2);
+      if (since2 != null && since2 < 2) return { text: motion ? "Stille lige nu" : "Lige forladt", cls: "" };
+      return { text: since2 == null ? motion ? "Stille" : "Tomt" : `${motion ? "Stille" : "Tomt"} i ${this._dur(since2)}`, cls: "" };
     }
     const info = this._state(room.info);
     if (info && !DEAD6.has(info.state)) {
@@ -57085,8 +57418,8 @@ var HaHomeRoomOverviewCard2 = class extends HTMLElement {
     const light = this._state(room.light);
     const lightOn = light?.state === "on";
     const level2 = lightOn ? clamp3(Math.round((light.attributes?.brightness ?? 255) / 2.55), 1, 100) : 0;
-    const presence = this._state(room.presence);
-    const present = !!presence && PRESENT_STATES.has(presence.state);
+    const presence2 = this._state(room.presence);
+    const present = !!presence2 && PRESENT_STATES.has(presence2.state);
     const climate = this._state(room.climate);
     const target2 = Number(climate?.attributes?.temperature);
     const open = this._openParts(room);
@@ -57118,7 +57451,7 @@ var HaHomeRoomOverviewCard2 = class extends HTMLElement {
   _build() {
     const cols = clamp3(Number(this.config.desktop_columns) || 4, 2, 6);
     this.shadowRoot.innerHTML = `<style>${STYLE10}</style><section class="shell" style="--cols:${cols}">
-      <header class="top"><div class="intro"><div class="eyebrow"><i class="live"></i>${esc17(this.config.eyebrow || "Hjemmet lige nu")}</div><h1>${esc17(this.config.title || "Alle rum")}</h1><div class="sub"></div></div>
+      <header class="top"><div class="intro"><div class="eyebrow"><i class="live"></i>${esc18(this.config.eyebrow || "Hjemmet lige nu")}</div><h1>${esc18(this.config.title || "Alle rum")}</h1><div class="sub"></div></div>
       <div class="pills">${PILLS.map((p) => `<button class="pill" type="button" data-pill="${p.key}"${p.filter ? ` data-filter="${p.key}" aria-pressed="false" title="Fremh\xE6v rum"` : ' tabindex="-1"'}><span class="pi"><ha-icon icon="${p.icon}"></ha-icon></span><span><b>\u2013</b><small>${p.label}${p.key === "temp" ? "<em></em>" : ""}</small></span></button>`).join("")}</div></header>
       <div class="grid">${this._rooms.map((room) => this._tileHtml(room)).join("")}</div></section>`;
     const root = this.shadowRoot;
@@ -57138,16 +57471,16 @@ var HaHomeRoomOverviewCard2 = class extends HTMLElement {
   }
   _tileHtml(room) {
     const id = `hro-g${room.index}`;
-    const actions = room.actions.map((a, i) => `<button class="btn act${i >= 2 ? " opt" : ""}" type="button" data-a="${i}"><ha-icon icon="${esc17(a.icon || "mdi:gesture-tap")}"></ha-icon><span class="arm"></span></button>`).join("");
-    return `<article class="tile" style="--i:${room.index};--accent:${esc17(room.accent || "var(--brand)")}" role="button" tabindex="0" aria-label="${esc17(`\xC5bn ${room.name || "rum"}`)}">
+    const actions = room.actions.map((a, i) => `<button class="btn act${i >= 2 ? " opt" : ""}" type="button" data-a="${i}"><ha-icon icon="${esc18(a.icon || "mdi:gesture-tap")}"></ha-icon><span class="arm"></span></button>`).join("");
+    return `<article class="tile" style="--i:${room.index};--accent:${esc18(room.accent || "var(--brand)")}" role="button" tabindex="0" aria-label="${esc18(`\xC5bn ${room.name || "rum"}`)}">
       <div class="glow"></div>
       <svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="s0"/><stop offset="1" class="s1"/></linearGradient></defs><path class="area" fill="url(#${id})"/><polyline class="stroke"/></svg>
       <div class="in">
-        <div class="head"><div class="badge"><span class="rings"><i></i><i></i></span><ha-icon icon="${esc17(room.icon || "mdi:home-outline")}"></ha-icon></div>
-          <div class="ident"><div class="name">${esc17(room.name || "Rum")}</div><div class="line"><i class="dot"></i><span class="lt"></span></div></div>
+        <div class="head"><div class="badge"><span class="rings"><i></i><i></i></span><ha-icon icon="${esc18(room.icon || "mdi:home-outline")}"></ha-icon></div>
+          <div class="ident"><div class="name">${esc18(room.name || "Rum")}</div><div class="line"><i class="dot"></i><span class="lt"></span></div></div>
           <div class="clim"><div class="temp"><span class="tv">\u2013</span><span class="tu">\xB0</span><ha-icon class="trend"></ha-icon></div><div class="meta"><span class="hum"><ha-icon icon="mdi:water-percent"></ha-icon><b></b></span><span class="tgt"><ha-icon icon="mdi:thermostat"></ha-icon><b></b></span></div></div></div>
         <div class="chips"></div>
-        <div class="acts">${room.light ? `<button class="btn light" type="button"><span class="lf"></span><ha-icon icon="mdi:lightbulb-outline"></ha-icon><span class="ll">${esc17(room.light_name || "Lys")}</span><span class="lv"></span></button>` : ""}${actions}${room.room_off ? `<button class="btn off" type="button" aria-label="Sluk rummet" title="Sluk rummet (lys og medier)"><ha-icon icon="mdi:power"></ha-icon></button>` : ""}</div>
+        <div class="acts">${room.light ? `<button class="btn light" type="button"><span class="lf"></span><ha-icon icon="mdi:lightbulb-outline"></ha-icon><span class="ll">${esc18(room.light_name || "Lys")}</span><span class="lv"></span></button>` : ""}${actions}${room.room_off ? `<button class="btn off" type="button" aria-label="Sluk rummet" title="Sluk rummet (lys og medier)"><ha-icon icon="mdi:power"></ha-icon></button>` : ""}</div>
       </div></article>`;
   }
   _refs(el, room) {
@@ -57508,13 +57841,13 @@ var HaHomeRoomOverviewCard2 = class extends HTMLElement {
       let series;
       try {
         const result = await this._hass.callWS({ type: "history/history_during_period", start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: true });
-        series = Object.entries(result || {}).map(([id, rows]) => [id, rows.map((r) => ({ v: Number(r.s), t: (r.lu ?? r.lc) * 1e3 }))]);
+        series = Object.entries(result || {}).map(([id, rows2]) => [id, rows2.map((r) => ({ v: Number(r.s), t: (r.lu ?? r.lc) * 1e3 }))]);
       } catch (_) {
         const data = await this._hass.callApi("GET", `history/period/${new Date(start).toISOString()}?filter_entity_id=${encodeURIComponent(ids.join(","))}&minimal_response&no_attributes&significant_changes_only`);
-        series = (data || []).filter((rows) => rows?.length).map((rows) => [rows[0].entity_id, rows.map((r) => ({ v: Number(r.state), t: Date.parse(r.last_changed || r.last_updated) }))]);
+        series = (data || []).filter((rows2) => rows2?.length).map((rows2) => [rows2[0].entity_id, rows2.map((r) => ({ v: Number(r.state), t: Date.parse(r.last_changed || r.last_updated) }))]);
       }
-      for (const [id, rows] of series) {
-        const points = rows.filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t)).sort((a, b) => a.t - b.t);
+      for (const [id, rows2] of series) {
+        const points = rows2.filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t)).sort((a, b) => a.t - b.t);
         const step = Math.max(1, Math.ceil(points.length / 90));
         this._history.set(id, points.filter((_, i) => i % step === 0 || i === points.length - 1));
       }
@@ -58005,8 +58338,8 @@ var HourlyWeatherScrollCard = class extends HTMLElement {
   }
   _render() {
     const entity = this._hass?.states?.[this._entityId];
-    const rows = entity?.attributes?.hourly_forecast;
-    const forecast = Array.isArray(rows) ? rows.filter((row) => new Date(row.datetime).getTime() >= Date.now() - 36e5).slice(0, 24) : [];
+    const rows2 = entity?.attributes?.hourly_forecast;
+    const forecast = Array.isArray(rows2) ? rows2.filter((row) => new Date(row.datetime).getTime() >= Date.now() - 36e5).slice(0, 24) : [];
     this.shadowRoot.innerHTML = `
       <style>
         :host { display: block; }
@@ -60041,7 +60374,7 @@ var HACameraHubCard = class _HACameraHubCard extends HTMLElement {
         const id = series.find((row) => row.entity_id)?.entity_id;
         if (id) byEntity.set(id, series);
       }
-      const events = [];
+      const events2 = [];
       for (const cam of this._cameras) {
         for (const source of cam.event_sources || []) {
           const series = byEntity.get(source.id) || [];
@@ -60051,7 +60384,7 @@ var HACameraHubCard = class _HACameraHubCard extends HTMLElement {
             if (Number.isNaN(d.getTime())) continue;
             const eventType = row.attributes?.event_type || source.fallbackType;
             if (!eventType) continue;
-            events.push({
+            events2.push({
               ts: d.getTime(),
               iso: ts,
               cameraKey: cam.key,
@@ -60064,7 +60397,7 @@ var HACameraHubCard = class _HACameraHubCard extends HTMLElement {
         }
       }
       const combined = /* @__PURE__ */ new Map();
-      for (const event of [...events, ...this._events]) {
+      for (const event of [...events2, ...this._events]) {
         const fallbackKey = `${event.cameraKey}:${event.ts}:${event.type}`;
         const existing = combined.get(fallbackKey);
         const merged = existing ? { ...existing, ...event, eventId: event.eventId || existing.eventId } : event;
@@ -61195,7 +61528,7 @@ var PI = {
   plus: '<path d="M6 12h12M12 6v12"/>'
 };
 var pi2 = (k, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PI[k]}</svg>`;
-var CSS8 = `
+var CSS9 = `
 :host{display:block;position:relative;color:#f4f1ea;--gold:#e8c37e;--mut:rgba(244,241,234,.56);--hair:rgba(244,241,234,.09);--red:#ff4d63;outline:none;-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box}
 .stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--hair);touch-action:manipulation;cursor:pointer}
@@ -61275,7 +61608,7 @@ var ThProtectPlayer = class extends HTMLElement {
   constructor() {
     super();
     this._r = this.attachShadow({ mode: "open" });
-    this._r.innerHTML = `<style>${CSS8}</style>${HTML}`;
+    this._r.innerHTML = `<style>${CSS9}</style>${HTML}`;
     this._cache = /* @__PURE__ */ new Map();
     this._bytes = 0;
     this._gen = 0;
@@ -64917,12 +65250,12 @@ var HaLicensePlateCard = class extends HTMLElement {
     if (!this._built) this._build();
     this._ensurePlayButton();
     const state2 = hass.states[this.config.entity];
-    const events = Array.isArray(state2?.attributes?.events) ? state2.attributes.events : [];
-    const sig = JSON.stringify(events.slice(0, 10).map((x) => [x.event_id, x.plate, x.known_name]));
+    const events2 = Array.isArray(state2?.attributes?.events) ? state2.attributes.events : [];
+    const sig = JSON.stringify(events2.slice(0, 10).map((x) => [x.event_id, x.plate, x.known_name]));
     if (sig !== this._sig) {
       this._sig = sig;
-      this._events = events;
-      if (!events.some((x) => x.event_id === this._selected)) this._selected = events[0]?.event_id || null;
+      this._events = events2;
+      if (!events2.some((x) => x.event_id === this._selected)) this._selected = events2[0]?.event_id || null;
       this._renderList();
       this._renderSelected();
     }
@@ -65142,12 +65475,12 @@ var HaPersonDetectionCard = class extends HTMLElement {
     this._hass = hass;
     if (!this._built) this._build();
     const state2 = hass.states[this.config.entity];
-    const events = Array.isArray(state2?.attributes?.events) ? state2.attributes.events : [];
-    const sig = JSON.stringify(events.slice(0, 10).map((x) => [x.event_id, x.camera, x.known_name]));
+    const events2 = Array.isArray(state2?.attributes?.events) ? state2.attributes.events : [];
+    const sig = JSON.stringify(events2.slice(0, 10).map((x) => [x.event_id, x.camera, x.known_name]));
     if (sig !== this._sig) {
       this._sig = sig;
-      this._events = events;
-      if (!events.some((x) => x.event_id === this._selected)) this._selected = events[0]?.event_id || null;
+      this._events = events2;
+      if (!events2.some((x) => x.event_id === this._selected)) this._selected = events2[0]?.event_id || null;
       this._renderList();
       this._renderSelected();
     }
@@ -65731,7 +66064,7 @@ var HaSecurityCenterCard = class extends HTMLElement {
   // vigtige, resten er information … Ajax skal stadig være der, men behøver ikke så stor en plads").
   _render() {
     if (!this.shadowRoot || !this.config || !this._hass) return;
-    const C3 = this.config, esc31 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+    const C3 = this.config, esc32 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
     const primary = this._s(C3.primary_alarm), secondary = this._s(C3.secondary_alarm);
     const info = this._alarmInfo(primary?.state), secInfo = this._alarmInfo(secondary?.state), mode = info[3];
     const num13 = (id) => {
@@ -65763,9 +66096,9 @@ var HaSecurityCenterCard = class extends HTMLElement {
     const lockCard = (x, i) => {
       const act = x.cls === "locked" ? "unlock" : "lock";
       const label2 = x.cls === "err" ? x.state === "jammed" ? "Blokeret" : x.fault ? "Radiofejl" : "Ikke tilg\xE6ngelig" : x.moving ? x.state === "unlocking" || x.state !== "locking" && x.cls === "locked" ? "L\xE5ser op \u2026" : "L\xE5ser \u2026" : x.cls === "locked" ? "L\xE5st" : "Ul\xE5st";
-      const slide = x.cls === "err" ? `<button class="errbtn" data-more="${esc31(x.entity)}"><ha-icon icon="mdi:alert-circle-outline"></ha-icon>Tjek l\xE5sen</button>` : `<div class="slide range-slider ${act}${x.moving ? " busy" : ""}" data-slide="${esc31(x.entity)}" data-act="${act}" style="--k:0"><i class="fill"></i><span class="txt">${x.moving ? label2 : act === "unlock" ? "Skub for at l\xE5se op" : "Skub for at l\xE5se"}<b>\u203A\u203A\u203A</b></span><button class="thumb" aria-label="${act === "unlock" ? "L\xE5s op" : "L\xE5s"} ${esc31(x.name)}"><ha-icon icon="${x.moving ? "mdi:loading" : act === "unlock" ? "mdi:lock-open-variant" : "mdi:lock"}"></ha-icon></button></div>`;
+      const slide = x.cls === "err" ? `<button class="errbtn" data-more="${esc32(x.entity)}"><ha-icon icon="mdi:alert-circle-outline"></ha-icon>Tjek l\xE5sen</button>` : `<div class="slide range-slider ${act}${x.moving ? " busy" : ""}" data-slide="${esc32(x.entity)}" data-act="${act}" style="--k:0"><i class="fill"></i><span class="txt">${x.moving ? label2 : act === "unlock" ? "Skub for at l\xE5se op" : "Skub for at l\xE5se"}<b>\u203A\u203A\u203A</b></span><button class="thumb" aria-label="${act === "unlock" ? "L\xE5s op" : "L\xE5s"} ${esc32(x.name)}"><ha-icon icon="${x.moving ? "mdi:loading" : act === "unlock" ? "mdi:lock-open-variant" : "mdi:lock"}"></ha-icon></button></div>`;
       return `<article class="lk ${x.cls}${x.moving ? " moving" : ""}" style="--i:${i}">
-        <div class="lkh" data-more="${esc31(x.entity)}">${pad8(x.cls)}<div class="lkt"><span>${esc31(x.name)}</span><b>${label2}</b><small>${x.since}</small></div>
+        <div class="lkh" data-more="${esc32(x.entity)}">${pad8(x.cls)}<div class="lkt"><span>${esc32(x.name)}</span><b>${label2}</b><small>${x.since}</small></div>
           <div class="lkm">${Number.isFinite(x.bat) ? `<em class="${x.bat <= 20 ? "low" : ""}"><ha-icon icon="${x.bat <= 20 ? "mdi:battery-alert-variant-outline" : x.bat <= 50 ? "mdi:battery-50" : "mdi:battery"}"></ha-icon>${x.bat} %</em>` : ""}</div></div>
         ${slide}</article>`;
     };
@@ -65778,12 +66111,12 @@ var HaSecurityCenterCard = class extends HTMLElement {
     <div class="score" style="--p:${(secure / total).toFixed(3)}"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="${R3}"/><circle class="fg" cx="50" cy="50" r="${R3}" stroke-dasharray="${(secure / total * CC).toFixed(1)} ${CC.toFixed(1)}"/></svg><div><b>${secure}/${total}</b><span>sikret</span></div></div>
   </header>
   <div class="hero">
-    <div class="shield" data-more="${esc31(C3.primary_alarm)}"><i class="r r1"></i><i class="r r2"></i><i class="r r3"></i><i class="sweep"></i><div class="core"><ha-icon icon="${info[2]}"></ha-icon></div></div>
+    <div class="shield" data-more="${esc32(C3.primary_alarm)}"><i class="r r1"></i><i class="r r2"></i><i class="r r3"></i><i class="sweep"></i><div class="core"><ha-icon icon="${info[2]}"></ha-icon></div></div>
     <div class="hb">
-      <span class="brand">${esc31(C3.primary_alarm_name)}</span>
+      <span class="brand">${esc32(C3.primary_alarm_name)}</span>
       <h2>${info[0]}</h2>
       <p>${info[1]} \xB7 ${this._ago(primary?.last_changed)}</p>
-      <div class="modes">${modes.map(([st, lbl2, ic2, script]) => `<button class="mode${primary?.state === st ? " on" : ""}${!script ? " dis" : ""}" ${script && primary?.state !== st ? `data-hold="${esc31(script)}"` : ""} data-label="${lbl2}" style="--mc:var(--c-${st})"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/></svg><ha-icon icon="${ic2}"></ha-icon><span>${lbl2}</span></button>`).join("")}</div>
+      <div class="modes">${modes.map(([st, lbl2, ic2, script]) => `<button class="mode${primary?.state === st ? " on" : ""}${!script ? " dis" : ""}" ${script && primary?.state !== st ? `data-hold="${esc32(script)}"` : ""} data-label="${lbl2}" style="--mc:var(--c-${st})"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/></svg><ha-icon icon="${ic2}"></ha-icon><span>${lbl2}</span></button>`).join("")}</div>
       <div class="hint" data-hint>Hold en knap inde for at skifte</div>
     </div>
   </div>
@@ -65791,11 +66124,11 @@ var HaSecurityCenterCard = class extends HTMLElement {
   <div class="locks">${locks.map(lockCard).join("")}</div>
   <div class="sh"><h3>Overblik</h3><span>${offline ? `${offline} sensor${offline > 1 ? "er" : ""} offline` : "Alle sensorer online"}</span></div>
   <div class="info">
-    ${C3.secondary_alarm ? `<button class="ic ajax m2-${secInfo[3]}" data-more="${esc31(C3.secondary_alarm)}"><ha-icon icon="${secInfo[2]}"></ha-icon><div><span>${esc31(C3.secondary_alarm_name)}</span><b>${secInfo[0]}</b></div></button>` : ""}
-    ${contacts.map((x) => `<button class="ic c-${x.cls}" data-more="${esc31(x.entity)}"><ha-icon icon="${esc31(x.icon || "mdi:lock-check-outline")}"></ha-icon><div><span>${esc31(x.name)}</span><b>${x.cls === "locked" ? "L\xE5st" : stateTxt(x.cls)}${Number.isFinite(x.bat) ? ` \xB7 ${x.bat} %` : ""}</b></div></button>`).join("")}
-    <button class="ic op ${opens.length ? "c-open" : "c-locked"}" ${C3.openings_path ? `data-nav="${esc31(C3.openings_path)}"` : ""}><ha-icon icon="${opens.length ? "mdi:window-open-variant" : "mdi:check-decagram"}"></ha-icon><div><span>Vinduer og d\xF8re</span><b>${opens.length ? `${opens.length} \xE5ben${opens.length > 1 ? "e" : ""}` : "Alt er lukket"}</b></div></button>
+    ${C3.secondary_alarm ? `<button class="ic ajax m2-${secInfo[3]}" data-more="${esc32(C3.secondary_alarm)}"><ha-icon icon="${secInfo[2]}"></ha-icon><div><span>${esc32(C3.secondary_alarm_name)}</span><b>${secInfo[0]}</b></div></button>` : ""}
+    ${contacts.map((x) => `<button class="ic c-${x.cls}" data-more="${esc32(x.entity)}"><ha-icon icon="${esc32(x.icon || "mdi:lock-check-outline")}"></ha-icon><div><span>${esc32(x.name)}</span><b>${x.cls === "locked" ? "L\xE5st" : stateTxt(x.cls)}${Number.isFinite(x.bat) ? ` \xB7 ${x.bat} %` : ""}</b></div></button>`).join("")}
+    <button class="ic op ${opens.length ? "c-open" : "c-locked"}" ${C3.openings_path ? `data-nav="${esc32(C3.openings_path)}"` : ""}><ha-icon icon="${opens.length ? "mdi:window-open-variant" : "mdi:check-decagram"}"></ha-icon><div><span>Vinduer og d\xF8re</span><b>${opens.length ? `${opens.length} \xE5ben${opens.length > 1 ? "e" : ""}` : "Alt er lukket"}</b></div></button>
   </div>
-  ${opens.length ? `<div class="opens">${opens.map((x, i) => `<button class="oc" style="--i:${i}" data-more="${esc31(x.entity)}"><i></i>${esc31(x.name)}<small>${x.since}</small></button>`).join("")}</div>` : ""}
+  ${opens.length ? `<div class="opens">${opens.map((x, i) => `<button class="oc" style="--i:${i}" data-more="${esc32(x.entity)}"><i></i>${esc32(x.name)}<small>${x.since}</small></button>`).join("")}</div>` : ""}
 </section>`);
     this._entryRendered();
   }
@@ -68222,7 +68555,7 @@ console.info(
 
 // src/cards/ha-tts-center-card/ha-tts-center-card.js
 var VERSION51 = "0.1.0";
-var DAYS3 = [["mon", "Man"], ["tue", "Tir"], ["wed", "Ons"], ["thu", "Tor"], ["fri", "Fre"], ["sat", "L\xF8r"], ["sun", "S\xF8n"]];
+var DAYS4 = [["mon", "Man"], ["tue", "Tir"], ["wed", "Ons"], ["thu", "Tor"], ["fri", "Fre"], ["sat", "L\xF8r"], ["sun", "S\xF8n"]];
 var HATtsCenterCard = class _HATtsCenterCard extends HTMLElement {
   constructor() {
     super();
@@ -68232,7 +68565,7 @@ var HATtsCenterCard = class _HATtsCenterCard extends HTMLElement {
     this._timer = 0;
   }
   static getStubConfig() {
-    return { title: "Taleudsendelse", subtitle: "Send beskeder nu eller planl\xE6g dem", message_entity: "input_text.tts_message", volume_entity: "input_number.tts_volume", target_entity: "input_select.tts_target", send_script: "script.tts_send_valgt_enhed_volume", animation: true, presets: [{ label: "Vi spiser snart", message: "Hey, vi spiser lige om lidt. Kom du bare.", icon: "mdi:food" }, { label: "Tid til at sove", message: "Nu er det tid til at g\xE5 i seng. Ud og b\xF8rste bisser.", icon: "mdi:bed" }, { label: "Tag telefonen", message: "Kan du lige tage telefonen?", icon: "mdi:phone" }], plans: [1, 2, 3].map((n) => ({ name: `Plan ${n}`, enabled_entity: `input_boolean.tts_plan_${n}_enabled`, message_entity: `input_text.tts_plan_${n}_message`, time_entity: `input_datetime.tts_plan_${n}_time`, volume_entity: `input_number.tts_plan_${n}_volume`, target_1_entity: `input_select.tts_plan_${n}_target_1`, target_2_entity: `input_select.tts_plan_${n}_target_2`, target_3_entity: `input_select.tts_plan_${n}_target_3`, ...Object.fromEntries(DAYS3.map(([key2]) => [`${key2}_entity`, `input_boolean.tts_plan_${n}_${key2}`])) })) };
+    return { title: "Taleudsendelse", subtitle: "Send beskeder nu eller planl\xE6g dem", message_entity: "input_text.tts_message", volume_entity: "input_number.tts_volume", target_entity: "input_select.tts_target", send_script: "script.tts_send_valgt_enhed_volume", animation: true, presets: [{ label: "Vi spiser snart", message: "Hey, vi spiser lige om lidt. Kom du bare.", icon: "mdi:food" }, { label: "Tid til at sove", message: "Nu er det tid til at g\xE5 i seng. Ud og b\xF8rste bisser.", icon: "mdi:bed" }, { label: "Tag telefonen", message: "Kan du lige tage telefonen?", icon: "mdi:phone" }], plans: [1, 2, 3].map((n) => ({ name: `Plan ${n}`, enabled_entity: `input_boolean.tts_plan_${n}_enabled`, message_entity: `input_text.tts_plan_${n}_message`, time_entity: `input_datetime.tts_plan_${n}_time`, volume_entity: `input_number.tts_plan_${n}_volume`, target_1_entity: `input_select.tts_plan_${n}_target_1`, target_2_entity: `input_select.tts_plan_${n}_target_2`, target_3_entity: `input_select.tts_plan_${n}_target_3`, ...Object.fromEntries(DAYS4.map(([key2]) => [`${key2}_entity`, `input_boolean.tts_plan_${n}_${key2}`])) })) };
   }
   static getConfigElement() {
     const editor = document.createElement("ha-card-list-editor");
@@ -68291,7 +68624,7 @@ var HATtsCenterCard = class _HATtsCenterCard extends HTMLElement {
     this._sync();
   }
   _plan(p, i) {
-    return `<div class="plan ${i === this._activePlan ? "active" : ""}" data-plan="${i}"><div class="field"><span>Planens besked</span><input class="plan-message" data-entity="${this._esc(p.message_entity)}" placeholder="Skriv planlagt besked"><button class="enable" data-toggle="${this._esc(p.enabled_entity)}"><i class="switch"></i><span data-enable-label>Plan sl\xE5et fra</span></button></div><div class="field"><span>Tidspunkt</span><input type="time" data-entity="${this._esc(p.time_entity)}"><div class="volume-head"><span>Lydstyrke</span><b data-plan-volume>\u2014</b></div><input type="range" min="0" max="100" step="5" data-entity="${this._esc(p.volume_entity)}"></div><div class="field targets"><span>H\xF8jttalere</span>${[1, 2, 3].map((n) => this._select(p[`target_${n}_entity`], "plan-target")).join("")}</div><div class="days">${DAYS3.map(([key2, label2]) => `<button class="day" data-toggle="${this._esc(p[`${key2}_entity`])}">${label2}</button>`).join("")}</div></div>`;
+    return `<div class="plan ${i === this._activePlan ? "active" : ""}" data-plan="${i}"><div class="field"><span>Planens besked</span><input class="plan-message" data-entity="${this._esc(p.message_entity)}" placeholder="Skriv planlagt besked"><button class="enable" data-toggle="${this._esc(p.enabled_entity)}"><i class="switch"></i><span data-enable-label>Plan sl\xE5et fra</span></button></div><div class="field"><span>Tidspunkt</span><input type="time" data-entity="${this._esc(p.time_entity)}"><div class="volume-head"><span>Lydstyrke</span><b data-plan-volume>\u2014</b></div><input type="range" min="0" max="100" step="5" data-entity="${this._esc(p.volume_entity)}"></div><div class="field targets"><span>H\xF8jttalere</span>${[1, 2, 3].map((n) => this._select(p[`target_${n}_entity`], "plan-target")).join("")}</div><div class="days">${DAYS4.map(([key2, label2]) => `<button class="day" data-toggle="${this._esc(p[`${key2}_entity`])}">${label2}</button>`).join("")}</div></div>`;
   }
   _bind() {
     const root = this.shadowRoot;
@@ -68605,9 +68938,9 @@ var SUBJECTS = { MAT: "Matematik", DAN: "Dansk", IDR: "Idr\xE6t", ENG: "Engelsk"
 var WEATHER2 = { "clear-night": ["Klart", "mdi:weather-night"], cloudy: ["Overskyet", "mdi:weather-cloudy"], fog: ["T\xE5ge", "mdi:weather-fog"], hail: ["Hagl", "mdi:weather-hail"], lightning: ["Torden", "mdi:weather-lightning"], "lightning-rainy": ["Torden og regn", "mdi:weather-lightning-rainy"], partlycloudy: ["Let skyet", "mdi:weather-partly-cloudy"], pouring: ["Skybrud", "mdi:weather-pouring"], rainy: ["Regn", "mdi:weather-rainy"], snowy: ["Sne", "mdi:weather-snowy"], "snowy-rainy": ["Slud", "mdi:weather-snowy-rainy"], sunny: ["Sol", "mdi:weather-sunny"], windy: ["Bl\xE6st", "mdi:weather-windy"], "windy-variant": ["Bl\xE6st", "mdi:weather-windy-variant"], exceptional: ["Us\xE6dvanligt", "mdi:alert-circle-outline"] };
 var HOUR2 = 36e5;
 var STORE = "ha-family-calendar-card";
-var esc18 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var esc19 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var pad7 = (n) => String(n).padStart(2, "0");
-var hhmm3 = (d) => `${pad7(d.getHours())}.${pad7(d.getMinutes())}`;
+var hhmm4 = (d) => `${pad7(d.getHours())}.${pad7(d.getMinutes())}`;
 var dayKey3 = (d) => `${d.getFullYear()}-${pad7(d.getMonth() + 1)}-${pad7(d.getDate())}`;
 var startOfDay = (d) => {
   const x = new Date(d);
@@ -68781,11 +69114,11 @@ var HAFamilyCalendarCard = class _HAFamilyCalendarCard extends HTMLElement {
     this._loading = true;
     if (!this._events.length) this._render();
     try {
-      const rows = await Promise.all(this._config.calendars.filter((c2) => c2.entity).map(async (c2) => {
+      const rows2 = await Promise.all(this._config.calendars.filter((c2) => c2.entity).map(async (c2) => {
         const list = await this._hass.callApi("GET", `calendars/${encodeURIComponent(c2.entity)}?start=${encodeURIComponent(s.toISOString())}&end=${encodeURIComponent(e.toISOString())}`).catch(() => []);
         return (list || []).map((ev2) => ({ ...ev2, calendar_entity: c2.entity }));
       }));
-      this._events = rows.flat().map((ev2) => {
+      this._events = rows2.flat().map((ev2) => {
         const allDay = this._allDay(ev2);
         const st = this._val(ev2.start);
         let en2 = this._val(ev2.end);
@@ -68947,7 +69280,7 @@ ${LUX_KEYFRAMES}
 @media (min-width:701px){.wkday{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style><ha-card>
-<div class="top"><div><div class="eyebrow"><i></i>${esc18(this._config.title || "Familiekalender")}</div><h2 data-date></h2></div>
+<div class="top"><div><div class="eyebrow"><i></i>${esc19(this._config.title || "Familiekalender")}</div><h2 data-date></h2></div>
 <div class="wx" data-wx role="button" tabindex="0" title="Vejret" hidden><ha-icon data-wxi></ha-icon><div><b data-wxt></b><span data-wxs></span></div></div></div>
 <div class="hero"><section class="panel"><h3 data-nxh>N\xE6ste</h3><div data-nx></div></section>
 <section class="panel tlp"><h3>I dag<em data-tlh></em></h3><div class="tl" data-tl></div><div class="sum" data-sum></div></section></div>
@@ -69023,7 +69356,7 @@ ${LUX_KEYFRAMES}
     const t = +now;
     const d = r.querySelector("[data-date]");
     const ds = `${DAY2[now.getDay()]} ${now.getDate()}. ${MONTH2[now.getMonth()]}`;
-    d.innerHTML = `${esc18(ds[0].toUpperCase() + ds.slice(1))}<small>${esc18(this._config.subtitle || "")}</small>`;
+    d.innerHTML = `${esc19(ds[0].toUpperCase() + ds.slice(1))}<small>${esc19(this._config.subtitle || "")}</small>`;
     this._byId = /* @__PURE__ */ new Map();
     this._visible().forEach((e, i) => {
       e._id = e._id || `e${i}-${e.s}`;
@@ -69035,11 +69368,11 @@ ${LUX_KEYFRAMES}
     const body = r.querySelector("[data-body]");
     if (this._view === "school") body.innerHTML = this._schoolHtml(now);
     else if (this._loading && !this._events.length) body.innerHTML = '<div class="msg"><div><div class="spin"></div>Henter kalenderaftaler \u2026</div></div>';
-    else if (this._error && !this._events.length) body.innerHTML = `<div class="msg">${esc18(this._error)}</div>`;
+    else if (this._error && !this._events.length) body.innerHTML = `<div class="msg">${esc19(this._error)}</div>`;
     else body.innerHTML = this._view === "week" ? this._weekHtml(t) : this._agendaHtml(t);
     const rg = r.querySelector("[data-range]");
     rg.textContent = this._view === "agenda" ? `Viser ${Math.max(14, Number(this._config.days) || 30)} dage frem` : this._view === "week" ? `Uge ${this._weekNo(this._week)}` : "Skoleskema denne uge";
-    r.querySelector("[data-upd]").textContent = this._range ? `Opdateret ${hhmm3(/* @__PURE__ */ new Date())}` : "";
+    r.querySelector("[data-upd]").textContent = this._range ? `Opdateret ${hhmm4(/* @__PURE__ */ new Date())}` : "";
     this._paintNow();
     this._en?.poke();
   }
@@ -69059,9 +69392,9 @@ ${LUX_KEYFRAMES}
       if (dayKey3(new Date(e.s)) === today2 || e.allDay && e.s <= Date.now() && e.e > Date.now()) counts.set(e.calendar_entity, (counts.get(e.calendar_entity) || 0) + 1);
     });
     const groups = this._groups();
-    const html = (groups.length > 1 ? `<button type="button" class="chip grp" data-grp="*">Alle</button>${groups.map((g) => `<button type="button" class="chip grp" data-grp="${esc18(g)}">${esc18(g)}</button>`).join("")}<span class="sep"></span>` : "") + this._config.calendars.filter((c2) => c2.entity).map((c2) => {
+    const html = (groups.length > 1 ? `<button type="button" class="chip grp" data-grp="*">Alle</button>${groups.map((g) => `<button type="button" class="chip grp" data-grp="${esc19(g)}">${esc19(g)}</button>`).join("")}<span class="sep"></span>` : "") + this._config.calendars.filter((c2) => c2.entity).map((c2) => {
       const n = counts.get(c2.entity) || 0;
-      return `<button type="button" class="chip ${this._hidden.has(c2.entity) ? "off" : ""}" data-cal="${esc18(c2.entity)}" style="--c:${esc18(c2.color || "#22c9ff")}" title="${this._hidden.has(c2.entity) ? "Vis" : "Skjul"} ${esc18(c2.name || c2.entity)}"><ha-icon icon="${esc18(c2.icon || "mdi:calendar")}"></ha-icon>${esc18(c2.name || c2.entity)}${n ? `<span class="n">${n}</span>` : ""}</button>`;
+      return `<button type="button" class="chip ${this._hidden.has(c2.entity) ? "off" : ""}" data-cal="${esc19(c2.entity)}" style="--c:${esc19(c2.color || "#22c9ff")}" title="${this._hidden.has(c2.entity) ? "Vis" : "Skjul"} ${esc19(c2.name || c2.entity)}"><ha-icon icon="${esc19(c2.icon || "mdi:calendar")}"></ha-icon>${esc19(c2.name || c2.entity)}${n ? `<span class="n">${n}</span>` : ""}</button>`;
     }).join("");
     const box = this.shadowRoot.querySelector("[data-chips]");
     if (box._h !== html) {
@@ -69100,8 +69433,8 @@ ${LUX_KEYFRAMES}
     r.querySelector("[data-nxh]").innerHTML = live3.length ? `<span style="color:var(--a)">\u25CF</span> Lige nu` : "N\xE6ste";
     const item2 = (e, isLive) => {
       const c2 = this._cal(e.calendar_entity);
-      return `<button type="button" class="nx ${isLive ? "live" : ""}" data-ev="${e._id}" style="--c:${esc18(c2.color || "#22c9ff")}"><span class="ic"><ha-icon icon="${esc18(c2.icon || "mdi:calendar")}"></ha-icon></span>
-      <span><b>${esc18(e.summary || "Uden titel")}</b><small>${isLive ? `<span class="cd" data-cd="${e.e}" data-end>${until(e.e - t).replace("om ", "slutter om ")}</span>` : `<span class="cd" data-cd="${e.s}">${until(e.s - t)}</span>`} \xB7 ${hhmm3(new Date(e.s))}\u2013${hhmm3(new Date(e.e))}${dayKey3(new Date(e.s)) !== dayKey3(new Date(t)) ? ` ${DAY2[new Date(e.s).getDay()]}` : ""} \xB7 ${esc18(c2.name || "")}${e.location ? ` \xB7 ${esc18(e.location)}` : ""}</small></span>
+      return `<button type="button" class="nx ${isLive ? "live" : ""}" data-ev="${e._id}" style="--c:${esc19(c2.color || "#22c9ff")}"><span class="ic"><ha-icon icon="${esc19(c2.icon || "mdi:calendar")}"></ha-icon></span>
+      <span><b>${esc19(e.summary || "Uden titel")}</b><small>${isLive ? `<span class="cd" data-cd="${e.e}" data-end>${until(e.e - t).replace("om ", "slutter om ")}</span>` : `<span class="cd" data-cd="${e.s}">${until(e.s - t)}</span>`} \xB7 ${hhmm4(new Date(e.s))}\u2013${hhmm4(new Date(e.e))}${dayKey3(new Date(e.s)) !== dayKey3(new Date(t)) ? ` ${DAY2[new Date(e.s).getDay()]}` : ""} \xB7 ${esc19(c2.name || "")}${e.location ? ` \xB7 ${esc19(e.location)}` : ""}</small></span>
       ${isLive ? `<span class="prog"><i data-prog="${e.s}|${e.e}" style="width:${Math.min(100, (t - e.s) / (e.e - e.s) * 100).toFixed(1)}%"></i></span>` : ""}</button>`;
     };
     r.querySelector("[data-nx]").innerHTML = [...live3.map((e) => item2(e, true)), ...live3.length ? next.map((e) => item2(e, false)) : next.map((e) => item2(e, false))].join("") || '<div class="empty-nx">Ingen flere aftaler i den viste periode \u{1F389}</div>';
@@ -69126,7 +69459,7 @@ ${LUX_KEYFRAMES}
       }
       lanes[l] = e.e;
       const c2 = this._cal(e.calendar_entity);
-      return `<button type="button" class="blk ${e.e <= t ? "past" : ""}" data-ev="${e._id}" style="--c:${esc18(c2.color || "#22c9ff")};left:${x(e.s)}%;width:max(8px,${(x(e.e) - x(e.s)).toFixed(2)}%);top:${l % 2 * 26}px" title="${esc18(e.summary || "")}">${esc18(e.summary || "")}</button>`;
+      return `<button type="button" class="blk ${e.e <= t ? "past" : ""}" data-ev="${e._id}" style="--c:${esc19(c2.color || "#22c9ff")};left:${x(e.s)}%;width:max(8px,${(x(e.e) - x(e.s)).toFixed(2)}%);top:${l % 2 * 26}px" title="${esc19(e.summary || "")}">${esc19(e.summary || "")}</button>`;
     });
     const hrs = [];
     for (let h = h0; h <= h1; h += h1 - h0 > 12 ? 3 : 2) hrs.push(`<div class="hr" style="left:${x(d0 + h * HOUR2)}%"><span>${pad7(h)}</span></div>`);
@@ -69158,15 +69491,15 @@ ${LUX_KEYFRAMES}
       const isToday = +x.d === +today2;
       const tomorrow2 = +x.d === +addDays(today2, 1);
       return `<section class="day ${isToday ? "today" : ""}"><div class="dh"><strong>${x.d.getDate()}</strong><b>${DAY2[x.d.getDay()]}</b><span>${MONTH_SHORT[x.d.getMonth()]}</span>${isToday ? '<span class="tag">I dag</span>' : tomorrow2 ? '<span class="tag" style="opacity:.75">I morgen</span>' : ""}</div>
-        ${x.all.length ? `<div class="alld">${x.all.map((e) => `<button type="button" data-ev="${e._id}" style="--c:${esc18(this._cal(e.calendar_entity).color || "#22c9ff")}">${esc18(e.summary || "")}</button>`).join("")}</div>` : ""}
+        ${x.all.length ? `<div class="alld">${x.all.map((e) => `<button type="button" data-ev="${e._id}" style="--c:${esc19(this._cal(e.calendar_entity).color || "#22c9ff")}">${esc19(e.summary || "")}</button>`).join("")}</div>` : ""}
         ${x.timed.map((e) => this._evHtml(e, t)).join("")}</section>`;
     }).join("")}</div>`;
   }
   _evHtml(e, t) {
     const c2 = this._cal(e.calendar_entity);
     const live3 = this._on(e, t);
-    return `<button type="button" class="ev ${live3 ? "live" : e.e <= t ? "past" : ""}" data-ev="${e._id}" style="--c:${esc18(c2.color || "#22c9ff")}"><span class="t">${hhmm3(new Date(e.s))}<small>${hhmm3(new Date(e.e))}</small></span><span class="ln"></span>
-      <span class="x"><b>${esc18(e.summary || "Uden titel")}${live3 ? '<span class="nu"><i></i>NU</span>' : ""}</b><span><span><ha-icon icon="${esc18(c2.icon || "mdi:calendar")}"></ha-icon>${esc18(c2.name || e.calendar_entity)}</span><span><ha-icon icon="mdi:timer-outline"></ha-icon>${dur2(e.e - e.s)}</span>${e.location ? `<span><ha-icon icon="mdi:map-marker-outline"></ha-icon>${esc18(e.location)}</span>` : ""}</span></span></button>`;
+    return `<button type="button" class="ev ${live3 ? "live" : e.e <= t ? "past" : ""}" data-ev="${e._id}" style="--c:${esc19(c2.color || "#22c9ff")}"><span class="t">${hhmm4(new Date(e.s))}<small>${hhmm4(new Date(e.e))}</small></span><span class="ln"></span>
+      <span class="x"><b>${esc19(e.summary || "Uden titel")}${live3 ? '<span class="nu"><i></i>NU</span>' : ""}</b><span><span><ha-icon icon="${esc19(c2.icon || "mdi:calendar")}"></ha-icon>${esc19(c2.name || e.calendar_entity)}</span><span><ha-icon icon="mdi:timer-outline"></ha-icon>${dur2(e.e - e.s)}</span>${e.location ? `<span><ha-icon icon="mdi:map-marker-outline"></ha-icon>${esc19(e.location)}</span>` : ""}</span></span></button>`;
   }
   // A real week: hours down the side, each day a column, overlapping events side by side.
   _weekHtml(t) {
@@ -69225,7 +69558,7 @@ ${LUX_KEYFRAMES}
         const c2 = this._cal(e.calendar_entity);
         const top = Math.max(0, y(s));
         const h = Math.max(20, Math.min(H4, y(en2)) - top - 2);
-        return `<button type="button" class="blk ${this._on(e, t) ? "live" : e.e <= t ? "past" : ""}" data-ev="${e._id}" style="--c:${esc18(c2.color || "#22c9ff")};top:${top}px;height:${h}px;left:calc(${l / n * 100}% + 3px);width:calc(${100 / n}% - 6px)"><b>${esc18(e.summary || "")}</b>${h > 34 ? `<small>${hhmm3(new Date(e.s))}\u2013${hhmm3(new Date(e.e))}</small>` : ""}</button>`;
+        return `<button type="button" class="blk ${this._on(e, t) ? "live" : e.e <= t ? "past" : ""}" data-ev="${e._id}" style="--c:${esc19(c2.color || "#22c9ff")};top:${top}px;height:${h}px;left:calc(${l / n * 100}% + 3px);width:calc(${100 / n}% - 6px)"><b>${esc19(e.summary || "")}</b>${h > 34 ? `<small>${hhmm4(new Date(e.s))}\u2013${hhmm4(new Date(e.e))}</small>` : ""}</button>`;
       }).join("");
       const grid = [...Array(h1 - h0)].map((_, i) => `<div class="gl" style="top:${i * PX}px"></div>`).join("");
       return `<div class="col ${dayKey3(d) === today2 ? "today" : ""} ${extraCls}" style="height:${H4}px">${grid}${blocks}${dayKey3(d) === today2 ? `<div class="now" data-now-wk="${ds}|${h0}|${PX}"></div>` : ""}</div>`;
@@ -69233,7 +69566,7 @@ ${LUX_KEYFRAMES}
     const allDay = (d) => {
       const ds = +d;
       const de = ds + 864e5;
-      return ev2.filter((e) => e.allDay && e.e > ds && e.s < de).map((e) => `<button type="button" data-ev="${e._id}" style="--c:${esc18(this._cal(e.calendar_entity).color || "#22c9ff")}">${esc18(e.summary || "")}</button>`).join("");
+      return ev2.filter((e) => e.allDay && e.e > ds && e.s < de).map((e) => `<button type="button" data-ev="${e._id}" style="--c:${esc19(this._cal(e.calendar_entity).color || "#22c9ff")}">${esc19(e.summary || "")}</button>`).join("");
     };
     const axis2 = `<div class="ax" style="height:${H4}px">${[...Array(h1 - h0)].map((_, i) => i ? `<span style="top:${i * PX}px">${pad7(h0 + i)}</span>` : "").join("")}</div>`;
     const desk = `<div class="wk"><div class="hd"></div>${days.map((d) => `<div class="hd ${dayKey3(d) === today2 ? "today" : ""}">${DAY_SHORT[d.getDay()]}<b>${d.getDate()}</b></div>`).join("")}
@@ -69293,7 +69626,7 @@ ${LUX_KEYFRAMES}
     const c2 = e._color ? { color: e._color, name: e._name, icon: e._icon } : this._cal(e.calendar_entity);
     const s = new Date(e.s);
     const en2 = new Date(e.e);
-    const when2 = e.allDay ? `${DAY2[s.getDay()]} ${s.getDate()}. ${MONTH2[s.getMonth()]}${en2 - s > 864e5 ? ` \u2013 ${addDays(en2, -1).getDate()}. ${MONTH2[addDays(en2, -1).getMonth()]}` : ""} \xB7 hele dagen` : `${DAY2[s.getDay()]} ${s.getDate()}. ${MONTH2[s.getMonth()]} \xB7 ${hhmm3(s)}\u2013${hhmm3(en2)} (${dur2(e.e - e.s)})`;
+    const when2 = e.allDay ? `${DAY2[s.getDay()]} ${s.getDate()}. ${MONTH2[s.getMonth()]}${en2 - s > 864e5 ? ` \u2013 ${addDays(en2, -1).getDate()}. ${MONTH2[addDays(en2, -1).getMonth()]}` : ""} \xB7 hele dagen` : `${DAY2[s.getDay()]} ${s.getDate()}. ${MONTH2[s.getMonth()]} \xB7 ${hhmm4(s)}\u2013${hhmm4(en2)} (${dur2(e.e - e.s)})`;
     const live3 = this._on(e, Date.now());
     this._closeSheet();
     const host = document.createElement("div");
@@ -69301,11 +69634,11 @@ ${LUX_KEYFRAMES}
     const root = host.attachShadow({ mode: "open" });
     const div = document.createElement("div");
     div.className = "sheet";
-    div.innerHTML = `<div class="box" style="--c:${esc18(c2.color || "#22c9ff")}"><div class="hd2"><span class="ic"><ha-icon icon="${esc18(c2.icon || "mdi:calendar")}"></ha-icon></span><div><div class="cal">${esc18(c2.name || e.calendar_entity)}${live3 ? ' \xB7 <span style="color:inherit">I GANG NU</span>' : ""}</div><h4>${esc18(e.summary || "Uden titel")}</h4></div><button type="button" class="x" data-close aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div>
-      <dl><dt><ha-icon icon="mdi:clock-outline"></ha-icon></dt><dd>${esc18(when2[0].toUpperCase() + when2.slice(1))}</dd>
+    div.innerHTML = `<div class="box" style="--c:${esc19(c2.color || "#22c9ff")}"><div class="hd2"><span class="ic"><ha-icon icon="${esc19(c2.icon || "mdi:calendar")}"></ha-icon></span><div><div class="cal">${esc19(c2.name || e.calendar_entity)}${live3 ? ' \xB7 <span style="color:inherit">I GANG NU</span>' : ""}</div><h4>${esc19(e.summary || "Uden titel")}</h4></div><button type="button" class="x" data-close aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button></div>
+      <dl><dt><ha-icon icon="mdi:clock-outline"></ha-icon></dt><dd>${esc19(when2[0].toUpperCase() + when2.slice(1))}</dd>
       ${!e.allDay && e.s > Date.now() ? `<dt><ha-icon icon="mdi:timer-sand"></ha-icon></dt><dd>Starter ${until(e.s - Date.now())}</dd>` : ""}
-      ${e.location ? `<dt><ha-icon icon="mdi:map-marker-outline"></ha-icon></dt><dd>${esc18(e.location)}</dd>` : ""}
-      ${e.description ? `<dt><ha-icon icon="mdi:text"></ha-icon></dt><dd>${esc18(e.description)}</dd>` : ""}</dl>
+      ${e.location ? `<dt><ha-icon icon="mdi:map-marker-outline"></ha-icon></dt><dd>${esc19(e.location)}</dd>` : ""}
+      ${e.description ? `<dt><ha-icon icon="mdi:text"></ha-icon></dt><dd>${esc19(e.description)}</dd>` : ""}</dl>
       <button type="button" class="open" data-close>Luk</button></div>`;
     root.innerHTML = `<style>${SHEET_CSS}</style>`;
     root.appendChild(div);
@@ -69356,7 +69689,7 @@ ${LUX_KEYFRAMES}
         const lessons = list.filter((e) => dayKey3(new Date(e.start)) === dayKey3(d)).sort((a, b) => new Date(a.start) - new Date(b.start));
         return `<section class="school-day ${dayKey3(d) === dayKey3(now) ? "today" : ""}"><header>${DAY2[d.getDay()]} ${d.getDate()}. ${MONTH_SHORT[d.getMonth()]}</header>${lessons.map((e) => this._lesson(e, t)).join("") || '<div style="color:var(--mut);font-size:12px">Ingen timer</div>'}</section>`;
       });
-      return `<div class="school-person"><div class="school-title" style="--c:${color}"><i></i>${esc18(name[0].toUpperCase() + name.slice(1))}</div><div class="school-grid">${days.join("")}</div></div>`;
+      return `<div class="school-person"><div class="school-title" style="--c:${color}"><i></i>${esc19(name[0].toUpperCase() + name.slice(1))}</div><div class="school-grid">${days.join("")}</div></div>`;
     }).join("")}</div>`;
   }
   _lesson(e, t) {
@@ -69366,7 +69699,7 @@ ${LUX_KEYFRAMES}
     const en2 = new Date(e.end);
     const id = `l${+s}-${k}-${this._byId.size}`;
     this._byId.set(id, { _id: id, summary: SUBJECTS[k] || k, s: +s, e: +en2, allDay: false, location: e.location, description: teacher.join(",").trim() ? `L\xE6rer: ${teacher.join(",").trim()}` : "", calendar_entity: this._config.school_entity, _color: this._subjectColor(k), _name: this._lessonWho || "Skoleskema", _icon: "mdi:school-outline" });
-    return `<div class="lesson ${+s <= t && +en2 > t ? "live" : ""}" data-ev="${id}" role="button" tabindex="0" style="--c:${this._subjectColor(k)}"><b>${esc18(SUBJECTS[k] || k)}</b><span>${hhmm3(s)}\u2013${hhmm3(en2)}${e.location ? ` \xB7 ${esc18(e.location)}` : ""}</span>${teacher.length ? `<small>${esc18(teacher.join(",").trim())}</small>` : ""}</div>`;
+    return `<div class="lesson ${+s <= t && +en2 > t ? "live" : ""}" data-ev="${id}" role="button" tabindex="0" style="--c:${this._subjectColor(k)}"><b>${esc19(SUBJECTS[k] || k)}</b><span>${hhmm4(s)}\u2013${hhmm4(en2)}${e.location ? ` \xB7 ${esc19(e.location)}` : ""}</span>${teacher.length ? `<small>${esc19(teacher.join(",").trim())}</small>` : ""}</div>`;
   }
   _subjectColor(code) {
     const fixed = { MAT: "#4f8cff", DAN: "#ff6b6b", IDR: "#3ecf8e", ENG: "#a86bff", MUS: "#ffb347", KRI: "#3fc6c6", "N/T": "#5ad1e6" };
@@ -70057,7 +70390,7 @@ function calefaRegistry(hass) {
   const connection = hass?.connection;
   if (!connection?.sendMessagePromise) return Promise.resolve(visible);
   if (!CALEFA_REGISTRY_CACHE.has(connection)) {
-    const request = connection.sendMessagePromise({ type: "config/entity_registry/list" }).then((rows) => rows.filter((row) => row.platform === "wavin_calefa" && !row.disabled_by)).catch((error) => {
+    const request = connection.sendMessagePromise({ type: "config/entity_registry/list" }).then((rows2) => rows2.filter((row) => row.platform === "wavin_calefa" && !row.disabled_by)).catch((error) => {
       CALEFA_REGISTRY_CACHE.delete(connection);
       if (visible.length) return visible;
       throw error;
@@ -70066,8 +70399,8 @@ function calefaRegistry(hass) {
   }
   return CALEFA_REGISTRY_CACHE.get(connection);
 }
-function calefaEntries(rows) {
-  return [...new Set(rows.map((row) => row.config_entry_id).filter(Boolean))];
+function calefaEntries(rows2) {
+  return [...new Set(rows2.map((row) => row.config_entry_id).filter(Boolean))];
 }
 function calefaDevices(hass) {
   const connection = hass?.connection;
@@ -70086,8 +70419,8 @@ function calefaUnitLabel(entryId, devices) {
   const name = device?.name_by_user || device?.name || "Calefa-unit";
   return device?.model ? `${name} \xB7 ${device.model}` : `${name} (${entryId.slice(0, 8)})`;
 }
-function calefaBindings(rows, entryId) {
-  const found2 = new Map(rows.filter((row) => row.config_entry_id === entryId).map((row) => [row.unique_id?.slice(entryId.length + 1), row.entity_id]));
+function calefaBindings(rows2, entryId) {
+  const found2 = new Map(rows2.filter((row) => row.config_entry_id === entryId).map((row) => [row.unique_id?.slice(entryId.length + 1), row.entity_id]));
   const entities = Object.fromEntries(Object.entries(CALEFA_SENSOR_KEYS).map(([key2, unique]) => [key2, found2.get(unique)]).filter(([, id]) => id?.startsWith("sensor.")));
   const controls = Object.fromEntries([
     ...Object.entries(CALEFA_CONTROL_KEYS).map(([key2, unique]) => [key2, found2.get(unique)]).filter(([, id]) => /^(number|select|switch)\./.test(id || "")),
@@ -70384,14 +70717,14 @@ function fogColor(celsius) {
   return `rgb(${from.map((c2, i) => Math.round(c2 + (to[i] - c2) * k)).join(",")})`;
 }
 var TODAY_REFETCH_MS = 5 * 60 * 1e3;
-function todayMeterBase(rows) {
-  const first = (rows || []).map((row) => ({ start: typeof row.start === "number" ? row.start : Date.parse(row.start), state: Number(row.state), change: Number(row.change) })).filter((row) => Number.isFinite(row.start) && Number.isFinite(row.state)).sort((a, b) => a.start - b.start)[0];
+function todayMeterBase(rows2) {
+  const first = (rows2 || []).map((row) => ({ start: typeof row.start === "number" ? row.start : Date.parse(row.start), state: Number(row.state), change: Number(row.change) })).filter((row) => Number.isFinite(row.start) && Number.isFinite(row.state)).sort((a, b) => a.start - b.start)[0];
   return first ? first.state - (Number.isFinite(first.change) ? first.change : 0) : null;
 }
-function buildTodaySeries(rows, liveTotal, midnight, now) {
+function buildTodaySeries(rows2, liveTotal, midnight, now) {
   const hours = Array(24).fill(0);
   let sum2 = 0;
-  for (const row of rows || []) {
+  for (const row of rows2 || []) {
     const start = typeof row.start === "number" ? row.start : Date.parse(row.start);
     const change = Number(row.change);
     if (!Number.isFinite(start) || !Number.isFinite(change) || change <= 0) continue;
@@ -70458,7 +70791,7 @@ var HaCalefaFlowCard = class extends HTMLElement {
     this._en.poke();
   }
   _eaHasToday() {
-    return Object.values(this._todayRows || {}).some((rows) => rows.length);
+    return Object.values(this._todayRows || {}).some((rows2) => rows2.length);
   }
   // Waits for the Calefa entities (registry lookup) and the first update, so the entry is not spent on dashes.
   _eaEnter() {
@@ -70544,13 +70877,13 @@ var HaCalefaFlowCard = class extends HTMLElement {
     this._registryConnection = connection;
     const source = this._sourceConfig;
     this._calefaPending = true;
-    calefaRegistry(this._hass).then((rows) => {
+    calefaRegistry(this._hass).then((rows2) => {
       this._calefaPending = false;
       if (this._sourceConfig !== source || this._hass?.connection !== connection) return;
-      const entries = calefaEntries(rows);
+      const entries = calefaEntries(rows2);
       const entry = source.calefa_entry || (entries.length === 1 ? entries[0] : "");
       if (!entry || !entries.includes(entry)) return;
-      const { entities, controls, alarms } = calefaBindings(rows, entry);
+      const { entities, controls, alarms } = calefaBindings(rows2, entry);
       const selected = Boolean(source.calefa_entry);
       let changed = false;
       for (const key2 of Object.keys(CALEFA_SENSOR_KEYS)) {
@@ -70561,7 +70894,7 @@ var HaCalefaFlowCard = class extends HTMLElement {
         }
       }
       if (selected) {
-        const selectedIds = new Set(rows.filter((row) => row.config_entry_id === entry).map((row) => row.entity_id));
+        const selectedIds = new Set(rows2.filter((row) => row.config_entry_id === entry).map((row) => row.entity_id));
         const verifiedControls = Object.fromEntries(Object.entries(source.display_entities || {}).filter(([, id]) => selectedIds.has(id)));
         const bindings = { ...verifiedControls, ...controls };
         if (JSON.stringify(this._config.display_entities) !== JSON.stringify(bindings)) {
@@ -70862,18 +71195,18 @@ var HaCalefaFlowCard = class extends HTMLElement {
       const blocks = [...side.querySelectorAll(":scope > .cf-block")];
       if (side === this._refs.right && leftTops && leftTops.length && this._config.align_sides !== false) {
         const gapR = clamp4(picture.width * 0.016, 5, 12);
-        const rows = blocks.map((el) => ({ el, height: el.offsetHeight, want: Number(el.dataset.y) })).sort((a, b) => a.want - b.want);
+        const rows2 = blocks.map((el) => ({ el, height: el.offsetHeight, want: Number(el.dataset.y) })).sort((a, b) => a.want - b.want);
         let cursorR = 0;
-        rows.forEach((row, index) => {
+        rows2.forEach((row, index) => {
           row.top = Math.max(leftTops[Math.min(index, leftTops.length - 1)] ?? 0, cursorR);
           cursorR = row.top + row.height + gapR;
         });
         let limitR = box.height;
-        for (let index = rows.length - 1; index >= 0; index -= 1) {
-          if (rows[index].top + rows[index].height > limitR) rows[index].top = Math.max(0, limitR - rows[index].height);
-          limitR = rows[index].top - gapR;
+        for (let index = rows2.length - 1; index >= 0; index -= 1) {
+          if (rows2[index].top + rows2[index].height > limitR) rows2[index].top = Math.max(0, limitR - rows2[index].height);
+          limitR = rows2[index].top - gapR;
         }
-        for (const row of rows) {
+        for (const row of rows2) {
           const top = `${Math.round(row.top)}px`;
           if (row.el.style.top !== top) row.el.style.top = top;
         }
@@ -71627,8 +71960,8 @@ var HaCalefaFlowCard = class extends HTMLElement {
     const codes = spec.grid.filter((code) => this._entity(READOUTS[code][0]));
     const pages = [];
     for (let index = 0; index < codes.length; index += 6) pages.push({ grid: codes.slice(index, index + 6) });
-    const rows = (spec.rows || []).filter(([, key2]) => this._entity(key2));
-    for (let index = 0; index < rows.length; index += LCD_ROWS) pages.push({ rows: rows.slice(index, index + LCD_ROWS) });
+    const rows2 = (spec.rows || []).filter(([, key2]) => this._entity(key2));
+    for (let index = 0; index < rows2.length; index += LCD_ROWS) pages.push({ rows: rows2.slice(index, index + LCD_ROWS) });
     return pages.length ? pages : [{ rows: [] }];
   }
   _lcdMarkup() {
@@ -71678,9 +72011,9 @@ var HaCalefaFlowCard = class extends HTMLElement {
     return `<div class="lcd-front" data-screen="front-${key2}"><div class="lcd-front-main">${main}</div><div class="lcd-rail">${rail}</div></div>`;
   }
   _menuLcd(frame) {
-    const rows = this._rows(frame);
-    const start = clamp4(frame.index - 1, 0, Math.max(0, rows.length - LCD_ROWS));
-    const visible = rows.slice(start, start + LCD_ROWS).map((item2, offset) => {
+    const rows2 = this._rows(frame);
+    const start = clamp4(frame.index - 1, 0, Math.max(0, rows2.length - LCD_ROWS));
+    const visible = rows2.slice(start, start + LCD_ROWS).map((item2, offset) => {
       let value = "";
       if (["number", "select", "switch"].includes(item2.type)) {
         value = `[${escapeHtml(this._lcdValue(item2))}]`;
@@ -71690,8 +72023,8 @@ var HaCalefaFlowCard = class extends HTMLElement {
       const selected = start + offset === frame.index;
       return `<div class="lcd-row${selected ? " is-selected" : ""}" data-row="${escapeHtml(item2.label)}"${item2.type === "device" ? ' data-readonly=""' : ""}><span>${escapeHtml(item2.label)}</span><em>${value}</em></div>`;
     }).join("");
-    const thumb = 100 / Math.max(rows.length, 1);
-    return `<div class="lcd-menu" data-screen="menu"><header class="lcd-head"><b>${escapeHtml(frame.node.label)}</b><span>${frame.index + 1}/${rows.length}</span></header><div class="lcd-list"><div class="lcd-rows">${visible}</div><div class="lcd-scroll"><i class="is-up"></i><span><b style="top:${(frame.index * thumb).toFixed(2)}%;height:${thumb.toFixed(2)}%"></b></span><i class="is-down"></i></div></div></div>`;
+    const thumb = 100 / Math.max(rows2.length, 1);
+    return `<div class="lcd-menu" data-screen="menu"><header class="lcd-head"><b>${escapeHtml(frame.node.label)}</b><span>${frame.index + 1}/${rows2.length}</span></header><div class="lcd-list"><div class="lcd-rows">${visible}</div><div class="lcd-scroll"><i class="is-up"></i><span><b style="top:${(frame.index * thumb).toFixed(2)}%;height:${thumb.toFixed(2)}%"></b></span><i class="is-down"></i></div></div></div>`;
   }
   _pagesLcd(frame) {
     const source = frame.node.source;
@@ -72030,9 +72363,9 @@ var HaCalefaFlowCardEditor = class extends HTMLElement {
   set hass(hass) {
     if (!hass?.connection || this._connection === hass.connection) return;
     this._connection = hass.connection;
-    Promise.all([calefaRegistry(hass), calefaDevices(hass)]).then(([rows, devices]) => {
+    Promise.all([calefaRegistry(hass), calefaDevices(hass)]).then(([rows2, devices]) => {
       if (this._connection !== hass.connection) return;
-      const entries = calefaEntries(rows);
+      const entries = calefaEntries(rows2);
       this._entries = entries;
       const selected = this._config?.calefa_entry || (entries.length === 1 ? entries[0] : "");
       const options = entries.map((id) => new Option(calefaUnitLabel(id, devices), id));
@@ -74330,7 +74663,7 @@ var WATER = {
   high: ["H\xF8j", "mdi:water-plus"]
 };
 var EMPTY_MODE = { smart: "Smart", light: "Let", balanced: "Balanceret", max: "Maks" };
-var esc19 = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+var esc20 = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 var human = (v) => {
   const s = String(v ?? "").replace(/_/g, " ").trim();
   return s ? s[0].toUpperCase() + s.slice(1) : "";
@@ -75176,8 +75509,8 @@ var HARoborockRoomMapCard = class extends HTMLElement {
     const el = this.shadowRoot.querySelector(".map-msg");
     if (!el) return;
     let html = "";
-    if (this._roomsState === "error") html = `<ha-icon icon="mdi:map-marker-alert-outline"></ha-icon><b>Rummene kunne ikke hentes</b><span>${esc19(this._roomsError)}</span>`;
-    else if (this._mapState === "error") html = `<ha-icon icon="mdi:map-marker-alert-outline"></ha-icon><b>Kortet kunne ikke vises</b><span>${esc19(this._mapError)}</span>`;
+    if (this._roomsState === "error") html = `<ha-icon icon="mdi:map-marker-alert-outline"></ha-icon><b>Rummene kunne ikke hentes</b><span>${esc20(this._roomsError)}</span>`;
+    else if (this._mapState === "error") html = `<ha-icon icon="mdi:map-marker-alert-outline"></ha-icon><b>Kortet kunne ikke vises</b><span>${esc20(this._mapError)}</span>`;
     else if (!this._map && this._ent && !this._ent.map) html = `<ha-icon icon="mdi:map-outline"></ha-icon><b>Ingen kortentitet fundet</b><span>Angiv map: image.\u2026 i kortets konfiguration.</span>`;
     else if (!this._map) html = `<ha-icon icon="mdi:loading" class="spin"></ha-icon><b>Henter kort \u2026</b>`;
     el.innerHTML = html;
@@ -75199,8 +75532,8 @@ var HARoborockRoomMapCard = class extends HTMLElement {
       if (!p || !room.mappable) return "";
       const n = this._sel.indexOf(room.id) + 1;
       const small = p.depth < 5 ? " small" : "";
-      return `<button class="lbl${n ? " on" : ""}${small}" data-seg="${room.id}" style="left:${(p.x * 100).toFixed(3)}%;top:${(p.y * 100).toFixed(3)}%" aria-pressed="${n ? "true" : "false"}" aria-label="${esc19(room.name)}${n ? `, valgt som nummer ${n}` : ""}">
-        <span class="badge">${n ? `<b>${n}</b>` : `<ha-icon icon="mdi:plus"></ha-icon>`}</span><span class="name">${esc19(room.name)}</span></button>`;
+      return `<button class="lbl${n ? " on" : ""}${small}" data-seg="${room.id}" style="left:${(p.x * 100).toFixed(3)}%;top:${(p.y * 100).toFixed(3)}%" aria-pressed="${n ? "true" : "false"}" aria-label="${esc20(room.name)}${n ? `, valgt som nummer ${n}` : ""}">
+        <span class="badge">${n ? `<b>${n}</b>` : `<ha-icon icon="mdi:plus"></ha-icon>`}</span><span class="name">${esc20(room.name)}</span></button>`;
     }).join("");
     requestAnimationFrame(() => this._layoutLabels());
   }
@@ -75277,7 +75610,7 @@ var HARoborockRoomMapCard = class extends HTMLElement {
   _seg(action, options, current2, labels, disabled) {
     return `<div class="seg" role="group">${options.map((o) => {
       const [label2, icon7] = labels[o] || [human(o)];
-      return `<button data-a="${action}" data-v="${esc19(o)}" class="${o === current2 ? "on" : ""}" ${disabled ? "disabled" : ""} aria-pressed="${o === current2}">${icon7 ? `<ha-icon icon="${icon7}"></ha-icon>` : ""}<span>${esc19(label2)}</span></button>`;
+      return `<button data-a="${action}" data-v="${esc20(o)}" class="${o === current2 ? "on" : ""}" ${disabled ? "disabled" : ""} aria-pressed="${o === current2}">${icon7 ? `<ha-icon icon="${icon7}"></ha-icon>` : ""}<span>${esc20(label2)}</span></button>`;
     }).join("")}</div>`;
   }
   _renderPanel() {
@@ -75346,7 +75679,7 @@ var HARoborockRoomMapCard = class extends HTMLElement {
     }
     if (room && room !== "unknown" && room !== "unavailable") info.push(["mdi:map-marker-radius-outline", "Robotten er i", room]);
     const primary = active2 ? `<button class="primary" data-a="pause" ${offline ? "disabled" : ""}><ha-icon icon="mdi:pause"></ha-icon><span>Pause</span></button>` : paused2 ? `<button class="primary" data-a="resume" ${offline ? "disabled" : ""}><ha-icon icon="mdi:play"></ha-icon><span>Forts\xE6t</span></button>` : `<button class="primary" data-a="clean" ${!n || offline || !canSegments ? "disabled" : ""}><ha-icon icon="mdi:play"></ha-icon><span>${n ? `Reng\xF8r ${n} rum${this._repeat > 1 ? ` \xB7 ${this._repeat}\xD7` : ""}` : "V\xE6lg rum p\xE5 kortet"}</span></button>`;
-    const act = (a, icon7, label2, enabled, v) => `<button class="act" data-a="${a}" ${v ? `data-v="${esc19(v)}"` : ""} ${enabled ? "" : "disabled"}><ha-icon icon="${icon7}"></ha-icon><span>${label2}</span></button>`;
+    const act = (a, icon7, label2, enabled, v) => `<button class="act" data-a="${a}" ${v ? `data-v="${esc20(v)}"` : ""} ${enabled ? "" : "disabled"}><ha-icon icon="${icon7}"></ha-icon><span>${label2}</span></button>`;
     const actions = [
       this._supports(FEATURE.START) && act("all", "mdi:home-outline", "Hele hjemmet", !offline && !active2 && !paused2),
       this._supports(FEATURE.PAUSE) && (paused2 ? act("resume", "mdi:play", "Forts\xE6t", !offline) : act("pause", "mdi:pause", "Pause", !offline && active2)),
@@ -75361,9 +75694,9 @@ var HARoborockRoomMapCard = class extends HTMLElement {
       let name = st.attributes.friendly_name || id;
       const dn2 = vac?.attributes?.friendly_name || this._deviceName;
       if (dn2 && name.startsWith(dn2)) name = name.slice(dn2.length).trim();
-      return `<button class="chip" data-a="routine" data-v="${esc19(id)}" ${offline || active2 ? "disabled" : ""}><ha-icon icon="mdi:playlist-play"></ha-icon>${esc19(name)}</button>`;
+      return `<button class="chip" data-a="routine" data-v="${esc20(id)}" ${offline || active2 ? "disabled" : ""}><ha-icon icon="mdi:playlist-play"></ha-icon>${esc20(name)}</button>`;
     }).join("");
-    const alertHtml = `${alerts.map(([k, icon7, t, s]) => `<div class="alert ${k}"><ha-icon icon="${icon7}"></ha-icon><div><b>${esc19(t)}</b>${s ? `<span>${esc19(s)}</span>` : ""}</div></div>`).join("")}`;
+    const alertHtml = `${alerts.map(([k, icon7, t, s]) => `<div class="alert ${k}"><ha-icon icon="${icon7}"></ha-icon><div><b>${esc20(t)}</b>${s ? `<span>${esc20(s)}</span>` : ""}</div></div>`).join("")}`;
     const heroEl = this.shadowRoot.querySelector(".hero");
     if (heroEl) {
       const charging = docked && !(battery >= 100);
@@ -75381,22 +75714,22 @@ var HARoborockRoomMapCard = class extends HTMLElement {
       ${heroEl ? "" : `      <header class="head">
         <div class="id">
           <span class="bot ${dot}"><ha-icon icon="mdi:robot-vacuum"></ha-icon></span>
-          <div><h2>${esc19(title)}</h2><p>${esc19(subtitle2)}</p></div>
+          <div><h2>${esc20(title)}</h2><p>${esc20(subtitle2)}</p></div>
         </div>
         ${Number.isFinite(battery) ? `<div class="batt ${battery < 20 ? "low" : ""}" title="Batteri"><ha-icon icon="${this._s(E2.battery) && docked ? "mdi:battery-charging" : "mdi:battery"}"></ha-icon><b>${Math.round(battery)} %</b></div>` : ""}
       </header>
-      <div class="status"><i class="dot ${dot}"></i><b>${esc19(STATUS_LABELS2[key2] || human(key2))}</b>${detail ? `<span>${esc19(detail)}</span>` : ""}</div>
+      <div class="status"><i class="dot ${dot}"></i><b>${esc20(STATUS_LABELS2[key2] || human(key2))}</b>${detail ? `<span>${esc20(detail)}</span>` : ""}</div>
       ${alertHtml}
-      ${info.length ? `<div class="info">${info.map(([icon7, l, v, x]) => `<div><ha-icon icon="${icon7}"></ha-icon><span>${esc19(l)}</span><b>${esc19(v)}</b>${x ? `<small>${esc19(x)}</small>` : ""}</div>`).join("")}</div>` : ""}`}
+      ${info.length ? `<div class="info">${info.map(([icon7, l, v, x]) => `<div><ha-icon icon="${icon7}"></ha-icon><span>${esc20(l)}</span><b>${esc20(v)}</b>${x ? `<small>${esc20(x)}</small>` : ""}</div>`).join("")}</div>` : ""}`}
       <section class="box">
         <div class="box-head"><h3>Valgte rum (${n})</h3>${n ? `<button class="link" data-a="clear">Ryd valg</button>` : ""}</div>
         ${n ? `<ol class="order">${selRooms.map((r, i) => `<li>
-            <span class="num">${i + 1}</span><span class="rn">${esc19(r.name)}</span>
-            <button class="ic" data-a="up" data-v="${r.id}" ${i === 0 ? "disabled" : ""} aria-label="Flyt ${esc19(r.name)} op"><ha-icon icon="mdi:chevron-up"></ha-icon></button>
-            <button class="ic" data-a="down" data-v="${r.id}" ${i === n - 1 ? "disabled" : ""} aria-label="Flyt ${esc19(r.name)} ned"><ha-icon icon="mdi:chevron-down"></ha-icon></button>
-            <button class="ic" data-a="toggle" data-v="${r.id}" aria-label="Frav\xE6lg ${esc19(r.name)}"><ha-icon icon="mdi:close"></ha-icon></button>
+            <span class="num">${i + 1}</span><span class="rn">${esc20(r.name)}</span>
+            <button class="ic" data-a="up" data-v="${r.id}" ${i === 0 ? "disabled" : ""} aria-label="Flyt ${esc20(r.name)} op"><ha-icon icon="mdi:chevron-up"></ha-icon></button>
+            <button class="ic" data-a="down" data-v="${r.id}" ${i === n - 1 ? "disabled" : ""} aria-label="Flyt ${esc20(r.name)} ned"><ha-icon icon="mdi:chevron-down"></ha-icon></button>
+            <button class="ic" data-a="toggle" data-v="${r.id}" aria-label="Frav\xE6lg ${esc20(r.name)}"><ha-icon icon="mdi:close"></ha-icon></button>
           </li>`).join("")}</ol>` : `<p class="empty">Tryk p\xE5 rummene p\xE5 kortet \u2013 eller herunder \u2013 i den r\xE6kkef\xF8lge, de skal reng\xF8res.</p>`}
-        ${rest2.length ? `<div class="chips">${rest2.map((r) => `<button class="chip add" data-a="toggle" data-v="${r.id}"><ha-icon icon="mdi:plus"></ha-icon>${esc19(r.name)}</button>`).join("")}</div>` : ""}
+        ${rest2.length ? `<div class="chips">${rest2.map((r) => `<button class="chip add" data-a="toggle" data-v="${r.id}"><ha-icon icon="mdi:plus"></ha-icon>${esc20(r.name)}</button>`).join("")}</div>` : ""}
       </section>
 
       <section class="box">
@@ -75410,7 +75743,7 @@ var HARoborockRoomMapCard = class extends HTMLElement {
         </div>
         ${primary}
         ${!canSegments ? `<p class="note">Robotten underst\xF8tter ikke rumreng\xF8ring via send_command.</p>` : ""}
-        ${this._flash ? `<div class="toast ${this._flash.kind}" role="status">${esc19(this._flash.text)}</div>` : ""}
+        ${this._flash ? `<div class="toast ${this._flash.kind}" role="status">${esc20(this._flash.text)}</div>` : ""}
       </section>`;
     const care = this.shadowRoot.querySelector(".care");
     if (care) care.innerHTML = this._careHtml();
@@ -75425,14 +75758,14 @@ var HARoborockRoomMapCard = class extends HTMLElement {
       const n = this._num(id), u2 = this._state(id)?.attributes?.unit_of_measurement;
       return !Number.isFinite(n) ? NaN : u2 === "s" ? n / 3600 : u2 === "min" ? n / 60 : n;
     };
-    const rows = [["main_brush_left", "Hovedb\xF8rste", "mdi:rotate-3d-variant", 300], ["side_brush_left", "Sideb\xF8rste", "mdi:broom", 200], ["filter_left", "Filter", "mdi:air-filter", 150], ["sensor_left", "Sensorer", "mdi:eye-outline", 30]].map(([k, name, icon7, life]) => {
+    const rows2 = [["main_brush_left", "Hovedb\xF8rste", "mdi:rotate-3d-variant", 300], ["side_brush_left", "Sideb\xF8rste", "mdi:broom", 200], ["filter_left", "Filter", "mdi:air-filter", 150], ["sensor_left", "Sensorer", "mdi:eye-outline", 30]].map(([k, name, icon7, life]) => {
       const h = hours(m[k]);
       return Number.isFinite(h) && { name, icon: icon7, pct: h / life * 100, text: h <= 0 ? "Skal skiftes" : `${Math.round(h / life * 100)} % \xB7 ${Math.round(h)} t` };
     }).filter(Boolean);
     const f = (n, d = 0) => n.toLocaleString("da-DK", { maximumFractionDigits: d });
     const area = this._num(m.total_area), count2 = this._num(m.total_count), time2 = hours(m.total_time);
     const totals = [Number.isFinite(count2) && ["Ture i alt", f(count2)], Number.isFinite(area) && ["Gjort rent i alt", `${f(area)} m\xB2`], Number.isFinite(time2) && ["Tid i alt", `${f(time2)} t`]].filter(Boolean);
-    return `${rows.length ? `<section class="box"><h3>Slid og vedligehold</h3>${wearRows(rows)}</section>` : ""}${totals.length ? `<section class="box"><h3>I alt</h3><div class="rh-stats n${totals.length}">${totals.map(([l, v]) => `<div class="rh-stat"><small>${l}</small><b>${v}</b></div>`).join("")}</div></section>` : ""}`;
+    return `${rows2.length ? `<section class="box"><h3>Slid og vedligehold</h3>${wearRows(rows2)}</section>` : ""}${totals.length ? `<section class="box"><h3>I alt</h3><div class="rh-stats n${totals.length}">${totals.map(([l, v]) => `<div class="rh-stat"><small>${l}</small><b>${v}</b></div>`).join("")}</div></section>` : ""}`;
   }
   _premium() {
     return this._config.layout === "premium";
@@ -75596,8 +75929,8 @@ var ACCOUNTS = [
   { name: "Claude \xB7 Konto 2", kind: "claude", prefix: "claude_usage_2_", refresh: "button.claude_usage_2_refresh" }
 ];
 var FIELDS3 = ["5_hour_remaining", "5_hour_reset", "5_hour_time_remaining", "5_hour_usage", "weekly_remaining", "weekly_reset", "weekly_time_remaining", "weekly_usage", "plan", "credit_balance", "reset_credits_available", "extra_usage", "extra_usage_remaining", "extra_usage_limit", "extra_usage_spent"];
-var valid = (value) => value != null && value !== "" && !["unknown", "unavailable", "none", "null"].includes(String(value).toLowerCase());
-var number = (value) => valid(value) && Number.isFinite(Number(value)) ? Number(value) : null;
+var valid2 = (value) => value != null && value !== "" && !["unknown", "unavailable", "none", "null"].includes(String(value).toLowerCase());
+var number = (value) => valid2(value) && Number.isFinite(Number(value)) ? Number(value) : null;
 var percent = (value) => value == null ? null : Math.max(0, Math.min(100, value));
 var safe = (value) => String(value ?? "\u2014").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 var pct4 = (value) => value == null ? "\u2014" : `${Math.round(value)} %`;
@@ -75607,7 +75940,7 @@ var duration2 = (seconds) => {
   return days ? `${days} dage ${hours} t` : hours ? `${hours} t ${rest2} min` : `${rest2} min`;
 };
 var date2 = (value) => {
-  if (!valid(value)) return "\u2014";
+  if (!valid2(value)) return "\u2014";
   const timestamp = Date.parse(value);
   return Number.isFinite(timestamp) ? new Intl.DateTimeFormat("da-DK", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(timestamp) : "\u2014";
 };
@@ -75695,7 +76028,7 @@ var AIUsageDashboardCard = class extends HTMLElement {
     const binary = (field) => this._state(`binary_sensor.${a.prefix}${field}`)?.state;
     const remaining = percent(number(value("5_hour_remaining")));
     const weekly = percent(number(value("weekly_remaining")));
-    return { name: a.name, kind: a.kind, plan: valid(value("plan")) ? value("plan") : "\u2014", remaining, usage: percent(number(value("5_hour_usage"))), weekly, weeklyUsage: percent(number(value("weekly_usage"))), time: number(value("5_hour_time_remaining")), weeklyTime: number(value("weekly_time_remaining")), reset: date2(value("5_hour_reset")), weeklyReset: date2(value("weekly_reset")), updated: date2(value(a.kind === "chatgpt" ? "last_successful_update" : "last_update")), connected: binary("connected") === "on", connectionKnown: valid(binary("connected")), limited: binary("limit_reached") === "on", credit: valid(value("credit_balance")) ? value("credit_balance") : "\u2014", resetCredits: valid(value("reset_credits_available")) ? value("reset_credits_available") : "\u2014", creditsAvailable: binary("credits_available") === "on", extra: value("extra_usage"), extraRemaining: value("extra_usage_remaining"), extraLimit: value("extra_usage_limit"), extraSpent: value("extra_usage_spent"), extraEnabled: binary("extra_usage_enabled") === "on" };
+    return { name: a.name, kind: a.kind, plan: valid2(value("plan")) ? value("plan") : "\u2014", remaining, usage: percent(number(value("5_hour_usage"))), weekly, weeklyUsage: percent(number(value("weekly_usage"))), time: number(value("5_hour_time_remaining")), weeklyTime: number(value("weekly_time_remaining")), reset: date2(value("5_hour_reset")), weeklyReset: date2(value("weekly_reset")), updated: date2(value(a.kind === "chatgpt" ? "last_successful_update" : "last_update")), connected: binary("connected") === "on", connectionKnown: valid2(binary("connected")), limited: binary("limit_reached") === "on", credit: valid2(value("credit_balance")) ? value("credit_balance") : "\u2014", resetCredits: valid2(value("reset_credits_available")) ? value("reset_credits_available") : "\u2014", creditsAvailable: binary("credits_available") === "on", extra: value("extra_usage"), extraRemaining: value("extra_usage_remaining"), extraLimit: value("extra_usage_limit"), extraSpent: value("extra_usage_spent"), extraEnabled: binary("extra_usage_enabled") === "on" };
   }
   _build() {
     this.shadowRoot.innerHTML = `<style>
@@ -75763,7 +76096,7 @@ var AIUsageDashboardCard = class extends HTMLElement {
       this._bar(el, "weeklyBar", d2.weeklyUsage);
       el.querySelector(".dot").classList.toggle("on", d2.connected);
       this._set(el, "metric1Label", d2.kind === "chatgpt" ? "Credits" : "Ekstra forbrug");
-      this._set(el, "metric1", d2.kind === "chatgpt" ? d2.resetCredits : valid(d2.extraSpent) ? d2.extraSpent : "\u2014");
+      this._set(el, "metric1", d2.kind === "chatgpt" ? d2.resetCredits : valid2(d2.extraSpent) ? d2.extraSpent : "\u2014");
       this._set(el, "metric2Label", d2.kind === "chatgpt" ? "Nulstil credits" : "Funktioner");
       this._set(el, "metric2", d2.kind === "chatgpt" ? d2.creditsAvailable ? "Tilg\xE6ngelig" : "Ikke tilg\xE6ngelig" : d2.extraEnabled ? "Aktiveret" : "Deaktiveret");
     });
@@ -75779,7 +76112,7 @@ var AIUsageDashboardCard = class extends HTMLElement {
     if (!this.open) return;
     const d = data[this.selected], a = this.accounts[this.selected];
     const row = (label2, value) => `<div class="dataRow"><span>${safe(label2)}</span><b>${safe(value)}</b></div>`;
-    const content = `<div class="detailTop"><div class="logo">${a.kind === "claude" ? "AI" : "\u25CE"}</div><div class="identityText"><strong>${safe(a.name)}</strong><div class="sub">${safe(d.plan)}</div></div><span class="${d.limited ? "bad" : d.connected ? "status" : "warn"}">${d.limited ? "Gr\xE6nse n\xE5et" : d.connected ? "\u25CF Aktiv" : "Ikke forbundet"}</span><button class="close" data-action="close" aria-label="Skjul detaljer">\xD7</button></div><div class="columns"><div class="column"><h3>5-timers kvote</h3>${row("Brugt kvote", pct4(d.usage))}${row("Tilbage af kvote", pct4(d.remaining))}${row("Tid til nulstilling", duration2(d.time))}${row("Nulstilles", d.reset)}${row("Gr\xE6nse", d.limited ? "N\xE5et" : "Ikke n\xE5et")}<div class="meter" data-tone="${tone(d.remaining)}"><span style="width:${d.remaining ?? 0}%"></span></div></div><div class="column"><h3>Ugentlig kvote</h3>${row("Brugt kvote", pct4(d.weeklyUsage))}${row("Tilbage af kvote", pct4(d.weekly))}${row("Tid til nulstilling", duration2(d.weeklyTime))}${row("Nulstilles", d.weeklyReset)}<div class="meter" data-tone="${tone(d.weekly)}"><span style="width:${d.weekly ?? 0}%"></span></div></div><div class="column"><h3>Kontooplysninger</h3>${row("Abonnement", d.plan)}${d.kind === "chatgpt" ? row("Credit balance", d.credit) + row("Credits tilg\xE6ngelige", d.creditsAvailable ? "Ja" : "Nej") + row("Reset credits", d.resetCredits) : row("Ekstra forbrug", valid(d.extra) ? d.extra : "\u2014") + row("Ekstra tilbage", valid(d.extraRemaining) ? d.extraRemaining : "\u2014") + row("Ekstra gr\xE6nse", valid(d.extraLimit) ? d.extraLimit : "\u2014") + row("Ekstra brugt", valid(d.extraSpent) ? d.extraSpent : "\u2014") + row("Funktion", d.extraEnabled ? "Aktiveret" : "Deaktiveret")}${row("Forbindelse", d.connected ? "Forbundet" : "Ikke forbundet")}${row("Senest opdateret", d.updated)}</div></div>`;
+    const content = `<div class="detailTop"><div class="logo">${a.kind === "claude" ? "AI" : "\u25CE"}</div><div class="identityText"><strong>${safe(a.name)}</strong><div class="sub">${safe(d.plan)}</div></div><span class="${d.limited ? "bad" : d.connected ? "status" : "warn"}">${d.limited ? "Gr\xE6nse n\xE5et" : d.connected ? "\u25CF Aktiv" : "Ikke forbundet"}</span><button class="close" data-action="close" aria-label="Skjul detaljer">\xD7</button></div><div class="columns"><div class="column"><h3>5-timers kvote</h3>${row("Brugt kvote", pct4(d.usage))}${row("Tilbage af kvote", pct4(d.remaining))}${row("Tid til nulstilling", duration2(d.time))}${row("Nulstilles", d.reset)}${row("Gr\xE6nse", d.limited ? "N\xE5et" : "Ikke n\xE5et")}<div class="meter" data-tone="${tone(d.remaining)}"><span style="width:${d.remaining ?? 0}%"></span></div></div><div class="column"><h3>Ugentlig kvote</h3>${row("Brugt kvote", pct4(d.weeklyUsage))}${row("Tilbage af kvote", pct4(d.weekly))}${row("Tid til nulstilling", duration2(d.weeklyTime))}${row("Nulstilles", d.weeklyReset)}<div class="meter" data-tone="${tone(d.weekly)}"><span style="width:${d.weekly ?? 0}%"></span></div></div><div class="column"><h3>Kontooplysninger</h3>${row("Abonnement", d.plan)}${d.kind === "chatgpt" ? row("Credit balance", d.credit) + row("Credits tilg\xE6ngelige", d.creditsAvailable ? "Ja" : "Nej") + row("Reset credits", d.resetCredits) : row("Ekstra forbrug", valid2(d.extra) ? d.extra : "\u2014") + row("Ekstra tilbage", valid2(d.extraRemaining) ? d.extraRemaining : "\u2014") + row("Ekstra gr\xE6nse", valid2(d.extraLimit) ? d.extraLimit : "\u2014") + row("Ekstra brugt", valid2(d.extraSpent) ? d.extraSpent : "\u2014") + row("Funktion", d.extraEnabled ? "Aktiveret" : "Deaktiveret")}${row("Forbindelse", d.connected ? "Forbundet" : "Ikke forbundet")}${row("Senest opdateret", d.updated)}</div></div>`;
     if (detail.innerHTML !== content) detail.innerHTML = content;
   }
   _week() {
@@ -77580,9 +77913,9 @@ var HAElectricityDashboardCard = class _HAElectricityDashboardCard extends HTMLE
           units: { energy: "kWh" }
         }) : void 0
       ]);
-      const bucket2 = (rows) => {
+      const bucket2 = (rows2) => {
         const buckets = /* @__PURE__ */ new Map();
-        for (const r of rows || []) {
+        for (const r of rows2 || []) {
           const t = statTime(r.start);
           if (!Number.isFinite(t) || !Number.isFinite(r.mean)) continue;
           const k = Math.floor(t / SPARK_BUCKET_MS);
@@ -77678,8 +78011,8 @@ var HAElectricityDashboardCard = class _HAElectricityDashboardCard extends HTMLE
   /** Dagens forbrug sammenlignet med samme tidspunkt i går (fra timestatistik). */
   _updateDayCompare() {
     const today2 = this._kwh("house_energy_today");
-    const rows = this._stats.energyHourly;
-    if (!this._clock || !Number.isFinite(today2) || !rows.length) {
+    const rows2 = this._stats.energyHourly;
+    if (!this._clock || !Number.isFinite(today2) || !rows2.length) {
       this._show("houseDayCompare", false);
       return;
     }
@@ -77688,7 +78021,7 @@ var HAElectricityDashboardCard = class _HAElectricityDashboardCard extends HTMLE
     const sameTimeYesterday = now - DAY_MS;
     let sum2 = 0;
     let hours = 0;
-    for (const r of rows) {
+    for (const r of rows2) {
       if (this._clock.dateKey(r.start) !== yesterdayKey) continue;
       hours += 1;
       if (r.start + HOUR_MS <= sameTimeYesterday) sum2 += r.change;
@@ -77919,9 +78252,9 @@ function buildSeries(groups, evEntity, { maxSeries = 7, otherName = "\xD8vrigt" 
   if (oi >= 0 && oi < series.length - 1) series.push(...series.splice(oi, 1));
   return { series, ev: ev2 };
 }
-function hourArray(rows, t0, n, field = "mean") {
+function hourArray(rows2, t0, n, field = "mean") {
   const out = new Array(n).fill(NaN);
-  for (const r of rows || []) {
+  for (const r of rows2 || []) {
     const t = typeof r.start === "number" ? r.start : Date.parse(r.start);
     const i = Math.round((t - t0) / HOUR_MS2);
     const v = r[field];
@@ -78194,8 +78527,8 @@ var PowerDetail = class {
     if (token !== this.token || !res) return;
     const days = [];
     for (let t = d0; t <= now; t = addDays2(t, 1)) days.push(t);
-    const at = (rows, field) => {
-      const m = new Map((rows || []).map((r) => [startOfDay2(typeof r.start === "number" ? r.start : Date.parse(r.start)), r[field]]));
+    const at = (rows2, field) => {
+      const m = new Map((rows2 || []).map((r) => [startOfDay2(typeof r.start === "number" ? r.start : Date.parse(r.start)), r[field]]));
       return days.map((d) => Number.isFinite(m.get(d)) ? m.get(d) : NaN);
     };
     this.day30 = { days, ent: new Map(ids.map((id) => [id, at(res[id], "mean")])), energy: at(money2?.[c2.id("grid_energy")], "change"), cost: at(money2?.[c2.id("grid_cost")], "change") };
@@ -78251,7 +78584,7 @@ var PowerDetail = class {
   _rows(B, get, sumIds, gridId, money2, label2, every, tip) {
     const evOn = this.withEv && this.evIds.length > 0;
     const keys = [...this.series.map((s) => s.name), UNM, ...evOn ? [EV] : []];
-    const rows = B.map((b) => {
+    const rows2 = B.map((b) => {
       const g = {};
       let measured = 0;
       for (const s of this.series) {
@@ -78266,10 +78599,10 @@ var PowerDetail = class {
       const price = Number.isFinite(p) ? p : kwh3 > 0 ? kr9 / kwh3 : NaN;
       return { b, g, grid, kwh: kwh3 || (Number.isFinite(grid) ? grid * b.hours / 1e3 : NaN), kr: kr9, price };
     });
-    const prices = rows.map((r) => r.price).filter(Number.isFinite).sort((a, b) => a - b);
+    const prices = rows2.map((r) => r.price).filter(Number.isFinite).sort((a, b) => a - b);
     const q75 = prices.length ? prices[Math.floor(prices.length * 0.75)] : Infinity;
-    rows.forEach((r) => r.dear = Number.isFinite(r.price) && r.price >= q75);
-    return { rows, keys, label: label2, every, tip };
+    rows2.forEach((r) => r.dear = Number.isFinite(r.price) && r.price >= q75);
+    return { rows: rows2, keys, label: label2, every, tip };
   }
   _colors() {
     const mode = this.card._hass?.themes?.darkMode === false ? "light" : "dark";
@@ -78367,14 +78700,14 @@ var PowerDetail = class {
     const n = v.rows.length;
     const X = this._x(w, n);
     const ps = v.rows.map((r) => r.price);
-    const valid2 = ps.filter(Number.isFinite);
-    if (!valid2.length) return `<div class="pd-none">Ingen prisdata</div>`;
-    const { max, step } = scale(Math.max(...valid2) * 1.1, 3);
+    const valid3 = ps.filter(Number.isFinite);
+    if (!valid3.length) return `<div class="pd-none">Ingen prisdata</div>`;
+    const { max, step } = scale(Math.max(...valid3) * 1.1, 3);
     const Y2 = (x) => h - PAD2.b - (h - PAD2.t - PAD2.b) * x / max;
     let s = `<svg width="${w}" height="${h}" role="img" aria-label="Elpris">${this._bands(w, h, v, 2)}${this._axis(w, h, max, step, (x) => `${fmt9(x, x % 1 ? 1 : 0)} kr`)}`;
     const bw = Math.max(1, X.bw * (n > 60 ? 0.8 : 0.68));
-    const lo = Math.min(...valid2);
-    const hi3 = Math.max(...valid2);
+    const lo = Math.min(...valid3);
+    const hi3 = Math.max(...valid3);
     let loI = -1;
     let hiI = -1;
     v.rows.forEach((r, i) => {
@@ -78411,10 +78744,10 @@ var PowerDetail = class {
     }
     if (best) parts.push(`${escapeHtml3(best.name)} kl. ${pad23(best.hour)} kostede <b>${KR(best.kr)}</b> \u2013 kl. ${pad23(best.bestHour)} havde den kostet <b>${KR(best.bestKr)}</b>.`);
     if (v) {
-      const rows = v.rows.filter((x) => Number.isFinite(x.price));
-      if (rows.length) {
-        const hi3 = rows.reduce((a, b) => b.price > a.price ? b : a);
-        const lo = rows.reduce((a, b) => b.price < a.price ? b : a);
+      const rows2 = v.rows.filter((x) => Number.isFinite(x.price));
+      if (rows2.length) {
+        const hi3 = rows2.reduce((a, b) => b.price > a.price ? b : a);
+        const lo = rows2.reduce((a, b) => b.price < a.price ? b : a);
         parts.push(`Dyreste time det seneste d\xF8gn var kl. ${pad23(new Date(hi3.b.start).getHours())} (${fmt9(hi3.price, 2)} kr), billigste kl. ${pad23(new Date(lo.b.start).getHours())} (${fmt9(lo.price, 2)} kr).`);
       }
     }
@@ -78736,9 +79069,9 @@ var UnitsDialog = class {
     dlg.querySelector("[data-dlg-icon]").innerHTML = icon4("mdi:format-list-bulleted");
     dlg.querySelector("[data-dlg-title]").textContent = "Alle m\xE5lte enheder";
     this.sumEl = dlg.querySelector("[data-dlg-sum]");
-    const rows = dlg.querySelector("[data-dlg-rows]");
-    rows.classList.add("u-wrap");
-    rows.innerHTML = c2.config.groups.map(
+    const rows2 = dlg.querySelector("[data-dlg-rows]");
+    rows2.classList.add("u-wrap");
+    rows2.innerHTML = c2.config.groups.map(
       (g, gi2) => `
       <section class="u-grp" data-gi="${gi2}" style="--gc:${this._groupColor(g)}">
         <button type="button" class="u-gh" data-u="grp" data-gi="${gi2}" aria-expanded="true">
@@ -78748,7 +79081,7 @@ var UnitsDialog = class {
         <div class="u-list">${g.entities.map((m) => this._row(m.entity, m.name)).join("")}</div>
       </section>`
     ).join("");
-    this.rows = rows;
+    this.rows = rows2;
     this.seen = /* @__PURE__ */ new Map();
     this.update(true);
   }
@@ -79438,7 +79771,7 @@ var StatsStore = class {
         p = this._enqueue(id, period, start, end).finally(() => this._inflight.delete(key2));
         this._inflight.set(key2, p);
       }
-      waits.push(p.then((rows) => result.set(id, rows)));
+      waits.push(p.then((rows2) => result.set(id, rows2)));
     }
     await Promise.all(waits);
     return result;
@@ -79486,28 +79819,28 @@ var StatsStore = class {
     const now = Date.now();
     const expires = end <= now - COMPILE_GRACE_MS ? Infinity : openExpiry(now);
     for (const [id, resolve] of ids) {
-      const rows = (data?.[id] || []).map((r) => ({ start: statTime2(r.start), end: statTime2(r.end), change: r.change, state: r.state })).filter((r) => Number.isFinite(r.start));
-      if (ok) this._cache.set(`${id}|${period}|${start}|${end}`, { rows, expires });
-      resolve(rows);
+      const rows2 = (data?.[id] || []).map((r) => ({ start: statTime2(r.start), end: statTime2(r.end), change: r.change, state: r.state })).filter((r) => Number.isFinite(r.start));
+      if (ok) this._cache.set(`${id}|${period}|${start}|${end}`, { rows: rows2, expires });
+      resolve(rows2);
     }
   }
   clear() {
     this._cache.clear();
   }
 };
-function liveTail(rows, live3) {
-  if (!Number.isFinite(live3) || !rows?.length) return 0;
-  const last = rows[rows.length - 1];
+function liveTail(rows2, live3) {
+  if (!Number.isFinite(live3) || !rows2?.length) return 0;
+  const last = rows2[rows2.length - 1];
   if (!Number.isFinite(last.state)) return 0;
   const diff = live3 - last.state;
   if (diff >= 0) return diff;
   return live3 < last.state * 0.5 ? live3 : 0;
 }
-function sumSince(rows, from, live3) {
-  if (!rows?.length) return void 0;
+function sumSince(rows2, from, live3) {
+  if (!rows2?.length) return void 0;
   let sum2 = 0;
-  for (const r of rows) if (r.start >= from && Number.isFinite(r.change)) sum2 += r.change;
-  return sum2 + liveTail(rows, live3);
+  for (const r of rows2) if (r.start >= from && Number.isFinite(r.change)) sum2 += r.change;
+  return sum2 + liveTail(rows2, live3);
 }
 
 // src/cards/ha-energy-center-card/components/host-cards.js
@@ -80044,13 +80377,13 @@ async function monthFigures(card, key2, costKey, { reset = false } = {}) {
   const sod = startOfDay2(), som = startOfMonth(Date.now()), from = Math.min(som, addDays2(sod, -30));
   const map = await card.stats.get([id, cid], "day", from, addDays2(sod, 1));
   const f = reset ? "state" : "change", val = (r) => Number(r[f]);
-  const rows = (map.get(id) || []).filter((r) => r.start < sod && Number.isFinite(val(r))), cost = (map.get(cid) || []).filter((r) => r.start < sod && Number.isFinite(val(r)));
+  const rows2 = (map.get(id) || []).filter((r) => r.start < sod && Number.isFinite(val(r))), cost = (map.get(cid) || []).filter((r) => r.start < sod && Number.isFinite(val(r)));
   const sum2 = (l) => l.reduce((a, r) => a + Math.max(0, val(r)), 0);
-  const last = rows.filter((r) => r.start >= addDays2(sod, -30)), lastC = cost.filter((r) => r.start >= addDays2(sod, -30));
-  const yest = rows.find((r) => r.start === addDays2(sod, -1));
+  const last = rows2.filter((r) => r.start >= addDays2(sod, -30)), lastC = cost.filter((r) => r.start >= addDays2(sod, -30));
+  const yest = rows2.find((r) => r.start === addDays2(sod, -1));
   const now = /* @__PURE__ */ new Date(), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const avg2 = last.length ? sum2(last) / last.length : NaN, unitCost = sum2(last) > 0 && lastC.length ? sum2(lastC) / sum2(last) : NaN;
-  return { avg: avg2, unitCost, yesterday: yest ? val(yest) : NaN, before: sum2(rows.filter((r) => r.start >= som)), beforeCost: sum2(cost.filter((r) => r.start >= som)), left: days - now.getDate(), series: last.map(val) };
+  return { avg: avg2, unitCost, yesterday: yest ? val(yest) : NaN, before: sum2(rows2.filter((r) => r.start >= som)), beforeCost: sum2(cost.filter((r) => r.start >= som)), left: days - now.getDate(), series: last.map(val) };
 }
 function expectMonth(m, today2) {
   if (!m || !Number.isFinite(m.avg)) return NaN;
@@ -80163,7 +80496,7 @@ function ledgerYear(card, key2, off) {
   const a = st?.attributes;
   if (!a || !Array.isArray(a.months) || off > 1) return null;
   const lists = [a.months, Array.isArray(a.months_year_before) ? a.months_year_before : []];
-  const rows = (range, list) => {
+  const rows2 = (range, list) => {
     const first = list.filter((m) => m && m.month && (Number(m.charges) > 0 || Number(m.kwh) > 0)).map((m) => String(m.month)).sort()[0];
     const byMonth = new Map(list.filter((m) => m && m.month && first && String(m.month) >= first).map((m) => [String(m.month), m]));
     const now = Date.now();
@@ -80178,7 +80511,7 @@ function ledgerYear(card, key2, off) {
     });
   };
   const cur = usageRange("year", off), prev = usageRange("year", off + 1);
-  return { range: cur, rows: rows(cur, lists[off]), prev: rows(prev, off === 0 ? lists[1] : []) };
+  return { range: cur, rows: rows2(cur, lists[off]), prev: rows2(prev, off === 0 ? lists[1] : []) };
 }
 var UsagePanel = class {
   constructor(card, key2, sources, o = {}) {
@@ -80436,16 +80769,16 @@ var TODAY_KEYS2 = [
 ];
 function groupSum(card, group) {
   let sum2 = 0;
-  let valid2 = 0;
+  let valid3 = 0;
   let missing = 0;
   for (const m of group.entities) {
     const w = card.wattsOf(m.entity);
     if (Number.isFinite(w)) {
       sum2 += Math.max(w, 0);
-      valid2 += 1;
+      valid3 += 1;
     } else missing += 1;
   }
-  return { sum: valid2 ? sum2 : void 0, missing, total: group.entities.length };
+  return { sum: valid3 ? sum2 : void 0, missing, total: group.entities.length };
 }
 function phaseBalance(currents, moderateA, highA) {
   const vals = currents.filter(Number.isFinite);
@@ -81348,8 +81681,8 @@ var HAElectricityBillCard = class _HAElectricityBillCard extends HTMLElement {
   }
   _fitNow() {
     for (const box of this.shadowRoot.querySelectorAll(".scroll")) {
-      const rows = box.querySelectorAll(":scope>.bill");
-      const h = rows.length > VISIBLE ? rows[VISIBLE].offsetTop - rows[0].offsetTop : 0;
+      const rows2 = box.querySelectorAll(":scope>.bill");
+      const h = rows2.length > VISIBLE ? rows2[VISIBLE].offsetTop - rows2[0].offsetTop : 0;
       box.style.maxHeight = h > 0 ? `${h}px` : "";
       box.classList.toggle("scrolls", h > 0);
       this._edge(box);
@@ -81360,10 +81693,10 @@ var HAElectricityBillCard = class _HAElectricityBillCard extends HTMLElement {
     box.classList.toggle("at-end", end);
     box.classList.toggle("at-top", box.scrollTop <= 1);
   }
-  _years(rows) {
+  _years(rows2) {
     const box = this.shadowRoot.querySelector("[data-years]");
     const byYear = /* @__PURE__ */ new Map();
-    for (const r of rows) {
+    for (const r of rows2) {
       if (!byYear.has(r.year)) byYear.set(r.year, {});
       byYear.get(r.year)[r.utility || "el"] = r;
     }
@@ -83060,7 +83393,7 @@ var MusicApi = class {
 };
 
 // src/cards/ha-music-card/views.js
-var esc20 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var esc21 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 function fmtTime(sec) {
   sec = Math.max(0, Math.floor(Number(sec) || 0));
   const h = Math.floor(sec / 3600);
@@ -83088,7 +83421,7 @@ function art(item2, cls = "art", large = false) {
   const src = large ? item2?.image_large || item2?.image : item2?.image;
   const ph = `<div class="${cls} art-ph" style="--h:${hue(item2?.name)}">${icon5(TYPE_ICON[item2?.media_type] || "musicNote")}</div>`;
   if (!src) return ph;
-  return `<img class="${cls}" src="${esc20(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-ph="${esc20(TYPE_ICON[item2?.media_type] || "musicNote")}">`;
+  return `<img class="${cls}" src="${esc21(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-ph="${esc21(TYPE_ICON[item2?.media_type] || "musicNote")}">`;
 }
 function hue(name = "") {
   let h = 0;
@@ -83125,7 +83458,7 @@ function tile2(ctx, item2) {
       ${circle ? "" : `<button class="fab" data-play="${key2}" aria-label="Afspil">${icon5("play")}</button>`}
       <button class="more" data-menu="${key2}" aria-label="Flere valg">${icon5("dotsHorizontal")}</button>
     </div>
-    <div class="t">${esc20(item2.name)}</div><div class="s">${esc20(subtitle(item2))}</div></div>`;
+    <div class="t">${esc21(item2.name)}</div><div class="s">${esc21(subtitle(item2))}</div></div>`;
 }
 function skeletonTiles(n = 6) {
   return Array.from({ length: n }, () => `<div class="sk-tile"><div class="sk"></div><div class="sk sk-line" style="width:80%"></div><div class="sk sk-line" style="width:55%"></div></div>`).join("");
@@ -83135,11 +83468,11 @@ function skeletonRows(n = 8) {
 }
 function shelf(ctx, title, items, moreAction = "") {
   if (!items?.length) return "";
-  return `<section class="shelf"><div class="shelf-h"><h2>${esc20(title)}</h2>${moreAction ? `<button data-nav="${esc20(moreAction)}">Vis alle</button>` : ""}</div>
+  return `<section class="shelf"><div class="shelf-h"><h2>${esc21(title)}</h2>${moreAction ? `<button data-nav="${esc21(moreAction)}">Vis alle</button>` : ""}</div>
     <div class="row">${items.map((i) => tile2(ctx, i)).join("")}</div></section>`;
 }
 function emptyState(ic2, title, text2 = "", action = "") {
-  return `<div class="empty">${icon5(ic2)}<b>${esc20(title)}</b>${text2 ? `<span>${esc20(text2)}</span>` : ""}${action}</div>`;
+  return `<div class="empty">${icon5(ic2)}<b>${esc21(title)}</b>${text2 ? `<span>${esc21(text2)}</span>` : ""}${action}</div>`;
 }
 function greeting(now = /* @__PURE__ */ new Date()) {
   const h = now.getHours();
@@ -83181,7 +83514,7 @@ function homeView(ctx, data) {
       html += `<div class="quick">${quick.map((item2) => {
         const key2 = ctx.reg(item2);
         const on2 = ctx.isCurrent(item2);
-        return `<div class="qt" role="button" tabindex="0" data-open="${key2}">${art(item2)}<div class="t">${esc20(item2.name)}</div>${on2 ? eq(ctx.playing) : ""}<button class="fab qtp" data-play="${key2}" aria-label="Afspil">${icon5("play")}</button></div>`;
+        return `<div class="qt" role="button" tabindex="0" data-open="${key2}">${art(item2)}<div class="t">${esc21(item2.name)}</div>${on2 ? eq(ctx.playing) : ""}<button class="fab qtp" data-play="${key2}" aria-label="Afspil">${icon5("play")}</button></div>`;
       }).join("")}</div>`;
     }
     html += shelf(ctx, "Dine playlister", data.playlists, "library:playlist");
@@ -83213,12 +83546,12 @@ function trackRow(ctx, item2, index, opts = {}) {
   const key2 = ctx.reg(item2);
   const on2 = ctx.isCurrent(item2);
   const withArt = opts.art !== false;
-  const num13 = opts.number === false ? "" : `<div class="n">${on2 ? eq(ctx.playing) : `<span>${esc20(opts.label ?? index + 1)}</span>`}</div>`;
+  const num13 = opts.number === false ? "" : `<div class="n">${on2 ? eq(ctx.playing) : `<span>${esc21(opts.label ?? index + 1)}</span>`}</div>`;
   const playing = on2 && ctx.playing;
-  const sub2 = opts.sub == null ? (item2.artists || []).map((artist) => artist.uri ? `<button type="button" data-goto="${esc20(artist.uri)}" data-name="${esc20(artist.name)}">${esc20(artist.name)}</button>` : esc20(artist.name)).join(", ") : opts.subHtml ? opts.sub : esc20(opts.sub);
-  return `<div class="tr${opts.number === false ? " nohead" : ""}${on2 ? " on" : ""}${playing ? " playing" : ""}${opts.cls ? ` ${opts.cls}` : ""}" data-track="${key2}" data-idx="${index}" data-label="${esc20(opts.label ?? index + 1)}" data-uri="${esc20(item2.uri)}">
-    ${num13}<div class="main-c"><button type="button" class="track-play" aria-label="${playing ? "S\xE6t p\xE5 pause" : "Afspil"}: ${esc20(item2.name)}">${icon5("play", "track-play-icon")}${icon5("pause", "track-pause-icon")}</button>${withArt ? art(item2) : ""}<div style="min-width:0"><div class="tt">${esc20(item2.name)}${item2.version ? ` <span style="color:var(--mc-dim)">(${esc20(item2.version)})</span>` : ""}</div>${sub2 ? `<div class="ts">${sub2}</div>` : ""}</div></div>
-    <div class="al">${esc20(opts.col3 ?? item2.album?.name ?? "")}</div><div class="d">${item2.duration ? fmtTime(item2.duration) : ""}</div>
+  const sub2 = opts.sub == null ? (item2.artists || []).map((artist) => artist.uri ? `<button type="button" data-goto="${esc21(artist.uri)}" data-name="${esc21(artist.name)}">${esc21(artist.name)}</button>` : esc21(artist.name)).join(", ") : opts.subHtml ? opts.sub : esc21(opts.sub);
+  return `<div class="tr${opts.number === false ? " nohead" : ""}${on2 ? " on" : ""}${playing ? " playing" : ""}${opts.cls ? ` ${opts.cls}` : ""}" data-track="${key2}" data-idx="${index}" data-label="${esc21(opts.label ?? index + 1)}" data-uri="${esc21(item2.uri)}">
+    ${num13}<div class="main-c"><button type="button" class="track-play" aria-label="${playing ? "S\xE6t p\xE5 pause" : "Afspil"}: ${esc21(item2.name)}">${icon5("play", "track-play-icon")}${icon5("pause", "track-pause-icon")}</button>${withArt ? art(item2) : ""}<div style="min-width:0"><div class="tt">${esc21(item2.name)}${item2.version ? ` <span style="color:var(--mc-dim)">(${esc21(item2.version)})</span>` : ""}</div>${sub2 ? `<div class="ts">${sub2}</div>` : ""}</div></div>
+    <div class="al">${esc21(opts.col3 ?? item2.album?.name ?? "")}</div><div class="d">${item2.duration ? fmtTime(item2.duration) : ""}</div>
     <button class="dots" data-menu="${key2}" aria-label="Flere valg">${icon5("dotsHorizontal")}</button></div>`;
 }
 function trackHead() {
@@ -83236,9 +83569,9 @@ function libraryView(ctx, st) {
   else if (!st.items.length) body = emptyState(LIB_TYPES.find((t) => t[0] === st.type)?.[2] || "musicNote", st.filter ? "Ingen resultater" : `Ingen ${label2.toLowerCase()} endnu`, st.filter ? `Intet matcher \u201C${st.filter}\u201D.` : st.fav ? "Du har ingen favoritter her endnu." : "");
   else if (st.type === "track") body = `${trackHead()}<div class="tracks" data-list>${libraryItems(ctx, st.type, st.items)}</div>`;
   else body = `<div class="grid" data-list>${libraryItems(ctx, st.type, st.items)}</div>`;
-  return `<div class="view lib"><div class="lib-head"><h1>${esc20(label2)}</h1>
+  return `<div class="view lib"><div class="lib-head"><h1>${esc21(label2)}</h1>
     <div class="chips">${LIB_TYPES.map(([t, l]) => `<button class="chip${t === st.type ? " on" : ""}" data-libtype="${t}">${l}</button>`).join("")}</div>
-    <div class="lib-tools"><label class="filter">${icon5("magnify")}<input data-filter placeholder="Filtr\xE9r ${esc20(label2.toLowerCase())}" value="${esc20(st.filter || "")}" enterkeyhint="search"></label>
+    <div class="lib-tools"><label class="filter">${icon5("magnify")}<input data-filter placeholder="Filtr\xE9r ${esc21(label2.toLowerCase())}" value="${esc21(st.filter || "")}" enterkeyhint="search"></label>
       <button class="chip${st.fav ? " on" : ""}" data-favfilter>${icon5(st.fav ? "heart" : "heartOutline")}Favoritter</button>
       <select class="sort" data-sort aria-label="Sort\xE9r">${SORTS.map(([v, l]) => `<option value="${v}"${v === st.sort ? " selected" : ""}>${l}</option>`).join("")}</select></div></div>
     ${body}<div class="sentinel" data-sentinel>${st.loading && st.items.length ? '<div class="sk" style="height:6px;width:120px;margin:16px auto"></div>' : ""}</div></div>`;
@@ -83256,7 +83589,7 @@ function searchView(ctx, st) {
   let html = `<div class="view search">`;
   if (!st.query) {
     if (st.recent?.length) {
-      html += `<h2 class="sec-h">Seneste s\xF8gninger</h2><div class="recent">${st.recent.map((q2, i) => `<span class="chip" role="button" tabindex="0" data-recent="${esc20(q2)}">${icon5("history")}${esc20(q2)}<button class="x" data-unrecent="${i}" aria-label="Fjern">${icon5("close")}</button></span>`).join("")}</div>`;
+      html += `<h2 class="sec-h">Seneste s\xF8gninger</h2><div class="recent">${st.recent.map((q2, i) => `<span class="chip" role="button" tabindex="0" data-recent="${esc21(q2)}">${icon5("history")}${esc21(q2)}<button class="x" data-unrecent="${i}" aria-label="Fjern">${icon5("close")}</button></span>`).join("")}</div>`;
     }
     html += `<h2 class="sec-h">Gennemse alt</h2><div class="browse">${BROWSE.map(([t, l, c2, ic2]) => `<button class="bt" style="background:${c2}" data-nav="library:${t}">${l}${icon5(ic2)}</button>`).join("")}</div>`;
     return `${html}</div>`;
@@ -83272,7 +83605,7 @@ function searchView(ctx, st) {
   const bkey = ctx.reg(best);
   html += `<div class="best"><div><h2 class="sec-h">Bedste resultat</h2>
     <div class="best-tile${best.media_type === "artist" ? " circle" : ""}" role="button" tabindex="0" data-open="${bkey}">${art(best, "art", true)}
-      <div><div class="t">${esc20(best.name)}</div><div class="s">${artistNames(best) ? `${esc20(artistNames(best))}` : ""}<span class="tag">${esc20(MEDIA_LABEL[best.media_type] || "")}</span></div></div>
+      <div><div class="t">${esc21(best.name)}</div><div class="s">${artistNames(best) ? `${esc21(artistNames(best))}` : ""}<span class="tag">${esc21(MEDIA_LABEL[best.media_type] || "")}</span></div></div>
       <button class="fab big" data-play="${bkey}" aria-label="Afspil">${icon5("play")}</button></div></div>`;
   html += r.tracks.length ? `<div><h2 class="sec-h">Numre</h2><div class="tracks cozy-list">${r.tracks.slice(0, 4).map((t, i) => trackRow(ctx, t, i, { number: false })).join("")}</div></div>` : "<div></div>";
   html += "</div>";
@@ -83292,13 +83625,13 @@ function detailView(ctx, st) {
   const isPodcast = item2.media_type === "podcast";
   const total = tracks.reduce((n, t) => n + (t.duration || 0), 0);
   const meta = [];
-  if (item2.artists?.length) meta.push(item2.artists.map((a) => a.uri ? `<button class="link" data-goto="${esc20(a.uri)}" data-name="${esc20(a.name)}">${esc20(a.name)}</button>` : `<b>${esc20(a.name)}</b>`).join(", "));
-  if (item2.owner) meta.push(`<b>${esc20(item2.owner)}</b>`);
-  if (item2.year) meta.push(esc20(item2.year));
+  if (item2.artists?.length) meta.push(item2.artists.map((a) => a.uri ? `<button class="link" data-goto="${esc21(a.uri)}" data-name="${esc21(a.name)}">${esc21(a.name)}</button>` : `<b>${esc21(a.name)}</b>`).join(", "));
+  if (item2.owner) meta.push(`<b>${esc21(item2.owner)}</b>`);
+  if (item2.year) meta.push(esc21(item2.year));
   if (tracks.length && !isArtist) meta.push(`${tracks.length} ${isPodcast ? "afsnit" : tracks.length === 1 ? "nummer" : "numre"}${total && !isPodcast ? `, ${fmtTotal(total)}` : ""}`);
   let html = `<div class="view hero-view detail"><div class="hero${isArtist ? " circle" : ""}">${art(item2, "art", true)}
-    <div style="min-width:0"><div class="kind">${esc20(MEDIA_LABEL[item2.media_type] || "")}</div><h1 class="${item2.name.length > 42 ? "long" : item2.name.length > 18 ? "mid" : ""}">${esc20(item2.name)}</h1>
-    <div class="meta">${meta.join(" <span>\u2022</span> ")}</div>${item2.description ? `<div class="desc">${esc20(item2.description.replace(/<[^>]+>/g, ""))}</div>` : ""}</div></div>
+    <div style="min-width:0"><div class="kind">${esc21(MEDIA_LABEL[item2.media_type] || "")}</div><h1 class="${item2.name.length > 42 ? "long" : item2.name.length > 18 ? "mid" : ""}">${esc21(item2.name)}</h1>
+    <div class="meta">${meta.join(" <span>\u2022</span> ")}</div>${item2.description ? `<div class="desc">${esc21(item2.description.replace(/<[^>]+>/g, ""))}</div>` : ""}</div></div>
     <div class="actions"><div class="actions-bg"></div><button class="fab big" data-play="${key2}" aria-label="Afspil">${icon5(ctx.isCurrent(item2) && ctx.playing ? "pause" : "play")}</button>
     ${isPodcast ? "" : `<button class="act" data-shuffleplay="${key2}" aria-label="Bland">${icon5("shuffleVariant")}</button>`}
     <button class="act${item2.favorite ? " on" : ""}" data-fav="${key2}" aria-label="Favorit">${icon5(item2.favorite ? "heart" : "heartOutline")}</button>
@@ -83337,46 +83670,46 @@ function queuePanel(ctx, st) {
 }
 function queueRow(ctx, item2, current2, editable) {
   const key2 = ctx.reg(item2);
-  return `<div class="qi${current2 ? " on" : ""}" role="button" tabindex="0" data-qplay="${esc20(item2.queue_item_id || "")}">${art(item2)}
-    <div class="tx"><div class="tt">${esc20(item2.name)}</div><div class="ts">${esc20(artistNames(item2) || MEDIA_LABEL[item2.media_type] || "")}</div></div>
+  return `<div class="qi${current2 ? " on" : ""}" role="button" tabindex="0" data-qplay="${esc21(item2.queue_item_id || "")}">${art(item2)}
+    <div class="tx"><div class="tt">${esc21(item2.name)}</div><div class="ts">${esc21(artistNames(item2) || MEDIA_LABEL[item2.media_type] || "")}</div></div>
     ${current2 ? eq(ctx.playing) : ""}
-    ${editable ? `<div class="qa"><button class="mini-btn" data-qact="move_queue_item_next" data-qid="${esc20(item2.queue_item_id)}" title="Spil som n\xE6ste" aria-label="Spil som n\xE6ste">${icon5("skipNextCircleOutline")}</button>
-      <button class="mini-btn" data-qact="move_queue_item_up" data-qid="${esc20(item2.queue_item_id)}" title="Flyt op" aria-label="Flyt op">${icon5("arrowUp")}</button>
-      <button class="mini-btn" data-qact="move_queue_item_down" data-qid="${esc20(item2.queue_item_id)}" title="Flyt ned" aria-label="Flyt ned">${icon5("arrowDown")}</button>
-      <button class="mini-btn" data-qact="remove_queue_item" data-qid="${esc20(item2.queue_item_id)}" title="Fjern" aria-label="Fjern fra k\xF8">${icon5("close")}</button></div>` : `<button class="mini-btn" data-menu="${key2}" aria-label="Flere valg">${icon5("dotsHorizontal")}</button>`}</div>`;
+    ${editable ? `<div class="qa"><button class="mini-btn" data-qact="move_queue_item_next" data-qid="${esc21(item2.queue_item_id)}" title="Spil som n\xE6ste" aria-label="Spil som n\xE6ste">${icon5("skipNextCircleOutline")}</button>
+      <button class="mini-btn" data-qact="move_queue_item_up" data-qid="${esc21(item2.queue_item_id)}" title="Flyt op" aria-label="Flyt op">${icon5("arrowUp")}</button>
+      <button class="mini-btn" data-qact="move_queue_item_down" data-qid="${esc21(item2.queue_item_id)}" title="Flyt ned" aria-label="Flyt ned">${icon5("arrowDown")}</button>
+      <button class="mini-btn" data-qact="remove_queue_item" data-qid="${esc21(item2.queue_item_id)}" title="Fjern" aria-label="Fjern fra k\xF8">${icon5("close")}</button></div>` : `<button class="mini-btn" data-menu="${key2}" aria-label="Flere valg">${icon5("dotsHorizontal")}</button>`}</div>`;
 }
 function speakersPanel(ctx, sp) {
   const active2 = sp.players.find((p) => p.entity_id === sp.active);
   let html = "";
   if (active2) {
     const members = sp.players.filter((p) => p.groupedWithActive && p.entity_id !== active2.entity_id);
-    html += `<div class="sp-cur"><div class="lbl">Styrer nu</div><div class="nm">${icon5(active2.icon)}${esc20(active2.name)}${members.length ? ` <span style="color:var(--mc-dim);font-weight:700">+${members.length}</span>` : ""}</div>
-      <div class="sub">${esc20(active2.status)}</div>
+    html += `<div class="sp-cur"><div class="lbl">Styrer nu</div><div class="nm">${icon5(active2.icon)}${esc21(active2.name)}${members.length ? ` <span style="color:var(--mc-dim);font-weight:700">+${members.length}</span>` : ""}</div>
+      <div class="sub">${esc21(active2.status)}</div>
       ${members.length ? `<div class="sp-vol" style="padding:10px 0 0">${icon5("speakerMultiple")}<input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(sp.groupVolume * 100)}" data-gvol aria-label="Gruppevolumen" style="--p:${Math.round(sp.groupVolume * 100)}%"><span style="font-size:12px;color:var(--mc-dim);min-width:30px">Alle</span></div>` : ""}</div>`;
   }
-  html += `<div class="sub-h"><span>H\xF8jttalere</span></div><div class="sp-hint">Tryk p\xE5 en h\xF8jttaler for at styre den \xB7 ${icon5("plus")} spiller med p\xE5 ${esc20(active2?.name || "den valgte")}</div>`;
+  html += `<div class="sub-h"><span>H\xF8jttalere</span></div><div class="sp-hint">Tryk p\xE5 en h\xF8jttaler for at styre den \xB7 ${icon5("plus")} spiller med p\xE5 ${esc21(active2?.name || "den valgte")}</div>`;
   for (const p of sp.players) {
     const isActive = p.entity_id === sp.active;
     const canGroup = !isActive && p.canGroup && active2?.canGroup && !p.isGroup && !active2?.isGroup;
-    html += `<div class="sp${isActive ? " active" : ""}${p.groupedWithActive && !isActive ? " grouped" : ""}" data-sp="${esc20(p.entity_id)}">
-      <div class="sp-row"><button class="sp-main" data-select="${esc20(p.entity_id)}"><span class="sp-ic">${icon5(p.icon)}${p.playing ? eq(true) : ""}</span>
-        <span class="sp-tx"><div class="sp-nm">${esc20(p.name)}${p.isGroup ? '<span class="sp-badge">Gruppe</span>' : ""}</div><div class="sp-st">${esc20(p.status)}</div></span></button>
-        ${isActive ? "" : `<button class="grp${p.groupedWithActive ? " on" : ""}" data-group="${esc20(p.entity_id)}" ${canGroup ? "" : "disabled"} aria-label="${p.groupedWithActive ? "Fjern fra gruppen" : "Spil sammen med den valgte"}" title="${canGroup ? p.groupedWithActive ? "Fjern fra gruppen" : `Spil sammen med ${esc20(active2?.name || "")}` : "Kan ikke grupperes"}">${icon5(p.groupedWithActive ? "check" : "plus")}</button>`}</div>
-      ${p.available ? `<div class="sp-vol"><button class="mini-btn" data-mute="${esc20(p.entity_id)}" aria-label="Lydl\xF8s">${icon5(p.muted ? "volumeOff" : p.volume < 0.35 ? "volumeLow" : "volumeHigh")}</button>
-        <input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(p.volume * 100)}" data-vol="${esc20(p.entity_id)}" aria-label="Volumen ${esc20(p.name)}" style="--p:${Math.round(p.volume * 100)}%"></div>` : ""}
-      ${!isActive && sp.canTransfer && p.available && !p.groupedWithActive ? `<button class="pill sp-move" data-transfer="${esc20(p.entity_id)}">${icon5("swapHorizontal")}Flyt musikken hertil</button>` : ""}</div>`;
+    html += `<div class="sp${isActive ? " active" : ""}${p.groupedWithActive && !isActive ? " grouped" : ""}" data-sp="${esc21(p.entity_id)}">
+      <div class="sp-row"><button class="sp-main" data-select="${esc21(p.entity_id)}"><span class="sp-ic">${icon5(p.icon)}${p.playing ? eq(true) : ""}</span>
+        <span class="sp-tx"><div class="sp-nm">${esc21(p.name)}${p.isGroup ? '<span class="sp-badge">Gruppe</span>' : ""}</div><div class="sp-st">${esc21(p.status)}</div></span></button>
+        ${isActive ? "" : `<button class="grp${p.groupedWithActive ? " on" : ""}" data-group="${esc21(p.entity_id)}" ${canGroup ? "" : "disabled"} aria-label="${p.groupedWithActive ? "Fjern fra gruppen" : "Spil sammen med den valgte"}" title="${canGroup ? p.groupedWithActive ? "Fjern fra gruppen" : `Spil sammen med ${esc21(active2?.name || "")}` : "Kan ikke grupperes"}">${icon5(p.groupedWithActive ? "check" : "plus")}</button>`}</div>
+      ${p.available ? `<div class="sp-vol"><button class="mini-btn" data-mute="${esc21(p.entity_id)}" aria-label="Lydl\xF8s">${icon5(p.muted ? "volumeOff" : p.volume < 0.35 ? "volumeLow" : "volumeHigh")}</button>
+        <input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(p.volume * 100)}" data-vol="${esc21(p.entity_id)}" aria-label="Volumen ${esc21(p.name)}" style="--p:${Math.round(p.volume * 100)}%"></div>` : ""}
+      ${!isActive && sp.canTransfer && p.available && !p.groupedWithActive ? `<button class="pill sp-move" data-transfer="${esc21(p.entity_id)}">${icon5("swapHorizontal")}Flyt musikken hertil</button>` : ""}</div>`;
   }
   return html;
 }
 function nowPlayingArtists(np, cls) {
   const artists = (np.item?.artists || []).map((artist, index) => ({ artist, index })).filter(({ artist }) => artist?.name && artist?.uri);
-  if (artists.length) return artists.map(({ artist, index }) => `<button class="${cls}" data-npopen="artist" data-artist-index="${index}">${esc20(artist.name)}</button>`).join('<span class="artist-separator">, </span>');
-  return `<span class="${cls}">${esc20(np.artist || np.playerName || "")}</span>`;
+  if (artists.length) return artists.map(({ artist, index }) => `<button class="${cls}" data-npopen="artist" data-artist-index="${index}">${esc21(artist.name)}</button>`).join('<span class="artist-separator">, </span>');
+  return `<span class="${cls}">${esc21(np.artist || np.playerName || "")}</span>`;
 }
 function barHtml(np) {
   const key2 = np.key;
   return `<div class="np-left">${np.title ? art(np.item || { image: np.image, media_type: "track" }) : `<div class="art art-ph">${icon5("musicNote")}</div>`}
-      <div class="np-tx">${np.title ? `<button class="np-t" data-npopen="album">${esc20(np.title)}</button><div class="np-artists">${nowPlayingArtists(np, "np-a")}</div>` : `<span class="np-t">Intet spiller</span><span class="np-a">${esc20(np.playerName || "V\xE6lg en h\xF8jttaler")}</span>`}</div>
+      <div class="np-tx">${np.title ? `<button class="np-t" data-npopen="album">${esc21(np.title)}</button><div class="np-artists">${nowPlayingArtists(np, "np-a")}</div>` : `<span class="np-t">Intet spiller</span><span class="np-a">${esc21(np.playerName || "V\xE6lg en h\xF8jttaler")}</span>`}</div>
       ${np.title && np.canFav ? `<button class="heart${np.favorite ? " on" : ""}" data-npfav aria-label="Favorit">${icon5(np.favorite ? "heart" : "heartOutline")}</button>` : ""}</div>
     <div class="np-mid"><div class="ctrls">
       <button class="cb${np.shuffle ? " on" : ""}" data-cmd="shuffle" aria-label="Bland" ${np.live || !np.entity ? "disabled" : ""}>${icon5("shuffleVariant")}</button>
@@ -83386,20 +83719,20 @@ function barHtml(np) {
       <button class="cb${np.repeat !== "off" ? " on" : ""}" data-cmd="repeat" aria-label="Gentag" ${np.live || !np.entity ? "disabled" : ""}>${icon5(np.repeat === "one" ? "repeatOnce" : "repeat")}</button></div>
       <div class="seek"><span class="tm" data-pos>${np.live ? "" : fmtTime(np.position)}</span>${np.live ? '<span class="live">LIVE</span>' : `<input class="rng" type="range" min="0" max="${Math.max(1, Math.round(np.duration))}" step="1" value="${Math.round(np.position)}" data-seek aria-label="Spoleposition" ${np.duration ? "" : "disabled"}>`}<span class="tm" data-dur>${np.live ? "" : fmtTime(np.duration)}</span></div></div>
     <div class="np-right"><button class="cb${np.panel === "queue" ? " on act-p" : ""}" data-panel="queue" aria-label="K\xF8" title="K\xF8">${icon5("playlistPlay")}</button>
-      <button class="spk-btn" data-panel="speakers" title="H\xF8jttalere">${icon5(np.groupCount ? "speakerMultiple" : "speaker")}<span>${esc20(np.speakerLabel)}</span></button>
+      <button class="spk-btn" data-panel="speakers" title="H\xF8jttalere">${icon5(np.groupCount ? "speakerMultiple" : "speaker")}<span>${esc21(np.speakerLabel)}</span></button>
       <div class="vol"><button class="cb" data-cmd="mute" aria-label="Lydl\xF8s">${icon5(np.muted ? "volumeOff" : np.volume < 0.35 ? "volumeLow" : "volumeHigh")}</button>
       <input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(np.volume * 100)}" data-npvol aria-label="Volumen"></div></div>`;
 }
 function miniHtml(np) {
   return `<div class="mini-in"><button class="mini-open" data-sheet="player">${np.title ? art(np.item || { image: np.image, media_type: "track" }) : `<div class="art art-ph">${icon5("musicNote")}</div>`}
-    <span class="np-tx"><span class="np-t">${esc20(np.title || "Intet spiller")}</span><span class="np-a">${np.groupCount || np.playing ? icon5(np.groupCount ? "speakerMultiple" : "speaker") + " " : ""}${esc20(np.title ? np.artist ? `${np.artist} \xB7 ${np.speakerLabel}` : np.speakerLabel : np.speakerLabel)}</span></span></button>
+    <span class="np-tx"><span class="np-t">${esc21(np.title || "Intet spiller")}</span><span class="np-a">${np.groupCount || np.playing ? icon5(np.groupCount ? "speakerMultiple" : "speaker") + " " : ""}${esc21(np.title ? np.artist ? `${np.artist} \xB7 ${np.speakerLabel}` : np.speakerLabel : np.speakerLabel)}</span></span></button>
     ${np.title && np.canFav ? `<button class="heart${np.favorite ? " on" : ""}" data-npfav aria-label="Favorit">${icon5(np.favorite ? "heart" : "heartOutline")}</button>` : ""}
     <button class="cb" data-cmd="playpause" aria-label="${np.playing ? "Pause" : "Afspil"}">${icon5(np.playing ? "pause" : "play")}</button></div>
     <div class="mini-prog"><i data-miniprog style="width:${np.duration ? Math.min(100, np.position / np.duration * 100) : 0}%"></i></div>`;
 }
 function fullPlayerHtml(np) {
   return `<div class="fp">${np.title ? art(np.item || { image: np.image, image_large: np.imageLarge, media_type: "track" }, `fp-art art ${np.playing ? "playing" : "paused"}`, true) : `<div class="fp-art art art-ph">${icon5("musicNote")}</div>`}
-    <div><div class="fp-row"><div class="fp-tx"><button class="fp-t" data-npopen="album">${esc20(np.title || "Intet spiller")}</button><div class="fp-artists">${nowPlayingArtists(np, "fp-a")}</div></div>
+    <div><div class="fp-row"><div class="fp-tx"><button class="fp-t" data-npopen="album">${esc21(np.title || "Intet spiller")}</button><div class="fp-artists">${nowPlayingArtists(np, "fp-a")}</div></div>
       ${np.title && np.canFav ? `<button class="heart${np.favorite ? " on" : ""}" data-npfav aria-label="Favorit">${icon5(np.favorite ? "heart" : "heartOutline")}</button>` : ""}</div></div>
     <div class="fp-seek">${np.live ? '<div style="display:flex;justify-content:center;padding:8px 0"><span class="live">LIVE</span></div>' : `<input class="rng" type="range" min="0" max="${Math.max(1, Math.round(np.duration))}" step="1" value="${Math.round(np.position)}" data-seek aria-label="Spoleposition" ${np.duration ? "" : "disabled"}>
       <div class="fp-times"><span data-pos>${fmtTime(np.position)}</span><span data-dur>-${fmtTime(Math.max(0, np.duration - np.position))}</span></div>`}</div>
@@ -83409,12 +83742,12 @@ function fullPlayerHtml(np) {
       <button class="cb" data-cmd="next" aria-label="N\xE6ste" ${np.live ? "disabled" : ""}>${icon5("skipNext")}</button>
       <button class="cb sidebtn${np.repeat !== "off" ? " on" : ""}" data-cmd="repeat" aria-label="Gentag" ${np.live ? "disabled" : ""}>${icon5(np.repeat === "one" ? "repeatOnce" : "repeat")}</button></div>
     <div class="fp-vol"><button class="cb" data-cmd="mute" aria-label="Lydl\xF8s" style="color:inherit">${icon5(np.muted ? "volumeOff" : "volumeLow")}</button><input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(np.volume * 100)}" data-npvol aria-label="Volumen">${icon5("volumeHigh")}</div>
-    <div class="fp-foot"><button class="spk-btn" data-sheet="speakers">${icon5(np.groupCount ? "speakerMultiple" : "speaker")}<span>${esc20(np.speakerLabel)}</span></button>
+    <div class="fp-foot"><button class="spk-btn" data-sheet="speakers">${icon5(np.groupCount ? "speakerMultiple" : "speaker")}<span>${esc21(np.speakerLabel)}</span></button>
       <button class="round" style="background:rgba(255,255,255,.12)" data-sheet="queue" aria-label="K\xF8">${icon5("playlistPlay")}</button></div></div>`;
 }
 function menuHtml(item2, actions) {
-  return `<div class="menu-head">${art(item2)}<div style="min-width:0"><div class="t">${esc20(item2.name)}</div><div class="s">${esc20([MEDIA_LABEL[item2.media_type], artistNames(item2)].filter(Boolean).join(" \xB7 "))}</div></div></div>
-    ${actions.map((a) => `<button class="mi${a.sep ? " sep" : ""}" data-mact="${a.id}">${icon5(a.icon)}${esc20(a.label)}</button>`).join("")}`;
+  return `<div class="menu-head">${art(item2)}<div style="min-width:0"><div class="t">${esc21(item2.name)}</div><div class="s">${esc21([MEDIA_LABEL[item2.media_type], artistNames(item2)].filter(Boolean).join(" \xB7 "))}</div></div></div>
+    ${actions.map((a) => `<button class="mi${a.sep ? " sep" : ""}" data-mact="${a.id}">${icon5(a.icon)}${esc21(a.label)}</button>`).join("")}`;
 }
 
 // src/cards/ha-music-card/color.js
@@ -83946,7 +84279,7 @@ var HaMusicCard = class extends HTMLElement {
       }
       if (on2 === row.classList.contains("on") && !(on2 && n && n.querySelector(".eq")?.classList.contains("paused") === np.playing)) continue;
       row.classList.toggle("on", on2);
-      if (n) n.innerHTML = on2 ? `<span class="eq${np.playing ? "" : " paused"}"><i></i><i></i><i></i></span>` : `<span>${esc20(row.dataset.label || Number(row.dataset.idx) + 1)}</span>`;
+      if (n) n.innerHTML = on2 ? `<span class="eq${np.playing ? "" : " paused"}"><i></i><i></i><i></i></span>` : `<span>${esc21(row.dataset.label || Number(row.dataset.idx) + 1)}</span>`;
     }
   }
   async _sampleAccent(url) {
@@ -84037,7 +84370,7 @@ var HaMusicCard = class extends HTMLElement {
       ${item2("home", "Hjem", "home", v.name === "home")}${item2("search", "S\xF8g", "magnify", v.name === "search")}</div>
       <div class="side-box grow"><div class="nav-label">Dit bibliotek</div>
       ${LIB_TYPES.map(([t, l, ic2]) => item2(`library:${t}`, l, ic2, v.name === "library" && v.type === t)).join("")}
-      ${pls.length ? `<div class="nav-label">Playlister</div>${pls.map((p) => `<button class="side-pl" data-open="${this._reg(p)}">${p.image ? `<img src="${esc20(p.image)}" alt="" loading="lazy" data-ph="playlistMusic">` : `<span class="ph art">${icon5("playlistMusic")}</span>`}<span style="min-width:0"><div class="t">${esc20(p.name)}</div><div class="s">Playliste</div></span></button>`).join("")}` : ""}</div>`;
+      ${pls.length ? `<div class="nav-label">Playlister</div>${pls.map((p) => `<button class="side-pl" data-open="${this._reg(p)}">${p.image ? `<img src="${esc21(p.image)}" alt="" loading="lazy" data-ph="playlistMusic">` : `<span class="ph art">${icon5("playlistMusic")}</span>`}<span style="min-width:0"><div class="t">${esc21(p.name)}</div><div class="s">Playliste</div></span></button>`).join("")}` : ""}</div>`;
   }
   _renderTabs() {
     const v = this._view;
@@ -84051,14 +84384,14 @@ var HaMusicCard = class extends HTMLElement {
     const back = `<button class="round" data-back aria-label="Tilbage" ${this._histIdx > 0 ? "" : "disabled"}>${icon5("chevronLeft")}</button>`;
     const fwd = narrow ? "" : `<button class="round" data-fwd aria-label="Frem" ${this._histIdx < this._hist.length - 1 ? "" : "disabled"}>${icon5("chevronRight")}</button>`;
     const title = v.name === "detail" ? v.item?.name : v.name === "library" ? LIB_TYPES.find((t) => t[0] === v.type)?.[1] : "";
-    const search = v.name === "search" ? `<label class="search-box">${icon5("magnify")}<input data-search type="text" inputmode="search" placeholder="Hvad vil du h\xF8re?" value="${esc20(v.query || "")}" autocomplete="off" enterkeyhint="search">${v.query ? `<button data-searchclear aria-label="Ryd">${icon5("close")}</button>` : ""}</label>` : "";
+    const search = v.name === "search" ? `<label class="search-box">${icon5("magnify")}<input data-search type="text" inputmode="search" placeholder="Hvad vil du h\xF8re?" value="${esc21(v.query || "")}" autocomplete="off" enterkeyhint="search">${v.query ? `<button data-searchclear aria-label="Ryd">${icon5("close")}</button>` : ""}</label>` : "";
     const showBack = !narrow || this._histIdx > 0;
-    this.$.top.innerHTML = `${showBack ? back : ""}${fwd}${search || `<div class="top-title">${esc20(title || "")}</div>`}${narrow && v.name !== "search" ? this._chipHtml() : ""}`;
+    this.$.top.innerHTML = `${showBack ? back : ""}${fwd}${search || `<div class="top-title">${esc21(title || "")}</div>`}${narrow && v.name !== "search" ? this._chipHtml() : ""}`;
     this._onContentScroll();
   }
   _chipHtml() {
     const np = this._np();
-    return `<button class="chip-player" data-sheet="speakers">${icon5(np.groupCount ? "speakerMultiple" : "speaker")}<span>${esc20(np.speakerLabel)}</span></button>`;
+    return `<button class="chip-player" data-sheet="speakers">${icon5(np.groupCount ? "speakerMultiple" : "speaker")}<span>${esc21(np.speakerLabel)}</span></button>`;
   }
   _renderTopChip() {
     const chip = this.$.top.querySelector(".chip-player");
@@ -84494,9 +84827,9 @@ var HaMusicCard = class extends HTMLElement {
       const bg = np.imageLarge || np.image;
       if (this._dragging && sh.contains(this._dragging)) return;
       sh.dataset.kind = kind;
-      sh.innerHTML = `${bg ? `<div class="sheet-bg" style="background-image:url('${esc20(bg).replace(/'/g, "%27")}')"></div>` : '<div class="sheet-bg" style="background:var(--mc-np-bg,#222)"></div>'}
+      sh.innerHTML = `${bg ? `<div class="sheet-bg" style="background-image:url('${esc21(bg).replace(/'/g, "%27")}')"></div>` : '<div class="sheet-bg" style="background:var(--mc-np-bg,#222)"></div>'}
         <div class="sheet-h"><span class="grab"></span><button class="round" style="background:transparent" data-closesheet aria-label="Luk">${icon5("chevronDown")}</button>
-        <div class="ttl"><small>Afspiller p\xE5</small>${esc20(np.speakerLabel)}</div><button class="round" style="background:transparent" data-npmenu aria-label="Flere valg">${icon5("dotsHorizontal")}</button></div>
+        <div class="ttl"><small>Afspiller p\xE5</small>${esc21(np.speakerLabel)}</div><button class="round" style="background:transparent" data-npmenu aria-label="Flere valg">${icon5("dotsHorizontal")}</button></div>
         <div class="sheet-body">${fullPlayerHtml(np)}</div>`;
       this._syncRanges(np);
       return;
@@ -85327,7 +85660,7 @@ var nf2 = (d = 0) => new Intl.NumberFormat("da-DK", { maximumFractionDigits: d, 
 var fmt14 = (n, d = 0) => n == null || !Number.isFinite(n) ? "\u2013" : nf2(d).format(n);
 var pct5 = (a, b) => b > 0 && a != null ? (a - b) / b * 100 : null;
 var fmtPct2 = (p) => p == null ? "\u2013" : `${p > 0 ? "+" : p < 0 ? "\u2212" : ""}${nf2(0).format(Math.abs(p))} %`;
-var esc21 = (s) => String(s ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
+var esc22 = (s) => String(s ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
 function niceMax(v) {
   if (!(v > 0)) return 100;
   const e = Math.pow(10, Math.floor(Math.log10(v)));
@@ -85495,7 +85828,7 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
         period: "month",
         types: ["change"]
       }) : {};
-      const toMap = (rows) => Object.fromEntries((rows || []).filter((r) => Number.isFinite(Number(r.change))).map((r) => {
+      const toMap = (rows2) => Object.fromEntries((rows2 || []).filter((r) => Number.isFinite(Number(r.change))).map((r) => {
         const d = new Date(r.start);
         return [key(d.getFullYear(), d.getMonth()), Number(r.change)];
       }));
@@ -85505,11 +85838,11 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
         const ws = (period, types, start2) => this._hass.callWS({ type: "recorder/statistics_during_period", start_time: start2, end_time: new Date(Date.now() + 36e5).toISOString(), statistic_ids: [he], period, types });
         const start = (/* @__PURE__ */ new Date(`${this.config.heat_start || "2015-01-01"}T00:00:00`)).toISOString();
         const [mon, day2] = await Promise.all([ws("month", ["change", "state"], start), ws("day", ["change"], start)]);
-        const rows = (mon?.[he] || []).filter((r) => Number.isFinite(Number(r.change)));
-        const first = rows[0];
+        const rows2 = (mon?.[he] || []).filter((r) => Number.isFinite(Number(r.change)));
+        const first = rows2[0];
         const pre = first && Number.isFinite(Number(first.state)) ? Number(first.state) - Number(first.change) - Number(this.config.heat_meter_start || 0) : 0;
         const firstDay = (day2?.[he] || [])[0];
-        this._stats.heat = heatMonths({ change: toMap(rows), pre, start: this.config.heat_start, statsStart: firstDay ? new Date(firstDay.start).toISOString() : null, tariffs: this.config.heat_tariffs, m2: this.config.heat_m2 });
+        this._stats.heat = heatMonths({ change: toMap(rows2), pre, start: this.config.heat_start, statsStart: firstDay ? new Date(firstDay.start).toISOString() : null, tariffs: this.config.heat_tariffs, m2: this.config.heat_m2 });
         this._stats.heatPre = pre;
       }
       this._error = null;
@@ -85563,7 +85896,7 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
       this._ref("legend").innerHTML = "";
       this._ref("title").textContent = this.config.title;
       this._ref("subtitle").textContent = this.config.subtitle;
-      chart.innerHTML = `<div class="state">${this._stats ? `Ingen regninger endnu i <b>${esc21(this.config.bills_entity)}</b>.` : "Henter \u2026"}</div>`;
+      chart.innerHTML = `<div class="state">${this._stats ? `Ingen regninger endnu i <b>${esc22(this.config.bills_entity)}</b>.` : "Henter \u2026"}</div>`;
       return;
     }
     if (!this._sel || ![...this._sel].some((y) => years.includes(y))) this._sel = new Set(years.slice(-3));
@@ -85620,7 +85953,7 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
     const prevNote = prevFull ? `${prevFull.n} m\xE5neder${prevFull.measured + prevFull.estimate > 1 ? ` \xB7 ${fmt14((prevFull.measured + prevFull.estimate) / prevFull.v * 100)} % m\xE5lt/ansl\xE5et` : " \xB7 alt faktureret"}` : "&nbsp;";
     hero.innerHTML = `<div class="aurora"></div>
     <div class="xtop"><div>
-      <div class="xeye">${esc21(this.config.title)}${dYtd != null ? `<span class="xpill"><i></i>${dYtd <= 0 ? "Billigere" : "Dyrere"} end sidste \xE5r</span>` : ""}</div>
+      <div class="xeye">${esc22(this.config.title)}${dYtd != null ? `<span class="xpill"><i></i>${dYtd <= 0 ? "Billigere" : "Dyrere"} end sidste \xE5r</span>` : ""}</div>
       <div class="xmega"><b data-count="${Math.round(main.v)}">${fmt14(main.v)}</b><span>${ytd ? "kr i \xE5r" : "kr p\xE5 12 mdr."}</span></div>
       <div class="xsub">${period}${dYtd != null ? ` \xB7 samme periode sidste \xE5r ${fmt14(ytdPrev.v)} kr (${fmtPct2(dYtd)})` : ""}</div>
       <div class="xmeta"><span><small>I snit pr. m\xE5ned</small><b>${fmt14(main.v / main.n)} kr</b></span>${f.price12 ? `<span><small>Pr. kWh (12 mdr.)</small><b>${fmt14(f.price12, 2)} kr</b></span>` : ""}${cur ? `<span><small>${MONTHS_LONG3[cm][0].toUpperCase()}${MONTHS_LONG3[cm].slice(1)} indtil nu</small><b>${fmt14(cur.v)} kr</b></span>` : ""}</div></div>
@@ -85656,7 +85989,7 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
     const box = this._ref("yrs");
     const f = this._figures();
     const { cy, cm, yrs } = f;
-    const rows = years.map((y) => {
+    const rows2 = years.map((y) => {
       const t = sumYear(yrs[y]);
       if (!t) return null;
       let a = null, b = null;
@@ -85673,18 +86006,18 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
       }
       return { y, ...t, kw: this._kwhYear(y, cy), d: a && b ? a.v - b.v : null, dp: a && b ? pct5(a.v, b.v) : null, fc: y === cy ? f.fc : null };
     }).filter(Boolean);
-    if (!rows.length) {
+    if (!rows2.length) {
       box.hidden = true;
       return;
     }
     box.hidden = false;
-    const max = Math.max(1, ...rows.map((r) => Math.max(r.v, r.fc || 0)));
-    const kwMax = Math.max(1, ...rows.map((r) => r.kw?.kwh || 0));
-    const full = rows.filter((r) => r.y < cy && r.n === 12);
+    const max = Math.max(1, ...rows2.map((r) => Math.max(r.v, r.fc || 0)));
+    const kwMax = Math.max(1, ...rows2.map((r) => r.kw?.kwh || 0));
+    const full = rows2.filter((r) => r.y < cy && r.n === 12);
     const avg2 = full.length ? full.reduce((s, r) => s + r.v, 0) / full.length : null;
     const w = (v, m) => (v / m * 100).toFixed(1);
     box.innerHTML = `<div class="head"><span class="hicon"><ha-icon icon="mdi:calendar-multiple"></ha-icon></span><div><h3>\xC5r for \xE5r</h3><p>Hvad str\xF8mmen har kostet hvert \xE5r \u2013 og hvor mange kWh det var</p></div>${avg2 != null ? `<span class="fsum">ca. ${fmt14(avg2)} kr om \xE5ret</span>` : ""}</div>
-    <div class="months">${rows.map((r, i) => `<div class="mrow${r.y === cy ? " now" : ""}" style="--i:${i}">
+    <div class="months">${rows2.map((r, i) => `<div class="mrow${r.y === cy ? " now" : ""}" style="--i:${i}">
       <span class="m">${r.y}${r.y === cy ? "<em>indtil nu</em>" : r.n < 12 ? `<em>${r.n} mdr.</em>` : ""}</span>
       <div class="bars"><div class="bar k">${r.fc ? `<i class="ghost" style="width:${w(r.fc, max)}%"></i>` : ""}<i style="width:${w(r.v, max)}%"></i><b>${fmt14(r.v)} kr</b><small>${r.fc ? `bud ca. ${fmt14(r.fc)} kr for hele \xE5ret` : r.measured + r.estimate > 1 ? `${fmt14((r.measured + r.estimate) / r.v * 100)} % m\xE5lt/ansl\xE5et` : "faktureret"}</small></div>
       ${r.kw ? `<div class="bar w"><i style="width:${w(r.kw.kwh, kwMax)}%"></i><b>${fmt14(r.kw.kwh)} kWh</b><small>${fmt14(r.kw.price, 2)} kr/kWh</small></div>` : ""}</div>
@@ -85917,7 +86250,7 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
       const g = groups[i];
       const title = month ? `${MONTHS_LONG3[Number(g.k.slice(5)) - 1]} ${g.k.slice(0, 4)}` : `${g.k}${g.partial ? " (indtil nu)" : ""}`;
       const row = (c2, n, v) => v > 0.5 ? `<div class="row" style="--yc:${c2}"><i></i><span class="nm">${n}</span><span class="v num">${fmt14(v)} kr</span></div>` : "";
-      tip.innerHTML = `<h4>${esc21(title)}</h4>${row("var(--c-gas)", "Naturgas (Norlys)", g.gasBill)}${row("var(--c-gas)", g.gasEvidaEst > 1 ? "Evida + afgifter (delvis beregnet)" : "Evida + afgifter", g.gasEvida)}${row("var(--c-fv)", "Fjernvarme m\xE5lt", g.heatMeasured)}${row("var(--c-fv)", "Fjernvarme sk\xF8nnet", g.heatEstimate)}${row("var(--ec-text)", "A conto", g.aconto)}`;
+      tip.innerHTML = `<h4>${esc22(title)}</h4>${row("var(--c-gas)", "Naturgas (Norlys)", g.gasBill)}${row("var(--c-gas)", g.gasEvidaEst > 1 ? "Evida + afgifter (delvis beregnet)" : "Evida + afgifter", g.gasEvida)}${row("var(--c-fv)", "Fjernvarme m\xE5lt", g.heatMeasured)}${row("var(--c-fv)", "Fjernvarme sk\xF8nnet", g.heatEstimate)}${row("var(--ec-text)", "A conto", g.aconto)}`;
       tip.hidden = false;
       const cx = pad8.l + gw * i + gw / 2, tw3 = tip.offsetWidth || 180;
       tip.style.left = `${Math.max(0, Math.min(host.clientWidth - tw3, cx - tw3 / 2))}px`;
@@ -85938,14 +86271,14 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
   }
   _tip(host, g, values, month, gw, pad8) {
     const tip = host.querySelector(".tip");
-    const rows = values[g].filter((d) => d.v != null);
-    if (!rows.length) {
+    const rows2 = values[g].filter((d) => d.v != null);
+    if (!rows2.length) {
       tip.hidden = true;
       return;
     }
-    const title = month ? MONTHS_LONG3[g] : `${rows[0].y}${rows[0].partial ? " (indtil nu)" : ""}`;
+    const title = month ? MONTHS_LONG3[g] : `${rows2[0].y}${rows2[0].partial ? " (indtil nu)" : ""}`;
     const kinds = (d) => Object.keys(KIND).filter((k) => d[k] > 0.5).map((k) => `${KIND[k]} ${fmt14(d[k])}`).join(" \xB7 ");
-    tip.innerHTML = `<h4>${esc21(title)}</h4>` + [...rows].reverse().map((d) => `<div class="row" style="--yc:${this._color(d.y)}"><i></i><span class="nm">${d.y}${d.partial ? "*" : ""}</span><span class="v num">${fmt14(d.v)} kr</span></div>${Object.keys(KIND).filter((k) => d[k] > 0.5).length > 1 || !(d.bill > 0.5) ? `<div class="kinds">${kinds(d)}</div>` : ""}`).join("") + (rows.some((d) => d.partial) ? `<div class="note" style="margin-top:4px">* forel\xF8big</div>` : "");
+    tip.innerHTML = `<h4>${esc22(title)}</h4>` + [...rows2].reverse().map((d) => `<div class="row" style="--yc:${this._color(d.y)}"><i></i><span class="nm">${d.y}${d.partial ? "*" : ""}</span><span class="v num">${fmt14(d.v)} kr</span></div>${Object.keys(KIND).filter((k) => d[k] > 0.5).length > 1 || !(d.bill > 0.5) ? `<div class="kinds">${kinds(d)}</div>` : ""}`).join("") + (rows2.some((d) => d.partial) ? `<div class="note" style="margin-top:4px">* forel\xF8big</div>` : "");
     tip.hidden = false;
     const cx = pad8.l + gw * g + gw / 2;
     const tw3 = tip.offsetWidth || 180;
@@ -85963,7 +86296,7 @@ if (!window.customCards.some((c2) => c2.type === CARD_TAG3)) {
 var VERSION62 = "1.5.0";
 var MONTHS8 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 var fmt15 = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
-var esc22 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var esc23 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 var daysIn2 = (k) => new Date(+k.slice(0, 4), +k.slice(5), 0).getDate();
 function heatFixedYear(cfg, date3) {
@@ -86076,10 +86409,10 @@ var HAGasSavingsCard = class extends HTMLElement {
     const l = this._config?.layout;
     return l === "wide" || l !== "compact" && (this.clientWidth || 0) >= 1e3;
   }
-  _wideHtml({ rows, forecast, c: c2, gasNow, heatPrice, saved, yearKwh, months }) {
+  _wideHtml({ rows: rows2, forecast, c: c2, gasNow, heatPrice, saved, yearKwh, months }) {
     const W3 = 600, H4 = 170, P3 = 30, WW = 1200;
     let acc = Number(c2.credit) || 0;
-    const past = rows.map((r) => ({ k: r.month, v: acc += r.saved }));
+    const past = rows2.map((r) => ({ k: r.month, v: acc += r.saved }));
     let fut = [];
     if (forecast.length) {
       let a = acc;
@@ -86098,13 +86431,13 @@ var HAGasSavingsCard = class extends HTMLElement {
     const payDate = payIdx >= 0 ? new Date((/* @__PURE__ */ new Date()).getFullYear(), (/* @__PURE__ */ new Date()).getMonth() + 1 + payIdx, 1) : null;
     const ks = Object.keys(months).sort();
     const gk = ks.map((k) => Number(months[k]) / (c2.kwh_per_m3 * c2.efficiency));
-    const fvK = rows.filter((r) => r.kwh > 300).map((r) => ({ k: r.month, v: r.heat / r.kwh }));
+    const fvK = rows2.filter((r) => r.kwh > 300).map((r) => ({ k: r.month, v: r.heat / r.kwh }));
     const pmax = Math.max(...gk, ...fvK.map((x) => x.v), 0.5) * 1.1;
     const pX = (i, len) => P3 + i / Math.max(1, len - 1) * (W3 - P3 * 2), pY = (v) => H4 - 22 - v / pmax * (H4 - 40);
     const gVar = gasNow / (c2.kwh_per_m3 * c2.efficiency), gFix = yearKwh > 0 ? (c2.gas_fixed_year + c2.service_year) / yearKwh : 0;
     const hVar = heatPrice, hFix = yearKwh > 0 ? heatFixedYear(c2, today()) / yearKwh : 0;
     const kmax = Math.max(gVar + gFix, hVar + hFix);
-    const kwhMax = Math.max(...rows.map((r) => r.kwh), ...forecast.map((r) => r.kwh), 1);
+    const kwhMax = Math.max(...rows2.map((r) => r.kwh), ...forecast.map((r) => r.kwh), 1);
     const MN = (k) => MONTHS8[+k.slice(5) - 1];
     return `<div class="wide">
   <section class="panel w2"><div class="head"><span class="hicon"><ha-icon icon="mdi:chart-timeline-variant"></ha-icon></span><div><h3>Sparet i alt</h3><p>Det I har sparet siden skiftet${fut.length ? " \u2013 og det I forventer at spare" : ""}${payDate ? ` \xB7 anl\xE6gget er betalt ca. ${MONTHS8[payDate.getMonth()]} ${payDate.getFullYear()}` : ""}</p></div></div>
@@ -86127,9 +86460,9 @@ var HAGasSavingsCard = class extends HTMLElement {
     ${[["Gas", gVar, gFix, "g"], ["Fjernvarme", hVar, hFix, "h"]].map(([n2, v, f, cl]) => `<div class="kw"><span>${n2}</span><div class="kbar"><i class="${cl}" style="width:${(v / kmax * 100).toFixed(1)}%"></i><i class="${cl} fx" style="width:${(f / kmax * 100).toFixed(1)}%"></i></div><b>${fmt15(v + f, 2)} kr</b></div><small class="ksub">${fmt15(v, 2)} variabel + ${fmt15(f, 2)} faste bel\xF8b pr. kWh</small>`).join("")}
   </section>
   <section class="panel w2"><div class="head"><span class="hicon blue"><ha-icon icon="mdi:radiator"></ha-icon></span><div><h3>Varmeforbrug pr. m\xE5ned</h3><p>M\xF8rk s\xF8jle: det I har brugt. Lys s\xF8jle: et normalt \xE5r</p></div></div>
-    <div class="kwh">${(forecast.length ? forecast : rows).map((r) => {
+    <div class="kwh">${(forecast.length ? forecast : rows2).map((r) => {
       const m = r.month.slice(5);
-      const meas = rows.find((x) => x.month.slice(5) === m && !x.partial);
+      const meas = rows2.find((x) => x.month.slice(5) === m && !x.partial);
       return `<div class="kc"><div class="kp"><i class="n" style="height:${(r.kwh / kwhMax * 100).toFixed(1)}%"></i>${meas ? `<i class="m" style="height:${(meas.kwh / kwhMax * 100).toFixed(1)}%"></i>` : ""}</div><span>${MONTHS8[+m - 1]}</span></div>`;
     }).join("")}</div>
   </section>
@@ -86137,7 +86470,7 @@ var HAGasSavingsCard = class extends HTMLElement {
   }
   // År for år (Claude AI, 2026-11-24; bruger: "sammenligning med andre år også på den side"): hvert gasår fra regningerne
   // mod hvad den samme varme koster med fjernvarme til dagens pris, plus fjernvarmen i dag (målt + prognose for et år).
-  _yearsHtml(c2, heatPrice, rows, forecast) {
+  _yearsHtml(c2, heatPrice, rows2, forecast) {
     const H4 = c2.history_years;
     if (!H4 || typeof H4 !== "object") return "";
     const yrs = Object.keys(H4).sort().map((y) => yearCompare(y, H4[y], c2, heatPrice));
@@ -86150,7 +86483,7 @@ var HAGasSavingsCard = class extends HTMLElement {
     return `<section class="panel yrs">
     <div class="head"><span class="hicon"><ha-icon icon="mdi:calendar-multiple"></ha-icon></span><div><h3>\xC5r for \xE5r</h3><p>Hvad gassen kostede de \xE5r \u2013 og hvad fjernvarme ville have kostet</p></div><span class="fsum pos">ca. ${fmt15(avgSaved)} kr om \xE5ret</span></div>
     <div class="months">${all.map((y, i) => `<div class="mrow${y.fc ? " fcrow" : ""}" style="--i:${i}">
-      <span class="m">${esc22(y.year)}${y.fc ? "<em>prognose</em>" : ""}</span>
+      <span class="m">${esc23(y.year)}${y.fc ? "<em>prognose</em>" : ""}</span>
       <div class="bars"><div class="bar g"><i style="width:${(y.gas / max * 100).toFixed(1)}%"></i><b>${fmt15(y.gas)} kr</b><small>${fmt15(y.m3)} m\xB3${Number.isFinite(y.avgM3) ? ` \xB7 ${fmt15(y.avgM3, 2)} kr/m\xB3` : ""}</small></div>
       <div class="bar h"><i style="width:${(y.heat / max * 100).toFixed(1)}%"></i><b>${fmt15(y.heat)} kr</b><small>${fmt15(y.heatKwh)} kWh varme</small></div></div>
       <span class="s ${y.saved >= 0 ? "pos" : "neg"}">${y.saved >= 0 ? "+" : ""}${fmt15(y.saved)}</span></div>`).join("")}</div>
@@ -86208,16 +86541,16 @@ var HAGasSavingsCard = class extends HTMLElement {
     const prices = [];
     for (let p = lo; p <= hi3; p += 1) prices.push(p);
     const near = Math.round(gNow);
-    const rows = prices.map((p) => {
+    const rows2 = prices.map((p) => {
       const y = m3 * p + fixed - heat;
       const left2 = Math.max(0, (c2.investment || 0) - paid);
       return { p, y, yrs: c2.investment && y > 0 ? left2 / y : NaN, now: p === near };
     });
-    const max = Math.max(...rows.map((r) => Math.abs(r.y)), 1);
+    const max = Math.max(...rows2.map((r) => Math.abs(r.y)), 1);
     return `<section class="panel sens">
     <div class="head"><span class="hicon green"><ha-icon icon="mdi:tune-variant"></ha-icon></span><div><h3>Hvis gassen kostede \u2026</h3><p>Hvad I sparer om \xE5ret ved forskellige gaspriser \u2013 og hvorn\xE5r anl\xE6gget s\xE5 er betalt</p></div></div>
     <div class="svh"><span>Gaspris</span><span></span><span>Sparer om \xE5ret</span><span>Betalt om</span></div>
-    ${rows.map((r, i) => `<div class="sv ${r.now ? "cur" : ""} " style="--i:${i}"><span>${fmt15(r.p)} kr/m\xB3${r.now ? "<small>ca. i dag</small>" : ""}</span><div class="sbar"><i class="${r.y >= 0 ? "pos" : "neg"}" style="width:${(Math.abs(r.y) / max * 100).toFixed(1)}%"></i></div><b class="${r.y >= 0 ? "pos" : "neg"}">${r.y >= 0 ? "" : "\u2212"}${fmt15(Math.abs(r.y))} kr</b><em>${Number.isFinite(r.yrs) ? r.yrs <= 0 ? "betalt" : `${fmt15(r.yrs, 1)} \xE5r` : "\u2013"}</em></div>`).join("")}
+    ${rows2.map((r, i) => `<div class="sv ${r.now ? "cur" : ""} " style="--i:${i}"><span>${fmt15(r.p)} kr/m\xB3${r.now ? "<small>ca. i dag</small>" : ""}</span><div class="sbar"><i class="${r.y >= 0 ? "pos" : "neg"}" style="width:${(Math.abs(r.y) / max * 100).toFixed(1)}%"></i></div><b class="${r.y >= 0 ? "pos" : "neg"}">${r.y >= 0 ? "" : "\u2212"}${fmt15(Math.abs(r.y))} kr</b><em>${Number.isFinite(r.yrs) ? r.yrs <= 0 ? "betalt" : `${fmt15(r.yrs, 1)} \xE5r` : "\u2013"}</em></div>`).join("")}
     <p class="foot">Hver linje regner med, at gassen koster det samme hele \xE5ret, og med et normalt \xE5rs varmeforbrug. I dag koster gassen ${fmt15(gNow, 2)} kr/m\xB3. Jo dyrere gassen er, jo mere sparer I p\xE5 fjernvarmen.</p>
   </section>`;
   }
@@ -86264,17 +86597,17 @@ var HAGasSavingsCard = class extends HTMLElement {
   }
   _html() {
     const c2 = this._config;
-    if (!this._rows) return `<div class="gs"><section class="panel"><p class="muted">${this._err ? `Kunne ikke hente varmem\xE5lerens statistik: ${esc22(this._err)}` : "Indl\xE6ser\u2026"}</p></section></div>`;
+    if (!this._rows) return `<div class="gs"><section class="panel"><p class="muted">${this._err ? `Kunne ikke hente varmem\xE5lerens statistik: ${esc23(this._err)}` : "Indl\xE6ser\u2026"}</p></section></div>`;
     const months = this._gasMonths();
     const gasNow = this._num(c2.gas_price);
     const known = Object.values(months).map(Number).filter((v) => v > 0);
     const gasAvg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : gasNow;
     const heatPrice = this._num(c2.heat_price);
-    const rows = Object.keys(this._rows).sort().filter((k) => this._rows[k].kwh > 0).map((k) => monthCompare({ kwh: this._rows[k].kwh, month: k, days: this._rows[k].days, gasPrice: priceFor(k, months, gasNow || gasAvg), heatPrice, cfg: c2 }));
-    const sum2 = (f) => rows.reduce((s, r) => s + r[f], 0);
+    const rows2 = Object.keys(this._rows).sort().filter((k) => this._rows[k].kwh > 0).map((k) => monthCompare({ kwh: this._rows[k].kwh, month: k, days: this._rows[k].days, gasPrice: priceFor(k, months, gasNow || gasAvg), heatPrice, cfg: c2 }));
+    const sum2 = (f) => rows2.reduce((s, r) => s + r[f], 0);
     const saved = sum2("saved"), gasTot = sum2("gas"), heatTot = sum2("heat");
-    const cur = rows.find((r) => r.partial);
-    const full = rows.filter((r) => !r.partial);
+    const cur = rows2.find((r) => r.partial);
+    const full = rows2.filter((r) => !r.partial);
     const prof = Array.isArray(c2.heat_profile) && c2.heat_profile.length === 12 ? c2.heat_profile.map(Number) : null;
     const yearKwh = c2.year_kwh || (prof ? prof.reduce((a, b) => a + b, 0) : full.length >= 12 ? full.slice(-12).reduce((s, r) => s + r.kwh, 0) : NaN);
     const now = /* @__PURE__ */ new Date();
@@ -86300,12 +86633,12 @@ var HAGasSavingsCard = class extends HTMLElement {
     const pct7 = c2.investment > 0 ? Math.max(0, Math.min(100, paid / c2.investment * 100)) : 0;
     const yearsLeft = c2.investment > 0 && yearSaved > 0 ? Math.max(0, c2.investment - paid) / yearSaved : NaN;
     const gasKwhHeat = (gasNow || gasAvg) / (c2.kwh_per_m3 * c2.efficiency);
-    const max = Math.max(1, ...rows.map((r) => Math.max(r.gas, r.heat)));
+    const max = Math.max(1, ...rows2.map((r) => Math.max(r.gas, r.heat)));
     const R3 = 62, C3 = 2 * Math.PI * R3;
     return `<div class="gs ${saved < 0 ? "neg" : ""}">
   <section class="hero">
     <div class="aurora"></div>
-    <div class="xtop"><div><div class="xeye">${esc22(c2.title)}<span class="xpill"><i></i>${saved >= 0 ? "Billigere end gas" : "Dyrere end gas"}</span></div>
+    <div class="xtop"><div><div class="xeye">${esc23(c2.title)}<span class="xpill"><i></i>${saved >= 0 ? "Billigere end gas" : "Dyrere end gas"}</span></div>
       <div class="xmega"><b data-count="${Math.round(Math.abs(saved))}">${fmt15(Math.abs(saved))}</b><span>${saved >= 0 ? "kr sparet" : "kr dyrere"}</span></div>
       <div class="xsub">${c2.switch_date ? `siden ${(/* @__PURE__ */ new Date(`${c2.switch_date}T12:00:00`)).toLocaleDateString("da-DK", { day: "numeric", month: "long", year: "numeric" })}` : ""}${gasTot > 0 ? ` \xB7 ${fmt15(Math.abs(saved / gasTot) * 100)} % ${saved >= 0 ? "billigere" : "dyrere"}` : ""}</div>
       <div class="xmeta"><span><small>Gas i dag</small><b>${fmt15(gasNow || gasAvg, 2)} kr/m\xB3${Number.isFinite(trend) ? ` ${trend >= 0 ? "\u25B2" : "\u25BC"} ${fmt15(Math.abs(trend), 1)} %` : ""}</b></span><span><small>Fjernvarme</small><b>${fmt15(heatPrice, 2)} kr/kWh + ${fmt15(heatFixedYear(c2, today()) / 12)} kr/md.</b></span></div></div>
@@ -86315,7 +86648,7 @@ var HAGasSavingsCard = class extends HTMLElement {
       <div class="xstat"><small>Gas ville have kostet</small><b data-count="${Math.round(gasTot)}" data-suf=" kr">${fmt15(gasTot)} kr</b><em>${fmt15(sum2("m3"))} m\xB3 med afgifter${c2.service_year ? " og service" : ""}</em></div>
       <div class="xstat"><small>Fjernvarme har kostet</small><b data-count="${Math.round(heatTot)}" data-suf=" kr">${fmt15(heatTot)} kr</b><em>${fmt15(sum2("kwh"))} kWh med faste udgifter</em></div>
       <div class="xstat ${yearSaved >= 0 ? "ok" : "bad"}"><small>Om \xE5ret</small><b>${Number.isFinite(yearSaved) ? `${fmt15(yearSaved)} kr` : "\u2014"}</b><em>${cur ? `${cur.saved >= 0 ? "sparet" : "tabt"} i ${MONTHS8[+cur.month.slice(5) - 1]}.: ${fmt15(Math.abs(cur.saved))} kr` : "ventet besparelse"}</em></div>
-      <div class="xstat"><small>Betalt hjem</small><b>${Number.isFinite(yearsLeft) ? yearsLeft <= 0 ? "Nu" : `om ${fmt15(yearsLeft, 1)} \xE5r` : "\u2014"}</b><em>${credit ? `${esc22(c2.credit_label || "Solgt gasfyr")} +${fmt15(credit)} kr er med` : "&nbsp;"}</em></div>
+      <div class="xstat"><small>Betalt hjem</small><b>${Number.isFinite(yearsLeft) ? yearsLeft <= 0 ? "Nu" : `om ${fmt15(yearsLeft, 1)} \xE5r` : "\u2014"}</b><em>${credit ? `${esc23(c2.credit_label || "Solgt gasfyr")} +${fmt15(credit)} kr er med` : "&nbsp;"}</em></div>
     </div>
   </section>
   ${forecast.length ? `<section class="panel fc">
@@ -86327,7 +86660,7 @@ var HAGasSavingsCard = class extends HTMLElement {
   ${this._sensHtml(c2, gNow, forecast, yearKwh, heatPrice, paid)}
   <section class="panel">
     <div class="head"><span class="hicon"><ha-icon icon="mdi:chart-bar"></ha-icon></span><div><h3>M\xE5ned for m\xE5ned</h3><p>Hvad gas ville have kostet hver m\xE5ned \u2013 mod det, fjernvarmen faktisk kostede</p></div></div>
-    <div class="months">${rows.slice().reverse().map((r) => `<div class="mrow">
+    <div class="months">${rows2.slice().reverse().map((r) => `<div class="mrow">
       <span class="m">${MONTHS8[+r.month.slice(5) - 1]} ${r.month.slice(2, 4)}${r.partial ? "<em>nu</em>" : ""}</span>
       <div class="bars"><div class="bar g"><i style="width:${(r.gas / max * 100).toFixed(1)}%"></i><b>${fmt15(r.gas)} kr</b><small>${fmt15(r.gasPrice, 2)} kr/m\xB3</small></div>
       <div class="bar h"><i style="width:${(r.heat / max * 100).toFixed(1)}%"></i><b>${fmt15(r.heat)} kr</b><small>${fmt15(r.kwh)} kWh</small></div></div>
@@ -86335,8 +86668,8 @@ var HAGasSavingsCard = class extends HTMLElement {
     <div class="legend"><span><i class="g"></i>Hvis vi stadig havde gas</span><span><i class="h"></i>Fjernvarme</span></div>
     <p class="foot">Gassen er regnet ud fra den varme, I faktisk har brugt, og den m\xE5neds gaspris \u2013 med alle faste udgifter.</p>
   </section>
-${this._yearsHtml(c2, heatPrice, rows, forecast)}
-${this._wide() ? this._wideHtml({ rows, forecast, c: c2, gasNow: gasNow || gasAvg, heatPrice, saved, yearKwh, months }) : ""}
+${this._yearsHtml(c2, heatPrice, rows2, forecast)}
+${this._wide() ? this._wideHtml({ rows: rows2, forecast, c: c2, gasNow: gasNow || gasAvg, heatPrice, saved, yearKwh, months }) : ""}
 </div>`;
   }
 };
@@ -86394,7 +86727,7 @@ window.customCards.push({ type: "ha-gas-savings-card", name: "HA Gas Savings Car
 console.info(`%c HA-GAS-SAVINGS-CARD %c ${VERSION62} `, "color:#111;background:#4fe0a6;font-weight:700", "color:#4fe0a6;background:#111");
 
 // src/cards/ha-power-save-card/drift.js
-var esc23 = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+var esc24 = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 var MONTHS9 = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
 var p28 = (n) => String(n).padStart(2, "0");
 function whenText2(iso2, withTime = true) {
@@ -86411,44 +86744,44 @@ function healthSub(h) {
 }
 function healthWarn(h) {
   if (!h || !h.tid || !h.antal) return "";
-  const list = (h.problemer || []).slice(0, 3).map((p) => `<li>${esc23(p.navn)} ${esc23(p.tekst)}</li>`).join("");
+  const list = (h.problemer || []).slice(0, 3).map((p) => `<li>${esc24(p.navn)} ${esc24(p.tekst)}</li>`).join("");
   const more = h.antal > 3 ? `<li>og ${h.antal - 3} mere \u2013 se Sundhedstjek</li>` : "";
   return `<div class="warn" role="alert"><ha-icon icon="mdi:clipboard-alert-outline"></ha-icon><div><p><b>Sundhedstjek: ${h.antal} ting skal ses efter</b></p><ul class="wlist">${list}${more}</ul></div></div>`;
 }
 function healthHtml(h, st = {}) {
   const run2 = `<div class="le-b"><button class="btn sm" data-act="hc-run" ${st.busy ? "disabled" : ""}><ha-icon icon="mdi:clipboard-check-outline"></ha-icon>${st.busy ? "Tjekker \u2026" : "Tjek nu"}</button></div>`;
-  const msg = st.msg ? `<p class="it">${esc23(st.msg)}</p>` : "";
+  const msg = st.msg ? `<p class="it">${esc24(st.msg)}</p>` : "";
   if (!h || !h.tid) return `<p class="lead">Der er ikke tjekket endnu. Det sker hver dag kl. 14.</p>${msg}${run2}`;
-  const when2 = `<p class="lead">Sidst tjekket ${esc23(whenText2(h.tid))}${h.tjekket ? ` \u2013 ${esc23(String(h.tjekket))} ting set efter` : ""}.</p>`;
+  const when2 = `<p class="lead">Sidst tjekket ${esc24(whenText2(h.tid))}${h.tjekket ? ` \u2013 ${esc24(String(h.tjekket))} ting set efter` : ""}.</p>`;
   if (!h.antal) return `<p class="hc-ok"><ha-icon icon="mdi:check-circle-outline"></ha-icon><b>Alt klar</b></p>${when2}${msg}${run2}`;
-  const rows = (h.problemer || []).map((p) => `<li><b>${esc23(p.navn)}</b> ${esc23(p.tekst)}${p.entity_id && p.entity_id !== p.navn ? `<br><small>${esc23(p.entity_id)}</small>` : ""}</li>`).join("");
+  const rows2 = (h.problemer || []).map((p) => `<li><b>${esc24(p.navn)}</b> ${esc24(p.tekst)}${p.entity_id && p.entity_id !== p.navn ? `<br><small>${esc24(p.entity_id)}</small>` : ""}</li>`).join("");
   const sent = h.besked_sendt_for ? `<p class="lead">Der er sendt besked om det til telefonerne.</p>` : "";
-  return `<ul class="wlist hc-l">${rows}</ul>${when2}${sent}${msg}${run2}`;
+  return `<ul class="wlist hc-l">${rows2}</ul>${when2}${sent}${msg}${run2}`;
 }
 var KIND_ICON = { forbered: "mdi:snowflake-thermometer", start: "mdi:play-circle-outline", niveau: "mdi:stairs", til: "mdi:power-plug-off-outline", tilbage: "mdi:restore", slut: "mdi:flag-checkered" };
 function tryHtml(r, st = {}) {
   const btn = `<div class="le-b"><button class="btn sm pri" data-act="tr-run" ${st.busy ? "disabled" : ""}><ha-icon icon="mdi:calendar-search"></ha-icon>${st.busy ? "Regner \u2026" : r ? "Pr\xF8v igen" : "Pr\xF8v i morgen"}</button>${r && !r.priser && !st.today ? `<button class="btn sm" data-act="tr-today">Pr\xF8v resten af i dag</button>` : ""}</div>`;
-  const err = st.msg ? `<p class="it">${esc23(st.msg)}</p>` : "";
+  const err = st.msg ? `<p class="it">${esc24(st.msg)}</p>` : "";
   if (!r) return `<p class="lead">Se hvad Sparetilstand vil g\xF8re i morgen \u2013 uden at noget bliver t\xE6ndt eller slukket.</p>${err}${btn}`;
-  const notes = (r.noter || []).map((n) => `<p class="lead">${esc23(n)}</p>`).join("");
-  const head2 = `<h4 class="sg-h">${esc23(r.dato_tekst || r.dag || "")}</h4>`;
+  const notes = (r.noter || []).map((n) => `<p class="lead">${esc24(n)}</p>`).join("");
+  const head2 = `<h4 class="sg-h">${esc24(r.dato_tekst || r.dag || "")}</h4>`;
   const periods = (r.perioder || []).map((p) => {
-    const lv2 = (p.niveauer || []).map((x) => `<span class="chip info">${esc23(x.navn)} fra ${esc23(x.fra)}</span>`).join("");
-    return `<div class="tr-p"><b>kl. ${esc23(p.fra)}\u2013${esc23(p.til)}</b>${p.koerer ? `<div class="tr-lv">${lv2}</div>` : `<small>${esc23(p.grund || "K\xF8rer ikke")}</small>`}</div>`;
+    const lv2 = (p.niveauer || []).map((x) => `<span class="chip info">${esc24(x.navn)} fra ${esc24(x.fra)}</span>`).join("");
+    return `<div class="tr-p"><b>kl. ${esc24(p.fra)}\u2013${esc24(p.til)}</b>${p.koerer ? `<div class="tr-lv">${lv2}</div>` : `<small>${esc24(p.grund || "K\xF8rer ikke")}</small>`}</div>`;
   }).join("");
-  const line = (x) => `<li class="tr-${esc23(x.slags)}"><span class="tr-t">${esc23(x.tid)}</span><ha-icon icon="${KIND_ICON[x.slags] || "mdi:circle-small"}"></ha-icon><span>${x.navn ? `<b>${esc23(x.navn)}:</b> ` : ""}${esc23(x.tekst)}</span></li>`;
+  const line = (x) => `<li class="tr-${esc24(x.slags)}"><span class="tr-t">${esc24(x.tid)}</span><ha-icon icon="${KIND_ICON[x.slags] || "mdi:circle-small"}"></ha-icon><span>${x.navn ? `<b>${esc24(x.navn)}:</b> ` : ""}${esc24(x.tekst)}</span></li>`;
   const tl = (r.tidslinje || []).length ? `<h4 class="sg-h">Hvad sker der hvorn\xE5r</h4><ul class="tr-tl">${r.tidslinje.map(line).join("")}</ul>` : "";
-  const parts = (r.dele || []).length ? `<h4 class="sg-h">Det der slukkes</h4><div class="sg-t"><table><thead><tr><th>Del</th><th>Hvorn\xE5r</th><th>Hvad</th></tr></thead><tbody>${r.dele.map((d) => `<tr><th>${esc23(d.navn)}</th><td>${(d.gange || []).map((g) => `${esc23(g.fra)}\u2013${esc23(g.til || "")}`).join("<br>")}</td><td>${esc23(d.gange?.[0]?.gor || "")}${d.gange?.[0]?.enheder?.length > 1 ? `<br><small>${esc23(d.gange[0].enheder.join(", "))}</small>` : ""}</td></tr>`).join("")}</tbody></table></div>` : "";
-  const prep = (r.forbered || []).length ? `<h4 class="sg-h">Forberedes f\xF8r perioden</h4><div class="sg-t"><table><thead><tr><th>Enhed</th><th>Hvorn\xE5r</th><th>Hvad</th></tr></thead><tbody>${r.forbered.map((x) => `<tr><th>${esc23(x.navn)}</th><td>${esc23(x.fra)}\u2013${esc23(x.til)}</td><td>${esc23(x.tekst)}</td></tr>`).join("")}</tbody></table></div><p class="lead">Kun hvis enheden k\xF8rer p\xE5 det tidspunkt. Bagefter s\xE6ttes den tilbage, som den var f\xF8r.</p>` : "";
-  const calc = r.beregnet ? `<p class="lead">Regnet ud ${esc23(whenText2(r.beregnet))}.</p>` : "";
+  const parts = (r.dele || []).length ? `<h4 class="sg-h">Det der slukkes</h4><div class="sg-t"><table><thead><tr><th>Del</th><th>Hvorn\xE5r</th><th>Hvad</th></tr></thead><tbody>${r.dele.map((d) => `<tr><th>${esc24(d.navn)}</th><td>${(d.gange || []).map((g) => `${esc24(g.fra)}\u2013${esc24(g.til || "")}`).join("<br>")}</td><td>${esc24(d.gange?.[0]?.gor || "")}${d.gange?.[0]?.enheder?.length > 1 ? `<br><small>${esc24(d.gange[0].enheder.join(", "))}</small>` : ""}</td></tr>`).join("")}</tbody></table></div>` : "";
+  const prep = (r.forbered || []).length ? `<h4 class="sg-h">Forberedes f\xF8r perioden</h4><div class="sg-t"><table><thead><tr><th>Enhed</th><th>Hvorn\xE5r</th><th>Hvad</th></tr></thead><tbody>${r.forbered.map((x) => `<tr><th>${esc24(x.navn)}</th><td>${esc24(x.fra)}\u2013${esc24(x.til)}</td><td>${esc24(x.tekst)}</td></tr>`).join("")}</tbody></table></div><p class="lead">Kun hvis enheden k\xF8rer p\xE5 det tidspunkt. Bagefter s\xE6ttes den tilbage, som den var f\xF8r.</p>` : "";
+  const calc = r.beregnet ? `<p class="lead">Regnet ud ${esc24(whenText2(r.beregnet))}.</p>` : "";
   return head2 + notes + periods + tl + parts + prep + calc + err + btn;
 }
 function mapRow(m, opts, chosen) {
   const id = m.entity_id || m.id;
-  const sug = (m.forslag || []).map((x) => `<option value="${esc23(x)}" ${chosen === x ? "selected" : ""}>${esc23(opts.names?.[x] || x)} (forslag)</option>`).join("");
-  const other = (opts.others?.(id) || []).filter((x) => !(m.forslag || []).includes(x.id)).map((x) => `<option value="${esc23(x.id)}" ${chosen === x.id ? "selected" : ""}>${esc23(x.name)}</option>`).join("");
+  const sug = (m.forslag || []).map((x) => `<option value="${esc24(x)}" ${chosen === x ? "selected" : ""}>${esc24(opts.names?.[x] || x)} (forslag)</option>`).join("");
+  const other = (opts.others?.(id) || []).filter((x) => !(m.forslag || []).includes(x.id)).map((x) => `<option value="${esc24(x.id)}" ${chosen === x.id ? "selected" : ""}>${esc24(x.name)}</option>`).join("");
   const keep = m.kun_roer_aldrig ? `<small>St\xE5r kun under \xABR\xF8r aldrig disse\xBB \u2013 beholdes, hvis du ikke v\xE6lger noget</small>` : "";
-  return `<div class="cp-m"><div><b>${esc23(id)}</b>${keep}</div><select data-cpmap="${esc23(id)}" aria-label="Hvad skal ${esc23(id)} v\xE6re her?">
+  return `<div class="cp-m"><div><b>${esc24(id)}</b>${keep}</div><select data-cpmap="${esc24(id)}" aria-label="Hvad skal ${esc24(id)} v\xE6re her?">
     <option value="" ${chosen == null ? "selected" : ""}>V\xE6lg \u2026</option><option value="__skip" ${chosen === "" ? "selected" : ""}>Spring over</option>${sug}${other ? `<optgroup label="Andre">${other}</optgroup>` : ""}</select></div>`;
 }
 function copyHtml(st = {}, opts = {}) {
@@ -86463,15 +86796,15 @@ function copyHtml(st = {}, opts = {}) {
   if (r) {
     const miss = [...r.mangler || [], ...(r.rum_mangler || []).map((a) => ({ ...a, rum: true }))];
     const map = st.map || {};
-    const head2 = `<p class="lead">Ops\xE6tningen er fra ${esc23(whenText2(r.lavet) || "en anden Home Assistant")}${r.fra_version ? ` (version ${esc23(r.fra_version)})` : ""}. Den n\xE6vner ${esc23(String(r.enheder_i_alt || 0))} enheder.</p>`;
+    const head2 = `<p class="lead">Ops\xE6tningen er fra ${esc24(whenText2(r.lavet) || "en anden Home Assistant")}${r.fra_version ? ` (version ${esc24(r.fra_version)})` : ""}. Den n\xE6vner ${esc24(String(r.enheder_i_alt || 0))} enheder.</p>`;
     const list = miss.length ? `<p class="lead"><b>${miss.length} ${miss.length === 1 ? "findes" : "findes"} ikke her.</b> V\xE6lg hvad de skal v\xE6re, eller spring dem over:</p>${miss.map((m) => mapRow(m, opts, Object.hasOwn(map, m.entity_id || m.id) ? map[m.entity_id || m.id] : null)).join("")}` : `<p class="lead"><ha-icon class="okc" icon="mdi:check-circle-outline"></ha-icon> Alle enheder findes her.</p>`;
-    const notes = (r.noter || []).length ? `<ul class="wlist">${r.noter.map((n) => `<li>${esc23(n)}</li>`).join("")}</ul>` : "";
+    const notes = (r.noter || []).length ? `<ul class="wlist">${r.noter.map((n) => `<li>${esc24(n)}</li>`).join("")}</ul>` : "";
     const phones = (r.telefoner_i_filen || []).length ? `<label class="cp-ph"><input type="checkbox" id="cpPh" ${st.phones ? "checked" : ""}> Tag ogs\xE5 telefonerne fra filen med (kun dem, der findes her)</label>` : "";
-    const block = r.spaerret ? `<p class="it">${esc23(r.spaerret)}.</p>` : "";
+    const block = r.spaerret ? `<p class="it">${esc24(r.spaerret)}.</p>` : "";
     const ready = canApply(r, map);
     res = head2 + list + notes + phones + block + `<div class="le-b"><button class="btn sm pri" data-act="cp-apply" ${busy || !ready ? "disabled" : ""}><ha-icon icon="mdi:check"></ha-icon>Indl\xE6s ops\xE6tningen</button><button class="btn sm" data-act="cp-cancel">Annull\xE9r</button></div>`;
   }
-  const msg = st.msg ? `<p class="it" role="status">${esc23(st.msg)}</p>` : "";
+  const msg = st.msg ? `<p class="it" role="status">${esc24(st.msg)}</p>` : "";
   return exp + imp + msg + res;
 }
 function canApply(r, map = {}) {
@@ -86677,7 +87010,7 @@ var Drift = {
 };
 
 // src/cards/ha-power-save-card/overview.js
-var esc24 = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+var esc25 = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 var num10 = (v) => {
   const n = parseFloat(v);
   return Number.isFinite(n) ? n : null;
@@ -86717,18 +87050,18 @@ function sinceTxt(iso2) {
 function rowHtml(r, pend, compact) {
   const [label2, cls, icon7] = OFF_STATUS[r.status] || [r.status_tekst || "", "wait", "mdi:help-circle-outline"];
   const busy = pend?.has(r.id), wait = r.status === "venter" && r.kan_taendes;
-  const btn = r.kan_taendes ? `<button class="ov-btn" data-act="ov-rel" data-id="${esc24(r.id)}" ${busy ? "disabled" : ""} aria-label="${esc24(`${wait ? "Lad v\xE6re" : "T\xE6nd igen"}: ${r.navn}`)}">${busy ? "T\xE6nder \u2026" : wait ? "Lad v\xE6re" : "T\xE6nd igen"}</button>` : "";
-  return `<li class="ov-r ov-${cls}"><span class="ov-i"><ha-icon icon="${esc24(r.ikon || icon7)}"></ha-icon></span>
-    <span class="ov-x"><b>${esc24(r.navn)}</b><small><i class="ov-dot"></i>${esc24(label2)}${compact ? "" : `${r.tekst ? ` \u2013 ${esc24(r.tekst)}` : ""}${sinceTxt(r.siden)}`}</small></span>${btn}</li>`;
+  const btn = r.kan_taendes ? `<button class="ov-btn" data-act="ov-rel" data-id="${esc25(r.id)}" ${busy ? "disabled" : ""} aria-label="${esc25(`${wait ? "Lad v\xE6re" : "T\xE6nd igen"}: ${r.navn}`)}">${busy ? "T\xE6nder \u2026" : wait ? "Lad v\xE6re" : "T\xE6nd igen"}</button>` : "";
+  return `<li class="ov-r ov-${cls}"><span class="ov-i"><ha-icon icon="${esc25(r.ikon || icon7)}"></ha-icon></span>
+    <span class="ov-x"><b>${esc25(r.navn)}</b><small><i class="ov-dot"></i>${esc25(label2)}${compact ? "" : `${r.tekst ? ` \u2013 ${esc25(r.tekst)}` : ""}${sinceTxt(r.siden)}`}</small></span>${btn}</li>`;
 }
-function offListHtml(rows, { pend, compact = false, max = 0, more = "" } = {}) {
-  if (!rows?.length) return `<p class="ov-empty">Intet er slukket af Sparetilstand lige nu.</p>`;
-  const shown2 = max && rows.length > max ? rows.slice(0, max) : rows, rest2 = rows.length - shown2.length;
-  return `<ul class="ov-l${compact ? " ov-c" : ""}">${shown2.map((r) => rowHtml(r, pend, compact)).join("")}</ul>${rest2 > 0 ? `<p class="ov-more">${more ? `<a href="${esc24(more)}" data-act="ov-nav">` : ""}+ ${rest2} mere${more ? " \u2013 se alle</a>" : ""}</p>` : ""}`;
+function offListHtml(rows2, { pend, compact = false, max = 0, more = "" } = {}) {
+  if (!rows2?.length) return `<p class="ov-empty">Intet er slukket af Sparetilstand lige nu.</p>`;
+  const shown2 = max && rows2.length > max ? rows2.slice(0, max) : rows2, rest2 = rows2.length - shown2.length;
+  return `<ul class="ov-l${compact ? " ov-c" : ""}">${shown2.map((r) => rowHtml(r, pend, compact)).join("")}</ul>${rest2 > 0 ? `<p class="ov-more">${more ? `<a href="${esc25(more)}" data-act="ov-nav">` : ""}+ ${rest2} mere${more ? " \u2013 se alle</a>" : ""}</p>` : ""}`;
 }
-function offCount(rows) {
+function offCount(rows2) {
   const c2 = {};
-  for (const r of rows || []) c2[r.status] = (c2[r.status] || 0) + 1;
+  for (const r of rows2 || []) c2[r.status] = (c2[r.status] || 0) + 1;
   const parts = [];
   const off = (c2.slukket || 0) + (c2.billig || 0);
   if (off) parts.push(`${off} slukket`);
@@ -86762,7 +87095,7 @@ function histHtml(a, sel = {}, now = /* @__PURE__ */ new Date()) {
     top = m === curM ? a.top_maaned || [] : [];
     axis2 = [1, Math.ceil(days / 2), days].map((d) => ({ i: d - 1, t: String(d) }));
     const idx = months.findIndex((x) => x.maaned === m), prev = months[idx - 1], next = months[idx + 1];
-    nav = `<div class="hs-nav"><button class="hs-arr" data-act="hs-m" data-m="${esc24(prev?.maaned || "")}" ${prev ? "" : "disabled"} aria-label="M\xE5neden f\xF8r">\u2039</button><b>${esc24(title)}</b><button class="hs-arr" data-act="hs-m" data-m="${esc24(next?.maaned || "")}" ${next ? "" : "disabled"} aria-label="M\xE5neden efter">\u203A</button></div>`;
+    nav = `<div class="hs-nav"><button class="hs-arr" data-act="hs-m" data-m="${esc25(prev?.maaned || "")}" ${prev ? "" : "disabled"} aria-label="M\xE5neden f\xF8r">\u2039</button><b>${esc25(title)}</b><button class="hs-arr" data-act="hs-m" data-m="${esc25(next?.maaned || "")}" ${next ? "" : "disabled"} aria-label="M\xE5neden efter">\u203A</button></div>`;
   } else {
     bars = months.map((x) => ({ v: num10(x.kr) ?? 0, k: num10(x.kwh) ?? 0, lbl: x.navn, now: x.maaned === curM, empty: !x.kilde, m: x.maaned }));
     big = num10(a.aar_kr) ?? bars.reduce((s, b) => s + b.v, 0);
@@ -86770,18 +87103,18 @@ function histHtml(a, sel = {}, now = /* @__PURE__ */ new Date()) {
     title = "De sidste 12 m\xE5neder";
     top = a.top_aar || [];
     axis2 = months.map((x, i) => ({ i, t: String(x.kort || "").slice(0, 3) }));
-    nav = `<div class="hs-nav"><b>${esc24(title)}</b></div>`;
+    nav = `<div class="hs-nav"><b>${esc25(title)}</b></div>`;
   }
   const max = Math.max(0.01, ...bars.map((b) => b.v)), n = bars.length;
-  const grid = [max, max / 2].map((g) => `<i class="hs-g" style="bottom:${g / max * 100}%"><span>${esc24(kr7(roundNice(g)))}</span></i>`).join("");
-  const cols = bars.map((b, i) => `<button class="hs-b${i === sel.i ? " sel" : ""}${b.now ? " now" : ""}${b.empty ? " em" : ""}${b.future ? " fu" : ""}" data-act="hs-pick" data-i="${i}" ${b.m ? `data-m="${esc24(b.m)}"` : ""} aria-label="${esc24(`${b.lbl}: ${kr7(b.v)}`)}"><i style="height:${b.v > 0 ? Math.max(3, b.v / max * 100) : 0}%"></i></button>`).join("");
+  const grid = [max, max / 2].map((g) => `<i class="hs-g" style="bottom:${g / max * 100}%"><span>${esc25(kr7(roundNice(g)))}</span></i>`).join("");
+  const cols = bars.map((b, i) => `<button class="hs-b${i === sel.i ? " sel" : ""}${b.now ? " now" : ""}${b.empty ? " em" : ""}${b.future ? " fu" : ""}" data-act="hs-pick" data-i="${i}" ${b.m ? `data-m="${esc25(b.m)}"` : ""} aria-label="${esc25(`${b.lbl}: ${kr7(b.v)}`)}"><i style="height:${b.v > 0 ? Math.max(3, b.v / max * 100) : 0}%"></i></button>`).join("");
   const pick2 = Number.isInteger(sel.i) && bars[sel.i] ? bars[sel.i] : null;
-  const read = pick2 ? `<b>${esc24(pick2.lbl)}</b> \xB7 ${esc24(kr7(pick2.v))}${pick2.k ? ` \xB7 ${esc24(kwh(pick2.k))}` : ""}${pick2.m && mode === "aar" ? ` \xB7 <a href="#" data-act="hs-open" data-m="${esc24(pick2.m)}">se dagene</a>` : ""}` : `<span>Tryk p\xE5 en s\xF8jle for at se ${mode === "aar" ? "m\xE5neden" : "dagen"}</span>`;
-  const axisHtml = `<div class="hs-ax">${axis2.map((x) => `<span style="left:${(x.i + 0.5) / n * 100}%">${esc24(x.t)}</span>`).join("")}</div>`;
+  const read = pick2 ? `<b>${esc25(pick2.lbl)}</b> \xB7 ${esc25(kr7(pick2.v))}${pick2.k ? ` \xB7 ${esc25(kwh(pick2.k))}` : ""}${pick2.m && mode === "aar" ? ` \xB7 <a href="#" data-act="hs-open" data-m="${esc25(pick2.m)}">se dagene</a>` : ""}` : `<span>Tryk p\xE5 en s\xF8jle for at se ${mode === "aar" ? "m\xE5neden" : "dagen"}</span>`;
+  const axisHtml = `<div class="hs-ax">${axis2.map((x) => `<span style="left:${(x.i + 0.5) / n * 100}%">${esc25(x.t)}</span>`).join("")}</div>`;
   const tmax = Math.max(0.01, ...top.map((x) => num10(x.kr) ?? 0));
-  const topHtml = top.length ? `<p class="hs-th">Mest sparet ${mode === "aar" ? "i \xE5ret" : "i m\xE5neden"}</p><ul class="mo-t">${top.map((x) => `<li><span class="mo-n">${esc24(x.navn)}</span><span class="mo-b"><i style="width:${Math.max(4, Math.round((num10(x.kr) ?? 0) / tmax * 100))}%"></i></span><b>${esc24(kr7(x.kr))}</b></li>`).join("")}</ul>` : "";
+  const topHtml = top.length ? `<p class="hs-th">Mest sparet ${mode === "aar" ? "i \xE5ret" : "i m\xE5neden"}</p><ul class="mo-t">${top.map((x) => `<li><span class="mo-n">${esc25(x.navn)}</span><span class="mo-b"><i style="width:${Math.max(4, Math.round((num10(x.kr) ?? 0) / tmax * 100))}%"></i></span><b>${esc25(kr7(x.kr))}</b></li>`).join("")}</ul>` : "";
   const empty = !a.dage.length && !months.some((x) => x.kilde) ? `<p class="lead">Der er ikke gemt nogen dage endnu. Den f\xF8rste dag kommer i morgen.</p>` : "";
-  return `${tabs}${nav}<p class="mo-big"><b>${esc24(kr7(big))}</b><span>${esc24(kwh(bigKwh))}</span></p>
+  return `${tabs}${nav}<p class="mo-big"><b>${esc25(kr7(big))}</b><span>${esc25(kwh(bigKwh))}</span></p>
     <div class="hs-c hs-${mode}" style="--n:${n}">${grid}<div class="hs-bars">${cols}</div></div>${axisHtml}<p class="hs-read" aria-live="polite">${read}</p>${empty}${topHtml}`;
 }
 function roundNice(v) {
@@ -86856,11 +87189,11 @@ var PowerSaveOffCard = class extends HTMLElement {
   _render() {
     if (!this._cfg || !this._hass) return;
     for (const [id, t] of this._pend) if (Date.now() - t > 2e4 || !this._rows()?.some((r) => r.id === id && r.kan_taendes)) this._pend.delete(id);
-    const rows = this._active() ? (this._rows() || []).filter((r) => r.status !== "overstyret") : [];
-    const show2 = rows.length > 0;
+    const rows2 = this._active() ? (this._rows() || []).filter((r) => r.status !== "overstyret") : [];
+    const show2 = rows2.length > 0;
     if (this.style.display !== (show2 ? "" : "none")) this.style.display = show2 ? "" : "none";
-    const html = show2 ? `<ha-card><div class="hd"><ha-icon icon="mdi:leaf"></ha-icon><b>${esc24(this._cfg.title)}</b><span>${esc24(offCount(rows))}</span>${this._cfg.navigation_path && rows.length <= this._cfg.max ? `<a href="${esc24(this._cfg.navigation_path)}" data-act="ov-nav" aria-label="\xC5bn Sparetilstand">Alle</a>` : ""}</div>
-      ${offListHtml(rows, { pend: new Set(this._pend.keys()), compact: true, max: this._cfg.max, more: this._cfg.navigation_path || "" })}</ha-card>` : "";
+    const html = show2 ? `<ha-card><div class="hd"><ha-icon icon="mdi:leaf"></ha-icon><b>${esc25(this._cfg.title)}</b><span>${esc25(offCount(rows2))}</span>${this._cfg.navigation_path && rows2.length <= this._cfg.max ? `<a href="${esc25(this._cfg.navigation_path)}" data-act="ov-nav" aria-label="\xC5bn Sparetilstand">Alle</a>` : ""}</div>
+      ${offListHtml(rows2, { pend: new Set(this._pend.keys()), compact: true, max: this._cfg.max, more: this._cfg.navigation_path || "" })}</ha-card>` : "";
     if (html === this._sig) return;
     this._sig = html;
     this.shadowRoot.innerHTML = show2 ? `<style>${OFF_CARD_CSS}${OV_CSS}</style>${html}` : "";
@@ -86905,7 +87238,7 @@ if (!customElements.get(OFF_TAG)) {
 }
 
 // src/cards/ha-power-save-card/ha-power-save-card.js
-var esc25 = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+var esc26 = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 var p210 = (n) => String(n).padStart(2, "0");
 var clock4 = (d) => `${p210(d.getHours())}.${p210(d.getMinutes())}`;
 var sameDay5 = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -86933,10 +87266,10 @@ function rowAmount(p) {
   const saved = has(sk, sw) ? { kr: sk, kwh: sw, kind: "sparet" } : null, expected = has(fk, fw) ? { kr: fk, kwh: fw, kind: "forventet" } : null;
   return p?.aktiv === true || sk != null && sk > 0 ? saved || expected : expected;
 }
-function sortRows(rows, mode) {
-  if (mode !== "impact") return rows;
+function sortRows(rows2, mode) {
+  if (mode !== "impact") return rows2;
   const v = (r) => r.on || r.amt?.kind === "sparet" ? num11(r.amt?.kr) ?? (num11(r.amt?.kwh) ?? 0) / 10 : -1;
-  return rows.map((r, i) => ({ r, i })).sort((a, b) => Number(b.r.on) - Number(a.r.on) || v(b.r) - v(a.r) || a.i - b.i).map((x) => x.r);
+  return rows2.map((r, i) => ({ r, i })).sort((a, b) => Number(b.r.on) - Number(a.r.on) || v(b.r) - v(a.r) || a.i - b.i).map((x) => x.r);
 }
 function weekBars(stats, now = /* @__PURE__ */ new Date()) {
   const days = Array.from({ length: 7 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i));
@@ -87150,24 +87483,24 @@ function levelForPriceN(p, ids, lims) {
 }
 function levelTimesN(s0, e0, slots, ids, lims, holdMs, upAny = false) {
   const out = [], top = ids[ids.length - 1];
-  let cur = null, since = s0;
+  let cur = null, since2 = s0;
   for (const x of slots) {
     if (!(x.e > s0 && x.s < e0)) continue;
     const t = levelForPriceN(x.p, ids, lims), xs = Math.max(x.s, s0);
     if (cur === null) {
       cur = t;
-      since = s0;
+      since2 = s0;
     } else if (t !== cur) {
       const up2 = upAny ? ids.indexOf(t) > ids.indexOf(cur) : t === top;
-      const at = up2 || xs - since >= holdMs ? xs : since + holdMs;
+      const at = up2 || xs - since2 >= holdMs ? xs : since2 + holdMs;
       if (at < Math.min(x.e, e0)) {
-        out.push({ s: since, e: at, niveau: cur });
+        out.push({ s: since2, e: at, niveau: cur });
         cur = t;
-        since = at;
+        since2 = at;
       }
     }
   }
-  out.push({ s: since, e: e0, niveau: cur || ids[0] });
+  out.push({ s: since2, e: e0, niveau: cur || ids[0] });
   return out;
 }
 function stepAllowed(i, dir, vals, step) {
@@ -87376,7 +87709,7 @@ var HAPowerSaveCard = class extends HTMLElement {
   _mount() {
     if (!this._cfg || !this.shadowRoot) return;
     const c2 = this._cfg;
-    this.shadowRoot.innerHTML = `<style>${CSS9}${OV_CSS}${DRIFT_CSS}</style><ha-card lang="da">
+    this.shadowRoot.innerHTML = `<style>${CSS10}${OV_CSS}${DRIFT_CSS}</style><ha-card lang="da">
       <div id="hero"></div><div id="qs" hidden></div><div id="errs"></div>
       <div class="cols">
         <div class="col">
@@ -87451,9 +87784,9 @@ var HAPowerSaveCard = class extends HTMLElement {
     const auto = this._autoOpt() ? this._autoHtml(now) : "";
     this.shadowRoot.getElementById("autoP").hidden = !auto;
     if (auto && !(this._ren && this._sig.has("auto"))) this._patch("auto", auto);
-    const [head2, rows] = this._parts();
+    const [head2, rows2] = this._parts();
     this._patch("partsHead", head2);
-    this._patch("parts", rows);
+    this._patch("parts", rows2);
     this._patch("plan", this._plan(now));
     const mxOn = !!(this._cfg.parts_setup || this._b10()), mxEl = this.shadowRoot.getElementById("mx");
     if (mxEl.hidden === mxOn) mxEl.hidden = !mxOn;
@@ -87497,8 +87830,8 @@ var HAPowerSaveCard = class extends HTMLElement {
       return true;
     });
     if (!list.length) return "";
-    const head2 = slut.length && !now.length ? `Perioden er slut, men ikke alt kom tilbage${t.slut.tid ? ` (${esc25(t.slut.tid)})` : ""}:` : "Sparetilstand pr\xF8vede tre gange, men disse fulgte ikke med:";
-    return `<div class="warn" role="alert"><ha-icon icon="mdi:alert-circle-outline"></ha-icon><div><p><b>${head2}</b></p><ul class="wlist">${list.map((x) => `<li>${esc25(x.navn)} ${esc25(x.tekst || "")}</li>`).join("")}</ul><div class="le-b"><button class="btn" data-act="chk-retry"><ha-icon icon="mdi:refresh"></ha-icon>Pr\xF8v igen</button></div>${this._chkMsg ? `<p>${esc25(this._chkMsg)}</p>` : ""}</div></div>`;
+    const head2 = slut.length && !now.length ? `Perioden er slut, men ikke alt kom tilbage${t.slut.tid ? ` (${esc26(t.slut.tid)})` : ""}:` : "Sparetilstand pr\xF8vede tre gange, men disse fulgte ikke med:";
+    return `<div class="warn" role="alert"><ha-icon icon="mdi:alert-circle-outline"></ha-icon><div><p><b>${head2}</b></p><ul class="wlist">${list.map((x) => `<li>${esc26(x.navn)} ${esc26(x.tekst || "")}</li>`).join("")}</ul><div class="le-b"><button class="btn" data-act="chk-retry"><ha-icon icon="mdi:refresh"></ha-icon>Pr\xF8v igen</button></div>${this._chkMsg ? `<p>${esc26(this._chkMsg)}</p>` : ""}</div></div>`;
   }
   /** b20: one quiet line under "Ekstra" about the last end report (all OK = no message on the phone). */
   _checkInfo() {
@@ -87507,7 +87840,7 @@ var HAPowerSaveCard = class extends HTMLElement {
     if (s.status === "venter") return `<p class="lead">Perioden er slut \u2013 tjekker, at alt er sat tilbage \u2026</p>`;
     if (s.status !== "ok") return "";
     const wait = (Array.isArray(s.venter) ? s.venter : []).filter((x) => x && x.navn).map((x) => `${x.navn} ${x.tekst || ""}`).join("; ");
-    return `<p class="lead"><ha-icon class="okc" icon="mdi:check-circle-outline"></ha-icon> Seneste tjek${s.tid ? ` ${esc25(s.tid)}` : ""}: alt kom tilbage${s.ok ? ` (${esc25(s.ok)} ${s.ok === 1 ? "enhed" : "enheder"})` : ""}.${wait ? ` ${esc25(wait)}.` : ""}</p>`;
+    return `<p class="lead"><ha-icon class="okc" icon="mdi:check-circle-outline"></ha-icon> Seneste tjek${s.tid ? ` ${esc26(s.tid)}` : ""}: alt kom tilbage${s.ok ? ` (${esc26(s.ok)} ${s.ok === 1 ? "enhed" : "enheder"})` : ""}.${wait ? ` ${esc26(wait)}.` : ""}</p>`;
   }
   async _checkRetry() {
     this._chkMsg = "Pr\xF8ver igen \u2026";
@@ -87524,10 +87857,10 @@ var HAPowerSaveCard = class extends HTMLElement {
     const f = this._extra("fejl"), nm2 = noMeterParts(this._s(this._cfg.parts)?.attributes?.dele);
     const l = (Array.isArray(f) ? f : []).map((x) => String(x ?? "").trim()).filter(Boolean);
     const items = l.map((x) => {
-      if (!/uden måler/.test(x) || !nm2) return `<p>${esc25(x)}</p>`;
+      if (!/uden måler/.test(x) || !nm2) return `<p>${esc26(x)}</p>`;
       if (!nm2.length) return "";
       const open = !!this._nmOpen, txt = nm2.length === 1 ? "1 del uden m\xE5ler \u2013 ingen besparelse vises for den" : `${nm2.length} dele uden m\xE5ler \u2013 ingen besparelse vises for dem`;
-      return `<p><button class="wl" data-act="nm-open" aria-expanded="${open}">${esc25(txt)}<ha-icon icon="mdi:chevron-${open ? "up" : "down"}"></ha-icon></button></p>${open ? `<ul class="wlist">${nm2.map((n) => `<li>${esc25(n)}</li>`).join("")}</ul>` : ""}`;
+      return `<p><button class="wl" data-act="nm-open" aria-expanded="${open}">${esc26(txt)}<ha-icon icon="mdi:chevron-${open ? "up" : "down"}"></ha-icon></button></p>${open ? `<ul class="wlist">${nm2.map((n) => `<li>${esc26(n)}</li>`).join("")}</ul>` : ""}`;
     }).filter(Boolean);
     return healthWarn(this._extra("sundhed")) + this._checks() + (items.length ? `<div class="warn" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><div>${items.join("")}</div></div>` : "");
   }
@@ -87535,7 +87868,7 @@ var HAPowerSaveCard = class extends HTMLElement {
     const f = this._extra("forslag");
     const l = (Array.isArray(f) ? f : []).filter((x) => x && x.tekst);
     if (!l.length) return "";
-    return `<h3>Gode tidspunkter</h3><div class="ids">${l.map((x) => `<div class="id"><span class="pi"><ha-icon icon="${esc25(x.ikon || "mdi:clock-outline")}"></ha-icon></span><div class="pm"><b>${esc25(x.navn || "")}</b><small>${esc25(x.tekst)}</small></div></div>`).join("")}</div>`;
+    return `<h3>Gode tidspunkter</h3><div class="ids">${l.map((x) => `<div class="id"><span class="pi"><ha-icon icon="${esc26(x.ikon || "mdi:clock-outline")}"></ha-icon></span><div class="pm"><b>${esc26(x.navn || "")}</b><small>${esc26(x.tekst)}</small></div></div>`).join("")}</div>`;
   }
   _fnOn(key2) {
     const id = FN_SW[key2], st = this._s(id) ? this._v(id) : this._pend.get(id)?.v;
@@ -87551,19 +87884,19 @@ var HAPowerSaveCard = class extends HTMLElement {
     const keys = Object.keys(FN_NAMES).filter((k) => k in f);
     this._patch("extra", `<h3>Ekstra</h3><div class="sws tight">${keys.map((k) => {
       const on2 = this._fnOn(k), info = FN_INFO[k], open = this._fnInfo === k;
-      return `<div class="fnr"><button class="sw ${on2 ? "on" : ""}" data-act="fn" data-key="${k}" role="switch" aria-checked="${on2}"><span><b>${esc25(FN_NAMES[k][0])}</b><small>${esc25(FN_NAMES[k][1])}</small></span><i></i></button>${info ? `<button class="dmx fni ${open ? "open" : ""}" data-act="fn-info" data-key="${k}" aria-expanded="${open}" aria-label="${esc25(`Hvad ${FN_NAMES[k][0]} g\xF8r`)}"><ha-icon icon="mdi:information-outline"></ha-icon></button>` : ""}</div>${info && open ? `<p class="lead fnt">${esc25(info)}</p>` : ""}`;
+      return `<div class="fnr"><button class="sw ${on2 ? "on" : ""}" data-act="fn" data-key="${k}" role="switch" aria-checked="${on2}"><span><b>${esc26(FN_NAMES[k][0])}</b><small>${esc26(FN_NAMES[k][1])}</small></span><i></i></button>${info ? `<button class="dmx fni ${open ? "open" : ""}" data-act="fn-info" data-key="${k}" aria-expanded="${open}" aria-label="${esc26(`Hvad ${FN_NAMES[k][0]} g\xF8r`)}"><ha-icon icon="mdi:information-outline"></ha-icon></button>` : ""}</div>${info && open ? `<p class="lead fnt">${esc26(info)}</p>` : ""}`;
     }).join("")}</div>${this._checkInfo()}`);
   }
   // --- b23: month report and log book --------------------------------------------------------------------------
   /** b25: "Det er slukket lige nu" (with "Tænd igen") and "Besparelse over tid" – see overview.js. */
   _overview(now) {
-    const ids = ovIds(this._cfg), rows = offRows(this._hass, ids.off), on2 = !!this._s(ids.off)?.attributes?.aktiv;
-    const ovEl = this.shadowRoot.getElementById("ovP"), showOv = !!rows && (on2 || rows.length > 0);
+    const ids = ovIds(this._cfg), rows2 = offRows(this._hass, ids.off), on2 = !!this._s(ids.off)?.attributes?.aktiv;
+    const ovEl = this.shadowRoot.getElementById("ovP"), showOv = !!rows2 && (on2 || rows2.length > 0);
     if (ovEl && ovEl.hidden === showOv) ovEl.hidden = !showOv;
     if (showOv) {
-      for (const [id, t] of this._ovPend || []) if (Date.now() - t > 2e4 || !rows.some((r) => r.id === id && r.kan_taendes)) this._ovPend.delete(id);
-      const cnt = offCount(rows);
-      this._patch("ov", `<div class="hrow"><h3>Slukket lige nu</h3>${this._infoBtn("ov", "Hvad betyder listen?")}</div>${this._infoText("ov", OFF_INFO)}${cnt ? `<p class="ov-sum">${esc25(cnt)}</p>` : ""}${offListHtml(rows, { pend: new Set((this._ovPend || /* @__PURE__ */ new Map()).keys()) })}`);
+      for (const [id, t] of this._ovPend || []) if (Date.now() - t > 2e4 || !rows2.some((r) => r.id === id && r.kan_taendes)) this._ovPend.delete(id);
+      const cnt = offCount(rows2);
+      this._patch("ov", `<div class="hrow"><h3>Slukket lige nu</h3>${this._infoBtn("ov", "Hvad betyder listen?")}</div>${this._infoText("ov", OFF_INFO)}${cnt ? `<p class="ov-sum">${esc26(cnt)}</p>` : ""}${offListHtml(rows2, { pend: new Set((this._ovPend || /* @__PURE__ */ new Map()).keys()) })}`);
     }
     const ha2 = this._s(ids.hist)?.attributes, hsEl = this.shadowRoot.getElementById("hsP"), showHs = !!(ha2 && Array.isArray(ha2.dage));
     if (hsEl && hsEl.hidden === showHs) hsEl.hidden = !showHs;
@@ -87584,15 +87917,15 @@ var HAPowerSaveCard = class extends HTMLElement {
     const past = (Array.isArray(a.tidligere) ? a.tidligere : []).filter((m) => m && m.maaned);
     const list = [cur, ...past.filter((m) => m.maaned !== cur.maaned)].slice(0, 13);
     const sel = list.find((m) => m.maaned === this._moPick) || cur;
-    const chips = list.length > 1 ? `<div class="pc mo-c">${list.map((m, i) => `<button class="chip ${m === sel ? "ok" : ""}" data-act="mo-pick" data-m="${esc25(m.maaned)}" aria-pressed="${m === sel}">${esc25(i === 0 ? "Denne m\xE5ned" : up(m.navn))}</button>`).join("")}</div>` : "";
+    const chips = list.length > 1 ? `<div class="pc mo-c">${list.map((m, i) => `<button class="chip ${m === sel ? "ok" : ""}" data-act="mo-pick" data-m="${esc26(m.maaned)}" aria-pressed="${m === sel}">${esc26(i === 0 ? "Denne m\xE5ned" : up(m.navn))}</button>`).join("")}</div>` : "";
     const top = (Array.isArray(sel.enheder) ? sel.enheder : []).filter((x) => x && Number(x.kr) > 0).slice(0, 5);
     const max = Math.max(...top.map((x) => Number(x.kr)), 0.01);
-    const bars = top.length ? `<ul class="mo-t">${top.map((x) => `<li><span class="mo-n">${esc25(x.navn)}${x.beregnet ? ` <small>(regnet ud)</small>` : ""}</span><span class="mo-b"><i style="width:${Math.max(4, Math.round(Number(x.kr) / max * 100))}%"></i></span><b>${esc25(fmtKr2(x.kr))}</b></li>`).join("")}</ul>` : "";
+    const bars = top.length ? `<ul class="mo-t">${top.map((x) => `<li><span class="mo-n">${esc26(x.navn)}${x.beregnet ? ` <small>(regnet ud)</small>` : ""}</span><span class="mo-b"><i style="width:${Math.max(4, Math.round(Number(x.kr) / max * 100))}%"></i></span><b>${esc26(fmtKr2(x.kr))}</b></li>`).join("")}</ul>` : "";
     const lines = (Array.isArray(sel.linjer) ? sel.linjer : []).filter((l, i) => i !== 1 || !top.length);
     const title = sel === cur ? "Sparet denne m\xE5ned" : `Sparet i ${sel.navn}`;
-    this._patch("month", `<div class="hrow"><h3>${esc25(title)}</h3>${this._infoBtn("month", "Hvordan regnes m\xE5nedsrapporten?")}</div>${this._infoText("month", MONTH_INFO)}
-      <p class="mo-big"><b>${esc25(fmtKr2(sel.kr || 0))}</b><span>${esc25(fmtKwh(sel.kwh || 0))}</span></p>${chips}${bars}
-      ${lines.map((l) => `<p class="lead">${esc25(l)}</p>`).join("")}`);
+    this._patch("month", `<div class="hrow"><h3>${esc26(title)}</h3>${this._infoBtn("month", "Hvordan regnes m\xE5nedsrapporten?")}</div>${this._infoText("month", MONTH_INFO)}
+      <p class="mo-big"><b>${esc26(fmtKr2(sel.kr || 0))}</b><span>${esc26(fmtKwh(sel.kwh || 0))}</span></p>${chips}${bars}
+      ${lines.map((l) => `<p class="lead">${esc26(l)}</p>`).join("")}`);
   }
   /** Every entry of one device for the filter: the service `logbog` (all 7 days), fetched again when the sensor changes. */
   async _lbFetch(dev) {
@@ -87618,14 +87951,14 @@ var HAPowerSaveCard = class extends HTMLElement {
     if (!ok) return;
     const devs = (Array.isArray(a.enheder) ? a.enheder : []).filter((d) => d && d.id);
     const dev = devs.some((d) => d.id === this._lbDev) ? this._lbDev : "";
-    let rows = a.poster;
+    let rows2 = a.poster;
     if (dev) {
       if (this._svc("logbog")) {
         this._lbFetch(dev);
-        rows = this._lbRows || a.poster.filter((e) => (e.enheder || []).includes(dev));
-      } else rows = a.poster.filter((e) => (e.enheder || []).includes(dev));
+        rows2 = this._lbRows || a.poster.filter((e) => (e.enheder || []).includes(dev));
+      } else rows2 = a.poster.filter((e) => (e.enheder || []).includes(dev));
     }
-    const n = this._lbN || LOG_STEP, shown2 = rows.slice(0, n), now = /* @__PURE__ */ new Date();
+    const n = this._lbN || LOG_STEP, shown2 = rows2.slice(0, n), now = /* @__PURE__ */ new Date();
     const sub2 = this.shadowRoot.getElementById("lbSub");
     if (sub2) sub2.textContent = st.state && st.state !== "0" ? `${st.state} ${st.state === "1" ? "h\xE6ndelse" : "h\xE6ndelser"} det seneste d\xF8gn` : "Hvad der er sket de sidste 7 dage";
     let day2 = "", body = "";
@@ -87633,14 +87966,14 @@ var HAPowerSaveCard = class extends HTMLElement {
       if (e.dato !== day2) {
         if (day2) body += "</ul>";
         day2 = e.dato;
-        body += `<p class="lb-d">${esc25(logDay(day2, now))}</p><ul class="lb">`;
+        body += `<p class="lb-d">${esc26(logDay(day2, now))}</p><ul class="lb">`;
       }
-      body += `<li class="lb-${esc25(e.af || "")}"><span class="lb-t">${esc25(e.klokken || "")}</span><ha-icon icon="${esc25(LOG_ICON[e.type] || "mdi:circle-small")}"></ha-icon><span class="lb-x"><b>${esc25(e.tekst || e.slags || "")}</b><small>${esc25(logSub(e))}</small></span></li>`;
+      body += `<li class="lb-${esc26(e.af || "")}"><span class="lb-t">${esc26(e.klokken || "")}</span><ha-icon icon="${esc26(LOG_ICON[e.type] || "mdi:circle-small")}"></ha-icon><span class="lb-x"><b>${esc26(e.tekst || e.slags || "")}</b><small>${esc26(logSub(e))}</small></span></li>`;
     }
     if (day2) body += "</ul>";
-    const sel = devs.length ? `<label class="lb-f"><span>Enhed</span><select id="lbDev"><option value="">Alle enheder</option>${devs.map((d) => `<option value="${esc25(d.id)}" ${d.id === dev ? "selected" : ""}>${esc25(d.navn || d.id)}</option>`).join("")}</select></label>` : "";
+    const sel = devs.length ? `<label class="lb-f"><span>Enhed</span><select id="lbDev"><option value="">Alle enheder</option>${devs.map((d) => `<option value="${esc26(d.id)}" ${d.id === dev ? "selected" : ""}>${esc26(d.navn || d.id)}</option>`).join("")}</select></label>` : "";
     const empty = shown2.length ? "" : `<p class="lead">${dev ? "Intet for denne enhed de sidste 7 dage." : "Der er ikke sket noget endnu."}</p>`;
-    const more = rows.length > n ? `<button class="btn" data-act="lb-more">Vis flere (${rows.length - n} mere)</button>` : "";
+    const more = rows2.length > n ? `<button class="btn" data-act="lb-more">Vis flere (${rows2.length - n} mere)</button>` : "";
     this._patch("lb", `<div class="hrow">${sel}${this._infoBtn("log", "Hvad viser logbogen?")}</div>${this._infoText("log", LOG_INFO)}${empty}${body}${more}`);
   }
   /** Rooms with the optimistic (just saved) profile applied until HA confirms it. */
@@ -87658,17 +87991,17 @@ var HAPowerSaveCard = class extends HTMLElement {
     host.hidden = !rooms;
     if (!rooms) return;
     const sw = this._fnOn("lysprofiler");
-    const rows = rooms.map((r) => {
+    const rows2 = rooms.map((r) => {
       if (this._ed?.rum === r.rum) return this._editor(r);
       const active2 = r.aktiv ? `<em class="pill sm"><i></i>i brug nu</em>` : "";
-      const saved = this._saved?.rum === r.rum && Date.now() - this._saved.t < 4e3 ? `<em class="chip ok sv2">${esc25(this._saved.msg || "Gemt")}</em>` : "";
-      return `<div class="lw"><button class="lr ${r.profil ? "has" : ""}" data-act="lp-open" data-rum="${esc25(r.rum)}" aria-label="${esc25(`Redig\xE9r lysprofil for ${r.navn || r.rum}`)}"><span class="lri"><ha-icon icon="${r.profil ? "mdi:lightbulb-on-outline" : "mdi:lightbulb-outline"}"></ha-icon></span><span class="pm"><b>${esc25(r.navn || r.rum)}</b><small>${esc25(profilResume(r.profil))}</small></span>${saved}${active2}<ha-icon icon="mdi:chevron-right"></ha-icon></button><button class="lsv" data-act="lp-now" data-rum="${esc25(r.rum)}"><ha-icon icon="mdi:content-save-outline"></ha-icon>Gem det lys der er t\xE6ndt nu</button></div>`;
+      const saved = this._saved?.rum === r.rum && Date.now() - this._saved.t < 4e3 ? `<em class="chip ok sv2">${esc26(this._saved.msg || "Gemt")}</em>` : "";
+      return `<div class="lw"><button class="lr ${r.profil ? "has" : ""}" data-act="lp-open" data-rum="${esc26(r.rum)}" aria-label="${esc26(`Redig\xE9r lysprofil for ${r.navn || r.rum}`)}"><span class="lri"><ha-icon icon="${r.profil ? "mdi:lightbulb-on-outline" : "mdi:lightbulb-outline"}"></ha-icon></span><span class="pm"><b>${esc26(r.navn || r.rum)}</b><small>${esc26(profilResume(r.profil))}</small></span>${saved}${active2}<ha-icon icon="mdi:chevron-right"></ha-icon></button><button class="lsv" data-act="lp-now" data-rum="${esc26(r.rum)}"><ha-icon icon="mdi:content-save-outline"></ha-icon>Gem det lys der er t\xE6ndt nu</button></div>`;
     }).join("");
     const sub2 = this.shadowRoot.getElementById("lpSub"), subTxt = `${rooms.filter((r) => r.profil).length} af ${rooms.length} rum har en profil`;
     if (sub2.textContent !== subTxt) sub2.textContent = subTxt;
     this._patch("lpb", `<button class="sw ${sw ? "on" : ""}" data-act="fn" data-key="lysprofiler" role="switch" aria-checked="${sw}"><span><b>Brug lysprofiler</b><small>${sw ? "Rummene herunder t\xE6nder, som du har valgt" : "Sl\xE5et fra \u2013 lyset d\xE6mpes som normalt"}</small></span><i></i></button>
       <p class="lead">Mellem: kun de valgte lamper t\xE6nder, svagt. H\xF8j: kun rum med "altid svagt". Let: som normalt.</p>
-      ${rooms.length ? `<div class="lrs">${rows}</div>` : `<p class="lead">Ingen rum fundet.</p>`}`, sigOnly);
+      ${rooms.length ? `<div class="lrs">${rows2}</div>` : `<p class="lead">Ingen rum fundet.</p>`}`, sigOnly);
   }
   _edSummary() {
     const e = this._ed;
@@ -87678,10 +88011,10 @@ var HAPowerSaveCard = class extends HTMLElement {
     const e = this._ed, lamps = Array.isArray(r.lamper) ? r.lamper.filter((l) => l && l.id) : [], names2 = lampNames(lamps);
     const chips = lamps.map((l, i) => {
       const on2 = e.lys.has(l.id);
-      return `<button class="lamp ${on2 ? "on" : ""}" data-act="lp-lamp" data-id="${esc25(l.id)}" role="checkbox" aria-checked="${on2}" title="${esc25(l.id)}${l.gruppe ? " (gruppe)" : ""}"><ha-icon icon="${l.gruppe ? "mdi:lightbulb-group" + (on2 ? "" : "-outline") : on2 ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"}"></ha-icon><span>${esc25(names2[i])}</span>${on2 ? `<ha-icon class="ck" icon="mdi:check"></ha-icon>` : ""}</button>`;
+      return `<button class="lamp ${on2 ? "on" : ""}" data-act="lp-lamp" data-id="${esc26(l.id)}" role="checkbox" aria-checked="${on2}" title="${esc26(l.id)}${l.gruppe ? " (gruppe)" : ""}"><ha-icon icon="${l.gruppe ? "mdi:lightbulb-group" + (on2 ? "" : "-outline") : on2 ? "mdi:lightbulb-on" : "mdi:lightbulb-outline"}"></ha-icon><span>${esc26(names2[i])}</span>${on2 ? `<ha-icon class="ck" icon="mdi:check"></ha-icon>` : ""}</button>`;
     }).join("");
     const preset = (v) => `<button class="pre ${e.pct === v ? "on" : ""}" data-act="lp-pct" data-v="${v}" aria-pressed="${e.pct === v}">${v} %</button>`;
-    return `<div class="le" role="group" aria-label="${esc25(`Lysprofil for ${r.navn || r.rum}`)}"><div class="le-h"><b>${esc25(r.navn || r.rum)}</b><small id="lpSum">${esc25(this._edSummary())}</small></div>
+    return `<div class="le" role="group" aria-label="${esc26(`Lysprofil for ${r.navn || r.rum}`)}"><div class="le-h"><b>${esc26(r.navn || r.rum)}</b><small id="lpSum">${esc26(this._edSummary())}</small></div>
       <div class="lbl lbl2"><span>Lamper der t\xE6nder</span>${lamps.length > 2 ? `<span class="lnks"><button class="lnk" data-act="lp-all">Alle</button><button class="lnk" data-act="lp-none">Ingen</button></span>` : ""}</div>
       <div class="lamps">${lamps.length ? chips : `<p class="lead">Ingen lamper i rummet.</p>`}</div>
       <div class="lbl">Lysstyrke</div>
@@ -87773,7 +88106,7 @@ var HAPowerSaveCard = class extends HTMLElement {
   }
   _icon() {
     const c2 = this._cfg;
-    return c2.icon_url ? `<img src="${esc25(c2.icon_url)}" alt="" draggable="false">` : `<ha-icon icon="${esc25(c2.icon || "mdi:leaf")}"></ha-icon>`;
+    return c2.icon_url ? `<img src="${esc26(c2.icon_url)}" alt="" draggable="false">` : `<ha-icon icon="${esc26(c2.icon || "mdi:leaf")}"></ha-icon>`;
   }
   /** psNow with the optimistic on/off of the main switch (a tap shows at once). */
   _ps(now) {
@@ -87782,7 +88115,7 @@ var HAPowerSaveCard = class extends HTMLElement {
     return psNow({ states }, { entity: c2.entity, level: c2.active_level, plan: c2.plan, plan_active: c2.plan_active, saved_today: c2.saved_today, parts: c2.parts }, now);
   }
   _stat(label2, value, sub2 = "", extra = "") {
-    return `<div class="h-stat"><small>${esc25(label2)}</small><b ${extra}>${esc25(value)}</b>${sub2}</div>`;
+    return `<div class="h-stat"><small>${esc26(label2)}</small><b ${extra}>${esc26(value)}</b>${sub2}</div>`;
   }
   /** Recorder statistics of saved_total: kr per day for the last 7 days, cached for 15 minutes across cards. */
   _loadHistory() {
@@ -87812,21 +88145,21 @@ var HAPowerSaveCard = class extends HTMLElement {
     const rects = bars.map((x, i) => {
       const hgt = x.kr > 0 ? Math.max(3, x.kr / max * H4) : 1.5;
       const day2 = x.d.toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" });
-      return `<rect x="${i * 12}" y="${(H4 - hgt).toFixed(1)}" width="9" height="${hgt.toFixed(1)}" rx="${x.kr > 0 ? 2.5 : 0.75}" class="${x.kr > 0 ? "" : "z"}${i === 6 ? " td" : ""}"><title>${esc25(day2)}: ${esc25(money(x.kr))}</title></rect>`;
+      return `<rect x="${i * 12}" y="${(H4 - hgt).toFixed(1)}" width="9" height="${hgt.toFixed(1)}" rx="${x.kr > 0 ? 2.5 : 0.75}" class="${x.kr > 0 ? "" : "z"}${i === 6 ? " td" : ""}"><title>${esc26(day2)}: ${esc26(money(x.kr))}</title></rect>`;
     }).join("");
-    return `<div class="h-stat spark"><small>Sidste 7 dage</small><b>ca. ${esc25(moneyRound(sum2))}</b><svg viewBox="0 0 ${W3} ${H4}" width="${W3}" height="${H4}" role="img" aria-label="${esc25(`Sparet de sidste 7 dage: ${bars.map((x) => money(x.kr)).join(", ")}`)}">${rects}</svg></div>`;
+    return `<div class="h-stat spark"><small>Sidste 7 dage</small><b>ca. ${esc26(moneyRound(sum2))}</b><svg viewBox="0 0 ${W3} ${H4}" width="${W3}" height="${H4}" role="img" aria-label="${esc26(`Sparet de sidste 7 dage: ${bars.map((x) => money(x.kr)).join(", ")}`)}">${rects}</svg></div>`;
   }
   _progress(period, now, level2) {
     const x = Math.round(Math.min(1, Math.max(0, (now - period.s) / (period.e - period.s))) * 1e3) / 10;
     const tot = period.e - period.s;
     const segs2 = period.niveauer?.length ? period.niveauer.filter((n) => n.e > n.s).map((n) => `<i style="flex:${((Math.min(n.e, period.e) - Math.max(n.s, period.s)) / tot).toFixed(4)};background:${this._col(n.niveau) || "var(--rok)"}"></i>`).join("") : `<i style="flex:1;background:${this._col(level2) || "var(--rok)"}"></i>`;
-    return `<div class="pg"><div class="pg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(x)}" aria-label="${esc25(`Perioden er ${Math.round(x)} procent igennem`)}"><div class="pg-tr">${segs2}</div><div class="pg-done" style="clip-path:inset(0 ${(100 - x).toFixed(1)}% 0 0)">${segs2}</div><i class="pg-now" style="left:${x}%"></i></div>
-      <div class="pg-l"><span>${clock4(period.s)}</span><span>${esc25(left(period.e - now))} tilbage</span><span>${clock4(period.e)}</span></div></div>`;
+    return `<div class="pg"><div class="pg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(x)}" aria-label="${esc26(`Perioden er ${Math.round(x)} procent igennem`)}"><div class="pg-tr">${segs2}</div><div class="pg-done" style="clip-path:inset(0 ${(100 - x).toFixed(1)}% 0 0)">${segs2}</div><i class="pg-now" style="left:${x}%"></i></div>
+      <div class="pg-l"><span>${clock4(period.s)}</span><span>${esc26(left(period.e - now))} tilbage</span><span>${clock4(period.e)}</span></div></div>`;
   }
   _hero(now) {
     const c2 = this._cfg, L = this._levels(), main = this._s(c2.entity);
     if (!main || ["unavailable", "unknown"].includes(main.state)) {
-      return `<div class="hero err"><div class="h-top"><div class="h-txt"><div class="h-eye"><span class="leaf">${this._icon()}</span><span>${esc25(c2.title)}</span></div>
+      return `<div class="hero err"><div class="h-top"><div class="h-txt"><div class="h-eye"><span class="leaf">${this._icon()}</span><span>${esc26(c2.title)}</span></div>
         <div class="h-big">Svarer ikke</div><div class="h-sub">Sparetilstand kan ikke n\xE5s lige nu. Den pr\xF8ver igen af sig selv. Sker det tit, s\xE5 genstart Home Assistant.</div></div>
         <button class="pw" disabled aria-label="Sparetilstand svarer ikke"><ha-icon icon="mdi:power"></ha-icon><b>Venter</b></button></div></div>`;
     }
@@ -87839,26 +88172,26 @@ var HAPowerSaveCard = class extends HTMLElement {
     const dry = P3.dry ? `<em class="pill dry"><i></i>Pr\xF8vek\xF8rsel \u2013 intet slukkes rigtigt</em>` : "";
     const pz = on2 ? null : this._pause(now), resume = pz && this._svc("genoptag");
     const pw2 = resume ? `<button class="pw" data-act="ps-resume" aria-label="Stop pausen og forts\xE6t sparetilstanden nu"${this._held("pause", this._pauseSig()) ? " disabled" : ""}><ha-icon icon="mdi:play"></ha-icon><b>Forts\xE6t nu</b></button>` : `<button class="pw ${on2 ? "on" : ""}" data-act="power" aria-pressed="${on2}" aria-label="${on2 ? "Sl\xE5 sparetilstand fra" : "Sl\xE5 sparetilstand til"}"><ha-icon icon="mdi:power"></ha-icon><b>${on2 ? "Sl\xE5 fra" : "Sl\xE5 til"}</b></button>`;
-    const eye = (chip2) => `<div class="h-eye"><span class="leaf">${this._icon()}</span><span>${esc25(c2.title)}</span>${chip2}${dry}</div>`;
+    const eye = (chip2) => `<div class="h-eye"><span class="leaf">${this._icon()}</span><span>${esc26(c2.title)}</span>${chip2}${dry}</div>`;
     const pa2 = this._s(c2.parts)?.attributes || {};
     const powerSt = this._s(c2.saved_power);
     if (on2) {
       const end = period?.e || P3.end;
       const cheapOn = !!(main?.attributes?.til_billig || pa2.til_billig);
       const sub3 = end ? `Til ${sameDay5(now, end) ? "" : dayWord5(now, end) + " "}kl. ${clock4(end)}` : cheapOn ? "K\xF8rer til str\xF8mmen er billig \u2013 sl\xE5r selv fra, n\xE5r prisen er under gr\xE6nsen" : "Sl\xE5et til i h\xE5nden \u2013 k\xF8rer, til du sl\xE5r den fra";
-      const chip2 = `<em class="lvchip"><i></i>${esc25(L.auto ? `Automatisk ${this._nmLow(level2)}` : this._nm(level2))}</em>`;
+      const chip2 = `<em class="lvchip"><i></i>${esc26(L.auto ? `Automatisk ${this._nmLow(level2)}` : this._nm(level2))}</em>`;
       const price = num11(pa2.pris_nu), limit = num11(this._s(c2.price_limit)?.state);
       const stats2 = [];
       if (price != null) stats2.push(this._stat("Pris nu", `${kr8(price)} kr`, limit != null ? `<em class="${price >= limit ? "up" : "dn"}">${price >= limit ? "over" : "under"} gr\xE6nsen ${kr8(limit)} kr</em>` : ""));
       if (c2.saved_today) {
-        stats2.push(this._stat("Sparet indtil nu", P3.saved == null ? "\u2013" : `ca. ${money(P3.saved)}`, P3.best ? `<em>mest p\xE5 ${esc25(definite(P3.best.name))}</em>` : ""));
+        stats2.push(this._stat("Sparet indtil nu", P3.saved == null ? "\u2013" : `ca. ${money(P3.saved)}`, P3.best ? `<em>mest p\xE5 ${esc26(definite(P3.best.name))}</em>` : ""));
       }
       if (c2.saved_power) {
         const w = num11(powerSt?.state);
-        stats2.push(this._stat("Sparer lige nu", w == null ? "\u2013" : `${Math.round(w)} W`, num11(powerSt?.attributes?.kr_pr_time) > 0 ? `<em>ca. ${esc25(money(powerSt.attributes.kr_pr_time))} i timen</em>` : ""));
+        stats2.push(this._stat("Sparer lige nu", w == null ? "\u2013" : `${Math.round(w)} W`, num11(powerSt?.attributes?.kr_pr_time) > 0 ? `<em>ca. ${esc26(money(powerSt.attributes.kr_pr_time))} i timen</em>` : ""));
       }
       return `<div class="hero on" style="--lvc:${lvc}"><div class="h-top"><div class="h-txt">${eye(chip2)}
-        <div class="h-big">K\xF8rer nu</div><div class="h-sub">${esc25(sub3)}</div></div>${pw2}</div>
+        <div class="h-big">K\xF8rer nu</div><div class="h-sub">${esc26(sub3)}</div></div>${pw2}</div>
         ${period ? this._progress(period, now, level2) : ""}${this._pauseBar()}
         ${stats2.length ? `<div class="h-stats n${stats2.length}">${stats2.join("")}</div>` : ""}</div>`;
     }
@@ -87872,10 +88205,10 @@ var HAPowerSaveCard = class extends HTMLElement {
       const p = periods[0];
       sub2 = p ? `Dyrt ${dayWord5(now, p.s)} ${span(p.s, p.e)}${p.maks != null ? ` (op til ${kr8(p.maks)} kr)` : ""} \xB7 ${p.skip ? "springes over" : p.kor ? "planen er ikke sl\xE5et til" : "ikke n\xF8dvendig"}` : this._s(c2.plan) && !["unavailable", "unknown"].includes(this._s(c2.plan).state) ? "Ingen dyre timer i dag eller i morgen" : "Planen kan ikke hentes lige nu";
     }
-    const chip = `<em class="pill"><i></i>${esc25(L.auto ? `Automatisk ${this._nmLow(L.shown)}` : this._nm(L.shown))}</em>`;
+    const chip = `<em class="pill"><i></i>${esc26(L.auto ? `Automatisk ${this._nmLow(L.shown)}` : this._nm(L.shown))}</em>`;
     const bs = this._extra("besparelse"), tot = totalSaving(bs, now);
-    const day2 = P3.saved >= 0.5 ? `<div class="h-day"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon><div><b>Sparede ca. ${esc25(moneyRound(P3.saved))} i dag</b>${P3.best ? `<small>Mest p\xE5 ${esc25(definite(P3.best.name))}</small>` : ""}</div></div>` : "";
-    const fc = tot && !/^Sparet/.test(tot) ? `<div class="h-save"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon><span>${esc25(tot)}</span></div>` : "";
+    const day2 = P3.saved >= 0.5 ? `<div class="h-day"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon><div><b>Sparede ca. ${esc26(moneyRound(P3.saved))} i dag</b>${P3.best ? `<small>Mest p\xE5 ${esc26(definite(P3.best.name))}</small>` : ""}</div></div>` : "";
+    const fc = tot && !/^Sparet/.test(tot) ? `<div class="h-save"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon><span>${esc26(tot)}</span></div>` : "";
     const total = num11(this._s(c2.saved_total)?.state);
     const stats = [
       c2.saved_today ? this._stat("Sparet i dag", P3.saved == null ? "\u2013" : `ca. ${money(P3.saved)}`) : "",
@@ -87883,7 +88216,7 @@ var HAPowerSaveCard = class extends HTMLElement {
       this._spark(this._loadHistory())
     ].filter(Boolean);
     return `<div class="hero ${tone3}"><div class="h-top"><div class="h-txt">${eye(chip)}
-      <div class="h-big">${big}</div><div class="h-sub">${esc25(sub2)}${pz ? this._infoBtn("pause", "Hvad g\xF8r pause?") : ""}</div>${pz ? this._infoText("pause", PAUSE_INFO) : ""}${day2}${fc}${fc && bs?.metode ? `<div class="h-how">${esc25(bs.metode)}</div>` : ""}</div>${pw2}</div>
+      <div class="h-big">${big}</div><div class="h-sub">${esc26(sub2)}${pz ? this._infoBtn("pause", "Hvad g\xF8r pause?") : ""}</div>${pz ? this._infoText("pause", PAUSE_INFO) : ""}${day2}${fc}${fc && bs?.metode ? `<div class="h-how">${esc26(bs.metode)}</div>` : ""}</div>${pw2}</div>
       ${!pz && next && sameDay5(now, next.s) ? this._pauseBar() : ""}
       ${!pz && this._svc("start_til_billig") ? `<div class="pz"><button class="pzb cheap" data-act="ps-cheap" aria-label="Start sparetilstand nu, til str\xF8mmen er billig"><ha-icon icon="mdi:clock-fast"></ha-icon>Start nu \u2013 til str\xF8mmen er billig</button></div>` : ""}
       ${stats.length ? `<div class="h-stats n${stats.length}">${stats.join("")}</div>` : ""}</div>`;
@@ -87920,10 +88253,10 @@ var HAPowerSaveCard = class extends HTMLElement {
   }
   _infoBtn(k, label2) {
     const on2 = this._info === k;
-    return `<button class="ib ${on2 ? "open" : ""}" data-act="ps-info" data-k="${esc25(k)}" aria-expanded="${on2}" aria-label="${esc25(label2)}" title="${esc25(label2)}"><ha-icon icon="mdi:information-outline"></ha-icon></button>`;
+    return `<button class="ib ${on2 ? "open" : ""}" data-act="ps-info" data-k="${esc26(k)}" aria-expanded="${on2}" aria-label="${esc26(label2)}" title="${esc26(label2)}"><ha-icon icon="mdi:information-outline"></ha-icon></button>`;
   }
   _infoText(k, txt) {
-    return this._info === k ? `<p class="it">${esc25(txt)}</p>` : "";
+    return this._info === k ? `<p class="it">${esc26(txt)}</p>` : "";
   }
   /** b21 pause: { til, rest, by } from the parts sensor's `pause`, else pause_til on the main switch / status sensor. */
   _pause(now) {
@@ -87944,7 +88277,7 @@ var HAPowerSaveCard = class extends HTMLElement {
   _pauseBar() {
     if (!this._svc("pause")) return "";
     const dis = this._held("pause", this._pauseSig()) ? " disabled" : "";
-    const b = (attr, txt, label2) => `<button class="pzb" data-act="ps-pause" ${attr} aria-label="${esc25(label2)}"${dis}>${esc25(txt)}</button>`;
+    const b = (attr, txt, label2) => `<button class="pzb" data-act="ps-pause" ${attr} aria-label="${esc26(label2)}"${dis}>${esc26(txt)}</button>`;
     return `<div class="pz"><span class="pz-l">Pause</span><div class="pz-b">${[1, 2, 3, 4].map((h) => b(`data-h="${h}"`, `${h} t`, `Pause i ${h} ${h === 1 ? "time" : "timer"}`)).join("")}${b(`data-rest="1"`, "Resten af dagen", "Pause resten af dagen")}</div>${this._infoBtn("pause", "Hvad g\xF8r pause?")}</div>${this._infoText("pause", PAUSE_INFO)}`;
   }
   /** b21 questions ("Sluk med bekræft") answered on the card – the kiosk / wall tablet. Hidden when there are none. */
@@ -87955,15 +88288,15 @@ var HAPowerSaveCard = class extends HTMLElement {
       const dis = this._held(`q:${q.del}`, JSON.stringify(q)) ? " disabled" : "";
       const later = q.udsat_til ? new Date(q.udsat_til) : null, asked = q.spurgt ? new Date(q.spurgt) : null;
       const when2 = later > now ? `Sp\xF8rger igen kl. ${clock4(later)}` : asked && Number.isFinite(asked.getTime()) ? `Spurgt kl. ${clock4(asked)}` : "";
-      return `<div class="qb"><div class="qh"><ha-icon icon="mdi:bell-ring-outline"></ha-icon><div class="qt"><b>${esc25(q.titel || q.navn || "Skal den slukkes?")}</b>${q.besked ? `<p>${esc25(q.besked)}</p>` : ""}${when2 ? `<small>${esc25(when2)}</small>` : ""}</div></div>
-        <div class="qk">${q.knapper.filter((k) => k?.svar).map((k, i) => `<button class="btn ${i === 0 ? "pri" : ""}" data-act="ps-svar" data-del="${esc25(q.del)}" data-svar="${esc25(k.svar)}"${dis}>${esc25(k.titel || k.svar)}</button>`).join("")}</div></div>`;
+      return `<div class="qb"><div class="qh"><ha-icon icon="mdi:bell-ring-outline"></ha-icon><div class="qt"><b>${esc26(q.titel || q.navn || "Skal den slukkes?")}</b>${q.besked ? `<p>${esc26(q.besked)}</p>` : ""}${when2 ? `<small>${esc26(when2)}</small>` : ""}</div></div>
+        <div class="qk">${q.knapper.filter((k) => k?.svar).map((k, i) => `<button class="btn ${i === 0 ? "pri" : ""}" data-act="ps-svar" data-del="${esc26(q.del)}" data-svar="${esc26(k.svar)}"${dis}>${esc26(k.titel || k.svar)}</button>`).join("")}</div></div>`;
     }).join("")}</div>`;
   }
   _seg(entity, options, current2, label2, sub2 = () => "", cls = "") {
     if (!options?.length) return "";
-    return `<div class="seg ${cls}" role="radiogroup" aria-label="${esc25(label2)}" style="--n:${options.length}">${options.map((o) => {
+    return `<div class="seg ${cls}" role="radiogroup" aria-label="${esc26(label2)}" style="--n:${options.length}">${options.map((o) => {
       const t = typeof o === "string" ? o : o.v, txt = typeof o === "string" ? o : o.label, s = sub2(t);
-      return `<button class="sg ${t === current2 ? "on" : ""}" role="radio" aria-checked="${t === current2}" data-act="select" data-entity="${esc25(entity)}" data-option="${esc25(t)}"><b>${esc25(txt)}</b>${s ? `<small>${esc25(s)}</small>` : ""}</button>`;
+      return `<button class="sg ${t === current2 ? "on" : ""}" role="radio" aria-checked="${t === current2}" data-act="select" data-entity="${esc26(entity)}" data-option="${esc26(t)}"><b>${esc26(txt)}</b>${s ? `<small>${esc26(s)}</small>` : ""}</button>`;
     }).join("")}</div>`;
   }
   _choose() {
@@ -87982,8 +88315,8 @@ var HAPowerSaveCard = class extends HTMLElement {
     const lightOpts = this._s(c2.light)?.attributes?.options || LIGHTS;
     const whenOpts = this._s(c2.when)?.attributes?.options || [];
     return `<div class="ch"><div class="lbl">Niveau</div>${levelSeg}${autoLine}</div>
-      ${c2.light ? `<div class="ch"><div class="lbl">Lys</div>${this._seg(c2.light, lightOpts, light, "Lys")}<p class="lead">${esc25(LIGHT_INFO[light] || "")} Niveauet v\xE6lger lyset, men det kan \xE6ndres her.</p></div>` : ""}
-      ${c2.when ? `<div class="ch"><div class="lbl">Hvorn\xE5r</div>${this._seg(c2.when, whenOpts.map((o) => ({ v: o, label: WHEN_SHORT[o] || o })), when2, "Hvorn\xE5r")}${WHEN_INFO[when2] ? `<p class="lead">${esc25(WHEN_INFO[when2])}</p>` : ""}</div>` : ""}`;
+      ${c2.light ? `<div class="ch"><div class="lbl">Lys</div>${this._seg(c2.light, lightOpts, light, "Lys")}<p class="lead">${esc26(LIGHT_INFO[light] || "")} Niveauet v\xE6lger lyset, men det kan \xE6ndres her.</p></div>` : ""}
+      ${c2.when ? `<div class="ch"><div class="lbl">Hvorn\xE5r</div>${this._seg(c2.when, whenOpts.map((o) => ({ v: o, label: WHEN_SHORT[o] || o })), when2, "Hvorn\xE5r")}${WHEN_INFO[when2] ? `<p class="lead">${esc26(WHEN_INFO[when2])}</p>` : ""}</div>` : ""}`;
   }
   // --- Automatik: the level by the price ----------------------------------------------------------------------
   /** The level select's automatic option (e.g. "Automatisk efter pris"), or null. */
@@ -88058,7 +88391,7 @@ var HAPowerSaveCard = class extends HTMLElement {
     const nowT = now.getTime(), upper = T2.lims.slice(1).map((v) => v ?? Infinity);
     const fill = (p) => T2.lims[0] != null && p < T2.lims[0] ? "" : ` style="fill:color-mix(in srgb,${this._col(levelForPriceN(p, T2.ids, upper)) || "var(--m)"} 75%,transparent)"`;
     const bars = vis.map((x) => `<rect${fill(x.p)}${x.e <= nowT ? ' class="past"' : ""} x="${X(x.s).toFixed(3)}" width="${Math.max(0.05, X(x.e) - X(x.s) - 0.08).toFixed(3)}" y="${Y2(x.p).toFixed(2)}" height="${(100 - Y2(x.p)).toFixed(2)}"/>`).join("");
-    const line = (v, i) => v == null || v > top ? "" : `<i class="ac-th${i % 2 ? " l" : ""}" style="top:${Y2(v).toFixed(2)}%;--tc:${this._col(T2.ids[i]) || "var(--m)"}"><span>${esc25(this._nm(T2.ids[i]))} ${kr8(v)}</span></i>`;
+    const line = (v, i) => v == null || v > top ? "" : `<i class="ac-th${i % 2 ? " l" : ""}" style="top:${Y2(v).toFixed(2)}%;--tc:${this._col(T2.ids[i]) || "var(--m)"}"><span>${esc26(this._nm(T2.ids[i]))} ${kr8(v)}</span></i>`;
     const ticks2 = [];
     for (let t = t0; t < t1 - 2 * 36e5; t += 6 * 36e5) {
       const d = new Date(t);
@@ -88067,10 +88400,10 @@ var HAPowerSaveCard = class extends HTMLElement {
     const mid = t0 + 864e5 < t1 ? `<i class="ac-mid" style="left:${X(t0 + 864e5).toFixed(2)}%"></i>` : "";
     const strip = bands.filter((b) => b.e > t0 && b.s < t1).map((b) => `<i class="${b.runs ? "" : "nr"}" style="left:${X(b.s).toFixed(3)}%;width:${(X(b.e) - X(b.s)).toFixed(3)}%;background:${this._col(b.niveau) || "var(--m)"}"></i>`).join("");
     const label2 = `Elpris i dag${t1 - t0 > 864e5 ? " og i morgen" : ""}. ${bands.map((b) => `${clock4(new Date(b.s))}\u2013${clock4(new Date(b.e))} ${this._nm(b.niveau)}`).join(", ") || "Ingen planlagte niveauer"}`;
-    return `<div class="ac" role="img" aria-label="${esc25(label2)}"><div class="ac-plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${bars}</svg>
+    return `<div class="ac" role="img" aria-label="${esc26(label2)}"><div class="ac-plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${bars}</svg>
       ${T2.lims.map(line).join("")}${mid}${nowT > t0 && nowT < t1 ? `<i class="ac-now" style="left:${X(nowT).toFixed(2)}%"></i>` : ""}</div>
       <div class="ac-strip" aria-hidden="true">${strip}</div><div class="ac-x" aria-hidden="true">${ticks2.join("")}</div></div>
-      <div class="ac-leg">${T2.ids.map((n) => `<span><i style="background:${this._col(n)}"></i>${esc25(this._nm(n))}</span>`).join("")}<span class="ac-lt">S\xF8jler = prisen \xB7 b\xE5nd = niveauet i de dyre perioder</span></div>`;
+      <div class="ac-leg">${T2.ids.map((n) => `<span><i style="background:${this._col(n)}"></i>${esc26(this._nm(n))}</span>`).join("")}<span class="ac-lt">S\xF8jler = prisen \xB7 b\xE5nd = niveauet i de dyre perioder</span></div>`;
   }
   _autoHtml(now) {
     const c2 = this._cfg, L = this._levels(), I = this._autoIds(), T2 = this._autoNums(), on2 = !!L.auto;
@@ -88090,8 +88423,8 @@ var HAPowerSaveCard = class extends HTMLElement {
       status = `Med automatik: ${autoStatus(runBands, now, cur ? cur.niveau : null, price, { now: low, next: low }).replace(/^Nu: /, "nu ")}`;
     }
     const list = T2.ids.map(low), which = list.length > 1 ? `${list.slice(0, -1).join(", ")} eller ${list[list.length - 1]}` : list[0] || "";
-    const sw = `<button class="sw asw ${on2 ? "on" : ""}" data-act="auto-sw" role="switch" aria-checked="${on2}"><span><b>Skift niveau efter pris</b><small>${on2 ? `${esc25(which.replace(/^./, (x) => x.toUpperCase()))} \u2013 efter hvad str\xF8mmen koster` : `Sl\xE5et fra \u2013 k\xF8rer fast p\xE5 ${esc25(this._nm(L.shown))}`}</small></span><i></i></button>`;
-    const stat = `<div class="as ${on2 ? "on" : ""}"><ha-icon icon="mdi:clock-fast"></ha-icon><span>${esc25(status)}</span></div>`;
+    const sw = `<button class="sw asw ${on2 ? "on" : ""}" data-act="auto-sw" role="switch" aria-checked="${on2}"><span><b>Skift niveau efter pris</b><small>${on2 ? `${esc26(which.replace(/^./, (x) => x.toUpperCase()))} \u2013 efter hvad str\xF8mmen koster` : `Sl\xE5et fra \u2013 k\xF8rer fast p\xE5 ${esc26(this._nm(L.shown))}`}</small></span><i></i></button>`;
+    const stat = `<div class="as ${on2 ? "on" : ""}"><ha-icon icon="mdi:clock-fast"></ha-icon><span>${esc26(status)}</span></div>`;
     const open = on2 || this._autoOpen;
     let body = "";
     if (open) {
@@ -88101,33 +88434,33 @@ var HAPowerSaveCard = class extends HTMLElement {
         const dn2 = !st || v == null || v - step < (num11(st.attributes?.min) ?? -Infinity) - 1e-9 || !stepAllowed(i, -1, T2.lims, step);
         const up2 = !st || v == null || v + step > (num11(st.attributes?.max) ?? Infinity) + 1e-9 || !stepAllowed(i, 1, T2.lims, step);
         const info = (i === 0 ? "F\xF8rste trin" : "") + (mx ? `${i === 0 ? ": " : ""}${levelBlurb(mx, x.id, T2.ids, (y) => this._nm(y))}` : "");
-        const title = this._ren?.id === x.id ? `<span class="ren"><input id="renIn" maxlength="40" value="${esc25(this._ren.v)}" aria-label="Nyt navn til ${esc25(nm2)}"><button class="lnk" data-act="ren-save">Gem</button><button class="lnk" data-act="ren-cancel">Annull\xE9r</button></span>` : canRename ? `<button class="ld-nb" data-act="ren" data-id="${esc25(x.id)}" title="Tryk for at give niveauet et andet navn">Automatisk ${esc25(nm2.toLowerCase())} fra<ha-icon icon="mdi:pencil-outline"></ha-icon></button>` : `<b>Automatisk ${esc25(nm2.toLowerCase())} fra</b>`;
-        return `<div class="ld-r" style="--lc:${this._col(x.id) || "var(--ra)"}"><i class="ld-d"></i><div class="ld-n">${title}<small>${esc25(info)}</small></div>
-          <div class="st-c"><button class="stp" data-act="astep" data-i="${i}" data-entity="${esc25(x.entity || "")}" data-dir="-1" aria-label="${esc25(nm2)} ned" ${dn2 ? "disabled" : ""}><ha-icon icon="mdi:minus"></ha-icon></button>
-          <span class="st-v ld-v">${v == null ? "\u2013" : esc25(kr8(v))}<em>kr</em></span>
-          <button class="stp" data-act="astep" data-i="${i}" data-entity="${esc25(x.entity || "")}" data-dir="1" aria-label="${esc25(nm2)} op" ${up2 ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon></button></div></div>`;
+        const title = this._ren?.id === x.id ? `<span class="ren"><input id="renIn" maxlength="40" value="${esc26(this._ren.v)}" aria-label="Nyt navn til ${esc26(nm2)}"><button class="lnk" data-act="ren-save">Gem</button><button class="lnk" data-act="ren-cancel">Annull\xE9r</button></span>` : canRename ? `<button class="ld-nb" data-act="ren" data-id="${esc26(x.id)}" title="Tryk for at give niveauet et andet navn">Automatisk ${esc26(nm2.toLowerCase())} fra<ha-icon icon="mdi:pencil-outline"></ha-icon></button>` : `<b>Automatisk ${esc26(nm2.toLowerCase())} fra</b>`;
+        return `<div class="ld-r" style="--lc:${this._col(x.id) || "var(--ra)"}"><i class="ld-d"></i><div class="ld-n">${title}<small>${esc26(info)}</small></div>
+          <div class="st-c"><button class="stp" data-act="astep" data-i="${i}" data-entity="${esc26(x.entity || "")}" data-dir="-1" aria-label="${esc26(nm2)} ned" ${dn2 ? "disabled" : ""}><ha-icon icon="mdi:minus"></ha-icon></button>
+          <span class="st-v ld-v">${v == null ? "\u2013" : esc26(kr8(v))}<em>kr</em></span>
+          <button class="stp" data-act="astep" data-i="${i}" data-entity="${esc26(x.entity || "")}" data-dir="1" aria-label="${esc26(nm2)} op" ${up2 ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon></button></div></div>`;
       };
       const lad = T2.ids.map((id, i) => ({ id, entity: T2.ents[i], v: T2.lims[i] }));
       const bi = T2.lims.findIndex((v, i) => i < T2.lims.length - 1 && v != null && T2.lims[i + 1] != null && v >= T2.lims[i + 1]);
       const bad = bi >= 0 ? `${this._nm(T2.ids[bi])} bruges ikke nu \u2013 ${low(T2.ids[bi + 1])} starter allerede ved ${kr8(T2.lims[bi + 1])} kr. S\xE6t ${low(T2.ids[bi])} lavere eller ${low(T2.ids[bi + 1])} h\xF8jere.` : "";
       const upTxt = this._pa().niveau_antal != null ? "Et h\xF8jere niveau kommer altid med det samme." : `${this._nm(T2.ids[T2.ids.length - 1])} kommer altid med det samme.`;
       const hs = I.hold ? this._s(I.hold) : null, hstep = 1, hv2 = T2.hold;
-      const hold = hs ? `<div class="ld-r hold"><ha-icon icon="mdi:timer-lock-outline"></ha-icon><div class="ld-n"><b>Hold et niveau mindst</b><small>S\xE5 det ikke skifter frem og tilbage. ${esc25(upTxt)} Hold knappen inde for at g\xE5 hurtigere.</small></div>
-        <div class="st-c"><button class="stp" data-act="hstep" data-entity="${esc25(I.hold)}" data-dir="-1" aria-label="Hold kortere (hold inde for hurtigere)" ${hv2 == null || hv2 - hstep < (num11(hs.attributes?.min) ?? 0) ? "disabled" : ""}><ha-icon icon="mdi:minus"></ha-icon></button>
-        <span class="st-v ld-v">${hv2 == null ? "\u2013" : esc25(Number.isInteger(hv2) ? String(hv2) : hv2.toLocaleString("da-DK", { maximumFractionDigits: 1 }))}<em>min</em></span>
-        <button class="stp" data-act="hstep" data-entity="${esc25(I.hold)}" data-dir="1" aria-label="Hold l\xE6ngere (hold inde for hurtigere)" ${hv2 == null || hv2 + hstep > (num11(hs.attributes?.max) ?? Infinity) ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon></button></div></div>` : "";
+      const hold = hs ? `<div class="ld-r hold"><ha-icon icon="mdi:timer-lock-outline"></ha-icon><div class="ld-n"><b>Hold et niveau mindst</b><small>S\xE5 det ikke skifter frem og tilbage. ${esc26(upTxt)} Hold knappen inde for at g\xE5 hurtigere.</small></div>
+        <div class="st-c"><button class="stp" data-act="hstep" data-entity="${esc26(I.hold)}" data-dir="-1" aria-label="Hold kortere (hold inde for hurtigere)" ${hv2 == null || hv2 - hstep < (num11(hs.attributes?.min) ?? 0) ? "disabled" : ""}><ha-icon icon="mdi:minus"></ha-icon></button>
+        <span class="st-v ld-v">${hv2 == null ? "\u2013" : esc26(Number.isInteger(hv2) ? String(hv2) : hv2.toLocaleString("da-DK", { maximumFractionDigits: 1 }))}<em>min</em></span>
+        <button class="stp" data-act="hstep" data-entity="${esc26(I.hold)}" data-dir="1" aria-label="Hold l\xE6ngere (hold inde for hurtigere)" ${hv2 == null || hv2 + hstep > (num11(hs.attributes?.max) ?? Infinity) ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon></button></div></div>` : "";
       const fp = c2.follow_plan && this._s(c2.follow_plan) && this._v(c2.follow_plan) !== "on" ? `<p class="lead ah"><ha-icon icon="mdi:information-outline"></ha-icon><span>Sparetilstanden starter ikke selv i de dyre perioder. Sl\xE5 <b>F\xF8lg planen efter pris</b> til under Plan.</span></p>` : "";
       body = `${on2 ? "" : `<p class="lead">S\xE5dan ville automatikken k\xF8re. Sl\xE5 den til ovenfor for at bruge den.</p>`}
         <div class="lbl ld-l">Prisgr\xE6nser</div>
         <div class="ld" style="--grad:linear-gradient(180deg,${T2.ids.map((x) => this._col(x) || "var(--m)").join(",")}${T2.ids.length === 1 ? `,${this._col(T2.ids[0]) || "var(--m)"}` : ""})">${lad.map(row).join("")}</div>
-        ${T2.lims[0] != null ? `<p class="lead ld-u"><b>Under ${esc25(kr8(T2.lims[0]))} kr: ingen sparing.</b> Gr\xE6nsen bruges ogs\xE5 til planen (hvorn\xE5r str\xF8mmen er dyr).</p>` : ""}
-        ${bad ? `<p class="lead ah"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc25(bad)}</span></p>` : ""}
+        ${T2.lims[0] != null ? `<p class="lead ld-u"><b>Under ${esc26(kr8(T2.lims[0]))} kr: ingen sparing.</b> Gr\xE6nsen bruges ogs\xE5 til planen (hvorn\xE5r str\xF8mmen er dyr).</p>` : ""}
+        ${bad ? `<p class="lead ah"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc26(bad)}</span></p>` : ""}
         ${this._b10() ? `<p class="lead">Antal niveauer og hvad hvert niveau slukker \xE6ndres under <b>Tilpas niveauer</b>.</p>` : ""}
         ${hold}${fp}
         <div class="lbl ld-l">S\xE5dan bliver det</div>${this._autoChart(now, T2, slots, bands)}`;
     }
     const more = on2 ? "" : `<button class="lnk amore" data-act="auto-open" aria-expanded="${open}">${open ? "Skjul gr\xE6nser og graf" : "Vis gr\xE6nser og hvad den ville g\xF8re"}<ha-icon icon="mdi:chevron-${open ? "up" : "down"}"></ha-icon></button>`;
-    const html = `<div class="ah-h"><h3>Automatik</h3>${on2 ? `<em class="pill sm" style="--rt:${this._col(L.shown) || "var(--ra)"}"><i></i>${esc25(`Automatisk ${this._nmLow(L.shown)}`)} nu</em>` : ""}</div>${sw}${stat}${more}${body}`;
+    const html = `<div class="ah-h"><h3>Automatik</h3>${on2 ? `<em class="pill sm" style="--rt:${this._col(L.shown) || "var(--ra)"}"><i></i>${esc26(`Automatisk ${this._nmLow(L.shown)}`)} nu</em>` : ""}</div>${sw}${stat}${more}${body}`;
     this._autoCache = { key: key2, html };
     return html;
   }
@@ -88163,16 +88496,16 @@ var HAPowerSaveCard = class extends HTMLElement {
     const live3 = on2 && L.shown === L.active;
     const mode = this._sortMode();
     const sortBtn = Array.isArray(parts) && parts.length > 2 ? `<button class="srt" data-act="sort" aria-pressed="${mode === "impact"}" title="Sort\xE9r efter besparelse"><ha-icon icon="mdi:sort-descending"></ha-icon><span>Mest f\xF8rst</span></button>` : "";
-    const head2 = `<div class="ph"><h3>Det slukker</h3><div class="ph-r">${sortBtn}<span class="pill sm" style="--rt:${this._col(L.shown) || "var(--ra)"}"><i></i>${esc25(L.auto ? `Automatisk ${this._nmLow(L.shown)}` : this._nm(L.shown))}</span></div></div>
-      <p class="lead">${on2 ? live3 ? "Hvad hvert punkt g\xF8r lige nu, og hvad det har sparet." : "Sparetilstanden k\xF8rer p\xE5 et andet niveau lige nu." : `Det her sker, n\xE5r sparetilstanden k\xF8rer p\xE5 ${esc25(this._nm(L.shown))}.`}</p>`;
+    const head2 = `<div class="ph"><h3>Det slukker</h3><div class="ph-r">${sortBtn}<span class="pill sm" style="--rt:${this._col(L.shown) || "var(--ra)"}"><i></i>${esc26(L.auto ? `Automatisk ${this._nmLow(L.shown)}` : this._nm(L.shown))}</span></div></div>
+      <p class="lead">${on2 ? live3 ? "Hvad hvert punkt g\xF8r lige nu, og hvad det har sparet." : "Sparetilstanden k\xF8rer p\xE5 et andet niveau lige nu." : `Det her sker, n\xE5r sparetilstanden k\xF8rer p\xE5 ${esc26(this._nm(L.shown))}.`}</p>`;
     if (!Array.isArray(parts)) return [head2, `<p class="lead">${!pst || ["unavailable", "unknown"].includes(pst.state) ? "Listen over dele kan ikke hentes lige nu. Den kommer, n\xE5r sparetilstanden svarer igen." : "Der er ingen dele at vise."}</p>`];
     const light = L.shown === L.active || !L.active ? this._v(c2.light) : null;
-    const rows = sortRows(parts.filter((p) => p && typeof p === "object").map((p) => {
+    const rows2 = sortRows(parts.filter((p) => p && typeof p === "object").map((p) => {
       const r = partOnLevel(p, L.shown, mx, p.del === "l" ? light : null), amt = rowAmount(p);
       return { p, r, on: r.on, amt: r.on || amt?.kind === "sparet" ? amt : null };
     }), mode);
     let fk = 0, sk = 0, fw = 0, sw = 0;
-    const html = rows.map(({ p, r, amt }) => {
+    const html = rows2.map(({ p, r, amt }) => {
       if (r.on) {
         fk += num11(p.forventet_kr) ?? 0;
         fw += num11(p.forventet_kwh) ?? 0;
@@ -88183,48 +88516,48 @@ var HAPowerSaveCard = class extends HTMLElement {
       const tone3 = st ? p.tone === "ok" ? "ok" : p.tone === "wait" ? "wait" : "info" : "";
       const main = amt ? num11(amt.kr) >= 5e-3 ? money(amt.kr) : fmtKwh(amt.kwh) : "";
       const sub2 = amt ? `${amt.kind}${num11(amt.kr) >= 5e-3 && num11(amt.kwh) >= 0.05 ? ` \xB7 ${fmtKwh(amt.kwh)}` : ""}` : "";
-      return `<div class="pr ${r.on ? "" : "off"}"><span class="pi"><ha-icon icon="${esc25(p.ikon || "mdi:power-plug-outline")}"></ha-icon></span>
-        <div class="pm"><b>${esc25(p.navn ?? p.id ?? "")}</b>${r.on && r.info ? `<small>${esc25(r.info)}</small>` : ""}
-        <div class="pc"><span class="chip ${r.on ? "do" : "no"}">${esc25(r.text)}</span>${st ? `<span class="chip ${tone3}">${esc25(st)}</span>` : ""}</div></div>
-        ${amt ? `<div class="amt ${amt.kind}"><b>${esc25(main)}</b><small>${esc25(sub2)}</small></div>` : ""}</div>`;
+      return `<div class="pr ${r.on ? "" : "off"}"><span class="pi"><ha-icon icon="${esc26(p.ikon || "mdi:power-plug-outline")}"></ha-icon></span>
+        <div class="pm"><b>${esc26(p.navn ?? p.id ?? "")}</b>${r.on && r.info ? `<small>${esc26(r.info)}</small>` : ""}
+        <div class="pc"><span class="chip ${r.on ? "do" : "no"}">${esc26(r.text)}</span>${st ? `<span class="chip ${tone3}">${esc26(st)}</span>` : ""}</div></div>
+        ${amt ? `<div class="amt ${amt.kind}"><b>${esc26(main)}</b><small>${esc26(sub2)}</small></div>` : ""}</div>`;
     }).join("");
     const bs = this._extra("besparelse") || {};
     const tf = num11(bs.forventet_kr) ?? fk, tfw = num11(bs.forventet_kwh) ?? fw, ts = num11(bs.sparet_kr) ?? sk, tsw = num11(bs.sparet_kwh) ?? sw;
-    const cell = (label2, k, w, cls) => k >= 5e-3 || w >= 0.05 ? `<div class="pt ${cls}"><small>${label2}</small><b>${esc25(k >= 5e-3 ? `ca. ${money(k)}` : fmtKwh(w))}</b>${k >= 5e-3 && w >= 0.05 ? `<small>${esc25(fmtKwh(w))}</small>` : ""}</div>` : "";
+    const cell = (label2, k, w, cls) => k >= 5e-3 || w >= 0.05 ? `<div class="pt ${cls}"><small>${label2}</small><b>${esc26(k >= 5e-3 ? `ca. ${money(k)}` : fmtKwh(w))}</b>${k >= 5e-3 && w >= 0.05 ? `<small>${esc26(fmtKwh(w))}</small>` : ""}</div>` : "";
     const tot = [cell(on2 ? "Forventet i perioden" : "Forventet n\xE6ste gang", tf, tfw, "forventet"), cell("Sparet i dag", ts, tsw, "sparet")].filter(Boolean).join("");
     const notes = Array.isArray(bs.linjer) ? bs.linjer.filter((x) => typeof x === "string" && x.trim()) : [];
-    const nl = notes.length ? `<ul class="pnote">${notes.map((x) => `<li>${esc25(x)}</li>`).join("")}</ul>` : "";
+    const nl = notes.length ? `<ul class="pnote">${notes.map((x) => `<li>${esc26(x)}</li>`).join("")}</ul>` : "";
     return [head2, `<div class="prs">${html}</div>${tot ? `<div class="ptot">${tot}</div>` : ""}${nl}`];
   }
   _timeline(p) {
     const tot = p.e - p.s;
     if (!(tot > 0) || !p.niveauer.length) return "";
     const segs2 = p.niveauer.filter((x) => x.e > x.s);
-    return `<div class="tl" role="img" aria-label="${esc25(segs2.map((x) => `${clock4(x.s)}\u2013${clock4(x.e)} ${this._nm(x.niveau)}`).join(", "))}">${segs2.map((x) => `<i style="flex:${(x.e - x.s) / tot};background:${this._col(x.niveau) || "var(--m)"}"></i>`).join("")}</div>
-      <div class="tlx">${segs2.map((x) => `<span><i style="background:${this._col(x.niveau) || "var(--m)"}"></i>${clock4(x.s)}\u2013${clock4(x.e)} ${esc25(this._nm(x.niveau))}</span>`).join("")}</div>`;
+    return `<div class="tl" role="img" aria-label="${esc26(segs2.map((x) => `${clock4(x.s)}\u2013${clock4(x.e)} ${this._nm(x.niveau)}`).join(", "))}">${segs2.map((x) => `<i style="flex:${(x.e - x.s) / tot};background:${this._col(x.niveau) || "var(--m)"}"></i>`).join("")}</div>
+      <div class="tlx">${segs2.map((x) => `<span><i style="background:${this._col(x.niveau) || "var(--m)"}"></i>${clock4(x.s)}\u2013${clock4(x.e)} ${esc26(this._nm(x.niveau))}</span>`).join("")}</div>`;
   }
   _plan(now) {
     const c2 = this._cfg, periods = planPeriods(this._s(c2.plan), now), L = this._levels();
     const limit = num11(this._s(c2.price_limit)?.state), when2 = this._v(c2.when);
-    const lead = `<p class="lead">${limit != null ? `Gr\xE6nse ${kr8(limit)} kr \xB7 ` : ""}${esc25((when2 || "").toLowerCase())}</p>`;
+    const lead = `<p class="lead">${limit != null ? `Gr\xE6nse ${kr8(limit)} kr \xB7 ` : ""}${esc26((when2 || "").toLowerCase())}</p>`;
     const pst = this._s(c2.plan), tm2 = this._tomorrow(now);
     const list = tm2.day ? periods.filter((p) => isoDay4(p.s) !== tm2.day) : periods, canSkip = this._svc("spring_periode");
-    const rows = c2.plan && (!pst || ["unavailable", "unknown"].includes(pst.state)) ? `<p class="lead">Planen kan ikke hentes lige nu. Den kommer, n\xE5r sparetilstanden svarer igen.</p>` : list.length ? list.map((p) => {
+    const rows2 = c2.plan && (!pst || ["unavailable", "unknown"].includes(pst.state)) ? `<p class="lead">Planen kan ikke hentes lige nu. Den kommer, n\xE5r sparetilstanden svarer igen.</p>` : list.length ? list.map((p) => {
       const skip = p.id ? this._pv(`skip:${p.id}`, p.skip) : p.skip;
       const [txt, tone3] = skip ? ["Springes over", "no"] : p.runs ? ["K\xF8rer", "ok"] : p.kor ? ["K\xF8rer ikke \u2013 planen er ikke sl\xE5et til", "wait"] : ["Ikke n\xF8dvendig", "no"];
       const multi = p.niveauer.length > 1 || L.auto;
       const btn = canSkip && p.id && (p.kor || p.skip) ? this._skipBtn(p.id, skip) : "";
-      return `<div class="pl ${skip ? "sk" : ""}"><div class="pl-h"><div><b>${esc25(up(dayWord5(now, p.s)))} ${esc25(span(p.s, p.e))}</b>${p.maks != null ? `<small>op til ${kr8(p.maks)} kr</small>` : ""}</div><div class="pl-r"><span class="chip ${tone3}">${esc25(txt)}</span>${btn}</div></div>${multi && !skip ? this._timeline(p) : ""}</div>`;
+      return `<div class="pl ${skip ? "sk" : ""}"><div class="pl-h"><div><b>${esc26(up(dayWord5(now, p.s)))} ${esc26(span(p.s, p.e))}</b>${p.maks != null ? `<small>op til ${kr8(p.maks)} kr</small>` : ""}</div><div class="pl-r"><span class="chip ${tone3}">${esc26(txt)}</span>${btn}</div></div>${multi && !skip ? this._timeline(p) : ""}</div>`;
     }).join("") : `<p class="lead">${tm2.day ? "Ingen flere dyre timer i dag." : "Ingen dyre timer i dag eller i morgen."}</p>`;
     const sw = (id, title, sub2) => {
       if (!id) return "";
       const on2 = this._v(id) === "on";
-      return `<button class="sw ${on2 ? "on" : ""}" data-act="switch" data-entity="${esc25(id)}" role="switch" aria-checked="${on2}"><span><b>${esc25(title)}</b><small>${esc25(sub2)}</small></span><i></i></button>`;
+      return `<button class="sw ${on2 ? "on" : ""}" data-act="switch" data-entity="${esc26(id)}" role="switch" aria-checked="${on2}"><span><b>${esc26(title)}</b><small>${esc26(sub2)}</small></span><i></i></button>`;
     };
-    return `${lead}<div class="pls">${rows}</div>${tm2.html}<div class="sws">${sw(c2.follow_plan, "F\xF8lg planen efter pris", "T\xE6nder og slukker selv i de dyre perioder")}${sw(c2.notify, "Besked dagen f\xF8r", "En besked, n\xE5r morgendagens priser kommer")}</div>`;
+    return `${lead}<div class="pls">${rows2}</div>${tm2.html}<div class="sws">${sw(c2.follow_plan, "F\xF8lg planen efter pris", "T\xE6nder og slukker selv i de dyre perioder")}${sw(c2.notify, "Besked dagen f\xF8r", "En besked, n\xE5r morgendagens priser kommer")}</div>`;
   }
   _skipBtn(id, skip) {
-    return `<button class="btn sm" data-act="ps-skip" data-id="${esc25(id)}" data-v="${skip ? 0 : 1}"><ha-icon icon="${skip ? "mdi:play" : "mdi:skip-next"}"></ha-icon>${skip ? "K\xF8r alligevel" : "Spring over"}</button>`;
+    return `<button class="btn sm" data-act="ps-skip" data-id="${esc26(id)}" data-v="${skip ? 0 : 1}"><ha-icon icon="${skip ? "mdi:play" : "mdi:skip-next"}"></ha-icon>${skip ? "K\xF8r alligevel" : "Spring over"}</button>`;
   }
   /** b21 "I morgen": { day, html } from the plan sensor's `i_morgen` ({ day: null, html: "" } when it is missing). */
   _tomorrow(now) {
@@ -88242,17 +88575,17 @@ var HAPowerSaveCard = class extends HTMLElement {
     if (!d0) return none;
     const d1 = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 1), day2 = isoDay4(d0), len = d1 - d0;
     const pct7 = (t) => Math.min(100, Math.max(0, (t - d0) / len * 100));
-    const segs2 = (p) => (p.niveauer.length ? p.niveauer : [{ s: p.s, e: p.e, col: "var(--ra)" }]).map((x) => `<i style="flex:${((Math.min(x.e, p.e) - Math.max(x.s, p.s)) / (p.e - p.s)).toFixed(4)};background:${esc25(x.col)}"></i>`).join("");
+    const segs2 = (p) => (p.niveauer.length ? p.niveauer : [{ s: p.s, e: p.e, col: "var(--ra)" }]).map((x) => `<i style="flex:${((Math.min(x.e, p.e) - Math.max(x.s, p.s)) / (p.e - p.s)).toFixed(4)};background:${esc26(x.col)}"></i>`).join("");
     const state2 = (p) => p.skip ? "sk" : !p.kor ? "no" : "";
-    const bar = per.length ? `<div class="db" role="img" aria-label="${esc25(per.map((p) => `${clock4(p.s)}\u2013${clock4(p.e)}${p.skip ? " springes over" : ""}`).join(", "))}"><div class="db-t">${per.map((p) => `<span class="db-p ${state2(p)}" style="left:${pct7(p.s).toFixed(2)}%;width:${Math.max(0.6, pct7(p.e) - pct7(p.s)).toFixed(2)}%">${segs2(p)}</span>`).join("")}</div><div class="db-x"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>` : "";
+    const bar = per.length ? `<div class="db" role="img" aria-label="${esc26(per.map((p) => `${clock4(p.s)}\u2013${clock4(p.e)}${p.skip ? " springes over" : ""}`).join(", "))}"><div class="db-t">${per.map((p) => `<span class="db-p ${state2(p)}" style="left:${pct7(p.s).toFixed(2)}%;width:${Math.max(0.6, pct7(p.e) - pct7(p.s)).toFixed(2)}%">${segs2(p)}</span>`).join("")}</div><div class="db-x"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>` : "";
     const canSkip = this._svc("spring_periode");
-    const rows = per.map((p) => {
+    const rows2 = per.map((p) => {
       const [txt, tone3] = p.skip ? ["Springes over", "no"] : !p.kor ? ["Ikke n\xF8dvendig", "no"] : p.korer === false ? ["K\xF8rer ikke \u2013 planen er ikke sl\xE5et til", "wait"] : ["K\xF8rer", "ok"];
       const lv2 = [];
       for (const x of p.niveauer) if (!lv2.some((y) => y.id === x.id)) lv2.push(x);
       const sub2 = [p.maks != null ? `op til ${kr8(p.maks)} kr` : "", p.kr >= 0.5 && !p.skip ? `sparer ca. ${moneyRound(p.kr)}` : ""].filter(Boolean).join(" \xB7 ");
-      return `<div class="pl ${p.skip ? "sk" : ""}"><div class="pl-h"><div><b>${esc25(up(span(p.s, p.e)))}</b>${sub2 ? `<small>${esc25(sub2)}</small>` : ""}</div><div class="pl-r"><span class="chip ${tone3}">${esc25(txt)}</span>${canSkip && p.id && (p.kor || p.skip) ? this._skipBtn(p.id, p.skip) : ""}</div></div>
-        ${lv2.length ? `<div class="lvs">${lv2.map((x) => `<span class="lvk"><i style="background:${esc25(x.col)}"></i>${esc25(x.navn)}</span>`).join("")}</div>` : ""}</div>`;
+      return `<div class="pl ${p.skip ? "sk" : ""}"><div class="pl-h"><div><b>${esc26(up(span(p.s, p.e)))}</b>${sub2 ? `<small>${esc26(sub2)}</small>` : ""}</div><div class="pl-r"><span class="chip ${tone3}">${esc26(txt)}</span>${canSkip && p.id && (p.kor || p.skip) ? this._skipBtn(p.id, p.skip) : ""}</div></div>
+        ${lv2.length ? `<div class="lvs">${lv2.map((x) => `<span class="lvk"><i style="background:${esc26(x.col)}"></i>${esc26(x.navn)}</span>`).join("")}</div>` : ""}</div>`;
     }).join("");
     const NE = T2.niveau_enheder && typeof T2.niveau_enheder === "object" ? T2.niveau_enheder : {}, used = [];
     for (const p of per) if (!p.skip && p.kor) {
@@ -88261,20 +88594,20 @@ var HAPowerSaveCard = class extends HTMLElement {
     const order = this._names();
     used.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
     const units = used.map((x) => [x, unitList(NE[x.id])]).filter(([, t]) => t);
-    const unitHtml = units.length ? `<ul class="tmu">${units.map(([x, t]) => `<li><i style="background:${esc25(x.col)}"></i><span><b>${esc25(x.navn)}:</b> ${esc25(t)}</span></li>`).join("")}</ul>` : "";
+    const unitHtml = units.length ? `<ul class="tmu">${units.map(([x, t]) => `<li><i style="background:${esc26(x.col)}"></i><span><b>${esc26(x.navn)}:</b> ${esc26(t)}</span></li>`).join("")}</ul>` : "";
     let lock = "";
     const K = (Array.isArray(T2.kan_laase) ? T2.kan_laase : []).filter((x) => x && x.id);
     if (K.length && this._svc("laas_niveau")) {
       const cur = this._pv(`lock:${day2}`, T2.laast_niveau || "");
       const opts = [{ v: "", label: "Som valgt" }, ...K.map((x) => ({ v: x.id, label: x.navn || this._nm(x.id), col: x.farve || this._col(x.id) }))];
       const pick2 = opts.find((o) => o.v && o.v === cur);
-      lock = `<div class="lbl tml">Niveau i morgen</div><div class="seg ${opts.length > 4 ? "many" : opts.length > 3 ? "four" : ""}" role="radiogroup" aria-label="Niveau i morgen" style="--n:${opts.length}">${opts.map((o) => `<button class="sg ${o.v === cur ? "on" : ""}" role="radio" aria-checked="${o.v === cur}" data-act="ps-lock" data-dag="${esc25(day2)}" data-v="${esc25(o.v)}"><b>${o.col ? `<i class="dot" style="background:${esc25(o.col)}"></i>` : ""}${esc25(o.label)}</b></button>`).join("")}</div>
-        <p class="lead">${pick2 ? `I morgen bruges ${esc25(pick2.label)} i alle perioder.` : "I morgen bruges det niveau, du har valgt ovenfor."}</p>`;
+      lock = `<div class="lbl tml">Niveau i morgen</div><div class="seg ${opts.length > 4 ? "many" : opts.length > 3 ? "four" : ""}" role="radiogroup" aria-label="Niveau i morgen" style="--n:${opts.length}">${opts.map((o) => `<button class="sg ${o.v === cur ? "on" : ""}" role="radio" aria-checked="${o.v === cur}" data-act="ps-lock" data-dag="${esc26(day2)}" data-v="${esc26(o.v)}"><b>${o.col ? `<i class="dot" style="background:${esc26(o.col)}"></i>` : ""}${esc26(o.label)}</b></button>`).join("")}</div>
+        <p class="lead">${pick2 ? `I morgen bruges ${esc26(pick2.label)} i alle perioder.` : "I morgen bruges det niveau, du har valgt ovenfor."}</p>`;
     }
-    const total = num11(T2.forventet_kr) >= 0.5 ? `<div class="h-save tmt"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon><span>Forventet besparelse i morgen: ca. ${esc25(moneyRound(T2.forventet_kr))}</span></div>` : "";
-    const html = `<div class="tm"><div class="tm-h"><h4>I morgen${T2.dato ? ` \xB7 ${esc25(T2.dato)}` : ""}</h4>${this._infoBtn("tomorrow", "Hvad betyder planen for i morgen?")}</div>${this._infoText("tomorrow", TOMORROW_INFO)}
-      ${wait ? `<p class="lead">Morgendagens priser kommer normalt ved 13-tiden.</p>` : ""}${T2.tekst ? `<p class="lead">${esc25(T2.tekst)}</p>` : ""}
-      ${bar}${rows ? `<div class="pls">${rows}</div>` : ""}${unitHtml}${lock}${total}</div>`;
+    const total = num11(T2.forventet_kr) >= 0.5 ? `<div class="h-save tmt"><ha-icon icon="mdi:piggy-bank-outline"></ha-icon><span>Forventet besparelse i morgen: ca. ${esc26(moneyRound(T2.forventet_kr))}</span></div>` : "";
+    const html = `<div class="tm"><div class="tm-h"><h4>I morgen${T2.dato ? ` \xB7 ${esc26(T2.dato)}` : ""}</h4>${this._infoBtn("tomorrow", "Hvad betyder planen for i morgen?")}</div>${this._infoText("tomorrow", TOMORROW_INFO)}
+      ${wait ? `<p class="lead">Morgendagens priser kommer normalt ved 13-tiden.</p>` : ""}${T2.tekst ? `<p class="lead">${esc26(T2.tekst)}</p>` : ""}
+      ${bar}${rows2 ? `<div class="pls">${rows2}</div>` : ""}${unitHtml}${lock}${total}</div>`;
     return { day: per.length ? day2 : null, html };
   }
   /** The rows of "Tilpas niveauer": one per kind of part (later: one per single part, with more actions per cell). */
@@ -88290,20 +88623,20 @@ var HAPowerSaveCard = class extends HTMLElement {
     const mx = this._matrix(), b10 = this._b10();
     const cols = b10 ? this._names() : LEVELS2;
     const count2 = b10 ? `<div class="lbl">Antal niveauer</div><div class="seg cnt" role="radiogroup" aria-label="Antal niveauer" style="--n:5">${[1, 2, 3, 4, 5].map((n) => `<button class="sg ${n === cols.length ? "on" : ""}" role="radio" aria-checked="${n === cols.length}" data-act="lvcount" data-n="${n}"><b>${n}</b></button>`).join("")}</div>
-      <p class="lead">${esc25(cols.map((x) => this._nm(x)).join(" \xB7 "))}. Navnene \xE6ndres ved at trykke p\xE5 dem under Automatik.</p>` : "";
+      <p class="lead">${esc26(cols.map((x) => this._nm(x)).join(" \xB7 "))}. Navnene \xE6ndres ved at trykke p\xE5 dem under Automatik.</p>` : "";
     const dm2 = this._pa().del_matrix;
     if (b10 && dm2 && Array.isArray(dm2.raekker)) return count2 + this._dmHtml(dm2);
     if (!mx) return `${count2}<p class="lead">Ops\xE6tningen mangler.</p>`;
-    const rows = this._matrixRows(mx, cols);
+    const rows2 = this._matrixRows(mx, cols);
     const cell = (r, L) => {
       const v = mx[L]?.[r.key], lab = `${r.name} p\xE5 ${this._nm(L)}`;
-      if (r.type === "light") return `<button class="mx-c lt ${v && v !== "Normalt" ? "y" : ""}" data-act="mx" data-level="${esc25(L)}" data-key="${r.key}" aria-label="${esc25(`${lab}: ${v || "Normalt"}`)}">${esc25(v || "Normalt")}</button>`;
+      if (r.type === "light") return `<button class="mx-c lt ${v && v !== "Normalt" ? "y" : ""}" data-act="mx" data-level="${esc26(L)}" data-key="${r.key}" aria-label="${esc26(`${lab}: ${v || "Normalt"}`)}">${esc26(v || "Normalt")}</button>`;
       const y = Number(v) === 1;
-      return `<button class="mx-c ${y ? "y" : ""}" data-act="mx" data-level="${esc25(L)}" data-key="${r.key}" role="switch" aria-checked="${y}" aria-label="${esc25(lab)}"><ha-icon icon="${y ? "mdi:check-bold" : "mdi:minus"}"></ha-icon></button>`;
+      return `<button class="mx-c ${y ? "y" : ""}" data-act="mx" data-level="${esc26(L)}" data-key="${r.key}" role="switch" aria-checked="${y}" aria-label="${esc26(lab)}"><ha-icon icon="${y ? "mdi:check-bold" : "mdi:minus"}"></ha-icon></button>`;
     };
     return `${count2}<p class="lead">Tryk for at sl\xE5 et punkt til eller fra p\xE5 et niveau. Lyset skifter mellem normalt, svagt og slukket.</p>
-      <div class="mx" role="table" style="--n:${cols.length}"><div class="mx-r mx-h" role="row"><span role="columnheader"></span>${cols.map((L) => `<span role="columnheader"><i style="background:${this._col(L) || "var(--m)"}"></i>${esc25(this._nm(L))}</span>`).join("")}</div>
-      ${rows.map((r) => `<div class="mx-r" role="row"><span class="mx-n" role="rowheader">${esc25(r.name)}</span>${cols.map((L) => cell(r, L)).join("")}</div>`).join("")}</div>`;
+      <div class="mx" role="table" style="--n:${cols.length}"><div class="mx-r mx-h" role="row"><span role="columnheader"></span>${cols.map((L) => `<span role="columnheader"><i style="background:${this._col(L) || "var(--m)"}"></i>${esc26(this._nm(L))}</span>`).join("")}</div>
+      ${rows2.map((r) => `<div class="mx-r" role="row"><span class="mx-n" role="rowheader">${esc26(r.name)}</span>${cols.map((L) => cell(r, L)).join("")}</div>`).join("")}</div>`;
   }
   // --- b10: one row per device (del_matrix), a choice per level, own cells marked, add and remove devices ----------
   _dmCell(r, lv2) {
@@ -88319,8 +88652,8 @@ var HAPowerSaveCard = class extends HTMLElement {
     const pv2 = this._cellPend.get(k)?.v, v = pv2 ? pv2 === "standard" ? null : pv2 : cur;
     const acts = Array.isArray(r.handlinger) ? r.handlinger : [];
     const tone3 = v == null ? "no" : ["ror_ikke", "normalt"].includes(v) ? "no" : v === "taend" ? "on" : ["svagt", "trin_ned", "preset", "vaerdi", "bevaegelse"].includes(v) ? "mid" : "do";
-    const opts = `<option value="standard" ${v == null ? "selected" : ""}>Som niveauet</option>` + acts.map((x) => `<option value="${esc25(x.id)}" ${x.id === v ? "selected" : ""}>${esc25(x.navn || an2[x.id] || x.id)}</option>`).join("");
-    return `<label class="dmc ${tone3}${v != null ? " own" : ""}" style="--lvc:var(--m)"><select data-dmv="${esc25(r.id)}" aria-label="${esc25(`${r.navn || r.id}, n\xE5r ingen er hjemme`)}">${opts}</select>${v != null ? `<i class="dmo" title="Eget valg"></i>` : ""}</label>`;
+    const opts = `<option value="standard" ${v == null ? "selected" : ""}>Som niveauet</option>` + acts.map((x) => `<option value="${esc26(x.id)}" ${x.id === v ? "selected" : ""}>${esc26(x.navn || an2[x.id] || x.id)}</option>`).join("");
+    return `<label class="dmc ${tone3}${v != null ? " own" : ""}" style="--lvc:var(--m)"><select data-dmv="${esc26(r.id)}" aria-label="${esc26(`${r.navn || r.id}, n\xE5r ingen er hjemme`)}">${opts}</select>${v != null ? `<i class="dmo" title="Eget valg"></i>` : ""}</label>`;
   }
   /** b22: what "Væk" means, whether it is in use now, and how long the house must be empty first. */
   _vaekHtml(dm2) {
@@ -88331,7 +88664,7 @@ var HAPowerSaveCard = class extends HTMLElement {
     const o = opts.sort((a, b) => a - b).map((m) => `<option value="${m}" ${m === d ? "selected" : ""}>${m ? m < 60 ? `${m} min` : `${kr8(m / 60, m % 60 ? 1 : 0)} t` : "Med det samme"}</option>`).join("");
     return `<div class="dmvk ${V.aktiv ? "on" : ""}"><ha-icon icon="mdi:home-export-outline"></ha-icon><div><b>N\xE5r ingen er hjemme</b>
       <small>Kolonnen "V\xE6k" bruges i stedet for niveauets valg, n\xE5r ingen har v\xE6ret hjemme et stykke tid, og sparetilstand k\xF8rer. Fx kan sk\xE6rmen slukkes eller ventilationen skrues helt ned. Korte ture t\xE6ller ikke.</small>
-      <small class="vkst">${esc25(V.tekst || "")}</small>
+      <small class="vkst">${esc26(V.tekst || "")}</small>
       <label class="vkd"><span>Huset skal v\xE6re tomt i</span><select class="dmsel" data-vkd="1" aria-label="Hvor l\xE6nge huset skal v\xE6re tomt">${o}</select></label></div></div>`;
   }
   /** b22 (forslag 8): "Start når det er billigst" on a machine row – button, settings and the planned start. */
@@ -88339,25 +88672,25 @@ var HAPowerSaveCard = class extends HTMLElement {
     const B = r?.billigst;
     if (!B || typeof B !== "object") return "";
     const on2 = this._mach === r.id, J = B.job;
-    return `<button class="dmx dmb dmm ${J ? "act" : ""} ${on2 ? "open" : ""}" data-act="dm-mach" data-id="${esc25(r.id)}" aria-expanded="${on2}" aria-label="${esc25(`Start ${r.navn || r.id} n\xE5r str\xF8mmen er billigst${J ? `: ${J.tekst}` : ""}`)}" title="${esc25(J ? J.tekst : "Start n\xE5r det er billigst")}"><ha-icon icon="${J ? "mdi:timer-sand" : "mdi:clock-start"}"></ha-icon></button>`;
+    return `<button class="dmx dmb dmm ${J ? "act" : ""} ${on2 ? "open" : ""}" data-act="dm-mach" data-id="${esc26(r.id)}" aria-expanded="${on2}" aria-label="${esc26(`Start ${r.navn || r.id} n\xE5r str\xF8mmen er billigst${J ? `: ${J.tekst}` : ""}`)}" title="${esc26(J ? J.tekst : "Start n\xE5r det er billigst")}"><ha-icon icon="${J ? "mdi:timer-sand" : "mdi:clock-start"}"></ha-icon></button>`;
   }
   _machHtml(r) {
     const B = r.billigst || {}, nm2 = r.navn || r.id, d = Number(B.varighed_min) || 120, msg = this._machMsg?.id === r.id ? this._machMsg.t : "";
     const opts = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360];
     if (!opts.includes(d)) opts.push(d);
     const o = opts.sort((a, b) => a - b).map((m) => `<option value="${m}" ${m === d ? "selected" : ""}>${m < 60 ? `${m} min` : `${kr8(m / 60, m % 60 ? 1 : 0)} t`}</option>`).join("");
-    return `<div class="dmadv"><div class="lbl">Start n\xE5r det er billigst \u2013 ${esc25(nm2)}</div>
+    return `<div class="dmadv"><div class="lbl">Start n\xE5r det er billigst \u2013 ${esc26(nm2)}</div>
       <p class="lead">G\xF8r maskinen klar, og tryk start p\xE5 den. S\xE5 slukker stikket, og det t\xE6ndes igen, n\xE5r str\xF8mmen er billigst. Maskinen g\xE5r selv i gang, n\xE5r str\xF8mmen kommer, og er f\xE6rdig f\xF8r det tidspunkt, du v\xE6lger.</p>
       <div class="lbl">Programmet tager ca.</div><select class="dmsel mchD" aria-label="Hvor l\xE6nge programmet tager">${o}</select>
-      <div class="lbl">F\xE6rdig senest kl.</div><input class="dmsel mchT" type="time" value="${esc25(String(B.senest || "07:00").slice(0, 5))}" aria-label="F\xE6rdig senest">
-      ${msg ? `<p class="lead warnl">${esc25(msg)}</p>` : ""}
-      <div class="le-b"><button class="btn pri" data-act="dm-mach-go" data-id="${esc25(r.id)}"><ha-icon icon="mdi:clock-start"></ha-icon>Start n\xE5r det er billigst</button><button class="btn" data-act="dm-mach" data-id="${esc25(r.id)}">Luk</button></div></div>`;
+      <div class="lbl">F\xE6rdig senest kl.</div><input class="dmsel mchT" type="time" value="${esc26(String(B.senest || "07:00").slice(0, 5))}" aria-label="F\xE6rdig senest">
+      ${msg ? `<p class="lead warnl">${esc26(msg)}</p>` : ""}
+      <div class="le-b"><button class="btn pri" data-act="dm-mach-go" data-id="${esc26(r.id)}"><ha-icon icon="mdi:clock-start"></ha-icon>Start n\xE5r det er billigst</button><button class="btn" data-act="dm-mach" data-id="${esc26(r.id)}">Luk</button></div></div>`;
   }
   _machJob(r) {
     const J = r.billigst?.job;
     if (!J) return "";
-    return `<div class="dmjob"><ha-icon icon="${J.status === "koerer" ? "mdi:play-circle-outline" : "mdi:timer-sand"}"></ha-icon><span>${esc25(J.tekst || "")}</span>
-      ${J.status === "koerer" ? "" : `<button class="btn" data-act="dm-mach-now" data-id="${esc25(r.id)}">Start nu</button>`}<button class="btn" data-act="dm-mach-x" data-id="${esc25(r.id)}" title="Stikket forbliver slukket">Annull\xE9r</button></div>`;
+    return `<div class="dmjob"><ha-icon icon="${J.status === "koerer" ? "mdi:play-circle-outline" : "mdi:timer-sand"}"></ha-icon><span>${esc26(J.tekst || "")}</span>
+      ${J.status === "koerer" ? "" : `<button class="btn" data-act="dm-mach-now" data-id="${esc26(r.id)}">Start nu</button>`}<button class="btn" data-act="dm-mach-x" data-id="${esc26(r.id)}" title="Stikket forbliver slukket">Annull\xE9r</button></div>`;
   }
   _machGo(id) {
     const q = (c2) => this.shadowRoot?.querySelector(c2), d = Number(q(".mchD")?.value) || 120, t = q(".mchT")?.value || "07:00";
@@ -88374,18 +88707,18 @@ var HAPowerSaveCard = class extends HTMLElement {
   _dmSelect(r, lv2, an2) {
     const c2 = this._dmCell(r, lv2), acts = Array.isArray(r.handlinger) ? r.handlinger : [];
     const tone3 = ["ror_ikke", "normalt"].includes(c2.v) ? "no" : ["taend"].includes(c2.v) ? "on" : ["svagt", "trin_ned", "preset", "vaerdi", "bevaegelse"].includes(c2.v) ? "mid" : "do";
-    const opts = acts.map((x) => `<option value="${esc25(x.id)}" ${x.id === c2.v ? "selected" : ""}>${esc25(x.navn || an2[x.id] || x.id)}</option>`).join("") + (c2.own ? `<option value="standard">\u21BA Standard</option>` : "");
-    const tip = r.forklaring?.[c2.v] ? ` title="${esc25(r.forklaring[c2.v])}"` : "";
-    return `<label class="dmc ${tone3}${c2.own ? " own" : ""}" style="--lvc:${this._col(lv2) || "var(--ra)"}"${tip}><select data-dm="${esc25(r.id)}" data-lv="${esc25(lv2)}" aria-label="${esc25(`${r.navn} p\xE5 ${this._nm(lv2)}`)}${c2.own ? " (eget valg)" : ""}">${opts}</select>${c2.own ? `<i class="dmo" title="Eget valg"></i>` : ""}</label>`;
+    const opts = acts.map((x) => `<option value="${esc26(x.id)}" ${x.id === c2.v ? "selected" : ""}>${esc26(x.navn || an2[x.id] || x.id)}</option>`).join("") + (c2.own ? `<option value="standard">\u21BA Standard</option>` : "");
+    const tip = r.forklaring?.[c2.v] ? ` title="${esc26(r.forklaring[c2.v])}"` : "";
+    return `<label class="dmc ${tone3}${c2.own ? " own" : ""}" style="--lvc:${this._col(lv2) || "var(--ra)"}"${tip}><select data-dm="${esc26(r.id)}" data-lv="${esc26(lv2)}" aria-label="${esc26(`${r.navn} p\xE5 ${this._nm(lv2)}`)}${c2.own ? " (eget valg)" : ""}">${opts}</select>${c2.own ? `<i class="dmo" title="Eget valg"></i>` : ""}</label>`;
   }
   /** Rows grouped for the table. 0.1.0b15 sends categories (kategorier + kategori per row, in the user's order);
    *  older versions group by the kind of part. */
   _dmGroups(dm2) {
     const GR = { rum: "Lys i rummene", pynt: "Pynt og udend\xF8rslys", skaerm: "Sk\xE6rm", varme: "Varmepumper", ventilation: "Ventilation", stik: "Standby-stik", udsugning: "Udsugning", udelys: "Udelys", egne: "Egne enheder" };
-    const rows = dm2.raekker.filter((x) => x && x.id);
+    const rows2 = dm2.raekker.filter((x) => x && x.id);
     if (Array.isArray(dm2.kategorier) && dm2.kategorier.length) {
       const groups2 = dm2.kategorier.filter((k) => k && k.id).map((k) => ({ g: String(k.id), name: k.navn || k.id, rows: [] }));
-      for (const r of rows) {
+      for (const r of rows2) {
         let G = groups2.find((x) => x.g === r.kategori) || groups2.find((x) => x.g === "andet");
         if (!G) groups2.push(G = { g: "andet", name: "Andet", rows: [] });
         G.rows.push(r);
@@ -88393,7 +88726,7 @@ var HAPowerSaveCard = class extends HTMLElement {
       return { cats: true, groups: groups2 };
     }
     const groups = [];
-    for (const r of rows) {
+    for (const r of rows2) {
       const g = r.gruppe || "egne";
       let G = groups.find((x) => x.g === g);
       if (!G) groups.push(G = { g, name: GR[g] || g, rows: [] });
@@ -88423,7 +88756,7 @@ var HAPowerSaveCard = class extends HTMLElement {
   }
   _dmGroupHead(G, table) {
     const folded = this._foldSet().has(G.g);
-    const btn = `<button class="dmgf" data-act="dm-fold" data-k="${esc25(G.g)}" aria-expanded="${!folded}"><ha-icon icon="mdi:chevron-${folded ? "right" : "down"}"></ha-icon><span>${esc25(G.name)}</span><small>${G.rows.length}</small></button>`;
+    const btn = `<button class="dmgf" data-act="dm-fold" data-k="${esc26(G.g)}" aria-expanded="${!folded}"><ha-icon icon="mdi:chevron-${folded ? "right" : "down"}"></ha-icon><span>${esc26(G.name)}</span><small>${G.rows.length}</small></button>`;
     return table ? `<div class="dmg" role="row"><span role="rowheader">${btn}</span></div>` : `<div class="dmg">${btn}</div>`;
   }
   _dmHtml(dm2) {
@@ -88433,11 +88766,11 @@ var HAPowerSaveCard = class extends HTMLElement {
     const shown2 = groups.filter((G) => G.rows.length), open = (G) => !this._foldSet().has(G.g);
     const vk = !!dm2.vaek, nc = lvs.length + (vk ? 1 : 0);
     const extra = (r, wrap) => `${r.billigst?.job ? wrap(this._machJob(r)) : ""}${this._mach === r.id && r.billigst && !r.billigst.job ? wrap(this._machHtml(r)) : ""}`;
-    const head2 = (r) => `<span class="dmn"><ha-icon icon="${esc25(r.ikon || "mdi:power-plug-outline")}"></ha-icon><span>${esc25(r.navn || r.id)}</span>${this._helpBtn(r)}${this._machBtn(r)}${this._advBell(r)}${r.kan_fjernes ? `<button class="dmx ${this._rm === r.id ? "sure" : ""}" data-act="dm-rm" data-id="${esc25(r.id)}" aria-label="${esc25(`Fjern ${r.navn || r.id}`)}">${this._rm === r.id ? "Fjern?" : `<ha-icon icon="mdi:close"></ha-icon>`}</button>` : ""}</span>`;
+    const head2 = (r) => `<span class="dmn"><ha-icon icon="${esc26(r.ikon || "mdi:power-plug-outline")}"></ha-icon><span>${esc26(r.navn || r.id)}</span>${this._helpBtn(r)}${this._machBtn(r)}${this._advBell(r)}${r.kan_fjernes ? `<button class="dmx ${this._rm === r.id ? "sure" : ""}" data-act="dm-rm" data-id="${esc26(r.id)}" aria-label="${esc26(`Fjern ${r.navn || r.id}`)}">${this._rm === r.id ? "Fjern?" : `<ha-icon icon="mdi:close"></ha-icon>`}</button>` : ""}</span>`;
     const cur = vk && this._mxLv === VAEK ? VAEK : lvs.includes(this._mxLv) ? this._mxLv : lvs.includes(this._levels().shown) ? this._levels().shown : lvs[0];
-    const table = `<div class="dmt" role="table" style="--n:${nc}"><div class="dmr dmh" role="row"><span role="columnheader">Enhed</span>${lvs.map((lv2) => `<span role="columnheader"><i style="background:${this._col(lv2) || "var(--m)"}"></i>${esc25(this._nm(lv2))}</span>`).join("")}${vk ? `<span role="columnheader" title="N\xE5r ingen er hjemme"><ha-icon class="vkh" icon="mdi:home-export-outline"></ha-icon>V\xE6k</span>` : ""}</div>
+    const table = `<div class="dmt" role="table" style="--n:${nc}"><div class="dmr dmh" role="row"><span role="columnheader">Enhed</span>${lvs.map((lv2) => `<span role="columnheader"><i style="background:${this._col(lv2) || "var(--m)"}"></i>${esc26(this._nm(lv2))}</span>`).join("")}${vk ? `<span role="columnheader" title="N\xE5r ingen er hjemme"><ha-icon class="vkh" icon="mdi:home-export-outline"></ha-icon>V\xE6k</span>` : ""}</div>
       ${shown2.map((G) => `${this._dmGroupHead(G, true)}${open(G) ? G.rows.map((r) => `<div class="dmr" role="row">${head2(r)}${lvs.map((lv2) => this._dmSelect(r, lv2, an2)).join("")}${vk ? this._dmVaek(r, an2) : ""}</div>${extra(r, (h) => `<div class="dmr" role="row"><div class="dmaw">${h}</div></div>`)}${this._adv === r.id ? `<div class="dmr" role="row"><div class="dmaw">${this._advHtml(r)}</div></div>` : ""}${this._help === r.id ? `<div class="dmr" role="row"><div class="dmaw">${this._helpHtml(r)}</div></div>` : ""}`).join("") : ""}`).join("")}</div>`;
-    const perLevel = `<div class="dml"><div class="seg dmlv ${nc > 4 ? "many" : ""}" role="radiogroup" aria-label="Niveau" style="--n:${nc}">${lvs.map((lv2) => `<button class="sg ${lv2 === cur ? "on" : ""}" role="radio" aria-checked="${lv2 === cur}" data-act="dm-lv" data-lv="${esc25(lv2)}" style="--ra:${this._col(lv2) || "var(--ra)"}"><b>${esc25(this._nm(lv2))}</b></button>`).join("")}${vk ? `<button class="sg ${cur === VAEK ? "on" : ""}" role="radio" aria-checked="${cur === VAEK}" data-act="dm-lv" data-lv="${VAEK}" title="N\xE5r ingen er hjemme"><b>V\xE6k</b></button>` : ""}</div>
+    const perLevel = `<div class="dml"><div class="seg dmlv ${nc > 4 ? "many" : ""}" role="radiogroup" aria-label="Niveau" style="--n:${nc}">${lvs.map((lv2) => `<button class="sg ${lv2 === cur ? "on" : ""}" role="radio" aria-checked="${lv2 === cur}" data-act="dm-lv" data-lv="${esc26(lv2)}" style="--ra:${this._col(lv2) || "var(--ra)"}"><b>${esc26(this._nm(lv2))}</b></button>`).join("")}${vk ? `<button class="sg ${cur === VAEK ? "on" : ""}" role="radio" aria-checked="${cur === VAEK}" data-act="dm-lv" data-lv="${VAEK}" title="N\xE5r ingen er hjemme"><b>V\xE6k</b></button>` : ""}</div>
       ${shown2.map((G) => `${this._dmGroupHead(G, false)}${open(G) ? G.rows.map((r) => `<div class="dmr1">${head2(r)}${cur === VAEK ? this._dmVaek(r, an2) : this._dmSelect(r, cur, an2)}${extra(r, (h) => `<div class="dmaw">${h}</div>`)}${this._adv === r.id ? `<div class="dmaw">${this._advHtml(r)}</div>` : ""}${this._help === r.id ? `<div class="dmaw">${this._helpHtml(r)}</div>` : ""}</div>`).join("") : ""}`).join("")}</div>`;
     return `<p class="lead">V\xE6lg for hver enhed, hvad den g\xF8r p\xE5 hvert niveau. <i class="dmo in"></i> = dit eget valg (v\xE6lg "\u21BA Standard" for at nulstille).</p>
       ${this._howHtml(dm2)}
@@ -88450,20 +88783,20 @@ var HAPowerSaveCard = class extends HTMLElement {
    *  Only how the table is shown – the choices stay per device. Buttons (no dragging), big enough for a phone. */
   _arrHtml(dm2, groups) {
     const K = this._kEdit || {}, cats = groups.map((G) => ({ id: G.g, n: G.name }));
-    const ib = (act, icon7, label2, data, dis) => `<button class="dmx dmab" data-act="${act}" ${data} ${dis ? "disabled" : ""} aria-label="${esc25(label2)}" title="${esc25(label2)}"><ha-icon icon="${icon7}"></ha-icon></button>`;
+    const ib = (act, icon7, label2, data, dis) => `<button class="dmx dmab" data-act="${act}" ${data} ${dis ? "disabled" : ""} aria-label="${esc26(label2)}" title="${esc26(label2)}"><ha-icon icon="${icon7}"></ha-icon></button>`;
     const sug = (r) => cats.find((c2) => c2.id === r.kategori_forslag)?.n || "Andet";
     const body = groups.map((G, gi2) => {
-      const kd2 = `data-k="${esc25(G.g)}"`, ren = K.ren === G.g;
-      const tools = ren ? `<input id="kRen" class="dmsel" maxlength="40" value="${esc25(K.v ?? G.name)}" aria-label="Nyt navn"><button class="btn pri" data-act="dm-kren-save" ${kd2}>Gem</button><button class="btn" data-act="dm-kren-cancel">Annull\xE9r</button>` : `<b class="dmkn">${esc25(G.name)}</b><small>${G.rows.length}</small><span class="dmk-b">${ib("dm-kup", "mdi:arrow-up", `Flyt ${G.name} op`, kd2, gi2 === 0)}${ib("dm-kdn", "mdi:arrow-down", `Flyt ${G.name} ned`, kd2, gi2 === groups.length - 1)}${ib("dm-kren", "mdi:pencil-outline", `Omd\xF8b ${G.name}`, kd2)}<button class="dmx dmab ${this._kdel === G.g ? "sure" : ""}" data-act="dm-kdel" ${kd2} aria-label="${esc25(`Slet ${G.name}`)}" title="${esc25(`Slet ${G.name}`)}">${this._kdel === G.g ? "Slet?" : `<ha-icon icon="mdi:trash-can-outline"></ha-icon>`}</button></span>`;
-      const rows = G.rows.map((r, i) => `<div class="dmar"><span class="dmn"><ha-icon icon="${esc25(r.ikon || "mdi:power-plug-outline")}"></ha-icon><span>${esc25(r.navn || r.id)}</span></span>
-        <select class="dmsel dmks" data-dmk="${esc25(r.id)}" aria-label="${esc25(`Kategori for ${r.navn || r.id}`)}">${cats.map((c2) => `<option value="${esc25(c2.id)}" ${c2.id === r.kategori ? "selected" : ""}>${esc25(c2.n)}</option>`).join("")}${r.kategori_egen ? `<option value="">\u21BA Foresl\xE5et: ${esc25(sug(r))}</option>` : ""}</select>
-        <span class="dmk-b">${ib("dm-up", "mdi:arrow-up", `Flyt ${r.navn || r.id} op`, `data-id="${esc25(r.id)}"`, i === 0)}${ib("dm-dn", "mdi:arrow-down", `Flyt ${r.navn || r.id} ned`, `data-id="${esc25(r.id)}"`, i === G.rows.length - 1)}</span></div>`).join("");
-      return `<div class="dmk"><div class="dmkh">${tools}</div>${rows || `<p class="lead">Ingen enheder endnu \u2013 v\xE6lg kategorien p\xE5 en enhed.</p>`}</div>`;
+      const kd2 = `data-k="${esc26(G.g)}"`, ren = K.ren === G.g;
+      const tools = ren ? `<input id="kRen" class="dmsel" maxlength="40" value="${esc26(K.v ?? G.name)}" aria-label="Nyt navn"><button class="btn pri" data-act="dm-kren-save" ${kd2}>Gem</button><button class="btn" data-act="dm-kren-cancel">Annull\xE9r</button>` : `<b class="dmkn">${esc26(G.name)}</b><small>${G.rows.length}</small><span class="dmk-b">${ib("dm-kup", "mdi:arrow-up", `Flyt ${G.name} op`, kd2, gi2 === 0)}${ib("dm-kdn", "mdi:arrow-down", `Flyt ${G.name} ned`, kd2, gi2 === groups.length - 1)}${ib("dm-kren", "mdi:pencil-outline", `Omd\xF8b ${G.name}`, kd2)}<button class="dmx dmab ${this._kdel === G.g ? "sure" : ""}" data-act="dm-kdel" ${kd2} aria-label="${esc26(`Slet ${G.name}`)}" title="${esc26(`Slet ${G.name}`)}">${this._kdel === G.g ? "Slet?" : `<ha-icon icon="mdi:trash-can-outline"></ha-icon>`}</button></span>`;
+      const rows2 = G.rows.map((r, i) => `<div class="dmar"><span class="dmn"><ha-icon icon="${esc26(r.ikon || "mdi:power-plug-outline")}"></ha-icon><span>${esc26(r.navn || r.id)}</span></span>
+        <select class="dmsel dmks" data-dmk="${esc26(r.id)}" aria-label="${esc26(`Kategori for ${r.navn || r.id}`)}">${cats.map((c2) => `<option value="${esc26(c2.id)}" ${c2.id === r.kategori ? "selected" : ""}>${esc26(c2.n)}</option>`).join("")}${r.kategori_egen ? `<option value="">\u21BA Foresl\xE5et: ${esc26(sug(r))}</option>` : ""}</select>
+        <span class="dmk-b">${ib("dm-up", "mdi:arrow-up", `Flyt ${r.navn || r.id} op`, `data-id="${esc26(r.id)}"`, i === 0)}${ib("dm-dn", "mdi:arrow-down", `Flyt ${r.navn || r.id} ned`, `data-id="${esc26(r.id)}"`, i === G.rows.length - 1)}</span></div>`).join("");
+      return `<div class="dmk"><div class="dmkh">${tools}</div>${rows2 || `<p class="lead">Ingen enheder endnu \u2013 v\xE6lg kategorien p\xE5 en enhed.</p>`}</div>`;
     }).join("");
-    const add = K.add ? `<div class="dmkadd"><input id="kNew" class="dmsel" maxlength="40" placeholder="Fx Hvidevarer" value="${esc25(K.v || "")}" aria-label="Navn p\xE5 den nye kategori"><button class="btn pri" data-act="dm-knew-save"><ha-icon icon="mdi:check"></ha-icon>Opret</button><button class="btn" data-act="dm-knew-cancel">Annull\xE9r</button></div>` : `<button class="btn" data-act="dm-knew"><ha-icon icon="mdi:folder-plus-outline"></ha-icon>Ny kategori</button>`;
+    const add = K.add ? `<div class="dmkadd"><input id="kNew" class="dmsel" maxlength="40" placeholder="Fx Hvidevarer" value="${esc26(K.v || "")}" aria-label="Navn p\xE5 den nye kategori"><button class="btn pri" data-act="dm-knew-save"><ha-icon icon="mdi:check"></ha-icon>Opret</button><button class="btn" data-act="dm-knew-cancel">Annull\xE9r</button></div>` : `<button class="btn" data-act="dm-knew"><ha-icon icon="mdi:folder-plus-outline"></ha-icon>Ny kategori</button>`;
     return `<p class="lead">Ordne enhederne: flyt dem op og ned, l\xE6g dem i en kategori, og lav dine egne kategorier. Det \xE6ndrer kun, hvordan tabellen vises \u2013 valgene p\xE5 niveauerne st\xE5r stadig p\xE5 hver enhed.</p>
       <div class="dmtb"><button class="btn pri" data-act="dm-arr"><ha-icon icon="mdi:check"></ha-icon>F\xE6rdig</button></div>
-      ${this._kMsg ? `<p class="lead warnl">${esc25(this._kMsg)}</p>` : ""}
+      ${this._kMsg ? `<p class="lead warnl">${esc26(this._kMsg)}</p>` : ""}
       <div class="dmkl">${body}</div><div class="le-b">${add}</div>`;
   }
   async _kCall(service, data) {
@@ -88479,7 +88812,7 @@ var HAPowerSaveCard = class extends HTMLElement {
   _helpBtn(r) {
     if (!r?.forklaring || typeof r.forklaring !== "object" || !Object.keys(r.forklaring).length) return "";
     const on2 = this._help === r.id;
-    return `<button class="dmx dmi ${on2 ? "open" : ""}" data-act="dm-help" data-id="${esc25(r.id)}" aria-expanded="${on2}" aria-label="${esc25(`Hvad valgene g\xF8r for ${r.navn || r.id}`)}" title="Hvad valgene g\xF8r"><ha-icon icon="mdi:information-outline"></ha-icon></button>`;
+    return `<button class="dmx dmi ${on2 ? "open" : ""}" data-act="dm-help" data-id="${esc26(r.id)}" aria-expanded="${on2}" aria-label="${esc26(`Hvad valgene g\xF8r for ${r.navn || r.id}`)}" title="Hvad valgene g\xF8r"><ha-icon icon="mdi:information-outline"></ha-icon></button>`;
   }
   _powerSensors(first) {
     const out = Object.entries(this._hass?.states || {}).filter(([id, x]) => id.startsWith("sensor.") && (x?.attributes?.device_class === "power" || /^W$|^kW$/.test(String(x?.attributes?.unit_of_measurement || "")))).map(([id, x]) => ({ id, n: x?.attributes?.friendly_name || id }));
@@ -88489,21 +88822,21 @@ var HAPowerSaveCard = class extends HTMLElement {
   _meterSelect(id, cur, ent, auto) {
     const list = this._powerSensors(ent);
     if (cur && !list.some((x) => x.id === cur)) list.unshift({ id: cur, n: cur });
-    return `<select id="${id}" class="dmsel" aria-label="M\xE5ler">${auto ? `<option value="*" ${cur === "*" ? "selected" : ""}>Find selv</option>` : ""}<option value="" ${cur === "" ? "selected" : ""}>Ingen m\xE5ler</option>${list.map((x) => `<option value="${esc25(x.id)}" ${x.id === cur ? "selected" : ""}>${esc25(x.n)}</option>`).join("")}</select>`;
+    return `<select id="${id}" class="dmsel" aria-label="M\xE5ler">${auto ? `<option value="*" ${cur === "*" ? "selected" : ""}>Find selv</option>` : ""}<option value="" ${cur === "" ? "selected" : ""}>Ingen m\xE5ler</option>${list.map((x) => `<option value="${esc26(x.id)}" ${x.id === cur ? "selected" : ""}>${esc26(x.n)}</option>`).join("")}</select>`;
   }
   _helpHtml(r) {
     const an2 = this._pa().del_matrix?.handling_navne || {}, acts = Array.isArray(r.handlinger) ? r.handlinger : [];
-    const list = acts.filter((a) => r.forklaring?.[a.id]).map((a) => `<dt>${esc25(a.navn || an2[a.id] || a.id)}</dt><dd>${esc25(r.forklaring[a.id])}</dd>`).join("");
+    const list = acts.filter((a) => r.forklaring?.[a.id]).map((a) => `<dt>${esc26(a.navn || an2[a.id] || a.id)}</dt><dd>${esc26(r.forklaring[a.id])}</dd>`).join("");
     const V = r.vagt, msg = this._helpMsg?.id === r.id ? this._helpMsg.t : "";
-    const num13 = (id, v, lab, ph) => `<label class="dmf"><span>${esc25(lab)}</span><input id="${id}" type="number" inputmode="decimal" min="0" step="any" value="${v ?? ""}" placeholder="${esc25(ph || "")}"></label>`;
+    const num13 = (id, v, lab, ph) => `<label class="dmf"><span>${esc26(lab)}</span><input id="${id}" type="number" inputmode="decimal" min="0" step="any" value="${v ?? ""}" placeholder="${esc26(ph || "")}"></label>`;
     const edit = V ? `<div class="lbl">M\xE5ler og gr\xE6nser</div>
       <p class="lead">Med en m\xE5ler slukkes den f\xF8rst, n\xE5r den ikke bruges. \xABH\xF8jst slukket\xBB er til k\xF8leskab og fryser: s\xE5 t\xE6ndes den et stykke tid og slukkes igen. \xABIngen gr\xE6nse\xBB betyder, at den er slukket hele perioden og f\xF8rst t\xE6ndes, n\xE5r prisen er under gr\xE6nsen igen.</p>
       ${this._meterSelect("hvM", V.maaler || "", r.entity_id, false)}
       <div class="dmfs">${num13("hvW", V.under_watt, "Under (W)", "5")}${num13("hvR", V.hvile_min, "Stille i (min)", "1")}${this._maxOffSelect(V.max_slukket_min)}${num13("hvO", V.taendt_min, "T\xE6ndt i (min)", "30")}</div>${"temp_maaler" in V ? this._tempEdit(V) : ""}
-      <div class="le-b"><button class="btn pri" data-act="dm-help-save" data-id="${esc25(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button></div>` : "";
-    return `<div class="dmadv dmhelp"><div class="lbl">Hvad valgene g\xF8r \u2013 ${esc25(r.navn || r.id)}</div><dl class="dml2">${list}</dl>
-      ${r.info ? `<p class="lead">${esc25(r.info)}</p>` : ""}${edit}${this._prepEdit(r)}${msg ? `<p class="lead">${esc25(msg)}</p>` : ""}
-      <div class="le-b"><button class="btn" data-act="dm-help" data-id="${esc25(r.id)}">Luk</button></div></div>`;
+      <div class="le-b"><button class="btn pri" data-act="dm-help-save" data-id="${esc26(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button></div>` : "";
+    return `<div class="dmadv dmhelp"><div class="lbl">Hvad valgene g\xF8r \u2013 ${esc26(r.navn || r.id)}</div><dl class="dml2">${list}</dl>
+      ${r.info ? `<p class="lead">${esc26(r.info)}</p>` : ""}${edit}${this._prepEdit(r)}${msg ? `<p class="lead">${esc26(msg)}</p>` : ""}
+      <div class="le-b"><button class="btn" data-act="dm-help" data-id="${esc26(r.id)}">Luk</button></div></div>`;
   }
   /** b27: "Forbered før perioden" – minutes before the start (Fra = off), what, and how much. */
   _prepEdit(r) {
@@ -88516,11 +88849,11 @@ var HAPowerSaveCard = class extends HTMLElement {
     const v = F3.vaerdi ?? (step ? 3 : 1);
     return `<div class="lbl">Forbered f\xF8r perioden</div>
       <p class="lead">Giv den et forspring i de billige minutter lige f\xF8r en dyr periode, s\xE5 den kan v\xE6re slukket l\xE6ngere. ${deg ? "Et k\xF8leskab eller en fryser k\xF8les lidt ekstra, en varmepumpe varmer lidt mere." : step ? "Ventilationen k\xF8rer et trin h\xF8jere." : "Den holdes t\xE6ndt lige f\xF8r."} Det sker kun, n\xE5r prisen er lav lige f\xF8r, og n\xE5r den faktisk bliver slukket i perioden. Bagefter s\xE6ttes den tilbage, som den var f\xF8r. \xC6ndrer nogen den selv imens, f\xE5r den lov at blive.</p>
-      ${F3.nu ? `<p class="lead"><b>${esc25(F3.nu)}</b></p>` : ""}
+      ${F3.nu ? `<p class="lead"><b>${esc26(F3.nu)}</b></p>` : ""}
       <div class="dmfs"><label class="dmf"><span>Hvorn\xE5r</span><select id="pfM" class="dmsel" aria-label="Hvor l\xE6nge f\xF8r perioden">${mins.sort((a, b) => a - b).map((m) => `<option value="${m}" ${m === (F3.min || 0) ? "selected" : ""}>${lab(m)}</option>`).join("")}</select></label>
-      ${F3.valg.length > 1 ? `<label class="dmf"><span>Hvad</span><select id="pfA" class="dmsel" aria-label="Hvad">${F3.valg.map((x) => `<option value="${esc25(x.id)}" ${x.id === F3.maal ? "selected" : ""}>${esc25(x.navn)}</option>`).join("")}</select></label>` : `<input id="pfA" type="hidden" value="${esc25(F3.valg[0].id)}">`}
-      ${needV ? `<label class="dmf"><span>${step ? "Trin" : "Grader"}</span><input id="pfV" type="number" inputmode="decimal" min="${step ? 1 : 0.5}" max="${step ? 10 : 5}" step="${step ? 1 : 0.5}" value="${esc25(String(v))}"></label>` : ""}</div>
-      <div class="le-b"><button class="btn pri" data-act="dm-prep-save" data-id="${esc25(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button></div>`;
+      ${F3.valg.length > 1 ? `<label class="dmf"><span>Hvad</span><select id="pfA" class="dmsel" aria-label="Hvad">${F3.valg.map((x) => `<option value="${esc26(x.id)}" ${x.id === F3.maal ? "selected" : ""}>${esc26(x.navn)}</option>`).join("")}</select></label>` : `<input id="pfA" type="hidden" value="${esc26(F3.valg[0].id)}">`}
+      ${needV ? `<label class="dmf"><span>${step ? "Trin" : "Grader"}</span><input id="pfV" type="number" inputmode="decimal" min="${step ? 1 : 0.5}" max="${step ? 10 : 5}" step="${step ? 1 : 0.5}" value="${esc26(String(v))}"></label>` : ""}</div>
+      <div class="le-b"><button class="btn pri" data-act="dm-prep-save" data-id="${esc26(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button></div>`;
   }
   async _prepSave(id) {
     const g = (k) => this.shadowRoot.getElementById(k)?.value ?? "";
@@ -88558,9 +88891,9 @@ var HAPowerSaveCard = class extends HTMLElement {
     if (cur && !list.some((x) => x.id === cur)) list.unshift({ id: cur, n: cur });
     const std = String(V.temp_standard ?? 8).replace(".", ","), nowT = V.temp_nu != null ? ` Den viser ${String(V.temp_nu).replace(".", ",")} \xB0C nu.` : "";
     return `<div class="lbl">K\xF8leskab eller fryser: temperatur</div>
-      <p class="lead">V\xE6lg en f\xF8ler inde i den. Bliver den varmere end gr\xE6nsen, t\xE6ndes den med det samme og holdes t\xE6ndt, til den er ${esc25(String(V.temp_margen ?? 2).replace(".", ","))} grader koldere igen. Kan f\xF8leren ikke l\xE6ses, t\xE6ndes den ogs\xE5.${esc25(nowT)}</p>
-      <select id="hvT" class="dmsel" aria-label="Temperaturm\xE5ler"><option value="" ${cur === "" ? "selected" : ""}>Ingen temperaturm\xE5ler</option>${list.map((x) => `<option value="${esc25(x.id)}" ${x.id === cur ? "selected" : ""}>${esc25(x.n)}</option>`).join("")}</select>
-      <div class="dmfs"><label class="dmf"><span>Gr\xE6nse (\xB0C)</span><input id="hvG" type="number" inputmode="decimal" step="0.5" value="${V.temp_graense ?? ""}" placeholder="${esc25(std)}"></label></div>`;
+      <p class="lead">V\xE6lg en f\xF8ler inde i den. Bliver den varmere end gr\xE6nsen, t\xE6ndes den med det samme og holdes t\xE6ndt, til den er ${esc26(String(V.temp_margen ?? 2).replace(".", ","))} grader koldere igen. Kan f\xF8leren ikke l\xE6ses, t\xE6ndes den ogs\xE5.${esc26(nowT)}</p>
+      <select id="hvT" class="dmsel" aria-label="Temperaturm\xE5ler"><option value="" ${cur === "" ? "selected" : ""}>Ingen temperaturm\xE5ler</option>${list.map((x) => `<option value="${esc26(x.id)}" ${x.id === cur ? "selected" : ""}>${esc26(x.n)}</option>`).join("")}</select>
+      <div class="dmfs"><label class="dmf"><span>Gr\xE6nse (\xB0C)</span><input id="hvG" type="number" inputmode="decimal" step="0.5" value="${V.temp_graense ?? ""}" placeholder="${esc26(std)}"></label></div>`;
   }
   async _helpSave(id) {
     const g = (k) => this.shadowRoot.getElementById(k)?.value ?? "", n = (k) => {
@@ -88590,7 +88923,7 @@ var HAPowerSaveCard = class extends HTMLElement {
     const H4 = Array.isArray(dm2?.hjaelp) ? dm2.hjaelp.filter((h) => h && h.titel) : [];
     if (!H4.length) return "";
     const on2 = !!this._howOpen;
-    return `<div class="dmhow"><button class="dmhs" data-act="dm-how" aria-expanded="${on2}"><ha-icon icon="mdi:help-circle-outline"></ha-icon><span>S\xE5dan virker det</span><ha-icon class="chev" icon="mdi:chevron-${on2 ? "up" : "down"}"></ha-icon></button>${on2 ? `<dl class="dml2">${H4.map((h) => `<dt>${esc25(h.titel)}</dt><dd>${esc25(h.tekst || "")}</dd>`).join("")}</dl>` : ""}</div>`;
+    return `<div class="dmhow"><button class="dmhs" data-act="dm-how" aria-expanded="${on2}"><ha-icon icon="mdi:help-circle-outline"></ha-icon><span>S\xE5dan virker det</span><ha-icon class="chev" icon="mdi:chevron-${on2 ? "up" : "down"}"></ha-icon></button>${on2 ? `<dl class="dml2">${H4.map((h) => `<dt>${esc26(h.titel)}</dt><dd>${esc26(h.tekst || "")}</dd>`).join("")}</dl>` : ""}</div>`;
   }
   /** b11 "Sluk med bekræft": a bell on rows that can ask first (only when the integration sends `advarsel`). Shown when
    *  a level uses it or a speaker is set; tinted while a question is open. */
@@ -88600,7 +88933,7 @@ var HAPowerSaveCard = class extends HTMLElement {
     const used = Object.values(r.celler || {}).includes("sluk_bekraeft") || [...this._cellPend.entries()].some(([k, p]) => k.startsWith(`${r.id}|`) && p.v === "sluk_bekraeft");
     if (!used && !A.hoejttaler && this._adv !== r.id) return "";
     const st = advStatus(A), on2 = this._adv === r.id;
-    return `<button class="dmx dmb ${A.status ? "act" : ""} ${on2 ? "open" : ""}" data-act="dm-adv" data-id="${esc25(r.id)}" aria-expanded="${on2}" aria-label="${esc25(`Sluk med bekr\xE6ft for ${r.navn || r.id}${st ? `: ${st}` : ""}`)}" title="${esc25(st || "Sluk med bekr\xE6ft")}"><ha-icon icon="${A.status === "spurgt" ? "mdi:bell-ring" : "mdi:bell-outline"}"></ha-icon></button>`;
+    return `<button class="dmx dmb ${A.status ? "act" : ""} ${on2 ? "open" : ""}" data-act="dm-adv" data-id="${esc26(r.id)}" aria-expanded="${on2}" aria-label="${esc26(`Sluk med bekr\xE6ft for ${r.navn || r.id}${st ? `: ${st}` : ""}`)}" title="${esc26(st || "Sluk med bekr\xE6ft")}"><ha-icon icon="${A.status === "spurgt" ? "mdi:bell-ring" : "mdi:bell-outline"}"></ha-icon></button>`;
   }
   _advHtml(r) {
     const A = r.advarsel || {}, q = this._pa().del_matrix?.advarsel_stille || { fra: 21, til: 7 }, nm2 = r.navn || r.id;
@@ -88608,17 +88941,17 @@ var HAPowerSaveCard = class extends HTMLElement {
     const spk = Object.entries(this._hass?.states || {}).filter(([id]) => id.startsWith("media_player.")).map(([id, x]) => ({ id, n: x?.attributes?.friendly_name || id })).sort((x, y) => x.n.localeCompare(y.n, "da"));
     if (A.hoejttaler && !spk.some((x) => x.id === A.hoejttaler)) spk.unshift({ id: A.hoejttaler, n: A.hoejttaler });
     const st = advStatus(A), msg = this._advMsg?.id === r.id ? this._advMsg.t : "";
-    return `<div class="dmadv"><div class="lbl">Sluk med bekr\xE6ft \u2013 ${esc25(nm2)}</div>
+    return `<div class="dmadv"><div class="lbl">Sluk med bekr\xE6ft \u2013 ${esc26(nm2)}</div>
       <p class="lead">Er den i gang, n\xE5r der skal spares, sp\xF8rger telefonen og sk\xE6rmen p\xE5 v\xE6ggen, om den skal slukkes (Sluk nu / 30 min mere / Lad den k\xF8re). "30 min mere" sp\xF8rger igen om en halv time. "Lad den k\xF8re" sp\xF8rger ikke igen, f\xF8r den har v\xE6ret slukket og t\xE6ndt igen. St\xE5r den bare t\xE6ndt, slukkes den med det samme.</p>
       ${used ? "" : `<p class="lead warnl">V\xE6lg "Sluk med bekr\xE6ft" i tabellen p\xE5 de niveauer, hvor den skal sp\xF8rge f\xF8rst.</p>`}
-      ${st ? `<p class="lead"><b>Nu:</b> ${esc25(st)}</p>` : ""}
+      ${st ? `<p class="lead"><b>Nu:</b> ${esc26(st)}</p>` : ""}
       <div class="lbl">H\xF8jttaler i rummet (valgfri)</div>
-      <select class="dmsel advS" aria-label="H\xF8jttaler"><option value="">Ingen h\xF8jttaler</option>${spk.map((x) => `<option value="${esc25(x.id)}" ${x.id === A.hoejttaler ? "selected" : ""}>${esc25(x.n)}</option>`).join("")}</select>
+      <select class="dmsel advS" aria-label="H\xF8jttaler"><option value="">Ingen h\xF8jttaler</option>${spk.map((x) => `<option value="${esc26(x.id)}" ${x.id === A.hoejttaler ? "selected" : ""}>${esc26(x.n)}</option>`).join("")}</select>
       <div class="lbl">Det siges i h\xF8jttaleren</div>
-      <input class="advT" maxlength="200" value="${esc25(A.tekst || "")}" placeholder="${esc25(`Str\xF8mmen er dyr lige nu. Sluk gerne ${nm2}, n\xE5r du er f\xE6rdig.`)}" aria-label="Tekst i h\xF8jttaleren (tom = standard)">
-      <p class="lead">Stille tid ${esc25(String(q.fra))}\u2013${esc25(String(q.til))}: intet i h\xF8jttaleren, kun besked p\xE5 telefonen.</p>
-      <div class="le-b"><button class="btn pri" data-act="dm-adv-save" data-id="${esc25(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button><button class="btn" data-act="dm-adv-test" data-id="${esc25(r.id)}"><ha-icon icon="mdi:bullhorn-outline"></ha-icon>Pr\xF8v beskeden</button><button class="btn" data-act="dm-adv" data-id="${esc25(r.id)}">Luk</button></div>
-      ${msg ? `<p class="lead">${esc25(msg)}</p>` : ""}</div>`;
+      <input class="advT" maxlength="200" value="${esc26(A.tekst || "")}" placeholder="${esc26(`Str\xF8mmen er dyr lige nu. Sluk gerne ${nm2}, n\xE5r du er f\xE6rdig.`)}" aria-label="Tekst i h\xF8jttaleren (tom = standard)">
+      <p class="lead">Stille tid ${esc26(String(q.fra))}\u2013${esc26(String(q.til))}: intet i h\xF8jttaleren, kun besked p\xE5 telefonen.</p>
+      <div class="le-b"><button class="btn pri" data-act="dm-adv-save" data-id="${esc26(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button><button class="btn" data-act="dm-adv-test" data-id="${esc26(r.id)}"><ha-icon icon="mdi:bullhorn-outline"></ha-icon>Pr\xF8v beskeden</button><button class="btn" data-act="dm-adv" data-id="${esc26(r.id)}">Luk</button></div>
+      ${msg ? `<p class="lead">${esc26(msg)}</p>` : ""}</div>`;
   }
   async _advAct(el, test) {
     const id = el.dataset.id, box = el.closest(".dmadv");
@@ -88636,20 +88969,20 @@ var HAPowerSaveCard = class extends HTMLElement {
   _addHtml(dm2) {
     const A = this._add;
     if (!A) return `<button class="btn dmadd" data-act="dm-add"><ha-icon icon="mdi:plus"></ha-icon>Tilf\xF8j enhed</button>`;
-    if (!A.id) return `<div class="dma"><div class="lbl">Tilf\xF8j enhed</div><input id="dmQ" type="search" placeholder="S\xF8g efter navn eller id" value="${esc25(A.q || "")}" aria-label="S\xF8g efter en enhed" autocomplete="off">
+    if (!A.id) return `<div class="dma"><div class="lbl">Tilf\xF8j enhed</div><input id="dmQ" type="search" placeholder="S\xF8g efter navn eller id" value="${esc26(A.q || "")}" aria-label="S\xF8g efter en enhed" autocomplete="off">
       <div id="dmRes" class="dmres">${this._addResults(dm2, A.q || "")}</div><div class="le-b"><button class="btn" data-act="dm-add-cancel">Annull\xE9r</button></div></div>`;
     const st = this._s(A.id), d = A.id.split(".")[0], fn = st?.attributes?.friendly_name || A.id;
     let val = "";
-    if (["select", "input_select"].includes(d)) val = `<div class="lbl">Mens der spares</div><select id="dmV" class="dmsel">${(st?.attributes?.options || []).map((o) => `<option ${o === A.v ? "selected" : ""}>${esc25(o)}</option>`).join("")}</select>`;
-    else if (["number", "input_number"].includes(d)) val = `<div class="lbl">Mens der spares</div><input id="dmV" type="number" step="${esc25(st?.attributes?.step ?? "any")}" min="${esc25(st?.attributes?.min ?? "")}" max="${esc25(st?.attributes?.max ?? "")}" value="${esc25(A.v ?? st?.state ?? "")}" aria-label="V\xE6rdi mens der spares">`;
-    else if (d === "climate") val = `<div class="lbl">Mens der spares</div><input id="dmV" type="number" step="0.5" placeholder="Tom = slukket" value="${esc25(A.v ?? "")}" aria-label="Temperatur mens der spares (tom = slukket)"><p class="lead">Skriv en temperatur, eller lad feltet st\xE5 tomt for at slukke den.</p>`;
+    if (["select", "input_select"].includes(d)) val = `<div class="lbl">Mens der spares</div><select id="dmV" class="dmsel">${(st?.attributes?.options || []).map((o) => `<option ${o === A.v ? "selected" : ""}>${esc26(o)}</option>`).join("")}</select>`;
+    else if (["number", "input_number"].includes(d)) val = `<div class="lbl">Mens der spares</div><input id="dmV" type="number" step="${esc26(st?.attributes?.step ?? "any")}" min="${esc26(st?.attributes?.min ?? "")}" max="${esc26(st?.attributes?.max ?? "")}" value="${esc26(A.v ?? st?.state ?? "")}" aria-label="V\xE6rdi mens der spares">`;
+    else if (d === "climate") val = `<div class="lbl">Mens der spares</div><input id="dmV" type="number" step="0.5" placeholder="Tom = slukket" value="${esc26(A.v ?? "")}" aria-label="Temperatur mens der spares (tom = slukket)"><p class="lead">Skriv en temperatur, eller lad feltet st\xE5 tomt for at slukke den.</p>`;
     const guard = ["switch", "input_boolean", "light", "fan"].includes(d) && Array.isArray(dm2?.kategorier) ? `<div class="lbl">M\xE5ler (valgfri)</div>${this._meterSelect("dmM", A.m ?? "*", A.id, true)}
       <p class="lead">Med en m\xE5ler slukkes den f\xF8rst, n\xE5r den ikke bruges (fx en opvaskemaskine midt i et program). \xABFind selv\xBB bruger m\xE5lingen p\xE5 samme enhed, hvis der er en.</p>
       <div class="dmfs"><label class="dmf"><span>Under (W)</span><input id="dmW" type="number" inputmode="decimal" min="0" step="any" placeholder="Standby-gr\xE6nsen"></label><label class="dmf"><span>H\xF8jst slukket (min)</span><input id="dmX" type="number" inputmode="decimal" min="0" step="any" placeholder="Ingen gr\xE6nse"></label></div>` : "";
-    return `<div class="dma"><div class="lbl">Tilf\xF8j enhed</div><div class="dmpick"><b>${esc25(fn)}</b><small>${esc25(A.id)}</small></div>
-      <div class="lbl">Navn</div><input id="dmN" maxlength="40" value="${esc25(A.n ?? fn)}" aria-label="Navn">${val}${guard}
+    return `<div class="dma"><div class="lbl">Tilf\xF8j enhed</div><div class="dmpick"><b>${esc26(fn)}</b><small>${esc26(A.id)}</small></div>
+      <div class="lbl">Navn</div><input id="dmN" maxlength="40" value="${esc26(A.n ?? fn)}" aria-label="Navn">${val}${guard}
       <p class="lead">Den spares p\xE5 alle niveauer \u2013 det kan \xE6ndres i tabellen bagefter.</p>
-      <div class="le-b"><button class="btn pri" data-act="dm-add-save"><ha-icon icon="mdi:check"></ha-icon>Tilf\xF8j</button><button class="btn" data-act="dm-add-cancel">Annull\xE9r</button></div>${A.err ? `<p class="lead warnl">${esc25(A.err)}</p>` : ""}</div>`;
+      <div class="le-b"><button class="btn pri" data-act="dm-add-save"><ha-icon icon="mdi:check"></ha-icon>Tilf\xF8j</button><button class="btn" data-act="dm-add-cancel">Annull\xE9r</button></div>${A.err ? `<p class="lead warnl">${esc26(A.err)}</p>` : ""}</div>`;
   }
   _addResults(dm2, q) {
     const ok = dm2?.kan_tilfoejes || {}, doms = Array.isArray(ok.domains) ? ok.domains : [], bad = Array.isArray(ok.forbudte) ? ok.forbudte : [];
@@ -88660,7 +88993,7 @@ var HAPowerSaveCard = class extends HTMLElement {
       const id = st.entity_id, d = id.split(".")[0];
       return (!doms.length || doms.includes(d)) && !bad.includes(d) && !bad.includes(id) && !have.has(id) && !/^(sensor|binary_sensor)\.sparetilstand|^(switch|select|number|text)\.sparetilstand/.test(id) && (id.toLowerCase().includes(t) || String(st.attributes?.friendly_name || "").toLowerCase().includes(t));
     }).sort((x, y) => doms.indexOf(x.entity_id.split(".")[0]) - doms.indexOf(y.entity_id.split(".")[0]) || x.entity_id.localeCompare(y.entity_id)).slice(0, 8);
-    return hits.length ? hits.map((st) => `<button class="dmhit" data-act="dm-pick" data-id="${esc25(st.entity_id)}"><b>${esc25(st.attributes?.friendly_name || st.entity_id)}</b><small>${esc25(st.entity_id)}</small></button>`).join("") : `<p class="lead">Ingen enheder der kan tilf\xF8jes.</p>`;
+    return hits.length ? hits.map((st) => `<button class="dmhit" data-act="dm-pick" data-id="${esc26(st.entity_id)}"><b>${esc26(st.attributes?.friendly_name || st.entity_id)}</b><small>${esc26(st.entity_id)}</small></button>`).join("") : `<p class="lead">Ingen enheder der kan tilf\xF8jes.</p>`;
   }
   async _addSave() {
     const A = this._add;
@@ -88734,10 +89067,10 @@ var HAPowerSaveCard = class extends HTMLElement {
       if (!s || inAuto.has(id)) return "";
       const a = s.attributes || {}, v = this._numVal(id), step = num11(a.step) || 1, dec = step < 1 ? (String(step).split(".")[1] || "").length : 0;
       const name = typeof x === "object" && x.name || a.friendly_name || id;
-      return `<div class="st-r"><div class="st-n"><b>${esc25(name)}</b>${typeof x === "object" && x.info ? `<small>${esc25(x.info)}</small>` : ""}</div>
-        <div class="st-c"><button class="stp" data-act="step" data-entity="${esc25(id)}" data-dir="-1" aria-label="${esc25(name)} ned" ${v != null && v <= num11(a.min) ? "disabled" : ""}><ha-icon icon="mdi:minus"></ha-icon></button>
-        <span class="st-v">${v == null ? "\u2013" : esc25(v.toLocaleString("da-DK", { minimumFractionDigits: dec, maximumFractionDigits: dec }))}<em>${esc25(a.unit_of_measurement || "")}</em></span>
-        <button class="stp" data-act="step" data-entity="${esc25(id)}" data-dir="1" aria-label="${esc25(name)} op" ${v != null && v >= num11(a.max) ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon></button></div></div>`;
+      return `<div class="st-r"><div class="st-n"><b>${esc26(name)}</b>${typeof x === "object" && x.info ? `<small>${esc26(x.info)}</small>` : ""}</div>
+        <div class="st-c"><button class="stp" data-act="step" data-entity="${esc26(id)}" data-dir="-1" aria-label="${esc26(name)} ned" ${v != null && v <= num11(a.min) ? "disabled" : ""}><ha-icon icon="mdi:minus"></ha-icon></button>
+        <span class="st-v">${v == null ? "\u2013" : esc26(v.toLocaleString("da-DK", { minimumFractionDigits: dec, maximumFractionDigits: dec }))}<em>${esc26(a.unit_of_measurement || "")}</em></span>
+        <button class="stp" data-act="step" data-entity="${esc26(id)}" data-dir="1" aria-label="${esc26(name)} op" ${v != null && v >= num11(a.max) ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon></button></div></div>`;
     }).join("")}</div>`;
   }
   // --- b24: suggestions (new devices, own section for high standby, level limits) --------------------------------
@@ -88752,10 +89085,10 @@ var HAPowerSaveCard = class extends HTMLElement {
     return n ? `${n} ${n === 1 ? "forslag" : "forslag"} til flere enheder` : "Flere enheder og bedre gr\xE6nser";
   }
   _sugRow(x) {
-    const id = esc25(x.entity_id), busy = this._sgBusy === x.entity_id;
+    const id = esc26(x.entity_id), busy = this._sgBusy === x.entity_id;
     const safe2 = x.forsigtig ? `<small class="sg-s"><ha-icon icon="mdi:shield-check-outline"></ha-icon>Slukkes aldrig, mens den bruges</small>` : "";
-    return `<div class="sg-r"><div class="pm"><b>${esc25(x.navn || x.entity_id)}</b><small>${esc25(x.tekst || "")}</small>
-      <small class="sg-m"><span class="chip info">${esc25(x.kategori_navn || "Andet")}</span>Anbefaling: <b>${esc25(x.handling_tekst || "")}</b></small>${safe2}</div>
+    return `<div class="sg-r"><div class="pm"><b>${esc26(x.navn || x.entity_id)}</b><small>${esc26(x.tekst || "")}</small>
+      <small class="sg-m"><span class="chip info">${esc26(x.kategori_navn || "Andet")}</span>Anbefaling: <b>${esc26(x.handling_tekst || "")}</b></small>${safe2}</div>
       <div class="sg-k"><b>${psKr0(x.kr_aar)} kr</b><small>om \xE5ret</small></div>
       <div class="le-b sg-b"><button class="btn sm pri" data-act="sg-add" data-id="${id}" ${busy ? "disabled" : ""}><ha-icon icon="mdi:plus"></ha-icon>Tilf\xF8j</button><button class="btn sm" data-act="sg-no" data-id="${id}" ${busy ? "disabled" : ""}>Afvis</button></div></div>`;
   }
@@ -88765,8 +89098,8 @@ var HAPowerSaveCard = class extends HTMLElement {
     const dev = Array.isArray(f.enheder) ? f.enheder.filter((x) => x && x.entity_id) : [];
     const sb = Array.isArray(f.standby) ? f.standby.filter((x) => x && x.entity_id) : [];
     const when2 = f.tid ? psDate(f.tid) : "";
-    const head2 = `<p class="lead">${when2 ? `Sidst gennemg\xE5et ${esc25(when2)}. ` : "Gennemg\xE5s \xE9n gang om ugen. "}${this._infoBtn("sg", "S\xE5dan virker forslagene")}</p>${this._infoText("sg", SG_HELP)}`;
-    const msg = this._sgMsg ? `<p class="it">${esc25(this._sgMsg)}</p>` : "";
+    const head2 = `<p class="lead">${when2 ? `Sidst gennemg\xE5et ${esc26(when2)}. ` : "Gennemg\xE5s \xE9n gang om ugen. "}${this._infoBtn("sg", "S\xE5dan virker forslagene")}</p>${this._infoText("sg", SG_HELP)}`;
+    const msg = this._sgMsg ? `<p class="it">${esc26(this._sgMsg)}</p>` : "";
     const run2 = `<div class="le-b"><button class="btn sm" data-act="sg-run" ${this._sgRun ? "disabled" : ""}><ha-icon icon="mdi:magnify"></ha-icon>${this._sgRun ? "Ser efter \u2026" : "Se efter nu"}</button>${f.afviste ? `<button class="btn sm" data-act="sg-undo">Vis ${f.afviste} afviste igen</button>` : ""}</div>`;
     let body = "";
     if (f.status === "fejl") body += `<p class="lead">M\xE5lerne kunne ikke l\xE6ses denne gang. Der pr\xF8ves igen i morgen.</p>`;
@@ -88777,9 +89110,9 @@ var HAPowerSaveCard = class extends HTMLElement {
   _sugLimits(g) {
     if (!g || !Array.isArray(g.niveauer) || !g.niveauer.length) return "";
     const same = g.niveauer.every((r) => Math.abs(Number(r.nu) - Number(r.forslag)) < 5e-3);
-    const rows = g.niveauer.map((r) => `<tr><th>${esc25(r.navn)}</th><td>${psKr(r.nu)} kr</td><td><b>${psKr(r.forslag)} kr</b></td><td>de ${esc25(String(r.top_pct).replace(".", ","))} % dyreste timer<br><small>ca. ${esc25(String(Math.round(r.timer_om_ugen)))} timer om ugen</small></td></tr>`).join("");
-    return `<h4 class="sg-h">Forslag til gr\xE6nser</h4><p class="lead">Ud fra priserne de sidste ${esc25(String(g.dage || ""))} dage.</p>
-      <div class="sg-t"><table><thead><tr><th>Niveau</th><th>Nu</th><th>Forslag</th><th>Bruges i</th></tr></thead><tbody>${rows}</tbody></table></div>
+    const rows2 = g.niveauer.map((r) => `<tr><th>${esc26(r.navn)}</th><td>${psKr(r.nu)} kr</td><td><b>${psKr(r.forslag)} kr</b></td><td>de ${esc26(String(r.top_pct).replace(".", ","))} % dyreste timer<br><small>ca. ${esc26(String(Math.round(r.timer_om_ugen)))} timer om ugen</small></td></tr>`).join("");
+    return `<h4 class="sg-h">Forslag til gr\xE6nser</h4><p class="lead">Ud fra priserne de sidste ${esc26(String(g.dage || ""))} dage.</p>
+      <div class="sg-t"><table><thead><tr><th>Niveau</th><th>Nu</th><th>Forslag</th><th>Bruges i</th></tr></thead><tbody>${rows2}</tbody></table></div>
       ${same ? `<p class="lead">Gr\xE6nserne passer allerede med forslaget.</p>` : `<div class="le-b"><button class="btn sm pri" data-act="sg-limits" ${this._sgBusy === "limits" ? "disabled" : ""}><ha-icon icon="mdi:check"></ha-icon>Brug forslaget</button></div>`}`;
   }
   async _sugAct(service, data, busyKey, ok) {
@@ -88800,9 +89133,9 @@ var HAPowerSaveCard = class extends HTMLElement {
   _about() {
     const c2 = this._cfg;
     const bx = this._extra("besparelse");
-    const how = bx && typeof bx.forklaring === "string" && bx.forklaring.trim() ? esc25(bx.forklaring) : bx ? "for hver del ser vi, hvad den plejer at bruge i de samme timer (de sidste 14 dage). Forventet = det \xD7 prisen i den planlagte periode. Sparet = det den plejer at bruge minus det, der faktisk blev m\xE5lt, \xD7 prisen. For varmepumper tr\xE6kkes prisen for fjernvarmen fra. Lyset er et sk\xF8n." : "det m\xE5lte forbrug p\xE5 det, der er slukket, gange elprisen. Varme fra fjernvarmen tr\xE6kkes fra, og lys der ikke blev t\xE6ndt, t\xE6lles ikke med.";
+    const how = bx && typeof bx.forklaring === "string" && bx.forklaring.trim() ? esc26(bx.forklaring) : bx ? "for hver del ser vi, hvad den plejer at bruge i de samme timer (de sidste 14 dage). Forventet = det \xD7 prisen i den planlagte periode. Sparet = det den plejer at bruge minus det, der faktisk blev m\xE5lt, \xD7 prisen. For varmepumper tr\xE6kkes prisen for fjernvarmen fra. Lyset er et sk\xF8n." : "det m\xE5lte forbrug p\xE5 det, der er slukket, gange elprisen. Varme fra fjernvarmen tr\xE6kkes fra, og lys der ikke blev t\xE6ndt, t\xE6lles ikke med.";
     return `<div class="ab"><p><ha-icon icon="mdi:calculator-variant-outline"></ha-icon><span><b>S\xE5dan regnes besparelsen:</b> ${how}</span></p>
-      <p><ha-icon icon="mdi:power-plug-outline"></ha-icon><span><b>Tilf\xF8j et stik:</b> giv stikkets kontakt m\xE6rket "${esc25(c2.label_name)}" (Indstillinger \u2192 Enheder og tjenester \u2192 Entiteter \u2192 stikket \u2192 tandhjulet \u2192 M\xE6rker).</span></p></div>`;
+      <p><ha-icon icon="mdi:power-plug-outline"></ha-icon><span><b>Tilf\xF8j et stik:</b> giv stikkets kontakt m\xE6rket "${esc26(c2.label_name)}" (Indstillinger \u2192 Enheder og tjenester \u2192 Entiteter \u2192 stikket \u2192 tandhjulet \u2192 M\xE6rker).</span></p></div>`;
   }
   // --- taps ----------------------------------------------------------------------------------------------------
   _click(e) {
@@ -89092,7 +89425,7 @@ function psKr0(v) {
 function psKr(v) {
   return (Number(v) || 0).toLocaleString("da-DK", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
-var CSS9 = `
+var CSS10 = `
 .hrow{display:flex;align-items:center;gap:8px;justify-content:space-between}.hrow h3{margin:0}
 .mo-big{display:flex;align-items:baseline;gap:10px;margin:10px 0 4px}.mo-big b{font-size:26px;font-weight:850}.mo-big span{color:var(--m);font-size:14px}
 .mo-c{margin:6px 0 4px}.mo-c .chip{cursor:pointer;font:inherit;font-size:12px;color:inherit}
@@ -89297,7 +89630,7 @@ window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-power-save-card", name: "HA Power Save Card", description: "Sparetilstand: niveau, hvad der slukkes, plan efter pris og besparelse", preview: false });
 
 // src/cards/ha-heat-report-card/ha-heat-report-card.js
-var CSS10 = `.fvr-over, .fvr-over * { pointer-events: auto; }
+var CSS11 = `.fvr-over, .fvr-over * { pointer-events: auto; }
 .fvr-title { font-size: 17px; font-weight: 850; margin-bottom: 10px; color: var(--primary-text-color); text-align: left; }
 .fvr-loading, .fvr-note { font-size: 13px; line-height: 1.4; color: var(--secondary-text-color); white-space: normal; text-align: left; font-weight: 500; }
 .fvr-over { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-bottom: 12px; }
@@ -89398,12 +89731,12 @@ function reportHtml(items0, o = {}) {
   const ym3 = (s) => ((s || "").match(/\d{4}-\d{2}/) || [""])[0];
   const items = (items0 || []).slice().sort((a, b) => ym3(b.summary).localeCompare(ym3(a.summary)));
   const HOVED = head(o);
-  if (!items.length) return `<style>${CSS10}</style><div class="fvr-root">${HOVED}${notice(o)}</div>`;
-  const esc31 = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  if (!items.length) return `<style>${CSS11}</style><div class="fvr-root">${HOVED}${notice(o)}</div>`;
+  const esc32 = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const num13 = (v, d) => typeof v === "number" && isFinite(v) ? v.toLocaleString("da-DK", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }) : "\u2013";
   const navne = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
   const FARVE = { "\u{1F534}": ["#dc3c3d", "H\xF8jt"], "\u{1F7E1}": ["#fbb315", "Lidt h\xF8jt"], "\u{1F535}": ["#338ced", "Lavt"], "\u{1F7E2}": ["#0aac23", "Normalt"], "\u2600\uFE0F": ["#9c9c9c", "Sommer"] };
-  const rows = items.map((it) => {
+  const rows2 = items.map((it) => {
     const s = it.summary || "";
     const m = s.match(/(\d{4})-(\d{2})/);
     const parts = (it.description || "").split("#DATA#");
@@ -89429,9 +89762,9 @@ function reportHtml(items0, o = {}) {
   });
   const soejler = (titel, note, liste, dec, enhed) => {
     const maks = Math.max(1, ...liste.map((x) => x.v || 0));
-    return `<div class="fvr-panel"><div class="fvr-ptitle">${titel}</div><div class="fvr-note">${note}</div><div class="fvr-cols">${liste.map((x) => `<div class="fvr-col" title="${esc31(x.navn)}: ${num13(x.v, dec)} ${enhed}"><div class="fvr-cval">${num13(x.v, dec)}</div><div class="fvr-cbox"><div class="fvr-cbar${x.svag ? " svag" : ""}" style="height:${Math.max(2, (x.v || 0) / maks * 100)}%"></div></div><div class="fvr-clab">${esc31(x.navn.slice(0, 3))}</div></div>`).join("")}</div></div>`;
+    return `<div class="fvr-panel"><div class="fvr-ptitle">${titel}</div><div class="fvr-note">${note}</div><div class="fvr-cols">${liste.map((x) => `<div class="fvr-col" title="${esc32(x.navn)}: ${num13(x.v, dec)} ${enhed}"><div class="fvr-cval">${num13(x.v, dec)}</div><div class="fvr-cbox"><div class="fvr-cbar${x.svag ? " svag" : ""}" style="height:${Math.max(2, (x.v || 0) / maks * 100)}%"></div></div><div class="fvr-clab">${esc32(x.navn.slice(0, 3))}</div></div>`).join("")}</div></div>`;
   };
-  const gammel = rows.slice().reverse().slice(-12);
+  const gammel = rows2.slice().reverse().slice(-12);
   const prDag = gammel.filter((r) => r.d.kwh && r.d.dage).map((r) => ({ navn: r.navn, v: r.d.kwh / r.d.dage, svag: r.d.faerdig === false }));
   const rpg = gammel.filter((r) => typeof r.d.rpg === "number").map((r) => ({ navn: r.navn, v: r.d.rpg, svag: r.d.gd < 100 }));
   const oversigt = `<div class="fvr-over">${prDag.length ? soejler("Forbrug pr. dag", "kWh i snit pr. dag. Lys s\xF8jle = m\xE5neden er ikke slut.", prDag, 0, "kWh pr. dag") : ""}${rpg.length ? soejler("Varme i forhold til kulden", "kWh pr. graddag uden varmt vand. Lavere er bedre. Lys s\xF8jle = for lidt kulde til at stole p\xE5 tallet.", rpg, 1, "kWh pr. graddag") : ""}</div>`;
@@ -89440,7 +89773,7 @@ function reportHtml(items0, o = {}) {
     let ud = "", liste = [];
     const luk = () => {
       if (liste.length) {
-        ud += `<ul>${liste.map((x) => `<li>${esc31(x)}</li>`).join("")}</ul>`;
+        ud += `<ul>${liste.map((x) => `<li>${esc32(x)}</li>`).join("")}</ul>`;
         liste = [];
       }
     };
@@ -89450,14 +89783,14 @@ function reportHtml(items0, o = {}) {
         return;
       }
       luk();
-      if (/^(Det viser målingerne|Hold øje med):$/.test(l)) ud += `<div class="fvr-h">${esc31(l.slice(0, -1))}</div>`;
-      else if (l.startsWith("Kan ikke afg\xF8res:")) ud += `<div class="fvr-ukendt"><b>Kan ikke afg\xF8res</b><br>${esc31(l.slice(17).trim())}</div>`;
-      else ud += `<p>${esc31(l)}</p>`;
+      if (/^(Det viser målingerne|Hold øje med):$/.test(l)) ud += `<div class="fvr-h">${esc32(l.slice(0, -1))}</div>`;
+      else if (l.startsWith("Kan ikke afg\xF8res:")) ud += `<div class="fvr-ukendt"><b>Kan ikke afg\xF8res</b><br>${esc32(l.slice(17).trim())}</div>`;
+      else ud += `<p>${esc32(l)}</p>`;
     });
     luk();
     return ud;
   };
-  const blok = rows.map((r, i) => {
+  const blok = rows2.map((r, i) => {
     const d = r.d;
     let ud = "";
     if (d.forv > 0) {
@@ -89475,17 +89808,17 @@ function reportHtml(items0, o = {}) {
       const pos = (v) => (v - lo) / (hi3 - lo) * 100;
       ud += `<div class="fvr-sec"><div class="fvr-h">Rumtemperatur</div><div class="fvr-note">Prik = snit i m\xE5neden. Streg = \xF8nsket temperatur i dag.</div>${d.rum.map((x) => {
         const over = typeof x[2] === "number" ? x[1] - x[2] : 0;
-        return `<div class="fvr-row"><span class="fvr-rn">${esc31(x[0])}</span><span class="fvr-track" title="${esc31(x[0])}: ${num13(x[1], 1)} \xB0C${typeof x[2] === "number" ? ", \xF8nsket " + num13(x[2], 1) + " \xB0C" : ""}">${typeof x[2] === "number" ? `<i class="fvr-maal" style="left:${pos(x[2])}%"></i>` : ""}<i class="fvr-dotp" style="left:${pos(x[1])}%;background:${over >= 0.8 ? "#f18a59" : "#338ced"}"></i></span><span class="fvr-rv">${num13(x[1], 1)} \xB0C${over >= 0.8 ? ` <em>\u25B2 ${num13(over, 1)}</em>` : ""}</span></div>`;
+        return `<div class="fvr-row"><span class="fvr-rn">${esc32(x[0])}</span><span class="fvr-track" title="${esc32(x[0])}: ${num13(x[1], 1)} \xB0C${typeof x[2] === "number" ? ", \xF8nsket " + num13(x[2], 1) + " \xB0C" : ""}">${typeof x[2] === "number" ? `<i class="fvr-maal" style="left:${pos(x[2])}%"></i>` : ""}<i class="fvr-dotp" style="left:${pos(x[1])}%;background:${over >= 0.8 ? "#f18a59" : "#338ced"}"></i></span><span class="fvr-rv">${num13(x[1], 1)} \xB0C${over >= 0.8 ? ` <em>\u25B2 ${num13(over, 1)}</em>` : ""}</span></div>`;
       }).join("")}<div class="fvr-row fvr-akse"><span class="fvr-rn"></span><span class="fvr-track tom"><b style="left:0">${lo}</b><b style="left:50%">${num13((lo + hi3) / 2, (lo + hi3) % 2 ? 1 : 0)}</b><b style="left:100%">${hi3} \xB0C</b></span><span class="fvr-rv"></span></div></div>`;
     }
     if (d.ventil && d.ventil.length) {
       const del2 = d.dage && d.ventil_dage < d.dage * 0.85 - 1;
       const and = Object.fromEntries(d.andel || []);
-      ud += `<div class="fvr-sec"><div class="fvr-h">Radiatorventiler, \xE5bne i snit</div><div class="fvr-note">${del2 ? `Kun m\xE5lt ${d.ventil_dage} af ${num13(d.dage)} dage. ` : ""}I parentes: radiatorens andel af radiatorvarmen (sk\xF8n).</div>${d.ventil.map((x) => `<div class="fvr-row"><span class="fvr-rn">${esc31(x[0])}</span><span class="fvr-bar" title="${esc31(x[0])}: ${x[1]} %"><i style="width:${x[1]}%"></i></span><span class="fvr-rv">${x[1]} %${and[x[0]] !== void 0 ? ` <em class="graa">(${and[x[0]]} %)</em>` : ""}</span></div>`).join("")}</div>`;
+      ud += `<div class="fvr-sec"><div class="fvr-h">Radiatorventiler, \xE5bne i snit</div><div class="fvr-note">${del2 ? `Kun m\xE5lt ${d.ventil_dage} af ${num13(d.dage)} dage. ` : ""}I parentes: radiatorens andel af radiatorvarmen (sk\xF8n).</div>${d.ventil.map((x) => `<div class="fvr-row"><span class="fvr-rn">${esc32(x[0])}</span><span class="fvr-bar" title="${esc32(x[0])}: ${x[1]} %"><i style="width:${x[1]}%"></i></span><span class="fvr-rv">${x[1]} %${and[x[0]] !== void 0 ? ` <em class="graa">(${and[x[0]]} %)</em>` : ""}</span></div>`).join("")}</div>`;
     }
     const hp = (d.hp || []).filter((x) => x[1] >= 0.1);
     const fakta = [tal("pr. dag", d.kwh && d.dage ? num13(d.kwh / d.dage, 0) : "\u2013", " kWh"), tal("ude", num13(d.ude, 1), " \xB0C"), tal("afk\xF8ling", num13(d.afk, 1), " K"), tal("genvinding", num13(d.genv), " %")].concat(hp.length ? [tal("varmepumper", num13(hp.reduce((a, x) => a + x[1], 0), 0), " kWh el")] : []).join("");
-    const krop = `<div class="fvr-body">${d.kwh ? `<div class="fvr-tals">${fakta}</div>` : `<div class="fvr-note">${esc31(r.stats)}</div>`}${ud}<div class="fvr-text">${brod(r.tekst)}</div>${BUND}</div>`;
+    const krop = `<div class="fvr-body">${d.kwh ? `<div class="fvr-tals">${fakta}</div>` : `<div class="fvr-note">${esc32(r.stats)}</div>`}${ud}<div class="fvr-text">${brod(r.tekst)}</div>${BUND}</div>`;
     const afv = d.forv > 0 && d.kwh ? Math.round((d.kwh - d.forv) / d.forv * 100) : null;
     const mod = afv === null ? d.dage ? `${num13(d.kwh / d.dage)} kWh pr. dag` : "" : afv === 0 ? "som forventet" : `${Math.abs(afv)} % ${afv > 0 ? "over" : "under"} forventet`;
     const del = d.faerdig === false;
@@ -89493,13 +89826,13 @@ function reportHtml(items0, o = {}) {
     const naeste = r.aar ? `1. ${navne[(r.md + 1) % 12]} ${Number(r.aar) + (r.md === 11 ? 1 : 0)}` : "n\xE5r m\xE5neden er slut";
     const delBar = del ? `<div class="fvr-del"><b>Delrapport</b><span>Ikke den endelige. D\xE6kker ${num13(d.dage, 1)} af ${iMd} dage. Den endelige rapport kommer ${naeste}.</span></div>` : "";
     const laes = del ? LAES.replace("L\xE6s rapporten", "L\xE6s delrapporten").replace("Luk rapporten", "Luk delrapporten") : LAES;
-    if (i === 0) return `<details class="fvr-kort${del ? " del" : ""}" style="--fvr-color:${r.farve}"><summary>${delBar}<div class="fvr-top"><div class="fvr-tl"><small>${del ? "Indtil nu" : "Nyeste rapport"}</small><span class="fvr-month">${esc31(r.navn)} ${r.aar}</span><br><span class="fvr-chip"><i></i>${del ? "Forel\xF8bigt: " : ""}${esc31(r.status)}</span></div><div class="fvr-tr"><b>${num13(d.kwh)}<span>kWh</span></b><small>${mod}</small></div></div><div class="fvr-uddrag">${esc31((r.tekst || "").split("\n")[0])}</div>${laes}</summary>${krop}</details>`;
-    return `<details class="fvr-rk" style="--fvr-color:${r.farve}"><summary><span class="fvr-bj"></span><span class="fvr-rt"><b>${esc31(r.navn)} ${r.aar}</b><small>${del ? "Delrapport \xB7 forel\xF8bigt: " : ""}${esc31(r.status)}</small></span><span class="fvr-rv">${num13(d.kwh)}<span>kWh</span></span><span class="fvr-pil">${PIL}</span></summary>${krop}</details>`;
+    if (i === 0) return `<details class="fvr-kort${del ? " del" : ""}" style="--fvr-color:${r.farve}"><summary>${delBar}<div class="fvr-top"><div class="fvr-tl"><small>${del ? "Indtil nu" : "Nyeste rapport"}</small><span class="fvr-month">${esc32(r.navn)} ${r.aar}</span><br><span class="fvr-chip"><i></i>${del ? "Forel\xF8bigt: " : ""}${esc32(r.status)}</span></div><div class="fvr-tr"><b>${num13(d.kwh)}<span>kWh</span></b><small>${mod}</small></div></div><div class="fvr-uddrag">${esc32((r.tekst || "").split("\n")[0])}</div>${laes}</summary>${krop}</details>`;
+    return `<details class="fvr-rk" style="--fvr-color:${r.farve}"><summary><span class="fvr-bj"></span><span class="fvr-rt"><b>${esc32(r.navn)} ${r.aar}</b><small>${del ? "Delrapport \xB7 forel\xF8bigt: " : ""}${esc32(r.status)}</small></span><span class="fvr-rv">${num13(d.kwh)}<span>kWh</span></span><span class="fvr-pil">${PIL}</span></summary>${krop}</details>`;
   });
-  const maxKwh = Math.max(1, ...rows.map((r) => r.d.kwh || 0));
-  const mini = rows.slice(1, 9).reverse().map((r) => `<i style="height:${Math.round((r.d.kwh || 0) / maxKwh * 100)}%;background:${r.farve}"></i>`).join("");
+  const maxKwh = Math.max(1, ...rows2.map((r) => r.d.kwh || 0));
+  const mini = rows2.slice(1, 9).reverse().map((r) => `<i style="height:${Math.round((r.d.kwh || 0) / maxKwh * 100)}%;background:${r.farve}"></i>`).join("");
   const antal = blok.length - 1;
-  return `<style>${CSS10}</style><div class="fvr-root">${HOVED}${o.ready === false ? notice(o) : ""}${blok[0]}${antal > 0 ? `<details class="fvr-tidl"><summary><span class="fvr-tt"><b>Tidligere m\xE5neder</b><small>${antal} ${antal === 1 ? "rapport" : "rapporter"} og oversigt</small></span><span class="fvr-mini">${mini}</span><span class="fvr-pil">${PIL}</span></summary><div class="fvr-indhold">${oversigt}${blok.slice(1).join("")}</div></details>` : ""}</div>`;
+  return `<style>${CSS11}</style><div class="fvr-root">${HOVED}${o.ready === false ? notice(o) : ""}${blok[0]}${antal > 0 ? `<details class="fvr-tidl"><summary><span class="fvr-tt"><b>Tidligere m\xE5neder</b><small>${antal} ${antal === 1 ? "rapport" : "rapporter"} og oversigt</small></span><span class="fvr-mini">${mini}</span><span class="fvr-pil">${PIL}</span></summary><div class="fvr-indhold">${oversigt}${blok.slice(1).join("")}</div></details>` : ""}</div>`;
 }
 var HAHeatReportCard = class extends HTMLElement {
   static getStubConfig() {
@@ -89613,7 +89946,7 @@ window.customCards.push({ type: "ha-heat-report-card", name: "HA Heat Report Car
 var VERSION63 = "1.1.0";
 var MONTHS12 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 var fmt16 = (n, d = 0) => Number.isFinite(n) ? (Number(n.toFixed(d)) || 0).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
-var esc26 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var esc27 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var dayKey4 = (t) => {
   const d = new Date(t);
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -89799,17 +90132,17 @@ var HAVentilationInsightCard = class extends HTMLElement {
     const ml = d?.months.length ? d.months[d.months.length - 1] : null, m = ml && new Date(ml.start).getMonth() === now.getMonth() ? ml : {};
     const kr9 = (v) => Number.isFinite(v) ? `${fmt16(v, Math.abs(v) < 10 ? 1 : 0)} kr` : "";
     const mv2 = ventilationValue(m, hp, ep);
-    const stat = (cls, label2, value, sub2, ent = "") => `<div class="stat ${cls}" ${ent ? `data-entity="${esc26(ent)}"` : ""}><small>${label2}</small><b>${value}</b><em>${sub2 || "&nbsp;"}</em></div>`;
-    const duct = (cls, a, ak, b, bk, mid) => `<div class="duct ${cls}"><div class="end" data-entity="${esc26(c2[ak])}"><small>${a}</small><b data-live="${ak}">\u2014</b></div><div class="tube"><span class="flowline"></span>${mid}</div><div class="end cold" data-entity="${esc26(c2[bk])}"><small>${b}</small><b data-live="${bk}">\u2014</b></div></div>`;
+    const stat = (cls, label2, value, sub2, ent = "") => `<div class="stat ${cls}" ${ent ? `data-entity="${esc27(ent)}"` : ""}><small>${label2}</small><b>${value}</b><em>${sub2 || "&nbsp;"}</em></div>`;
+    const duct = (cls, a, ak, b, bk, mid) => `<div class="duct ${cls}"><div class="end" data-entity="${esc27(c2[ak])}"><small>${a}</small><b data-live="${ak}">\u2014</b></div><div class="tube"><span class="flowline"></span>${mid}</div><div class="end cold" data-entity="${esc27(c2[bk])}"><small>${b}</small><b data-live="${bk}">\u2014</b></div></div>`;
     return `<section class="hero"><div class="aurora"></div>
-<div class="top"><div class="now" data-entity="${esc26(c2.airflow || c2.extract_percent || "")}"><div class="eyebrow">${esc26(c2.title)}<span class="pill"><i></i><span data-live="status">\u2014</span></span></div><div class="mega"><b data-live="mega">\u2014</b><span>${c2.airflow ? "m\xB3/h" : "%"}</span></div><div class="sub">${c2.airflow ? "Frisk luft ind lige nu" : "Udsugning lige nu"}</div><div class="meta">${c2.extract_percent ? `<span><small>Udsugning</small><b data-live="ex">\u2014</b></span>` : ""}${c2.supply_percent ? `<span><small>Indbl\xE6sning</small><b data-live="su">\u2014</b></span>` : ""}${c2.power ? `<span><small>Str\xF8m</small><b data-live="power">\u2014</b></span>` : ""}</div></div>
+<div class="top"><div class="now" data-entity="${esc27(c2.airflow || c2.extract_percent || "")}"><div class="eyebrow">${esc27(c2.title)}<span class="pill"><i></i><span data-live="status">\u2014</span></span></div><div class="mega"><b data-live="mega">\u2014</b><span>${c2.airflow ? "m\xB3/h" : "%"}</span></div><div class="sub">${c2.airflow ? "Frisk luft ind lige nu" : "Udsugning lige nu"}</div><div class="meta">${c2.extract_percent ? `<span><small>Udsugning</small><b data-live="ex">\u2014</b></span>` : ""}${c2.supply_percent ? `<span><small>Indbl\xE6sning</small><b data-live="su">\u2014</b></span>` : ""}${c2.power ? `<span><small>Str\xF8m</small><b data-live="power">\u2014</b></span>` : ""}</div></div>
 <div class="mini">${d ? `<div>${d.days.map((r, i) => `<i class="${i === d.days.length - 1 ? "t" : ""}" data-gr="y" style="height:${Math.max(2, (r.rec || 0) / Math.max(1e-6, ...d.days.map((x) => x.rec || 0)) * 100).toFixed(0)}%"></i>`).join("")}</div><small>Genvundet varme pr. dag, seneste 30 dage</small>` : ""}</div>
-<div class="ring" ${c2.efficiency ? `data-entity="${esc26(c2.efficiency)}"` : "hidden"}><svg viewBox="0 0 150 150" aria-hidden="true"><circle class="bg" cx="75" cy="75" r="62"/><circle class="arc" data-ring="eff" cx="75" cy="75" r="62" stroke-dasharray="0 999"/></svg><div class="ring-in"><b><span data-live="eff">\u2014</span><s>%</s></b><span>genvinding</span><small>af varmen</small></div></div></div>
-<div class="ducts">${duct("in", "Ude", "outdoor", "Ind i huset", "supply", c2.before ? `<div class="mid" data-entity="${esc26(c2.before)}"><b data-live="before">\u2014</b><small>efter veksleren</small></div>` : `<div class="mid"><b>Frisk luft</b></div>`)}${duct("out", "Fra huset", "extract", "Ud igen", c2.exhaust ? "exhaust" : "outdoor", `<div class="mid"><b>Brugt luft</b><small>afgiver sin varme</small></div>`)}</div>
-<div class="stats">${stat("", "Genvundet i dag", `${fmt16(t.rec, 1)} <i>kWh</i> <u>${kr9((t.rec || 0) * hp)}</u>`, y ? `i g\xE5r ${fmt16(y.rec, 1)} kWh` : "", c2.recovered_energy)}${stat("sok", `${esc26(month)} indtil nu`, `${fmt16(m.rec, 1)} <i>kWh</i> <u>${kr9(mv2.net)}</u>`, Number.isFinite(mv2.factor) ? `${fmt16(mv2.factor)} gange str\xF8mmen` : "sparet minus str\xF8m", c2.recovered_energy)}${c2.co2 ? stat("", "Luften", `<span data-live="co2">\u2014</span>`, `<span data-live="co2t">\u2014</span>${c2.co2_room ? ` \xB7 <span data-live="co2r"></span>` : ""}`, c2.co2) : ""}${c2.filter ? stat("", "Filter", `<span data-live="filter">\u2014</span>`, `<span data-live="filterh"></span>`, c2.filter) : ""}</div></section>`;
+<div class="ring" ${c2.efficiency ? `data-entity="${esc27(c2.efficiency)}"` : "hidden"}><svg viewBox="0 0 150 150" aria-hidden="true"><circle class="bg" cx="75" cy="75" r="62"/><circle class="arc" data-ring="eff" cx="75" cy="75" r="62" stroke-dasharray="0 999"/></svg><div class="ring-in"><b><span data-live="eff">\u2014</span><s>%</s></b><span>genvinding</span><small>af varmen</small></div></div></div>
+<div class="ducts">${duct("in", "Ude", "outdoor", "Ind i huset", "supply", c2.before ? `<div class="mid" data-entity="${esc27(c2.before)}"><b data-live="before">\u2014</b><small>efter veksleren</small></div>` : `<div class="mid"><b>Frisk luft</b></div>`)}${duct("out", "Fra huset", "extract", "Ud igen", c2.exhaust ? "exhaust" : "outdoor", `<div class="mid"><b>Brugt luft</b><small>afgiver sin varme</small></div>`)}</div>
+<div class="stats">${stat("", "Genvundet i dag", `${fmt16(t.rec, 1)} <i>kWh</i> <u>${kr9((t.rec || 0) * hp)}</u>`, y ? `i g\xE5r ${fmt16(y.rec, 1)} kWh` : "", c2.recovered_energy)}${stat("sok", `${esc27(month)} indtil nu`, `${fmt16(m.rec, 1)} <i>kWh</i> <u>${kr9(mv2.net)}</u>`, Number.isFinite(mv2.factor) ? `${fmt16(mv2.factor)} gange str\xF8mmen` : "sparet minus str\xF8m", c2.recovered_energy)}${c2.co2 ? stat("", "Luften", `<span data-live="co2">\u2014</span>`, `<span data-live="co2t">\u2014</span>${c2.co2_room ? ` \xB7 <span data-live="co2r"></span>` : ""}`, c2.co2) : ""}${c2.filter ? stat("", "Filter", `<span data-live="filter">\u2014</span>`, `<span data-live="filterh"></span>`, c2.filter) : ""}</div></section>`;
   }
-  _chart(rows, key2, limit, color, unit) {
-    const p = rows.filter((r) => Number.isFinite(r[key2]));
+  _chart(rows2, key2, limit, color, unit) {
+    const p = rows2.filter((r) => Number.isFinite(r[key2]));
     if (p.length < 4) return "";
     const W3 = 600, H4 = 90, lo = Math.min(...p.map((r) => r[key2]), limit) * 0.94, hi3 = Math.max(...p.map((r) => r[key2]), limit) * 1.04, t0 = p[0].start, t1 = p[p.length - 1].start;
     const x = (t) => (t - t0) / (t1 - t0 || 1) * W3, y = (v) => H4 - (v - lo) / (hi3 - lo) * H4;
@@ -89819,7 +90152,7 @@ var HAVentilationInsightCard = class extends HTMLElement {
   }
   _airPanel() {
     const c2 = this._config, d = this._d;
-    const row = (k, title, room, hint, id) => `<div class="arow" data-row="${k}" data-entity="${esc26(id)}"><div class="ah"><b>${title}</b><span>${room}</span><strong data-live="${k}">\u2014</strong></div><div class="scale"><i></i><u></u></div><small>${hint}</small></div>`;
+    const row = (k, title, room, hint, id) => `<div class="arow" data-row="${k}" data-entity="${esc27(id)}"><div class="ah"><b>${title}</b><span>${room}</span><strong data-live="${k}">\u2014</strong></div><div class="scale"><i></i><u></u></div><small>${hint}</small></div>`;
     const a = c2.co2 ? `<div>${row("co2", "CO\u2082", c2.co2_room ? `<span data-live="co2r"></span>` : "", `<span data-live="co2t"></span> \xB7 anl\xE6gget skruer op ved ${fmt16(this._limit("co2"))} ppm`, c2.co2)}${d ? this._chart(d.air, "co2", this._limit("co2"), "#338ced", "ppm") : ""}</div>` : "";
     const b = c2.humidity ? `<div>${row("rh", "Fugt", c2.humidity_room ? `<span data-live="rhr"></span>` : "", `<span data-live="rht"></span> \xB7 anl\xE6gget skruer op ved ${fmt16(this._limit("humidity"))} %`, c2.humidity)}${d ? this._chart(d.air, "rh", this._limit("humidity"), "#00a888", "%") : ""}</div>` : "";
     const p = c2.pm25 ? `<div>${row("pm", "Partikler ude (PM2,5)", "", "WHO's d\xF8gngr\xE6nse er 15", c2.pm25)}</div>` : "";
@@ -89856,11 +90189,11 @@ var HAVentilationInsightCard = class extends HTMLElement {
 <div class="tax">${days.map((t) => `<span style="left:${(x(t) / W3 * 100).toFixed(1)}%">${new Date(t).toLocaleDateString("da-DK", { weekday: "short" }).replace(".", "")}</span>`).join("")}</div></section>`;
   }
   _months() {
-    const c2 = this._config, hp = this._num(c2.heat_price), ep = this._num(c2.electricity_price), rows = (this._d?.months || []).slice().reverse();
-    if (!rows.length) return "";
-    const max = Math.max(1, ...rows.map((r) => r.rec || 0)), now = /* @__PURE__ */ new Date();
-    const tot = rows.reduce((a, r) => ({ rec: a.rec + (r.rec || 0), el: a.el + (r.el || 0), aft: a.aft + (r.aft || 0) }), { rec: 0, el: 0, aft: 0 }), tv2 = ventilationValue(tot, hp, ep);
-    return `<section class="panel"><div class="ph"><h3>M\xE5ned for m\xE5ned</h3><small>Genvundet varme og hvad den er v\xE6rd med dagens priser, minus anl\xE6ggets str\xF8m.</small></div><div class="tbl">${rows.map((r) => {
+    const c2 = this._config, hp = this._num(c2.heat_price), ep = this._num(c2.electricity_price), rows2 = (this._d?.months || []).slice().reverse();
+    if (!rows2.length) return "";
+    const max = Math.max(1, ...rows2.map((r) => r.rec || 0)), now = /* @__PURE__ */ new Date();
+    const tot = rows2.reduce((a, r) => ({ rec: a.rec + (r.rec || 0), el: a.el + (r.el || 0), aft: a.aft + (r.aft || 0) }), { rec: 0, el: 0, aft: 0 }), tv2 = ventilationValue(tot, hp, ep);
+    return `<section class="panel"><div class="ph"><h3>M\xE5ned for m\xE5ned</h3><small>Genvundet varme og hvad den er v\xE6rd med dagens priser, minus anl\xE6ggets str\xF8m.</small></div><div class="tbl">${rows2.map((r) => {
       const d = new Date(r.start), v = ventilationValue(r, hp, ep), cur = d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
       return `<div class="tr vt"><span class="tm">${MONTHS12[d.getMonth()]} <em>${d.getFullYear()}${cur ? " \xB7 indtil nu" : ""}</em></span><span class="tb"><i style="width:${((r.rec || 0) / max * 100).toFixed(1)}%"></i></span><span class="tk"><b>${Number.isFinite(r.rec) ? `${fmt16(r.rec)} kWh` : "ikke m\xE5lt"}</b><em>str\xF8m ${fmt16(r.el, 1)}${Number.isFinite(r.aft) ? ` \xB7 eftervarme ${fmt16(r.aft)}` : ""}</em></span><span class="tc ${v.net >= 0 ? "pos" : "neg"}">${Number.isFinite(r.rec) && Number.isFinite(v.net) ? `${v.net >= 0 ? "+" : "\u2212"}${fmt16(Math.abs(v.net))} kr` : "\u2014"}</span></div>`;
     }).join("")}</div>
@@ -89895,10 +90228,10 @@ var HAVentilationInsightCard = class extends HTMLElement {
       const v = n(x.entity), u2 = o.attributes?.unit_of_measurement || "", bad = x.ok !== void 0 && o.state !== x.ok;
       items.push([bad ? "warn" : "good", x.name, x.ok !== void 0 && (x.ok_text || x.bad_text) ? (bad ? x.bad_text : x.ok_text) || o.state : Number.isFinite(v) && u2 ? `${fmt16(v, x.digits ?? 0)} ${u2}` : x.map?.[o.state] || t(x.entity) || "\u2014", x.entity]);
     }
-    return items.length ? `<section class="panel"><div class="ph"><h3>Anl\xE6ggets tilstand</h3></div><div class="cond">${items.map(([lv2, l, v, id]) => `<div class="ci ${lv2}" data-entity="${esc26(id)}"><i>${lv2 === "good" ? "\u2713" : lv2 === "bad" ? "!" : "\u25CF"}</i><div><small>${l}</small><b>${esc26(v)}</b></div></div>`).join("")}</div></section>` : "";
+    return items.length ? `<section class="panel"><div class="ph"><h3>Anl\xE6ggets tilstand</h3></div><div class="cond">${items.map(([lv2, l, v, id]) => `<div class="ci ${lv2}" data-entity="${esc27(id)}"><i>${lv2 === "good" ? "\u2713" : lv2 === "bad" ? "!" : "\u25CF"}</i><div><small>${l}</small><b>${esc27(v)}</b></div></div>`).join("")}</div></section>` : "";
   }
   _html() {
-    if (this._err && !this._d) return `${this._has("hero") ? this._hero() : ""}<section class="panel"><p class="muted">Kunne ikke hente statistikken: ${esc26(this._err)}</p></section>`;
+    if (this._err && !this._d) return `${this._has("hero") ? this._hero() : ""}<section class="panel"><p class="muted">Kunne ikke hente statistikken: ${esc27(this._err)}</p></section>`;
     return [this._has("hero") && this._hero(), this._has("usage") && "<div data-usage></div>", this._has("air") && this._airPanel(), this._has("temps") && this._temps(), this._has("condition") && this._hass && this._condition(), this._has("months") && this._months()].filter(Boolean).join("");
   }
 };
@@ -89931,7 +90264,7 @@ console.info(`%c HA-VENTILATION-INSIGHT-CARD %c ${VERSION63} `, "color:#111;back
 var VERSION64 = "1.3.0";
 var MONTHS13 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 var fmt17 = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
-var esc27 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var esc28 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var ym2 = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 var ymd2 = (d) => `${ym2(d)}-${String(d.getDate()).padStart(2, "0")}`;
 var hh2 = (d) => String(d.getHours()).padStart(2, "0");
@@ -90086,8 +90419,8 @@ var HAElectricityOverviewCard = class extends HTMLElement {
       ]);
       const max = c2.max_kwh_day;
       const days = {};
-      const put = (rows, field, cap3) => {
-        for (const r of rows || []) {
+      const put = (rows2, field, cap3) => {
+        for (const r of rows2 || []) {
           const k = ymd2(new Date(r.start));
           const v = Number(r.change) || 0;
           if (v < 0 || v > cap3) continue;
@@ -90098,8 +90431,8 @@ var HAElectricityOverviewCard = class extends HTMLElement {
       put(d[c2.grid_cost], "kr", max * 12);
       put(d[c2.car_energy], "car", max);
       const hours = Array.from({ length: 24 }, (_, i) => ({ h: i, kwh: 0, kr: 0, car: 0 }));
-      const putH = (rows, field) => {
-        for (const r of rows || []) {
+      const putH = (rows2, field) => {
+        for (const r of rows2 || []) {
           const t = new Date(r.start);
           const v = Number(r.change) || 0;
           if (v < 0 || v > max / 4) continue;
@@ -90182,7 +90515,7 @@ var HAElectricityOverviewCard = class extends HTMLElement {
   _html() {
     const c2 = this._config;
     const h = this._hass;
-    if (!h || !this._days) return `<div class="eo"><section class="panel"><p class="muted">${this._err ? `Kunne ikke hente statistikken: ${esc27(this._err)}` : "Indl\xE6ser\u2026"}</p></section></div>`;
+    if (!h || !this._days) return `<div class="eo"><section class="panel"><p class="muted">${this._err ? `Kunne ikke hente statistikken: ${esc28(this._err)}` : "Indl\xE6ser\u2026"}</p></section></div>`;
     const now = /* @__PURE__ */ new Date();
     const todayK = ymd2(now);
     const monthK = ym2(now);
@@ -90215,7 +90548,7 @@ var HAElectricityOverviewCard = class extends HTMLElement {
     return `<div class="eo lv-${lv2}">
   <section class="hero">
     <div class="aurora"></div>
-    <div class="xtop"><div><div class="xeye">${esc27(c2.title)}<span class="xpill"><i></i>${lvText}</span></div>
+    <div class="xtop"><div><div class="xeye">${esc28(c2.title)}<span class="xpill"><i></i>${lvText}</span></div>
       <div class="xmega"><b data-count="${pNow.toFixed(2)}" data-dec="2">${fmt17(pNow, 2)}</b><span>kr/kWh</span></div>
       <div class="xsub">${fmt17(Math.abs(diff))} % ${diff <= 0 ? "billigere" : "dyrere"} end dagens snit p\xE5 ${fmt17(tAvg, 2)} kr</div>
       <div class="xmeta">${Number.isFinite(spot) ? `<span><small>Ren str\xF8m</small><b>${fmt17(spot, 2)} kr</b></span><span><small>Afgifter</small><b>${fmt17(pNow - spot, 2)} kr</b></span>` : ""}${Number.isFinite(co2) ? `<span><small>CO\u2082</small><b>${fmt17(co2)} g${Number.isFinite(fossil) ? ` \xB7 ${fmt17(fossil)} % fossil` : ""}</b></span>` : ""}</div></div>
@@ -90251,7 +90584,7 @@ ${this._wide() ? this._wideHtml({ today: today2, now, months, mNow, pNow, spot, 
       <div class="wire w1"><i></i><em data-live="grid">\u2014</em></div>
       <div class="node house"><div class="orb"><span class="ping"></span><span class="ping p2"></span><ha-icon icon="mdi:home-lightning-bolt"></ha-icon></div><b data-live="house2">\u2014</b><span>Huset</span><em class="krt" data-live="krt">\u2014</em></div>
       ${c2.car_power || c2.car_battery ? `<div class="wire w2"><i></i><em data-live="car2"></em></div>
-      <div class="node car"><div class="orb batt"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="arc" data-live-arc cx="50" cy="50" r="44" stroke-dasharray="0 999"/><circle class="sweep" cx="50" cy="50" r="44"/></svg><ha-icon icon="mdi:car-electric"></ha-icon><span class="bolt"><ha-icon icon="mdi:lightning-bolt"></ha-icon></span></div><b data-live="soc">\u2014</b><span data-live="carstate">${esc27(c2.car_name || "Bilen")}</span></div>` : ""}
+      <div class="node car"><div class="orb batt"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="44"/><circle class="arc" data-live-arc cx="50" cy="50" r="44" stroke-dasharray="0 999"/><circle class="sweep" cx="50" cy="50" r="44"/></svg><ha-icon icon="mdi:car-electric"></ha-icon><span class="bolt"><ha-icon icon="mdi:lightning-bolt"></ha-icon></span></div><b data-live="soc">\u2014</b><span data-live="carstate">${esc28(c2.car_name || "Bilen")}</span></div>` : ""}
     </div>`;
   }
   // Priskurven (Claude AI, 2026-11-24; bruger: "det er jo strøm, og det er jo priser … flot og sjovt og eksklusivt"):
@@ -90350,14 +90683,14 @@ ${this._wide() ? this._wideHtml({ today: today2, now, months, mNow, pNow, spot, 
     }).filter((a) => Number.isFinite(a.now));
     const amax = Math.max(...apps.map((a) => a.now), 0.01);
     return `<section class="panel smart">
-    <div class="head"><span class="hicon purple"><ha-icon icon="mdi:car-electric"></ha-icon></span><div><h3>Lad ${esc27(c2.car_name || "bilen")} smart</h3><p>${typical ? `En typisk opladning p\xE5 ${fmt17(need)} kWh` : `Fra ${fmt17(soc)} % til ${fmt17(lim)} % (${fmt17(need, 1)} kWh)`} \u2013 tager ca. ${hrs} ${hrs === 1 ? "time" : "timer"}</p></div>
+    <div class="head"><span class="hicon purple"><ha-icon icon="mdi:car-electric"></ha-icon></span><div><h3>Lad ${esc28(c2.car_name || "bilen")} smart</h3><p>${typical ? `En typisk opladning p\xE5 ${fmt17(need)} kWh` : `Fra ${fmt17(soc)} % til ${fmt17(lim)} % (${fmt17(need, 1)} kWh)`} \u2013 tager ca. ${hrs} ${hrs === 1 ? "time" : "timer"}</p></div>
       ${Number.isFinite(save) && save > 0.5 ? `<span class="save"><ha-icon icon="mdi:piggy-bank"></ha-icon>Spar <b data-count="${Math.round(save)}" data-suf=" kr">${fmt17(save)} kr</b></span>` : `<span class="save ok"><ha-icon icon="mdi:check-decagram"></ha-icon>Nu er et godt tidspunkt</span>`}</div>
     <div class="duel">
       <div class="side now"><div class="stack2">${Number.isFinite(carNow) ? coins(carNow, mk) : ""}</div><div class="dt"><span>Starter nu</span><b data-count="${Math.round(carNow || 0)}" data-suf=" kr">${fmt17(carNow)} kr</b><small>kl. ${hh2(now)}\u2013${hh2(new Date(now.getTime() + hrs * 36e5))} \xB7 ${fmt17(nowAvg, 2)} kr/kWh</small></div></div>
       <div class="vs"><span>vs</span></div>
       <div class="side best"><div class="stack2">${Number.isFinite(carBest) ? coins(carBest, mk) : ""}</div><div class="dt"><span>Starter kl. ${hh2(best?.start || now)}${best && best.start.getDate() !== now.getDate() ? " i morgen" : ""}</span><b data-count="${Math.round(carBest || 0)}" data-suf=" kr">${fmt17(carBest)} kr</b><small>${best ? `kl. ${hh2(best.start)}\u2013${hh2(best.end)} \xB7 ${fmt17(best.avg, 2)} kr/kWh` : "Ingen priser endnu"}</small></div></div>
     </div>
-    ${apps.length ? `<div class="apps">${apps.map((a, i) => `<div class="app" style="--i:${i}"><ha-icon icon="${esc27(a.icon || "mdi:power-plug")}"></ha-icon><span>${esc27(a.name)}<small>${fmt17(a.kwh, 1)} kWh</small></span>
+    ${apps.length ? `<div class="apps">${apps.map((a, i) => `<div class="app" style="--i:${i}"><ha-icon icon="${esc28(a.icon || "mdi:power-plug")}"></ha-icon><span>${esc28(a.name)}<small>${fmt17(a.kwh, 1)} kWh</small></span>
       <div class="ab"><i class="n" style="width:${(a.now / amax * 100).toFixed(1)}%"></i><i class="b" style="width:${(a.best / amax * 100).toFixed(1)}%"></i></div>
       <b>${fmt17(a.now, 2)} kr nu</b><em>${Number.isFinite(a.best) ? `${fmt17(a.best, 2)} kr kl. ${hh2(a.at)}` : ""}</em></div>`).join("")}</div>` : ""}
   </section>`;
@@ -90429,7 +90762,7 @@ ${this._wide() ? this._wideHtml({ today: today2, now, months, mNow, pNow, spot, 
     </svg>${this._ppo(plans, new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime(), `left:${(P3 / WW * 100).toFixed(3)}%;right:${(P3 / WW * 100).toFixed(3)}%;--ppo-b:${(22 / H4 * 100).toFixed(3)}%`)}</div></section>
   <section class="panel"><div class="head"><span class="hicon amber"><ha-icon icon="mdi:cash-multiple"></ha-icon></span><div><h3>Hvad koster 1 kWh nu?</h3><p>${fmt17(pNow, 2)} kr/kWh med moms \u2013 her er hvad du betaler for</p></div></div>
     <div class="stack">${parts.map((x, i) => `<i style="width:${(x.v / pSum * 100).toFixed(1)}%;background:${PAL2[i % PAL2.length]};--i:${i}"></i>`).join("")}</div>
-    <div class="plist">${parts.map((x, i) => `<div><i style="background:${PAL2[i % PAL2.length]}"></i><span>${esc27(x.n)}</span><b>${fmt17(x.v, 2)} kr</b><em>${fmt17(x.v / pSum * 100)} %</em></div>`).join("")}</div>
+    <div class="plist">${parts.map((x, i) => `<div><i style="background:${PAL2[i % PAL2.length]}"></i><span>${esc28(x.n)}</span><b>${fmt17(x.v, 2)} kr</b><em>${fmt17(x.v / pSum * 100)} %</em></div>`).join("")}</div>
   </section>
   <section class="panel"><div class="head"><span class="hicon purple"><ha-icon icon="mdi:chart-donut"></ha-icon></span><div><h3>Fordeling i ${MONTHS13[now.getMonth()]}</h3><p>Huset og bilen i kr</p></div></div>
     <div class="donut"><svg viewBox="0 0 140 140"><circle class="bg" cx="70" cy="70" r="${RR}"/><circle class="dh" cx="70" cy="70" r="${RR}" stroke-dasharray="${(hk / tot * CC).toFixed(1)} ${CC.toFixed(1)}"/><circle class="dc" cx="70" cy="70" r="${RR}" stroke-dasharray="${(ck / tot * CC).toFixed(1)} ${CC.toFixed(1)}" stroke-dashoffset="${(-(hk / tot) * CC).toFixed(1)}"/></svg>
@@ -90820,7 +91153,7 @@ var LABEL2 = {
 };
 var lbl = (v) => LABEL2[v] || String(v ?? "\u2013").replaceAll("_", " ");
 var NS = "http://www.w3.org/2000/svg";
-var esc28 = (s) => String(s ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
+var esc29 = (s) => String(s ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
 var fmtW = (w) => {
   w = Math.abs(w || 0);
   return w >= 1e3 ? (w / 1e3).toFixed(2).replace(".", ",") + " kW" : Math.round(w) + " W";
@@ -91318,18 +91651,18 @@ var HuaweiSolarPopup = class extends HTMLElement {
         break;
       case "inverter": {
         const alarm = c2.st("alarms");
-        h = `<div class="grid2">${cell("Status", esc28(c2.st("invStatus")), "var(--bat)")}${cell("Aktiv effekt", fmtW(d.inv))}${cell("Virkningsgrad", fmtN(c2.n("eff"), 1) + " %")}${cell("Alarmer", alarm === "None" ? "Ingen \u2713" : esc28(alarm), alarm === "None" ? "var(--bat)" : "var(--bad)")}
-          ${cell("Produceret i dag", fmtN(c2.n("invDay"), 2) + " kWh")}${cell("PV\u2011forbindelse", esc28(c2.st("pvConn")))}${cell("Startet i dag", c2.s("start") ? new Date(c2.st("start")).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }) : "\u2013")}${cell("Total produceret", kwh2(c2.n("pvTot")) + " kWh")}</div>
-          <div class="note">${esc28(c2.st("invState"))}</div>
+        h = `<div class="grid2">${cell("Status", esc29(c2.st("invStatus")), "var(--bat)")}${cell("Aktiv effekt", fmtW(d.inv))}${cell("Virkningsgrad", fmtN(c2.n("eff"), 1) + " %")}${cell("Alarmer", alarm === "None" ? "Ingen \u2713" : esc29(alarm), alarm === "None" ? "var(--bat)" : "var(--bad)")}
+          ${cell("Produceret i dag", fmtN(c2.n("invDay"), 2) + " kWh")}${cell("PV\u2011forbindelse", esc29(c2.st("pvConn")))}${cell("Startet i dag", c2.s("start") ? new Date(c2.st("start")).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }) : "\u2013")}${cell("Total produceret", kwh2(c2.n("pvTot")) + " kWh")}</div>
+          <div class="note">${esc29(c2.st("invState"))}</div>
           <div class="sec">Styring</div>
           ${this._num("derate", "Effektbegr\xE6nsning", `Maks. AC\u2011effekt fra inverteren. ${groupDigits(P3.max_power)} W = ingen begr\xE6nsning.`, "var(--sun)", 0, P3.max_power, 100)}
           ${this._sw("invSwitch", "Inverter t\xE6ndt", "Slukker du, stopper al solcelleproduktion indtil den t\xE6ndes igen.", "var(--sun)")}`;
         break;
       }
       case "battery":
-        h = `<div class="grid2">${cell("Ladestand", Math.round(d.soc) + " %", "var(--bat)")}${cell("Effekt", (d.bat > 25 ? "+" : d.bat < -25 ? "\u2212" : "") + fmtW(d.bat))}${cell("Status", esc28(c2.st("batStatus") === "Running" ? "K\xF8rer" : c2.st("batStatus")))}${cell("Driftsform", lbl(c2.st("mode")))}
+        h = `<div class="grid2">${cell("Ladestand", Math.round(d.soc) + " %", "var(--bat)")}${cell("Effekt", (d.bat > 25 ? "+" : d.bat < -25 ? "\u2212" : "") + fmtW(d.bat))}${cell("Status", esc29(c2.st("batStatus") === "Running" ? "K\xF8rer" : c2.st("batStatus")))}${cell("Driftsform", lbl(c2.st("mode")))}
           ${cell("Ladet i dag", fmtN(c2.n("chDay"), 1) + " kWh")}${cell("Afladet i dag", fmtN(c2.n("disDay"), 1) + " kWh")}${cell("Ladet i alt", kwh2(c2.n("batTotCh")) + " kWh")}${cell("Afladet i alt", kwh2(c2.n("batTotDis")) + " kWh")}
-          ${cell("Bussp\xE6nding", fmtN(c2.n("busV"), 0) + " V")}${cell("Tvangsopladning", c2.st("forc") === "Stopped" ? "Stoppet" : esc28(c2.st("forc")))}${cell("Min. / maks. SOC", fmtN(c2.n("eod"), 0) + " / " + fmtN(c2.n("eoc"), 0) + " %")}${cell("Opladning fra net", c2.st("gridCh") === "on" ? "Til" : "Fra")}</div>
+          ${cell("Bussp\xE6nding", fmtN(c2.n("busV"), 0) + " V")}${cell("Tvangsopladning", c2.st("forc") === "Stopped" ? "Stoppet" : esc29(c2.st("forc")))}${cell("Min. / maks. SOC", fmtN(c2.n("eod"), 0) + " / " + fmtN(c2.n("eoc"), 0) + " %")}${cell("Opladning fra net", c2.st("gridCh") === "on" ? "Til" : "Fra")}</div>
           <div class="sec">Sidste 24 timer</div>${leg}${chart("ph")}
           <button class="btn pri" id="toCtl" style="background:var(--bat);justify-self:start">\xC5bn styring</button>`;
         break;
@@ -91357,7 +91690,7 @@ var HuaweiSolarPopup = class extends HTMLElement {
         break;
       }
       case "ev":
-        h = `<div class="grid2">${cell("Status", d.evOn ? "Lader" : "Standby", d.evOn ? "var(--ev)" : "")}${cell("Temperatur", fmtN(c2.n("evTemp"), 1) + " \xB0C")}${cell("Ladet i alt", kwh2(d.evTot) + " kWh", "var(--ev)")}${P3.charger_model ? cell("Model", esc28(P3.charger_model)) : ""}</div>
+        h = `<div class="grid2">${cell("Status", d.evOn ? "Lader" : "Standby", d.evOn ? "var(--ev)" : "")}${cell("Temperatur", fmtN(c2.n("evTemp"), 1) + " \xB0C")}${cell("Ladet i alt", kwh2(d.evTot) + " kWh", "var(--ev)")}${P3.charger_model ? cell("Model", esc29(P3.charger_model)) : ""}</div>
           <div class="note"><b>Styring:</b> Huawei\u2011integrationen i Home Assistant kan i dag kun <i>afl\xE6se</i> laderen (energi og temperatur). Start/stop, ladestr\xF8m og sol\u2011ladning styres i FusionSolar\u2011appen.<br><br>
           Status \u201CLader\u201D vurderes ud fra, at den samlede ladede energi stiger.</div>`;
         break;
@@ -91604,10 +91937,10 @@ var Scene3D = {
           ${sign("pv", "solar", "var(--sun)", "panel", "Solceller")}${sign("home", "home", "var(--home)", "home", "Huset")}
           ${sign("bat", "battery", "var(--bat)", "battery", "Batteri")}${sign("grid", "grid", "var(--grid)", "grid", "Elnet")}${sign("ev", "ev", "var(--ev)", "ev", "Elbil")}
         </div>
-        <div class="hud"><div style="min-width:0"><div class="eb">${esc28(this._plant.name)} \xB7 live</div><div class="ttl" id="summary3">&nbsp;</div></div>
+        <div class="hud"><div style="min-width:0"><div class="eb">${esc29(this._plant.name)} \xB7 live</div><div class="ttl" id="summary3">&nbsp;</div></div>
           <div class="rt"><span class="wx" id="wx3"></span><span class="pill" id="live3"><span class="d"></span>Live</span></div></div>
         <div class="info">${it("x1", "i3pv", "I dag")}${it("x2", "i3use", "Forbrug")}${it("x3", "i3aut", "Selvforsynet")}${it("x4", "i3price", "Elpris")}${it("x5", "i3save", "Sparet")}</div>
-        <div class="foot"><span>${esc28(this._site.attribution)}</span><div class="btns3"><button id="b3top">Ovenfra</button><button id="b3tour">Rundtur</button></div></div>
+        <div class="foot"><span>${esc29(this._site.attribution)}</span><div class="btns3"><button id="b3top">Ovenfra</button><button id="b3tour">Rundtur</button></div></div>
       </div>
     </div>`;
   },
@@ -92847,7 +93180,7 @@ var HuaweiSolarCard = class extends HTMLElement {
   pill(id, text2, col) {
     const el = this.$(id);
     if (!el) return;
-    const t = `<span class="d"></span>${esc28(text2)}`;
+    const t = `<span class="d"></span>${esc29(text2)}`;
     if (el._h !== t) {
       el.innerHTML = t;
       el._h = t;
@@ -93022,7 +93355,7 @@ var HuaweiSolarCard = class extends HTMLElement {
     sb.classList.toggle("dis", bat < -25);
     sb.classList.toggle("idle", Math.abs(bat) < 25);
     this.html("batMeta", `<b>${bat > 25 ? "+" : bat < -25 ? "\u2212" : ""}${fmtW(bat)}</b>`);
-    this.html("batMeta2", `${esc28(lbl(this.st("mode")))} \xB7 gr\xE6nser ${fmtN(this.n("eod"), 0)}\u2013${fmtN(this.n("eoc"), 0)} % \xB7 ladet ${fmtN(this.n("chDay"), 1)} / afladet ${fmtN(this.n("disDay"), 1)} kWh`);
+    this.html("batMeta2", `${esc29(lbl(this.st("mode")))} \xB7 gr\xE6nser ${fmtN(this.n("eod"), 0)}\u2013${fmtN(this.n("eoc"), 0)} % \xB7 ladet ${fmtN(this.n("chDay"), 1)} / afladet ${fmtN(this.n("disDay"), 1)} kWh`);
     this.pill("batPill", d.offline ? "Offline" : Math.abs(bat) < 25 ? "Hviler" : bat > 0 ? "Lader" : "Aflader", d.offline ? "var(--bad)" : Math.abs(bat) < 25 ? "var(--mut)" : "var(--bat)");
     if (d.hasPrice) {
       this.txt("priceNow", fmtN(priceNow, 2));
@@ -93134,7 +93467,7 @@ if (!window.customCards.some((c2) => c2.type === "huawei-solar-card"))
 console.info(`%c HUAWEI-SOLAR-CARD %c ${HSC_VERSION} `, "background:#f7b733;color:#111;font-weight:700", "background:#222;color:#fff");
 
 // src/cards/th-energy-card/styles.js
-var CSS11 = `
+var CSS12 = `
 :host{display:block;--ink:#f4f1ea;--mut:rgba(244,241,234,.58);--faint:rgba(244,241,234,.32);--hair:rgba(244,241,234,.09);
   --gold:#e8c37e;--ice:#8ed1ff;--emer:#6be3a8;--vio:#b7a4ff;--coral:#ff9e7a;--rose:#ff94c9;--red:#ff6b7d;
   --surf:linear-gradient(180deg,rgba(255,255,255,.058),rgba(255,255,255,.018));--r:28px;
@@ -94246,7 +94579,7 @@ var kw = (w) => {
   return a >= 1e3 ? [num12(a / 1e3, 2), "kW"] : [String(Math.round(a)), "W"];
 };
 var kwS = (w) => kw(w).join(" ");
-var esc29 = (s) => String(s ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
+var esc30 = (s) => String(s ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
 var clamp7 = (v, a, b) => Math.max(a, Math.min(b, v));
 var hm5 = (d) => `${h2(d.getHours())}.${h2(d.getMinutes())}`;
 var IC2 = {
@@ -94458,11 +94791,11 @@ var ThEnergyCard = class extends HTMLElement {
       const a = i / 72 * Math.PI * 2, r1 = i % 6 ? 127 : 122, r2 = 131;
       ticks2 += `<line x1="${200 + Math.sin(a) * r1}" y1="${200 - Math.cos(a) * r1}" x2="${200 + Math.sin(a) * r2}" y2="${200 - Math.cos(a) * r2}" stroke="rgba(244,241,234,${i % 6 ? 0.14 : 0.3})" stroke-width="${i % 6 ? 1 : 1.6}"/>`;
     }
-    this._r.innerHTML = `<style>${CSS11}</style><div class="page" id="page">
+    this._r.innerHTML = `<style>${CSS12}</style><div class="page" id="page">
 
       <section class="s hero c8" id="hero">
         <div class="aur" id="aur"><i></i><i></i><i></i></div>
-        <div class="hero-top"><div><div class="k">Energi${this.S.name ? ` \xB7 ${esc29(this.S.name)}` : ""}</div><div class="say" id="say">&nbsp;</div></div><span class="chip live" id="live"><span class="dot"></span>Live</span></div>
+        <div class="hero-top"><div><div class="k">Energi${this.S.name ? ` \xB7 ${esc30(this.S.name)}` : ""}</div><div class="say" id="say">&nbsp;</div></div><span class="chip live" id="live"><span class="dot"></span>Live</span></div>
         <div class="hero-grid">
           <div class="col">${ins("sun", "solar", "var(--gold)", "sun", "Solceller")}${ins("grid", "grid", "var(--vio)", "grid", "Elnet")}</div>
           <div class="ring" id="ring">
@@ -94883,7 +95216,7 @@ var ThEnergyCard = class extends HTMLElement {
     c2.style.setProperty("--c", d.off || d.fault ? "var(--red)" : "var(--emer)");
     this.set("invChip", `<span class="dot"></span>${d.off ? "Offline" : d.fault ? "Fejl" : "K\xF8rer normalt"}`);
     const r = (k, v) => `<div class="row"><span>${k}</span><b>${v}</b></div>`;
-    this.set("ctlRows", r("Inverter", `${esc29(this.st("invStatus"))} \xB7 ${kwS(d.inv)}`) + r("Driftsform", nm(this.st("mode"))) + r("Opladning fra elnet", this.st("gridCh") === "on" ? "Tilladt" : "Sl\xE5et fra") + (this.E.maxFeed ? r("Maks. salg til net", kwS(this.n("maxFeed"))) : "") + r("Alarmer", d.alarm === "None" ? "Ingen" : esc29(d.alarm)));
+    this.set("ctlRows", r("Inverter", `${esc30(this.st("invStatus"))} \xB7 ${kwS(d.inv)}`) + r("Driftsform", nm(this.st("mode"))) + r("Opladning fra elnet", this.st("gridCh") === "on" ? "Tilladt" : "Sl\xE5et fra") + (this.E.maxFeed ? r("Maks. salg til net", kwS(this.n("maxFeed"))) : "") + r("Alarmer", d.alarm === "None" ? "Ingen" : esc30(d.alarm)));
   }
   _totals(d) {
     const t = (k, v, u2) => `<div><small>${k}</small><b>${v}<em>${u2}</em></b></div>`, big = (v) => Math.round(v).toLocaleString("da-DK");
@@ -95023,10 +95356,10 @@ var ThEnergySheet = class extends HTMLElement {
     const c2 = this.c, d = c2.calc(), k = this.kind;
     const S = c2.S, kwh3 = c2.batKwh(), solarSub = [S.panels ? `${S.panels} paneler` : "", S.inverterModel || ""].filter(Boolean).join(" \xB7 ");
     const META = {
-      solar: ["Solceller", "var(--gold)", "sun", esc29(solarSub)],
+      solar: ["Solceller", "var(--gold)", "sun", esc30(solarSub)],
       grid: ["Elnet", "var(--vio)", "grid", "EMMA energistyring"],
       battery: ["Batteri", "var(--emer)", "battery", `${c2.layout.batteries}\xD7 LUNA2000 \xB7 ca. ${num12(kwh3, kwh3 % 1 ? 1 : 0)} kWh`],
-      ev: ["Elbil\u2011lader", "var(--rose)", "car", esc29(S.chargerModel || "")],
+      ev: ["Elbil\u2011lader", "var(--rose)", "car", esc30(S.chargerModel || "")],
       control: ["Styring", "var(--gold)", "gear", "\xC6ndringer sendes f\xF8rst, n\xE5r du trykker Anvend"]
     }[k] || ["Detaljer", "var(--gold)", "gear", ""];
     const cell = (l, v, col) => `<div class="cell"><small>${l}</small><b ${col ? `style="color:${col}"` : ""}>${v}</b></div>`;
@@ -95035,11 +95368,11 @@ var ThEnergySheet = class extends HTMLElement {
       const s1 = c2.n("pv1v") * c2.n("pv1a"), s2 = c2.n("pv2v") * c2.n("pv2a");
       body = `<div class="grid">${cell("Produktion nu", kwS(d.pv), "var(--gold)")}${cell("I dag", num12(d.pvDay, 1) + " kWh")}${cell("Denne time", num12(c2.n("hourY"), 2) + " kWh")}${cell("Peak i dag", kwS(c2.n("peak")))}</div>
       <div class="grp">Strenge</div><div class="grid">${cell("Streng 1", kwS(s1), "var(--gold)")}${cell("Streng 1 sp\xE6nding", `${Math.round(c2.n("pv1v"))} V \xB7 ${num12(c2.n("pv1a"), 2)} A`)}${cell("Streng 2", kwS(s2), "var(--gold)")}${cell("Streng 2 sp\xE6nding", `${Math.round(c2.n("pv2v"))} V \xB7 ${num12(c2.n("pv2a"), 2)} A`)}</div>
-      <div class="grp">Inverter</div><div class="grid">${cell("Status", esc29(c2.st("invStatus")), d.fault ? "var(--red)" : "var(--emer)")}${cell("Virkningsgrad", num12(c2.n("eff"), 1) + " %")}${cell("Alarmer", d.alarm === "None" ? "Ingen" : esc29(d.alarm))}${cell("AC\u2011effekt", kwS(d.inv))}</div>
-      <div class="note">${esc29(c2.st("invState"))}</div>`;
+      <div class="grp">Inverter</div><div class="grid">${cell("Status", esc30(c2.st("invStatus")), d.fault ? "var(--red)" : "var(--emer)")}${cell("Virkningsgrad", num12(c2.n("eff"), 1) + " %")}${cell("Alarmer", d.alarm === "None" ? "Ingen" : esc30(d.alarm))}${cell("AC\u2011effekt", kwS(d.inv))}</div>
+      <div class="note">${esc30(c2.st("invState"))}</div>`;
     } else if (k === "grid") body = `<div class="grid">${cell(d.grid > 0 ? "K\xF8ber nu" : "S\xE6lger nu", kwS(d.grid), d.grid > 0 ? "var(--vio)" : "var(--coral)")}${cell("K\xF8bt i dag", num12(d.imp, 1) + " kWh")}${cell("Solgt i dag", num12(d.exp, 1) + " kWh")}${c2.hasPrice ? cell("Elpris nu", num12(d.priceNow, 2) + " kr") : ""}
       ${cell("K\xF8bt i alt", Math.round(c2.n("impTot")).toLocaleString("da-DK") + " kWh")}${cell("Solgt i alt", Math.round(c2.n("expTot")).toLocaleString("da-DK") + " kWh")}${c2.E.co2 ? cell("CO\u2082 i nettet", Math.round(c2.n("co2")) + " g/kWh") : ""}</div>`;
-    else if (k === "battery") body = `<div class="grid">${cell("Ladestand", Math.round(d.soc) + " %", "var(--emer)")}${cell("Effekt", kwS(d.bat))}${cell("Status", c2.st("batStatus") === "Running" ? "K\xF8rer" : esc29(c2.st("batStatus")))}${cell("Driftsform", nm(c2.st("mode")))}
+    else if (k === "battery") body = `<div class="grid">${cell("Ladestand", Math.round(d.soc) + " %", "var(--emer)")}${cell("Effekt", kwS(d.bat))}${cell("Status", c2.st("batStatus") === "Running" ? "K\xF8rer" : esc30(c2.st("batStatus")))}${cell("Driftsform", nm(c2.st("mode")))}
       ${cell("Ladet i dag", num12(d.ch, 1) + " kWh")}${cell("Afladet i dag", num12(d.dis, 1) + " kWh")}${cell("Ladet i alt", Math.round(c2.n("batTotCh")).toLocaleString("da-DK") + " kWh")}${cell("Afladet i alt", Math.round(c2.n("batTotDis")).toLocaleString("da-DK") + " kWh")}</div>
       <button class="btn gold" id="toCtl">\xC5bn styring</button>`;
     else if (k === "ev") body = `<div class="grid">${cell("Status", d.evOn ? "Lader" : "Standby", d.evOn ? "var(--rose)" : "")}${cell("Temperatur", num12(c2.n("evTemp"), 1) + " \xB0C")}${cell("Ladet i alt", Math.round(d.evTot).toLocaleString("da-DK") + " kWh", "var(--rose)")}${c2.hasPrice ? cell("Elpris nu", num12(d.priceNow, 2) + " kr") : ""}</div>
@@ -95453,11 +95786,11 @@ register("fb-energy-battery-card", EnergyBatteryCard, "Jeres batteri", "Batterin
 var EnergyTodayCard = class extends EnergyCard {
   render() {
     if (!this.config) return;
-    const rows = [["solar_today", "Fra solcellerne", "Str\xF8m, solcellerne har produceret", "white-balance-sunny", "solar"], ["home_today", "Brugt i huset", "Husets samlede str\xF8mforbrug", "home-outline", "home"], ["bought_today", "Hentet fra elnettet", "Str\xF8m, der er k\xF8bt til anl\xE6gget", "transmission-tower-import", "grid"], ["sold_today", "Sendt til elnettet", "Str\xF8m, der er leveret til elnettet", "transmission-tower-export", "export"]];
-    const values = rows.map((r) => this.read(r[0], "energy")), max = Math.max(1, ...values.filter((v) => v !== null));
+    const rows2 = [["solar_today", "Fra solcellerne", "Str\xF8m, solcellerne har produceret", "white-balance-sunny", "solar"], ["home_today", "Brugt i huset", "Husets samlede str\xF8mforbrug", "home-outline", "home"], ["bought_today", "Hentet fra elnettet", "Str\xF8m, der er k\xF8bt til anl\xE6gget", "transmission-tower-import", "grid"], ["sold_today", "Sendt til elnettet", "Str\xF8m, der er leveret til elnettet", "transmission-tower-export", "export"]];
+    const values = rows2.map((r) => this.read(r[0], "energy")), max = Math.max(1, ...values.filter((v) => v !== null));
     const date3 = (/* @__PURE__ */ new Date()).toLocaleDateString("da-DK", { day: "numeric", month: "long", timeZone: "Europe/Copenhagen" });
     this.mount(`<ha-card><div class="pad"><div class="head"><div><div class="eyebrow">${escape(date3)} \xB7 siden midnat</div><h2>${escape(this.config.title || "Dagens str\xF8m i tal")}</h2></div><span class="head-icon">${icon6("calendar-today")}</span></div><p>Her kan I se, hvor meget str\xF8m der er produceret og brugt i dag.</p>
-      <div class="rows">${rows.map(([key2, label2, caption, mdi, color], i) => `<button class="row ${color}" data-entity="${escape(this.config.entities[key2])}" aria-label="${label2}: ${values[i] === null ? "m\xE5ling mangler" : `${number2(values[i], 2)} kilowatttimer`}. \xC5bn m\xE5ling."><span class="row-icon">${icon6(mdi)}</span><span class="row-content"><span class="row-top"><strong>${label2}</strong><span class="amount">${number2(values[i], 2)} <small>kWh</small></span></span><span class="caption">${caption}</span><span class="bar"><span style="width:${values[i] === null ? 0 : Math.max(0, Math.min(100, values[i] / max * 100))}%"></span></span></span></button>`).join("")}</div>
+      <div class="rows">${rows2.map(([key2, label2, caption, mdi, color], i) => `<button class="row ${color}" data-entity="${escape(this.config.entities[key2])}" aria-label="${label2}: ${values[i] === null ? "m\xE5ling mangler" : `${number2(values[i], 2)} kilowatttimer`}. \xC5bn m\xE5ling."><span class="row-icon">${icon6(mdi)}</span><span class="row-content"><span class="row-top"><strong>${label2}</strong><span class="amount">${number2(values[i], 2)} <small>kWh</small></span></span><span class="caption">${caption}</span><span class="bar"><span style="width:${values[i] === null ? 0 : Math.max(0, Math.min(100, values[i] / max * 100))}%"></span></span></span></button>`).join("")}</div>
       <details class="help"><summary>Hvorfor er k\xF8bt str\xF8m og forbrug forskellige?</summary><p>Str\xF8m fra elnettet kan ogs\xE5 lade batteriet op. Og str\xF8m fra batteriet kan bruges i huset senere. Derfor beh\xF8ver dagens k\xF8b og husets forbrug ikke v\xE6re ens.</p><p><b>kWh</b> er en m\xE6ngde str\xF8m: Et apparat p\xE5 1.000 W, som k\xF8rer en time, bruger 1 kWh. S\xF8jlerne sammenligner de fire m\xE6ngder og er ikke procentdele af en samlet m\xE6ngde.</p></details></div><div class="footer"><span>Tryk p\xE5 et tal for flere detaljer</span><span>Tallene vokser i l\xF8bet af dagen</span></div></ha-card>`, `
       .rows{margin-top:18px}.row{display:flex;gap:15px;width:100%;padding:20px 0;text-align:left;align-items:center;border-bottom:1px solid var(--fb-line);--row-color:#875a08}.row:last-child{border:0}.row-icon{width:47px;height:47px;border-radius:15px;display:grid;place-items:center;background:#fff1d2;color:var(--row-color);flex:none;--mdc-icon-size:27px}.row-content{display:block;min-width:0;flex:1}.row-top{display:flex;justify-content:space-between;align-items:baseline;gap:15px;flex-wrap:wrap}.row-top strong{font-size:19px;line-height:1.35}.amount{font-size:28px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.6px}.amount small{font-size:15px;letter-spacing:0}.caption{display:block;font-size:15px;color:var(--fb-muted);margin-top:5px;line-height:1.4}.bar{display:block;height:6px;background:#e5eae7;border-radius:5px;margin-top:13px;overflow:hidden}.bar>span{display:block;height:100%;background:var(--row-color);border-radius:5px;transition:width 1s ease}.home{--row-color:#9e4724}.home .row-icon{background:#f8e8de}.grid{--row-color:#245e95}.grid .row-icon{background:#e9f1fa}.export{--row-color:#176b58}.export .row-icon{background:#e5f3eb}@container(max-width:430px){.row{gap:12px;padding:19px 0}.row-top{gap:5px}.row-top strong{font-size:18px}.amount{font-size:26px}.row-icon{width:40px;height:40px}.caption{font-size:14px}}
     `);
@@ -95475,11 +95808,11 @@ var nf3 = (d = 0) => new Intl.NumberFormat("da-DK", { maximumFractionDigits: d, 
 var fmt18 = (n, d = 0) => n == null || !Number.isFinite(n) ? "\u2013" : nf3(d).format(n);
 var pct6 = (a, b) => b > 0 && a != null ? (a - b) / b * 100 : null;
 var fmtPct3 = (p) => p == null ? "\u2013" : `${p > 0 ? "+" : p < 0 ? "\u2212" : ""}${nf3(0).format(Math.abs(p))} %`;
-var esc30 = (s) => String(s ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
-function buildSeries2(rows) {
+var esc31 = (s) => String(s ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
+function buildSeries2(rows2) {
   const years = {};
   let latest = null;
-  for (const r of rows || []) {
+  for (const r of rows2 || []) {
     const d = new Date(r.start);
     const y = d.getFullYear();
     const m = d.getMonth();
@@ -95743,7 +96076,7 @@ var HaElforbrugHistorikCard = class extends HTMLElement {
       this._ref("years").innerHTML = "";
       this._ref("note").textContent = "";
       this._ready = false;
-      chart.innerHTML = !this.config.entity ? `<div class="state">V\xE6lg en energisensor (<b>entity</b>) i kortets ops\xE6tning.</div>` : `<div class="state">${this._error ? `Kunne ikke hente historikken (${esc30(this._error)}).` : `Ingen statistik endnu for <b>${esc30(this.config.entity)}</b>.`}</div>`;
+      chart.innerHTML = !this.config.entity ? `<div class="state">V\xE6lg en energisensor (<b>entity</b>) i kortets ops\xE6tning.</div>` : `<div class="state">${this._error ? `Kunne ikke hente historikken (${esc31(this._error)}).` : `Ingen statistik endnu for <b>${esc31(this.config.entity)}</b>.`}</div>`;
       return;
     }
     if (!this._sel) this._sel = new Set(years.slice(-3));
@@ -95872,17 +96205,17 @@ var HaElforbrugHistorikCard = class extends HTMLElement {
   }
   _tip(host, g, values, month, gw, pad8) {
     const tip = host.querySelector(".tip");
-    const rows = values[g].filter((d) => d.v != null);
-    if (!rows.length) {
+    const rows2 = values[g].filter((d) => d.v != null);
+    if (!rows2.length) {
       tip.hidden = true;
       return;
     }
-    const title = month ? MONTHS_LONG4[g] : `${rows[0].y}${rows[0].partial ? ` (til og med ${MONTHS_LONG4[(/* @__PURE__ */ new Date()).getMonth() - 1] || "\u2014"})` : ""}`;
+    const title = month ? MONTHS_LONG4[g] : `${rows2[0].y}${rows2[0].partial ? ` (til og med ${MONTHS_LONG4[(/* @__PURE__ */ new Date()).getMonth() - 1] || "\u2014"})` : ""}`;
     const prevOf = (d) => month ? this._series.years[d.y - 1]?.[g] : this._series.years[d.y - 1] ? this._series.years[d.y - 1].reduce((s, x) => s + (x ?? 0), 0) : null;
-    tip.innerHTML = `<h4>${esc30(title)}</h4>` + [...rows].reverse().map((d) => {
+    tip.innerHTML = `<h4>${esc31(title)}</h4>` + [...rows2].reverse().map((d) => {
       const dd = !d.partial && month ? pct(d.v, prevOf(d)) : null;
       return `<div class="row" style="--yc:${this._color(d.y)}"><i></i><span class="nm">${d.y}${d.partial ? "*" : ""}</span><span class="v num">${fmt18(d.v)} kWh</span><span class="dd num">${dd == null ? "" : fmtPct3(dd)}</span></div>`;
-    }).join("") + (rows.some((d) => d.partial) ? `<div class="note" style="margin-top:4px">* forel\xF8big</div>` : "");
+    }).join("") + (rows2.some((d) => d.partial) ? `<div class="note" style="margin-top:4px">* forel\xF8big</div>` : "");
     tip.hidden = false;
     const cx = pad8.l + gw * g + gw / 2;
     const tw3 = tip.offsetWidth || 180;
@@ -97947,7 +98280,7 @@ function rainInsight(hourly2, unit) {
   const sum2 = values.reduce((a, b) => a + b, 0), chance = Math.max(...chances);
   return sum2 < 0.2 && chance < 30 ? "Lav regnrisiko de n\xE6ste 6 timer" : sum2 < 0.2 ? "Der kan komme byger de n\xE6ste timer" : `${F(sum2, 1)} mm regn i prognosen for de n\xE6ste 6 timer`;
 }
-var CSS12 = `
+var CSS13 = `
  :host{display:block;min-width:0;container-type:inline-size;font-family:var(--primary-font-family,system-ui),sans-serif;--wx-ink:var(--primary-text-color,#182b36);--wx-muted:color-mix(in srgb,var(--primary-text-color,#182b36) 76%,transparent);--wx-line:color-mix(in srgb,var(--primary-text-color,#182b36) 15%,transparent);--wx-blue:var(--primary-color,#1485cd);--wx-sun:var(--warning-color,#efa92f);--wx-green:var(--success-color,#0ba57c);--wx-tint:color-mix(in srgb,var(--primary-text-color,#182b36) 4%,transparent);color:var(--wx-ink)}
  *{box-sizing:border-box}ha-card{display:block;color:var(--wx-ink);background:var(--ha-card-background,var(--card-background-color,#f3f6f8));border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--wx-line));border-radius:var(--ha-card-border-radius,24px);box-shadow:var(--ha-card-box-shadow);overflow:clip}
  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--wx-blue);outline-offset:3px;border-radius:10px}button:disabled{cursor:default;opacity:.5}ha-icon{--mdc-icon-size:24px;flex:none}
@@ -98208,9 +98541,9 @@ var MRWeatherStudioCard = class extends HTMLElement {
   _chart() {
     const hours = this._hours(24), unit = this._metric === "temperature" ? "\xB0C" : this._metric === "rain" ? "mm" : "m/s";
     if (hours.length < 2) return `<div class="empty">${this._fetching ? "Henter timeprognosen\u2026" : "Der er endnu ikke nok prognosepunkter til grafen."}</div>`;
-    const values = hours.map((h) => this._chartValue(h)), valid2 = values.filter((v) => v !== null);
-    if (!valid2.length) return '<div class="empty">Denne m\xE5ling findes ikke i timeprognosen.</div>';
-    const min = this._metric === "temperature" ? Math.floor(Math.min(...valid2) - 2) : 0, max = this._metric === "temperature" ? Math.ceil(Math.max(...valid2) + 2) : Math.max(1, Math.max(...valid2) * 1.2), span2 = Math.max(1, max - min);
+    const values = hours.map((h) => this._chartValue(h)), valid3 = values.filter((v) => v !== null);
+    if (!valid3.length) return '<div class="empty">Denne m\xE5ling findes ikke i timeprognosen.</div>';
+    const min = this._metric === "temperature" ? Math.floor(Math.min(...valid3) - 2) : 0, max = this._metric === "temperature" ? Math.ceil(Math.max(...valid3) + 2) : Math.max(1, Math.max(...valid3) * 1.2), span2 = Math.max(1, max - min);
     const xy = (value, i) => [i / (hours.length - 1) * 640, 10 + (max - value) / span2 * 175];
     this._chartData = { hours, values, xy, min, max, unit };
     this._hour = Math.max(0, Math.min(hours.length - 1, this._hour));
@@ -98308,7 +98641,7 @@ var MRWeatherStudioCard = class extends HTMLElement {
   _render() {
     if (!this._c) return;
     if (!this._c.weather_entity) {
-      this._shell.innerHTML = `<style>${CSS12}</style><ha-card><div class="masthead"><div><div class="brand"><i></i> MRDonnii \xB7 Vejr Studio</div><h2>${E(this._c.title)}</h2><p>V\xE6lg en vejr-entitet (weather_entity) i kortets indstillinger.</p></div></div></ha-card>`;
+      this._shell.innerHTML = `<style>${CSS13}</style><ha-card><div class="masthead"><div><div class="brand"><i></i> MRDonnii \xB7 Vejr Studio</div><h2>${E(this._c.title)}</h2><p>V\xE6lg en vejr-entitet (weather_entity) i kortets indstillinger.</p></div></div></ha-card>`;
       return;
     }
     this._syncMotion();
@@ -98320,7 +98653,7 @@ var MRWeatherStudioCard = class extends HTMLElement {
     }
     const c2 = this._current(), sun = this._sun(), loc = locationText(this._c, this._hass), tabLabel = TABS4.find((t) => t[0] === this._tab)?.[1] || "Overblik";
     const body = this._tab === "overview" ? this._overview() : this._tab === "hourly" ? this._hourlyPanel() : this._tab === "radar" ? this._radarPanel() : this._detailsPanel();
-    this._shell.innerHTML = `<style>${CSS12}</style><ha-card><div class="masthead"><div><div class="brand"><i></i> MRDonnii \xB7 DMI${loc ? ` \xB7 ${E(loc)}` : ""}</div><h2>${E(this._c.title)}</h2></div><div class="actions"><button class="action" data-action="motion" data-focus="motion" aria-pressed="${this._motion && !this._reduced.matches}" ${this._reduced.matches ? "disabled" : ""} title="${this._reduced.matches ? "Systemets indstilling for reduceret bev\xE6gelse respekteres." : ""}">${ICON4(this._motion ? "pause" : "play")}${this._reduced.matches ? "Rolig visning" : this._motion ? "Rolig visning" : "Animationer"}</button><button class="action" data-action="refresh" data-focus="refresh" ${this._fetching ? "disabled" : ""}>${ICON4("refresh")}${this._fetching ? "Henter\u2026" : "Opdater"}</button></div></div>${this._warnings()}${this._hero()}${this._insights()}<div class="tabs" role="tablist" aria-label="V\xE6lg del af vejroversigten">${TABS4.map(([id, label2, mdi]) => `<button class="tab" id="wx-tab-${id}" role="tab" data-tab="${id}" data-focus="tab-${id}" aria-selected="${id === this._tab}" aria-controls="wx-panel" tabindex="${id === this._tab ? "0" : "-1"}">${ICON4(mdi)}${label2}</button>`).join("")}</div><div class="body" id="wx-panel" role="tabpanel" aria-label="${tabLabel}" aria-labelledby="wx-tab-${this._tab}">${body}${this._forecastError ? `<div class="error">${E(this._forecastError)}</div>` : ""}</div><div class="footer"><span>${ICON4("map-marker-outline")}${loc ? `${E(loc)} \xB7 ` : ""}${sun.night ? "Nat" : "Dag"}</span><span>${ICON4("information-outline")}DMI-m\xE5linger og prognose \xB7 satellit fra EUMETSAT</span></div></ha-card>`;
+    this._shell.innerHTML = `<style>${CSS13}</style><ha-card><div class="masthead"><div><div class="brand"><i></i> MRDonnii \xB7 DMI${loc ? ` \xB7 ${E(loc)}` : ""}</div><h2>${E(this._c.title)}</h2></div><div class="actions"><button class="action" data-action="motion" data-focus="motion" aria-pressed="${this._motion && !this._reduced.matches}" ${this._reduced.matches ? "disabled" : ""} title="${this._reduced.matches ? "Systemets indstilling for reduceret bev\xE6gelse respekteres." : ""}">${ICON4(this._motion ? "pause" : "play")}${this._reduced.matches ? "Rolig visning" : this._motion ? "Rolig visning" : "Animationer"}</button><button class="action" data-action="refresh" data-focus="refresh" ${this._fetching ? "disabled" : ""}>${ICON4("refresh")}${this._fetching ? "Henter\u2026" : "Opdater"}</button></div></div>${this._warnings()}${this._hero()}${this._insights()}<div class="tabs" role="tablist" aria-label="V\xE6lg del af vejroversigten">${TABS4.map(([id, label2, mdi]) => `<button class="tab" id="wx-tab-${id}" role="tab" data-tab="${id}" data-focus="tab-${id}" aria-selected="${id === this._tab}" aria-controls="wx-panel" tabindex="${id === this._tab ? "0" : "-1"}">${ICON4(mdi)}${label2}</button>`).join("")}</div><div class="body" id="wx-panel" role="tabpanel" aria-label="${tabLabel}" aria-labelledby="wx-tab-${this._tab}">${body}${this._forecastError ? `<div class="error">${E(this._forecastError)}</div>` : ""}</div><div class="footer"><span>${ICON4("map-marker-outline")}${loc ? `${E(loc)} \xB7 ` : ""}${sun.night ? "Nat" : "Dag"}</span><span>${ICON4("information-outline")}DMI-m\xE5linger og prognose \xB7 satellit fra EUMETSAT</span></div></ha-card>`;
     if (oldFrame) {
       const replacement = this._shell.querySelector(".map-iframe");
       if (replacement && replacement.src === oldFrame.src) {
@@ -98639,9 +98972,9 @@ function onDashboardTick(fn, { interval = 1500 } = {}) {
   return () => subscribers.delete(fn);
 }
 function activatorHtml(title, lines) {
-  const esc31 = (v) => String(v ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
+  const esc32 = (v) => String(v ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
   return `<style>:host{display:block}.note{border:1px dashed var(--divider-color,#888);border-radius:12px;padding:10px 12px;font:13px/1.45 var(--ha-font-family-body,system-ui,sans-serif);color:var(--secondary-text-color,#999)}.note b{color:var(--primary-text-color,#ddd)}</style>
-<div class="note"><b>${esc31(title)}</b>${lines.map((l) => `<br>${esc31(l)}`).join("")}</div>`;
+<div class="note"><b>${esc32(title)}</b>${lines.map((l) => `<br>${esc32(l)}`).join("")}</div>`;
 }
 function activatorCardClass({ title, lines, stub }) {
   return class extends HTMLElement {
