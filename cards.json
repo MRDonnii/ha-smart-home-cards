@@ -77,6 +77,13 @@
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   },
   {
+    "slug": "th-tesla-front-card",
+    "name": "TH Tesla Front Card",
+    "filename": "th-tesla-front-card.js",
+    "category": "Devices and controls",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
     "slug": "ha-ev-simple-card",
     "name": "HA EV Simple Card",
     "filename": "ha-ev-simple-card.js",

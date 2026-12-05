@@ -1,0 +1,892 @@
+// th-tesla-front-card: the car and its charge plan as one front page card (Claude AI, 2026-12-05).
+//
+// One glass surface no taller than ha-tesla-glance-card (130 px on a phone, 138 px on a PC): the battery ring, what the
+// car does and when it is done, a small photo of the car with the animated cable, and below it two faces in the same
+// space: "Plan" (a mini timeline over tonight's prices with the planned blocks, a now marker and the Klar kl. line, the
+// savings hint and Lad nu / Stop / Følg planen / Plan) and "Bil" (lock, sentry, inside temperature and the consumption
+// numbers). Swipe, the dots or the wheel switch faces; the card picks the face that matters in each state.
+//
+// Lad nu, Stop and Følg planen take a second tap within a few seconds, and while EV Ledger holds Lad nu / Pause until
+// the car is unplugged another plan asks first, in the charge sheet's words (shared/ev-charge-sheet.js). Following the
+// plan is always the default: the card never turns "Vent med resten" or "Vent på billigere dag" on; it points to the
+// sheet, where those choices live. A tap on the card opens the sheet while the car is plugged in at home (a long press
+// opens it at any time), else the car's page.
+//
+// Built once and updated in place (no innerHTML redraws). The timeline's bars, blocks and ticks are keyed elements, so a
+// new plan morphs into place. Entry: count-up, ring and bars drawn in (shared/entry-anim.js). Endless motion only while
+// it charges or waits for a plan, never when idle, and none for prefers-reduced-motion or the entry-anim kill switch.
+import { openChargeSheet, sheetConfig, sheetHoldAsk, sheetHoldInfo, sheetHoldLine, sheetIds, sheetLimit, sheetModeLabel, sheetSaving, sheetWhen, SHEET_ARM_MS } from "../../shared/ev-charge-sheet.js";
+import { animOn, EASE, onEnter, paint, popIn, reveal, waveDelay } from "../../shared/entry-anim.js";
+
+const TF_TAG = "th-tesla-front-card";
+const TF_VERSION = "0.1.0";
+const TF_PENDING_MS = 8000;
+const TF_HOLD_MS = 550;
+const H = 3600000;
+const DEAD = new Set(["unavailable", "unknown", "none", ""]);
+const RING_R = 20;
+const RING_C = 2 * Math.PI * RING_R;
+
+const num = (v) => { const n = Number.parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
+const fmt = (v, d = 0) => (Number.isFinite(v) ? v.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "–");
+const hm = (t) => new Date(t).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/** "5 t 49 min", "25 min" or "" for a span in ms. */
+export function tfDuration(ms) {
+  if (!(ms > 0)) return "";
+  const m = Math.round(ms / 60000);
+  return m >= 60 ? `${Math.floor(m / 60)} t${m % 60 ? ` ${m % 60} min` : ""}` : `${Math.max(1, m)} min`;
+}
+
+/** "i nat", "i morgen", "fre" or "" (today), seen from `now`. */
+function tfDay(t, now) {
+  return sheetWhen(t, now).replace(/\s*kl\.\s*\d\d.\d\d$/, "");
+}
+
+/** The cheapest `hours` long run of price slots from now: { t, e, p } or null. */
+export function tfCheapest(prices, minutes = 15, now = Date.now(), hours = 3) {
+  const slot = minutes * 60000; const list = prices.filter((x) => x.t + slot > now);
+  const n = Math.max(1, Math.round((hours * H) / slot));
+  if (list.length < n) return null;
+  let best = null;
+  for (let i = 0; i + n <= list.length; i++) {
+    if (list[i + n - 1].t - list[i].t > (n - 1) * slot + 60000) continue;
+    let s = 0; for (let k = i; k < i + n; k++) s += list[k].p;
+    if (!best || s / n < best.p - 1e-9) best = { t: list[i].t, e: list[i + n - 1].t + slot, p: s / n };
+  }
+  return best;
+}
+
+/** The config with the popup's photos and plan select filled in, and EV Ledger's ids. */
+export function tfConfig(config = {}) {
+  const p = config.popup || {}; const photos = p.vehicle?.photos || {}; const e = p.entities || {};
+  const c = { name: "Bil", ...config };
+  c.name = config.name || p.name || "Bil";
+  c.smart_charge = config.smart_charge || p.smart_charge || config.charge_plan?.mode || "";
+  c.image = config.image || photos.parked || "";
+  c.image_charging = config.image_charging || photos.charging || "";
+  c.cable = config.cable || photos.cable || null;
+  c.charger_power = config.charger_power || e.charger_power || "";
+  c.charger_mode = config.charger_mode || config.charge_plan?.charger_mode || e.charger_mode || "";
+  c.navigation_path = config.navigation_path || p.navigation_path || "";
+  c.ids = { ...(sheetIds(c.smart_charge) || {}), ...(config.plan_entities || {}) };
+  return c;
+}
+
+/** Everything the card shows, read once per update. */
+export function tfModel(hass, cfg, now = Date.now()) {
+  const S = (id) => (id ? hass?.states?.[id] : undefined);
+  const V = (id) => { const s = S(id)?.state; return s == null || DEAD.has(String(s).toLowerCase()) ? "" : String(s); };
+  const N = (id) => num(V(id));
+  const ids = cfg.ids || {};
+  const statusObj = S(ids.status); const sa = statusObj?.attributes || {};
+  const status = V(ids.status);
+  const mode = V(ids.mode);
+  const modeAttrs = S(ids.mode)?.attributes || {};
+  const est = sa.battery_level_estimated === true && Number.isFinite(num(sa.battery_level));
+  const soc = est ? num(sa.battery_level) : N(cfg.battery);
+  const range = N(cfg.range);
+  const where = V(cfg.location);
+  const home = where ? where === "home" : sa.car_at_home !== false;
+  const placeName = where === "not_home" ? "Ude" : where && where !== "home" ? (S(`zone.${where.toLowerCase().replace(/\s+/g, "_")}`)?.attributes?.friendly_name || where) : "";
+  const chMode = V(cfg.charger_mode);
+  const plugged = ["on", "true", "connected"].includes(V(cfg.plugged).toLowerCase()) || (home && (chMode.startsWith("connected_") || (statusObj && sa.car_plugged_in === true)));
+  const kwOf = (id) => { const o = S(id); const v = num(o?.state); if (!Number.isFinite(v)) return NaN; return String(o.attributes?.unit_of_measurement || "").toLowerCase() === "w" || v > 400 ? v / 1000 : v; };
+  const kw = home ? kwOf(cfg.charger_power) : kwOf(cfg.away_charger_power || cfg.charger_power);
+  const chRaw = V(cfg.charging).toLowerCase();
+  const charging = (home && status === "charging") || ["on", "charging", "true", "starting"].includes(chRaw) || (plugged && kw > 0.3 && status !== "paused");
+  const added = N(home ? cfg.energy_added : (cfg.away_energy_added || cfg.energy_added));
+  const plan = S(ids.start); const pa = plan?.attributes || {};
+  const blocks = (Array.isArray(pa.blocks) ? pa.blocks : []).map((b) => ({ t: Date.parse(b.start), e: Date.parse(b.end), kwh: num(b.kwh), cost: num(b.cost) }))
+    .filter((b) => Number.isFinite(b.t) && Number.isFinite(b.e) && b.e > now).sort((a, b) => a.t - b.t);
+  const prices = (Array.isArray(pa.prices) ? pa.prices : []).map((x) => ({ t: Date.parse(x?.t ?? x?.start), p: num(x?.p ?? x?.price) }))
+    .filter((x) => Number.isFinite(x.t) && Number.isFinite(x.p)).sort((a, b) => a.t - b.t);
+  const minutes = num(pa.slot_minutes) || 15;
+  let target = N(ids.target);
+  if (!Number.isFinite(target)) target = Number.isFinite(num(cfg.target_soc)) ? num(cfg.target_soc) : N(cfg.target_soc);
+  const hold = sheetHoldInfo(sa);
+  const atHome = home && plugged;
+  const limit = atHome ? sheetLimit(pa, { soc, mode, wait: V(ids.wait), limit: V(ids.limit), now }) : null;
+  const aim = limit?.waiting && Number.isFinite(limit.reach) && limit.reach > soc ? limit.reach : target;
+  const ownNow = mode === "now" || hold?.mode === "now";
+  const saving = !atHome || (charging && !ownNow) ? null
+    : sheetSaving({ plan, costState: S(ids.cost), energy: V(ids.energy), now, kw: kw > 0.5 ? kw : (num(cfg.max_kw) || 11), mode, charging: charging && ownNow });
+  const finishRaw = Date.parse(V(cfg.charge_finish)); const endT = Date.parse(V(ids.end));
+  const lastEnd = blocks.length ? Math.max(...blocks.map((b) => b.e)) : NaN;
+  const pauses = blocks.length > 1;
+  const finishT = charging
+    ? (home && pauses ? lastEnd : finishRaw > now ? finishRaw : endT > now ? endT : lastEnd)
+    : (Number.isFinite(lastEnd) ? lastEnd : endT > now ? endT : NaN);
+  const deadline = Date.parse(pa.deadline); const trip = Date.parse(V(ids.trip));
+  const tripFirst = trip > now && (!(deadline > now) || trip <= deadline + 60000);
+  const readyT = tripFirst ? trip : deadline > now ? deadline : NaN;
+  const goal = Number.isFinite(num(pa.deadline_target)) ? num(pa.deadline_target) : target;
+  const gear = V(cfg.shift_state).toUpperCase();
+  const driving = !charging && ["D", "R", "N"].includes(gear);
+  let state;
+  if (driving) state = "driving";
+  else if (!home) state = charging ? "away_charging" : "away";
+  else if (!plugged) state = "unplugged";
+  else if (charging) state = "charging";
+  else if (mode === "off" || status === "paused") state = "paused";
+  else if (status === "done" || (!blocks.length && !limit && Number.isFinite(soc) && Number.isFinite(target) && soc >= target - 0.5)) state = "done";
+  else state = "waiting";
+  const followTo = hold?.back || (modeAttrs.default_mode && !["now", "off"].includes(modeAttrs.default_mode) ? modeAttrs.default_mode : "") || "smart";
+  return {
+    state, status, mode, hold, home, plugged, charging, driving, gear, soc, est, range, rangeUnit: S(cfg.range)?.attributes?.unit_of_measurement || "km",
+    kw, added, target, aim, limit, saving, blocks, prices, minutes, priceLimit: num(pa.price_limit), cost: N(ids.cost), energy: N(ids.energy),
+    next: blocks.find((b) => b.t > now) || null, running: blocks.find((b) => b.t <= now && b.e > now) || null, finishT, readyT,
+    readyKind: tripFirst ? "Afgang" : "Klar", goal, placeName, followTo, hasPlan: !!ids.mode && !!S(ids.mode),
+    lock: V(cfg.lock), sentry: V(cfg.sentry) === "on", inside: N(cfg.inside_temperature),
+    today: N(cfg.energy_today), todayCost: N(cfg.cost_today), month: N(cfg.energy_month), costKm: N(cfg.cost_per_km), eff: N(cfg.efficiency),
+    cheap: state === "unplugged" ? tfCheapest(prices, minutes, now) : null,
+  };
+}
+
+/** The texts at the top: chip, tone, title, line under it and the time to the right. */
+export function tfTexts(m, now = Date.now()) {
+  const pct = (v) => `${Math.round(v)} %`;
+  const range = Number.isFinite(m.range) ? `${fmt(m.range)} ${m.rangeUnit}` : "";
+  const toAim = Number.isFinite(m.soc) && Number.isFinite(m.aim) && m.aim > m.soc + 0.5 ? `${pct(m.soc)} → ${pct(m.aim)}` : "";
+  const goalNote = Number.isFinite(m.aim) && Number.isFinite(m.target) && Math.abs(m.aim - m.target) > 0.5 ? `mål ${pct(m.target)}` : "";
+  const line = (...xs) => xs.filter(Boolean).join(" · ");
+  const time = (label, t, sub) => (Number.isFinite(t) && t > now - 60000 ? { label, value: hm(t), sub: sub ?? (t > now ? `om ${tfDuration(t - now)}` : "") } : null);
+  const ready = time(`${m.readyKind} kl.`, m.readyT, Number.isFinite(m.goal) ? `${tfDay(m.readyT, now) || "i dag"} · ${pct(m.goal)}` : tfDay(m.readyT, now));
+  let o;
+  switch (m.state) {
+    case "charging": {
+      const full = !Number.isFinite(m.aim) || m.aim >= 99.5;
+      o = { chip: "Lader", tone: "chg", title: "Lader nu", kw: m.kw, sub: line(range, toAim, goalNote),
+        time: time(m.blocks.length > 1 ? "Færdig kl." : full ? "Fuld kl." : "Færdig kl.", m.finishT) || ready };
+      break;
+    }
+    case "waiting": {
+      const asks = m.status === "awaiting_confirmation"; const manual = m.mode === "manual";
+      const title = asks ? "Planen venter på dig" : manual ? "Du styrer laderen selv" : m.next ? `Lader om ${tfDuration(m.next.t - now)}` : m.limit?.waiting ? "Venter med resten" : "Venter på planen";
+      const n = m.blocks.length; const until = Number.isFinite(m.finishT) ? `til ${hm(m.finishT)}` : "";
+      o = { chip: asks ? "Venter på dig" : manual ? "Manuel" : "Venter på billig strøm", tone: asks ? "warn" : "info", title, sub: line(range, toAim, goalNote, m.next && m.cost > 0 ? `ca. ${fmt(m.cost)} kr` : ""),
+        time: (m.next && time("Starter", m.next.t, line(tfDay(m.next.t, now), n > 1 ? `${n} perioder` : until))) || ready };
+      break;
+    }
+    case "paused":
+      o = { chip: "På pause", tone: "warn", title: "Ladningen holder pause", sub: m.hold ? sheetHoldLine(m.hold) : line(range, m.next ? `planen ville starte ${sheetWhen(m.next.t, now)}` : "tryk Lad nu for at starte"),
+        time: (m.next && time("Plan", m.next.t)) || ready };
+      break;
+    case "done":
+      o = { chip: "Fyldt", tone: "good", title: Number.isFinite(m.soc) ? `Fyldt til ${pct(m.soc)}` : "Fyldt til målet", sub: line(range, "klar til at køre"), time: ready };
+      break;
+    case "unplugged": {
+      const low = Number.isFinite(m.soc) && m.soc < 30;
+      o = { chip: "Ikke sat i", tone: low ? "warn" : "idle", title: low ? "Lavt batteri – sæt bilen i" : "Parkeret hjemme", sub: line(range, "ikke sat i"),
+        time: m.cheap ? { label: "Billigst", value: hm(m.cheap.t), sub: `${tfDay(m.cheap.t, now) || "i dag"} · ${fmt(m.cheap.p, 2)} kr` } : null };
+      break;
+    }
+    case "away_charging":
+      o = { chip: "Lader ude", tone: "chg", title: "Lader ude", kw: m.kw, sub: line(range, m.placeName), time: time("Fuld kl.", m.finishT) };
+      break;
+    case "driving":
+      o = { chip: m.gear === "R" ? "Bakker" : m.gear === "N" ? "Neutral" : "Kører", tone: "info", title: m.gear === "R" ? "Bakker" : m.gear === "N" ? "Står i neutral" : "Kører", sub: line(range, m.placeName), time: null };
+      break;
+    default:
+      o = { chip: "Ude", tone: "idle", title: m.placeName && m.placeName !== "Ude" ? m.placeName : "Parkeret ude", sub: line(range, m.lock === "locked" ? "låst" : m.lock ? "ulåst" : ""), time: null };
+  }
+  if (Number.isFinite(m.soc) && m.soc < 20 && !["charging", "away_charging"].includes(m.state)) o.tone = "crit";
+  return o;
+}
+
+/** The line under the timeline (one sentence, the most useful first) and its tone. */
+export function tfInfo(m) {
+  if (m.limit) {
+    const kwh = `${fmt(m.limit.above, m.limit.above < 10 ? 1 : 0)} kWh`; const save = Number.isFinite(m.limit.saving) && m.limit.saving >= 1 ? ` · spar ca. ${fmt(m.limit.saving)} kr` : "";
+    return { tone: "warn", icon: "mdi:timer-sand", text: m.limit.waiting ? `Venter med ${kwh} til ${m.limit.when}${save}` : `Vent med de sidste ${kwh}?${save}`, full: m.limit.text, sheet: true };
+  }
+  if (m.hold) return { tone: "info", icon: m.hold.mode === "now" ? "mdi:lightning-bolt" : "mdi:pause", text: m.hold.unplug ? `${m.hold.label}, til bilen tages fra` : `${m.hold.label} er valgt af dig`, full: sheetHoldLine(m.hold), sheet: true };
+  if (m.saving) return { tone: "good", icon: "mdi:piggy-bank-outline", text: m.saving.text, sheet: true };
+  if (m.state === "charging" && Number.isFinite(m.added)) return { tone: "chg", icon: "mdi:battery-charging", text: [`+${fmt(m.added, 1)} kWh ladet`, Number.isFinite(m.cost) && m.cost > 0 ? `${fmt(m.cost)} kr i planen` : ""].filter(Boolean).join(" · ") };
+  if (m.blocks.length && Number.isFinite(m.energy) && m.energy > 0) return { tone: "idle", icon: "mdi:calendar-clock", text: [`${fmt(m.energy, 1)} kWh`, Number.isFinite(m.cost) && m.cost > 0 ? `ca. ${fmt(m.cost)} kr` : "", m.cost > 0 ? `snit ${fmt(m.cost / m.energy, 2)} kr/kWh` : ""].filter(Boolean).join(" · ") };
+  if (m.state === "done") return { tone: "good", icon: "mdi:check-circle-outline", text: "Batteriet er fyldt til målet" };
+  if (m.state === "unplugged" && m.cheap) return { tone: "idle", icon: "mdi:power-plug-outline", text: `Sæt bilen i – billigst ${sheetWhen(m.cheap.t)} til ${hm(m.cheap.e)}` };
+  return null;
+}
+
+/** The buttons in the plan face, primary first. */
+export function tfActions(m) {
+  if (!m.hasPlan || !m.home || !m.plugged) return [];
+  const out = [];
+  if (m.charging) { out.push("off"); if (m.mode === "now") out.push("follow"); }
+  else if (m.state === "paused") { out.push("now"); out.push("follow"); }
+  else if (m.state === "waiting") { out.push("now"); }
+  out.push("plan");
+  return out;
+}
+
+/** The timeline's geometry in % of its width: bars, blocks, now, Klar kl., ticks and the cheapest window. */
+export function tfTimeline(m, now = Date.now()) {
+  const slot = m.minutes * 60000;
+  const prices = m.prices.filter((x) => x.t + slot > now - H);
+  if (!prices.length && !m.blocks.length) return null;
+  let t0 = prices.length ? Math.min(prices.find((x) => x.t + slot > now)?.t ?? now, now) : now;
+  t0 = Math.max(t0, now - H);
+  const need = Math.max(t0 + 6 * H, ...m.blocks.map((b) => b.e), Number.isFinite(m.readyT) ? m.readyT + 20 * 60000 : 0, m.cheap ? m.cheap.e : 0);
+  const lastPrice = prices.length ? prices[prices.length - 1].t + slot : 0;
+  const t1 = Math.min(t0 + 16 * H, Math.max(need, Math.min(lastPrice, need + 2 * H)));
+  const X = (t) => clamp(((t - t0) / (t1 - t0)) * 100, 0, 100);
+  const inWin = prices.filter((x) => x.t + slot > t0 && x.t < t1);
+  const ps = inWin.map((x) => x.p); const lo = Math.min(...ps); const hi = Math.max(...ps);
+  const inBlock = (x) => m.blocks.some((b) => Math.min(b.e, x.t + slot) - Math.max(b.t, x.t) >= slot / 2);
+  const bars = inWin.map((x) => {
+    const on = inBlock(x); const past = x.t + slot <= now;
+    const dear = on && Number.isFinite(m.priceLimit) && !!m.limit && !m.limit.waiting && x.p > m.priceLimit + 1e-6;
+    const held = !on && !past && !!m.limit?.waiting && Number.isFinite(m.priceLimit) && x.p > m.priceLimit + 1e-6;
+    return { key: String(x.t), x: X(x.t), w: X(x.t + slot) - X(x.t), h: hi > lo ? 0.22 + (0.78 * (x.p - lo)) / (hi - lo) : 0.6,
+      cls: [on ? "on" : "", dear ? "dear" : "", held ? "held" : "", past ? "past" : "", on && x.t <= now && x.t + slot > now && m.charging ? "live" : ""].filter(Boolean).join(" "),
+      tip: `${hm(x.t)} · ${fmt(x.p, 2)} kr/kWh${on ? " · lader" : ""}` };
+  });
+  const blocks = m.blocks.map((b, i) => ({ key: String(i), x: X(Math.max(b.t, t0)), w: Math.max(0.8, X(b.e) - X(Math.max(b.t, t0))), run: b.t <= now && m.charging,
+    tip: `${hm(b.t)}–${hm(b.e)}${Number.isFinite(b.kwh) ? ` · ${fmt(b.kwh, 1)} kWh` : ""}${Number.isFinite(b.cost) ? ` · ${fmt(b.cost)} kr` : ""}` }));
+  const ready = Number.isFinite(m.readyT) && m.readyT <= t1 ? { x: X(m.readyT), label: `${m.readyKind.toLowerCase()} ${hm(m.readyT)}` } : null;
+  const span = (t1 - t0) / H; const step = [1, 2, 3, 4, 6].find((s) => span / s <= 6) || 12;
+  const ticks = []; const d = new Date(t0); d.setMinutes(0, 0, 0);
+  for (let t = d.getTime() + H; t < t1; t += H) {
+    const h = new Date(t).getHours(); const x = X(t);
+    if (h % step || x < 7 || x > 95 || (ready && Math.abs(x - ready.x) < 11)) continue;
+    ticks.push({ key: String(t), x, label: String(h).padStart(2, "0") });
+  }
+  const cheap = m.cheap ? { x: X(m.cheap.t), w: X(m.cheap.e) - X(m.cheap.t) } : null;
+  return { t0, t1, bars, blocks, now: X(now), ready, ticks, cheap, sig: m.blocks.map((b) => `${b.t}-${b.e}`).join(",") };
+}
+
+const ICON = {
+  now: "mdi:lightning-bolt", off: "mdi:stop", follow: "mdi:calendar-sync", plan: "mdi:tune-variant",
+};
+const LABEL = { now: "Lad nu", off: "Stop", follow: "Følg planen", plan: "Plan" };
+
+const TF_CSS = `
+:host{display:block;container-type:inline-size;--tf-h:130px;
+  --chg:var(--dashboard-ev,#9b87f5);--good:var(--dashboard-success,var(--success-color,#22c55e));--info:var(--dashboard-accent,var(--primary-color,#3b82f6));
+  --warn:var(--dashboard-warning,var(--warning-color,#f59e0b));--crit:var(--error-color,#ef4444);--idle:var(--secondary-text-color,#94a3b8);
+  --tx:var(--primary-text-color,#16202c);--mu:var(--secondary-text-color,#64748b);--tone:var(--info);--bat:var(--good)}
+*{box-sizing:border-box}
+ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box;
+  background:var(--ha-card-background,var(--card-background-color,#fff));border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color,rgba(0,0,0,.08)));box-shadow:var(--ha-card-box-shadow,none);overflow:hidden;isolation:isolate;padding:10px 12px;border-radius:var(--ha-card-border-radius,22px);cursor:pointer;
+  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums;color:var(--tx)}
+.tf{position:relative;height:100%;display:grid;grid-template-columns:minmax(0,1fr) var(--side,128px);grid-template-rows:minmax(0,1fr);column-gap:10px}
+@container (min-width:700px){ha-card{--tf-h:138px;padding:11px 16px}.tf{--side:312px;column-gap:16px}
+  .side .when{position:absolute;left:0;top:2px;width:96px}.side .car{height:116px;bottom:-9px;right:-4px}}
+.tf[data-tone=chg]{--tone:var(--chg)}.tf[data-tone=good]{--tone:var(--good)}.tf[data-tone=info]{--tone:var(--info)}
+.tf[data-tone=warn]{--tone:var(--warn)}.tf[data-tone=crit]{--tone:var(--crit)}.tf[data-tone=idle]{--tone:var(--idle)}
+.tf[data-bat=crit]{--bat:var(--crit)}.tf[data-bat=warn]{--bat:var(--warn)}.tf[data-bat=chg]{--bat:var(--chg)}
+/* the breathing aura behind everything, coloured by the state */
+.aura{position:absolute;z-index:-1;inset:-40% -10% -40% 30%;pointer-events:none;opacity:.55;transition:background .9s ease,opacity .9s ease;
+  background:radial-gradient(55% 60% at 72% 45%,color-mix(in srgb,var(--tone) 30%,transparent),transparent 70%)}
+.tf[data-state=charging] .aura,.tf[data-state=away_charging] .aura{animation:tfBreath 3.4s ease-in-out infinite}
+.tf[data-state=waiting] .aura{animation:tfBreath 7s ease-in-out infinite}
+@keyframes tfBreath{0%,100%{opacity:.4;transform:scale(1)}50%{opacity:.85;transform:scale(1.06)}}
+/* ---------- top: ring, title and line ---------- */
+.main{min-width:0;min-height:0;display:grid;grid-template-rows:42px minmax(0,1fr);row-gap:4px}
+.head{display:flex;align-items:center;gap:10px;min-width:0}
+.ring{position:relative;flex:none;width:42px;height:42px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.ring circle{fill:none;stroke-width:4;stroke-linecap:round}
+.ring .trk{stroke:color-mix(in srgb,var(--tx) 10%,transparent)}
+.ring .arc{stroke:var(--bat);transition:stroke .6s ease,stroke-dasharray .9s cubic-bezier(.16,1,.3,1);filter:drop-shadow(0 0 3px color-mix(in srgb,var(--bat) 55%,transparent))}
+.ring .aim{stroke:color-mix(in srgb,var(--tx) 55%,transparent);stroke-width:7;stroke-linecap:butt;transition:stroke-dashoffset .9s cubic-bezier(.16,1,.3,1)}
+.tf[data-est] .ring .arc{stroke-dasharray:2 2.4}
+.ring .halo{stroke:var(--chg);stroke-width:1.5;opacity:0;stroke-dasharray:3 9;transform-origin:center}
+.tf[data-live] .ring .halo{opacity:.75;animation:tfSpin 6s linear infinite}
+.tf[data-live] .ring .arc{animation:tfGlow 2.2s ease-in-out infinite}
+@keyframes tfSpin{to{transform:rotate(360deg)}}
+@keyframes tfGlow{0%,100%{filter:drop-shadow(0 0 2px var(--bat))}50%{filter:drop-shadow(0 0 7px var(--bat))}}
+.soc{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:750;letter-spacing:-.03em;line-height:1}
+.soc small{font-size:8px;font-weight:700;margin-left:1px;opacity:.7}
+.soc i{position:absolute;top:6px;left:50%;transform:translateX(-50%);font-size:7px;line-height:1;font-style:normal;font-weight:750;letter-spacing:.06em;color:var(--warn)}
+.tf[data-est] .soc>span{margin-top:5px}
+.txt{min-width:0;display:grid;gap:2px}
+.t1{display:flex;align-items:center;gap:7px;min-width:0;font-size:15px;font-weight:700;letter-spacing:-.01em;line-height:1.2;white-space:nowrap}
+.t1>span{overflow:hidden;text-overflow:ellipsis}
+.kw{flex:none;color:var(--chg);font-weight:650}
+.kw[hidden]{display:none}
+.t2{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--mu);white-space:nowrap}
+.t2>span{overflow:hidden;text-overflow:ellipsis}
+.chip{flex:none;display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 6px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.02em;
+  color:color-mix(in srgb,var(--tone) 78%,var(--tx));background:color-mix(in srgb,var(--tone) 14%,transparent);transition:color .5s,background .5s}
+.chip b{width:6px;height:6px;border-radius:50%;background:var(--tone);position:relative}
+.tf[data-live] .chip b::after,.tf[data-state=waiting] .chip b::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:1.5px solid var(--tone);animation:tfPing 1.8s ease-out infinite}
+.tf[data-state=waiting] .chip b::after{animation-duration:3.6s}
+@keyframes tfPing{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.2);opacity:0}}
+/* ---------- right: when, and the car ---------- */
+.side{position:relative;min-width:0;min-height:0}
+.when{position:relative;z-index:1;text-align:right;line-height:1.05;transition:opacity .4s}
+.when[hidden]{display:block;visibility:hidden}
+.when small{display:block;font-size:9.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:var(--mu)}
+.when b{display:block;font-size:22px;font-weight:300;letter-spacing:-.03em;color:color-mix(in srgb,var(--tone) 70%,var(--tx));margin-top:1px}
+.when em{display:block;font-size:10.5px;font-style:normal;color:var(--mu);margin-top:1px;white-space:nowrap}
+@container (min-width:700px){.when b{font-size:26px}.when em{font-size:11.5px}}
+.car{position:absolute;right:-6px;bottom:-9px;height:62px;aspect-ratio:var(--ar,889/504)}
+.car[hidden],.cable[hidden]{display:none}
+.car img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 8px rgba(0,0,0,.22));transition:opacity .45s ease}
+.car img[data-swap]{opacity:0}
+.car::after{content:"";position:absolute;left:12%;right:12%;bottom:4%;height:10%;border-radius:50%;z-index:-1;background:radial-gradient(closest-side,rgba(0,0,0,.25),transparent)}
+.cable{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.cable path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.cable .cb{stroke:color-mix(in srgb,var(--chg) 75%,transparent);stroke-width:2.6px;filter:drop-shadow(0 0 3px var(--chg))}
+.cable .cf{stroke:#fff;stroke-width:2px;stroke-dasharray:.05 .09;opacity:0;filter:drop-shadow(0 0 3px var(--chg))}
+.cable .cp{fill:var(--chg);filter:drop-shadow(0 0 4px var(--chg));transform-box:fill-box;transform-origin:center}
+.tf[data-live] .cable .cf{opacity:1;animation:tfFlow 1.05s linear infinite}
+.tf[data-live] .cable .cp{animation:tfPort 1.6s ease-in-out infinite}
+.tf:not([data-live]) .cable .cb{stroke:color-mix(in srgb,var(--tx) 30%,transparent);filter:none}
+.tf:not([data-live]) .cable .cp{fill:color-mix(in srgb,var(--tx) 40%,transparent);filter:none}
+@keyframes tfFlow{to{stroke-dashoffset:.14}}
+@keyframes tfPort{0%,100%{transform:scale(1)}50%{transform:scale(1.6)}}
+/* ---------- bottom: two faces in the same space ---------- */
+.faces{position:relative;min-height:0;touch-action:pan-y}
+.face{position:absolute;inset:0;display:grid;align-content:end;gap:3px;transition:opacity .45s ease,transform .55s cubic-bezier(.16,1,.3,1),filter .45s ease}
+.face:not([data-on]){opacity:0;pointer-events:none;filter:blur(4px)}
+.face.fp:not([data-on]){transform:translateX(-18px)}
+.face.fc:not([data-on]){transform:translateX(18px)}
+.dots{position:absolute;right:-7px;top:50%;transform:translateY(-50%);display:grid;gap:4px;z-index:2}
+.dots[hidden]{display:none}
+.dots button{all:unset;cursor:pointer;width:5px;height:5px;border-radius:3px;background:color-mix(in srgb,var(--tx) 22%,transparent);transition:height .35s cubic-bezier(.16,1,.3,1),background .35s}
+.dots button[data-on]{height:13px;background:var(--tone)}
+/* the timeline over tonight's prices */
+.tl{position:relative;height:18px;margin-right:6px}
+@container (min-width:700px){.tl{height:23px}}
+.tl[hidden]{display:none}
+.bars,.blks{position:absolute;inset:0}
+.bar{position:absolute;bottom:0;height:100%;border-radius:2px 2px 1px 1px;transform-origin:bottom;transform:scaleY(var(--h,.5));
+  background:color-mix(in srgb,var(--tx) 13%,transparent);transition:left .7s cubic-bezier(.16,1,.3,1),width .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1),background-color .6s,opacity .6s}
+.bar.on{background:linear-gradient(180deg,color-mix(in srgb,var(--chg) 95%,#fff),color-mix(in srgb,var(--chg) 55%,transparent));box-shadow:0 0 6px -1px color-mix(in srgb,var(--chg) 70%,transparent)}
+.bar.dear{background:linear-gradient(180deg,var(--warn) 0 2px,color-mix(in srgb,var(--chg) 85%,#fff) 2px,color-mix(in srgb,var(--chg) 50%,transparent))}
+.bar.held{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--warn) 38%,transparent) 0 2px,transparent 2px 4px)}
+.bar.past{opacity:.35}
+.bar.live{animation:tfLive 1.4s ease-in-out infinite}
+@keyframes tfLive{0%,100%{filter:brightness(1)}50%{filter:brightness(1.45)}}
+.blk{position:absolute;bottom:-5px;height:3px;border-radius:2px;background:var(--chg);opacity:.9;transition:left .7s cubic-bezier(.16,1,.3,1),width .7s cubic-bezier(.16,1,.3,1),opacity .5s;overflow:hidden}
+.blk.run::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff 50%,transparent);width:40%;animation:tfSweep 1.6s linear infinite}
+@keyframes tfSweep{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+.cheap{position:absolute;top:-3px;bottom:-5px;border-radius:5px;border:1.5px dashed color-mix(in srgb,var(--good) 70%,transparent);background:color-mix(in srgb,var(--good) 8%,transparent);transition:left .7s,width .7s}
+.cheap[hidden]{display:none}
+.nowm{position:absolute;top:-4px;bottom:-6px;width:2px;margin-left:-1px;border-radius:1px;background:var(--tx);opacity:.85;transition:left .7s cubic-bezier(.16,1,.3,1)}
+.nowm::before{content:"";position:absolute;top:-2px;left:-2px;width:6px;height:6px;border-radius:50%;background:var(--tx)}
+.rdy{position:absolute;top:-4px;bottom:-6px;width:0;border-left:1.5px dashed color-mix(in srgb,var(--tone) 85%,var(--tx));transition:left .7s cubic-bezier(.16,1,.3,1)}
+.rdy[hidden],.nowm[hidden]{display:none}
+.rdy::before{content:"";position:absolute;top:-1px;left:-1px;width:7px;height:5px;background:color-mix(in srgb,var(--tone) 85%,var(--tx));clip-path:polygon(0 0,100% 50%,0 100%)}
+.ticks{position:relative;height:9px;margin:3px 6px 0 0;font-size:9px;line-height:10px;color:var(--mu);font-weight:600}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap;transition:left .7s cubic-bezier(.16,1,.3,1)}
+.ticks span.n{transform:none;color:var(--tx)}
+.ticks span.r{color:color-mix(in srgb,var(--tone) 80%,var(--tx));font-weight:750}
+.row{display:flex;align-items:center;gap:6px;min-width:0;height:24px;margin-right:6px}
+.info{all:unset;flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:5px;font-size:11.5px;color:color-mix(in srgb,var(--it,var(--mu)) 80%,var(--tx));cursor:default}
+.info[data-sheet]{cursor:pointer}
+.info[data-tone=warn]{--it:var(--warn)}.info[data-tone=good]{--it:var(--good)}.info[data-tone=info]{--it:var(--info)}.info[data-tone=chg]{--it:var(--chg)}
+.info ha-icon{--mdc-icon-size:15px;flex:none;color:var(--it,var(--mu))}
+.info span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.info[hidden]{visibility:hidden}
+.acts{flex:none;display:flex;gap:5px}
+.btn{all:unset;position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px 0 8px;border-radius:999px;cursor:pointer;
+  font-size:11.5px;font-weight:700;white-space:nowrap;color:var(--tx);background:color-mix(in srgb,var(--tx) 7%,transparent);
+  border:1px solid color-mix(in srgb,var(--tx) 10%,transparent);transition:background .25s,transform .2s cubic-bezier(.2,1.6,.4,1),color .25s,border-color .25s}
+.btn ha-icon{--mdc-icon-size:14px}
+.btn:active{transform:scale(.94)}
+.btn[hidden]{display:none}
+.btn[data-act=now]{color:#fff;border-color:transparent;background:linear-gradient(180deg,color-mix(in srgb,var(--chg) 95%,#fff),var(--chg));box-shadow:0 4px 12px -4px var(--chg)}
+.btn[data-act=off]{color:var(--crit);border-color:color-mix(in srgb,var(--crit) 35%,transparent);background:color-mix(in srgb,var(--crit) 10%,transparent)}
+.btn[data-act=follow]{color:color-mix(in srgb,var(--info) 80%,var(--tx));border-color:color-mix(in srgb,var(--info) 30%,transparent)}
+.btn[data-armed]{animation:tfArmed .9s ease-in-out infinite}
+.btn[data-armed]::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:100%;background:currentColor;opacity:.8;transform-origin:left;animation:tfDrain ${SHEET_ARM_MS}ms linear forwards}
+.btn[data-busy]{opacity:.65;pointer-events:none}
+@keyframes tfArmed{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 40%,transparent)}50%{box-shadow:0 0 0 4px color-mix(in srgb,currentColor 0%,transparent)}}
+@keyframes tfDrain{to{transform:scaleX(0)}}
+/* the car face */
+.chips{display:flex;gap:5px;min-width:0;overflow:hidden;margin-right:6px}
+.c{flex:none;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px 0 6px;border-radius:999px;font-size:11px;font-weight:650;
+  background:color-mix(in srgb,var(--tx) 6%,transparent);color:var(--tx)}
+.c[hidden]{display:none}
+.c ha-icon{--mdc-icon-size:14px;color:var(--mu)}
+.c.ok ha-icon{color:var(--good)}.c.bad{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}.c.bad ha-icon{color:var(--warn)}
+.stats{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:4px;margin-right:6px}
+.stats[hidden]{display:none}
+.st{min-width:0;padding:3px 7px;border-radius:9px;background:color-mix(in srgb,var(--tx) 4%,transparent);line-height:1.15}
+.st[hidden]{display:none}
+.st small{display:block;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st b{font-size:13px;font-weight:700;white-space:nowrap}
+.st b em{font-style:normal;font-size:10px;font-weight:600;color:var(--mu);margin-left:2px}
+/* the question during an EV Ledger hold, over the whole card */
+.ask{position:absolute;inset:-10px -12px;z-index:5;display:grid;align-content:center;gap:4px;padding:8px 14px;cursor:default;
+  background:color-mix(in srgb,var(--ha-card-background,var(--card-background-color,#fff)) 82%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.ask[hidden]{display:none}
+.ask p{margin:0;font-size:11.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ask h3{outline:none;margin:0;font-size:14.5px;font-weight:750;line-height:1.2}
+.ask .bt{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}
+.ask .bt button{all:unset;cursor:pointer;height:28px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:700;background:color-mix(in srgb,var(--tx) 8%,transparent)}
+.ask .bt .yes{color:#fff;background:var(--tone)}
+.ask .bt .no{border:1px solid color-mix(in srgb,var(--tx) 14%,transparent)}
+.ask .nt{font-size:10.5px}
+/* calm: no motion at all */
+:host([calm]) *,:host([calm]) *::before,:host([calm]) *::after{animation:none!important;transition:none!important}
+:host([offscreen]) *,:host([offscreen]) *::before,:host([offscreen]) *::after{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+`;
+
+class ThTeslaFrontCard extends HTMLElement {
+  static getStubConfig() {
+    return { name: "Bil", battery: "sensor.car_battery", range: "sensor.car_range", plugged: "binary_sensor.car_plugged_in", smart_charge: "select.car_charge_mode" };
+  }
+
+  static getConfigForm() {
+    const e = (name, domain) => ({ name, selector: { entity: domain ? { domain } : {} } });
+    return {
+      schema: [
+        { name: "name", selector: { text: {} } }, { name: "navigation_path", selector: { text: {} } },
+        { name: "image", selector: { text: {} } }, { name: "image_charging", selector: { text: {} } },
+        e("smart_charge", "select"),
+        { type: "expandable", name: "", title: "Bil", schema: [e("battery", "sensor"), e("range", "sensor"), e("location", "device_tracker"), e("lock", "lock"),
+          e("sentry", "switch"), e("inside_temperature", "sensor"), e("shift_state", "sensor")] },
+        { type: "expandable", name: "", title: "Opladning", schema: [e("charging"), e("charger_power", "sensor"), e("energy_added", "sensor"), e("charge_finish", "sensor"),
+          e("plugged", "binary_sensor"), e("charger_mode", "sensor"), e("away_charger_power", "sensor"), e("away_energy_added", "sensor")] },
+        { type: "expandable", name: "", title: "Forbrug", schema: [e("energy_today", "sensor"), e("cost_today", "sensor"), e("energy_month", "sensor"), e("cost_per_km", "sensor"), e("efficiency", "sensor")] },
+      ],
+      computeLabel: (s) => ({ name: "Navn", navigation_path: "Side ved tryk", image: "Billede (parkeret)", image_charging: "Billede (sat i)", smart_charge: "EV Ledger ladeplan (select)",
+        battery: "Batteri", range: "Rækkevidde", location: "Placering", lock: "Lås", sentry: "Sentry", inside_temperature: "Indetemperatur", shift_state: "Gear",
+        charging: "Ladestatus", charger_power: "Ladeeffekt hjemme", energy_added: "Ladet i denne ladning", charge_finish: "Færdig kl.", plugged: "Kabel",
+        charger_mode: "Laderens tilstand", away_charger_power: "Ladeeffekt ude", away_energy_added: "Ladet ude", energy_today: "Energi i dag", cost_today: "Pris i dag",
+        energy_month: "Energi denne måned", cost_per_km: "Kr pr. km", efficiency: "Wh pr. km" })[s.name] || s.title || s.name,
+    };
+  }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._sig = ""; this._ea = {}; this._face = null; this._keys = { bars: new Map(), blks: new Map(), ticks: new Map() };
+  }
+
+  setConfig(config) {
+    if (!config || !config.battery) throw new Error("Mangler battery");
+    this._cfg = tfConfig(config);
+    const c = this._cfg; const ids = c.ids || {};
+    this._watch = [...new Set([c.battery, c.range, c.charging, c.charger_power, c.energy_added, c.charge_finish, c.plugged, c.charger_mode, c.location, c.lock, c.sentry,
+      c.inside_temperature, c.shift_state, c.away_charger_power, c.away_energy_added, c.energy_today, c.cost_today, c.energy_month, c.cost_per_km, c.efficiency,
+      typeof c.target_soc === "string" ? c.target_soc : "", ...Object.values(ids)].filter((x) => typeof x === "string" && x.includes(".")))];
+    this._sig = "";
+    if (this._hass) this._update();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (this._sheetCard) this._sheetCard.hass = hass;
+    if (!this._cfg) return;
+    const sig = this._watch.map((id) => { const s = hass.states[id]; return s ? `${s.state}|${s.last_updated}` : "-"; }).join(";") + `|${hass.themes?.darkMode}`;
+    if (sig === this._sig) return;
+    this._sig = sig;
+    this._update();
+  }
+
+  get hass() { return this._hass; }
+
+  getCardSize() { return 3; }
+
+  getGridOptions() { return { columns: 12, rows: 3, min_columns: 6, min_rows: 3 }; }
+
+  connectedCallback() {
+    this._en?.dispose();
+    this._en = onEnter(this, () => this._enter());
+    if (typeof IntersectionObserver !== "undefined" && !this._io) {
+      this._io = new IntersectionObserver((en) => { for (const e of en) this.toggleAttribute("offscreen", !e.isIntersecting); });
+      this._io.observe(this);
+    }
+    if (this._r) this._en.poke();
+  }
+
+  disconnectedCallback() {
+    this._en?.dispose(); this._en = null; this._io?.disconnect(); this._io = null;
+    clearTimeout(this._armTimer); clearTimeout(this._busyTimer); clearTimeout(this._holdTimer);
+    this._closeSheet();
+  }
+
+  /* ------------------------------------------------------------------ build once */
+  _build() {
+    const root = this.shadowRoot;
+    const C = RING_C.toFixed(2);
+    const btn = (k) => `<button type="button" class="btn" data-act="${k}" hidden><ha-icon icon="${ICON[k]}"></ha-icon><span>${LABEL[k]}</span></button>`;
+    root.innerHTML = `<style>${TF_CSS}</style><ha-card><div class="tf" data-r="tf"><div class="aura"></div>
+      <div class="main">
+        <div class="head" data-rv>
+          <div class="ring" data-r="ring"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="trk" cx="24" cy="24" r="${RING_R}"/><circle class="halo" cx="24" cy="24" r="23"/>
+            <circle class="arc" data-r="arc" data-ring="soc" cx="24" cy="24" r="${RING_R}" stroke-dasharray="0 ${C}"/><circle class="aim" data-r="aim" cx="24" cy="24" r="${RING_R}" stroke-dasharray="1.2 ${C}"/></svg>
+            <span class="soc"><span><span data-r="soc" data-ct="soc" data-v="0">–</span><small>%</small></span><i data-r="est" hidden>ca.</i></span></div>
+          <div class="txt"><div class="t1"><span data-r="title"></span><span class="kw" data-r="kwBox" hidden>· <span data-r="kw" data-ct="kw" data-d="1" data-v="0">0</span> kW</span></div>
+            <div class="t2"><span class="chip" data-r="chip"><b></b><span data-r="chipT"></span></span><span data-r="sub"></span></div></div>
+        </div>
+        <div class="faces" data-r="faces" data-rv>
+          <div class="face fp" data-face="plan" data-r="fp">
+            <div class="tl" data-r="tl"><i class="cheap" data-r="cheap" hidden></i><div class="bars" data-r="bars"></div><div class="blks" data-r="blks"></div><i class="rdy" data-r="rdy" hidden></i><i class="nowm" data-r="nowm"></i></div>
+            <div class="ticks" data-r="ticks"></div>
+            <div class="row"><button type="button" class="info" data-r="info"><ha-icon data-r="infoI"></ha-icon><span data-r="infoT"></span></button>
+              <div class="acts" data-r="acts">${["now", "off", "follow", "plan"].map(btn).join("")}</div></div>
+          </div>
+          <div class="face fc" data-face="car" data-r="fc">
+            <div class="chips" data-r="chips">
+              <span class="c" data-r="cLock"><ha-icon data-r="cLockI"></ha-icon><span data-r="cLockT"></span></span>
+              <span class="c ok" data-r="cSentry" hidden><ha-icon icon="mdi:shield-car"></ha-icon>Sentry</span>
+              <span class="c" data-r="cIn" hidden><ha-icon icon="mdi:car-seat-heater"></ha-icon><span data-r="cInT"></span></span>
+              <span class="c" data-r="cAdd" hidden><ha-icon icon="mdi:ev-station"></ha-icon><span data-r="cAddT"></span></span>
+              <span class="c" data-r="cPlace" hidden><ha-icon icon="mdi:map-marker-outline"></ha-icon><span data-r="cPlaceT"></span></span>
+            </div>
+            <div class="stats" data-r="stats">
+              <div class="st" data-r="sToday"><small>I dag</small><b data-r="sTodayV"></b></div>
+              <div class="st" data-r="sMonth"><small>Denne måned</small><b data-r="sMonthV"></b></div>
+              <div class="st" data-r="sKm"><small>Pris pr. km</small><b data-r="sKmV"></b></div>
+              <div class="st" data-r="sEff"><small>Forbrug</small><b data-r="sEffV"></b></div>
+            </div>
+          </div>
+          <div class="dots" data-r="dots"><button type="button" data-face-to="plan" aria-label="Ladeplan"></button><button type="button" data-face-to="car" aria-label="Bil"></button></div>
+        </div>
+      </div>
+      <div class="side" data-rv>
+        <div class="when" data-r="when"><small data-r="whenL"></small><b data-r="whenV"></b><em data-r="whenS"></em></div>
+        <div class="car" data-r="car"><img data-r="img" alt="" decoding="async"><svg class="cable" data-r="cable" hidden aria-hidden="true"><path class="cb" pathLength="1"/><path class="cf" pathLength="1"/><circle class="cp" r="5"/></svg></div>
+      </div>
+      <div class="ask" data-r="ask" hidden role="dialog" aria-modal="true"><p data-r="askWhy"></p><h3 data-r="askQ" tabindex="-1"></h3><p class="nt" data-r="askNote"></p>
+        <div class="bt"><button type="button" class="yes" data-ans="yes"></button><button type="button" class="no" data-ans="no"></button></div></div>
+    </div></ha-card>`;
+    this._r = {};
+    for (const el of root.querySelectorAll("[data-r]")) this._r[el.dataset.r] = el;
+    this._r.btns = Object.fromEntries([...root.querySelectorAll("[data-act]")].map((b) => [b.dataset.act, b]));
+    const card = root.querySelector("ha-card");
+    card.addEventListener("click", (e) => this._click(e));
+    card.addEventListener("pointerdown", (e) => this._down(e));
+    card.addEventListener("pointermove", (e) => this._move(e));
+    card.addEventListener("pointerup", (e) => this._up(e));
+    card.addEventListener("pointercancel", () => { clearTimeout(this._holdTimer); this._drag = null; });
+    card.addEventListener("contextmenu", (e) => { if (this._held) e.preventDefault(); });
+    this._r.faces.addEventListener("wheel", (e) => {
+      if (Math.abs(e.deltaX) < Math.abs(e.deltaY) || this._r.dots.hidden) return;
+      e.preventDefault(); this._wacc = (this._wacc || 0) + e.deltaX;
+      if (Math.abs(this._wacc) > 60) { this._wacc = 0; this._setFace(this._curFace === "plan" ? "car" : "plan"); }
+    }, { passive: false });
+    this._r.img.addEventListener("error", () => { this._r.car.hidden = true; });
+    this._r.img.addEventListener("load", () => { this._r.img.removeAttribute("data-swap"); this._r.car.hidden = false; });
+  }
+
+  /* ------------------------------------------------------------------ update in place */
+  _set(key, text) { const el = this._r[key]; if (el && el.textContent !== text) el.textContent = text; }
+  _attr(el, name, value) { if (value == null || value === false) { if (el.hasAttribute(name)) el.removeAttribute(name); } else if (el.getAttribute(name) !== String(value)) el.setAttribute(name, String(value)); }
+  _show(el, on) { if (el.hidden === !on) return false; el.hidden = !on; if (on && this._entered && el.isConnected) reveal([el], { step: 0, blur: false }); return true; }
+
+  _update() {
+    if (!this._hass || !this._cfg) return;
+    if (!this._r) this._build();
+    const now = Date.now();
+    const r = this._r; const c = this._cfg;
+    const m = tfModel(this._hass, c, now); this._m = m;
+    const tx = tfTexts(m, now);
+    this.toggleAttribute("calm", !animOn());
+    this.toggleAttribute("dark", !!this._hass.themes?.darkMode);
+    // A tapped choice arrived: done waiting.
+    if (this._busy && m.mode === this._busy) { clearTimeout(this._busyTimer); this._busy = null; }
+    if (this._q && !m.hold) this._answer(false);
+    const tf = r.tf;
+    const prevState = tf.dataset.state;
+    this._attr(tf, "data-state", m.state);
+    this._attr(tf, "data-tone", tx.tone);
+    this._attr(tf, "data-bat", !Number.isFinite(m.soc) ? "good" : m.soc < 20 ? "crit" : m.soc < 35 ? "warn" : m.charging ? "chg" : "good");
+    this._attr(tf, "data-live", m.charging || null);
+    this._attr(tf, "data-est", m.est || null);
+    // the ring
+    const soc = Number.isFinite(m.soc) ? clamp(m.soc, 0, 100) : 0;
+    r.arc.setAttribute("stroke-dasharray", `${((soc / 100) * RING_C).toFixed(2)} ${RING_C.toFixed(2)}`);
+    const aimPct = Number.isFinite(m.aim) ? clamp(m.aim, 0, 100) : NaN;
+    r.aim.style.display = Number.isFinite(aimPct) && aimPct < 99.5 ? "" : "none";
+    if (Number.isFinite(aimPct)) r.aim.style.strokeDashoffset = String(-((aimPct / 100) * RING_C - 0.6));
+    this._set("soc", Number.isFinite(m.soc) ? fmt(m.soc) : "–"); r.soc.dataset.v = Number.isFinite(m.soc) ? String(Math.round(m.soc)) : "";
+    r.est.hidden = !m.est;
+    r.ring.title = [Number.isFinite(m.soc) ? `Batteri ${Math.round(m.soc)} %` : "", Number.isFinite(m.target) ? `mål ${Math.round(m.target)} %` : "", m.est ? "anslået" : ""].filter(Boolean).join(" · ");
+    // title and line
+    this._set("title", tx.title);
+    const showKw = Number.isFinite(tx.kw) && tx.kw > 0.05;
+    r.kwBox.hidden = !showKw;
+    if (showKw) { this._set("kw", fmt(tx.kw, 1)); r.kw.dataset.v = tx.kw.toFixed(1); }
+    this._set("chipT", tx.chip);
+    this._set("sub", tx.sub);
+    // when
+    r.when.hidden = !tx.time;
+    if (tx.time) { this._set("whenL", tx.time.label); this._set("whenV", tx.time.value); this._set("whenS", tx.time.sub || ""); }
+    this._car(m);
+    // faces
+    const planFace = !!(m.hasPlan && m.home && (m.plugged || m.cheap));
+    const carFace = true;
+    const auto = planFace && ["charging", "waiting", "paused", "done"].includes(m.state) ? "plan" : "car";
+    if (prevState !== m.state) this._face = null;
+    this._curFace = planFace ? (this._face || auto) : "car";
+    r.dots.hidden = !(planFace && carFace);
+    this._attr(r.fp, "data-on", this._curFace === "plan" || null);
+    this._attr(r.fc, "data-on", this._curFace === "car" || null);
+    for (const d of r.dots.children) this._attr(d, "data-on", d.dataset.faceTo === this._curFace || null);
+    this._plan(m, now);
+    this._carFace(m);
+    if (this._en && !this._en.armed) paint(this.shadowRoot, this._ea, false);
+    this._en?.poke();
+  }
+
+  _car(m) {
+    const r = this._r; const c = this._cfg;
+    const wantPlug = m.plugged || m.charging;
+    const src = m.driving && c.image_driving ? c.image_driving : wantPlug && c.image_charging ? c.image_charging : c.image || c.image_charging;
+    r.car.hidden = !src;
+    const cab = wantPlug && src === c.image_charging && c.cable && c.cable.path && Number(c.cable.width) > 0 ? c.cable : null;
+    r.car.style.setProperty("--ar", cab ? `${cab.width}/${cab.height}` : "889/504");
+    if (src && r.img.dataset.want !== src) {
+      const first = !r.img.getAttribute("src"); r.img.dataset.want = src;
+      if (first) r.img.setAttribute("src", src);
+      else { r.img.setAttribute("data-swap", ""); clearTimeout(this._swapT); this._swapT = setTimeout(() => r.img.setAttribute("src", r.img.dataset.want), 260); }
+    }
+    r.cable.hidden = !cab;
+    if (cab) {
+      if (r.cable._p !== cab.path) {
+        r.cable._p = cab.path;
+        r.cable.setAttribute("viewBox", `0 0 ${cab.width} ${cab.height}`);
+        for (const p of r.cable.querySelectorAll("path")) p.setAttribute("d", cab.path);
+        const mm = /M\s*([-\d.]+)[ ,]+([-\d.]+)/.exec(cab.path);
+        if (mm) { const cp = r.cable.querySelector(".cp"); cp.setAttribute("cx", mm[1]); cp.setAttribute("cy", mm[2]); }
+      }
+      // The cable goes in: drawn from the charger to the car.
+      if (this._entered && this._wasPlug === false) this._drawCable(0);
+    }
+    this._wasPlug = !!cab;
+    r.img.alt = c.name;
+  }
+
+  _drawCable(delay) {
+    if (!animOn()) return;
+    const base = this._r.cable.querySelector(".cb");
+    try { base.animate([{ strokeDasharray: "0 1", strokeDashoffset: "-1" }, { strokeDasharray: "1 0", strokeDashoffset: "0" }], { duration: 1200, delay, easing: EASE, fill: "backwards" }); } catch (e) { /* old browser */ }
+    try { this._r.cable.querySelector(".cp").animate([{ transform: "scale(0)" }, { transform: "scale(1.8)" }, { transform: "scale(1)" }], { duration: 700, delay: delay + 1000, easing: EASE, fill: "backwards" }); } catch (e) { /* old browser */ }
+  }
+
+  /** The plan face: the timeline (keyed, so a new plan morphs), the info line and the buttons. */
+  _plan(m, now) {
+    const r = this._r;
+    const g = tfTimeline(m, now);
+    r.tl.hidden = !g; r.ticks.hidden = !g;
+    if (g) {
+      this._keyed(r.bars, this._keys.bars, g.bars, (el, b, isNew) => {
+        el.className = `bar ${b.cls}`; el.style.left = `${b.x.toFixed(3)}%`; el.style.width = `calc(${b.w.toFixed(3)}% - 1.5px)`; el.style.setProperty("--h", b.h.toFixed(3)); el.title = b.tip;
+        if (isNew && this._entered && animOn()) try { el.animate([{ transform: "scaleY(0)", opacity: 0 }, { transform: `scaleY(${b.h})`, opacity: 1 }], { duration: 700, easing: EASE }); } catch (e) { /* old browser */ }
+      });
+      this._keyed(r.blks, this._keys.blks, g.blocks, (el, b, isNew) => {
+        el.className = `blk${b.run ? " run" : ""}`; el.style.left = `${b.x.toFixed(3)}%`; el.style.width = `${b.w.toFixed(3)}%`; el.title = b.tip;
+        if (isNew && this._entered && animOn()) try { el.animate([{ transform: "scaleX(0)", transformOrigin: "left" }, { transform: "none", transformOrigin: "left" }], { duration: 700, easing: EASE }); } catch (e) { /* old browser */ }
+      });
+      r.nowm.style.left = `${g.now.toFixed(3)}%`;
+      r.rdy.hidden = !g.ready; if (g.ready) { r.rdy.style.left = `${g.ready.x.toFixed(3)}%`; r.rdy.title = g.ready.label; }
+      r.cheap.hidden = !g.cheap; if (g.cheap) { r.cheap.style.left = `${g.cheap.x.toFixed(3)}%`; r.cheap.style.width = `${g.cheap.w.toFixed(3)}%`; r.cheap.title = "Billigste tid"; }
+      const ticks = [{ key: "n", x: 0, label: "nu", cls: "n" }, ...g.ticks, ...(g.ready ? [{ key: "r", x: g.ready.x, label: g.ready.label, cls: "r" }] : [])];
+      this._keyed(r.ticks, this._keys.ticks, ticks, (el, t) => { el.className = t.cls || ""; el.style.left = `${t.x.toFixed(3)}%`; if (el.textContent !== t.label) el.textContent = t.label; }, "span");
+      // A new plan: the timeline glows once as it morphs.
+      if (this._entered && this._planSig != null && g.sig !== this._planSig && animOn()) {
+        try { r.tl.animate([{ filter: "brightness(1.6) saturate(1.4)" }, { filter: "none" }], { duration: 1100, easing: "ease-out" }); } catch (e) { /* old browser */ }
+      }
+      this._planSig = g.sig;
+    }
+    const info = tfInfo(m);
+    r.info.hidden = !info;
+    if (info) {
+      this._attr(r.info, "data-tone", info.tone); this._attr(r.info, "data-sheet", info.sheet ? "" : null);
+      this._attr(r.infoI, "icon", info.icon);
+      const text = this._err ? "Det lykkedes ikke. Prøv igen." : info.text;
+      this._set("infoT", text); r.info.title = info.full || text;
+    }
+    const acts = tfActions(m);
+    for (const [k, b] of Object.entries(r.btns)) {
+      const on = acts.includes(k); b.hidden = !on;
+      if (!on) continue;
+      const option = this._option(k);
+      const armed = this._armed === k; const busy = !!this._busy && this._busy === option;
+      this._attr(b, "data-armed", armed || null); this._attr(b, "data-busy", busy || null);
+      const label = busy ? "Sender …" : armed ? "Tryk igen" : LABEL[k];
+      const span = b.lastElementChild; if (span.textContent !== label) span.textContent = label;
+      b.title = k === "follow" ? `Følg planen (${sheetModeLabel(option)})` : k === "plan" ? "Åbn ladeplanen" : label;
+    }
+  }
+
+  /** Reuses one element per key: new keys get a new element, gone keys are removed. */
+  _keyed(box, map, items, apply, tag = "i") {
+    const seen = new Set();
+    for (const it of items) {
+      seen.add(it.key);
+      let el = map.get(it.key); const isNew = !el;
+      if (isNew) { el = document.createElement(tag); map.set(it.key, el); box.appendChild(el); }
+      apply(el, it, isNew);
+    }
+    for (const [k, el] of map) if (!seen.has(k)) { map.delete(k); el.remove(); }
+  }
+
+  _carFace(m) {
+    const r = this._r;
+    const locked = m.lock === "locked";
+    r.cLock.hidden = !m.lock;
+    if (m.lock) { r.cLock.className = `c ${locked ? "ok" : "bad"}`; this._attr(r.cLockI, "icon", locked ? "mdi:lock" : "mdi:lock-open-variant"); this._set("cLockT", locked ? "Låst" : "Ulåst"); }
+    r.cSentry.hidden = !m.sentry;
+    r.cIn.hidden = !Number.isFinite(m.inside); if (Number.isFinite(m.inside)) this._set("cInT", `${fmt(m.inside)}° inde`);
+    const showAdd = (m.charging || m.state === "done") && Number.isFinite(m.added) && m.added > 0;
+    r.cAdd.hidden = !showAdd; if (showAdd) this._set("cAddT", `+${fmt(m.added, 1)} kWh`);
+    const place = m.home ? "Hjemme" : m.placeName;
+    r.cPlace.hidden = !place; if (place) this._set("cPlaceT", place);
+    const stat = (key, v, html) => { r[key].hidden = !Number.isFinite(v); if (Number.isFinite(v)) { const el = r[`${key}V`]; if (el._h !== html) { el._h = html; el.innerHTML = html; } } return Number.isFinite(v); };
+    let n = 0;
+    n += stat("sToday", m.today, `${fmt(m.today, 1)}<em>kWh${Number.isFinite(m.todayCost) ? ` · ${fmt(m.todayCost)} kr` : ""}</em>`);
+    n += stat("sMonth", m.month, `${fmt(m.month)}<em>kWh</em>`);
+    n += stat("sKm", m.costKm, `${fmt(m.costKm, 2)}<em>kr/km</em>`);
+    n += stat("sEff", m.eff, `${fmt(m.eff)}<em>Wh/km</em>`);
+    r.stats.hidden = !n; r.stats.style.setProperty("--n", String(Math.max(1, n)));
+  }
+
+  /* ------------------------------------------------------------------ entry */
+  _enter() {
+    if (!this._r || !this._hass) { if (this._en) this._en.armed = true; return; }
+    this._entered = true;
+    const root = this.shadowRoot;
+    paint(root, this._ea, true);
+    if (!animOn()) return;
+    const base = waveDelay(this);
+    const bars = [...this._r.bars.children];
+    bars.forEach((el, i) => { const h = el.style.getPropertyValue("--h") || ".5"; try { el.animate([{ transform: "scaleY(0)", opacity: 0 }, { transform: `scaleY(${h})`, opacity: 1 }], { duration: 900, delay: base + 260 + i * 16, easing: EASE, fill: "backwards" }); } catch (e) { /* old browser */ } });
+    for (const el of this._r.blks.children) try { el.animate([{ clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0 0 0)" }], { duration: 1100, delay: base + 420, easing: EASE, fill: "backwards" }); } catch (e) { /* old browser */ }
+    popIn([this._r.nowm, this._r.rdy, this._r.chip].filter((x) => !x.hidden), { base: base + 500, step: 90 });
+    popIn([...this._r.chips.children].filter((x) => !x.hidden), { base: base + 300, step: 60 });
+    try { this._r.car.animate([{ opacity: 0, transform: "translateX(26px) scale(.96)", filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "none" }], { duration: 1100, delay: base + 120, easing: EASE, fill: "backwards" }); } catch (e) { /* old browser */ }
+    if (!this._r.cable.hidden) this._drawCable(base + 500);
+  }
+
+  /* ------------------------------------------------------------------ taps */
+  _click(e) {
+    const t = e.target; const hit = (sel) => t?.closest?.(sel);
+    if (this._swiped) { this._swiped = false; return; }
+    if (this._held) { this._held = false; return; }
+    const ans = hit("[data-ans]");
+    if (ans) { this._answer(ans.dataset.ans === "yes"); return; }
+    if (hit(".ask")) return;
+    const f = hit("[data-face-to]");
+    if (f) { this._setFace(f.dataset.faceTo); return; }
+    const act = hit("[data-act]");
+    if (act) { this.press(act.dataset.act); return; }
+    if (hit(".info[data-sheet]")) { this.openSheet(); return; }
+    this._tap();
+  }
+
+  _down(e) {
+    if (e.target?.closest?.("button,.ask")) return;
+    this._drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    clearTimeout(this._holdTimer);
+    this._holdTimer = setTimeout(() => { this._holdTimer = null; if (this._m?.hasPlan && this._m.home) { this._held = true; this.openSheet(); } }, TF_HOLD_MS);
+  }
+
+  _move(e) {
+    const g = this._drag; if (!g || g.id !== e.pointerId) return;
+    if (Math.abs(e.clientX - g.x) > 8 || Math.abs(e.clientY - g.y) > 8) clearTimeout(this._holdTimer);
+  }
+
+  _up(e) {
+    clearTimeout(this._holdTimer);
+    const g = this._drag; this._drag = null; if (!g || g.id !== e.pointerId) return;
+    const dx = e.clientX - g.x;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - g.y) * 1.3 && !this._r.dots.hidden) { this._swiped = true; this._setFace(dx < 0 ? "car" : "plan"); }
+  }
+
+  _setFace(face) { this._face = face; this._update(); }
+
+  /** A tap on the card: the charge sheet while plugged in at home, else the car's page, else the battery's more-info. */
+  _tap() {
+    const m = this._m;
+    if (m?.hasPlan && m.home && m.plugged) { this.openSheet(); return; }
+    const path = this._cfg.navigation_path;
+    if (path) { history.pushState(null, "", path); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); return; }
+    this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: this._cfg.battery } }));
+  }
+
+  openSheet() {
+    if (this._sheetEl || !this._cfg.ids?.mode) return;
+    const c = this._cfg; const p = c.popup || {}; const e = p.entities || {};
+    const { card, el } = openChargeSheet({
+      config: sheetConfig(p, { name: c.name, battery: c.battery, range: c.range, charging: c.charging, power: c.charger_power || e.charger_power,
+        finish: c.charge_finish, smart_charge: c.smart_charge, navigation_path: c.navigation_path, image: c.image_charging }),
+      hass: this._hass,
+      onClose: () => { this._sheetEl = null; this._sheetCard = null; },
+    });
+    this._sheetEl = el; this._sheetCard = card;
+  }
+
+  _closeSheet() {
+    if (this._sheetEl) this._sheetCard?.dispatchEvent?.(new CustomEvent("tesla-popup-close"));
+    this._sheetEl?.remove?.(); this._sheetEl = null; this._sheetCard = null;
+  }
+
+  _option(key) { return key === "now" ? "now" : key === "off" ? "off" : key === "follow" ? (this._m?.followTo || "smart") : ""; }
+
+  /** Lad nu / Stop / Følg planen: the first tap arms, the second within a few seconds sends; during a hold, a question. */
+  press(key) {
+    if (key === "plan") { this.openSheet(); return; }
+    const id = this._cfg.ids?.mode; const option = this._option(key);
+    if (!id || !option || this._busy) return;
+    const cur = this._hass?.states?.[id]?.state;
+    if (cur === option) return;
+    if (this._guard(option, () => this._select(option))) return;
+    if (this._armed !== key) { this._arm(key); return; }
+    this._disarm();
+    this._select(option);
+  }
+
+  _arm(key) {
+    clearTimeout(this._armTimer);
+    this._armed = key;
+    this._armTimer = setTimeout(() => { this._armed = null; this._update(); }, SHEET_ARM_MS);
+    this._update();
+  }
+
+  _disarm() { clearTimeout(this._armTimer); this._armed = null; }
+
+  _select(option) {
+    this._busy = option; this._err = false;
+    clearTimeout(this._busyTimer);
+    this._busyTimer = setTimeout(() => { this._busy = null; this._update(); }, TF_PENDING_MS);
+    this._update();
+    let p;
+    try { p = Promise.resolve(this._hass?.callService?.("select", "select_option", { entity_id: this._cfg.ids.mode, option })); } catch (err) { p = Promise.reject(err); }
+    return p.catch(() => { clearTimeout(this._busyTimer); this._busy = null; this._err = true; this._update(); });
+  }
+
+  /** During an EV Ledger hold another plan asks first (the sheet's words). True when it asked. */
+  _guard(option, run) {
+    const hold = sheetHoldInfo(this._hass?.states?.[this._cfg.ids?.status]?.attributes);
+    if (!hold || option === hold.mode) return false;
+    this._disarm();
+    const q = sheetHoldAsk(hold, option);
+    this._q = { option, run };
+    const r = this._r;
+    if (r) {
+      this._set("askWhy", q.why); this._set("askQ", q.ask); this._set("askNote", q.note || "");
+      r.askNote.hidden = !q.note;
+      r.ask.querySelector(".yes").textContent = q.yes; r.ask.querySelector(".no").textContent = q.no;
+      r.ask.hidden = false;
+      if (animOn()) try { r.ask.animate([{ opacity: 0, transform: "scale(1.03)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: EASE }); } catch (e) { /* old browser */ }
+      r.askQ.focus?.({ preventScroll: true });
+    }
+    return true;
+  }
+
+  /** "Ja" sends what was tapped; "Nej" sends nothing. */
+  _answer(yes) {
+    const q = this._q; this._q = null;
+    if (this._r?.ask) this._r.ask.hidden = true;
+    if (yes && q) q.run();
+  }
+}
+
+if (!customElements.get(TF_TAG)) customElements.define(TF_TAG, ThTeslaFrontCard);
+if (typeof window !== "undefined") {
+  window.customCards = window.customCards || [];
+  window.customCards.push({ type: TF_TAG, name: "TH Tesla Front Card", description: "Bilen og ladeplanen på forsiden: batteri, opladning, tidslinje over priserne og Lad nu / Stop", preview: false });
+  console.info(`%c TH TESLA FRONT %c v${TF_VERSION} `, "color:white;background:#7c5cff;font-weight:700", "color:#d9d0ff;background:#111827");
+}
