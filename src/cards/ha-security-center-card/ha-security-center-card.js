@@ -1,4 +1,5 @@
 import "./ha-card-list-editor.js";
+import { onEnter, reveal, countText, drawRing, waveDelay } from "../../shared/entry-anim.js";
 const SECURITY_CENTER_VERSION = "0.4.1";
 
 class HaSecurityCenterCard extends HTMLElement {
@@ -43,6 +44,29 @@ class HaSecurityCenterCard extends HTMLElement {
     if (signature !== this._lastSignature) { this._lastSignature = signature; if (this._drag || this._holding) this._deferred = true; else this._render(); }
   }
   getCardSize() { return 8; }
+
+  // Entry animation (Claude AI): replaces the CSS rise/arc keyframes that played on the first render instead of on
+  // view entry. Blocks slide in, the score ring draws, the counts and battery levels count up; later renders only
+  // tween the ring when the score changes.
+  connectedCallback() {
+    this._en?.dispose();
+    const en = this._en = onEnter(this, () => {
+      const R = this.shadowRoot, sc = R?.querySelector(".sc");
+      if (!sc) { en.armed = true; return; }
+      const base = waveDelay(this);
+      reveal(R.querySelectorAll(".sc>header,.hero,.sh,.lk,.info>.ic,.oc"), { base, blur: false, step: 70, max: 8 });
+      drawRing(R.querySelector(".score .fg"), 0, base + 150);
+      R.querySelectorAll(".score b,.lkm em").forEach((el, i) => countText(el, { delay: base + 120 + i * 50 }));
+    });
+    en.poke();
+  }
+  disconnectedCallback() { this._en?.dispose(); this._en = null; }
+  _entryRendered() {
+    const fg = this.shadowRoot.querySelector(".score .fg"), len = parseFloat(fg?.getAttribute("stroke-dasharray"));
+    if (this._en && !this._en.armed && Number.isFinite(this._ringLen) && Math.abs(len - this._ringLen) > 0.05) drawRing(fg, this._ringLen, 0);
+    this._ringLen = len;
+    this._en?.poke();
+  }
   _s(id) { return this._hass?.states?.[id]; }
   _allEntities() {
     return [this.config.primary_alarm, this.config.secondary_alarm, this.config.open_count,
@@ -213,6 +237,7 @@ class HaSecurityCenterCard extends HTMLElement {
   </div>
   ${opens.length ? `<div class="opens">${opens.map((x, i) => `<button class="oc" style="--i:${i}" data-more="${esc(x.entity)}"><i></i>${esc(x.name)}<small>${x.since}</small></button>`).join("")}</div>` : ""}
 </section>`);
+    this._entryRendered();
   }
 }
 
@@ -228,7 +253,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;ma
 .eye{display:flex;align-items:center;gap:8px;font-size:10.5px;font-weight:850;letter-spacing:.18em;text-transform:uppercase;color:var(--a)}.eye i{width:8px;height:8px;border-radius:50%;background:var(--a);box-shadow:0 0 0 0 var(--a);animation:ping 2s infinite}
 @keyframes ping{70%{box-shadow:0 0 0 10px transparent}100%{box-shadow:0 0 0 0 transparent}}
 h1{margin:4px 0 2px;font-size:32px;font-weight:850;letter-spacing:-.02em;line-height:1.15}header p{margin:0;font-size:14px;font-weight:750}header p.ok{color:var(--ok)}header p.warn{color:var(--warn)}
-.score{position:relative;width:92px;height:92px;flex:none}.score svg{width:100%;height:100%;transform:rotate(-90deg)}.score circle{fill:none;stroke-width:9}.score .bg{stroke:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}.score .fg{stroke:var(--ok);stroke-linecap:round;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--ok) 60%,transparent));animation:arc 1.4s cubic-bezier(.2,.8,.2,1) both}
+.score{position:relative;width:92px;height:92px;flex:none}.score svg{width:100%;height:100%;transform:rotate(-90deg)}.score circle{fill:none;stroke-width:9}.score .bg{stroke:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}.score .fg{stroke:var(--ok);stroke-linecap:round;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--ok) 60%,transparent))}
 @keyframes arc{from{stroke-dasharray:0 999}}.score>div{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1.05}.score b{font-size:20px;font-weight:850}.score span{font-size:9.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
 .hero{position:relative;display:grid;grid-template-columns:230px minmax(0,1fr);gap:26px;align-items:center;padding:22px;border-radius:24px;background:linear-gradient(135deg,color-mix(in srgb,var(--a) 14%,transparent),color-mix(in srgb,var(--a) 3%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 30%,transparent)}
 .shield{position:relative;width:210px;height:210px;display:grid;place-items:center;cursor:pointer}
@@ -254,7 +279,7 @@ h1{margin:4px 0 2px;font-size:32px;font-weight:850;letter-spacing:-.02em;line-he
 .hint{margin-top:10px;font-size:11.5px;color:var(--mut);opacity:.7}.hint.show{animation:hint 2.6s ease both;color:var(--primary-text-color);opacity:1}@keyframes hint{0%{transform:translateY(4px);opacity:0}12%,80%{transform:none;opacity:1}100%{opacity:.7}}
 .sh{display:flex;align-items:baseline;justify-content:space-between;margin:22px 4px 10px}.sh h3{margin:0;font-size:15px;font-weight:850}.sh span{font-size:12px;color:var(--mut)}
 .locks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.lk{--lc:var(--ok);position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:22px;background:linear-gradient(160deg,color-mix(in srgb,var(--lc) 13%,transparent),color-mix(in srgb,var(--primary-text-color) 3%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lc) 30%,transparent);animation:rise .55s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--i) * 70ms)}
+.lk{--lc:var(--ok);position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:22px;background:linear-gradient(160deg,color-mix(in srgb,var(--lc) 13%,transparent),color-mix(in srgb,var(--primary-text-color) 3%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lc) 30%,transparent)}
 .lk.open{--lc:var(--warn)}.lk.err{--lc:var(--bad)}@keyframes rise{from{opacity:0;transform:translateY(12px)}}
 .lkh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;cursor:pointer}
 .pad{width:56px;height:59px;overflow:visible;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--lc) 55%,transparent))}
@@ -279,7 +304,7 @@ h1{margin:4px 0 2px;font-size:32px;font-weight:850;letter-spacing:-.02em;line-he
 .ic:hover{transform:translateY(-2px)}.ic ha-icon{--mdc-icon-size:26px;color:var(--icc);flex:none}.ic div{min-width:0;display:flex;flex-direction:column}.ic span{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ic b{font-size:15px;font-weight:800}
 .ic.c-open{--icc:var(--warn)}.ic.c-err{--icc:var(--bad)}.ic.ajax{--icc:var(--info)}.ic.m2-home{--icc:var(--warn)}.ic.m2-safe{--icc:var(--ok)}.ic.m2-danger{--icc:var(--bad)}
 .ic.op.c-locked ha-icon{animation:okp 3s ease-in-out infinite}@keyframes okp{50%{transform:scale(1.12);filter:drop-shadow(0 0 8px var(--ok))}}
-.opens{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.oc{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;font-size:12.5px;font-weight:750;background:color-mix(in srgb,var(--warn) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 40%,transparent);animation:rise .45s both;animation-delay:calc(var(--i) * 50ms)}.oc i{width:8px;height:8px;border-radius:50%;background:var(--warn);animation:ping 1.8s infinite}.oc small{color:var(--mut);font-weight:600}
+.opens{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.oc{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;font-size:12.5px;font-weight:750;background:color-mix(in srgb,var(--warn) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 40%,transparent)}.oc i{width:8px;height:8px;border-radius:50%;background:var(--warn);animation:ping 1.8s infinite}.oc small{color:var(--mut);font-weight:600}
 @media(max-width:900px){.hero{grid-template-columns:180px minmax(0,1fr);gap:18px}.shield{width:170px;height:170px}.core{width:86px;height:86px}.core ha-icon{--mdc-icon-size:42px}.locks{grid-template-columns:1fr}}
 @media(max-width:600px){.sc{padding:16px;border-radius:24px}h1{font-size:26px}.score{width:76px;height:76px}.score b{font-size:17px}.hero{grid-template-columns:1fr;justify-items:center;text-align:center;padding:18px 14px}.hb{width:100%}.hb h2{font-size:30px}.lkt b{font-size:22px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

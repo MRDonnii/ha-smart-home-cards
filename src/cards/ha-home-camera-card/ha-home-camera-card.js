@@ -1,4 +1,5 @@
 import { luxCss, LUX_ACCENT } from "../../shared/lux.js";
+import { onEnter, reveal, popIn, waveDelay } from "../../shared/entry-anim.js";
 const VERSION = "0.9.0";
 
 // Shared by desktop/mobile card instances. This warms only still images;
@@ -133,8 +134,24 @@ class HaHomeCameraCard extends HTMLElement {
     return 4;
   }
 
+  connectedCallback() {
+    // Entry animation (Claude AI): the camera tiles slide in and the switch button pops on view entry. Only the
+    // tiles move (opacity/transform); the image streams are never delayed or reloaded.
+    this._en?.dispose();
+    const en = this._en = onEnter(this, () => {
+      const panels = [...this.shadowRoot.querySelectorAll(".panel")];
+      if (!this._hass || !panels.length) { en.armed = true; return; }
+      const base = waveDelay(this);
+      reveal(panels, { base, blur: false, step: 110 });
+      popIn(this.shadowRoot.querySelectorAll(".panel .choose, .panel .activity, .panel.glow .seen"), { base: base + 260, step: 60 });
+    });
+    en.poke();
+  }
+
   disconnectedCallback() {
     clearTimeout(this._activityTimer);
+    this._en?.dispose();
+    this._en = null;
   }
 
   _state(id) {
@@ -530,6 +547,7 @@ class HaHomeCameraCard extends HTMLElement {
       this._setFeed(index, camera);
     });
     if (Number.isFinite(this._nextActivityRefresh)) this._activityTimer = setTimeout(() => this._update(), this._nextActivityRefresh);
+    this._en?.poke();
   }
 
   async _setFeed(index, camera) {

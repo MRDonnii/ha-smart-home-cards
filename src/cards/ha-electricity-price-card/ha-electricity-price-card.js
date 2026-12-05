@@ -1,3 +1,4 @@
+import { onEnter, reveal, countText, waveDelay, animOn, EASE } from "../../shared/entry-anim.js";
 import { collectPlans, overlay, mountTick, keepInside, legendHtml, hoverHtml, plugId, PLAN_CSS } from "../shared/price-plan.js";
 const VERSION = "0.12.2";
 // ev_ledger: any entity of the car's EV Ledger; the plan (charge times) and the price resolution are found from it.
@@ -61,6 +62,9 @@ class HAElectricityPriceCard extends HTMLElement {
     this._sig = "";
   }
   connectedCallback() {
+    this._en?.dispose();
+    const en = this._en = onEnter(this, () => { if (!this._entry()) en.armed = true; });
+    en.poke();
     if (!this._liveTimer) this._liveTimer = setInterval(() => this._updateLiveStatus(), 60000);
     if (!this._resize && typeof ResizeObserver !== "undefined") {
       this._resize = new ResizeObserver(() => { this._placeBadges(); const l = this.shadowRoot?.querySelector(".chart .ppo"); keepInside(l, l?.parentElement?.getBoundingClientRect()); });
@@ -72,6 +76,23 @@ class HAElectricityPriceCard extends HTMLElement {
     this._liveTimer = null;
     this._resize?.disconnect();
     this._resize = null;
+    this._en?.dispose();
+    this._en = null;
+  }
+  // Entry animation (Claude AI): on view entry the summary blocks slide in, the prices count up and the bars grow from
+  // the bottom, left to right. Returns false while there are no bars yet (no data), so the entry waits for real content.
+  _entry() {
+    const root = this.shadowRoot, bars = [...(root?.querySelectorAll(".bar-wrap i") || [])];
+    if (!bars.length) return false;
+    if (!animOn()) return true;
+    const base = waveDelay(this);
+    reveal(root.querySelectorAll("header.top, .summary > *"), { base, blur: false });
+    root.querySelectorAll(".now-value, .stat b").forEach((el, i) => countText(el, { delay: base + 120 + i * 60 }));
+    const step = Math.min(24, 600 / bars.length);
+    bars.forEach((el, i) => { try { el.animate([{ transform: "scaleY(0)" }, { transform: "none" }], { duration: 1100, easing: EASE, fill: "backwards", delay: base + 150 + i * step }); } catch (e) {} });
+    // Badges only fade (no transform): _placeBadges() measures them.
+    root.querySelectorAll(".bar-wrap em.mark").forEach((el, i) => { try { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, fill: "backwards", delay: base + 700 + i * 90 }); } catch (e) {} });
+    return true;
   }
   static getStubConfig() {
     return {
@@ -702,6 +723,7 @@ class HAElectricityPriceCard extends HTMLElement {
     }
     this._planLayer(points);
     requestAnimationFrame(() => this._placeBadges());
+    this._en?.poke();
     this.shadowRoot.querySelectorAll("[data-res]").forEach((button) => {
       button.onclick = (event) => { event.stopPropagation(); this._setResolution(Number(button.dataset.res)); };
     });

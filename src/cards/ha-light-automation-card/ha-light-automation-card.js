@@ -1,4 +1,5 @@
 import "../ha-ai-usage-card/ha-card-list-editor.js";
+import { onEnter, reveal, countText, waveDelay } from "../../shared/entry-anim.js";
 
 const VERSION = "0.2.0";
 
@@ -39,6 +40,21 @@ class HALightAutomationCard extends HTMLElement {
   }
 
   set hass(hass){this._hass=hass;if(!this.shadowRoot?.querySelector("ha-card"))this._build();this._sync();}
+
+  // Entry animation (Claude AI): blocks and tiles slide in on view entry, slider values and the lux count count up.
+  connectedCallback(){
+    this._en?.dispose();
+    const en=this._en=onEnter(this,()=>{
+      const root=this.shadowRoot;
+      if(!this._hass||!root.querySelector("ha-card")){en.armed=true;return;}
+      const base=waveDelay(this);
+      reveal(root.querySelectorAll(".shell>header,.shell>section"),{base});
+      reveal(root.querySelectorAll(".day-status,.mode,.day-settings,.room.active .switch-card,.room.active .control"),{base:base+250,step:60,max:8,blur:false});
+      root.querySelectorAll("[data-room-summary],.daylight [data-output],.room.active [data-output]").forEach((el,i)=>countText(el,{delay:base+120+Math.min(i,6)*50}));
+    });
+    en.poke();
+  }
+  disconnectedCallback(){this._en?.dispose();this._en=null;}
   _state(entity){return this._hass?.states?.[entity];}
   _value(entity,fallback=""){const value=this._state(entity)?.state;return value==null||["unknown","unavailable"].includes(value)?fallback:value;}
   _on(entity){return this._value(entity)==="on";}
@@ -114,7 +130,7 @@ class HALightAutomationCard extends HTMLElement {
     root.querySelectorAll("[data-toggle]").forEach((button)=>button.addEventListener("click",()=>this._toggle(button.dataset.toggle)));
     root.querySelectorAll("[data-info]").forEach((button)=>button.addEventListener("click",()=>this._moreInfo(button.dataset.info)));
     root.querySelectorAll("[data-range]").forEach((input)=>{
-      input.addEventListener("input",()=>{const output=root.querySelector(`[data-output="${CSS.escape(input.dataset.range)}"]`);if(output)output.textContent=input.value;});
+      input.addEventListener("input",()=>{const output=root.querySelector(`[data-output="${CSS.escape(input.dataset.range)}"]`);if(output)output.textContent=output._v=input.value;});
       input.addEventListener("change",()=>this._set(input.dataset.range,input.value));
     });
     root.querySelectorAll("[data-time]").forEach((input)=>input.addEventListener("change",()=>this._set(input.dataset.time,input.value)));
@@ -132,11 +148,13 @@ class HALightAutomationCard extends HTMLElement {
     if(select&&select.dataset.options!==signature){select.innerHTML=options.map((option)=>`<option value="${this._esc(option)}">${this._esc(option)}</option>`).join("");select.dataset.options=signature;}
     if(select)select.value=this._value(d.mode_entity);
     root.querySelectorAll("[data-time]").forEach((input)=>{if(root.activeElement!==input)input.value=this._value(input.dataset.time,"00:00:00").slice(0,5);});
-    root.querySelectorAll("[data-range]").forEach((input)=>{const state=this._state(input.dataset.range);if(state){input.min=state.attributes?.min??input.min;input.max=state.attributes?.max??input.max;input.step=state.attributes?.step??input.step;if(root.activeElement!==input)input.value=state.state;}const output=root.querySelector(`[data-output="${CSS.escape(input.dataset.range)}"]`);if(output)output.textContent=input.value;});
+    root.querySelectorAll("[data-range]").forEach((input)=>{const state=this._state(input.dataset.range);if(state){input.min=state.attributes?.min??input.min;input.max=state.attributes?.max??input.max;input.step=state.attributes?.step??input.step;if(root.activeElement!==input)input.value=state.state;}const output=root.querySelector(`[data-output="${CSS.escape(input.dataset.range)}"]`);if(output&&output._v!==input.value)output.textContent=output._v=input.value;});
     let luxActive=0;
     root.querySelectorAll(".switch-card[data-toggle]").forEach((button)=>{const on=this._on(button.dataset.toggle);button.classList.toggle("on",on);button.querySelector("[data-switch-state]").textContent=on?"Aktiv":"Fra";});
     this._config.rooms.forEach((room)=>{if(this._on(room.lux_enabled_entity))luxActive++;});
-    root.querySelector("[data-room-summary]").textContent=`${luxActive}/${this._config.rooms.filter((room)=>room.lux_enabled_entity).length}`;
+    const summary=root.querySelector("[data-room-summary]"),sum=`${luxActive}/${this._config.rooms.filter((room)=>room.lux_enabled_entity).length}`;
+    if(summary._v!==sum)summary.textContent=summary._v=sum;
+    this._en?.poke();
   }
 
   getCardSize(){return 7;}
