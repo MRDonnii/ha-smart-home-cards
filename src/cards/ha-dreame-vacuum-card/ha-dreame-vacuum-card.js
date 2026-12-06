@@ -10,13 +10,19 @@
  * map: camera.min_robot_map         (valgfri)
  * room_names: { WC: Lille WC }      (valgfri: omdøb rum fra appen)
  * entities: { battery_level: sensor.x, … }  (valgfri: overskriv enkelte entiteter)
+ * layout: studio                   (valgfri: kort og rum til venstre, valg og station til højre, slid-ringe nederst; farver fra HA-temaet)
+ *   presets: [{ name: Efter aftensmad, icon: mdi:silverware-fork-knife, rooms: [Køkken, Spisestuen] }, { name: Alt, all: true }]
+ *   power / energy_today / energy_month / plug / power_label   (valgfri: stikkontakten robotten sidder i)
+ *   hide_battery: true             (når batteriet allerede står i robotcentrets top)
+ *   Slid-ringene nulstilles med to tryk: første tryk starter en 5 sek. nedtælling, andet tryk inden for de 5 sek. nulstiller.
  */
 import { keepScroll } from "../shared/keep-scroll.js";
 import { calibrate, label, mapRooms } from "./geometry.js";
 import { ROBOT_HERO_STYLE, batteryRing, robotHero, wearRows } from "../shared/robot-hero.js";
 import { withEntry } from "../../shared/entry-auto.js"; // entry animation on every view entry (Claude AI, 2026-12-05)
+import { CONFIRM_MS, presetRoomIds, studioMethods } from "./studio.js";
 
-const VERSION = "0.4.0";
+const VERSION = "0.5.0";
 const RUNNING = new Set(["cleaning", "returning"]);
 const OFF = new Set(["unavailable", "unknown", "", undefined, null]);
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -72,13 +78,14 @@ class HADreameVacuumCard extends HTMLElement {
     this._sig = "";
     this._mapSig = "";
     this.toggleAttribute("premium", config.layout === "premium");
+    this.toggleAttribute("studio", config.layout === "studio");
     this._build();
   }
 
   set hass(hass) {
     this._hass = hass;
     if (!this._r) return;
-    const sig = this._watched().map((id) => hass.states[id]?.state ?? "-").join("|") + `|${[...this._sel]}|${this._tab}|${this._confirm}`;
+    const sig = this._watched().map((id) => hass.states[id]?.state ?? "-").join("|") + `|${[...this._sel]}|${this._tab}|${this._confirm}|${this._done || ""}|${hass.themes?.darkMode ? 1 : 0}`;
     if (sig !== this._sig) {
       this._sig = sig;
       keepScroll(this, () => this._update());
@@ -129,7 +136,8 @@ class HADreameVacuumCard extends HTMLElement {
       ...["cleaning_mode", "cleangenius", "cleangenius_mode"].map((k) => this._id("select", k)),
       ...[...STEPS, ...MORE].map(([k]) => this._id("select", k)), ...TANKS.map(([k]) => s(k)), ...STATION_ACTIONS.map(([k]) => this._id("button", k)),
       ...PARTS.flatMap(([k, , r]) => [s(`${k}_left`), s(`${k}_time_left`), this._id("button", r)]),
-      s("cleaning_count"), s("total_cleaned_area"), s("total_cleaning_time"), s("firmware_version"), s("first_cleaning_date"),
+      s("cleaning_count"), s("total_cleaned_area"), s("total_cleaning_time"), s("firmware_version"), s("first_cleaning_date"), s("cleaning_history"),
+      ...[this._config.power, this._config.energy_today, this._config.energy_month, this._config.plug].filter(Boolean),
     ];
   }
   _roomName(raw) {
@@ -142,7 +150,8 @@ class HADreameVacuumCard extends HTMLElement {
   /* ---------- opbygning ---------- */
 
   _build() {
-    this.shadowRoot.innerHTML = `<style>${STYLE}${this._premium() ? ROBOT_HERO_STYLE : ""}</style>
+    if (this._studio()) this._buildStudio();
+    else this.shadowRoot.innerHTML = `<style>${STYLE}${this._premium() ? ROBOT_HERO_STYLE : ""}</style>
 <div class="card">
   ${this._premium() ? `<section data-r="hero"></section>` : ""}
   <section class="stage" data-r="stage">
@@ -172,6 +181,7 @@ class HADreameVacuumCard extends HTMLElement {
 
   _update() {
     if (!this._hass || !this._r) return;
+    if (this._studio()) return this._renderStudio();
     this._renderHero();
     this._renderTop();
     this._renderDock();
@@ -295,6 +305,7 @@ class HADreameVacuumCard extends HTMLElement {
   }
 
   _renderLayer() {
+    if (this._studio()) return this._renderLayerStudio();
     const img = this._r?.img;
     const cam = this._st(this._config.map);
     if (!img?.naturalWidth || !cam) return;
@@ -482,6 +493,23 @@ class HADreameVacuumCard extends HTMLElement {
       this._tab = tab.dataset.tab;
       return this._refresh();
     }
+    const preset = t.closest?.("[data-preset]");
+    if (preset) {
+      const ids = presetRoomIds(this._config.presets?.[Number(preset.dataset.preset)], this._rooms());
+      const same = ids.join(",") === [...this._sel].join(",");
+      this._sel = new Set(same ? [] : ids);
+      return this._refresh();
+    }
+    const cg = t.closest?.("[data-cg]");
+    if (cg) {
+      const st = this._st(cg.dataset.cg);
+      const on = st && st.state !== "off";
+      const opt = on ? "off" : (st?.attributes?.options || []).find((o) => o !== "off" && o !== "unavailable");
+      if (opt) this._call("select", "select_option", { entity_id: cg.dataset.cg, option: opt });
+      return undefined;
+    }
+    const more = t.closest?.("[data-more]");
+    if (more) return this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: more.dataset.more }, bubbles: true, composed: true }));
     const room = t.closest?.("[data-room]");
     if (room) {
       const id = Number(room.dataset.room);
@@ -494,6 +522,7 @@ class HADreameVacuumCard extends HTMLElement {
     const press = t.closest?.("[data-press]");
     if (press) return this._call("button", "press", { entity_id: press.dataset.press });
     const reset = t.closest?.("[data-reset]");
+    if (reset && this._studio()) return this._stReset(reset.dataset.reset);
     if (reset) {
       const id = reset.dataset.reset;
       clearTimeout(this._confirmT);
@@ -505,7 +534,7 @@ class HADreameVacuumCard extends HTMLElement {
         this._confirmT = setTimeout(() => {
           this._confirm = "";
           this._refresh();
-        }, 4000);
+        }, CONFIRM_MS);
       }
       return this._refresh();
     }
@@ -717,7 +746,10 @@ select{padding:9px 10px;border-radius:11px;border:1px solid var(--edge);backgrou
 @container (max-width:420px){:host([premium]) .tab{font-size:12.5px;gap:5px}:host([premium]) .block{padding:14px}}
 `;
 
-if (!customElements.get("ha-dreame-vacuum-card")) customElements.define('ha-dreame-vacuum-card', withEntry(HADreameVacuumCard, { blocks: '.card > .stage, .card > .tabs, .card > .pane' }));
+Object.assign(HADreameVacuumCard.prototype, studioMethods({ TANKS, PARTS, STEPS, MORE, STATION_ACTIONS, TILE_ICONS, OFF, esc }));
+HADreameVacuumCard.prototype._baseStyle = STYLE;
+
+if (!customElements.get("ha-dreame-vacuum-card")) customElements.define('ha-dreame-vacuum-card', withEntry(HADreameVacuumCard, { blocks: '.card > .stage, .card > .tabs, .card > .pane, .st > header, .st-grid > *, .st > .st-wear' }));
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-dreame-vacuum-card", name: "HA Dreame Vacuum Card", description: "Dreame-robot med kortet som scene: tryk på rum, én stor start-knap, tilstande, station og slid", preview: false });
 console.info(`%c HA DREAME VACUUM %c v${VERSION} `, "color:white;background:#187cb0;font-weight:700", "color:#57d4ff;background:#111827");

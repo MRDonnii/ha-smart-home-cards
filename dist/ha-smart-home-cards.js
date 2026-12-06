@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.435 */
+/* MRDonnii Smart Home Cards v0.5.436 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -3208,7 +3208,6 @@ var LABELS = {
   deep_cleaning: "Dyb",
   vacuum_and_mop: "St\xF8vsug + mop",
   mop_after_vacuum: "Mop efter st\xF8vsug",
-  mop_after_vacuum: "Mop efter st\xF8vsug",
   quiet: "Stille",
   standard: "Standard",
   strong: "St\xE6rk",
@@ -3250,8 +3249,431 @@ function label(value) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+// src/cards/ha-dreame-vacuum-card/studio.js
+var CONFIRM_MS = 5e3;
+function secondsLeft(until2, now = Date.now()) {
+  return Math.max(0, Math.ceil((until2 - now) / 1e3));
+}
+function presetRoomIds(preset, rooms) {
+  if (!preset) return [];
+  if (preset.all) return rooms.map((r) => r.id);
+  const key2 = (s) => String(s).trim().toLowerCase();
+  return (preset.rooms || []).map((n) => rooms.find((r) => key2(r.name) === key2(n))?.id).filter((id) => id != null);
+}
+var MODE_TEXT = { sweeping: "Kun st\xF8vsug", mopping: "Kun mop", sweeping_and_mopping: "St\xF8vsug + mop", mopping_after_sweeping: "Mop efter st\xF8vsug" };
+var MODE_SUB = { sweeping: "Hurtig t\xF8r-tur", mopping: "Kun gulvvask", sweeping_and_mopping: "Begge p\xE5 \xE9n tur", mopping_after_sweeping: "To ture i tr\xE6k" };
+var TANK_SHORT = { detergent_status: "S\xE6be", dirty_water_tank_status: "Spildevand", clean_water_tank_status: "Rent vand" };
+var TANK_COLOR = {
+  clean_water_tank_status: "var(--blue, var(--st-ac))",
+  dirty_water_tank_status: "var(--st-warn)",
+  detergent_status: "var(--st-ok)",
+  dust_bag_status: "var(--purple, var(--st-ac))"
+};
+function studioMethods({ TANKS: TANKS2, PARTS: PARTS2, STEPS: STEPS3, MORE: MORE2, STATION_ACTIONS: STATION_ACTIONS2, TILE_ICONS: TILE_ICONS2, OFF: OFF3, esc: esc32 }) {
+  const icon7 = (i) => `<ha-icon icon="${i}"></ha-icon>`;
+  const can = (card, id) => {
+    const v = card._v(id);
+    return v != null && v !== "unavailable";
+  };
+  return {
+    _studio() {
+      return this._config.layout === "studio";
+    },
+    _buildStudio() {
+      this.shadowRoot.innerHTML = `<style>${this._baseStyle}${STUDIO_STYLE}</style>
+<div class="card st">
+  <header class="st-head" data-r="head"></header>
+  <div class="st-prog" data-r="progress" hidden><i></i></div>
+  <div class="st-grid">
+    <section class="st-card st-mapcard">
+      <div class="st-bh" data-r="maphead"></div>
+      <div class="st-presets" data-r="presets"></div>
+      <div class="st-stage" data-r="stage">
+        <div class="map" data-r="map"><img alt="" data-r="img"><svg class="route" data-r="route" viewBox="0 0 100 100" preserveAspectRatio="none"></svg><div class="layer" data-r="layer"></div></div>
+        <div class="loading" data-r="loading"><span></span>Henter kortet \u2026</div>
+      </div>
+      <div class="st-rooms" data-r="rooms"></div>
+      <div class="st-cta" data-r="dockbar"></div>
+    </section>
+    <div class="st-right">
+      <section class="st-card" data-r="dna"></section>
+      <section class="st-card" data-r="station"></section>
+    </div>
+  </div>
+  <section class="st-card st-wear" data-r="wear"></section>
+  <details class="st-more" data-r="more"></details>
+</div>`;
+    },
+    _renderStudio() {
+      this.toggleAttribute("dark", !!this._hass?.themes?.darkMode);
+      const s = this._state();
+      setHtml(this._r.head, this._stHead(s));
+      const prog = this._num(this._s("cleaning_progress"));
+      const showProg = (s.running || s.paused) && Number.isFinite(prog);
+      this._r.progress.hidden = !showProg;
+      if (showProg) this._r.progress.firstElementChild.style.width = `${Math.max(0, Math.min(100, prog))}%`;
+      const rooms = this._rooms();
+      const n = this._sel.size;
+      setHtml(this._r.maphead, `<h3>Rum og plantegning</h3><span>${n ? `${n} rum valgt` : rooms.length ? "Tryk p\xE5 rum for at v\xE6lge" : ""}</span>`);
+      setHtml(this._r.presets, this._stPresets(rooms));
+      setHtml(this._r.rooms, this._stRooms(rooms));
+      setHtml(this._r.dockbar, this._stCta(s, rooms));
+      setHtml(this._r.dna, this._stDna(s));
+      setHtml(this._r.station, this._stStation());
+      setHtml(this._r.wear, this._stWear());
+      setHtml(this._r.more, this._stMore());
+      this._renderLayer();
+    },
+    /** The map layer in studio: invisible tap targets, numbered pins for the chosen rooms and a route from the dock. */
+    _renderLayerStudio() {
+      const img = this._r?.img;
+      const cam = this._st(this._config.map);
+      if (!img?.naturalWidth || !cam) return;
+      const W3 = img.naturalWidth, H4 = img.naturalHeight;
+      this._r.stage.style.setProperty("--ratio", String(W3 / H4));
+      this._r.map.style.setProperty("--ratio", String(W3 / H4));
+      const f = calibrate(cam.attributes.calibration_points);
+      if (!f) {
+        setHtml(this._r.layer, "");
+        setHtml(this._r.route, "");
+        return;
+      }
+      const pt = (x, y) => {
+        const p = f(x, y);
+        return [p.x / W3 * 100, p.y / H4 * 100];
+      };
+      const pos = ([x, y]) => `left:${x.toFixed(2)}%;top:${y.toFixed(2)}%`;
+      const order = [...this._sel];
+      const rooms = this._rooms().filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y));
+      const { running } = this._state();
+      const cur = running ? this._roomName(this._v(this._s("current_room"))) : "";
+      const vp = cam.attributes.vacuum_position, cp = cam.attributes.charger_position;
+      const dock = cp && Number.isFinite(cp.x) ? pt(cp.x, cp.y) : null;
+      setHtml(
+        this._r.layer,
+        rooms.map((r) => {
+          const i = order.indexOf(r.id);
+          return `<button class="pin ${i >= 0 ? "on" : ""} ${cur === r.name ? "here" : ""}" data-room="${r.id}" style="${pos(pt(r.x, r.y))}" aria-label="${esc32(r.name)}"><span>${i >= 0 ? `<b>${i + 1}</b>` : ""}${esc32(r.name)}</span></button>`;
+        }).join("") + (dock ? `<span class="charger" style="${pos(dock)}">${icon7("mdi:lightning-bolt")}</span>` : "") + (vp && Number.isFinite(vp.x) && running ? `<span class="bot run" style="${pos(pt(vp.x, vp.y))};--a:${Number(vp.a) || 0}deg"><i></i></span>` : "")
+      );
+      const stops = order.map((id) => rooms.find((r) => r.id === id)).filter(Boolean).map((r) => pt(r.x, r.y));
+      const line = dock ? [dock, ...stops] : stops;
+      setHtml(this._r.route, line.length > 1 ? `<polyline points="${line.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" ")}" />` : "");
+    },
+    _stHead({ vac, state: state2, err, hasErr, running, paused: paused2 }) {
+      const status = this._ok(this._s("status")) ? this._v(this._s("status")) : state2;
+      const docked = ["docked", "charging"].includes(state2);
+      const bat = this._num(this._s("battery_level"));
+      const room = this._ok(this._s("current_room")) ? this._roomName(this._v(this._s("current_room"))) : "";
+      const base = this._ok(this._s("self_wash_base_status")) ? this._v(this._s("self_wash_base_status")) : "";
+      const big = hasErr ? label(err) : running || paused2 ? label(status) : docked ? bat >= 100 ? "Klar" : "Lader" : label(status);
+      const sub2 = hasErr ? "Se til robotten" : running ? room ? `Arbejder i ${room}` : "Arbejder" : paused2 ? room ? `Pause i ${room}` : "Pause" : docked ? base === "drying" ? "T\xF8rrer moppen i stationen" : "St\xE5r i stationen" : room ? `St\xE5r i ${room}` : "";
+      const tone3 = hasErr ? "bad" : running ? "live" : paused2 ? "warn" : "ok";
+      const kpis = [];
+      if (this._config.hide_battery !== true && Number.isFinite(bat)) kpis.push(["Batteri", `${Math.round(bat)} %`]);
+      const area = this._num(this._s("cleaned_area")), time2 = this._num(this._s("cleaning_time"));
+      const size = [area > 0 ? `${area} m\xB2` : "", time2 > 0 ? `${time2} min` : ""].filter(Boolean).join(" \xB7 ");
+      if (running || paused2) kpis.push(["Denne tur", size || "Starter \u2026"]);
+      else {
+        const last = new Date(this._v(this._s("cleaning_history")));
+        if (!Number.isNaN(last.getTime())) kpis.push(["Seneste tur", this._stWhen(last)]);
+      }
+      const tanks = TANKS2.filter(([k]) => this._ok(this._s(k)));
+      if (tanks.length) {
+        const bad = tanks.filter(([k]) => this._isBad(this._v(this._s(k)))).length;
+        kpis.push(["Stationen", bad ? `${bad} skal ses efter` : `${tanks.length}/${tanks.length} tanke OK`, bad ? "warn" : ""]);
+      }
+      const c2 = this._config;
+      if (c2.power && this._ok(c2.power)) {
+        const w = this._num(c2.power), today2 = this._num(c2.energy_today);
+        kpis.push([c2.power_label || "Stikket", `${Number.isFinite(w) ? Math.round(w) : "\u2014"} W${Number.isFinite(today2) ? ` \xB7 ${this._stNum(today2, 2)} kWh i dag` : ""}`]);
+      }
+      return `<div class="st-id"><h2>${esc32(c2.title || vac?.attributes?.friendly_name || "Robot")}</h2><span class="st-pill ${tone3}"><i></i>${esc32(big)}${sub2 ? `<em>${esc32(sub2)}</em>` : ""}</span></div>
+        ${kpis.length ? `<div class="st-kpis">${kpis.map(([l, v, t]) => `<div class="${t || ""}"><small>${esc32(l)}</small><b>${esc32(v)}</b></div>`).join("")}</div>` : ""}`;
+    },
+    _stWhen(d) {
+      const today2 = /* @__PURE__ */ new Date();
+      today2.setHours(0, 0, 0, 0);
+      const day2 = new Date(d);
+      day2.setHours(0, 0, 0, 0);
+      const diff = Math.round((today2 - day2) / 864e5);
+      const t = d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+      return `${diff === 0 ? "I dag" : diff === 1 ? "I g\xE5r" : d.toLocaleDateString("da-DK", { weekday: "short", day: "numeric", month: "short" })} ${t}`;
+    },
+    _stNum(n, d) {
+      return n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });
+    },
+    _stPresets(rooms) {
+      const presets = Array.isArray(this._config.presets) ? this._config.presets : [];
+      if (!presets.length || !rooms.length) return "";
+      const now = [...this._sel].join(",");
+      return presets.map((p, i) => {
+        const ids = presetRoomIds(p, rooms);
+        if (!ids.length) return "";
+        const on2 = now && ids.join(",") === now;
+        return `<button class="st-chip ${on2 ? "on" : ""}" data-preset="${i}">${icon7(p.icon || (p.all ? "mdi:home-outline" : "mdi:broom"))}<span>${esc32(p.name || "Rum")}</span></button>`;
+      }).join("");
+    },
+    _stRooms(rooms) {
+      if (!rooms.length) return `<p class="muted">Ingen rum p\xE5 kortet endnu \u2013 lav et kort i Dreamehome-appen.</p>`;
+      const order = [...this._sel];
+      return rooms.map((r) => {
+        const i = order.indexOf(r.id);
+        return `<button class="st-room ${i >= 0 ? "on" : ""}" data-room="${r.id}">${i >= 0 ? `<b>${i + 1}</b>` : ""}${esc32(r.name)}</button>`;
+      }).join("");
+    },
+    _stCta({ state: state2, running, paused: paused2 }, rooms) {
+      const side = (act, ic2, text3) => `<button class="st-btn" data-act="${act}" aria-label="${text3}" title="${text3}">${icon7(ic2)}<span>${text3}</span></button>`;
+      const go = (act, ic2, text3, cls = "") => `<button class="st-go ${cls}" data-act="${act}">${icon7(ic2)}<span>${esc32(text3)}</span></button>`;
+      if (state2 === "cleaning") return go("pause", "mdi:pause", "Pause") + side("stop", "mdi:stop", "Stop") + side("home", "mdi:home-import-outline", "Hjem");
+      if (paused2) return go("resume", "mdi:play", "Forts\xE6t") + side("stop", "mdi:stop", "Stop") + side("home", "mdi:home-import-outline", "Hjem");
+      if (state2 === "returning") return go("stop", "mdi:stop", "Stop \u2013 k\xF8rer hjem", "ghost");
+      const names2 = [...this._sel].map((id) => rooms.find((r) => r.id === id)?.name).filter(Boolean);
+      const text2 = !names2.length ? "G\xF8r hele hjemmet rent" : names2.length <= 2 ? `G\xF8r ${names2.join(" og ")} rent` : `G\xF8r ${names2.length} rum rent`;
+      return go(names2.length ? "rooms" : "start", "mdi:play", text2) + (names2.length ? side("clear", "mdi:close", "Ryd") : side("pickall", "mdi:checkbox-multiple-marked-outline", "Alle")) + (["docked", "charging"].includes(state2) ? side("locate", "mdi:map-marker-radius", "Find") : side("home", "mdi:home-import-outline", "Hjem"));
+    },
+    _stDna({ running, paused: paused2 }) {
+      const sel = (k) => this._id("select", k);
+      const busy = running || paused2;
+      const cg = this._st(sel("cleangenius"));
+      const cgOk = cg && !OFF3.has(cg.state);
+      const cgOn = cgOk && cg.state !== "off";
+      const mode = this._st(sel("cleaning_mode"));
+      const modeOk = mode && !OFF3.has(mode.state);
+      const tiles = modeOk ? (mode.attributes.options || []).filter((o) => o !== "unavailable").map((o) => `<button class="st-mode ${o === mode.state ? "on" : ""}" data-opt="${esc32(o)}" data-sel="${esc32(sel("cleaning_mode"))}"><span class="mi">${icon7(TILE_ICONS2[o] || "mdi:circle-outline")}</span><span><b>${esc32(MODE_TEXT[o] || label(o))}</b><small>${esc32(o === mode.state ? "Valgt" : MODE_SUB[o] || "")}</small></span></button>`).join("") : "";
+      const steps = STEPS3.filter(([k]) => this._ok(sel(k))).slice(0, 3).map(([k, title, kind]) => {
+        const st = this._st(sel(k));
+        const opts = (st.attributes.options || []).filter((o) => o !== "unavailable");
+        const idx = opts.indexOf(st.state);
+        return `<div class="step"><div class="sh"><span>${title}</span><b>${esc32(label(st.state))}</b></div><div class="levels ${kind}">${opts.map((o, i) => `<button class="lvl ${i <= idx ? "fill" : ""} ${i === idx ? "cur" : ""}" style="--i:${i + 1};--n:${opts.length}" data-opt="${esc32(o)}" data-sel="${esc32(sel(k))}" title="${esc32(label(o))}"><i></i></button>`).join("")}</div></div>`;
+      }).join("");
+      const anyCtl = cgOk || modeOk || steps;
+      let body = "";
+      if (busy && !anyCtl) body = `<p class="note">${icon7("mdi:lock-outline")}Valgene kan \xE6ndres, n\xE5r robotten er f\xE6rdig eller st\xE5r i stationen.</p>`;
+      else if (!anyCtl) {
+        const va = this._st(this._config.vacuum)?.attributes || {};
+        const key2 = (x) => String(x).toLowerCase().replace(/\s+/g, "_");
+        const cur = [["cleaning_mode", "Tilstand", "mdi:robot-vacuum"], ["suction_level", "Sugestyrke", "mdi:fan"], ["mop_pad_humidity", "Fugtighed", "mdi:water-percent"], ["cleaning_route", "Rute", "mdi:map-marker-path"]].filter(([k]) => va[k] != null).map(([k, t, ic2]) => `<div class="now">${icon7(ic2)}<small>${t}</small><b>${esc32(label(key2(va[k])))}</b></div>`).join("");
+        body = cur ? `<div class="nows">${cur}</div><p class="note">${icon7("mdi:cellphone-cog")}Skift valgene i Dreamehome-appen for denne model.</p>` : `<p class="muted">Ingen valg fra integrationen.</p>`;
+      } else {
+        body = (cgOk ? `<button class="st-switch ${cgOn ? "on" : ""}" data-cg="${esc32(sel("cleangenius"))}"><span class="mi">${icon7("mdi:auto-fix")}</span><span><b>CleanGenius</b><small>${cgOn ? "Robotten v\xE6lger selv styrke og fugt" : "Fra \u2013 du v\xE6lger selv herunder"}</small></span><i></i></button>` : "") + (tiles && !cgOn ? `<div class="st-modes">${tiles}</div>` : "") + (steps && !cgOn ? `<div class="st-steps">${steps}</div>` : "");
+      }
+      return `<div class="st-bh"><h3>S\xE5dan g\xF8r den rent</h3>${modeOk ? `<span>${esc32(MODE_TEXT[mode.state] || label(mode.state))}</span>` : ""}</div>${body}`;
+    },
+    _stStation() {
+      const base = this._v(this._s("self_wash_base_status"));
+      const dry = this._num(this._s("drying_progress"));
+      const low = this._v(this._s("low_water_warning"));
+      const tanks = TANKS2.filter(([k]) => this._ok(this._s(k))).map(([k, t, ic2]) => {
+        const v = this._v(this._s(k));
+        const bad = this._isBad(v);
+        return `<div class="st-tank ${bad ? "bad" : ""}" style="--tc:${TANK_COLOR[k] || "var(--st-ac)"}"><div class="vessel"><i></i>${icon7(ic2)}</div><b>${esc32(TANK_SHORT[k] || t)}</b><small>${esc32(label(v))}</small></div>`;
+      }).join("");
+      const c2 = this._config;
+      let power2 = "";
+      if (c2.power && this._ok(c2.power)) {
+        const w = this._num(c2.power), today2 = this._num(c2.energy_today), month = this._num(c2.energy_month);
+        const plug = c2.plug ? this._v(c2.plug) : "";
+        const rest2 = [Number.isFinite(today2) ? `${this._stNum(today2, 2)} kWh i dag` : "", Number.isFinite(month) ? `${this._stNum(month, 1)} kWh denne m\xE5ned` : ""].filter(Boolean).join(" \xB7 ");
+        power2 = `<button class="st-power" data-more="${esc32(c2.power)}">${icon7("mdi:power-plug-outline")}<span><b>${esc32(c2.power_label || "Stikket")}${plug === "on" ? " \xB7 t\xE6ndt" : plug === "off" ? " \xB7 slukket" : ""} \xB7 ${Number.isFinite(w) ? Math.round(w) : "\u2014"} W</b>${rest2 ? `<small>${esc32(rest2)}</small>` : ""}</span></button>`;
+      }
+      const acts = STATION_ACTIONS2.filter(([k], i, a) => can(this, this._id("button", k)) && a.findIndex((x) => x[1] === a[i][1] && can(this, this._id("button", x[0]))) === i).slice(0, 3).map(([k, t, ic2]) => `<button class="st-btn" data-press="${esc32(this._id("button", k))}">${icon7(ic2)}<span>${esc32(t)}</span></button>`).join("");
+      return `<div class="st-bh"><h3>Stationen</h3>${base && !OFF3.has(base) ? `<span>${esc32(label(base))}</span>` : ""}</div>
+        ${this._isBad(low) ? `<p class="note bad">${icon7("mdi:water-alert")}${esc32(label(low))}</p>` : ""}
+        ${tanks ? `<div class="st-tanks">${tanks}</div>` : `<p class="muted">Ingen tank-data</p>`}
+        ${Number.isFinite(dry) ? `<div class="st-dry"><span style="--p:${dry}">${dry} %</span>T\xF8rrer moppen</div>` : ""}
+        ${power2}${acts ? `<div class="st-acts">${acts}</div>` : ""}`;
+    },
+    _stWear() {
+      const now = Date.now();
+      const rows2 = PARTS2.map(([k, name, r, ic2]) => {
+        const pct7 = this._num(this._s(`${k}_left`));
+        if (!Number.isFinite(pct7)) return "";
+        const hrs = this._num(this._s(`${k}_time_left`));
+        const id = this._id("button", r);
+        const has = can(this, id);
+        const p = Math.max(0, Math.min(100, pct7));
+        const tone3 = p <= 10 ? "bad" : p <= 25 ? "warn" : "ok";
+        const asking = this._confirm === id && this._confirmUntil > now;
+        const done = this._done === id;
+        const elapsed = asking ? CONFIRM_MS - (this._confirmUntil - now) : 0;
+        const sub2 = asking ? "Tryk igen for at nulstille" : done ? "Nulstillet \u2713" : Number.isFinite(hrs) ? `${Math.round(hrs)} t tilbage` : `${pct7} % tilbage`;
+        const ring = `<span class="ring"><svg viewBox="0 0 36 36"><circle class="tr" cx="18" cy="18" r="15.5"/><circle class="fl" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${p} 100"/>${asking ? `<circle class="cdr" cx="18" cy="18" r="15.5" pathLength="100" style="animation-delay:-${Math.max(0, elapsed)}ms"/>` : ""}</svg><b ${asking ? "data-cd" : ""}>${asking ? secondsLeft(this._confirmUntil, now) : `${Math.round(pct7)}%`}</b></span>`;
+        const inner = `${ring}<span class="wt"><b>${esc32(name)}</b><small>${esc32(sub2)}</small></span>`;
+        return has ? `<button class="st-wr ${tone3} ${asking ? "ask" : ""} ${done ? "done" : ""}" data-reset="${esc32(id)}" aria-label="${esc32(asking ? `Tryk igen for at nulstille ${name}` : `Nulstil ${name}`)}">${inner}</button>` : `<div class="st-wr ${tone3}">${inner}</div>`;
+      }).filter(Boolean);
+      if (!rows2.length) return "";
+      return `<div class="st-bh"><h3>Slid og vedligehold</h3><span class="st-hint">Tryk p\xE5 en del \u2013 og igen inden 5 sek. \u2013 for at nulstille den</span></div><div class="st-wears">${rows2.join("")}</div>`;
+    },
+    _stMore() {
+      const sel = (k) => this._id("select", k);
+      const pick2 = (k, title) => {
+        const st = this._st(sel(k));
+        if (!st || OFF3.has(st.state)) return "";
+        const opts = (st.attributes.options || []).filter((o) => o !== "unavailable");
+        return `<label class="more"><span>${title}</span><select data-mode="${esc32(sel(k))}">${opts.map((o) => `<option value="${esc32(o)}" ${o === st.state ? "selected" : ""}>${esc32(label(o))}</option>`).join("")}</select></label>`;
+      };
+      const extra = [...STEPS3.filter(([k]) => this._ok(sel(k))).slice(3), ...MORE2].map(([k, t]) => pick2(k, t)).join("");
+      const count2 = this._num(this._s("cleaning_count")), area = this._num(this._s("total_cleaned_area")), time2 = this._num(this._s("total_cleaning_time"));
+      const fw = this._v(this._s("firmware_version")), first = this._v(this._s("first_cleaning_date"));
+      const stats = [
+        Number.isFinite(count2) && [`${count2}`, "ture i alt"],
+        Number.isFinite(area) && [`${area} m\xB2`, "gjort rent"],
+        Number.isFinite(time2) && [time2 >= 120 ? `${Math.round(time2 / 60)} t` : `${time2} min`, "tid i alt"],
+        !OFF3.has(first) && [String(first).slice(0, 10), "f\xF8rste tur"]
+      ].filter(Boolean);
+      const sum2 = stats.map(([v, l]) => `${v} ${l}`).join(" \xB7 ");
+      return `<summary>${icon7("mdi:tune-variant")}<b>Flere indstillinger og historik</b><span>${esc32(sum2)}</span>${icon7("mdi:chevron-down")}</summary>
+        <div class="st-morebody">${extra ? `<div class="mores">${extra}</div>` : ""}
+        ${stats.length ? `<div class="st-stats">${stats.map(([v, l]) => `<div><b>${esc32(v)}</b><small>${esc32(l)}</small></div>`).join("")}</div>` : ""}
+        <p class="muted fw">Firmware ${esc32(OFF3.has(fw) ? "\u2014" : fw)}</p></div>`;
+    },
+    /** First tap on a wear ring: 5 s window with a countdown. Second tap inside it presses the reset button. */
+    _stReset(id) {
+      clearTimeout(this._confirmT);
+      clearInterval(this._cdTimer);
+      if (this._confirm === id && this._confirmUntil > Date.now()) {
+        this._confirm = "";
+        this._call("button", "press", { entity_id: id });
+        this._done = id;
+        clearTimeout(this._doneT);
+        this._doneT = setTimeout(() => {
+          this._done = "";
+          this._refresh();
+        }, 3e3);
+        return this._refresh();
+      }
+      this._confirm = id;
+      this._confirmUntil = Date.now() + CONFIRM_MS;
+      this._confirmT = setTimeout(() => {
+        this._confirm = "";
+        clearInterval(this._cdTimer);
+        this._refresh();
+      }, CONFIRM_MS);
+      this._cdTimer = setInterval(() => {
+        const el = this.shadowRoot?.querySelector("[data-cd]");
+        if (!this.isConnected || !el) return clearInterval(this._cdTimer);
+        el.textContent = String(secondsLeft(this._confirmUntil));
+      }, 200);
+      return this._refresh();
+    }
+  };
+}
+var STUDIO_STYLE = `
+:host([studio]){--st-ac:var(--dashboard-accent,var(--primary-color,#2bb8ff));--st-ok:var(--battery-good,var(--dashboard-success,var(--success-color,#2fe09a)));--st-warn:var(--dashboard-warning,var(--warning-color,#ffbe5c));--st-bad:var(--dashboard-danger,var(--error-color,#ff5d7a));
+  --st-hair:color-mix(in srgb,var(--primary-text-color) 9%,transparent);--st-tile:color-mix(in srgb,var(--card-background-color,#1c1d1f) 62%,transparent);--st-sub:color-mix(in srgb,var(--primary-text-color) 4.5%,transparent);
+  --st-edge:var(--dashboard-button-neutral-border,var(--st-hair));--st-on-bg:var(--dashboard-tab-selected-bg,color-mix(in srgb,var(--st-ac) 16%,transparent));--st-on-edge:var(--dashboard-tab-selected-border,var(--st-ac));
+  --st-on-text:var(--primary-background-color,#fff);--ink:var(--primary-text-color);--mute:var(--secondary-text-color);font-family:inherit}
+@supports (color:contrast-color(red)){:host([studio]){--st-on-text:contrast-color(var(--st-ac))}}
+:host([studio]) .st{gap:16px;padding:20px;border-radius:calc(var(--ha-card-border-radius,16px) + 10px);background:var(--dashboard-card-bg,var(--ha-card-background,var(--card-background-color)));border:1px solid var(--st-edge);box-shadow:var(--ha-card-box-shadow,none)}
+:host([studio][embedded]) .st{padding:0;border:0;background:none;box-shadow:none;border-radius:0}
+.st button{transition:background-color .18s,border-color .18s,transform .12s}.st button:active{transform:scale(.97)}
+.st h2{margin:0;font-size:clamp(22px,3.2cqw,30px);font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.st h3{margin:0;font-size:16px;font-weight:800;letter-spacing:-.01em}
+.st-head{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}
+.st-id{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;min-width:0}
+.st-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:750;border:1px solid color-mix(in srgb,var(--pc,var(--st-ok)) 50%,transparent);background:color-mix(in srgb,var(--pc,var(--st-ok)) 14%,transparent)}
+.st-pill i{width:8px;height:8px;border-radius:50%;background:var(--pc,var(--st-ok))}.st-pill em{font-style:normal;font-weight:600;color:var(--mute);padding-left:8px;border-left:1px solid var(--st-hair)}
+.st-pill.live{--pc:var(--st-ac)}.st-pill.live i{animation:blink 1.6s ease-in-out infinite}.st-pill.warn{--pc:var(--st-warn)}.st-pill.bad{--pc:var(--st-bad)}
+.st-kpis{display:flex;flex-wrap:wrap;gap:8px 0}.st-kpis div{padding:0 18px;border-left:1px solid var(--st-hair);min-width:0}.st-kpis div:first-child{border-left:0;padding-left:0}
+.st-kpis small{display:block;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.st-kpis b{display:block;margin-top:2px;font-size:14.5px;font-weight:750;white-space:nowrap}.st-kpis .warn b{color:var(--st-warn)}
+.st-prog{height:4px;border-radius:4px;overflow:hidden;background:var(--st-sub)}.st-prog[hidden]{display:none}.st-prog i{display:block;height:100%;border-radius:4px;background:var(--st-ac);transition:width .6s}
+.st-grid{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.st-right{display:flex;flex-direction:column;gap:16px;min-width:0}.st-right>.st-card{flex:1 1 auto}
+.st-card{display:flex;flex-direction:column;gap:14px;min-width:0;padding:18px;border-radius:22px;background:var(--st-tile);border:1px solid var(--st-edge)}
+.st-bh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.st-bh>span{font-size:13px;font-weight:700;color:var(--st-ac)}.st-bh .st-hint{font-weight:600;color:var(--mute)}
+.st-presets{display:flex;flex-wrap:wrap;gap:7px}.st-presets:empty{display:none}
+.st-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px;border-radius:999px;background:var(--st-sub);border:1px solid var(--st-hair);font-size:13px;font-weight:700;color:var(--mute)}
+.st-chip ha-icon{--mdc-icon-size:17px;color:var(--st-ac)}.st-chip.on{background:var(--st-on-bg);border-color:var(--st-on-edge);color:var(--ink)}
+.st-stage{position:relative;flex:1 1 0;min-height:340px;display:grid;place-items:center;padding:10px;border-radius:18px;container-type:size;overflow:hidden;
+  background:radial-gradient(65% 65% at 50% 50%,color-mix(in srgb,var(--st-ac) 9%,transparent),transparent 72%),var(--st-sub);border:1px solid var(--st-hair)}
+.st-stage .map{width:min(100cqw,calc(100cqh * var(--ratio,1)));height:auto;aspect-ratio:var(--ratio,1);margin:0}
+.st-stage .map img{filter:drop-shadow(0 10px 22px rgba(0,0,0,.18))}:host([dark]) .st-stage .map img{filter:brightness(.82) saturate(.88) drop-shadow(0 12px 24px rgba(0,0,0,.5))}
+.st-stage .route{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.st-stage .route polyline{fill:none;stroke:var(--st-ac);stroke-width:1.3;stroke-dasharray:2.4 1.8;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke-width:3}
+.st-stage .pin.on{background:var(--st-ac);color:var(--st-on-text);box-shadow:0 0 0 3px var(--card-background-color,#111),0 8px 20px rgba(0,0,0,.35)}
+.st-stage .pin.on span::before{display:none}.st-stage .pin.on b{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;background:var(--st-on-text);color:var(--st-ac);font-size:11px;font-weight:900}
+.st-stage .charger{background:var(--st-ok);color:#fff;border:0;border-radius:50%;box-shadow:0 0 0 4px color-mix(in srgb,var(--st-ok) 28%,transparent)}
+.st-stage .bot{box-shadow:0 0 0 3px var(--st-ac),0 6px 16px rgba(0,0,0,.5)}.st-stage .bot i{border-bottom-color:var(--st-ac)}.st-stage .bot.run::after{border-color:var(--st-ac)}
+.st-rooms{display:flex;flex-wrap:wrap;gap:7px}
+.st-room{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border-radius:12px;background:var(--st-sub);border:1px solid var(--st-hair);font-size:13px;font-weight:650;color:var(--mute)}
+.st-room b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--st-ac);color:var(--st-on-text);font-size:11px;font-weight:900}
+.st-room.on{background:var(--st-on-bg);border-color:var(--st-on-edge);color:var(--ink);font-weight:750}
+.st-cta{display:flex;gap:8px}
+.st-go{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;min-height:52px;padding:0 16px;border-radius:15px;background:var(--st-ac);color:var(--st-on-text);font-size:15px;font-weight:800;box-shadow:0 8px 22px color-mix(in srgb,var(--st-ac) 30%,transparent)}
+.st-go ha-icon{--mdc-icon-size:22px}.st-go.ghost{background:var(--st-sub);color:var(--ink);box-shadow:none;border:1px solid var(--st-hair)}
+.st-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:52px;padding:0 15px;border-radius:15px;background:var(--st-sub);border:1px solid var(--st-hair);font-size:13px;font-weight:700}
+.st-btn ha-icon{--mdc-icon-size:19px;color:var(--st-ac)}
+.st-switch{display:flex;align-items:center;gap:12px;width:100%;padding:11px 13px;border-radius:15px;background:var(--st-sub);border:1px solid var(--st-hair);text-align:left}
+.st-switch>span:nth-child(2){flex:1;min-width:0}.st-switch b{display:block;font-size:14px}.st-switch small{display:block;font-size:12px;color:var(--mute)}
+.st-switch>i{flex:none;position:relative;width:40px;height:24px;border-radius:24px;background:color-mix(in srgb,var(--primary-text-color) 18%,transparent)}
+.st-switch>i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .18s}
+.st-switch.on{background:var(--st-on-bg);border-color:var(--st-on-edge)}.st-switch.on>i{background:var(--st-ac)}.st-switch.on>i::after{transform:translateX(16px)}
+.mi{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:11px;background:color-mix(in srgb,var(--st-ac) 14%,transparent);color:var(--st-ac)}.mi ha-icon{--mdc-icon-size:19px}
+.st-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.st-mode{display:flex;align-items:center;gap:10px;min-width:0;padding:10px 11px;border-radius:15px;background:var(--st-sub);border:1px solid var(--st-hair);text-align:left}
+.st-mode b{display:block;font-size:13.5px;font-weight:750}.st-mode small{display:block;font-size:11.5px;color:var(--mute)}.st-mode.on{background:var(--st-on-bg);border-color:var(--st-on-edge)}
+.st-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.st .step{padding:11px 12px;border-radius:14px;background:var(--st-sub);border:1px solid var(--st-hair)}
+.st .bars .lvl.fill i{background:var(--st-ac)}.st .bars .lvl.cur i{box-shadow:0 0 12px color-mix(in srgb,var(--st-ac) 50%,transparent)}.st .levels{height:30px}
+.st .drops .lvl.fill i{background:var(--blue,var(--st-ac))}.st .lvl i{background:color-mix(in srgb,var(--primary-text-color) 12%,transparent)}
+.st .note{background:var(--st-sub);margin:0}.st .note ha-icon{color:var(--st-ac)}
+.st-tanks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.st-tank{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 6px;border-radius:15px;background:var(--st-sub);border:1px solid var(--st-hair);text-align:center;min-width:0}
+.st-tank .vessel{position:relative;width:40px;height:50px;border-radius:12px;overflow:hidden;display:grid;place-items:center;background:color-mix(in srgb,var(--primary-text-color) 7%,transparent);border:1.5px solid color-mix(in srgb,var(--tc) 60%,transparent)}
+.st-tank .vessel i{position:absolute;inset:auto 0 0;height:66%;background:var(--tc);opacity:.6}.st-tank .vessel ha-icon{position:relative;--mdc-icon-size:18px;color:var(--ink)}
+.st-tank b{max-width:100%;font-size:12px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st-tank small{font-size:11.5px;font-weight:700;color:var(--st-ok)}
+.st-tank.bad .vessel{border-color:var(--st-bad)}.st-tank.bad .vessel i{height:16%}.st-tank.bad small{color:var(--st-bad)}
+.st-dry{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute)}.st-dry span{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;font-size:11px;font-weight:800;color:var(--ink);background:radial-gradient(closest-side,var(--card-background-color,#111) 78%,transparent 80%),conic-gradient(var(--st-ac) calc(var(--p)*1%),var(--st-sub) 0)}
+.st-power{display:flex;align-items:center;gap:11px;width:100%;padding:11px 13px;border-radius:14px;text-align:left;background:color-mix(in srgb,var(--st-ac) 9%,transparent);border:1px solid color-mix(in srgb,var(--st-ac) 30%,transparent)}
+.st-power ha-icon{--mdc-icon-size:20px;color:var(--st-ac)}.st-power b{display:block;font-size:13.5px;font-weight:750}.st-power small{display:block;font-size:12px;color:var(--mute)}
+.st-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.st-acts .st-btn{min-height:46px;padding:0 10px}
+.st-right>.st-card:last-child{justify-content:space-between}
+.st-wears{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.st-wr{display:flex;align-items:center;gap:10px;min-width:0;padding:9px 11px;border-radius:15px;background:var(--st-sub);border:1px solid var(--st-hair);text-align:left;--wc:var(--st-ok)}
+button.st-wr:hover{border-color:color-mix(in srgb,var(--st-ac) 50%,transparent)}
+.st-wr.warn{--wc:var(--st-warn)}.st-wr.bad{--wc:var(--st-bad)}
+.st-wr .ring{position:relative;flex:none;width:44px;height:44px;display:grid;place-items:center}
+.st-wr svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}.st-wr circle{fill:none;stroke-width:3.4}
+.st-wr .tr{stroke:color-mix(in srgb,var(--primary-text-color) 11%,transparent)}.st-wr .fl{stroke:var(--wc);stroke-linecap:round}
+.st-wr .ring b{position:relative;font-size:11px;font-weight:800}
+.st-wr .wt{min-width:0}.st-wr .wt b{display:block;font-size:13px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st-wr .wt small{display:block;font-size:11.5px;color:var(--mute)}
+.st-wr.ask{border-color:var(--st-warn);background:color-mix(in srgb,var(--st-warn) 13%,transparent)}
+.st-wr.ask .fl{opacity:.25}.st-wr.ask .cdr{stroke:var(--st-warn);stroke-linecap:round;stroke-dasharray:100 100;animation:stDrain ${CONFIRM_MS}ms linear forwards}
+.st-wr.ask .ring b{font-size:17px;color:var(--st-warn)}.st-wr.ask .wt small{color:var(--st-warn);font-weight:700}
+.st-wr.done{border-color:var(--st-ok)}.st-wr.done .wt small{color:var(--st-ok);font-weight:700}
+@keyframes stDrain{from{stroke-dashoffset:0}to{stroke-dashoffset:100}}
+.st-more{border-radius:18px;background:var(--st-tile);border:1px solid var(--st-edge)}
+.st-more summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 16px;list-style:none;cursor:pointer;font-size:13px}
+.st-more summary::-webkit-details-marker{display:none}.st-more summary>ha-icon:first-child{color:var(--mute)}
+.st-more summary b{font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
+.st-more summary span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st-more[open] summary>ha-icon:last-child{transform:rotate(180deg)}
+.st-morebody{padding:0 16px 16px;display:flex;flex-direction:column;gap:14px}
+.st-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.st-stats div{padding:11px 12px;border-radius:13px;background:var(--st-sub)}.st-stats b{display:block;font-size:17px}.st-stats small{font-size:12px;color:var(--mute)}
+.st select{background:var(--card-background-color);border-color:var(--st-hair)}
+@container (max-width:860px){
+  .st-grid{grid-template-columns:minmax(0,1fr)}
+  .st-stage{flex:none;min-height:0;aspect-ratio:var(--ratio,1);max-height:72vh}
+  .st-kpis{width:100%}
+  .st-wears{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:520px){
+  :host([studio]) .st{padding:12px;gap:12px}:host([studio][embedded]) .st{padding:0}
+  .st-card{padding:13px;gap:12px;border-radius:18px}
+  .st-kpis div{padding:0 10px}.st-kpis b{font-size:13px}
+  .st-pill em{display:none}
+  .st-room,.st-chip{min-height:34px;padding:0 10px;font-size:12px}
+  .st-go{min-height:48px;font-size:14px}.st-btn{min-height:48px;padding:0 12px}.st-cta .st-btn span{display:none}
+  .st-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.st-kpis div,.st-kpis div:first-child{padding:0;border:0}
+  .st-steps{gap:6px}.st .step{padding:9px 8px}.st .sh{flex-direction:column;gap:1px;font-size:11.5px}.st-acts{grid-template-columns:repeat(3,minmax(0,1fr))}.st-acts .st-btn{flex-direction:column;gap:3px;min-height:58px;font-size:11.5px}
+  .st-wears{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .st-tanks{gap:6px}.st-tank{padding:10px 4px}.st-tank b{font-size:11px}
+  .st-more summary span{display:none}
+}
+`;
+
 // src/cards/ha-dreame-vacuum-card/ha-dreame-vacuum-card.js
-var VERSION4 = "0.4.0";
+var VERSION4 = "0.5.0";
 var RUNNING = /* @__PURE__ */ new Set(["cleaning", "returning"]);
 var OFF = /* @__PURE__ */ new Set(["unavailable", "unknown", "", void 0, null]);
 var esc2 = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -3317,12 +3739,13 @@ var HADreameVacuumCard = class extends HTMLElement {
     this._sig = "";
     this._mapSig = "";
     this.toggleAttribute("premium", config.layout === "premium");
+    this.toggleAttribute("studio", config.layout === "studio");
     this._build();
   }
   set hass(hass) {
     this._hass = hass;
     if (!this._r) return;
-    const sig = this._watched().map((id) => hass.states[id]?.state ?? "-").join("|") + `|${[...this._sel]}|${this._tab}|${this._confirm}`;
+    const sig = this._watched().map((id) => hass.states[id]?.state ?? "-").join("|") + `|${[...this._sel]}|${this._tab}|${this._confirm}|${this._done || ""}|${hass.themes?.darkMode ? 1 : 0}`;
     if (sig !== this._sig) {
       this._sig = sig;
       keepScroll(this, () => this._update());
@@ -3386,7 +3809,9 @@ var HADreameVacuumCard = class extends HTMLElement {
       s("total_cleaned_area"),
       s("total_cleaning_time"),
       s("firmware_version"),
-      s("first_cleaning_date")
+      s("first_cleaning_date"),
+      s("cleaning_history"),
+      ...[this._config.power, this._config.energy_today, this._config.energy_month, this._config.plug].filter(Boolean)
     ];
   }
   _roomName(raw) {
@@ -3397,7 +3822,8 @@ var HADreameVacuumCard = class extends HTMLElement {
   }
   /* ---------- opbygning ---------- */
   _build() {
-    this.shadowRoot.innerHTML = `<style>${STYLE}${this._premium() ? ROBOT_HERO_STYLE : ""}</style>
+    if (this._studio()) this._buildStudio();
+    else this.shadowRoot.innerHTML = `<style>${STYLE}${this._premium() ? ROBOT_HERO_STYLE : ""}</style>
 <div class="card">
   ${this._premium() ? `<section data-r="hero"></section>` : ""}
   <section class="stage" data-r="stage">
@@ -3426,6 +3852,7 @@ var HADreameVacuumCard = class extends HTMLElement {
   }
   _update() {
     if (!this._hass || !this._r) return;
+    if (this._studio()) return this._renderStudio();
     this._renderHero();
     this._renderTop();
     this._renderDock();
@@ -3544,6 +3971,7 @@ var HADreameVacuumCard = class extends HTMLElement {
     img.src = next;
   }
   _renderLayer() {
+    if (this._studio()) return this._renderLayerStudio();
     const img = this._r?.img;
     const cam = this._st(this._config.map);
     if (!img?.naturalWidth || !cam) return;
@@ -3711,6 +4139,23 @@ var HADreameVacuumCard = class extends HTMLElement {
       this._tab = tab.dataset.tab;
       return this._refresh();
     }
+    const preset = t.closest?.("[data-preset]");
+    if (preset) {
+      const ids = presetRoomIds(this._config.presets?.[Number(preset.dataset.preset)], this._rooms());
+      const same = ids.join(",") === [...this._sel].join(",");
+      this._sel = new Set(same ? [] : ids);
+      return this._refresh();
+    }
+    const cg = t.closest?.("[data-cg]");
+    if (cg) {
+      const st = this._st(cg.dataset.cg);
+      const on2 = st && st.state !== "off";
+      const opt2 = on2 ? "off" : (st?.attributes?.options || []).find((o) => o !== "off" && o !== "unavailable");
+      if (opt2) this._call("select", "select_option", { entity_id: cg.dataset.cg, option: opt2 });
+      return void 0;
+    }
+    const more = t.closest?.("[data-more]");
+    if (more) return this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: more.dataset.more }, bubbles: true, composed: true }));
     const room = t.closest?.("[data-room]");
     if (room) {
       const id = Number(room.dataset.room);
@@ -3723,6 +4168,7 @@ var HADreameVacuumCard = class extends HTMLElement {
     const press = t.closest?.("[data-press]");
     if (press) return this._call("button", "press", { entity_id: press.dataset.press });
     const reset = t.closest?.("[data-reset]");
+    if (reset && this._studio()) return this._stReset(reset.dataset.reset);
     if (reset) {
       const id = reset.dataset.reset;
       clearTimeout(this._confirmT);
@@ -3734,7 +4180,7 @@ var HADreameVacuumCard = class extends HTMLElement {
         this._confirmT = setTimeout(() => {
           this._confirm = "";
           this._refresh();
-        }, 4e3);
+        }, CONFIRM_MS);
       }
       return this._refresh();
     }
@@ -3944,7 +4390,9 @@ select{padding:9px 10px;border-radius:11px;border:1px solid var(--edge);backgrou
 :host([premium]) .pill,:host([premium]) .room,:host([premium]) .now b{font-size:14px}:host([premium]) .now small,:host([premium]) .tile,:host([premium]) .muted,:host([premium]) .note,:host([premium]) .sh,:host([premium]) .more,:host([premium]) .mini small{font-size:13px}:host([premium]) .mini small{font-size:11.5px}
 @container (max-width:420px){:host([premium]) .tab{font-size:12.5px;gap:5px}:host([premium]) .block{padding:14px}}
 `;
-if (!customElements.get("ha-dreame-vacuum-card")) customElements.define("ha-dreame-vacuum-card", withEntry(HADreameVacuumCard, { blocks: ".card > .stage, .card > .tabs, .card > .pane" }));
+Object.assign(HADreameVacuumCard.prototype, studioMethods({ TANKS, PARTS, STEPS, MORE, STATION_ACTIONS, TILE_ICONS, OFF, esc: esc2 }));
+HADreameVacuumCard.prototype._baseStyle = STYLE;
+if (!customElements.get("ha-dreame-vacuum-card")) customElements.define("ha-dreame-vacuum-card", withEntry(HADreameVacuumCard, { blocks: ".card > .stage, .card > .tabs, .card > .pane, .st > header, .st-grid > *, .st > .st-wear" }));
 window.customCards = window.customCards || [];
 window.customCards.push({ type: "ha-dreame-vacuum-card", name: "HA Dreame Vacuum Card", description: "Dreame-robot med kortet som scene: tryk p\xE5 rum, \xE9n stor start-knap, tilstande, station og slid", preview: false });
 console.info(`%c HA DREAME VACUUM %c v${VERSION4} `, "color:white;background:#187cb0;font-weight:700", "color:#57d4ff;background:#111827");
@@ -3972,7 +4420,30 @@ function editorConfigChanged(editor, config, structure = null) {
 }
 
 // src/cards/ha-robot-fleet-card/ha-robot-fleet-card.js
-var VERSION5 = "0.3.0";
+var VERSION5 = "0.4.0";
+var CONFIRM_MS2 = 5e3;
+var STUDIO_STYLE2 = `
+:host{display:block;--ac:var(--dashboard-accent,var(--primary-color,#19b9ff));--ok:var(--battery-good,var(--dashboard-success,var(--success-color,#24df8b)));--warn:var(--dashboard-warning,var(--warning-color,#ffbd59));--danger:var(--dashboard-danger,var(--error-color,#ff5275));--hair:color-mix(in srgb,var(--primary-text-color) 9%,transparent);--edge:var(--dashboard-button-neutral-border,var(--hair));--tile:color-mix(in srgb,var(--card-background-color,#1c1d1f) 62%,transparent);--mute:var(--secondary-text-color);--on-text:var(--primary-background-color,#fff);color:var(--primary-text-color);container-type:inline-size}
+@supports (color:contrast-color(red)){:host{--on-text:contrast-color(var(--ac))}}
+*{box-sizing:border-box}button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+.shell{border-radius:calc(var(--ha-card-border-radius,16px) + 10px);background:var(--dashboard-card-bg,var(--ha-card-background,var(--card-background-color)));border:1px solid var(--edge);box-shadow:var(--ha-card-box-shadow,none);overflow:hidden}
+.tabs{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:12px;padding:18px 20px 16px;border-bottom:1px solid var(--hair)}
+.robot{display:flex;align-items:center;gap:12px;min-width:0;padding:11px 12px 11px 11px;border-radius:18px;background:var(--tile);border:1px solid var(--edge);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .18s,background-color .18s}
+.robot:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.robot.active{background:var(--dashboard-tab-selected-bg,color-mix(in srgb,var(--ac) 14%,transparent));border-color:var(--dashboard-tab-selected-border,var(--ac));box-shadow:0 8px 22px color-mix(in srgb,var(--ac) 14%,transparent)}
+.pr{--rc:var(--ok);flex:none;width:48px;height:48px;padding:4px;border-radius:50%;background:conic-gradient(var(--rc) calc(var(--p)*1%),color-mix(in srgb,var(--primary-text-color) 11%,transparent) 0)}
+.pr>span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--card-background-color,#141b24)}.pr ha-icon{--mdc-icon-size:22px;color:var(--mute)}
+.robot.active .pr ha-icon{color:var(--ac)}.robot.error .pr{--rc:var(--danger)}.robot.error .pr ha-icon{color:var(--danger)}.robot.rest .pr{--rc:var(--mute)}
+.tx{flex:1;min-width:0}.tx b{display:block;font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx small{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tx small i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.robot.rest .tx small i{background:var(--mute)}.robot.error .tx small{color:var(--danger)}.robot.error .tx small i{background:var(--danger)}.robot.running .tx small i{background:var(--ac);animation:b 1.6s ease-in-out infinite}@keyframes b{50%{opacity:.35}}
+.go{flex:none;display:grid;place-items:center;min-width:38px;height:38px;padding:0 10px;border-radius:12px;background:color-mix(in srgb,var(--primary-text-color) 6%,transparent);border:1px solid var(--hair);color:var(--mute);font-size:12px;font-weight:800;white-space:nowrap}
+.go ha-icon{--mdc-icon-size:18px}.robot.active .go{background:var(--ac);border-color:var(--ac);color:var(--on-text)}
+.go.ask{background:var(--warn);border-color:var(--warn);color:#1b1205}
+.mount{padding:18px 20px 20px}.mount>*{display:block}
+@container(max-width:640px){.tabs{gap:7px;padding:12px}.robot{flex-direction:column;gap:6px;padding:10px 6px;text-align:center}.tx small{justify-content:center}.go{display:none}.pr{width:42px;height:42px}.tx b{font-size:13px}.tx small{font-size:11px}.mount{padding:12px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+`;
 var PREMIUM_STYLE = `
 :host{display:block;--accent:var(--dashboard-accent,var(--primary-color,#19b9ff));--good:var(--dashboard-success,var(--success-color,#24df8b));--danger:var(--dashboard-danger,var(--error-color,#ff5275));--edge:var(--divider-color,rgba(255,255,255,.13));--mute:var(--secondary-text-color);color:var(--primary-text-color);container-type:inline-size}*{box-sizing:border-box}
 .shell{display:flex;flex-direction:column;gap:18px;padding:16px;border-radius:var(--ha-card-border-radius,18px);background:var(--dashboard-card-bg,var(--ha-card-background,var(--card-background-color)));border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--edge));box-shadow:var(--ha-card-box-shadow,none)}
@@ -4016,7 +4487,7 @@ var HARobotFleetCard = class extends HTMLElement {
   set hass(h) {
     this._hass = h;
     if (this._child && h) this._child.hass = h;
-    const sig = JSON.stringify(this._config.robots.map((r) => [h?.states?.[r.entity]?.state, h?.states?.[r.battery]?.state, h?.states?.[r.error]?.state, h?.states?.[r.paused]?.state]));
+    const sig = JSON.stringify(this._config.robots.map((r) => [h?.states?.[r.entity]?.state, h?.states?.[r.battery]?.state, h?.states?.[r.error]?.state, h?.states?.[r.paused]?.state])) + (this._ask ?? "");
     if (sig !== this._sig) {
       this._sig = sig;
       this._renderNav();
@@ -4057,6 +4528,7 @@ var HARobotFleetCard = class extends HTMLElement {
     return s === "error" || e && !["none", "no_error", "ok", "off", "unknown", "unavailable"].includes(e);
   }
   _render() {
+    if (this._studio()) return this._renderStudio();
     if (this._premium()) return this._renderPremium();
     this.shadowRoot.innerHTML = `<style>:host{display:block;--accent:var(--dashboard-accent, var(--primary-color, #19b9ff));--good:var(--dashboard-success, var(--success-color, #24df8b));--warn:var(--dashboard-warning, var(--warning-color, #ffbd59));--danger:var(--dashboard-danger, var(--error-color, #ff5275));--edge:var(--dashboard-border-neutral, var(--divider-color, rgba(255,255,255,.13)));color:var(--primary-text-color)}*{box-sizing:border-box}.shell{overflow:hidden;border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--edge));border-radius:28px;background:linear-gradient(140deg,color-mix(in srgb,var(--accent) 6%,transparent),transparent 35%),var(--ha-card-background,var(--card-background-color));box-shadow:var(--dashboard-shadow-deep,var(--ha-card-box-shadow))}.hero{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 12px}.hero span{color:var(--accent);font-size:10px;font-weight:850;letter-spacing:.16em}.hero h2{margin:4px 0 0;font-size:clamp(25px,4vw,40px)}.fleet{color:var(--secondary-text-color);font-size:11px}.tabs{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:9px;padding:0 14px 20px}.robot{position:relative;display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:10px;min-width:0;padding:11px;border:1px solid color-mix(in srgb,var(--accent) 16%,var(--edge));border-radius:17px;background:linear-gradient(155deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,.025) 42%,rgba(0,0,0,.16) 100%);color:inherit;text-align:left;cursor:pointer;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 8px 18px rgba(0,0,0,.16);transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}.robot:hover{transform:translateY(-2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 12px 24px rgba(0,0,0,.25)}.robot:active{transform:translateY(1px);box-shadow:inset 0 2px 5px rgba(0,0,0,.28),0 3px 8px rgba(0,0,0,.18)}.robot:after{content:"";position:absolute;inset:auto 0 0;height:2px;background:transparent}.robot.active{border-color:color-mix(in srgb,var(--accent) 55%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 27%,transparent),color-mix(in srgb,var(--accent) 9%,transparent) 55%,rgba(0,0,0,.18));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--accent) 45%,white),0 10px 28px color-mix(in srgb,var(--accent) 23%,transparent);transform:translateY(-2px)}.robot.active:after{background:var(--accent);box-shadow:0 0 12px var(--accent)}.ico{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:radial-gradient(circle at 35% 25%,color-mix(in srgb,var(--accent) 38%,white),color-mix(in srgb,var(--accent) 13%,transparent) 62%);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.20),0 6px 13px rgba(0,0,0,.22)}.ico ha-icon{--mdc-icon-size:25px}.robot.running .ico{color:var(--good);background:color-mix(in srgb,var(--good) 13%,transparent);animation:work 2.4s ease-in-out infinite}.robot.error .ico{color:var(--danger);background:color-mix(in srgb,var(--danger) 14%,transparent);animation:error 1.6s ease-in-out infinite}.robot b,.robot small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.robot b{font-size:13px}.robot small{margin-top:3px;color:var(--secondary-text-color);font-size:10px}.battery{text-align:right}.battery strong{display:block;font-size:16px}.battery small{font-size:8px;text-transform:uppercase}.body{padding:0 14px 14px}.mount{border-radius:22px;overflow:hidden}.mount>ha-roborock-vacuum-card,.mount>ha-simple-vacuum-card,.mount>ha-lawn-mower-card{display:block}@keyframes work{50%{transform:translateY(-2px);box-shadow:0 0 18px color-mix(in srgb,var(--good) 40%,transparent)}}@keyframes error{50%{box-shadow:0 0 20px color-mix(in srgb,var(--danger) 55%,transparent)}}@media(max-width:650px){.hero{padding:14px}.fleet{display:none}.tabs{gap:6px;padding:0 8px 16px}.robot{grid-template-columns:38px 1fr;padding:8px;gap:7px}.ico{width:36px;height:36px}.battery{grid-column:2;text-align:left;margin-top:-8px}.battery strong,.battery small{display:inline;font-size:9px}.body{padding:0 7px 8px}.robot b{font-size:11px}.robot small{font-size:8px}}@media(max-width:390px){.robot{display:flex;flex-direction:column;text-align:center}.robot>span:nth-child(2){width:100%}.battery{display:none}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style><div class="shell"><header class="hero"><div><span>SMART RENG\xD8RING</span><h2>${this._esc(this._config.title)}</h2></div><div class="fleet">${this._config.robots.length} robotter samlet</div></header><nav class="tabs" style="--count:${this._config.robots.length}"></nav><main class="body"><div class="mount"></div></main></div>`;
     this._renderNav();
@@ -4064,6 +4536,44 @@ var HARobotFleetCard = class extends HTMLElement {
   }
   _premium() {
     return this._config.layout === "premium";
+  }
+  _studio() {
+    return this._config.layout === "studio";
+  }
+  _renderStudio() {
+    this.shadowRoot.innerHTML = `<style>${STUDIO_STYLE2}</style><div class="shell"><nav class="tabs" style="--count:${this._config.robots.length}"></nav><main class="mount"></main></div>`;
+    this._renderNav();
+    this._renderChild();
+  }
+  /** Quick start only for a robot that is home and fine; vacuums start, mowers start mowing. */
+  _canStart(r) {
+    const s = this._s(r.entity), d = String(r.entity).split(".")[0];
+    return !this._paused(r) && !this._off(r) && !this._hasError(r) && ["vacuum", "lawn_mower"].includes(d) && ["docked", "idle", "charging"].includes(s);
+  }
+  _start(i) {
+    const r = this._config.robots[i];
+    clearTimeout(this._askT);
+    clearInterval(this._askTick);
+    if (this._ask === i && this._askUntil > Date.now()) {
+      this._ask = void 0;
+      const d = String(r.entity).split(".")[0];
+      this._hass?.callService(d, d === "vacuum" ? "start" : "start_mowing", { entity_id: r.entity }).catch((e) => console.warn("Robotcenter:", e?.message || e));
+      this._renderNav();
+      return;
+    }
+    this._ask = i;
+    this._askUntil = Date.now() + CONFIRM_MS2;
+    this._askT = setTimeout(() => {
+      this._ask = void 0;
+      clearInterval(this._askTick);
+      this._renderNav();
+    }, CONFIRM_MS2);
+    this._askTick = setInterval(() => {
+      const el = this.shadowRoot?.querySelector("[data-ask-cd]");
+      if (!this.isConnected || !el) return clearInterval(this._askTick);
+      el.textContent = `Start? ${Math.max(0, Math.ceil((this._askUntil - Date.now()) / 1e3))}`;
+    }, 200);
+    this._renderNav();
   }
   _summary() {
     const rs = this._config.robots, run2 = rs.filter((r) => this._isActive(this._s(r.entity))).length, err = rs.filter((r) => this._hasError(r)).length, rest2 = rs.filter((r) => this._paused(r) || this._off(r)).length, ok = rs.length - run2 - err - rest2;
@@ -4082,6 +4592,10 @@ var HARobotFleetCard = class extends HTMLElement {
     if (!n) return;
     n.innerHTML = this._config.robots.map((r, i) => {
       const s = this._s(r.entity), running = this._isActive(s), err = this._hasError(r), bn = Number(this._s(r.battery)), hasB = Number.isFinite(bn) && this._s(r.battery) !== "", battery = hasB ? Math.round(bn) + "%" : "\u2014", text2 = this._paused(r) ? r.paused_label || "Vinterpause" : err ? "Fejl \xB7 " + (r.error_labels?.[this._s(r.error)] || this._label(this._s(r.error) || s)) : this._label(s);
+      if (this._studio()) {
+        const asking = this._ask === i && this._askUntil > Date.now(), cls = `robot ${i === this._active ? "active" : ""} ${running ? "running" : ""} ${err ? "error" : ""} ${this._paused(r) || this._off(r) ? "rest" : ""}`;
+        return `<div class="${cls}" data-robot="${i}" role="button" tabindex="0" aria-pressed="${i === this._active}"><span class="pr" style="--p:${hasB && !this._paused(r) ? bn : 0}"><span><ha-icon icon="${this._esc(this._paused(r) ? r.paused_icon || "mdi:snowflake" : r.icon || "mdi:robot-vacuum")}"></ha-icon></span></span><span class="tx"><b>${this._esc(r.name)}</b><small><i></i>${this._esc(hasB && !this._paused(r) ? `${battery} \xB7 ${text2}` : text2)}</small></span>${this._canStart(r) ? `<button class="go ${asking ? "ask" : ""}" data-go="${i}" aria-label="Start ${this._esc(r.name)}" title="Start ${this._esc(r.name)} (tryk to gange)">${asking ? `<span data-ask-cd>Start? ${Math.max(0, Math.ceil((this._askUntil - Date.now()) / 1e3))}</span>` : '<ha-icon icon="mdi:play"></ha-icon>'}</button>` : ""}</div>`;
+      }
       if (this._premium()) return `<button class="robot ${i === this._active ? "active" : ""} ${running ? "running" : ""} ${err ? "error" : ""} ${this._paused(r) || this._off(r) ? "rest" : ""}" data-robot="${i}" aria-pressed="${i === this._active}"><span class="pr" style="--p:${hasB ? bn : 0}"><span><ha-icon icon="${this._esc(r.icon || "mdi:robot-vacuum")}"></ha-icon></span></span><span class="tx"><b>${this._esc(r.name)}</b><small><i></i>${this._esc(text2)}</small>${hasB ? `<em>${battery}</em>` : ""}</span></button>`;
       return `<button class="robot ${i === this._active ? "active" : ""} ${running ? "running" : ""} ${err ? "error" : ""}" data-robot="${i}"><span class="ico"><ha-icon icon="${this._esc(r.icon || "mdi:robot-vacuum")}"></ha-icon></span><span><b>${this._esc(r.name)}</b><small>${this._esc(text2)}</small></span><span class="battery"><strong>${battery}</strong><small>Batteri</small></span></button>`;
     }).join("");
@@ -4089,10 +4603,24 @@ var HARobotFleetCard = class extends HTMLElement {
       const p = this.shadowRoot.querySelector(".summary");
       if (p) p.textContent = this._summary();
     }
-    n.querySelectorAll("[data-robot]").forEach((b) => b.onclick = () => {
-      this._active = Number(b.dataset.robot);
-      this._renderNav();
-      this._renderChild();
+    n.querySelectorAll("[data-go]").forEach((b) => b.onclick = (e) => {
+      e.stopPropagation();
+      this._start(Number(b.dataset.go));
+    });
+    n.querySelectorAll("[data-robot]").forEach((b) => {
+      const pick2 = () => {
+        if (this._active === Number(b.dataset.robot)) return;
+        this._active = Number(b.dataset.robot);
+        this._renderNav();
+        this._renderChild();
+      };
+      b.onclick = pick2;
+      if (b.tagName !== "BUTTON") b.onkeydown = (e) => {
+        if (e.target === b && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          pick2();
+        }
+      };
     });
   }
   _renderChild() {
@@ -4123,6 +4651,7 @@ var HARobotFleetCard = class extends HTMLElement {
       return;
     }
     const card = document.createElement(tag);
+    if (this._studio()) card.setAttribute("embedded", "");
     card.setConfig(r.card);
     if (this._hass) card.hass = this._hass;
     mount.appendChild(card);

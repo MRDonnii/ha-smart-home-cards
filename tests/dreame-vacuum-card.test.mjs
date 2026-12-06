@@ -19,3 +19,17 @@ assert.equal(label("routine_cleaning"), "Rutine");
 assert.equal(label("4h"), "4 t");
 assert.equal(label("some_new_value"), "Some new value");
 console.log("dreame vacuum card ok");
+
+// layout "studio": presets and the 5 s reset countdown (Antigravity on Kiosk, 2026-12-06).
+const { presetRoomIds, secondsLeft, CONFIRM_MS } = await import("../src/cards/ha-dreame-vacuum-card/studio.js");
+const studioRooms = [{ id: 7, name: "Køkken" }, { id: 10, name: "Spisestuen" }, { id: 12, name: "Stuen" }];
+assert.deepEqual(presetRoomIds({ rooms: ["spisestuen", "Køkken", "Findes ikke"] }, studioRooms), [10, 7]);
+assert.deepEqual(presetRoomIds({ all: true }, studioRooms), [7, 10, 12]);
+assert.deepEqual(presetRoomIds(undefined, studioRooms), []);
+assert.equal(CONFIRM_MS, 5000);
+assert.equal(secondsLeft(10000, 5000), 5);
+assert.equal(secondsLeft(10000, 5001), 5);
+assert.equal(secondsLeft(10000, 9001), 1);
+assert.equal(secondsLeft(10000, 10000), 0);
+assert.equal(secondsLeft(10000, 12000), 0);
+console.log("dreame studio ok");

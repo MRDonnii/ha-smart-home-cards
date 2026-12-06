@@ -48,7 +48,7 @@ const LABELS = {
   located: "Fundet", completed: "Færdig", installed: "OK", not_installed: "Mangler", enabled: "Til", disabled: "Fra",
   no_warning: "Ingen", no_error: "Ingen", not_available: "Ikke muligt", not_charging: "Lader ikke",
   // valg
-  off: "Fra", on: "Til", routine_cleaning: "Rutine", deep_cleaning: "Dyb", vacuum_and_mop: "Støvsug + mop", mop_after_vacuum: "Mop efter støvsug", mop_after_vacuum: "Mop efter støvsug",
+  off: "Fra", on: "Til", routine_cleaning: "Rutine", deep_cleaning: "Dyb", vacuum_and_mop: "Støvsug + mop", mop_after_vacuum: "Mop efter støvsug",
   quiet: "Stille", standard: "Standard", strong: "Stærk", turbo: "Turbo", slightly_dry: "Let fugtig", moist: "Fugtig", wet: "Våd",
   intelligent: "Intelligent", high_frequency: "Ofte", low_frequency: "Sjældent", adaptation: "Tilpasset", avoidance: "Undgå",
   daily: "Dagligt", high: "Høj", low: "Lav", medium: "Mellem", normal: "Normal", security: "Sikker",
