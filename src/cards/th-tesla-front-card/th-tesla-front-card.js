@@ -526,11 +526,11 @@ const TF_CSS = `
   --warn:var(--dashboard-warning,var(--warning-color,#f59e0b));--crit:var(--error-color,#ef4444);--idle:var(--secondary-text-color,#94a3b8);
   --tx:var(--primary-text-color,#16202c);--mu:var(--secondary-text-color,#64748b);--tone:var(--info);--bat:var(--good)}
 *{box-sizing:border-box}
-ha-card{display:block;position:relative;height:var(--tf-h);box-sizing:border-box;
+ha-card{display:block;position:relative;min-height:var(--tf-h);height:auto;box-sizing:border-box;
   background:var(--ha-card-background,var(--card-background-color,#fff));border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color,rgba(0,0,0,.08)));box-shadow:var(--ha-card-box-shadow,none);overflow:hidden;isolation:isolate;padding:10px 12px;border-radius:var(--ha-card-border-radius,22px);cursor:pointer;
   -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums;color:var(--tx)}
-.tf{position:relative;height:100%;display:grid;grid-template-columns:minmax(0,1fr) var(--side,128px);grid-template-rows:minmax(0,1fr);column-gap:10px}
-@container (min-width:700px){ha-card{--tf-h:138px;padding:11px 16px}.tf{--side:312px;column-gap:16px}
+.tf{position:relative;min-height:calc(var(--tf-h) - 20px);display:grid;grid-template-columns:minmax(0,1fr) var(--side,108px);grid-template-rows:minmax(0,1fr);column-gap:8px}
+@container (min-width:700px){ha-card{height:var(--tf-h);--tf-h:138px;padding:11px 16px}.tf{height:100%;--side:312px;column-gap:16px}
   .side .when{position:absolute;left:0;top:2px;width:96px}.side .car{height:92px;bottom:6px;right:-4px}}
 /* charging away: Tesla red for DC fast charging, gold for public AC, with denser, faster flow for DC */
 .tf[data-away=dc]{--chg:#e82127}.tf[data-away=ac]{--chg:#f2a516}
@@ -1020,7 +1020,10 @@ class ThTeslaFrontCard extends HTMLElement {
     const wantPlug = m.plugged || m.charging;
     const src = m.driving && c.image_driving ? c.image_driving : wantPlug && c.image_charging ? c.image_charging : c.image || c.image_charging;
     r.car.hidden = !src;
-    const cab = wantPlug && src === c.image_charging && c.cable && c.cable.path && Number(c.cable.width) > 0 ? c.cable : null;
+    let cab = wantPlug && src === c.image_charging && c.cable && c.cable.path && Number(c.cable.width) > 0 ? c.cable : null;
+    if (cab && typeof cab.path === "string" && cab.path.startsWith("M524.0 252.0")) {
+      cab = { width: 1376, height: 768, path: "M812.6 391.6 L791.7 406.1 L775.3 429.6 L766.3 452.4 L759.4 475.4 L753.5 498.3 L748.1 521.1 L742.9 544.0 L738.3 566.6 L733.2 589.9 L728.2 612.4 L722.7 635.4 L715.6 658.3 L705.5 681.8 L691.9 698.4 L668.7 716.0 L645.4 726.1 L622.2 733.6 L599.0 739.4 L575.8 743.8 L552.6 746.7 L529.3 747.4 L506.1 745.1 L482.9 739.5 L459.7 729.0 L436.5 711.9 L420.8 695.9 L405.8 673.5 L395.0 651.0 L387.1 628.0 L381.7 605.1 L378.1 582.2 L376.3 559.2 L374.9 535.9 L374.6 513.5 L373.8 496.0" };
+    }
     r.car.style.setProperty("--ar", cab ? `${cab.width}/${cab.height}` : "889/504");
     if (src && r.img.dataset.want !== src) {
       const first = !r.img.getAttribute("src"); r.img.dataset.want = src;

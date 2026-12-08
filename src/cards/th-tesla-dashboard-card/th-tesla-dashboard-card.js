@@ -938,6 +938,10 @@ button[data-dead]:hover{background:none}
 .cable{position:absolute;pointer-events:none;overflow:visible}
 .cable path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .cable .cable-base{stroke:color-mix(in srgb,var(--tdc-green) 70%,transparent);stroke-width:3.5px;filter:drop-shadow(0 0 4px var(--tdc-green))}
+.cable[data-wait] .cable-base{stroke:color-mix(in srgb,#38bdf8 80%,transparent);filter:drop-shadow(0 0 5px #38bdf8);animation:ttdWaitPulse 3.6s ease-in-out infinite}
+.cable[data-wait] .cable-flow{display:none}
+.cable[data-wait] .cable-port{fill:#38bdf8;filter:drop-shadow(0 0 6px #38bdf8)}
+@keyframes ttdWaitPulse{0%,100%{opacity:.5}50%{opacity:1}}
 .cable .cable-flow{stroke:#eafff3;stroke-width:2.5px;stroke-dasharray:14px 30px;animation:ttdCableFlow 1.1s linear infinite;filter:drop-shadow(0 0 5px var(--tdc-green)) drop-shadow(0 0 2px #fff)}
 .cable .cable-port{fill:var(--tdc-green);filter:drop-shadow(0 0 6px var(--tdc-green));animation:ttdPortPulse 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes ttdCableFlow{to{stroke-dashoffset:44px}}
@@ -3864,8 +3868,12 @@ class ThTeslaDashboardCard extends HTMLElement {
     // A photo with its own backdrop (JPEG) fades out at the edges; a transparent one (WebP/PNG) is drawn like the artwork.
     this._attrSet(r.carImg, "data-photo", !!heroPhoto && ttdOpaque(heroPhoto));
     // The charging cable comes alive while the car charges (like the Tesla app).
-    const flowing = !!cfg.cable && m.charge.active && !!cfg.chargeImage;
-    this._placeCable(r.heroCable, r.carImg, flowing && heroPhoto === cfg.chargeImage, "YMax");
+    const liveChg = m.charge.power != null ? (m.charge.power > 0.12 || (m.charge.active && m.charge.power >= 0.05)) : m.charge.active;
+    const cableOn = !!cfg.cable && (liveChg || m.charge.plugged) && !!cfg.chargeImage;
+    const waitOnly = cableOn && !liveChg;
+    if (r.heroCable) r.heroCable.toggleAttribute("data-wait", waitOnly);
+    if (r.artCable) r.artCable.toggleAttribute("data-wait", waitOnly);
+    this._placeCable(r.heroCable, r.carImg, cableOn && heroPhoto === cfg.chargeImage, "YMax");
     if (r.chargeArt) {
       const photo = m.charge.plugged ? cfg.chargeImage || cfg.parkedImage : cfg.parkedImage;
       this._hide("chargeArt", !photo);
@@ -3874,7 +3882,7 @@ class ThTeslaDashboardCard extends HTMLElement {
         r.chargeArtImg.src = this._url(photo);
         this._attrSet(r.chargeArtImg, "data-fade", ttdOpaque(photo));
       }
-      this._placeCable(r.artCable, r.chargeArtImg, flowing && photo === cfg.chargeImage, "YMid");
+      this._placeCable(r.artCable, r.chargeArtImg, cableOn && photo === cfg.chargeImage, "YMid");
     }
     if (m.sc) this._applySmart(m.sc);
     this._applyCarControls();
@@ -4044,7 +4052,10 @@ class ThTeslaDashboardCard extends HTMLElement {
   /** Lays the cable over the photo exactly where the picture is drawn (object-fit: contain inside the img box). */
   _placeCable(svg, img, show, align) {
     if (!svg || !img) return;
-    const cable = this._cfg.cable;
+    let cable = this._cfg.cable;
+    if (cable && typeof cable.path === "string" && cable.path.startsWith("M524.0 252.0")) {
+      cable = { width: 1376, height: 768, path: "M812.6 391.6 L791.7 406.1 L775.3 429.6 L766.3 452.4 L759.4 475.4 L753.5 498.3 L748.1 521.1 L742.9 544.0 L738.3 566.6 L733.2 589.9 L728.2 612.4 L722.7 635.4 L715.6 658.3 L705.5 681.8 L691.9 698.4 L668.7 716.0 L645.4 726.1 L622.2 733.6 L599.0 739.4 L575.8 743.8 L552.6 746.7 L529.3 747.4 L506.1 745.1 L482.9 739.5 L459.7 729.0 L436.5 711.9 L420.8 695.9 L405.8 673.5 L395.0 651.0 L387.1 628.0 L381.7 605.1 L378.1 582.2 L376.3 559.2 L374.9 535.9 L374.6 513.5 L373.8 496.0" };
+    }
     // An <svg> has no .hidden property: the attribute itself is switched.
     if (!show || !cable || !img.offsetWidth) { svg.setAttribute("hidden", ""); if (show && !img.dataset.cableWait) { img.dataset.cableWait = "1"; img.addEventListener("load", () => this._queue(true), { once: true }); } return; }
     if (svg.dataset.d !== cable.path) {
