@@ -664,7 +664,7 @@ ha-card{display:block;position:relative;min-height:var(--tf-h);height:auto;box-s
 .info ha-icon{--mdc-icon-size:15px;flex:none;color:var(--it,var(--mu))}
 .info span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .info[hidden]{visibility:hidden}
-.acts{flex:none;display:flex;gap:5px}
+.acts{display:none!important}
 .btn{all:unset;position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px 0 8px;border-radius:999px;cursor:pointer;
   font-size:11.5px;font-weight:700;white-space:nowrap;color:var(--tx);background:color-mix(in srgb,var(--tx) 7%,transparent);
   border:1px solid color-mix(in srgb,var(--tx) 10%,transparent);transition:background .25s,transform .2s cubic-bezier(.2,1.6,.4,1),color .25s,border-color .25s}
