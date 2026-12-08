@@ -747,5 +747,12 @@
     "filename": "ha-dashboard-kiosk-card.js",
     "category": "System and utilities",
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
+    "slug": "ha-history-chart-card",
+    "name": "HA History Chart Card",
+    "filename": "ha-history-chart-card.js",
+    "category": "Energy and climate",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   }
 ]
