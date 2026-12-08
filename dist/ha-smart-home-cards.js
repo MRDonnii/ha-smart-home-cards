@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.455 */
+/* MRDonnii Smart Home Cards v0.5.456 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -101244,7 +101244,7 @@ if (!window.customCards.some((c2) => c2.type === TAG6)) {
 // src/cards/ha-history-chart-card/ha-history-chart-card.js
 var CARD_TAG5 = "ha-history-chart-card";
 var EDITOR_TAG = "ha-history-chart-card-editor";
-var VERSION67 = "1.0.0";
+var VERSION67 = "1.1.0";
 var DEFAULT_CONFIG3 = {
   entity: "",
   title: "Historik",
@@ -101336,13 +101336,37 @@ var HaHistoryChartCard = class extends HTMLElement {
     this._config = { ...DEFAULT_CONFIG3 };
     this._hass = null;
     this._points = [];
+    this._coords = [];
+    this._plotMeta = null;
     this._loading = false;
     this._error = "";
     this._lastFetchTs = 0;
     this._lastEntity = "";
     this._lastStateVal = null;
     this._hoverIndex = null;
+    this._chartWidth = 640;
+    this._resizeObserver = null;
     this._gradId = `hc-grad-${Math.random().toString(36).slice(2, 9)}`;
+  }
+  connectedCallback() {
+    if (typeof ResizeObserver !== "undefined" && !this._resizeObserver) {
+      this._resizeObserver = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const w = Math.round(entry.contentRect.width);
+          if (w > 120 && Math.abs(w - this._chartWidth) >= 2) {
+            this._chartWidth = w;
+            this._render();
+          }
+        }
+      });
+      this._resizeObserver.observe(this);
+    }
+  }
+  disconnectedCallback() {
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+      this._resizeObserver = null;
+    }
   }
   static getConfigElement() {
     return document.createElement(EDITOR_TAG);
@@ -101515,6 +101539,40 @@ var HaHistoryChartCard = class extends HTMLElement {
     this._loading = false;
     this._render();
   }
+  _updateHoverDom() {
+    const root = this.shadowRoot;
+    if (!root || !this._plotMeta) return;
+    const { svgWidth, padT, baseY } = this._plotMeta;
+    const hoverLine = root.querySelector(".hover-line");
+    const hoverHalo = root.querySelector(".pt-hover-halo");
+    const hoverDot = root.querySelector(".pt-hover");
+    const tooltip = root.querySelector(".tooltip");
+    if (!hoverLine || !hoverHalo || !hoverDot || !tooltip) return;
+    const c2 = this._hoverIndex !== null ? this._coords[this._hoverIndex] : null;
+    if (!c2 || c2.y === null) {
+      hoverLine.style.display = "none";
+      hoverHalo.style.display = "none";
+      hoverDot.style.display = "none";
+      tooltip.style.display = "none";
+      return;
+    }
+    hoverLine.setAttribute("x1", c2.x.toFixed(1));
+    hoverLine.setAttribute("x2", c2.x.toFixed(1));
+    hoverLine.setAttribute("y1", String(padT));
+    hoverLine.setAttribute("y2", String(baseY));
+    hoverLine.style.display = "";
+    hoverHalo.setAttribute("cx", c2.x.toFixed(1));
+    hoverHalo.setAttribute("cy", c2.y.toFixed(1));
+    hoverHalo.style.display = "";
+    hoverDot.setAttribute("cx", c2.x.toFixed(1));
+    hoverDot.setAttribute("cy", c2.y.toFixed(1));
+    hoverDot.style.display = "";
+    const unit = this._getUnit();
+    const pct7 = Math.min(88, Math.max(12, c2.x / svgWidth * 100));
+    tooltip.style.left = `${pct7.toFixed(1)}%`;
+    tooltip.innerHTML = `<div class="tt-date">${esc32(fmtFullDate(c2.date))}</div><div class="tt-val">${esc32(fmtNumber2(c2.value, this._config.decimals))}${unit ? ` ${esc32(unit)}` : ""}</div>`;
+    tooltip.style.display = "block";
+  }
   _render() {
     const cfg = this._config;
     const unit = this._getUnit();
@@ -101531,16 +101589,17 @@ var HaHistoryChartCard = class extends HTMLElement {
       if (!maxPt || p.value > maxPt.value) maxPt = p;
     }
     const avg2 = valid3.length ? sum2 / valid3.length : null;
-    const svgWidth = 640;
+    const measured = this.getBoundingClientRect().width;
+    const svgWidth = Math.max(280, Math.round((measured > 120 ? measured : this._chartWidth) - 32));
     const svgHeight = cfg.height;
-    const padL = cfg.y_axis_title ? 58 : 46;
+    const padL = cfg.y_axis_title ? 66 : 50;
     const padR = 18;
-    const padT = 22;
+    const padT = 26;
     const padB = 30;
-    const plotW = svgWidth - padL - padR;
-    const plotH = svgHeight - padT - padB;
+    const plotW = Math.max(120, svgWidth - padL - padR);
+    const plotH = Math.max(80, svgHeight - padT - padB);
     const baseY = padT + plotH;
-    const yMax = niceMax3(maxPt ? maxPt.value * 1.12 : 1);
+    const yMax = niceMax3(maxPt ? maxPt.value * 1.15 : 1);
     const yTicks = 4;
     const count2 = Math.max(1, this._points.length);
     const coords = this._points.map((p, idx) => {
@@ -101549,6 +101608,8 @@ var HaHistoryChartCard = class extends HTMLElement {
       const y = val === null ? null : baseY - val / yMax * plotH;
       return { ...p, idx, x, y };
     });
+    this._coords = coords;
+    this._plotMeta = { svgWidth, padT, baseY };
     const validCoords = coords.filter((c2) => c2.y !== null);
     const { line, area } = buildSmoothPath(validCoords, baseY);
     let gridSvg = "";
@@ -101557,9 +101618,10 @@ var HaHistoryChartCard = class extends HTMLElement {
       const y = baseY - ratio2 * plotH;
       const val = yMax * ratio2;
       gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${svgWidth - padR}" y2="${y.toFixed(1)}" class="grid-line" />`;
-      gridSvg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="axis-label">${esc32(fmtNumber2(val, Math.min(decimals, val >= 10 ? 1 : decimals)))}</text>`;
+      gridSvg += `<text x="${padL - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="axis-label">${esc32(fmtNumber2(val, Math.min(decimals, val >= 10 ? 1 : decimals)))}</text>`;
     }
-    const xStep = Math.max(1, Math.ceil(count2 / 7));
+    const maxLabels = Math.max(4, Math.floor(plotW / 72));
+    const xStep = Math.max(1, Math.ceil(count2 / maxLabels));
     let xLabelsSvg = "";
     for (let i = 0; i < coords.length; i++) {
       if (i % xStep === 0 || i === coords.length - 1) {
@@ -101567,10 +101629,10 @@ var HaHistoryChartCard = class extends HTMLElement {
         xLabelsSvg += `<text x="${c2.x.toFixed(1)}" y="${svgHeight - 8}" text-anchor="middle" class="axis-label">${esc32(fmtShortDate(c2.date))}</text>`;
       }
     }
-    const yTitleSvg = cfg.y_axis_title ? `<text x="14" y="${(padT + plotH / 2).toFixed(1)}" transform="rotate(-90 14 ${(padT + plotH / 2).toFixed(1)})" text-anchor="middle" class="axis-title">${esc32(cfg.y_axis_title)}</text>` : "";
+    const yTitleSvg = cfg.y_axis_title ? `<text x="15" y="${(padT + plotH / 2).toFixed(1)}" transform="rotate(-90 15 ${(padT + plotH / 2).toFixed(1)})" text-anchor="middle" class="axis-title">${esc32(cfg.y_axis_title)}</text>` : "";
     let seriesSvg = "";
     if (cfg.chart_type === "bar") {
-      const barW = Math.max(4, Math.min(22, plotW / count2 * 0.68));
+      const barW = Math.max(4, Math.min(26, plotW / count2 * 0.68));
       seriesSvg = validCoords.map((c2) => {
         const h = Math.max(1, baseY - c2.y);
         return `<rect x="${(c2.x - barW / 2).toFixed(2)}" y="${c2.y.toFixed(2)}" width="${barW.toFixed(2)}" height="${h.toFixed(2)}" rx="4" fill="url(#${this._gradId})" stroke="${esc32(color)}" stroke-width="1" class="bar-item" data-idx="${c2.idx}" />`;
@@ -101581,10 +101643,11 @@ var HaHistoryChartCard = class extends HTMLElement {
         ${line ? `<path d="${line}" fill="none" stroke="${esc32(color)}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />` : ""}
         ${validCoords.map((c2) => {
         const isMax = cfg.show_extremas && maxPt && c2.key === maxPt.key;
-        const isMin = cfg.show_extremas && minPt && c2.key === minPt.key && minPt.key !== maxPt?.key;
-        const r = isMax || isMin ? 5 : 3.2;
-        const cls = isMax ? "pt pt-max" : isMin ? "pt pt-min" : "pt";
-        return `<circle cx="${c2.x.toFixed(2)}" cy="${c2.y.toFixed(2)}" r="${r}" class="${cls}" data-idx="${c2.idx}" />`;
+        if (isMax) {
+          return `<circle cx="${c2.x.toFixed(2)}" cy="${c2.y.toFixed(2)}" r="8" class="pt-max-halo" />
+                      <circle cx="${c2.x.toFixed(2)}" cy="${c2.y.toFixed(2)}" r="4.5" class="pt-max" />`;
+        }
+        return `<circle cx="${c2.x.toFixed(2)}" cy="${c2.y.toFixed(2)}" r="2.6" class="pt" />`;
       }).join("")}
       `;
     }
@@ -101592,34 +101655,32 @@ var HaHistoryChartCard = class extends HTMLElement {
     if (cfg.show_extremas && validCoords.length >= 2) {
       const maxC = validCoords.find((c2) => maxPt && c2.key === maxPt.key);
       if (maxC) {
-        const lx = Math.min(svgWidth - padR - 36, Math.max(padL + 36, maxC.x));
-        const ly = Math.max(13, maxC.y - 10);
-        extremaSvg += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" class="extrema-label">Maks ${esc32(fmtNumber2(maxC.value, decimals))}${unit ? ` ${esc32(unit)}` : ""}</text>`;
+        const label2 = `Maks ${fmtNumber2(maxC.value, decimals)}${unit ? ` ${unit}` : ""}`;
+        const pillW = Math.max(76, label2.length * 6.8 + 16);
+        const lx = Math.min(svgWidth - padR - pillW / 2, Math.max(padL + pillW / 2, maxC.x));
+        const ly = Math.max(16, maxC.y - 16);
+        extremaSvg += `
+          <rect x="${(lx - pillW / 2).toFixed(1)}" y="${(ly - 12).toFixed(1)}" width="${pillW.toFixed(1)}" height="20" rx="10" class="extrema-pill" />
+          <text x="${lx.toFixed(1)}" y="${(ly + 2).toFixed(1)}" text-anchor="middle" class="extrema-label">${esc32(label2)}</text>
+        `;
       }
     }
     const hitW = plotW / count2;
     const hitSvg = coords.map(
       (c2) => `<rect x="${(c2.x - hitW / 2).toFixed(2)}" y="${padT}" width="${Math.max(8, hitW).toFixed(2)}" height="${plotH}" fill="transparent" class="hit-zone" data-idx="${c2.idx}" />`
     ).join("");
-    const activeCoord = this._hoverIndex !== null ? coords[this._hoverIndex] : null;
-    const hoverLineSvg = activeCoord && activeCoord.y !== null ? `<line x1="${activeCoord.x.toFixed(1)}" y1="${padT}" x2="${activeCoord.x.toFixed(1)}" y2="${baseY}" class="hover-line" />
-           <circle cx="${activeCoord.x.toFixed(1)}" cy="${activeCoord.y.toFixed(1)}" r="6" class="pt-hover" />` : "";
     const statsHtml = cfg.show_stats && valid3.length ? `<div class="stats-row">
             <div class="stat-chip"><span class="k">Total (${cfg.days}d)</span><span class="v">${esc32(fmtNumber2(sum2, decimals))}${unit ? ` ${esc32(unit)}` : ""}</span></div>
             <div class="stat-chip"><span class="k">Gns./dag</span><span class="v">${esc32(fmtNumber2(avg2, decimals))}${unit ? ` ${esc32(unit)}` : ""}</span></div>
             <div class="stat-chip"><span class="k">Maks</span><span class="v">${esc32(fmtNumber2(maxPt.value, decimals))}${unit ? ` ${esc32(unit)}` : ""}</span></div>
             <div class="stat-chip"><span class="k">Min</span><span class="v">${esc32(fmtNumber2(minPt.value, decimals))}${unit ? ` ${esc32(unit)}` : ""}</span></div>
           </div>` : "";
-    const tooltipHtml = activeCoord ? `<div class="tooltip" style="left:${Math.min(82, Math.max(18, activeCoord.x / svgWidth * 100)).toFixed(1)}%">
-          <div class="tt-date">${esc32(fmtFullDate(activeCoord.date))}</div>
-          <div class="tt-val">${activeCoord.value !== null ? `${esc32(fmtNumber2(activeCoord.value, decimals))}${unit ? ` ${esc32(unit)}` : ""}` : "Ingen data"}</div>
-        </div>` : "";
     const bodyHtml = this._loading && !valid3.length ? `<div class="empty">Henter historik...</div>` : this._error && !valid3.length ? `<div class="empty">${esc32(this._error)}</div>` : !valid3.length ? `<div class="empty">Ingen historikdata endnu for ${esc32(cfg.entity)}</div>` : `<div class="chart-wrap">
-              <svg viewBox="0 0 ${svgWidth} ${svgHeight}" preserveAspectRatio="none" class="chart-svg">
+              <svg viewBox="0 0 ${svgWidth} ${svgHeight}" width="${svgWidth}" height="${svgHeight}" class="chart-svg">
                 <defs>
                   <linearGradient id="${this._gradId}" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="${esc32(color)}" stop-opacity="0.52" />
-                    <stop offset="100%" stop-color="${esc32(color)}" stop-opacity="0.06" />
+                    <stop offset="0%" stop-color="${esc32(color)}" stop-opacity="0.45" />
+                    <stop offset="100%" stop-color="${esc32(color)}" stop-opacity="0.04" />
                   </linearGradient>
                 </defs>
                 ${gridSvg}
@@ -101627,10 +101688,12 @@ var HaHistoryChartCard = class extends HTMLElement {
                 ${xLabelsSvg}
                 ${seriesSvg}
                 ${extremaSvg}
-                ${hoverLineSvg}
+                <line class="hover-line" style="display:none" />
+                <circle r="10" class="pt-hover-halo" style="display:none" />
+                <circle r="5" class="pt-hover" style="display:none" />
                 ${hitSvg}
               </svg>
-              ${tooltipHtml}
+              <div class="tooltip" style="display:none"></div>
             </div>`;
     this.shadowRoot.innerHTML = `
       <style>
@@ -101701,50 +101764,65 @@ var HaHistoryChartCard = class extends HTMLElement {
           overflow: visible;
         }
         .grid-line {
-          stroke: rgba(127, 140, 160, 0.24);
+          stroke: rgba(127, 140, 160, 0.22);
           stroke-dasharray: 4 4;
           stroke-width: 1;
         }
         .axis-label {
           fill: var(--secondary-text-color);
-          font-size: 11px;
-          font-weight: 600;
+          font-size: 11.5px;
+          font-weight: 500;
+          font-family: var(--paper-font-body1_-_font-family, inherit);
         }
         .axis-title {
           fill: var(--secondary-text-color);
-          font-size: 11px;
-          font-weight: 700;
+          font-size: 11.5px;
+          font-weight: 600;
+          font-family: var(--paper-font-body1_-_font-family, inherit);
+        }
+        .extrema-pill {
+          fill: color-mix(in srgb, var(--hc-accent) 18%, var(--card-background-color, #161b24));
+          stroke: color-mix(in srgb, var(--hc-accent) 55%, transparent);
+          stroke-width: 1;
         }
         .extrema-label {
-          fill: var(--hc-accent);
+          fill: var(--primary-text-color);
           font-size: 11px;
           font-weight: 700;
+          font-family: var(--paper-font-body1_-_font-family, inherit);
         }
         .pt {
           fill: var(--hc-accent);
-          stroke: var(--card-background-color, #1c1c1c);
-          stroke-width: 1.4;
-          cursor: pointer;
+          fill-opacity: 0.72;
+          stroke: var(--card-background-color, #161b24);
+          stroke-width: 1.5;
+          pointer-events: none;
+        }
+        .pt-max-halo {
+          fill: var(--hc-accent);
+          fill-opacity: 0.22;
+          pointer-events: none;
         }
         .pt-max {
           fill: var(--hc-accent);
           stroke: #ffffff;
           stroke-width: 2;
+          pointer-events: none;
         }
-        .pt-min {
-          fill: var(--secondary-text-color);
-          stroke: #ffffff;
-          stroke-width: 1.6;
+        .pt-hover-halo {
+          fill: var(--hc-accent);
+          fill-opacity: 0.26;
+          pointer-events: none;
         }
         .pt-hover {
-          fill: var(--hc-accent);
-          stroke: #ffffff;
-          stroke-width: 2.2;
+          fill: #ffffff;
+          stroke: var(--hc-accent);
+          stroke-width: 3;
           pointer-events: none;
         }
         .hover-line {
           stroke: var(--hc-accent);
-          stroke-opacity: 0.45;
+          stroke-opacity: 0.48;
           stroke-dasharray: 3 3;
           stroke-width: 1.5;
           pointer-events: none;
@@ -101754,13 +101832,13 @@ var HaHistoryChartCard = class extends HTMLElement {
         }
         .tooltip {
           position: absolute;
-          top: 8px;
+          top: 6px;
           transform: translateX(-50%);
           background: var(--card-background-color, #1e2430);
           border: 1px solid color-mix(in srgb, var(--hc-accent) 55%, transparent);
           border-radius: 10px;
           padding: 6px 10px;
-          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
           pointer-events: none;
           z-index: 5;
           text-align: center;
@@ -101798,21 +101876,22 @@ var HaHistoryChartCard = class extends HTMLElement {
           const idx = Number(el.getAttribute("data-idx"));
           if (idx !== this._hoverIndex) {
             this._hoverIndex = idx;
-            this._render();
+            this._updateHoverDom();
           }
         });
         el.addEventListener("click", () => {
           const idx = Number(el.getAttribute("data-idx"));
           this._hoverIndex = this._hoverIndex === idx ? null : idx;
-          this._render();
+          this._updateHoverDom();
         });
       });
       svg.addEventListener("mouseleave", () => {
         if (this._hoverIndex !== null) {
           this._hoverIndex = null;
-          this._render();
+          this._updateHoverDom();
         }
       });
+      this._updateHoverDom();
     }
   }
 };
