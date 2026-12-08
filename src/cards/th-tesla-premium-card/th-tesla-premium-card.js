@@ -853,9 +853,33 @@ function definePremium(Base) {
       const away = known(loc) && loc.state !== "home";
       const ids = this._cfg.smart_charge ? this._scIds() : {};
       const cs = this._pvState(ids.charge_status);
+      const cn = this._pvState(ids.charge_now);
       const csa = cs?.attributes || {};
       const hold = tpvOn(csa.manual_hold);
       this._pvHold = hold;
+      const csState = String(cs?.state || "").toLowerCase();
+      const chModeNow = String(this._pvState(this._cfg?.entities?.charger_mode)?.state || "").toLowerCase();
+      const isStarting = !charging && plugged && (
+        cn?.state === "on" || ["starting", "scheduled_charging", "charging_now", "emergency_min_soc", "cheap_price_override", "solar_charging"].includes(csState) || chModeNow === "connected_charging"
+      );
+      if (r.statusText && !charging && plugged) {
+        const mapTxt = {
+          waiting_cheap: "Venter på billig strøm",
+          waiting: "Venter på billig strøm",
+          waiting_solar: "Venter på solstrøm",
+          waiting_cheap_or_solar: "Venter på sol/billig strøm",
+          paused: "Sat på pause",
+          manual: "Manuel styring",
+          target_reached: "Mål nået",
+          done: "Mål nået",
+          fuse_overload_protection: "Afventer sikring",
+        };
+        const txt = isStarting ? "Starter laderen…" : mapTxt[csState];
+        if (txt) {
+          r.statusText.textContent = txt;
+          if (r.pill) r.pill.dataset.tone = isStarting ? "warn" : "info";
+        }
+      }
       // Surface mood: the glow behind the car follows what the car is doing.
       pv.dash.dataset.pv = charging ? "charging" : plugged ? "plugged" : away ? "away" : "idle";
       // The plug-in moment: the photo settles and the cable draws itself once.

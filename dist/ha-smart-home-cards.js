@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.439 */
+/* MRDonnii Smart Home Cards v0.5.440 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -12370,9 +12370,31 @@ function definePremium(Base) {
       const away = known(loc) && loc.state !== "home";
       const ids = this._cfg.smart_charge ? this._scIds() : {};
       const cs = this._pvState(ids.charge_status);
+      const cn = this._pvState(ids.charge_now);
       const csa = cs?.attributes || {};
       const hold = tpvOn(csa.manual_hold);
       this._pvHold = hold;
+      const csState = String(cs?.state || "").toLowerCase();
+      const chModeNow = String(this._pvState(this._cfg?.entities?.charger_mode)?.state || "").toLowerCase();
+      const isStarting = !charging && plugged && (cn?.state === "on" || ["starting", "scheduled_charging", "charging_now", "emergency_min_soc", "cheap_price_override", "solar_charging"].includes(csState) || chModeNow === "connected_charging");
+      if (r.statusText && !charging && plugged) {
+        const mapTxt = {
+          waiting_cheap: "Venter p\xE5 billig str\xF8m",
+          waiting: "Venter p\xE5 billig str\xF8m",
+          waiting_solar: "Venter p\xE5 solstr\xF8m",
+          waiting_cheap_or_solar: "Venter p\xE5 sol/billig str\xF8m",
+          paused: "Sat p\xE5 pause",
+          manual: "Manuel styring",
+          target_reached: "M\xE5l n\xE5et",
+          done: "M\xE5l n\xE5et",
+          fuse_overload_protection: "Afventer sikring"
+        };
+        const txt = isStarting ? "Starter laderen\u2026" : mapTxt[csState];
+        if (txt) {
+          r.statusText.textContent = txt;
+          if (r.pill) r.pill.dataset.tone = isStarting ? "warn" : "info";
+        }
+      }
       pv2.dash.dataset.pv = charging ? "charging" : plugged ? "plugged" : away ? "away" : "idle";
       if (this._pvPlugged === false && plugged) {
         r.hero.setAttribute("data-plugin", "");
