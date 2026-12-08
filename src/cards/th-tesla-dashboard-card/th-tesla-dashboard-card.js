@@ -939,7 +939,7 @@ button[data-dead]:hover{background:none}
 .cable path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .cable .cable-base{stroke:color-mix(in srgb,var(--tdc-green) 70%,transparent);stroke-width:3.5px;filter:drop-shadow(0 0 4px var(--tdc-green))}
 .cable[data-wait] .cable-base{stroke:color-mix(in srgb,#38bdf8 80%,transparent);filter:drop-shadow(0 0 5px #38bdf8);animation:ttdWaitPulse 3.6s ease-in-out infinite}
-.cable[data-wait] .cable-flow{display:none}
+.cable[data-wait] .cable-flow{stroke:#e0f2fe;stroke-width:2.2px;stroke-dasharray:12px 32px;animation:ttdCableFlow 2.2s linear infinite;filter:drop-shadow(0 0 5px #38bdf8);opacity:.9}
 .cable[data-wait] .cable-port{fill:#38bdf8;filter:drop-shadow(0 0 6px #38bdf8)}
 @keyframes ttdWaitPulse{0%,100%{opacity:.5}50%{opacity:1}}
 .cable .cable-flow{stroke:#eafff3;stroke-width:2.5px;stroke-dasharray:14px 30px;animation:ttdCableFlow 1.1s linear infinite;filter:drop-shadow(0 0 5px var(--tdc-green)) drop-shadow(0 0 2px #fff)}

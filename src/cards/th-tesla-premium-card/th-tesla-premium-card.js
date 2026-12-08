@@ -134,7 +134,7 @@ const TPV_STYLES = `
   border:1px solid rgba(148,163,184,.18);
   box-shadow:0 22px 54px rgba(0,0,0,.55);
   -webkit-backdrop-filter:blur(26px) saturate(1.4);backdrop-filter:blur(26px) saturate(1.4);
-  margin-top:env(safe-area-inset-top,0px);font-variant-numeric:tabular-nums}
+  margin-top:3px;font-variant-numeric:tabular-nums}
 .wrap.dark .pv-dash{border-color:rgba(148,163,184,.18);box-shadow:0 22px 54px rgba(0,0,0,.55)}
 .pv-dash[data-pv=charging]{--pv-glow:rgba(34,197,94,.22);border-color:rgba(74,222,128,.36)}
 .pv-dash[data-pv=away]{--pv-glow:rgba(245,158,11,.18)}
