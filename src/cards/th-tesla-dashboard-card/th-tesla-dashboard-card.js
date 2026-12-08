@@ -3869,7 +3869,10 @@ class ThTeslaDashboardCard extends HTMLElement {
     // A photo with its own backdrop (JPEG) fades out at the edges; a transparent one (WebP/PNG) is drawn like the artwork.
     this._attrSet(r.carImg, "data-photo", !!heroPhoto && ttdOpaque(heroPhoto));
     // The charging cable comes alive while the car charges (like the Tesla app).
-    const liveChg = m.charge.power != null ? (m.charge.power > 0.12 || (m.charge.active && m.charge.power >= 0.05)) : m.charge.active;
+    const pwrNum = this._num("charger_power");
+    const pwrUnit = String(this._unit("charger_power", "") || "").toLowerCase();
+    const pwrKw = pwrNum != null ? (pwrUnit === "w" ? pwrNum / 1000 : pwrNum) : null;
+    const liveChg = pwrKw != null ? (pwrKw > 0.12 || (m.charge.active && pwrKw >= 0.05)) : m.charge.active;
     const cableOn = !!cfg.cable && (liveChg || m.charge.plugged) && !!cfg.chargeImage;
     const waitOnly = cableOn && !liveChg;
     if (r.heroCable) r.heroCable.toggleAttribute("data-wait", waitOnly);

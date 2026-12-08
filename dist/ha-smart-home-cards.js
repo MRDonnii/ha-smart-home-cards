@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.445 */
+/* MRDonnii Smart Home Cards v0.5.446 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -10022,7 +10022,10 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       r.carImg.src = this._url(heroPhoto || v.image) || ttdCarArt(v.body, v.paint);
     }
     this._attrSet(r.carImg, "data-photo", !!heroPhoto && ttdOpaque(heroPhoto));
-    const liveChg = m.charge.power != null ? m.charge.power > 0.12 || m.charge.active && m.charge.power >= 0.05 : m.charge.active;
+    const pwrNum = this._num("charger_power");
+    const pwrUnit = String(this._unit("charger_power", "") || "").toLowerCase();
+    const pwrKw = pwrNum != null ? pwrUnit === "w" ? pwrNum / 1e3 : pwrNum : null;
+    const liveChg = pwrKw != null ? pwrKw > 0.12 || m.charge.active && pwrKw >= 0.05 : m.charge.active;
     const cableOn = !!cfg.cable && (liveChg || m.charge.plugged) && !!cfg.chargeImage;
     const waitOnly = cableOn && !liveChg;
     if (r.heroCable) r.heroCable.toggleAttribute("data-wait", waitOnly);
