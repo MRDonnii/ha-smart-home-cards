@@ -607,14 +607,17 @@ ha-card{display:block;position:relative;min-height:var(--tf-h);height:auto;box-s
 .cable path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .cable{--cc:color-mix(in srgb,var(--tx) 35%,transparent)}
 .tf[data-cable=charge] .cable{--cc:var(--chg)}.tf[data-cable=wait] .cable{--cc:var(--info)}.tf[data-cable=done] .cable{--cc:var(--good)}
-.cable .cb{stroke:color-mix(in srgb,var(--cc) 80%,transparent);stroke-width:2.6px;transition:stroke .6s}
-.cable .cf{stroke:#fff;stroke-width:2.2px;stroke-dasharray:.04 .1;opacity:0;transition:opacity .6s}
-.cable .cp{fill:var(--cc);transition:fill .6s}
-/* charging: bright pulses run along the cable into the car, the port glows (one animation) */
-.tf[data-cable=charge] .cable{filter:drop-shadow(0 0 3px var(--chg)) drop-shadow(0 0 7px color-mix(in srgb,var(--chg) 60%,transparent))}
+.cable .cb{stroke:rgba(10,14,22,.92);stroke-width:3px}
+.cable .cf{stroke:#a855f7;stroke-width:2.6px;stroke-dasharray:.045 .11;opacity:0;filter:drop-shadow(0 0 4px #a855f7) drop-shadow(0 0 8px rgba(168,85,247,.75))}
+.cable .cp{fill:#a855f7}
+/* charging: purple wave runs along the black cable into the car, the port glows */
+.tf[data-cable=charge] .cable{filter:drop-shadow(0 0 3px rgba(168,85,247,.45))}
 .tf[data-cable=charge] .cable .cf{opacity:1;animation:tfFlow .95s linear infinite}
-/* plugged in and waiting: a slow standby breath, no flow (one animation) */
+.tf[data-away=dc] .cable .cf{stroke:#e82127;filter:drop-shadow(0 0 4px #e82127)}
+.tf[data-away=ac] .cable .cf{stroke:#f2a516;filter:drop-shadow(0 0 4px #f2a516)}
+/* plugged in and waiting: a slow standby breath, no flow */
 .tf[data-cable=wait] .cable{animation:tfStandby 4.2s ease-in-out infinite}
+.tf[data-cable=wait] .cable .cp{fill:#38bdf8}
 @keyframes tfStandby{0%,100%{opacity:.55;filter:drop-shadow(0 0 1px var(--info))}50%{opacity:1;filter:drop-shadow(0 0 6px var(--info))}}
 /* done / full: a steady gentle green glow */
 .tf[data-cable=done] .cable{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--good) 70%,transparent))}
