@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.451 */
+/* MRDonnii Smart Home Cards v0.5.452 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -12444,7 +12444,6 @@ function definePremium(Base) {
         history: (this._r.wrap?.offsetWidth || 0) >= 900
       };
       for (const [key2, value] of Object.entries(rel)) {
-        if (this._pvRel[key2] !== void 0 && this._pvRel[key2] !== value) delete this._pvOpen[key2];
         this._pvRel[key2] = value;
       }
       const last = this._pvState(this._id?.("last_charge") || ids.last_charge)?.attributes || {};
@@ -12526,7 +12525,7 @@ function definePremium(Base) {
     }
     _pvFolds() {
       for (const [key2, sec] of Object.entries(this._pv?.folds || {})) {
-        const open = this._pvOpen[key2] ?? !!this._pvRel[key2];
+        const open = !!this._pvOpen[key2];
         if (sec.hasAttribute("data-open") !== open) {
           sec.toggleAttribute("data-open", open);
           sec.querySelector(".pv-fh")?.setAttribute("aria-expanded", String(open));
@@ -12679,7 +12678,7 @@ function definePremium(Base) {
       if (ds.pvfold || ds.pvgo) {
         event.stopImmediatePropagation();
         const key2 = ds.pvfold || ds.pvgo;
-        const open = this._pvOpen[key2] ?? !!this._pvRel[key2];
+        const open = !!this._pvOpen[key2];
         this._pvOpen[key2] = ds.pvgo ? true : !open;
         this._pvFolds();
         if (ds.pvgo) this._pv.folds[key2]?.scrollIntoView?.({ behavior: "smooth", block: "start" });

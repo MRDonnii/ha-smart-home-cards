@@ -930,7 +930,6 @@ function definePremium(Base) {
         history: (this._r.wrap?.offsetWidth || 0) >= 900,
       };
       for (const [key, value] of Object.entries(rel)) {
-        if (this._pvRel[key] !== undefined && this._pvRel[key] !== value) delete this._pvOpen[key];
         this._pvRel[key] = value;
       }
       // Public charging opens by itself after a charge away from home (or one still missing its price).
@@ -1013,7 +1012,7 @@ function definePremium(Base) {
 
     _pvFolds() {
       for (const [key, sec] of Object.entries(this._pv?.folds || {})) {
-        const open = this._pvOpen[key] ?? !!this._pvRel[key];
+        const open = !!this._pvOpen[key];
         if (sec.hasAttribute("data-open") !== open) {
           sec.toggleAttribute("data-open", open);
           sec.querySelector(".pv-fh")?.setAttribute("aria-expanded", String(open));
@@ -1154,7 +1153,7 @@ function definePremium(Base) {
       if (ds.pvfold || ds.pvgo) {
         event.stopImmediatePropagation();
         const key = ds.pvfold || ds.pvgo;
-        const open = this._pvOpen[key] ?? !!this._pvRel[key];
+        const open = !!this._pvOpen[key];
         this._pvOpen[key] = ds.pvgo ? true : !open;
         this._pvFolds();
         if (ds.pvgo) this._pv.folds[key]?.scrollIntoView?.({ behavior: "smooth", block: "start" });
