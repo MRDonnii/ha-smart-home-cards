@@ -943,7 +943,7 @@ button[data-dead]:hover{background:none}
 .cable[data-wait] .cable-flow{display:none}
 .cable[data-wait] .cable-port{fill:#38bdf8;filter:none;animation:none}
 @keyframes ttdStandby{0%,100%{opacity:.55;filter:drop-shadow(0 0 1px #38bdf8)}50%{opacity:1;filter:drop-shadow(0 0 6px #38bdf8)}}
-.cable .cable-flow{stroke:#a855f7;stroke-width:2.6px;stroke-dasharray:16px 32px;animation:ttdCableFlow .95s linear infinite;filter:drop-shadow(0 0 5px #a855f7) drop-shadow(0 0 9px rgba(168,85,247,.75))}
+.cable .cable-flow{stroke:#a855f7;stroke-width:2.6px;stroke-dasharray:16px 32px;animation:ttdCableFlow 1.9s linear infinite;filter:drop-shadow(0 0 5px #a855f7) drop-shadow(0 0 9px rgba(168,85,247,.75))}
 .cable .cable-port{fill:#a855f7;filter:drop-shadow(0 0 6px #a855f7);animation:ttdPortPulse 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes ttdCableFlow{to{stroke-dashoffset:44px}}
 @keyframes ttdPortPulse{50%{opacity:.45;transform:scale(1.6)}}
