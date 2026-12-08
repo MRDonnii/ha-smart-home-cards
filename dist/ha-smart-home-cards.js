@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.447 */
+/* MRDonnii Smart Home Cards v0.5.448 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -11686,7 +11686,7 @@ var TPV_STYLES = `
 .pv-dash .pill{font-size:12px;font-weight:700;padding:3px 10px;white-space:nowrap}
 .pv-dash .model{font-size:13px;letter-spacing:.01em;margin-top:4px;color:#94a3b8}
 .pv-dash .updated{margin-top:4px;font-size:12px;display:flex;gap:6px;color:#64748b}
-.pv-dash .hero-car{grid-area:car;position:relative;height:256px;padding:0;align-items:center}
+.pv-dash .hero-car{grid-area:car;position:relative;height:256px;padding:0;align-items:center;transform:translateX(clamp(0px,2.2vw,26px))}
 .pv-dash .hero-car[data-flow]{height:256px}
 .pv-dash .hero-car>img{max-height:100%}
 .pv-dash .hero-car:has(.charge-art:not([hidden]))>img{display:none}
