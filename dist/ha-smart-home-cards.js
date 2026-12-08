@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.452 */
+/* MRDonnii Smart Home Cards v0.5.453 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -11956,9 +11956,9 @@ var TPV_STYLES = `
   .pv-dash .hero-info{grid-area:info;align-self:center;width:100%}
   .pv-dash .hero-title{flex-wrap:wrap;gap:6px}
   .pv-dash .hero-facts,.pv-dash .hero-stats{grid-area:facts;align-self:stretch;width:100%;margin-top:0}
-  .pv-dash .ring-wrap{grid-area:ring;--ring:96px;--soc-size:21px;align-self:center;justify-self:end}
-  .pv-dash .ring-t .muted{display:none}
-  .pv-dash .ring-t .range{font-size:11.5px;margin-top:0}
+  .pv-dash .ring-wrap{grid-area:ring;--ring:94px;--soc-size:21px;align-self:center;justify-self:end}
+  .pv-dash .ring-t .muted{display:block;font-size:9px;color:#38bdf8;margin-top:1px}
+  .pv-dash .ring-t .range{font-size:11px;margin-top:0}
   .pv-hero-flow{grid-area:car;align-self:center;justify-self:start;width:auto;margin:0;z-index:5}
   .pv-hf-dock{flex-direction:column;align-items:stretch;justify-content:center;gap:3px}
   .pv-hf-node.wallbox .pv-hf-ico{display:grid}
@@ -11969,14 +11969,12 @@ var TPV_STYLES = `
   .pv-hf-node small{font-size:10px;line-height:1.15}
   .pv-hf-wire{width:3px;height:10px;margin:0 auto}
   .pv-dash .name{font-size:24px}
-  .pv-dash .hero-car,.pv-dash .hero-car[data-flow]{height:158px;width:100%;margin:0;padding-left:102px;box-sizing:border-box}
+  .pv-dash .hero-car,.pv-dash .hero-car[data-flow]{height:176px;width:100%;margin:0;padding-left:102px;box-sizing:border-box;transform:none}
   .pv-dash .soc-est{font-size:9px;padding:1px 6px;margin:1px 0 0;letter-spacing:.06em}
-  .pv-dash .ring-t .range{margin-top:1px;font-size:14px}
-  .pv-dash .ring-t .muted{font-size:10px}
   .pv-dash .hero-stats{align-self:center}
-  .pv-dash .stat{padding:7px 0}
-  .pv-dash .stat b{font-size:15px}
-  .wrap .pv-dash .qc{justify-self:stretch;justify-content:space-between;margin-top:10px}
+  .pv-dash .stat{padding:6px 0}
+  .pv-dash .stat b{font-size:14px}
+  .wrap .pv-dash .qc{justify-self:stretch;justify-content:space-between;margin-top:10px;border-radius:999px;border:1px solid rgba(148,163,184,.16);padding:5px 8px}
   .pv-aura{top:80px;height:360px}
   .pv-ft{flex-direction:column;gap:1px}
   .pv-ft small{font-size:14px;max-width:100%}
