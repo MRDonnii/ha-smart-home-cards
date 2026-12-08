@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.444 */
+/* MRDonnii Smart Home Cards v0.5.445 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -6703,7 +6703,7 @@ function ttdTemplate(cfg) {
     <p class="model" data-r="model">${e(cfg.model || "Tesla")}</p>
     <button class="updated" data-more="last_update"><span>Sidst opdateret</span><span data-r="updatedLong">${TTD_DASH}</span></button>
   </div>
-  <div class="hero-car"><img data-r="carImg" alt="${e(cfg.model || "Tesla")}" decoding="async" width="900" height="434"><svg class="cable" data-r="heroCable" hidden aria-hidden="true"><path class="cable-base"/><path class="cable-flow"/><circle class="cable-port" r="5"/></svg></div>
+  <div class="hero-car"><img data-r="carImg" alt="${e(cfg.model || "Tesla")}" decoding="async" width="900" height="434"><svg class="cable" data-r="heroCable" hidden aria-hidden="true"><path class="cable-base" pathLength="1"/><path class="cable-flow" pathLength="1"/><circle class="cable-port" r="5"/></svg></div>
   <button class="ring-wrap" data-more="battery" data-r="ring">
     <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="ring-track" cx="60" cy="60" r="52"/><circle class="ring-fill" data-r="ringFill" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="0 100" data-ring="soc"/></svg>
     <span class="ring-t"><span class="soc"><small class="soc-ca" data-r="socCa" hidden>ca.</small><b data-r="soc">${TTD_DASH}</b><small data-r="socUnit">%</small>${ttdIcon("mdi:lightning-bolt", "bolt")}</span><span class="soc-est" data-r="socEst" hidden>ansl\xE5et</span><span class="range" data-r="range">${TTD_DASH}</span><span class="muted">r\xE6kkevidde</span></span>
@@ -6725,7 +6725,7 @@ function ttdTemplate(cfg) {
   <div class="cmp" data-r="cmp" role="radiogroup" aria-label="Pris pr. ladeplan" hidden></div>
   <button class="foot" data-more="charging_price_estimate" data-r="estimate" hidden></button>
   ${cfg.smart_charge ? `<div class="sc-row sc-phone" data-r="scPhone" hidden><button type="button" class="chip" data-scinfo data-r="scInfoChip" aria-pressed="false" hidden>${ttdIcon("mdi:cellphone-message")}<span>Besked om plan</span></button><button type="button" class="chip" data-scphone data-r="scPhoneChip" aria-pressed="false">${ttdIcon("mdi:cellphone-check")}<span>Bekr\xE6ft p\xE5 mobil</span></button><button type="button" class="chip" data-scsend data-r="scSendChip" hidden>${ttdIcon("mdi:send")}<span>Send nu</span></button><span class="sc-info" data-r="scPhoneInfo"></span></div>` : ""}
-  ${full && (cfg.chargeImage || cfg.parkedImage) ? `<div class="charge-art" data-r="chargeArt" hidden><img data-r="chargeArtImg" alt="${e(cfg.name)}" decoding="async"><svg class="cable" data-r="artCable" hidden aria-hidden="true"><path class="cable-base"/><path class="cable-flow"/><circle class="cable-port" r="5"/></svg></div>` : ""}
+  ${full && (cfg.chargeImage || cfg.parkedImage) ? `<div class="charge-art" data-r="chargeArt" hidden><img data-r="chargeArtImg" alt="${e(cfg.name)}" decoding="async"><svg class="cable" data-r="artCable" hidden aria-hidden="true"><path class="cable-base" pathLength="1"/><path class="cable-flow" pathLength="1"/><circle class="cable-port" r="5"/></svg></div>` : ""}
 </section>
 ${cfg.smart_charge ? `<section class="panel plan sc" data-r="plan" aria-label="Smart opladning">
   <header class="ph">${ttdIcon("mdi:clock-outline", "ph-i")}<div class="ph-t"><h3>Smart opladning</h3><p data-r="scSub">${TTD_DASH}</p></div><span class="badge" data-r="scBadge"><span data-r="scBadgeText">${TTD_DASH}</span></span></header>
@@ -6962,9 +6962,9 @@ button[data-dead]:hover{background:none}
 .cable[data-wait] .cable-flow{display:none}
 .cable[data-wait] .cable-port{fill:#38bdf8;filter:none;animation:none}
 @keyframes ttdStandby{0%,100%{opacity:.55;filter:drop-shadow(0 0 1px #38bdf8)}50%{opacity:1;filter:drop-shadow(0 0 6px #38bdf8)}}
-.cable .cable-flow{stroke:#a855f7;stroke-width:2.6px;stroke-dasharray:16px 32px;animation:ttdCableFlow 1.9s linear infinite;filter:drop-shadow(0 0 5px #a855f7) drop-shadow(0 0 9px rgba(168,85,247,.75))}
-.cable .cable-port{fill:#a855f7;filter:drop-shadow(0 0 6px #a855f7);animation:ttdPortPulse 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
-@keyframes ttdCableFlow{to{stroke-dashoffset:48px}}
+.cable .cable-flow{stroke:#a855f7;stroke-width:2.6px;stroke-dasharray:.045 .11;animation:ttdCableFlow 1.9s linear infinite;filter:drop-shadow(0 0 4px #a855f7) drop-shadow(0 0 8px rgba(168,85,247,.75))}
+.cable .cable-port{fill:#a855f7;filter:drop-shadow(0 0 4px #a855f7)}
+@keyframes ttdCableFlow{to{stroke-dashoffset:.155}}
 @keyframes ttdPortPulse{50%{opacity:.45;transform:scale(1.6)}}
 @media (prefers-reduced-motion:reduce){.cable .cable-flow,.cable .cable-port{animation:none}}
 .hero-car img[data-photo]{width:auto;max-width:100%;filter:none}
