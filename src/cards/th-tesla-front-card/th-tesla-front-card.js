@@ -621,7 +621,7 @@ ha-card{display:block;position:relative;min-height:var(--tf-h);height:auto;box-s
 @keyframes tfStandby{0%,100%{opacity:.55;filter:drop-shadow(0 0 1px var(--info))}50%{opacity:1;filter:drop-shadow(0 0 6px var(--info))}}
 /* done / full: a steady gentle purple glow */
 .tf[data-cable=done] .cable{filter:drop-shadow(0 0 4px rgba(168,85,247,.45))}
-@keyframes tfFlow{to{stroke-dashoffset:.14}}
+@keyframes tfFlow{to{stroke-dashoffset:.155}}
 /* ---------- bottom: two faces in the same space ---------- */
 .faces{position:relative;min-height:0;touch-action:pan-y}
 .face{position:absolute;inset:0;display:grid;align-content:end;gap:3px}

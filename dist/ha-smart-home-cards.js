@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.443 */
+/* MRDonnii Smart Home Cards v0.5.444 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -6964,7 +6964,7 @@ button[data-dead]:hover{background:none}
 @keyframes ttdStandby{0%,100%{opacity:.55;filter:drop-shadow(0 0 1px #38bdf8)}50%{opacity:1;filter:drop-shadow(0 0 6px #38bdf8)}}
 .cable .cable-flow{stroke:#a855f7;stroke-width:2.6px;stroke-dasharray:16px 32px;animation:ttdCableFlow 1.9s linear infinite;filter:drop-shadow(0 0 5px #a855f7) drop-shadow(0 0 9px rgba(168,85,247,.75))}
 .cable .cable-port{fill:#a855f7;filter:drop-shadow(0 0 6px #a855f7);animation:ttdPortPulse 1.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
-@keyframes ttdCableFlow{to{stroke-dashoffset:44px}}
+@keyframes ttdCableFlow{to{stroke-dashoffset:48px}}
 @keyframes ttdPortPulse{50%{opacity:.45;transform:scale(1.6)}}
 @media (prefers-reduced-motion:reduce){.cable .cable-flow,.cable .cable-port{animation:none}}
 .hero-car img[data-photo]{width:auto;max-width:100%;filter:none}
@@ -15596,7 +15596,7 @@ ha-card{display:block;position:relative;min-height:var(--tf-h);height:auto;box-s
 @keyframes tfStandby{0%,100%{opacity:.55;filter:drop-shadow(0 0 1px var(--info))}50%{opacity:1;filter:drop-shadow(0 0 6px var(--info))}}
 /* done / full: a steady gentle purple glow */
 .tf[data-cable=done] .cable{filter:drop-shadow(0 0 4px rgba(168,85,247,.45))}
-@keyframes tfFlow{to{stroke-dashoffset:.14}}
+@keyframes tfFlow{to{stroke-dashoffset:.155}}
 /* ---------- bottom: two faces in the same space ---------- */
 .faces{position:relative;min-height:0;touch-action:pan-y}
 .face{position:absolute;inset:0;display:grid;align-content:end;gap:3px}
