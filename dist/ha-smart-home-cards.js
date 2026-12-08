@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.446 */
+/* MRDonnii Smart Home Cards v0.5.447 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -12782,6 +12782,19 @@ var MODE_LABELS = {
   schedule: "Ugeplan",
   solar: "Solstr\xF8m"
 };
+var MODE_ICONS = {
+  smart: "mdi:piggy-bank-outline",
+  fixed: "mdi:clock-time-four-outline",
+  now: "mdi:lightning-bolt",
+  price_cap: "mdi:cash-lock",
+  off: "mdi:pause",
+  manual: "mdi:hand-back-right-outline",
+  weekly: "mdi:calendar-clock",
+  week_plan: "mdi:calendar-clock",
+  schedule: "mdi:calendar-clock",
+  solar: "mdi:solar-power"
+};
+var MODE_ORDER = ["smart", "fixed", "now", "price_cap", "off", "manual"];
 var STATUS = {
   charging: ["Lader", "ok"],
   waiting: ["Venter p\xE5 billig str\xF8m", "info"],
@@ -13018,14 +13031,18 @@ header{display:flex;align-items:center;gap:10px;position:relative}
 .hint:empty{margin:0}
 .hint[data-tone=err]{color:var(--crit)}
 .mh{margin:14px 2px 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.modes{display:flex;flex-wrap:wrap;gap:8px}
-.mode{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:8px 14px;border-radius:999px;cursor:pointer;
-  font:inherit;font-size:14.5px;font-weight:600;color:#dfe5ee;border:1px solid var(--line);background:rgba(255,255,255,.05);--b:var(--info);
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:360px){.modes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mode{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:42px;padding:0 8px;border-radius:12px;cursor:pointer;
+  font:inherit;font-size:13.5px;font-weight:600;color:#dfe5ee;border:1px solid var(--line);background:rgba(255,255,255,.05);--b:var(--info);
   transition:transform .14s ease,background .25s,border-color .25s,color .25s}
+.mode ha-icon{--mdc-icon-size:18px;flex:none;opacity:.88}
+.mode span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mode svg{width:17px;height:17px;flex:none;opacity:.85}
 .mode:active{transform:scale(.96)}
-.mode[aria-checked=true]{color:#fff;background:color-mix(in srgb,var(--b) 22%,transparent);border-color:color-mix(in srgb,var(--b) 55%,transparent);box-shadow:0 0 16px -6px var(--b)}
-.mode[data-armed]{background:color-mix(in srgb,var(--b) 30%,transparent);border-color:var(--b);color:#fff}
+.mode[aria-checked=true]{color:#fff;background:color-mix(in srgb,var(--b) 24%,transparent);border-color:color-mix(in srgb,var(--b) 65%,transparent);box-shadow:0 0 16px -6px var(--b)}
+.mode[aria-checked=true] ha-icon{color:var(--b);opacity:1}
+.mode[data-armed]{outline:2px solid var(--warn);outline-offset:2px;background:color-mix(in srgb,var(--warn) 22%,transparent);border-color:var(--warn);color:#fff}
 /* quick car buttons: compact, two taps each (the host card sends them, Bluetooth first) */
 .car{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:8px;margin-top:12px}
 .cb{position:relative;overflow:hidden;display:grid;justify-items:center;gap:3px;min-height:58px;padding:8px 4px;border-radius:15px;cursor:pointer;font:inherit;color:#fff;
@@ -13167,7 +13184,15 @@ var HaEvChargeSheet = class extends HTMLElement {
     const status = this._val(ids.status);
     const modeObj = this._st(ids.mode);
     const mode = this._val(ids.mode);
-    const options = (Array.isArray(modeObj?.attributes?.options) ? modeObj.attributes.options : []).filter((o) => o !== "now" && o !== "off");
+    const rawOpts = Array.isArray(modeObj?.attributes?.options) ? modeObj.attributes.options.map(String) : [];
+    const options = [...rawOpts].sort((a, b) => {
+      const ia = MODE_ORDER.indexOf(a);
+      const ib = MODE_ORDER.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return 0;
+    });
     const est = sa.battery_level_estimated === true && Number.isFinite(num3(sa.battery_level));
     const soc = est ? num3(sa.battery_level) : num3(this._val(c2.battery));
     const target2 = num3(this._val(ids.target));
@@ -13729,14 +13754,14 @@ var HaEvChargeSheet = class extends HTMLElement {
     const sig = m.options.join("|");
     if (this._modesSig !== sig) {
       this._modesSig = sig;
-      r.modes.innerHTML = m.options.map((o) => `<button type="button" class="mode" role="radio" data-mode="${esc6(o)}" aria-checked="false"><span>${esc6(sheetModeLabel(o))}</span></button>`).join("");
+      r.modes.innerHTML = m.options.map((o) => `<button type="button" class="mode" role="radio" data-mode="${esc6(o)}" aria-checked="false"><ha-icon icon="${esc6(MODE_ICONS[o] || "mdi:lightning-bolt")}"></ha-icon><span>${esc6(sheetModeLabel(o))}</span></button>`).join("");
     }
     r.modes.querySelectorAll?.("[data-mode]").forEach((btn) => {
       const o = btn.dataset.mode;
       const armed = this._armed === `mode:${o}`;
       btn.setAttribute("aria-checked", String(m.mode === o));
       btn.toggleAttribute("data-armed", armed);
-      const label2 = this._busy === o ? "Sender \u2026" : armed ? `Tryk igen: ${sheetModeLabel(o)}` : sheetModeLabel(o);
+      const label2 = this._busy === o ? "Sender \u2026" : armed ? "Bekr\xE6ft" : sheetModeLabel(o);
       const span2 = btn.querySelector("span");
       if (span2 && span2.textContent !== label2) span2.textContent = label2;
     });
