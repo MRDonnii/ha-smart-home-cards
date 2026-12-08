@@ -889,6 +889,7 @@ function definePremium(Base) {
       this._pvPlugged = plugged;
       // Estimated battery level (EV Ledger 0.17): tooltip; the tag comes from the dashboard card.
       const battery = this._so?.("battery");
+      if (r.target) r.target.hidden = !(plugged || charging);
       const estimated = !!this._socEst;
       this._attrSet(r.ring, "data-est", estimated);
       if (r.ring) r.ring.title = estimated ? "Batteriniveauet er anslået ud fra den seneste kendte værdi" : "";
@@ -970,7 +971,7 @@ function definePremium(Base) {
         history: [fin(r.month) && fin(r.month) !== "—" ? `${fin(r.month)} denne måned` : null, fin(r.lcPrice) && fin(r.lcPrice) !== "—" ? `seneste opladning ${fin(r.lcPrice)}` : null].filter(Boolean).join(" · "),
       };
       for (const [key, sec] of Object.entries(pv.folds)) {
-        const hidden = key === "tyres" ? !!r.tyres?.hidden : key === "map" ? !this._loc() : false;
+        const hidden = key === "tyres" ? !!r.tyres?.hidden : key === "map" ? !this._loc() : key === "charge" ? !(plugged || charging || hold || tripActive) : false;
         if (sec.hidden !== hidden) sec.hidden = hidden;
         const el = pv.sums[key];
         if (el && el.textContent !== (sums[key] || "")) el.textContent = sums[key] || "";

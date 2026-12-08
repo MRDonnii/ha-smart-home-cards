@@ -2057,6 +2057,7 @@ class ThTeslaDashboardCard extends HTMLElement {
       estimateText = `Estimeret pris ved ladning nu: ${ttdJoin(f.number(estimate, 2), unit)}`
         + (kwh != null && price != null ? ` (${f.number(kwh, 1)} kWh à ${f.number(price, 2)} ${ttdPerKwh(unit)})` : "");
     }
+    this._ccPlugged = !!(status.charging || status.plugged || cable === true || plug === true);
     return {
       active: status.charging,
       plugged: !!(status.plugged || cable === true || plug === true),
@@ -2292,8 +2293,13 @@ class ThTeslaDashboardCard extends HTMLElement {
     this._ccSettle(st);
     const busy = this._ccBusy || {};
     const busyFor = (ctl) => Object.values(busy).find((item) => item.ctl === ctl);
+    const isPlugged = !!this._ccPlugged;
     for (const button of this.shadowRoot.querySelectorAll(".qc-b")) {
       const key = button.dataset.cc || button.dataset.qc; const o = st(key);
+      if (["charge_limit", "charge_current"].includes(key)) {
+        button.hidden = !isPlugged;
+        if (!isPlugged && this._qcOpen === key) this._qcOpen = null;
+      }
       // Unknown (no data from the car yet) still sends the command, which wakes the car; only unavailable is dead.
       const dead = !o || (o.state === "unavailable" && key !== "flash");
       const [label, on, warn] = this._ccText(key, o, f);
