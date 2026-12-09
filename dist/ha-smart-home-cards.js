@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.459 */
+/* MRDonnii Smart Home Cards v0.5.460 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -5594,7 +5594,7 @@ var TI = {
   peak: '<path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.5M12 17.2v.01"/>',
   leaf: '<path d="M5 19c0-9 5-14 15-14 0 10-5 15-14 15"/><path d="M5 19c3-5 6-7.5 10-9"/>'
 };
-var ti = (k, s = 16, sw = 1.7) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none" aria-hidden="true">${TI[k] || ""}</svg>`;
+var ti = (k, s = 16, sw2 = 1.7) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw2}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none" aria-hidden="true">${TI[k] || ""}</svg>`;
 var esc4 = (s) => String(s ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
 var p22 = (n) => String(n).padStart(2, "0");
 var clockTxt = (d) => `${p22(d.getHours())}.${p22(d.getMinutes())}`;
@@ -8982,9 +8982,9 @@ var ThTeslaDashboardCard = class extends HTMLElement {
   }
   /** EV Ledger 0.16's "charge the last part just before departure" for an NMC battery: hidden for LFP and without it. */
   _scTopUp(f, planTop = {}) {
-    const sw = this._sc("nmc_top_up");
-    if (!sw || sw.state === "unavailable") return null;
-    const a = sw.attributes || {};
+    const sw2 = this._sc("nmc_top_up");
+    if (!sw2 || sw2.state === "unavailable") return null;
+    const a = sw2.attributes || {};
     const chemistry = String(a.chemistry ?? planTop.chemistry ?? "").toLowerCase();
     if (chemistry === "lfp" || a.reason === "lfp" || planTop.reason === "lfp") return null;
     const field = (role, fallback) => {
@@ -8998,7 +8998,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     const level2 = fields[0]?.value !== "" && fields[0] ? Number(fields[0].value) : Number(a.from_soc);
     const upTo = Number.isFinite(level2) ? `op til ${f.number(level2, 0)} %` : "den f\xF8rste del";
     return {
-      on: sw.state === "on",
+      on: sw2.state === "on",
       fields,
       note: `Sk\xE5ner ${chemistry === "nmc" ? "NMC-" : ""}batteriet: ${upTo} n\xE5r str\xF8mmen er billigst, resten lige f\xF8r afgang`
     };
@@ -9110,8 +9110,8 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       Number.isFinite(Number(plan.co2)) && plan.co2 !== null ? `CO\u2082 ca. ${f.number(Number(plan.co2), 0)} g/kWh` : ""
     ].filter(Boolean).join(" \xB7 ");
     const options = TTD_SC_OPTIONS.map(([role, label3]) => {
-      const sw = this._sc(role);
-      return sw && sw.state !== "unavailable" ? { role, label: label3, on: sw.state === "on", attrs: sw.attributes || {} } : null;
+      const sw2 = this._sc(role);
+      return sw2 && sw2.state !== "unavailable" ? { role, label: label3, on: sw2.state === "on", attrs: sw2.attributes || {} } : null;
     }).filter(Boolean);
     const notes = [];
     for (const option of options.filter((o) => o.on)) {
@@ -9155,10 +9155,10 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       fixed: mode === "fixed" ? { start: time2("fixed_start"), end: time2("fixed_end") } : null,
       // EV Ledger's price limit on Cheapest: own set points, adjustable here.
       limit: mode === "smart" && this._sc("smart_price_limit") && this._sc("smart_price_limit").state !== "unavailable" ? (() => {
-        const sw = this._sc("smart_price_limit");
+        const sw2 = this._sc("smart_price_limit");
         const savingObj = this._sc("ask_min_saving");
         const priceObj = savingObj ? null : this._sc("smart_max_price");
-        const on2 = sw.state === "on";
+        const on2 = sw2.state === "on";
         const a = this._sc("next_charge_start")?.attributes || {};
         const above = Number(a.above_limit_kwh) || 0;
         const reach = a.limit_soc != null && Number.isFinite(Number(a.limit_soc)) ? Number(a.limit_soc) : null;
@@ -9203,17 +9203,17 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       })() : null,
       limitLine,
       cap: mode === "price_cap" ? { value: ttdHasValue(capObj) ? String(ttdToNumber(capObj.state)) : "", unit: ttdUnit(capObj?.attributes?.unit_of_measurement ?? ""), min: this._scNum("min_soc"), over: (() => {
-        const sw = this._sc("price_cap_override");
-        if (!sw || sw.state === "unavailable") return null;
-        const a = sw.attributes || {};
+        const sw2 = this._sc("price_cap_override");
+        if (!sw2 || sw2.state === "unavailable") return null;
+        const a = sw2.attributes || {};
         const kwh3 = Number(a.over_cap_kwh) || 0;
         const reach = Number.isFinite(Number(a.cap_soc)) && a.cap_soc !== null ? `loftet n\xE5r ca. ${f.number(Number(a.cap_soc), 0)} %` : "";
         const unit = ttdUnit(this._sc("planned_cost")?.attributes?.unit_of_measurement ?? "kr.");
         let info;
-        if (sw.state !== "on") info = ["Holder loftet", reach].filter(Boolean).join(" \xB7 ");
+        if (sw2.state !== "on") info = ["Holder loftet", reach].filter(Boolean).join(" \xB7 ");
         else if (kwh3 > 0) info = [`${f.number(kwh3, 1)} kWh over loftet${Number.isFinite(Number(a.over_cap_max_price)) && a.over_cap_max_price !== null ? `, op til ${f.number(Number(a.over_cap_max_price), 2)} ${unit}/kWh` : ""} (+${f.number(Number(a.over_cap_extra) || 0, 2)} ${unit})`, reach].filter(Boolean).join(" \xB7 ");
         else info = "Loftet r\xE6kker til m\xE5let";
-        return { on: sw.state === "on", info };
+        return { on: sw2.state === "on", info };
       })() } : null,
       trip: { active: !!trip, departure: trip, summary: tripSum, info: tripInfo, destination, roundTrip },
       wait,
@@ -9232,12 +9232,12 @@ var ThTeslaDashboardCard = class extends HTMLElement {
         return { mode: value, label: label3, summary, options: options2 };
       })(),
       phone: (() => {
-        const sw = this._sc("confirm_on_phone");
-        if (!sw || sw.state === "unavailable") return null;
-        const phones = Array.isArray(sw.attributes?.phones) ? sw.attributes.phones.length : 0;
+        const sw2 = this._sc("confirm_on_phone");
+        if (!sw2 || sw2.state === "unavailable") return null;
+        const phones = Array.isArray(sw2.attributes?.phones) ? sw2.attributes.phones.length : 0;
         const info = this._sc("notify_plan");
         return {
-          on: sw.state === "on",
+          on: sw2.state === "on",
           phones,
           info: phones ? `${phones} ${phones === 1 ? "mobil" : "mobiler"}` : "V\xE6lg mobiler under Konfigurer",
           notify: info && info.state !== "unavailable" ? info.state === "on" : null,
@@ -12617,8 +12617,8 @@ function definePremium(Base) {
     /* ------------------------------------------------------------ phone messages */
     _pvNotify() {
       const nl = this._pv.nl;
-      const sw = this._sc("confirm_on_phone");
-      const show2 = !!sw && sw.state !== "unavailable";
+      const sw2 = this._sc("confirm_on_phone");
+      const show2 = !!sw2 && sw2.state !== "unavailable";
       nl.hidden = !show2;
       if (!show2) return;
       const q = (k) => nl.querySelector(`[data-pvn="${k}"]`);
@@ -12631,10 +12631,10 @@ function definePremium(Base) {
       q("info").hidden = infoOn == null;
       q("info").setAttribute("aria-checked", String(!!infoOn));
       text2("infoS", infoOn ? "Du f\xE5r en besked, n\xE5r planen er lagt eller \xE6ndret." : "Sl\xE5et fra \u2013 du f\xE5r ingen besked om planen.");
-      const confirmOn = sw.state === "on";
+      const confirmOn = sw2.state === "on";
       q("confirm").setAttribute("aria-checked", String(confirmOn));
       text2("confirmS", confirmOn ? "Planen starter f\xF8rst, n\xE5r du har sagt ja p\xE5 mobilen." : "Planen starter af sig selv uden at sp\xF8rge.");
-      const phones = Array.isArray(sw.attributes?.phones) ? sw.attributes.phones : [];
+      const phones = Array.isArray(sw2.attributes?.phones) ? sw2.attributes.phones : [];
       const send = this._sc("send_plan");
       const canSend = !!phones.length && !!send && send.state !== "unavailable";
       q("send").hidden = !canSend;
@@ -13901,11 +13901,11 @@ var HaEvChargeSheet = class extends HTMLElement {
       r.cdOk.hidden = !saved;
       r.cdBack.hidden = !saved;
       if (saved) this._set("cdOkT", `Sparer ca. ${kr(num3(w.saving))}`);
-      const sw = root.querySelector("[data-cheap]");
-      sw.hidden = saved;
-      sw.setAttribute("aria-checked", String(on2));
-      sw.toggleAttribute("data-busy", sending === "cheap");
-      sw.toggleAttribute("data-armed", this._armed === "cheap");
+      const sw2 = root.querySelector("[data-cheap]");
+      sw2.hidden = saved;
+      sw2.setAttribute("aria-checked", String(on2));
+      sw2.toggleAttribute("data-busy", sending === "cheap");
+      sw2.toggleAttribute("data-armed", this._armed === "cheap");
       if (this._armed === "cheap") this._set("cdS", "Tryk igen for at vente p\xE5 en billigere dag");
     }
   }
@@ -16851,7 +16851,7 @@ var IC = {
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.4"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2.5"/>',
   spark: '<path d="M12 3.5c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7Z"/>'
 };
-var ico = (k, s = 18, sw = 1.7) => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ""}</svg>`;
+var ico = (k, s = 18, sw2 = 1.7) => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k] || ""}</svg>`;
 var esc8 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var live2 = (st) => !!st && !DEAD3.has(String(st.state).toLowerCase());
 var num5 = (st) => {
@@ -20154,15 +20154,15 @@ var HALawnMowerCard = class extends HTMLElement {
       tile3(c2.battery_cycles_total, "Opladninger i alt", "mdi:battery-sync", this._fmt(this._num(c2.battery_cycles_total))),
       tile3(c2.battery_cycles_since_reset, "Siden nyt batteri", "mdi:battery-heart-variant", this._fmt(this._num(c2.battery_cycles_since_reset)))
     ].join("");
-    const sw = (id, label2, icon7) => this._hasData(id) ? `<button class="sw ${this._on(id) ? "on" : ""}" data-switch="${this._esc(id)}" aria-pressed="${this._on(id)}"><ha-icon icon="${icon7}"></ha-icon><span><b>${label2}</b><small>${this._on(id) ? "Til" : "Fra"}</small></span><i></i></button>` : "";
+    const sw2 = (id, label2, icon7) => this._hasData(id) ? `<button class="sw ${this._on(id) ? "on" : ""}" data-switch="${this._esc(id)}" aria-pressed="${this._on(id)}"><ha-icon icon="${icon7}"></ha-icon><span><b>${label2}</b><small>${this._on(id) ? "Til" : "Fra"}</small></span><i></i></button>` : "";
     const switches = [
-      sw(c2.auto_schedule, "Automatisk skema", "mdi:calendar-sync"),
-      sw(c2.auto_schedule_exclude_nights, "Undg\xE5 nat", "mdi:weather-night"),
-      sw(c2.auto_schedule_irrigation, "Pause ved vanding", "mdi:sprinkler"),
-      sw(c2.party_mode, "Party-tilstand", "mdi:party-popper"),
-      sw(c2.lock, "L\xE5s", "mdi:lock"),
-      sw(c2.acs, "Undg\xE5 sammenst\xF8d", "mdi:shield-alert"),
-      sw(c2.firmware_auto_update, "Opdat\xE9r selv", "mdi:cloud-download")
+      sw2(c2.auto_schedule, "Automatisk skema", "mdi:calendar-sync"),
+      sw2(c2.auto_schedule_exclude_nights, "Undg\xE5 nat", "mdi:weather-night"),
+      sw2(c2.auto_schedule_irrigation, "Pause ved vanding", "mdi:sprinkler"),
+      sw2(c2.party_mode, "Party-tilstand", "mdi:party-popper"),
+      sw2(c2.lock, "L\xE5s", "mdi:lock"),
+      sw2(c2.acs, "Undg\xE5 sammenst\xF8d", "mdi:shield-alert"),
+      sw2(c2.firmware_auto_update, "Opdat\xE9r selv", "mdi:cloud-download")
     ].join("");
     const fields = [
       this._select(c2.zone, "Zone"),
@@ -22753,12 +22753,12 @@ var HAACClimateCard = class extends HTMLElement {
     return `<div class="srow learn ${cls}"><ha-icon icon="mdi:school-outline"></ha-icon><div><strong>Follow Me-indl\xE6ring</strong><span>${this._esc(status)}</span>${bar}<ul class="learned">${items.map((t) => `<li>${this._esc(t)}</li>`).join("")}</ul></div>${label2 ? `<em class="lstate">${this._esc(label2)}</em>` : ""}</div>`;
   }
   _openings(unit) {
-    const sw = this._entity(unit.openings);
+    const sw2 = this._entity(unit.openings);
     const delays = [["reduce_after", "Skru ned efter"], ["off_after", "Sluk efter"], ["resume_after", "Genoptag efter lukket"]].filter(([k]) => this._entity(unit[k]));
-    if (!sw && !delays.length) return "";
-    const on2 = sw ? sw.state === "on" : true;
+    if (!sw2 && !delays.length) return "";
+    const on2 = sw2 ? sw2.state === "on" : true;
     return `<section class="block doors ${on2 ? "" : "muted"}">
-      <h4><ha-icon icon="mdi:door-open"></ha-icon>D\xF8re og vinduer${sw ? `<button class="toggle ${on2 ? "on" : ""}" data-action="openings" aria-pressed="${on2}" title="Reag\xE9r p\xE5 d\xF8re og vinduer"><i></i></button>` : ""}</h4>
+      <h4><ha-icon icon="mdi:door-open"></ha-icon>D\xF8re og vinduer${sw2 ? `<button class="toggle ${on2 ? "on" : ""}" data-action="openings" aria-pressed="${on2}" title="Reag\xE9r p\xE5 d\xF8re og vinduer"><i></i></button>` : ""}</h4>
       <div class="delays">${delays.map(([k, label2]) => `<div class="delay"><span>${label2}</span><div class="step"><button data-step="${k}" data-delta="-1">\u2212</button><strong>${this._format(this._num(unit[k]))}<small> min</small></strong><button data-step="${k}" data-delta="1">+</button></div></div>`).join("")}</div>
     </section>`;
   }
@@ -26591,7 +26591,7 @@ if (!window.customCards.some((c2) => c2.type === "th-electricity-price-card")) w
 console.info(`%c TH-ELPRIS %c ${TEP_VER} `, "background:#e8c37e;color:#15110a;font-weight:700", "color:#e8c37e");
 
 // src/cards/ha-ventilation-card/ha-ventilation-card.js
-var VERSION20 = "0.7.8";
+var VERSION20 = "0.7.9";
 var ENTITY_FIELDS = [
   ["outdoor_temperature", "Udeluft"],
   ["supply_temperature", "Indbl\xE6sning"],
@@ -26815,10 +26815,10 @@ var HAVentilationCard = class extends HTMLElement {
     const entity = id ? this._hass?.states?.[id] : void 0;
     return entity && !["unknown", "unavailable", ""].includes(entity.state) ? entity : void 0;
   }
-  _number(key2, suffix = "", digits = 0) {
+  _number(key2, suffix = "", digits = 0, minDigits = 0) {
     const value = Number(this._state(key2)?.state);
     const language = this._hass?.locale?.language || this._hass?.language || "en";
-    return Number.isFinite(value) ? `${value.toLocaleString(language, { maximumFractionDigits: digits })}${suffix}` : "\u2014";
+    return Number.isFinite(value) ? `${value.toLocaleString(language, { minimumFractionDigits: minDigits, maximumFractionDigits: digits })}${suffix}` : "\u2014";
   }
   _recoveryValue() {
     const language = this._hass?.locale?.language || this._hass?.language || "en";
@@ -27065,7 +27065,7 @@ var HAVentilationCard = class extends HTMLElement {
       <div class="reason"><small>EFFEKTIV \xC5RSAG</small><strong>${this._escape(reason)}</strong></div>
       <div class="feature-grid">
         <div class="feature"><small>SMART AUTO</small><div class="smart-grid"><span>H\xF8jeste CO\u2082 <b>${this._number("highest_co2", " ppm")} \xB7 ${this._entityValue("highest_co2_room")}</b></span><span>H\xF8jeste RH <b>${this._number("highest_rh", "%", 1)} \xB7 ${this._entityValue("highest_rh_room")}</b></span><span>Styrende rum <b>${this._entityValue("controlling_room")}</b></span></div></div>
-        <div class="feature"><small>EFTERVARME</small><div class="climate-control"><button data-climate-delta="-1">\u2212</button><div><b>${Number.isFinite(target2) ? `${target2.toLocaleString("da-DK")}\xB0` : "\u2014"}</b><span>${Number.isFinite(current2) ? `${current2.toLocaleString("da-DK", { maximumFractionDigits: 1 })}\xB0` : "\u2014"} \xB7 ${heating ? "Varmer" : "Inaktiv"}</span></div><button data-climate-delta="1">+</button></div><div class="subline">Ventil ${this._number("afterheat_valve", "%")} \xB7 f\xF8r ${this._number("afterheat_before", "\xB0", 1)} \xB7 frost ${this._number("afterheat_frost", "\xB0", 1)}</div></div>
+        <div class="feature"><small>EFTERVARME</small><div class="climate-control"><button data-climate-delta="-1">\u2212</button><div><b>${Number.isFinite(target2) ? `${target2.toLocaleString("da-DK")}\xB0` : "\u2014"}</b><span>${Number.isFinite(current2) ? `${current2.toLocaleString("da-DK", { maximumFractionDigits: 1 })}\xB0` : "\u2014"} \xB7 ${heating ? "Varmer" : "Inaktiv"}</span></div><button data-climate-delta="1">+</button></div><div class="subline">Ventil ${this._number("afterheat_valve", " %", 1, 1)} \xB7 f\xF8r ${this._number("afterheat_before", "\xB0", 1)} \xB7 frost ${this._number("afterheat_frost", "\xB0", 1)}</div></div>
         <div class="feature"><small>PEJS</small><div class="segmented fireplace-buttons">${[["Slukket", "FRA"], ["15 min", "15 MIN"], ["30 min", "30 MIN"]].map(([value, label2]) => `<button data-fireplace="${value}" class="${fireplace === value ? "active" : ""}">${label2}</button>`).join("")}</div><div class="subline">Resterende ${this._number("fireplace_remaining", " s")}</div></div>
       </div>
       <details class="advanced"><summary>Avanceret \xB7 profiler og Auto-indstillinger</summary><div class="advanced-grid"><div><h3>Fanprofiler</h3>${profileRows}</div><div><h3>Auto-indstillinger</h3>${settingKeys.map(([key2, label2]) => this._numberControl(key2, label2)).join("")}</div></div></details>
@@ -27944,7 +27944,7 @@ var Gh = Ie((U) => {
   };
   U.version = "19.3.0";
 });
-var dn = Ie((fw, Vh) => {
+var dn = Ie((dw, Vh) => {
   "use strict";
   Vh.exports = Gh();
 });
@@ -28150,7 +28150,7 @@ var Wh = Ie((ct3) => {
     };
   };
 });
-var Ph = Ie((hw, Ih) => {
+var Ph = Ie((mw, Ih) => {
   "use strict";
   Ih.exports = Wh();
 });
@@ -28242,7 +28242,7 @@ var am = Ie((jt) => {
   };
   jt.version = "19.3.0";
 });
-var im = Ie((pw2, nm2) => {
+var im = Ie((gw, nm2) => {
   "use strict";
   function lm() {
     if (!(typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ > "u" || typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE != "function")) try {
@@ -35957,7 +35957,7 @@ Error generating stack: ` + l.message + `
   };
   Dc.version = "19.3.0";
 });
-var $b = Ie((bw, Kb) => {
+var $b = Ie((vw, Kb) => {
   "use strict";
   function Zb() {
     if (!(typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ > "u" || typeof __REACT_DEVTOOLS_GLOBAL_HOOK__.checkDCE != "function")) try {
@@ -35983,7 +35983,7 @@ var Wb = Ie((Rc) => {
   Rc.jsx = Fb;
   Rc.jsxs = Fb;
 });
-var Ha = Ie((xw, Ib) => {
+var Ha = Ie((ww, Ib) => {
   "use strict";
   Ib.exports = Wb();
 });
@@ -36277,12 +36277,13 @@ function xv(t) {
 var wv = (t) => Uo(t) / 10 * 100;
 function Bd(t, e) {
   let a = Ho(t) ?? Ho(e?.valve_percent);
-  if (a !== null) return Math.round(Math.min(100, Math.max(0, a)));
+  if (a !== null) return Math.round(Math.min(100, Math.max(0, a)) * 10) / 10;
   let l = Ho(e?.hac1_level);
   return l === null ? null : Math.round(Uo(l)) * 10;
 }
+var E5 = (t) => t.toFixed(1).replace(".", ",");
 function Ld({ valvePercent: t, level: e, controlActive: a, heating: l, lockout: n }) {
-  let i = t !== null ? `Ventil\xE5bning ${t} %` : l ? "Aktiv" : n ? "Sp\xE6rret" : "Ikke aktiv", o = e !== null ? Uo(Math.round(e)) : t !== null ? Math.round(t / 10) : null, r = n ? "Sommerstop: ude \u2265 15 \xB0C" : o !== null ? `HAC1 trin ${o}/10${a === "pi" ? " \xB7 Pi styrer" : ""}` : "Kun setpunkt styres";
+  let i = t !== null ? `Ventil\xE5bning ${E5(t)} %` : l ? "Aktiv" : n ? "Sp\xE6rret" : "Ikke aktiv", o = e !== null ? Uo(Math.round(e)) : t !== null ? Math.round(t / 10) : null, r = n ? "Sommerstop: ude \u2265 15 \xB0C" : o !== null ? `HAC1 trin ${o}/10${a === "pi" ? " \xB7 Pi styrer" : ""}` : "Kun setpunkt styres";
   return { value: i, note: r };
 }
 var qd = "Frostsikring: eftervarmen kan ikke slukkes i frostvejr";
@@ -36294,9 +36295,9 @@ function _v(t) {
   let a = Number(t?.min_temp);
   return { locked: true, floor: Number.isFinite(a) ? Math.min(35, Math.max(10, Math.ceil(a))) : 10 };
 }
-var E5 = (t) => t.locked ? t.floor : "off";
+var O5 = (t) => t.locked ? t.floor : "off";
 function Zc(t, e = an) {
-  return t === "off" ? E5(e) : e.locked ? t - 1 >= e.floor ? t - 1 : t > e.floor ? e.floor : t : t - 1 < 10 ? "off" : t - 1;
+  return t === "off" ? O5(e) : e.locked ? t - 1 >= e.floor ? t - 1 : t > e.floor ? e.floor : t : t - 1 < 10 ? "off" : t - 1;
 }
 function Kc(t, e = an) {
   return t !== "off" && (!e.locked || t > e.floor);
@@ -36334,7 +36335,7 @@ var Bo = (t) => ln + (t - 10) / 25 * nn;
 function Lo(t, e = 1) {
   return t === null ? "\u2014" : `${t.toLocaleString("da-DK", { minimumFractionDigits: e, maximumFractionDigits: e })}\xA0\xB0C`;
 }
-function O5({ info: t }) {
+function C5({ info: t }) {
   let e = xv(t);
   return (0, T.jsxs)("div", { className: "thermostat-level", children: [t.level !== null && (0, T.jsxs)(T.Fragment, { children: [(0, T.jsxs)("div", { className: "thermostat-level-head", children: [(0, T.jsx)("strong", { children: Qc(t) }), e && (0, T.jsx)("em", { children: e })] }), (0, T.jsxs)("div", { className: "thermostat-level-bar", role: "meter", "aria-label": "HAC1-trin", "aria-valuemin": 0, "aria-valuemax": 10, "aria-valuenow": t.level, "aria-valuetext": e ? `${Qc(t)}, ${e}` : Qc(t), children: [Array.from({ length: 10 }, (a, l) => (0, T.jsx)("i", { className: t.level !== null && l < t.level ? "lit" : void 0 }, l)), t.wanted !== null && (0, T.jsx)("b", { className: "thermostat-level-marker", style: { left: `${wv(t.wanted)}%` } })] })] }), t.reason && (0, T.jsx)("p", { className: "thermostat-level-reason", children: t.reason })] });
 }
@@ -36366,27 +36367,27 @@ function Av({ value: t, onChange: e, heating: a, lockout: l, cutoff: n, outdoor:
   }), [10, 20, 30].map((B) => {
     let [rt, At] = pi(Bo(B), qo + 27);
     return (0, T.jsx)("text", { className: "thermostat-scale", x: rt, y: At + 3, textAnchor: "middle", children: B }, B);
-  }), (0, T.jsx)("path", { className: "thermostat-track", d: Yd(ln, ln + nn) }), !D && (0, T.jsxs)(T.Fragment, { children: [M === "heating" && (0, T.jsx)("path", { className: "thermostat-glow", d: Yd(ln, Bo(t)), filter: "url(#thermostatGlow)" }), (0, T.jsx)("path", { className: "thermostat-value", d: Yd(ln, Math.max(ln + 0.5, Bo(t))), stroke: M === "heating" ? "url(#thermostatHeat)" : M === "lockout" ? "#b88a52" : "url(#thermostatIdle)" })] }), gt && (0, T.jsx)("circle", { className: "thermostat-knob", cx: gt[0], cy: gt[1], r: "9" })] }), (0, T.jsxs)("div", { className: "thermostat-center", "aria-hidden": "true", children: [(0, T.jsxs)("span", { className: "thermostat-state", children: [M === "heating" ? (0, T.jsx)(fi, { size: 13 }) : M === "lockout" ? (0, T.jsx)(hi, { size: 13 }) : null, ft] }), (0, T.jsx)("strong", { children: D ? "OFF" : (0, T.jsxs)(T.Fragment, { children: [t, (0, T.jsx)("small", { children: "\xB0C" })] }) }), (0, T.jsxs)("span", { className: "thermostat-sub", children: ["Luft ind ", Lo(r)] })] })] }), (0, T.jsxs)("div", { className: "thermostat-side", children: [(0, T.jsxs)("div", { className: "thermostat-head", children: [(0, T.jsx)("span", { children: "Eftervarme" }), (0, T.jsx)("em", { children: "HAC1 \xB7 vandflade" })] }), (0, T.jsxs)("div", { className: "thermostat-readings", children: [_ && (0, T.jsxs)("div", { children: [(0, T.jsx)("small", { children: "F\xF8r flade" }), (0, T.jsx)("strong", { children: Lo(o) })] }), (0, T.jsxs)("div", { children: [(0, T.jsx)("small", { children: "Efter flade" }), (0, T.jsx)("strong", { children: Lo(r) })] }), _ && (0, T.jsxs)("div", { children: [(0, T.jsx)("small", { children: "L\xF8ft" }), (0, T.jsx)("strong", { children: o === null || r === null ? "\u2014" : Lo(r - o) })] }), S && (0, T.jsxs)("div", { children: [(0, T.jsx)("small", { children: "I HAC1" }), (0, T.jsx)("strong", { children: s })] })] }), d && (0, T.jsxs)("p", { className: "thermostat-note frost-lock-note", role: "note", children: [(0, T.jsx)(hi, { size: 12 }), " ", qd, b > 10 ? ` (mindst ${b} \xB0C)` : "", "."] }), l && !D && (0, T.jsxs)("p", { className: "thermostat-note", children: ["Sommerstop: udetemperaturen er ", Lo(i), ". HAC1 varmer f\xF8rst under ", n, "\xA0", "\xB0C ude."] }), (0, T.jsxs)("div", { className: "thermostat-actions", children: [(0, T.jsx)("button", { type: "button", "aria-label": "S\xE6nk eftervarme", disabled: !Kc(t, A), onClick: () => e(Zc(t, A)), children: "\u2212" }), (0, T.jsxs)("button", { type: "button", className: `thermostat-power${D ? "" : " on"}`, "aria-pressed": !D, disabled: d && !D, title: d && !D ? qd : void 0, onClick: () => e(D ? Vd(f, A) : d ? t : "off"), children: [(0, T.jsx)(bv, { size: 15 }), D ? "T\xE6nd" : "Sluk"] }), (0, T.jsx)("button", { type: "button", "aria-label": "H\xE6v eftervarme", disabled: !D && t >= 35, onClick: () => e($c(t, A)), children: "+" })] })] }), h && (0, T.jsx)(O5, { info: h }), y && (0, T.jsx)("div", { className: "thermostat-confirm", role: "alertdialog", "aria-modal": "true", "aria-label": "Bekr\xE6ft \xE6ndring af eftervarme", children: (0, T.jsxs)("div", { className: "thermostat-confirm-box", children: [(0, T.jsx)("span", { className: "thermostat-confirm-title", children: "Eftervarme" }), (0, T.jsxs)("div", { className: "thermostat-confirm-values", children: [(0, T.jsx)("span", { children: C3(p) }), (0, T.jsx)("em", { children: "\u2192" }), (0, T.jsx)("strong", { children: C3(t) })] }), (0, T.jsxs)("div", { className: "thermostat-confirm-adjust", children: [(0, T.jsx)("button", { type: "button", "aria-label": "S\xE6nk eftervarme", disabled: g || !Kc(t, A), onClick: () => e(Zc(t, A)), children: "\u2212" }), (0, T.jsx)("button", { type: "button", "aria-label": "H\xE6v eftervarme", disabled: g || !D && t >= 35, onClick: () => e($c(t, A)), children: "+" })] }), !k && (0, T.jsx)("p", { className: "thermostat-note frost-lock-note", role: "note", children: Jc(t, A) }), (0, T.jsxs)("div", { className: "thermostat-confirm-actions", children: [(0, T.jsx)("button", { type: "button", className: "thermostat-cancel", disabled: g, onClick: m, children: "Fortryd" }), (0, T.jsx)("button", { type: "button", className: "thermostat-ok", disabled: g || !k, onClick: v, children: "Bekr\xE6ft" })] })] }) })] });
+  }), (0, T.jsx)("path", { className: "thermostat-track", d: Yd(ln, ln + nn) }), !D && (0, T.jsxs)(T.Fragment, { children: [M === "heating" && (0, T.jsx)("path", { className: "thermostat-glow", d: Yd(ln, Bo(t)), filter: "url(#thermostatGlow)" }), (0, T.jsx)("path", { className: "thermostat-value", d: Yd(ln, Math.max(ln + 0.5, Bo(t))), stroke: M === "heating" ? "url(#thermostatHeat)" : M === "lockout" ? "#b88a52" : "url(#thermostatIdle)" })] }), gt && (0, T.jsx)("circle", { className: "thermostat-knob", cx: gt[0], cy: gt[1], r: "9" })] }), (0, T.jsxs)("div", { className: "thermostat-center", "aria-hidden": "true", children: [(0, T.jsxs)("span", { className: "thermostat-state", children: [M === "heating" ? (0, T.jsx)(fi, { size: 13 }) : M === "lockout" ? (0, T.jsx)(hi, { size: 13 }) : null, ft] }), (0, T.jsx)("strong", { children: D ? "OFF" : (0, T.jsxs)(T.Fragment, { children: [t, (0, T.jsx)("small", { children: "\xB0C" })] }) }), (0, T.jsxs)("span", { className: "thermostat-sub", children: ["Luft ind ", Lo(r)] })] })] }), (0, T.jsxs)("div", { className: "thermostat-side", children: [(0, T.jsxs)("div", { className: "thermostat-head", children: [(0, T.jsx)("span", { children: "Eftervarme" }), (0, T.jsx)("em", { children: "HAC1 \xB7 vandflade" })] }), (0, T.jsxs)("div", { className: "thermostat-readings", children: [_ && (0, T.jsxs)("div", { children: [(0, T.jsx)("small", { children: "F\xF8r flade" }), (0, T.jsx)("strong", { children: Lo(o) })] }), (0, T.jsxs)("div", { children: [(0, T.jsx)("small", { children: "Efter flade" }), (0, T.jsx)("strong", { children: Lo(r) })] }), _ && (0, T.jsxs)("div", { children: [(0, T.jsx)("small", { children: "L\xF8ft" }), (0, T.jsx)("strong", { children: o === null || r === null ? "\u2014" : Lo(r - o) })] }), S && (0, T.jsxs)("div", { children: [(0, T.jsx)("small", { children: "I HAC1" }), (0, T.jsx)("strong", { children: s })] })] }), d && (0, T.jsxs)("p", { className: "thermostat-note frost-lock-note", role: "note", children: [(0, T.jsx)(hi, { size: 12 }), " ", qd, b > 10 ? ` (mindst ${b} \xB0C)` : "", "."] }), l && !D && (0, T.jsxs)("p", { className: "thermostat-note", children: ["Sommerstop: udetemperaturen er ", Lo(i), ". HAC1 varmer f\xF8rst under ", n, "\xA0", "\xB0C ude."] }), (0, T.jsxs)("div", { className: "thermostat-actions", children: [(0, T.jsx)("button", { type: "button", "aria-label": "S\xE6nk eftervarme", disabled: !Kc(t, A), onClick: () => e(Zc(t, A)), children: "\u2212" }), (0, T.jsxs)("button", { type: "button", className: `thermostat-power${D ? "" : " on"}`, "aria-pressed": !D, disabled: d && !D, title: d && !D ? qd : void 0, onClick: () => e(D ? Vd(f, A) : d ? t : "off"), children: [(0, T.jsx)(bv, { size: 15 }), D ? "T\xE6nd" : "Sluk"] }), (0, T.jsx)("button", { type: "button", "aria-label": "H\xE6v eftervarme", disabled: !D && t >= 35, onClick: () => e($c(t, A)), children: "+" })] })] }), h && (0, T.jsx)(C5, { info: h }), y && (0, T.jsx)("div", { className: "thermostat-confirm", role: "alertdialog", "aria-modal": "true", "aria-label": "Bekr\xE6ft \xE6ndring af eftervarme", children: (0, T.jsxs)("div", { className: "thermostat-confirm-box", children: [(0, T.jsx)("span", { className: "thermostat-confirm-title", children: "Eftervarme" }), (0, T.jsxs)("div", { className: "thermostat-confirm-values", children: [(0, T.jsx)("span", { children: C3(p) }), (0, T.jsx)("em", { children: "\u2192" }), (0, T.jsx)("strong", { children: C3(t) })] }), (0, T.jsxs)("div", { className: "thermostat-confirm-adjust", children: [(0, T.jsx)("button", { type: "button", "aria-label": "S\xE6nk eftervarme", disabled: g || !Kc(t, A), onClick: () => e(Zc(t, A)), children: "\u2212" }), (0, T.jsx)("button", { type: "button", "aria-label": "H\xE6v eftervarme", disabled: g || !D && t >= 35, onClick: () => e($c(t, A)), children: "+" })] }), !k && (0, T.jsx)("p", { className: "thermostat-note frost-lock-note", role: "note", children: Jc(t, A) }), (0, T.jsxs)("div", { className: "thermostat-confirm-actions", children: [(0, T.jsx)("button", { type: "button", className: "thermostat-cancel", disabled: g, onClick: m, children: "Fortryd" }), (0, T.jsx)("button", { type: "button", className: "thermostat-ok", disabled: g || !k, onClick: v, children: "Bekr\xE6ft" })] })] }) })] });
 }
-var C5 = { local_auto: "Local Auto", local_fallback: "Local Auto \xB7 HA offline", ha_smart: "Smart Auto", manual: "Manuel", night: "Nats\xE6nkning", night_air_quality: "Nat \xB7 luftkvalitet", vacation: "Ferie", quick_boost: "Quick Boost", free_cooling: "Frik\xF8ling", dry_protection: "T\xF8r luft-beskyttelse" };
-var M5 = "HCH5 / lokale sensorer";
-var Qd = (t) => t.trim() === M5 ? "ved anl\xE6ggets egen f\xF8ler" : `i ${t.trim()}`;
-var D5 = [[/RH rise (.+?) \+([\d.]+)%\/10m(?: \(\w+\))?/g, (t, e) => `Fugten stiger ${e.replace(".", ",")} % p\xE5 10 min ${Qd(t)}`], [/(?:Badeværelse )?RH (.+?) ([\d.]+)% \/ ([\d.]+)%(?: \(\w+\))?/g, (t, e, a) => `Fugt ${e.replace(".", ",")} % ${Qd(t)} (gr\xE6nse ${a} %)`], [/CO2 (.+?) (\d+)(?: \(\w+\))?(?=;|$)/g, (t, e) => `CO\u2082 ${e} ppm ${Qd(t)}`]];
-var R5 = [[/Downshift delay/g, "venter f\xF8r nedgang"], [/Boost hold/g, "holder boost"], [/Hysteresis/g, "hysterese"], [/RH\/CO2 normal/g, "fugt og CO\u2082 normal"], [/HA offline/g, "HA offline"], [/\(auto\)|\(low\)|\(normal\)|\(high\)|\(critical\)/g, ""]];
-function H5(t) {
+var M5 = { local_auto: "Local Auto", local_fallback: "Local Auto \xB7 HA offline", ha_smart: "Smart Auto", manual: "Manuel", night: "Nats\xE6nkning", night_air_quality: "Nat \xB7 luftkvalitet", vacation: "Ferie", quick_boost: "Quick Boost", free_cooling: "Frik\xF8ling", dry_protection: "T\xF8r luft-beskyttelse" };
+var D5 = "HCH5 / lokale sensorer";
+var Qd = (t) => t.trim() === D5 ? "ved anl\xE6ggets egen f\xF8ler" : `i ${t.trim()}`;
+var R5 = [[/RH rise (.+?) \+([\d.]+)%\/10m(?: \(\w+\))?/g, (t, e) => `Fugten stiger ${e.replace(".", ",")} % p\xE5 10 min ${Qd(t)}`], [/(?:Badeværelse )?RH (.+?) ([\d.]+)% \/ ([\d.]+)%(?: \(\w+\))?/g, (t, e, a) => `Fugt ${e.replace(".", ",")} % ${Qd(t)} (gr\xE6nse ${a} %)`], [/CO2 (.+?) (\d+)(?: \(\w+\))?(?=;|$)/g, (t, e) => `CO\u2082 ${e} ppm ${Qd(t)}`]];
+var H5 = [[/Downshift delay/g, "venter f\xF8r nedgang"], [/Boost hold/g, "holder boost"], [/Hysteresis/g, "hysterese"], [/RH\/CO2 normal/g, "fugt og CO\u2082 normal"], [/HA offline/g, "HA offline"], [/\(auto\)|\(low\)|\(normal\)|\(high\)|\(critical\)/g, ""]];
+function U5(t) {
   let e = t;
-  for (let [a, l] of D5) e = e.replace(a, (n, ...i) => l(...i));
-  for (let [a, l] of R5) e = e.replace(a, l);
+  for (let [a, l] of R5) e = e.replace(a, (n, ...i) => l(...i));
+  for (let [a, l] of H5) e = e.replace(a, l);
   return e.replace(/\s+;/g, ";").replace(/\s{2,}/g, " ").trim();
 }
 function Zd(t) {
-  let e = String(t.active_master ?? ""), a = Number(t.effective_level), l = Number.isFinite(a) && a > 0 ? a : null, n = String(t.effective_source ?? ""), i = H5(String(t.effective_reason ?? "")), o = e === "pi" ? "Pi styrer" : e === "hcp4" ? "HCP4 styrer" : "Afventer master";
+  let e = String(t.active_master ?? ""), a = Number(t.effective_level), l = Number.isFinite(a) && a > 0 ? a : null, n = String(t.effective_source ?? ""), i = U5(String(t.effective_reason ?? "")), o = e === "pi" ? "Pi styrer" : e === "hcp4" ? "HCP4 styrer" : "Afventer master";
   if (e === "hcp4") return { title: "HCP4-panelet styrer", level: null, reason: "Pi'en venter og skriver ikke til anl\xE6gget, s\xE5 l\xE6nge HCP4 er aktivt p\xE5 bussen.", footer: o, tone: "paused" };
   if (t.fireplace === true) {
     let f = t.fireplace_auto_active === true;
     return { title: "Pejsefunktion", level: l, reason: f ? "Overtryk mens der fyres, holdt af br\xE6ndeovnens f\xF8ler eller pejse-signalet. Bypass er lukket." : "Overtryk i pejsetid. Bypass er lukket.", footer: o, tone: "boost" };
   }
-  let r = C5[n] ?? (n ? n.replaceAll("_", " ") : "Afventer controller"), s = n === "quick_boost" || l !== null && l >= 5 ? "boost" : ["night", "night_air_quality", "vacation", "dry_protection"].includes(n) ? "reduced" : "normal";
+  let r = M5[n] ?? (n ? n.replaceAll("_", " ") : "Afventer controller"), s = n === "quick_boost" || l !== null && l >= 5 ? "boost" : ["night", "night_air_quality", "vacation", "dry_protection"].includes(n) ? "reduced" : "normal";
   return { title: r, level: l, reason: i || "Afventer controllerens beslutning", footer: o, tone: s };
 }
 var zv = `/* The drawing looks down on the unit (its top and afterheat end are visible),
@@ -37671,7 +37672,7 @@ button { font: inherit; color: inherit; }
 @container hch-card (min-width: 1000px) { :host([premium]) .dashboard-main-grid { grid-template-columns: minmax(0,1fr) 380px !important; grid-template-rows: auto 1fr !important; align-items: start !important; } :host([premium]) .dashboard-main-grid > .pro-air-card, :host([premium]) .dashboard-main-grid > .afterheat-setpoint-card { grid-column: 1 !important; grid-row: auto !important; align-self: start !important; height: auto !important; min-height: 0 !important; } :host([premium]) .dashboard-main-grid > .pro-control-column { grid-column: 2 !important; grid-row: 1 / span 2 !important; display: grid !important; gap: 14px !important; align-content: start; } }
 `;
 var Id = {};
-x1(Id, { EASE: () => Mv, animOn: () => wl, countText: () => Q5, countUp: () => Rv, drawRing: () => Wd, growBars: () => L5, onEnter: () => Y5, paint: () => G5, popIn: () => Z5, reveal: () => Hv, waveDelay: () => K5 });
+x1(Id, { EASE: () => Mv, animOn: () => wl, countText: () => Z5, countUp: () => Rv, drawRing: () => Wd, growBars: () => q5, onEnter: () => X5, paint: () => V5, popIn: () => K5, reveal: () => Hv, waveDelay: () => $5 });
 var Mv = "cubic-bezier(.16,1,.3,1)";
 function wl() {
   try {
@@ -37682,13 +37683,13 @@ function wl() {
 }
 var Ev = {};
 var Dv = (t) => Ev[t] || (Ev[t] = new Intl.NumberFormat("da-DK", { minimumFractionDigits: t, maximumFractionDigits: t }));
-function B5(t) {
+function L5(t) {
   for (let e of t.childNodes) if (e.nodeType === 3) return e;
   return t.insertBefore(document.createTextNode(""), t.firstChild);
 }
 function Rv(t, e, a, l = (o) => Dv(0).format(o), { delay: n = 0, ms: i = 1300 } = {}) {
   if (!t || !Number.isFinite(a)) return;
-  let o = B5(t);
+  let o = L5(t);
   e == null && (e = t._eaV), Number.isFinite(e) || (e = a);
   let r = t._eaId = (t._eaId || 0) + 1;
   if (t._eaV = a, !wl() || Math.abs(e - a) < 1e-9) {
@@ -37719,7 +37720,7 @@ function Fd(t, e, a, l) {
     a !== n && on(t, [{ left: a }, { left: n }], { delay: l });
   } else e === "y" ? on(t, [{ height: "0%" }, { height: t.style.height }], { delay: l, duration: 1100 }) : e === "clip" && on(t, [{ clipPath: "inset(-20px 100% -20px 0)" }, { clipPath: "inset(-20px -20px -20px 0)" }], { delay: l });
 }
-function L5(t, e = "[data-gr]", a = 0, l = "", n = 20) {
+function q5(t, e = "[data-gr]", a = 0, l = "", n = 20) {
   if (!wl() || !t) return;
   let i = 0;
   for (let o of Array.isArray(t) ? t : t.querySelectorAll(e)) Fd(o, l || o.dataset.gr || "x", "0%", a + i++ * n);
@@ -37737,18 +37738,18 @@ function Hv(t, { step: e = 90, max: a = 4, base: l = 0, blur: n = true } = {}) {
     o._eaDelay = r, on(o, n ? [{ opacity: 0, transform: "translateY(16px) scale(.985)", filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "none" }] : [{ opacity: 0, transform: "translateY(12px) scale(.985)" }, { opacity: 1, transform: "none" }], { delay: r, duration: 900 });
   }
 }
-var q5 = { row: { step: 70, max: 8, base: 250 } };
+var G5 = { row: { step: 70, max: 8, base: 250 } };
 var Kd = (t) => {
   let e = t.closest && t.closest("[data-rv]");
   return e && e._eaDelay || 0;
 };
-function G5(t, e, a, l = "") {
+function V5(t, e, a, l = "") {
   if (!t) return;
   let n = wl();
   if (a && n) {
     let o = {};
     for (let r of t.querySelectorAll(l ? "[data-rv]," + l : "[data-rv]")) (o[r.dataset.rv || ""] = o[r.dataset.rv || ""] || []).push(r);
-    for (let r in o) Hv(o[r], q5[r]);
+    for (let r in o) Hv(o[r], G5[r]);
   }
   for (let o of t.querySelectorAll("[data-ct]")) {
     let r = o.dataset.ct, s = parseFloat(o.dataset.v), f = +o.dataset.d || 0, p = e[r];
@@ -37772,7 +37773,7 @@ var $d = (t) => {
   let e = t.getBoundingClientRect();
   return (e.width > 0 || e.height > 0) && e.bottom > 0 && e.top < (innerHeight || 1e4);
 };
-var V5 = (t) => !t.isConnected || t.getClientRects && !t.getClientRects().length || (() => {
+var j5 = (t) => !t.isConnected || t.getClientRects && !t.getClientRects().length || (() => {
   let e = t.getBoundingClientRect();
   return !e.width && !e.height;
 })();
@@ -37797,11 +37798,11 @@ function Cv() {
     Ov.forEach(clearTimeout), Ov = [setTimeout(Jd(false), 60), setTimeout(Jd(false), 300), setTimeout(Jd(true), 900)];
   }
 }
-function j5() {
+function Y5() {
   Wc !== null || typeof window > "u" || !window.addEventListener || (Wc = Uv(), window.addEventListener("location-changed", Cv, true), window.addEventListener("popstate", Cv, true));
 }
-function Y5(t, e) {
-  j5();
+function X5(t, e) {
+  Y5();
   let a = null, l = { armed: true, leaving: false, poke() {
     l.armed && !l.leaving && $d(t) && (l.armed = false, e());
   }, rearm() {
@@ -37816,18 +37817,18 @@ function Y5(t, e) {
     a && a.disconnect(), a = null, l.armed = false, l.leaving = false, Fc.delete(l);
   } };
   return Fc.add(l), typeof IntersectionObserver < "u" && (a = new IntersectionObserver((n) => {
-    for (let i of n) i.isIntersecting ? l.poke() : V5(t) && (l.armed = true, l.leaving = false);
+    for (let i of n) i.isIntersecting ? l.poke() : j5(t) && (l.armed = true, l.leaving = false);
   }), a.observe(t)), l;
 }
 var Bv = /([-−]?)(\d{1,3}(?:[.  ]\d{3})+|\d+)(?:([.,])(\d+))?/;
-function X5(t) {
+function Q5(t) {
   let e = document.createTreeWalker(t, 4);
   for (let a = e.nextNode(); a; a = e.nextNode()) if (Bv.test(a.data) && !/\d[:.]\d\d(?!\d)|\d:\d/.test(a.data.replace(/(\d)\.(\d{3})(?!\d)/g, "$1$2"))) return a;
   return null;
 }
-function Q5(t, { delay: e = 0, ms: a = 1300 } = {}) {
+function Z5(t, { delay: e = 0, ms: a = 1300 } = {}) {
   if (!t || !wl()) return;
-  let l = X5(t);
+  let l = Q5(t);
   if (!l) return;
   let n = l.data, i = Bv.exec(n), o = /[.  ]/.exec(i[2]) ? /[.  ]/.exec(i[2])[0] : "", r = i[3] || "", s = (i[4] || "").length, f = parseFloat(i[2].replace(/[.  ]/g, "") + (s ? "." + i[4] : "")) * (i[1] ? -1 : 1);
   if (!Number.isFinite(f) || Math.abs(f) < 1e-9) return;
@@ -37851,12 +37852,12 @@ function Q5(t, { delay: e = 0, ms: a = 1300 } = {}) {
   };
   requestAnimationFrame(A);
 }
-function Z5(t, { step: e = 45, base: a = 0, ms: l = 520 } = {}) {
+function K5(t, { step: e = 45, base: a = 0, ms: l = 520 } = {}) {
   if (!wl()) return;
   let n = 0;
   for (let i of t) on(i, [{ opacity: 0, transform: "scale(.4)" }, { opacity: 1, transform: "none" }], { delay: a + n++ * e, duration: l });
 }
-function K5(t, e = 420) {
+function $5(t, e = 420) {
   try {
     let a = t.getBoundingClientRect(), l = innerWidth || 1, n = innerHeight || 1;
     return Math.round(Math.max(0, Math.min(1, (Math.max(0, a.left) / l + Math.max(0, a.top) / n) / 2)) * e);
@@ -37865,8 +37866,8 @@ function K5(t, e = 420) {
   }
 }
 var Go = Id;
-var $5 = ".hch-smartdash > *, .overview-heading-row, .surface:not([role=dialog])";
-var J5 = ".hch-smartdash-attic, .hch-smartdash-power, .hch-smartdash-calc b, .hch-smartdash-readings b, .hch-temp-port-value, .hch-recovery, .hch-mobile-reading strong, .water-value, .surface strong";
+var J5 = ".hch-smartdash > *, .overview-heading-row, .surface:not([role=dialog])";
+var F5 = ".hch-smartdash-attic, .hch-smartdash-power, .hch-smartdash-calc b, .hch-smartdash-readings b, .hch-temp-port-value, .hch-recovery, .hch-mobile-reading strong, .water-value, .surface strong";
 function Lv(t) {
   let e = Go.onEnter(t, () => {
     let a = t.shadowRoot;
@@ -37875,9 +37876,9 @@ function Lv(t) {
       return;
     }
     if (!Go.animOn()) return;
-    let l = Go.waveDelay(t), n = [...a.querySelectorAll($5)], i = n.filter((o) => !n.some((r) => r !== o && r.contains(o)));
+    let l = Go.waveDelay(t), n = [...a.querySelectorAll(J5)], i = n.filter((o) => !n.some((r) => r !== o && r.contains(o)));
     Go.reveal(i, { base: l, blur: false });
-    for (let o of a.querySelectorAll(J5)) {
+    for (let o of a.querySelectorAll(F5)) {
       let r = i.find((s) => s.contains(o));
       Go.countText(o, { delay: (r?._eaDelay ?? l) / 3 });
     }
@@ -37885,15 +37886,15 @@ function Lv(t) {
   return e;
 }
 var u = Ee(Ha(), 1);
-var F5 = /* @__PURE__ */ new Set(["outdoor_temperature", "extract_temperature", "exhaust_temperature", "supply_temperature", "room_temperature", "supply_fan_rpm", "extract_fan_rpm", "supply_fan_percent", "extract_fan_percent", "level_control", "bypass", "humidity", "co2", "filter_life", "power", "attic_temperature", "outdoor_air_quality", "outdoor_pm25", "electricity_price", "heat_price"]);
-var W5 = /^(afterheat_|water_)|^(frost_state)$/;
-function I5(t) {
+var W5 = /* @__PURE__ */ new Set(["outdoor_temperature", "extract_temperature", "exhaust_temperature", "supply_temperature", "room_temperature", "supply_fan_rpm", "extract_fan_rpm", "supply_fan_percent", "extract_fan_percent", "level_control", "bypass", "humidity", "co2", "filter_life", "power", "attic_temperature", "outdoor_air_quality", "outdoor_pm25", "electricity_price", "heat_price"]);
+var I5 = /^(afterheat_|water_)|^(frost_state)$/;
+function P5(t) {
   let e = t.integration === "dantherm";
   if (!e && t.afterheat !== false) return t;
-  let a = Object.fromEntries(Object.entries(t.entities).filter(([l]) => (!e || F5.has(l)) && !(t.afterheat === false && W5.test(l))));
+  let a = Object.fromEntries(Object.entries(t.entities).filter(([l]) => (!e || W5.has(l)) && !(t.afterheat === false && I5.test(l))));
   return { ...t, entities: a };
 }
-var P5 = 5e3;
+var tw2 = 5e3;
 var qv = [15, 30, 60];
 function ah(t, e) {
   let a = e ? t.states[e]?.attributes?.options : void 0, l = Array.isArray(a) ? a.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
@@ -37919,22 +37920,22 @@ function Yv(t) {
 function Pd(t) {
   return t === null ? "\u2014" : t.toLocaleString("da-DK", { maximumFractionDigits: 2 });
 }
-var tw2 = [["30 min", "30 min"], ["1 time", "1 t"], ["2 timer", "2 t"], ["3 timer", "3 t"]];
+var ew = [["30 min", "30 min"], ["1 time", "1 t"], ["2 timer", "2 t"], ["3 timer", "3 t"]];
 var Gv = [["cool_30", "30 min"], ["cool_60", "1 time"], ["cool_120", "2 timer"]];
-var ew = [["1 time", "1 time", "T\xE6nder selv om en time"], ["4 timer", "4 timer", "T\xE6nder selv om fire timer"], ["8 timer", "8 timer", "T\xE6nder selv om otte timer"], ["Til i morgen kl. 07", "Til i morgen", "T\xE6nder selv kl. 07:00"], ["Permanent", "Permanent", "Slukket, til du t\xE6nder igen"]];
+var aw = [["1 time", "1 time", "T\xE6nder selv om en time"], ["4 timer", "4 timer", "T\xE6nder selv om fire timer"], ["8 timer", "8 timer", "T\xE6nder selv om otte timer"], ["Til i morgen kl. 07", "Til i morgen", "T\xE6nder selv kl. 07:00"], ["Permanent", "Permanent", "Slukket, til du t\xE6nder igen"]];
 function th(t, e) {
   return t === null || e === null ? "\u2014" : `${(t * e).toLocaleString("da-DK", { maximumFractionDigits: 2 })} kr`;
 }
 function gi(t) {
   return { local_auto: "Local Auto", smart_auto: "Smart Auto", manual: "Manuel", automatic: "Automatik", week_program: "Ugeprogram", away: "Ferie", summer: "Sommer", fireplace: "Pejs", standby: "Standby" }[String(t)] ?? Nl(t);
 }
-function aw(t) {
+function lw(t) {
   return { excellent_air_quality: "Fremragende", good_air_quality: "God", fair_air_quality: "Rimelig", moderate_air_quality: "Moderat", poor_air_quality: "D\xE5rlig", very_poor_air_quality: "Meget d\xE5rlig" }[String(t)] ?? Nl(t);
 }
 function Xv(t) {
   return t === "pi" ? "Raspberry Pi" : t === "hcp4" ? "HCP4" : "Afventer";
 }
-function lw(t) {
+function nw(t) {
   return { disabled: "Standby", standby: "Standby", qualifying: "Kvalificerer", opening: "\xC5bner bypass", active: "Aktiv", minimum_on_hold: "Minimum k\xF8retid", minimum_off_hold: "Minimum pause", outdoor_too_cold: "Ude for kold", not_cooler_outside: "Ude ikke koldere", room_below_start: "Rum under start", room_satisfied: "Rumtemperatur n\xE5et", sensor_missing: "Mangler sensor", manual_mode: "Manuel mode", vacation: "Ferie" }[String(t)] ?? Nl(t).replaceAll("_", " ");
 }
 function _l(t) {
@@ -37945,15 +37946,15 @@ function Qv(t) {
   let e = typeof t == "string" ? /^level_(\d+)$/.exec(t) : null;
   return e ? Number(e[1]) : rn(t);
 }
-var nw = ["local_auto", "smart_auto", "manual"];
+var iw = ["local_auto", "smart_auto", "manual"];
 function lh(t, e) {
   let a = e ? t.states[e]?.attributes?.options : void 0;
-  return Array.isArray(a) && a.length && !a.includes("local_auto") ? a.map(String) : nw;
+  return Array.isArray(a) && a.length && !a.includes("local_auto") ? a.map(String) : iw;
 }
-var iw = { exhaust_air_fan: "Udsugningsventilator", supply_air_fan: "Indbl\xE6sningsventilator", bypass_damper: "Bypass-spj\xE6ld", outdoor_air_sensor: "Udeluftf\xF8ler", supply_air_sensor: "Indbl\xE6sningsf\xF8ler", extract_air_sensor: "Udsugningsf\xF8ler", exhaust_air_sensor: "Afkastf\xF8ler", room_air_sensor: "Rumf\xF8ler", humidity_sensor: "Fugtf\xF8ler", outdoor_temperature: "Udetemperatur", supply_temperature: "Indbl\xE6sningstemperatur", overtemperature: "Overtemperatur", communication_error: "Kommunikationsfejl", fire: "Brand", high_water_level: "H\xF8jt vandniveau", fire_protection: "Brandbeskyttelse" };
+var ow = { exhaust_air_fan: "Udsugningsventilator", supply_air_fan: "Indbl\xE6sningsventilator", bypass_damper: "Bypass-spj\xE6ld", outdoor_air_sensor: "Udeluftf\xF8ler", supply_air_sensor: "Indbl\xE6sningsf\xF8ler", extract_air_sensor: "Udsugningsf\xF8ler", exhaust_air_sensor: "Afkastf\xF8ler", room_air_sensor: "Rumf\xF8ler", humidity_sensor: "Fugtf\xF8ler", outdoor_temperature: "Udetemperatur", supply_temperature: "Indbl\xE6sningstemperatur", overtemperature: "Overtemperatur", communication_error: "Kommunikationsfejl", fire: "Brand", high_water_level: "H\xF8jt vandniveau", fire_protection: "Brandbeskyttelse" };
 function Zv(t, e, a) {
   let l = t !== null && t !== "ok" && t !== "none";
-  return { active: l, text: l ? a ? e : iw[t] ?? t.replaceAll("_", " ") : null };
+  return { active: l, text: l ? a ? e : ow[t] ?? t.replaceAll("_", " ") : null };
 }
 function Kv(t, e) {
   let a = (...n) => n.some((i) => !!e[i] && t.states[e[i]] !== void 0), l = { afterheat: Object.keys(e).some((n) => (n.startsWith("afterheat_") || n.startsWith("water_")) && a(n)), water: a("water_flow", "water_return"), frost: a("afterheat_frost"), pi: a("active_master", "effective_source", "effective_reason"), bus: a("rs485_healthy"), outdoor: a("outdoor_temperature"), extract: a("extract_temperature"), exhaust: a("exhaust_temperature"), supply: a("afterheat_after", "supply_temperature"), supplyFan: a("supply_fan_rpm"), extractFan: a("extract_fan_rpm"), supplyFanPercent: a("supply_fan_percent"), extractFanPercent: a("extract_fan_percent"), bypass: a("bypass", "bypass_raw") };
@@ -37976,7 +37977,7 @@ function $v(t, e) {
 function Vv(t) {
   return t === 4 ? "" : ` metrics-${t}`;
 }
-function ow({ hass: t, config: e }) {
+function rw({ hass: t, config: e }) {
   let a = e.entities, l = (z) => {
     let ue = t.states[a[z]];
     return ue && !["unknown", "unavailable"].includes(ue.state) ? ue : void 0;
@@ -38021,7 +38022,7 @@ function ow({ hass: t, config: e }) {
 function Jv(t) {
   return t instanceof Error ? t.message : t && typeof t == "object" && "message" in t ? String(t.message) : "ukendt fejl";
 }
-function rw({ hass: t, config: e, host: a }) {
+function cw({ hass: t, config: e, host: a }) {
   let l = e.entities, n = (0, Y.useRef)(t);
   n.current = t;
   let i = (x) => {
@@ -38079,7 +38080,7 @@ function rw({ hass: t, config: e, host: a }) {
       }
       Ni.current !== null && window.clearTimeout(Ni.current), Ni.current = window.setTimeout(() => {
         cs.current === L && Yo(null);
-      }, P5);
+      }, tw2);
     }
   }, [N2]);
   (0, Y.useEffect)(() => {
@@ -38099,7 +38100,7 @@ function rw({ hass: t, config: e, host: a }) {
   }, r1 = async (x) => $ && !await N2("standby-stop", "standby_control", "select", "select_option", { option: "T\xE6ndt" }, `Anl\xE6gget er t\xE6ndt p\xE5 trin ${x}.`, "T\xE6ndt") ? false : c1(x), c1 = (x) => Al ? N2(`level-${x}`, "auto_normal", "number", "set_value", { value: x }, `Ventilation sat til trin ${x}.`, String(x)) : N2(`level-${x}`, "level_control", "select", "select_option", { option: String(x) }, `Ventilation sat til trin ${x}.`, String(x)), mh = (x, L) => N2(`bypass-${x === "on" ? "on" : "auto"}`, "bypass_control", ...$v(l.bypass_control, x), L, x), ph = lh(t, l.mode_control), Xo = qv.filter((x) => f(`boost_${x}`)), gh = $ || f("effective_source", "effective_reason"), bh = Kt ? `${_l(La)} \xB7 automatisk` : ze ? "Autopejs klar" : Ae ? f("fireplace_remaining") ? _l(La) : null : f("fireplace_control") ? "15 eller 30 min" : null, s1 = (f("mode_control", "level_control", "auto_normal") || gh) && (0, u.jsxs)("article", { className: "surface pro-control-card", children: [(0, u.jsxs)("div", { className: "pro-card-head compact", children: [(0, u.jsxs)("div", { children: [(0, u.jsx)("h2", { children: "Drift og styring" }), (0, u.jsx)("p", { children: "Daglige funktioner" })] }), (0, u.jsx)(Dd, { size: 22 })] }), f("mode_control") && (0, u.jsxs)(u.Fragment, { children: [(0, u.jsx)("label", { className: "control-label", children: "Ventilationstilstand" }), (0, u.jsx)("div", { className: `pro-segment ${ph.length === 3 ? "three" : "many"}`, children: ph.map((x) => (0, u.jsx)("button", { className: zt("mode_control") === x ? "active" : "", "aria-pressed": zt("mode_control") === x, disabled: S !== null, onClick: () => void N2(`mode-${x}`, "mode_control", "select", "select_option", { option: x }, `${gi(x)} valgt.`, x), children: gi(x) }, x)) })] }), f("level_control", "auto_normal") && (0, u.jsxs)(u.Fragment, { children: [(0, u.jsx)("label", { className: "control-label", children: "Ventilatorniveau" }), (0, u.jsxs)("div", { className: `pro-levels${f("standby_control") ? " with-off" : ""}`, style: { "--levels": ah(t, l.level_control).length }, children: [ah(t, l.level_control).map((x) => {
     let L = $ ? null : h?.key === qa ? Number(h.target) : Fe, Va = Al && Number(zt("auto_normal") ?? sn) === x && L !== x;
     return (0, u.jsx)("button", { className: L === x ? "active" : Va ? "is-normal" : "", "aria-pressed": L === x, title: Va ? "Normaltrin" : void 0, disabled: S !== null, onClick: () => void r1(x), children: x }, x);
-  }), f("standby_control") && (0, u.jsx)("button", { className: `level-off${$ ? " active" : ""}`, "aria-haspopup": "dialog", "aria-pressed": $, disabled: S !== null, onClick: () => yi(true), children: "OFF" })] })] }), gh && (0, u.jsxs)("div", { className: "active-decision", children: [(0, u.jsx)("span", { children: "Aktiv beslutning" }), (0, u.jsx)("strong", { children: $ ? "OFF \xB7 anl\xE6g slukket" : (0, u.jsxs)(u.Fragment, { children: ["Trin ", Se(Fe), " \xB7 ", Nl(o("effective_source")).replaceAll("_", " ")] }) }), (0, u.jsx)("small", { children: Nl(o("effective_reason"), "Afventer controllerens beslutning") })] })] }), vh = Xo.length > 0 && (0, u.jsxs)("article", { className: "surface mini-control", children: [(0, u.jsxs)("div", { className: "mini-control-title", children: [(0, u.jsx)(Hd, { size: 20 }), (0, u.jsx)("strong", { children: "Hurtig boost" })] }), (0, u.jsx)("div", { className: `mini-buttons ${Xo.length === 3 ? "three" : Xo.length === 2 ? "two" : "one"}`, children: Xo.map((x) => (0, u.jsxs)("button", { className: hh4 === x || S === `boost-${x}` ? "active" : "", "aria-pressed": hh4 === x, disabled: S !== null || Ae, onClick: () => void N2(`boost-${x}`, `boost_${x}`, "button", "press", {}, `Quick Boost ${x} min startet.`), children: [x, " min"] }, x)) }), uh && (f("boost_stop") ? (0, u.jsxs)("button", { className: "text-action", onClick: () => void N2("boost-stop", "boost_stop", "button", "press", {}, "Quick Boost stoppet."), children: [_l(Vo), " \xB7 stop"] }) : (0, u.jsx)("small", { className: "control-footnote", children: _l(Vo) }))] }), yh = f("bypass_control") && (0, u.jsxs)("article", { className: "surface mini-control", children: [(0, u.jsxs)("div", { className: "mini-control-title", children: [(0, u.jsx)(gv, { size: 20 }), (0, u.jsx)("strong", { children: "Bypass-styring" })] }), (0, u.jsxs)("div", { className: "mini-buttons two", children: [(0, u.jsx)("button", { className: zt("bypass_control") === "off" ? "active" : "", "aria-pressed": zt("bypass_control") === "off", disabled: S !== null || pt, onClick: () => void mh("off", "Bypass sat til Auto."), children: "Auto" }), (0, u.jsx)("button", { className: zt("bypass_control") === "on" ? "active" : "", "aria-pressed": zt("bypass_control") === "on", disabled: S !== null || Ae || pt, onClick: () => void mh("on", "Bypass \xF8nskes \xE5ben."), children: "On" })] }), p.bypass && (0, u.jsxs)("small", { className: "control-footnote", children: ["Faktisk: ", ue] })] }), xh = f("bonfire_control") && (0, u.jsxs)("article", { className: `surface status-action-card bonfire-card${va ? " active" : ""}`, children: [(0, u.jsx)("div", { className: "status-action-icon smoke", children: (0, u.jsx)(yv, { size: 24 }) }), (0, u.jsxs)("div", { children: [(0, u.jsx)("span", { children: "B\xE5l i haven" }), (0, u.jsx)("strong", { children: va ? "Aktiv \xB7 anl\xE6g slukket" : "Ikke aktiv" }), (0, u.jsx)("small", { children: va ? `${_l(vi2)} \xB7 stopper selv` : Ae ? "Ikke under pejsefunktion" : $ ? "Ikke mens anl\xE6gget er slukket" : "Slukker anl\xE6gget, t\xE6nder selv igen" })] }), (0, u.jsx)("div", { className: "fireplace-actions bonfire-actions", children: va ? (0, u.jsx)("button", { disabled: S !== null, onClick: () => void N2("bonfire-stop", "bonfire_control", "select", "select_option", { option: "Slukket" }, "B\xE5l-tilstand stoppet.", "Slukket"), children: "Stop" }) : tw2.map(([x, L]) => (0, u.jsx)("button", { disabled: S !== null || Ae || $, onClick: () => void N2(`bonfire-${x}`, "bonfire_control", "select", "select_option", { option: x }, `B\xE5l-tilstand startet i ${L}.`, x), children: L }, x)) })] }), wh = f("fireplace_control", "fireplace_active", "fireplace_remaining", "fireplace_auto_signal") && (0, u.jsxs)("article", { className: "surface status-action-card", children: [(0, u.jsx)("div", { className: `status-action-icon flame${Kt ? " auto-active" : ""}`, "aria-label": Kt ? "Autopejs aktiv" : void 0, children: (0, u.jsx)(fi, { size: 24 }) }), (0, u.jsxs)("div", { children: [(0, u.jsx)("span", { children: "Pejsefunktion" }), (0, u.jsx)("strong", { children: Kt ? "Autopejs aktiv" : Ae ? "Aktiv" : "Ikke aktiv" }), bh !== null && (0, u.jsx)("small", { children: bh })] }), f("fireplace_control") && (0, u.jsx)("div", { className: "fireplace-actions", children: Ae ? (0, u.jsx)("button", { disabled: S !== null, onClick: () => void N2("fireplace-stop", "fireplace_control", "select", "select_option", { option: "Slukket" }, "Pejsefunktion stoppet.", "Slukket"), children: "Stop" }) : (0, u.jsxs)(u.Fragment, { children: [(0, u.jsx)("button", { className: zt("fireplace_control") === "15 min" ? "active" : "", "aria-pressed": zt("fireplace_control") === "15 min", disabled: S !== null, onClick: () => void N2("fireplace-15", "fireplace_control", "select", "select_option", { option: "15 min" }, "Pejsefunktion startet i 15 min.", "15 min"), children: "15" }), (0, u.jsx)("button", { className: zt("fireplace_control") === "30 min" ? "active" : "", "aria-pressed": zt("fireplace_control") === "30 min", disabled: S !== null, onClick: () => void N2("fireplace-30", "fireplace_control", "select", "select_option", { option: "30 min" }, "Pejsefunktion startet i 30 min.", "30 min"), children: "30" })] }) })] }), _h = f("cooling_state", "cooling_control"), u1 = (_h || f("cool_30", "cool_60", "cool_120")) && (0, u.jsxs)("article", { className: `surface status-action-card cooling-card${Ye || Ga ? " active" : ""}`, children: [(0, u.jsx)("div", { className: "status-action-icon", children: (0, u.jsx)(hi, { size: 24 }) }), (0, u.jsxs)("div", { children: [(0, u.jsx)("span", { children: "Frik\xF8ling" }), (0, u.jsx)("strong", { children: Ye ? "K\xF8l aktiv" : f("cooling_state") ? lw(ls) : "Ikke aktiv" }), (0, u.jsx)("small", { children: Ye ? `${_l(ns)} \xB7 bypass \xE5ben og boost` : _h ? Ga ? "Automatik aktiv" : "Automatik sl\xE5et fra" : "Bypass \xE5ben og boost" })] }), (0, u.jsxs)("div", { className: "fireplace-actions cooling-actions", children: [fh && (0, u.jsx)("button", { className: Ye ? "active" : "", "aria-haspopup": "dialog", disabled: S !== null || Ae || $ || dh && !Ye, title: dh && !Ye ? Gd : Ae ? "Ikke under pejsefunktion" : "\xC5bn bypass og k\xF8r boost i en periode", onClick: () => xi(true), children: "K\xF8l" }), fh && Ye && f("cool_stop") && (0, u.jsx)("button", { className: "stop", disabled: S !== null, onClick: () => void N2("cool-stop", "cool_stop", "button", "press", {}, "K\xF8l stoppet."), children: "Stop" }), f("cooling_control") && (0, u.jsx)("button", { className: Ga ? "active" : "", "aria-pressed": Ga, disabled: S !== null, onClick: () => !Ga && void N2("cooling", "cooling_control", "switch", "turn_on", {}, "Frik\xF8ling aktiveret.", "on"), children: "Til" }), f("cooling_control") && (0, u.jsx)("button", { className: Ga ? "" : "active", "aria-pressed": !Ga, disabled: S !== null, onClick: () => Ga && void N2("cooling", "cooling_control", "switch", "turn_off", {}, "Frik\xF8ling deaktiveret.", "off"), children: "Fra" })] })] }), Sh = (0, u.jsxs)(u.Fragment, { children: [s1, (vh || yh) && (0, u.jsxs)("div", { className: "pro-control-pair", children: [vh, yh] }), (xh || wh) && (0, u.jsxs)("div", { className: "pro-control-pair", children: [xh, wh] }), u1] }), us = (x) => {
+  }), f("standby_control") && (0, u.jsx)("button", { className: `level-off${$ ? " active" : ""}`, "aria-haspopup": "dialog", "aria-pressed": $, disabled: S !== null, onClick: () => yi(true), children: "OFF" })] })] }), gh && (0, u.jsxs)("div", { className: "active-decision", children: [(0, u.jsx)("span", { children: "Aktiv beslutning" }), (0, u.jsx)("strong", { children: $ ? "OFF \xB7 anl\xE6g slukket" : (0, u.jsxs)(u.Fragment, { children: ["Trin ", Se(Fe), " \xB7 ", Nl(o("effective_source")).replaceAll("_", " ")] }) }), (0, u.jsx)("small", { children: Nl(o("effective_reason"), "Afventer controllerens beslutning") })] })] }), vh = Xo.length > 0 && (0, u.jsxs)("article", { className: "surface mini-control", children: [(0, u.jsxs)("div", { className: "mini-control-title", children: [(0, u.jsx)(Hd, { size: 20 }), (0, u.jsx)("strong", { children: "Hurtig boost" })] }), (0, u.jsx)("div", { className: `mini-buttons ${Xo.length === 3 ? "three" : Xo.length === 2 ? "two" : "one"}`, children: Xo.map((x) => (0, u.jsxs)("button", { className: hh4 === x || S === `boost-${x}` ? "active" : "", "aria-pressed": hh4 === x, disabled: S !== null || Ae, onClick: () => void N2(`boost-${x}`, `boost_${x}`, "button", "press", {}, `Quick Boost ${x} min startet.`), children: [x, " min"] }, x)) }), uh && (f("boost_stop") ? (0, u.jsxs)("button", { className: "text-action", onClick: () => void N2("boost-stop", "boost_stop", "button", "press", {}, "Quick Boost stoppet."), children: [_l(Vo), " \xB7 stop"] }) : (0, u.jsx)("small", { className: "control-footnote", children: _l(Vo) }))] }), yh = f("bypass_control") && (0, u.jsxs)("article", { className: "surface mini-control", children: [(0, u.jsxs)("div", { className: "mini-control-title", children: [(0, u.jsx)(gv, { size: 20 }), (0, u.jsx)("strong", { children: "Bypass-styring" })] }), (0, u.jsxs)("div", { className: "mini-buttons two", children: [(0, u.jsx)("button", { className: zt("bypass_control") === "off" ? "active" : "", "aria-pressed": zt("bypass_control") === "off", disabled: S !== null || pt, onClick: () => void mh("off", "Bypass sat til Auto."), children: "Auto" }), (0, u.jsx)("button", { className: zt("bypass_control") === "on" ? "active" : "", "aria-pressed": zt("bypass_control") === "on", disabled: S !== null || Ae || pt, onClick: () => void mh("on", "Bypass \xF8nskes \xE5ben."), children: "On" })] }), p.bypass && (0, u.jsxs)("small", { className: "control-footnote", children: ["Faktisk: ", ue] })] }), xh = f("bonfire_control") && (0, u.jsxs)("article", { className: `surface status-action-card bonfire-card${va ? " active" : ""}`, children: [(0, u.jsx)("div", { className: "status-action-icon smoke", children: (0, u.jsx)(yv, { size: 24 }) }), (0, u.jsxs)("div", { children: [(0, u.jsx)("span", { children: "B\xE5l i haven" }), (0, u.jsx)("strong", { children: va ? "Aktiv \xB7 anl\xE6g slukket" : "Ikke aktiv" }), (0, u.jsx)("small", { children: va ? `${_l(vi2)} \xB7 stopper selv` : Ae ? "Ikke under pejsefunktion" : $ ? "Ikke mens anl\xE6gget er slukket" : "Slukker anl\xE6gget, t\xE6nder selv igen" })] }), (0, u.jsx)("div", { className: "fireplace-actions bonfire-actions", children: va ? (0, u.jsx)("button", { disabled: S !== null, onClick: () => void N2("bonfire-stop", "bonfire_control", "select", "select_option", { option: "Slukket" }, "B\xE5l-tilstand stoppet.", "Slukket"), children: "Stop" }) : ew.map(([x, L]) => (0, u.jsx)("button", { disabled: S !== null || Ae || $, onClick: () => void N2(`bonfire-${x}`, "bonfire_control", "select", "select_option", { option: x }, `B\xE5l-tilstand startet i ${L}.`, x), children: L }, x)) })] }), wh = f("fireplace_control", "fireplace_active", "fireplace_remaining", "fireplace_auto_signal") && (0, u.jsxs)("article", { className: "surface status-action-card", children: [(0, u.jsx)("div", { className: `status-action-icon flame${Kt ? " auto-active" : ""}`, "aria-label": Kt ? "Autopejs aktiv" : void 0, children: (0, u.jsx)(fi, { size: 24 }) }), (0, u.jsxs)("div", { children: [(0, u.jsx)("span", { children: "Pejsefunktion" }), (0, u.jsx)("strong", { children: Kt ? "Autopejs aktiv" : Ae ? "Aktiv" : "Ikke aktiv" }), bh !== null && (0, u.jsx)("small", { children: bh })] }), f("fireplace_control") && (0, u.jsx)("div", { className: "fireplace-actions", children: Ae ? (0, u.jsx)("button", { disabled: S !== null, onClick: () => void N2("fireplace-stop", "fireplace_control", "select", "select_option", { option: "Slukket" }, "Pejsefunktion stoppet.", "Slukket"), children: "Stop" }) : (0, u.jsxs)(u.Fragment, { children: [(0, u.jsx)("button", { className: zt("fireplace_control") === "15 min" ? "active" : "", "aria-pressed": zt("fireplace_control") === "15 min", disabled: S !== null, onClick: () => void N2("fireplace-15", "fireplace_control", "select", "select_option", { option: "15 min" }, "Pejsefunktion startet i 15 min.", "15 min"), children: "15" }), (0, u.jsx)("button", { className: zt("fireplace_control") === "30 min" ? "active" : "", "aria-pressed": zt("fireplace_control") === "30 min", disabled: S !== null, onClick: () => void N2("fireplace-30", "fireplace_control", "select", "select_option", { option: "30 min" }, "Pejsefunktion startet i 30 min.", "30 min"), children: "30" })] }) })] }), _h = f("cooling_state", "cooling_control"), u1 = (_h || f("cool_30", "cool_60", "cool_120")) && (0, u.jsxs)("article", { className: `surface status-action-card cooling-card${Ye || Ga ? " active" : ""}`, children: [(0, u.jsx)("div", { className: "status-action-icon", children: (0, u.jsx)(hi, { size: 24 }) }), (0, u.jsxs)("div", { children: [(0, u.jsx)("span", { children: "Frik\xF8ling" }), (0, u.jsx)("strong", { children: Ye ? "K\xF8l aktiv" : f("cooling_state") ? nw(ls) : "Ikke aktiv" }), (0, u.jsx)("small", { children: Ye ? `${_l(ns)} \xB7 bypass \xE5ben og boost` : _h ? Ga ? "Automatik aktiv" : "Automatik sl\xE5et fra" : "Bypass \xE5ben og boost" })] }), (0, u.jsxs)("div", { className: "fireplace-actions cooling-actions", children: [fh && (0, u.jsx)("button", { className: Ye ? "active" : "", "aria-haspopup": "dialog", disabled: S !== null || Ae || $ || dh && !Ye, title: dh && !Ye ? Gd : Ae ? "Ikke under pejsefunktion" : "\xC5bn bypass og k\xF8r boost i en periode", onClick: () => xi(true), children: "K\xF8l" }), fh && Ye && f("cool_stop") && (0, u.jsx)("button", { className: "stop", disabled: S !== null, onClick: () => void N2("cool-stop", "cool_stop", "button", "press", {}, "K\xF8l stoppet."), children: "Stop" }), f("cooling_control") && (0, u.jsx)("button", { className: Ga ? "active" : "", "aria-pressed": Ga, disabled: S !== null, onClick: () => !Ga && void N2("cooling", "cooling_control", "switch", "turn_on", {}, "Frik\xF8ling aktiveret.", "on"), children: "Til" }), f("cooling_control") && (0, u.jsx)("button", { className: Ga ? "" : "active", "aria-pressed": !Ga, disabled: S !== null, onClick: () => Ga && void N2("cooling", "cooling_control", "switch", "turn_off", {}, "Frik\xF8ling deaktiveret.", "off"), children: "Fra" })] })] }), Sh = (0, u.jsxs)(u.Fragment, { children: [s1, (vh || yh) && (0, u.jsxs)("div", { className: "pro-control-pair", children: [vh, yh] }), (xh || wh) && (0, u.jsxs)("div", { className: "pro-control-pair", children: [xh, wh] }), u1] }), us = (x) => {
     let L = x.target.closest("[data-sensor]")?.getAttribute("data-sensor");
     L && yt(L);
   }, Ti = [f("co2") && (0, u.jsxs)("div", { className: "climate-metric green", "data-sensor": "co2", children: [(0, u.jsx)(di, { size: 21 }), (0, u.jsx)("span", { children: "CO\u2082" }), (0, u.jsxs)("strong", { children: [Se(ae), " ", (0, u.jsx)("small", { children: "ppm" })] }), (0, u.jsx)("em", { children: ae === null ? "Ukendt" : ae < 800 ? "God" : ae < 1200 ? "Moderat" : "H\xF8j" }), (0, u.jsx)("i", { style: { width: `${ae === null ? 0 : Math.min(100, Math.max(5, ae / 16))}%` } })] }, "co2"), f("humidity") && (0, u.jsxs)("div", { className: "climate-metric blue", "data-sensor": "humidity", children: [(0, u.jsx)("span", { className: "metric-drop", children: "\u25CF" }), (0, u.jsx)("span", { children: "Luftfugtighed" }), (0, u.jsxs)("strong", { children: [Se(dt), " ", (0, u.jsx)("small", { children: "%" })] }), (0, u.jsx)("em", { children: dt === null ? "Ukendt" : dt < 60 ? "Normal" : "H\xF8j" }), (0, u.jsx)("i", { style: { width: `${dt ?? 0}%` } })] }, "humidity"), f("filter_life") && (0, u.jsxs)("div", { className: "climate-metric cyan", "data-sensor": "filter_life", children: [(0, u.jsx)("span", { className: "metric-filter", children: "\u25A7" }), (0, u.jsx)("span", { children: "Filter" }), (0, u.jsxs)("strong", { children: [Se(bt), " ", (0, u.jsx)("small", { children: "%" })] }), (0, u.jsx)("em", { children: bt === null ? "Ukendt" : bt > 40 ? "OK" : bt > 15 ? "Snart skift" : "Skift filter" }), (0, u.jsx)("i", { style: { width: `${Math.max(0, Math.min(100, bt ?? 0))}%` } })] }, "filter"), f("afterheat_climate") && (0, u.jsxs)("div", { className: "climate-metric neutral", "data-sensor": "afterheat_selection", children: [(0, u.jsx)("span", { className: "metric-heat", children: "\u224B" }), (0, u.jsx)("span", { children: "Eftervarme setpunkt" }), (0, u.jsx)("strong", { children: ki === "off" ? "OFF" : Sl(ki) }), (0, u.jsx)("em", { children: [Zt, ts !== null ? `ventil ${ts} %` : null, wi.locked ? "frostsikring" : null].filter(Boolean).join(" \xB7 ") }), (0, u.jsx)("i", { style: { width: `${ki === "off" ? 0 : (ki - 10) / 25 * 100}%` } })] }, "afterheat")].filter(Boolean), Qo = [f("frost_state") && (0, u.jsxs)("div", { className: "climate-metric cyan", "data-sensor": "frost_state", children: [(0, u.jsx)(hi, { size: 21 }), (0, u.jsx)("span", { children: "Frost i veksler" }), (0, u.jsx)("strong", { children: { ok: "OK", watch: "Hold \xF8je", risk: "Risiko" }[String(o("frost_state"))] ?? "\u2014" }), (0, u.jsxs)("em", { children: ["Afkast T4 ", Sl(r("exhaust_temperature"))] }), (0, u.jsx)("i", { style: { width: o("frost_state") === "risk" ? "100%" : o("frost_state") === "watch" ? "50%" : "5%" } })] }, "frost"), f("filter_power", "sfp") && (0, u.jsxs)("div", { className: "climate-metric neutral", "data-sensor": "filter_power", children: [(0, u.jsx)(Dd, { size: 21 }), (0, u.jsx)("span", { children: "Filter \xB7 str\xF8m" }), (0, u.jsx)("strong", { children: r("filter_power") === null ? "\u2014" : `${Math.round((r("filter_power") - 1) * 100)} %` }), (0, u.jsx)("em", { children: r("sfp") === null ? "L\xE6rer rent filter" : `SFP ${Se(r("sfp"))} W/(m\xB3/s)` }), (0, u.jsx)("i", { style: { width: `${Math.min(100, Math.max(0, ((r("filter_power") ?? 1) - 1) * 400))}%` } })] }, "filter-power"), f("recovered_today") && (0, u.jsxs)("div", { className: "climate-metric green", "data-sensor": "recovered_today", children: [(0, u.jsx)(di, { size: 21 }), (0, u.jsx)("span", { children: "Genvundet i dag \xB7 ansl\xE5et" }), (0, u.jsxs)("strong", { children: [Pd(r("recovered_today")), " ", (0, u.jsx)("small", { children: "kWh" })] }), f("heat_price") && (0, u.jsxs)("em", { children: ["Teoretisk varmev\xE6rdi ca. ", th(r("recovered_today"), r("heat_price"))] }), (0, u.jsx)("i", { style: { width: `${Math.min(100, (r("recovered_today") ?? 0) * 5)}%` } })] }, "recovered"), f("unit_energy_today", "measured_energy_today") && (0, u.jsxs)("div", { className: "climate-metric neutral", "data-sensor": f("measured_energy_today") && !f("unit_energy_today") ? "measured_energy_today" : "unit_energy_today", children: [(0, u.jsx)(Rd, { size: 21 }), (0, u.jsxs)("span", { children: ["Str\xF8m i dag", r("measured_energy_today") !== null ? " \xB7 m\xE5lt" : " \xB7 ansl\xE5et"] }), (0, u.jsxs)("strong", { children: [Pd(r("measured_energy_today") ?? r("unit_energy_today")), " ", (0, u.jsx)("small", { children: "kWh" })] }), f("electricity_price") && (0, u.jsxs)("em", { children: ["Ca. ", th(r("measured_energy_today") ?? r("unit_energy_today"), r("electricity_price")), " ved aktuel elpris"] }), (0, u.jsx)("i", { style: { width: `${Math.min(100, (r("measured_energy_today") ?? r("unit_energy_today") ?? 0) * 50)}%` } })] }, "energy"), f("afterheat_today") && (0, u.jsxs)("div", { className: "climate-metric neutral", "data-sensor": "afterheat_today", children: [(0, u.jsx)(fi, { size: 21 }), (0, u.jsx)("span", { children: "Eftervarme i dag \xB7 ansl\xE5et" }), (0, u.jsxs)("strong", { children: [Pd(r("afterheat_today")), " ", (0, u.jsx)("small", { children: "kWh" })] }), f("heat_price") && (0, u.jsxs)("em", { children: ["Ca. ", th(r("afterheat_today"), r("heat_price")), " ved aktuel varmepris"] }), (0, u.jsx)("i", { style: { width: `${Math.min(100, (r("afterheat_today") ?? 0) * 50)}%` } })] }, "afterheat-today")].filter(Boolean), Zo = (x) => Array.isArray(e.hide) && e.hide.includes(x), Nh = !Zo("climate") && (Ti.length > 0 || Qo.length > 0), fs = [f("supply_recovery") && (0, u.jsxs)("div", { className: "climate-metric green", "data-sensor": "supply_recovery", children: [(0, u.jsx)(di, { size: 21 }), (0, u.jsx)("span", { children: "Genvinding \xB7 indbl\xE6sning" }), (0, u.jsxs)("strong", { children: [Se(r("supply_recovery")), " ", (0, u.jsx)("small", { children: "%" })] }), (0, u.jsx)("em", { children: "(T2 \u2212 T1) / (T3 \u2212 T1)" }), (0, u.jsx)("i", { style: { width: `${Math.max(0, Math.min(100, r("supply_recovery") ?? 0))}%` } })] }, "supply-recovery"), f("recovered_heat") && (0, u.jsxs)("div", { className: "climate-metric cyan", "data-sensor": "recovered_heat", children: [(0, u.jsx)(Hd, { size: 21 }), (0, u.jsx)("span", { children: "Genvundet varme" }), (0, u.jsxs)("strong", { children: [Se(r("recovered_heat")), " ", (0, u.jsx)("small", { children: "W" })] }), (0, u.jsx)("em", { children: "Veksler \u2192 indbl\xE6sning" }), (0, u.jsx)("i", { style: { width: `${Math.min(100, (r("recovered_heat") ?? 0) / 30)}%` } })] }, "recovered-heat"), f("afterheat_lift") && (0, u.jsxs)("div", { className: "climate-metric neutral", "data-sensor": "afterheat_lift", children: [(0, u.jsx)("span", { className: "metric-heat", children: "\u224B" }), (0, u.jsx)("span", { children: "Eftervarme l\xF8ft" }), (0, u.jsx)("strong", { children: Sl(r("afterheat_lift")) }), (0, u.jsx)("em", { children: "T2AH \u2212 T2" }), (0, u.jsx)("i", { style: { width: `${Math.max(0, Math.min(100, (r("afterheat_lift") ?? 0) * 10))}%` } })] }, "lift"), f("afterheat_power") && (0, u.jsxs)("div", { className: "climate-metric neutral", "data-sensor": "afterheat_power", children: [(0, u.jsx)(fi, { size: 21 }), (0, u.jsx)("span", { children: "Eftervarme effekt" }), (0, u.jsxs)("strong", { children: [Se(r("afterheat_power")), " ", (0, u.jsx)("small", { children: "W" })] }), (0, u.jsx)("em", { children: "Varme tilf\xF8rt luften" }), (0, u.jsx)("i", { style: { width: `${Math.min(100, (r("afterheat_power") ?? 0) / 20)}%` } })] }, "afterheat-power")].filter(Boolean), kh = !Zo("t2") && (r("supply_recovery") !== null || r("afterheat_lift") !== null) && fs.length > 0, Th = f("afterheat_climate"), Ah = Th || kh;
@@ -38109,9 +38110,9 @@ function rw({ hass: t, config: e, host: a }) {
     (x.key === "Enter" || x.key === " ") && (x.preventDefault(), yt("attic_temperature"));
   }, children: [(0, u.jsx)(vv, { size: 18 }), (0, u.jsx)("small", { children: "Loftrum" }), (0, u.jsx)("strong", { children: Sl(r("attic_temperature")) })] }), f("outdoor_air_quality") && (0, u.jsxs)("div", { className: "power-pill", role: "button", tabIndex: 0, onClick: () => yt("outdoor_air_quality"), onKeyDown: (x) => {
     (x.key === "Enter" || x.key === " ") && (x.preventDefault(), yt("outdoor_air_quality"));
-  }, title: r("outdoor_pm25") === null ? "Google Air Quality \xB7 udend\xF8rs modeldata" : `Google Air Quality \xB7 PM2.5 ${r("outdoor_pm25").toLocaleString("da-DK")} \xB5g/m\xB3`, children: [(0, u.jsx)(di, { size: 18 }), (0, u.jsx)("small", { children: "Udeluft \xB7 Google" }), (0, u.jsx)("strong", { children: aw(o("outdoor_air_quality")) })] })] })] }), !Zo("alarm") && _i.active && _i.text && (0, u.jsxs)("div", { className: `diagnostics-alarm ${o("diagnostics_status")}`, role: "alert", "data-sensor": f("diagnostics_alarm_text") ? "diagnostics_alarm_text" : "diagnostics_status", onClick: () => yt(f("diagnostics_alarm_text") ? "diagnostics_alarm_text" : "diagnostics_status"), children: [(0, u.jsx)("strong", { children: o("diagnostics_status") === "critical" ? "Fejl" : o("diagnostics_status") === "warning" ? "Advarsel" : "Bem\xE6rk" }), (0, u.jsx)("span", { children: _i.text })] }), (0, u.jsxs)("div", { className: `dashboard-main-grid${Nh ? "" : " without-climate"}${Ah ? "" : " without-afterheat"}`, children: [(0, u.jsxs)("article", { className: "surface pro-air-card", children: [(0, u.jsxs)("div", { className: "pro-card-head", children: [(0, u.jsxs)("div", { children: [(0, u.jsx)("h2", { children: "Luftstr\xF8mme og temperaturer" }), (0, u.jsx)("p", { children: `Live luftveje gennem ${_.full ?? "anl\xE6gget"} med aktuelle temperaturer og fysisk status.` })] }), (0, u.jsxs)("span", { className: `status-chip${os ? "" : " muted"}`, children: [(0, u.jsx)("span", { className: "live-dot" }), os ? "Live" : "Afventer"] })] }), (0, u.jsx)(Cd, { onSensor: yt, outdoor: gt, extract: B, exhaust: rt, beforeHeater: At, afterHeater: O, room: Ne, frost: te, flowWater: Dt, returnWater: Xt, supplyRpm: kl, extractRpm: ke, supplyPercent: cn, extractPercent: ee, fanLevel: g, bypassActual: Ve, bypassRequest: Te, heating: je, recovery: l1, busActive: as, bypassRaw: ft, afterheatLockout: Ba, afterheatReadout: Iv, afterheatSensor: f("afterheat_valve") ? "afterheat_valve" : "afterheat_active", afterheatCoil: e.afterheat_coil === "water" ? "water" : "electric", bypassTravelDirection: Ua, bypassTravelSeconds: ga, bypassTravelTotal: Tl, inlineControls: Sh, parts: p, supplySensor: v, bypassSensor: m, unitName: _.full, unitLabel: _.short, control: !os || o("effective_source") === null ? null : Zd({ active_master: o("active_master"), effective_source: o("effective_source"), effective_level: g, effective_reason: o("effective_reason"), fireplace: Ae }) })] }), (0, u.jsx)("aside", { className: "pro-control-column", children: Sh }), Nh && (0, u.jsxs)("article", { className: "surface climate-panel", children: [Ti.length > 0 && (0, u.jsxs)(u.Fragment, { children: [(0, u.jsx)("div", { className: "pro-card-head compact", children: (0, u.jsxs)("div", { children: [(0, u.jsx)("h2", { children: "Indeklimadata" }), (0, u.jsx)("p", { children: "Aktuelle v\xE6rdier" })] }) }), (0, u.jsx)("div", { className: `climate-metrics${Vv(Ti.length)}`, onClick: us, children: Ti })] }), Qo.length > 0 && (0, u.jsxs)(u.Fragment, { children: [(0, u.jsx)("div", { className: `pro-card-head compact${Ti.length > 0 ? " air-calc-head" : ""}`, children: (0, u.jsxs)("div", { children: [(0, u.jsx)("h2", { children: "Diagnose og energi i dag" }), (0, u.jsx)("p", { children: f("diagnostics_status") ? _i.active ? Nl(_i.text) : "Ingen advarsler" : "Aktuelle v\xE6rdier" })] }) }), (0, u.jsx)("div", { className: `climate-metrics${Vv(Qo.length)}`, onClick: us, children: Qo })] })] }), Ah && (0, u.jsxs)("article", { className: "surface afterheat-setpoint-card", children: [Th && (0, u.jsx)(Av, { value: ki, onChange: i1, heating: je, lockout: Ba, cutoff: fe, outdoor: gt, airBefore: At, airAfter: O, registered: Pv, lastOn: oh, current: ss, onConfirm: o1, onCancel: () => rs(null), busy: S !== null, showBefore: f("afterheat_before"), showRegistered: f("afterheat_selection"), frostLock: wi, level: rh }), kh ? (0, u.jsxs)(u.Fragment, { children: [(0, u.jsx)("div", { className: "pro-card-head compact air-calc-head", children: (0, u.jsxs)("div", { children: [(0, u.jsx)("h2", { children: "Beregnet fra m\xE5lt T2" }), (0, u.jsxs)("p", { children: ["Luftm\xE6ngde ansl\xE5et for aktuelt trin", r("supply_airflow") === null ? "" : ` \xB7 ${Se(r("supply_airflow"))} m\xB3/h`] })] }) }), (0, u.jsx)("div", { className: `climate-metrics ${fs.length === 1 ? "metrics-1" : "metrics-2"}`, onClick: us, children: fs })] }) : null] })] }), Pc && (0, u.jsx)("div", { className: "standby-backdrop", onMouseDown: (x) => {
+  }, title: r("outdoor_pm25") === null ? "Google Air Quality \xB7 udend\xF8rs modeldata" : `Google Air Quality \xB7 PM2.5 ${r("outdoor_pm25").toLocaleString("da-DK")} \xB5g/m\xB3`, children: [(0, u.jsx)(di, { size: 18 }), (0, u.jsx)("small", { children: "Udeluft \xB7 Google" }), (0, u.jsx)("strong", { children: lw(o("outdoor_air_quality")) })] })] })] }), !Zo("alarm") && _i.active && _i.text && (0, u.jsxs)("div", { className: `diagnostics-alarm ${o("diagnostics_status")}`, role: "alert", "data-sensor": f("diagnostics_alarm_text") ? "diagnostics_alarm_text" : "diagnostics_status", onClick: () => yt(f("diagnostics_alarm_text") ? "diagnostics_alarm_text" : "diagnostics_status"), children: [(0, u.jsx)("strong", { children: o("diagnostics_status") === "critical" ? "Fejl" : o("diagnostics_status") === "warning" ? "Advarsel" : "Bem\xE6rk" }), (0, u.jsx)("span", { children: _i.text })] }), (0, u.jsxs)("div", { className: `dashboard-main-grid${Nh ? "" : " without-climate"}${Ah ? "" : " without-afterheat"}`, children: [(0, u.jsxs)("article", { className: "surface pro-air-card", children: [(0, u.jsxs)("div", { className: "pro-card-head", children: [(0, u.jsxs)("div", { children: [(0, u.jsx)("h2", { children: "Luftstr\xF8mme og temperaturer" }), (0, u.jsx)("p", { children: `Live luftveje gennem ${_.full ?? "anl\xE6gget"} med aktuelle temperaturer og fysisk status.` })] }), (0, u.jsxs)("span", { className: `status-chip${os ? "" : " muted"}`, children: [(0, u.jsx)("span", { className: "live-dot" }), os ? "Live" : "Afventer"] })] }), (0, u.jsx)(Cd, { onSensor: yt, outdoor: gt, extract: B, exhaust: rt, beforeHeater: At, afterHeater: O, room: Ne, frost: te, flowWater: Dt, returnWater: Xt, supplyRpm: kl, extractRpm: ke, supplyPercent: cn, extractPercent: ee, fanLevel: g, bypassActual: Ve, bypassRequest: Te, heating: je, recovery: l1, busActive: as, bypassRaw: ft, afterheatLockout: Ba, afterheatReadout: Iv, afterheatSensor: f("afterheat_valve") ? "afterheat_valve" : "afterheat_active", afterheatCoil: e.afterheat_coil === "water" ? "water" : "electric", bypassTravelDirection: Ua, bypassTravelSeconds: ga, bypassTravelTotal: Tl, inlineControls: Sh, parts: p, supplySensor: v, bypassSensor: m, unitName: _.full, unitLabel: _.short, control: !os || o("effective_source") === null ? null : Zd({ active_master: o("active_master"), effective_source: o("effective_source"), effective_level: g, effective_reason: o("effective_reason"), fireplace: Ae }) })] }), (0, u.jsx)("aside", { className: "pro-control-column", children: Sh }), Nh && (0, u.jsxs)("article", { className: "surface climate-panel", children: [Ti.length > 0 && (0, u.jsxs)(u.Fragment, { children: [(0, u.jsx)("div", { className: "pro-card-head compact", children: (0, u.jsxs)("div", { children: [(0, u.jsx)("h2", { children: "Indeklimadata" }), (0, u.jsx)("p", { children: "Aktuelle v\xE6rdier" })] }) }), (0, u.jsx)("div", { className: `climate-metrics${Vv(Ti.length)}`, onClick: us, children: Ti })] }), Qo.length > 0 && (0, u.jsxs)(u.Fragment, { children: [(0, u.jsx)("div", { className: `pro-card-head compact${Ti.length > 0 ? " air-calc-head" : ""}`, children: (0, u.jsxs)("div", { children: [(0, u.jsx)("h2", { children: "Diagnose og energi i dag" }), (0, u.jsx)("p", { children: f("diagnostics_status") ? _i.active ? Nl(_i.text) : "Ingen advarsler" : "Aktuelle v\xE6rdier" })] }) }), (0, u.jsx)("div", { className: `climate-metrics${Vv(Qo.length)}`, onClick: us, children: Qo })] })] }), Ah && (0, u.jsxs)("article", { className: "surface afterheat-setpoint-card", children: [Th && (0, u.jsx)(Av, { value: ki, onChange: i1, heating: je, lockout: Ba, cutoff: fe, outdoor: gt, airBefore: At, airAfter: O, registered: Pv, lastOn: oh, current: ss, onConfirm: o1, onCancel: () => rs(null), busy: S !== null, showBefore: f("afterheat_before"), showRegistered: f("afterheat_selection"), frostLock: wi, level: rh }), kh ? (0, u.jsxs)(u.Fragment, { children: [(0, u.jsx)("div", { className: "pro-card-head compact air-calc-head", children: (0, u.jsxs)("div", { children: [(0, u.jsx)("h2", { children: "Beregnet fra m\xE5lt T2" }), (0, u.jsxs)("p", { children: ["Luftm\xE6ngde ansl\xE5et for aktuelt trin", r("supply_airflow") === null ? "" : ` \xB7 ${Se(r("supply_airflow"))} m\xB3/h`] })] }) }), (0, u.jsx)("div", { className: `climate-metrics ${fs.length === 1 ? "metrics-1" : "metrics-2"}`, onClick: us, children: fs })] }) : null] })] }), Pc && (0, u.jsx)("div", { className: "standby-backdrop", onMouseDown: (x) => {
     x.target === x.currentTarget && yi(false);
-  }, children: (0, u.jsxs)("section", { className: "standby-dialog surface", role: "dialog", "aria-modal": "true", "aria-label": $ ? "Anl\xE6gget er slukket" : "Sluk anl\xE6gget", children: [(0, u.jsxs)("div", { className: "standby-dialog-heading", children: [(0, u.jsxs)("div", { children: [(0, u.jsx)("span", { className: "eyebrow", children: "VENTILATION" }), (0, u.jsx)("h2", { children: $ ? "Anl\xE6gget er slukket" : "Sluk anl\xE6gget" })] }), (0, u.jsx)("button", { type: "button", "aria-label": "Luk", onClick: () => yi(false), children: "\xD7" })] }), (0, u.jsx)("p", { className: "standby-dialog-lead", children: $ ? We === null ? "Begge ventilatorer st\xE5r stille, til du t\xE6nder igen." : `Begge ventilatorer st\xE5r stille \xB7 ${_l(We)}.` : "Begge ventilatorer stopper. Pejs, b\xE5l og boost kan ikke startes, mens anl\xE6gget er slukket." }), (0, u.jsx)("div", { className: "standby-choices", children: ew.map(([x, L, Va]) => (0, u.jsxs)("button", { type: "button", className: H4 === x ? "active" : "", disabled: S !== null, onClick: () => {
+  }, children: (0, u.jsxs)("section", { className: "standby-dialog surface", role: "dialog", "aria-modal": "true", "aria-label": $ ? "Anl\xE6gget er slukket" : "Sluk anl\xE6gget", children: [(0, u.jsxs)("div", { className: "standby-dialog-heading", children: [(0, u.jsxs)("div", { children: [(0, u.jsx)("span", { className: "eyebrow", children: "VENTILATION" }), (0, u.jsx)("h2", { children: $ ? "Anl\xE6gget er slukket" : "Sluk anl\xE6gget" })] }), (0, u.jsx)("button", { type: "button", "aria-label": "Luk", onClick: () => yi(false), children: "\xD7" })] }), (0, u.jsx)("p", { className: "standby-dialog-lead", children: $ ? We === null ? "Begge ventilatorer st\xE5r stille, til du t\xE6nder igen." : `Begge ventilatorer st\xE5r stille \xB7 ${_l(We)}.` : "Begge ventilatorer stopper. Pejs, b\xE5l og boost kan ikke startes, mens anl\xE6gget er slukket." }), (0, u.jsx)("div", { className: "standby-choices", children: aw.map(([x, L, Va]) => (0, u.jsxs)("button", { type: "button", className: H4 === x ? "active" : "", disabled: S !== null, onClick: () => {
     yi(false), N2(`standby-${x}`, "standby_control", "select", "select_option", { option: x }, x === "Permanent" ? "Anl\xE6gget er slukket, til du t\xE6nder igen." : x === "Til i morgen kl. 07" ? "Anl\xE6gget er slukket til i morgen kl. 07:00." : `Anl\xE6gget er slukket i ${L}.`, x);
   }, children: [(0, u.jsx)("strong", { children: L }), (0, u.jsx)("small", { children: Va })] }, x)) }), $ && (0, u.jsx)("button", { type: "button", className: "standby-on-action", disabled: S !== null, onClick: () => {
     yi(false), N2("standby-stop", "standby_control", "select", "select_option", { option: "T\xE6ndt" }, "Anl\xE6gget er t\xE6ndt igen.", "T\xE6ndt");
@@ -38123,7 +38124,7 @@ function rw({ hass: t, config: e, host: a }) {
     xi(false), N2("cool-stop", "cool_stop", "button", "press", {}, "K\xF8l stoppet.");
   }, children: "Stop k\xF8l" })] }) }), y && (0, u.jsx)("div", { className: `hch-notice${y.error ? " error" : ""}`, role: "status", children: y.text })] });
 }
-function cw({ cb: t }) {
+function sw({ cb: t }) {
   return (0, Y.useEffect)(t), null;
 }
 var Ic = class extends HTMLElement {
@@ -38138,7 +38139,7 @@ var Ic = class extends HTMLElement {
   }
   setConfig(e) {
     if (!e || typeof e.entities != "object" || e.entities === null) throw new Error("Dantherm-kortet kr\xE6ver en entities-konfiguration.");
-    this.toggleAttribute("embedded", e.embedded === true && e.variant !== "smartdash"), this.toggleAttribute("premium", e.layout === "premium" && e.variant !== "smartdash"), this.config = I5(e), this.signature = "", this.renderCard();
+    this.toggleAttribute("embedded", e.embedded === true && e.variant !== "smartdash"), this.toggleAttribute("premium", e.layout === "premium" && e.variant !== "smartdash"), this.config = P5(e), this.signature = "", this.renderCard();
   }
   set hass(e) {
     if (this.hassValue = e, this.toggleAttribute("light", e.themes?.darkMode === false), !this.config) return;
@@ -38164,7 +38165,7 @@ var Ic = class extends HTMLElement {
     return 14;
   }
   renderCard() {
-    this.root && this.hassValue && this.config && this.root.render((0, u.jsxs)(u.Fragment, { children: [this.config.variant === "smartdash" ? (0, u.jsx)(ow, { hass: this.hassValue, config: this.config }) : (0, u.jsx)(rw, { hass: this.hassValue, config: this.config, host: this }), (0, u.jsx)(cw, { cb: this.pokeEntry })] }));
+    this.root && this.hassValue && this.config && this.root.render((0, u.jsxs)(u.Fragment, { children: [this.config.variant === "smartdash" ? (0, u.jsx)(rw, { hass: this.hassValue, config: this.config }) : (0, u.jsx)(cw, { hass: this.hassValue, config: this.config, host: this }), (0, u.jsx)(sw, { cb: this.pokeEntry })] }));
   }
 };
 var nh = class extends Ic {
@@ -48969,18 +48970,18 @@ var V3PhotoFxController = class {
       const iw2 = img.naturalWidth, ih2 = img.naturalHeight;
       const sx1 = Math.round(iw2 * 0.34), sx2 = Math.round(iw2 * 0.68), legY = Math.round(ih2 * 0.62);
       const kx = dw / iw2, ky = dh / ih2;
-      const drawPair = (sx, sw, ph, rudolph) => {
+      const drawPair = (sx, sw2, ph, rudolph) => {
         const g = p.bob * 3.4 + ph;
         const lift = Math.sin(g) * 2, pitch = Math.cos(g) * 0.04, legShear = Math.sin(g + 0.6) * 0.22;
-        const dx = sx * kx, pw2 = sw * kx, bodyH = legY * ky, legH = (ih2 - legY) * ky;
+        const dx = sx * kx, pw2 = sw2 * kx, bodyH = legY * ky, legH = (ih2 - legY) * ky;
         ctx.save();
         ctx.translate(dx + pw2 * 0.5, bodyH * 0.6 + lift);
         ctx.rotate(pitch);
-        ctx.drawImage(img, sx, 0, sw, legY, -pw2 * 0.5, -bodyH * 0.6, pw2, bodyH);
+        ctx.drawImage(img, sx, 0, sw2, legY, -pw2 * 0.5, -bodyH * 0.6, pw2, bodyH);
         ctx.save();
         ctx.translate(0, bodyH * 0.4);
         ctx.transform(1, 0, legShear, 1, 0, 0);
-        ctx.drawImage(img, sx, legY, sw, ih2 - legY, -pw2 * 0.5, 0, pw2, legH);
+        ctx.drawImage(img, sx, legY, sw2, ih2 - legY, -pw2 * 0.5, 0, pw2, legH);
         ctx.restore();
         if (rudolph) {
           const rx = dw * 0.9821 - (dx + pw2 * 0.5), ry = dh * 0.2229 - bodyH * 0.6;
@@ -51422,7 +51423,7 @@ function lateSummary(host) {
 // src/cards/ha-home-status-grid-card/ha-home-status-grid-card.js
 var AC_MODES = { off: ["Fra", "mdi:power"], heat: ["Varme", "mdi:heat-pump-outline"], cool: ["K\xF8l", "mdi:snowflake"], heat_cool: ["Auto", "mdi:sun-snowflake-variant"], auto: ["Auto", "mdi:thermostat-auto"], dry: ["T\xF8r", "mdi:water-percent"], fan_only: ["Bl\xE6s", "mdi:fan"] };
 var AC_FANS = { auto: "Auto", low: "Lav", medium: "Mellem", high: "H\xF8j", silent: "Stille", turbo: "Turbo", quiet: "Stille" };
-var VERSION32 = "1.9.1";
+var VERSION32 = "1.9.2";
 var PRESETS = {
   "home_energy": {
     "name": "Hus",
@@ -52267,7 +52268,7 @@ var HaHomeStatusCard = class extends HTMLElement {
     const sp = Number.isFinite(target2) ? target2 : this.number(cfg.after_heater_setpoint_entity);
     const spText = Number.isFinite(sp) ? this.fmt(sp, Number.isInteger(sp) ? 0 : 1) : "";
     const valve = optional(cfg.after_heater_valve_entity);
-    const valveText = Number.isFinite(valve) ? `${this.fmt(valve, 0)} %` : "";
+    const valveText = Number.isFinite(valve) ? `${valve.toLocaleString("da-DK", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %` : "";
     const heating = this.on(cfg.after_heater_active_entity);
     const rec = this.number(cfg.recovery_entity);
     const chips = [
@@ -57069,7 +57070,7 @@ var P = {
   arrow: '<path d="M12 4v16M6 10l6-6 6 6"/>',
   alert2: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/>'
 };
-var ico2 = (k, s = 18, sw = 1.6) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none" aria-hidden="true">${P[k] || ""}</svg>`;
+var ico2 = (k, s = 18, sw2 = 1.6) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw2}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none" aria-hidden="true">${P[k] || ""}</svg>`;
 var CND = {
   "clear-night": ["Klart", "moon"],
   sunny: ["Sol", "sun"],
@@ -64966,7 +64967,7 @@ var VC_I = {
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   filter: '<path d="M4 6h16M7 12h10M10 18h4"/>'
 };
-var vci = (k, s = 16, sw = 1.7) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none">${VC_I[k] || ""}</svg>`;
+var vci = (k, s = 16, sw2 = 1.7) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw2}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none">${VC_I[k] || ""}</svg>`;
 var vce = (s) => String(s ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
 var vct = (d) => `${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`;
 var TYPES = { person: ["Person", "person", "#ff9e7a"], vehicle: ["Bil", "car", "#8ed1ff"], animal: ["Dyr", "paw", "#6be3a8"], ring: ["Ringede", "bell", "#e8c37e"], motion: ["Bev\xE6gelse", "motion", "#b7a4ff"] };
@@ -81066,8 +81067,8 @@ var PowerDetail = class {
   _mainTip(v, i, col) {
     const r = v.rows[i];
     const lines = [...v.keys].reverse().filter((k) => (r.g[k] || 0) >= 1);
-    const sw = (k) => `<i style="background:${k === UNM ? HATCH_CSS : col[k]}"></i>`;
-    return `<h6>${escapeHtml3(v.tip(r.b.start, r.b))}</h6>${lines.map((k) => `<div class="r"><span>${sw(k)}${escapeHtml3(k)}</span><b>${W_FMT(r.g[k])}</b></div>`).join("")}
+    const sw2 = (k) => `<i style="background:${k === UNM ? HATCH_CSS : col[k]}"></i>`;
+    return `<h6>${escapeHtml3(v.tip(r.b.start, r.b))}</h6>${lines.map((k) => `<div class="r"><span>${sw2(k)}${escapeHtml3(k)}</span><b>${W_FMT(r.g[k])}</b></div>`).join("")}
       <div class="r tot"><span>I alt${Number.isFinite(r.kwh) ? ` \xB7 ${fmt9(r.kwh, r.kwh >= 10 ? 0 : 2)} kWh` : ""}</span><span>${Number.isFinite(r.kr) && r.kr ? KR(r.kr) : ""}</span></div>
       ${Number.isFinite(r.price) ? `<div class="r"><span>Pris${r.dear ? " \xB7 dyr" : ""}</span><span>${fmt9(r.price, 2)} kr/kWh</span></div>` : ""}`;
   }
@@ -89636,9 +89637,9 @@ function fmtKwh(v) {
   return `${kr8(n, n > 0 && n < 0.1 ? 2 : 1)} kWh`;
 }
 function rowAmount(p) {
-  const sk = num11(p?.sparet_kr), sw = num11(p?.sparet_kwh), fk = num11(p?.forventet_kr), fw = num11(p?.forventet_kwh);
+  const sk = num11(p?.sparet_kr), sw2 = num11(p?.sparet_kwh), fk = num11(p?.forventet_kr), fw = num11(p?.forventet_kwh);
   const has = (k, w) => k != null && k >= 5e-3 || w != null && w >= 0.05;
-  const saved = has(sk, sw) ? { kr: sk, kwh: sw, kind: "sparet" } : null, expected = has(fk, fw) ? { kr: fk, kwh: fw, kind: "forventet" } : null;
+  const saved = has(sk, sw2) ? { kr: sk, kwh: sw2, kind: "sparet" } : null, expected = has(fk, fw) ? { kr: fk, kwh: fw, kind: "forventet" } : null;
   return p?.aktiv === true || sk != null && sk > 0 ? saved || expected : expected;
 }
 function sortRows(rows2, mode) {
@@ -90365,7 +90366,7 @@ var HAPowerSaveCard = class extends HTMLElement {
     const rooms = this._rooms(), host = this.shadowRoot.getElementById("lp");
     host.hidden = !rooms;
     if (!rooms) return;
-    const sw = this._fnOn("lysprofiler");
+    const sw2 = this._fnOn("lysprofiler");
     const rows2 = rooms.map((r) => {
       if (this._ed?.rum === r.rum) return this._editor(r);
       const active2 = r.aktiv ? `<em class="pill sm"><i></i>i brug nu</em>` : "";
@@ -90374,7 +90375,7 @@ var HAPowerSaveCard = class extends HTMLElement {
     }).join("");
     const sub2 = this.shadowRoot.getElementById("lpSub"), subTxt = `${rooms.filter((r) => r.profil).length} af ${rooms.length} rum har en profil`;
     if (sub2.textContent !== subTxt) sub2.textContent = subTxt;
-    this._patch("lpb", `<button class="sw ${sw ? "on" : ""}" data-act="fn" data-key="lysprofiler" role="switch" aria-checked="${sw}"><span><b>Brug lysprofiler</b><small>${sw ? "Rummene herunder t\xE6nder, som du har valgt" : "Sl\xE5et fra \u2013 lyset d\xE6mpes som normalt"}</small></span><i></i></button>
+    this._patch("lpb", `<button class="sw ${sw2 ? "on" : ""}" data-act="fn" data-key="lysprofiler" role="switch" aria-checked="${sw2}"><span><b>Brug lysprofiler</b><small>${sw2 ? "Rummene herunder t\xE6nder, som du har valgt" : "Sl\xE5et fra \u2013 lyset d\xE6mpes som normalt"}</small></span><i></i></button>
       <p class="lead">Mellem: kun de valgte lamper t\xE6nder, svagt. H\xF8j: kun rum med "altid svagt". Let: som normalt.</p>
       ${rooms.length ? `<div class="lrs">${rows2}</div>` : `<p class="lead">Ingen rum fundet.</p>`}`, sigOnly);
   }
@@ -90798,7 +90799,7 @@ var HAPowerSaveCard = class extends HTMLElement {
       status = `Med automatik: ${autoStatus(runBands, now, cur ? cur.niveau : null, price, { now: low, next: low }).replace(/^Nu: /, "nu ")}`;
     }
     const list = T2.ids.map(low), which = list.length > 1 ? `${list.slice(0, -1).join(", ")} eller ${list[list.length - 1]}` : list[0] || "";
-    const sw = `<button class="sw asw ${on2 ? "on" : ""}" data-act="auto-sw" role="switch" aria-checked="${on2}"><span><b>Skift niveau efter pris</b><small>${on2 ? `${esc26(which.replace(/^./, (x) => x.toUpperCase()))} \u2013 efter hvad str\xF8mmen koster` : `Sl\xE5et fra \u2013 k\xF8rer fast p\xE5 ${esc26(this._nm(L.shown))}`}</small></span><i></i></button>`;
+    const sw2 = `<button class="sw asw ${on2 ? "on" : ""}" data-act="auto-sw" role="switch" aria-checked="${on2}"><span><b>Skift niveau efter pris</b><small>${on2 ? `${esc26(which.replace(/^./, (x) => x.toUpperCase()))} \u2013 efter hvad str\xF8mmen koster` : `Sl\xE5et fra \u2013 k\xF8rer fast p\xE5 ${esc26(this._nm(L.shown))}`}</small></span><i></i></button>`;
     const stat = `<div class="as ${on2 ? "on" : ""}"><ha-icon icon="mdi:clock-fast"></ha-icon><span>${esc26(status)}</span></div>`;
     const open = on2 || this._autoOpen;
     let body = "";
@@ -90835,7 +90836,7 @@ var HAPowerSaveCard = class extends HTMLElement {
         <div class="lbl ld-l">S\xE5dan bliver det</div>${this._autoChart(now, T2, slots, bands)}`;
     }
     const more = on2 ? "" : `<button class="lnk amore" data-act="auto-open" aria-expanded="${open}">${open ? "Skjul gr\xE6nser og graf" : "Vis gr\xE6nser og hvad den ville g\xF8re"}<ha-icon icon="mdi:chevron-${open ? "up" : "down"}"></ha-icon></button>`;
-    const html = `<div class="ah-h"><h3>Automatik</h3>${on2 ? `<em class="pill sm" style="--rt:${this._col(L.shown) || "var(--ra)"}"><i></i>${esc26(`Automatisk ${this._nmLow(L.shown)}`)} nu</em>` : ""}</div>${sw}${stat}${more}${body}`;
+    const html = `<div class="ah-h"><h3>Automatik</h3>${on2 ? `<em class="pill sm" style="--rt:${this._col(L.shown) || "var(--ra)"}"><i></i>${esc26(`Automatisk ${this._nmLow(L.shown)}`)} nu</em>` : ""}</div>${sw2}${stat}${more}${body}`;
     this._autoCache = { key: key2, html };
     return html;
   }
@@ -90879,14 +90880,14 @@ var HAPowerSaveCard = class extends HTMLElement {
       const r = partOnLevel(p, L.shown, mx, p.del === "l" ? light : null), amt = rowAmount(p);
       return { p, r, on: r.on, amt: r.on || amt?.kind === "sparet" ? amt : null };
     }), mode);
-    let fk = 0, sk = 0, fw = 0, sw = 0;
+    let fk = 0, sk = 0, fw = 0, sw2 = 0;
     const html = rows2.map(({ p, r, amt }) => {
       if (r.on) {
         fk += num11(p.forventet_kr) ?? 0;
         fw += num11(p.forventet_kwh) ?? 0;
       }
       sk += num11(p.sparet_kr) ?? 0;
-      sw += num11(p.sparet_kwh) ?? 0;
+      sw2 += num11(p.sparet_kwh) ?? 0;
       const st = live3 && r.on && p.status ? p.status : "";
       const tone3 = st ? p.tone === "ok" ? "ok" : p.tone === "wait" ? "wait" : "info" : "";
       const main = amt ? num11(amt.kr) >= 5e-3 ? money(amt.kr) : fmtKwh(amt.kwh) : "";
@@ -90897,7 +90898,7 @@ var HAPowerSaveCard = class extends HTMLElement {
         ${amt ? `<div class="amt ${amt.kind}"><b>${esc26(main)}</b><small>${esc26(sub2)}</small></div>` : ""}</div>`;
     }).join("");
     const bs = this._extra("besparelse") || {};
-    const tf = num11(bs.forventet_kr) ?? fk, tfw = num11(bs.forventet_kwh) ?? fw, ts = num11(bs.sparet_kr) ?? sk, tsw = num11(bs.sparet_kwh) ?? sw;
+    const tf = num11(bs.forventet_kr) ?? fk, tfw = num11(bs.forventet_kwh) ?? fw, ts = num11(bs.sparet_kr) ?? sk, tsw = num11(bs.sparet_kwh) ?? sw2;
     const cell = (label2, k, w, cls) => k >= 5e-3 || w >= 0.05 ? `<div class="pt ${cls}"><small>${label2}</small><b>${esc26(k >= 5e-3 ? `ca. ${money(k)}` : fmtKwh(w))}</b>${k >= 5e-3 && w >= 0.05 ? `<small>${esc26(fmtKwh(w))}</small>` : ""}</div>` : "";
     const tot = [cell(on2 ? "Forventet i perioden" : "Forventet n\xE6ste gang", tf, tfw, "forventet"), cell("Sparet i dag", ts, tsw, "sparet")].filter(Boolean).join("");
     const notes = Array.isArray(bs.linjer) ? bs.linjer.filter((x) => typeof x === "string" && x.trim()) : [];
@@ -90924,12 +90925,12 @@ var HAPowerSaveCard = class extends HTMLElement {
       const btn = canSkip && p.id && (p.kor || p.skip) ? this._skipBtn(p.id, skip) : "";
       return `<div class="pl ${skip ? "sk" : ""}"><div class="pl-h"><div><b>${esc26(up(dayWord5(now, p.s)))} ${esc26(span(p.s, p.e))}</b>${p.maks != null ? `<small>op til ${kr8(p.maks)} kr</small>` : ""}</div><div class="pl-r"><span class="chip ${tone3}">${esc26(txt)}</span>${btn}</div></div>${multi && !skip ? this._timeline(p) : ""}</div>`;
     }).join("") : `<p class="lead">${tm2.day ? "Ingen flere dyre timer i dag." : "Ingen dyre timer i dag eller i morgen."}</p>`;
-    const sw = (id, title, sub2) => {
+    const sw2 = (id, title, sub2) => {
       if (!id) return "";
       const on2 = this._v(id) === "on";
       return `<button class="sw ${on2 ? "on" : ""}" data-act="switch" data-entity="${esc26(id)}" role="switch" aria-checked="${on2}"><span><b>${esc26(title)}</b><small>${esc26(sub2)}</small></span><i></i></button>`;
     };
-    return `${lead}<div class="pls">${rows2}</div>${tm2.html}<div class="sws">${sw(c2.follow_plan, "F\xF8lg planen efter pris", "T\xE6nder og slukker selv i de dyre perioder")}${sw(c2.notify, "Besked dagen f\xF8r", "En besked, n\xE5r morgendagens priser kommer")}</div>`;
+    return `${lead}<div class="pls">${rows2}</div>${tm2.html}<div class="sws">${sw2(c2.follow_plan, "F\xF8lg planen efter pris", "T\xE6nder og slukker selv i de dyre perioder")}${sw2(c2.notify, "Besked dagen f\xF8r", "En besked, n\xE5r morgendagens priser kommer")}</div>`;
   }
   _skipBtn(id, skip) {
     return `<button class="btn sm" data-act="ps-skip" data-id="${esc26(id)}" data-v="${skip ? 0 : 1}"><ha-icon icon="${skip ? "mdi:play" : "mdi:skip-next"}"></ha-icon>${skip ? "K\xF8r alligevel" : "Spring over"}</button>`;
@@ -94129,9 +94130,9 @@ var HuaweiSolarPopup = class extends HTMLElement {
       seg.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === btn));
       this._mark(k, btn.dataset.v, seg.closest(".ctl"));
     }));
-    r.querySelectorAll("[data-sw]").forEach((sw) => sw.onclick = () => {
-      sw.classList.toggle("on");
-      this._mark(sw.dataset.sw, sw.classList.contains("on") ? "on" : "off", sw.closest(".ctl"));
+    r.querySelectorAll("[data-sw]").forEach((sw2) => sw2.onclick = () => {
+      sw2.classList.toggle("on");
+      this._mark(sw2.dataset.sw, sw2.classList.contains("on") ? "on" : "off", sw2.closest(".ctl"));
     });
     r.querySelectorAll("[data-num]").forEach((inp) => {
       inp.oninput = () => {
@@ -96978,7 +96979,7 @@ var IC2 = {
   power: '<path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>',
   tag: '<path d="M3.5 12V4h8l9 9-8 8z"/><circle cx="8" cy="8.5" r="1.4"/>'
 };
-var ico3 = (k, s = 18, sw = 1.6) => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC2[k] || ""}</svg>`;
+var ico3 = (k, s = 18, sw2 = 1.6) => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC2[k] || ""}</svg>`;
 function smooth(pts) {
   if (pts.length < 2) return "";
   let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
@@ -98838,7 +98839,7 @@ var HI = {
   power: '<path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>',
   back: '<path d="M10 7 5 12l5 5M5 12h14"/>'
 };
-var hi2 = (k, s = 18, sw = 1.6) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none" aria-hidden="true">${HI[k] || ""}</svg>`;
+var hi2 = (k, s = 18, sw2 = 1.6) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw2}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none" aria-hidden="true">${HI[k] || ""}</svg>`;
 
 // src/cards/th-home-card/config.js
 var ENTITY_SPEC3 = Object.freeze({
@@ -98979,7 +98980,7 @@ function stubConfig() {
 
 // src/cards/th-home-card/th-home-card.js
 var VH_VERSION = "3.0.0";
-var ico4 = (k, s = 18, sw = 1.6) => !HI[k] && typeof k === "string" && k.includes(":") ? `<ha-icon icon="${hesc(k)}" style="--mdc-icon-size:${s}px;width:${s}px;height:${s}px;display:block;flex:none"></ha-icon>` : hi2(k, s, sw);
+var ico4 = (k, s = 18, sw2 = 1.6) => !HI[k] && typeof k === "string" && k.includes(":") ? `<ha-icon icon="${hesc(k)}" style="--mdc-icon-size:${s}px;width:${s}px;height:${s}px;display:block;flex:none"></ha-icon>` : hi2(k, s, sw2);
 var NO_PRICE_CSS = "<style>@media(min-width:1101px){.klima,.sik{grid-column:span 2}}</style>";
 var EMPTY_ROOMS = '<div style="font-size:12px;color:var(--mut);padding:8px 2px">Ingen rum sat op \u2013 tilf\xF8j <b>rooms</b> i kortets konfiguration.</div>';
 var ThHomeCard = class extends HTMLElement {
@@ -99821,7 +99822,7 @@ var VI = {
   back: '<path d="M10 7 5 12l5 5M5 12h14"/>',
   update: '<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>'
 };
-var vi = (k, s = 18, sw = 1.6) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none" aria-hidden="true">${VI[k] || ""}</svg>`;
+var vi = (k, s = 18, sw2 = 1.6) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw2}" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex:none" aria-hidden="true">${VI[k] || ""}</svg>`;
 var COND = {
   "clear-night": ["Klart", "moon"],
   sunny: ["Sol", "sun"],
@@ -99845,7 +99846,7 @@ var cond = (c2, night) => {
 };
 
 // src/cards/th-pages/base.js
-var vico = (k, s = 18, sw = 1.6) => !VI[k] && typeof k === "string" && k.includes(":") ? `<ha-icon icon="${vesc(k)}" style="--mdc-icon-size:${s}px;width:${s}px;height:${s}px;display:block;flex:none"></ha-icon>` : vi(k, s, sw);
+var vico = (k, s = 18, sw2 = 1.6) => !VI[k] && typeof k === "string" && k.includes(":") ? `<ha-icon icon="${vesc(k)}" style="--mdc-icon-size:${s}px;width:${s}px;height:${s}px;display:block;flex:none"></ha-icon>` : vi(k, s, sw2);
 var VBase = class extends HTMLElement {
   /** Subclasses return their normalised config (see config.js). */
   static normalize(c2) {

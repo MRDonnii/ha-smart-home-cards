@@ -55,7 +55,7 @@ export function wantedLabel(info: AfterheatLevel): string | null {
 export const levelPercent = (value: number) => (clampLevel(value) / AFTERHEAT_LEVEL_MAX) * 100;
 
 /**
- * Afterheat valve opening in % (0..100). HAC1 drives the valve actuator with
+ * Afterheat valve opening in % (0..100, one decimal: the Pi publishes e.g. 14.6). HAC1 drives the valve actuator with
  * 0-10 V, one volt per level, so it is the HAC1 level × 10 (10 % per level).
  * Taken from the valve sensor (entities.afterheat_valve) when it has a value,
  * else the climate's `valve_percent` attribute, else `hac1_level` × 10. The
@@ -63,7 +63,7 @@ export const levelPercent = (value: number) => (clampLevel(value) / AFTERHEAT_LE
  */
 export function valvePercentOf(sensorValue: unknown, attributes?: Record<string, unknown>): number | null {
   const own = finite(sensorValue) ?? finite(attributes?.valve_percent);
-  if (own !== null) return Math.round(Math.min(100, Math.max(0, own)));
+  if (own !== null) return Math.round(Math.min(100, Math.max(0, own)) * 10) / 10;
   const level = finite(attributes?.hac1_level);
   return level === null ? null : Math.round(clampLevel(level)) * 10;
 }
@@ -78,9 +78,12 @@ export interface AfterheatReadbackInput {
   lockout: boolean;
 }
 
+/** One decimal with a Danish comma, e.g. 14.6 -> "14,6", 20 -> "20,0". */
+export const formatValvePercent = (value: number) => value.toFixed(1).replace(".", ",");
+
 /** Text of the "Ekstern eftervarme" readback: the valve opening and the HAC1 level. */
 export function afterheatReadback({ valvePercent, level, controlActive, heating, lockout }: AfterheatReadbackInput): { value: string; note: string } {
-  const value = valvePercent !== null ? `Ventilåbning ${valvePercent} %` : heating ? "Aktiv" : lockout ? "Spærret" : "Ikke aktiv";
+  const value = valvePercent !== null ? `Ventilåbning ${formatValvePercent(valvePercent)} %` : heating ? "Aktiv" : lockout ? "Spærret" : "Ikke aktiv";
   const step = level !== null ? clampLevel(Math.round(level)) : valvePercent !== null ? Math.round(valvePercent / 10) : null;
   const note = lockout ? "Sommerstop: ude ≥ 15 °C"
     : step !== null ? `HAC1 trin ${step}/${AFTERHEAT_LEVEL_MAX}${controlActive === "pi" ? " · Pi styrer" : ""}`

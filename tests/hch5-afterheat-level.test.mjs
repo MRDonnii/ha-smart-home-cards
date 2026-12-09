@@ -100,13 +100,15 @@ console.log("Validated HCH5 afterheat level");
   assert.equal(valvePercentOf("unknown", { hac1_level: null }), null);
   assert.equal(valvePercentOf(undefined, undefined), null);
   assert.equal(valvePercentOf(130, {}), 100);
+  assert.equal(valvePercentOf("14.64", {}), 14.6);
 
   assert.deepEqual(afterheatReadback({ valvePercent: 20, level: 2, controlActive: "pi", heating: true, lockout: false }),
-    { value: "Ventilåbning 20 %", note: "HAC1 trin 2/10 · Pi styrer" });
+    { value: "Ventilåbning 20,0 %", note: "HAC1 trin 2/10 · Pi styrer" });
   assert.deepEqual(afterheatReadback({ valvePercent: 30, level: null, controlActive: "native", heating: true, lockout: false }),
-    { value: "Ventilåbning 30 %", note: "HAC1 trin 3/10" });
+    { value: "Ventilåbning 30,0 %", note: "HAC1 trin 3/10" });
   assert.deepEqual(afterheatReadback({ valvePercent: 0, level: 0, controlActive: "native", heating: false, lockout: true }),
-    { value: "Ventilåbning 0 %", note: "Sommerstop: ude ≥ 15 °C" });
+    { value: "Ventilåbning 0,0 %", note: "Sommerstop: ude ≥ 15 °C" });
+  assert.equal(afterheatReadback({ valvePercent: 14.6, level: null, heating: true, lockout: false }).value, "Ventilåbning 14,6 %");
   // Older integrations without level or valve keep the old texts.
   assert.deepEqual(afterheatReadback({ valvePercent: null, level: null, heating: true, lockout: false }),
     { value: "Aktiv", note: "Kun setpunkt styres" });

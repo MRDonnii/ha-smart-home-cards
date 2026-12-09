@@ -1,4 +1,4 @@
-const VERSION = "0.7.8";
+const VERSION = "0.7.9";
 
 const ENTITY_FIELDS = [
   ["outdoor_temperature", "Udeluft"], ["supply_temperature", "Indblæsning"],
@@ -227,10 +227,10 @@ class HAVentilationCard extends HTMLElement {
     return entity && !["unknown", "unavailable", ""].includes(entity.state) ? entity : undefined;
   }
 
-  _number(key, suffix = "", digits = 0) {
+  _number(key, suffix = "", digits = 0, minDigits = 0) {
     const value = Number(this._state(key)?.state);
     const language = this._hass?.locale?.language || this._hass?.language || "en";
-    return Number.isFinite(value) ? `${value.toLocaleString(language, { maximumFractionDigits: digits })}${suffix}` : "—";
+    return Number.isFinite(value) ? `${value.toLocaleString(language, { minimumFractionDigits: minDigits, maximumFractionDigits: digits })}${suffix}` : "—";
   }
 
   _recoveryValue() {
@@ -490,7 +490,7 @@ class HAVentilationCard extends HTMLElement {
       <div class="reason"><small>EFFEKTIV ÅRSAG</small><strong>${this._escape(reason)}</strong></div>
       <div class="feature-grid">
         <div class="feature"><small>SMART AUTO</small><div class="smart-grid"><span>Højeste CO₂ <b>${this._number("highest_co2", " ppm")} · ${this._entityValue("highest_co2_room")}</b></span><span>Højeste RH <b>${this._number("highest_rh", "%", 1)} · ${this._entityValue("highest_rh_room")}</b></span><span>Styrende rum <b>${this._entityValue("controlling_room")}</b></span></div></div>
-        <div class="feature"><small>EFTERVARME</small><div class="climate-control"><button data-climate-delta="-1">−</button><div><b>${Number.isFinite(target) ? `${target.toLocaleString("da-DK")}°` : "—"}</b><span>${Number.isFinite(current) ? `${current.toLocaleString("da-DK", { maximumFractionDigits: 1 })}°` : "—"} · ${heating ? "Varmer" : "Inaktiv"}</span></div><button data-climate-delta="1">+</button></div><div class="subline">Ventil ${this._number("afterheat_valve", "%")} · før ${this._number("afterheat_before", "°", 1)} · frost ${this._number("afterheat_frost", "°", 1)}</div></div>
+        <div class="feature"><small>EFTERVARME</small><div class="climate-control"><button data-climate-delta="-1">−</button><div><b>${Number.isFinite(target) ? `${target.toLocaleString("da-DK")}°` : "—"}</b><span>${Number.isFinite(current) ? `${current.toLocaleString("da-DK", { maximumFractionDigits: 1 })}°` : "—"} · ${heating ? "Varmer" : "Inaktiv"}</span></div><button data-climate-delta="1">+</button></div><div class="subline">Ventil ${this._number("afterheat_valve", " %", 1, 1)} · før ${this._number("afterheat_before", "°", 1)} · frost ${this._number("afterheat_frost", "°", 1)}</div></div>
         <div class="feature"><small>PEJS</small><div class="segmented fireplace-buttons">${[["Slukket","FRA"],["15 min","15 MIN"],["30 min","30 MIN"]].map(([value,label]) => `<button data-fireplace="${value}" class="${fireplace === value ? "active" : ""}">${label}</button>`).join("")}</div><div class="subline">Resterende ${this._number("fireplace_remaining", " s")}</div></div>
       </div>
       <details class="advanced"><summary>Avanceret · profiler og Auto-indstillinger</summary><div class="advanced-grid"><div><h3>Fanprofiler</h3>${profileRows}</div><div><h3>Auto-indstillinger</h3>${settingKeys.map(([key,label]) => this._numberControl(key,label)).join("")}</div></div></details>

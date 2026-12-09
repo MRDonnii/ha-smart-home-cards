@@ -11,7 +11,7 @@ import { enterStatus, enterSummary, lateSummary, redrawSummary } from "./entry.j
 
 const AC_MODES = { off: ["Fra", "mdi:power"], heat: ["Varme", "mdi:heat-pump-outline"], cool: ["Køl", "mdi:snowflake"], heat_cool: ["Auto", "mdi:sun-snowflake-variant"], auto: ["Auto", "mdi:thermostat-auto"], dry: ["Tør", "mdi:water-percent"], fan_only: ["Blæs", "mdi:fan"] };
 const AC_FANS = { auto: "Auto", low: "Lav", medium: "Mellem", high: "Høj", silent: "Stille", turbo: "Turbo", quiet: "Stille" };
-const VERSION = "1.9.1";
+const VERSION = "1.9.2";
 
 const PRESETS = {
   "home_energy": {
@@ -935,7 +935,7 @@ class HaHomeStatusCard extends HTMLElement {
     const sp = Number.isFinite(target) ? target : this.number(cfg.after_heater_setpoint_entity);
     const spText = Number.isFinite(sp) ? this.fmt(sp, Number.isInteger(sp) ? 0 : 1) : "";
     const valve = optional(cfg.after_heater_valve_entity);
-    const valveText = Number.isFinite(valve) ? `${this.fmt(valve, 0)} %` : "";
+    const valveText = Number.isFinite(valve) ? `${valve.toLocaleString("da-DK", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %` : "";
     const heating = this.on(cfg.after_heater_active_entity);
     const rec = this.number(cfg.recovery_entity);
     const chips = [
