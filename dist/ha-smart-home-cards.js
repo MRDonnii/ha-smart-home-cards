@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.458 */
+/* MRDonnii Smart Home Cards v0.5.459 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -48787,11 +48787,16 @@ var V3PhotoFxController = class {
     this.particles = [];
     this.raf = 0;
     this.last = 0;
+    this.skyPhase = 0;
+    this.flash = 0;
+    this.nextFlash = 0;
     this.key = "";
     this.active = false;
     this.cat = "";
+    this.cond = "";
     this.night = false;
     this.seasonal = true;
+    this.windMs = 3;
     this._onVis = () => {
       if (document.hidden) this.stop();
       else if (this.active) this.start();
@@ -48812,17 +48817,22 @@ var V3PhotoFxController = class {
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
     this._rebuild();
+    if (this.active && !document.hidden) this.start();
   }
-  configure({ cat = "", night = false, seasonal = true, active: active2 = true } = {}) {
-    const k = `${cat}|${Boolean(night)}|${Boolean(seasonal)}|${Boolean(active2)}`;
+  configure({ cat = "", cond: cond2 = "", night = false, seasonal = true, windMs = 3, active: active2 = true } = {}) {
+    const wRound = Math.round(Math.max(0, Math.min(25, Number(windMs) || 0)) * 2) / 2;
+    const k = `${cat}|${cond2}|${Boolean(night)}|${Boolean(seasonal)}|${wRound}|${Boolean(active2)}`;
     if (k === this.key) return;
+    const rebuildNeeded = cat !== this.cat || cond2 !== this.cond || Boolean(night) !== this.night || Boolean(seasonal) !== this.seasonal || Boolean(active2) !== this.active;
     this.key = k;
     this.cat = cat;
+    this.cond = cond2;
     this.night = Boolean(night);
     this.seasonal = Boolean(seasonal);
+    this.windMs = wRound;
     this.active = Boolean(active2);
-    this._rebuild();
-    if (this.active && this.particles.length && !document.hidden) this.start();
+    if (rebuildNeeded || !this.particles.length) this._rebuild();
+    if (this.active && !document.hidden) this.start();
     else {
       this.stop();
       this.ctx?.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -48835,33 +48845,44 @@ var V3PhotoFxController = class {
     }
     const p = [], w = this.w, h = this.h;
     const density = (perPx, cap3) => Math.min(cap3, Math.max(4, Math.round(w * h / perPx)));
-    if (this.cat === "rain" || this.cat === "storm") {
-      const heavy = this.cat === "storm";
+    const c2 = this.cond || this.cat;
+    const isRain = this.cat === "rain" || this.cat === "storm" || /rain|pouring|lightning|sleet/.test(c2);
+    const isSnow = this.cat === "snow" || /snow|hail/.test(c2);
+    const isFog = this.cat === "fog" || /fog/.test(c2);
+    if (isRain) {
+      const heavy = this.cat === "storm" || /pouring/.test(c2);
       const addRain = (cnt, spMin, spR, lenMin, lenR, opMin, opR) => {
-        for (let i = 0; i < cnt; i++) p.push({ kind: "rain", x: Math.random() * w, y: Math.random() * h, len: lenMin + Math.random() * lenR, speed: spMin + Math.random() * spR, drift: 1.15, opacity: opMin + Math.random() * opR });
+        for (let i = 0; i < cnt; i++) p.push({ kind: "rain", x: Math.random() * w, y: Math.random() * h, len: lenMin + Math.random() * lenR, speed: spMin + Math.random() * spR, drift: 1, opacity: opMin + Math.random() * opR });
       };
-      addRain(density(heavy ? 3200 : 4800, heavy ? 68 : 46), heavy ? 4.8 : 3.8, 2.8, 10, 9, 0.08, 0.09);
-      addRain(density(heavy ? 4500 : 6800, heavy ? 48 : 32), heavy ? 7 : 5.6, 3.6, 14, 12, 0.14, 0.16);
-    } else if (this.cat === "snow") {
-      for (let i = 0; i < density(4200, 46); i++) p.push({ kind: "snow", x: Math.random() * w, y: Math.random() * h, r: 0.8 + Math.random() * 1.1, speed: 0.25 + Math.random() * 0.4, drift: Math.random() * 0.45 - 0.225, sway: Math.random() * 6.28, opacity: 0.22 + Math.random() * 0.26 });
-      for (let i = 0; i < density(11e3, 14); i++) p.push({ kind: "snowBokeh", x: Math.random() * w, y: Math.random() * h, r: 5 + Math.random() * 9, speed: 0.48 + Math.random() * 0.55, drift: Math.random() * 0.4 - 0.2, sway: Math.random() * 6.28, opacity: 0.12 + Math.random() * 0.15 });
+      addRain(density(heavy ? 2600 : 3800, heavy ? 85 : 58), heavy ? 5.2 : 4.2, 2.8, 12, 10, 0.14, 0.14);
+      addRain(density(heavy ? 3600 : 5400, heavy ? 60 : 42), heavy ? 7.6 : 6.2, 3.6, 16, 14, 0.24, 0.22);
+    }
+    if (isSnow) {
+      for (let i = 0; i < density(3200, 60); i++) p.push({ kind: "snow", x: Math.random() * w, y: Math.random() * h, r: 0.9 + Math.random() * 1.3, speed: 0.3 + Math.random() * 0.45, drift: Math.random() * 0.45 - 0.225, sway: Math.random() * 6.28, opacity: 0.3 + Math.random() * 0.32 });
+      for (let i = 0; i < density(8500, 18); i++) p.push({ kind: "snowBokeh", x: Math.random() * w, y: Math.random() * h, r: 6 + Math.random() * 10, speed: 0.55 + Math.random() * 0.6, drift: Math.random() * 0.4 - 0.2, sway: Math.random() * 6.28, opacity: 0.16 + Math.random() * 0.18 });
+    }
+    if (isFog) {
+      for (let i = 0; i < 6; i++) {
+        p.push({ kind: "wisp", x: Math.random() * w, y: h * (0.45 + Math.random() * 0.45), rx: w * (0.24 + Math.random() * 0.22), ry: h * (0.2 + Math.random() * 0.16), speed: 0.1 + Math.random() * 0.14, opacity: 0.14 + Math.random() * 0.1, rgb: "212,202,188" });
+      }
     }
     if (this.night) {
-      const driftCount = this.cat === "rain" || this.cat === "storm" || this.cat === "cloudy" ? 5 : 3;
+      const driftCount = isRain || this.cat === "cloudy" || this.cat === "windy" ? 7 : 5;
       for (let i = 0; i < driftCount; i++) {
+        const dark = i % 2 === 1;
         p.push({
           kind: "wisp",
-          x: Math.random() * w,
-          y: h * (0.12 + i / driftCount * 0.55),
-          rx: w * (0.18 + Math.random() * 0.2),
-          ry: h * (0.16 + Math.random() * 0.16),
-          speed: 0.08 + Math.random() * 0.14,
-          opacity: this.cat === "rain" || this.cat === "storm" ? 0.06 + Math.random() * 0.06 : 0.05 + Math.random() * 0.06,
-          rgb: this.cat === "rain" || this.cat === "storm" ? "148,162,184" : "232,204,166"
+          x: i / driftCount * w + Math.random() * 60,
+          y: h * (0.1 + i / driftCount * 0.58),
+          rx: w * (0.2 + Math.random() * 0.22),
+          ry: h * (0.18 + Math.random() * 0.18),
+          speed: (dark ? 0.16 : 0.11) + Math.random() * 0.14,
+          opacity: dark ? 0.24 : isRain ? 0.11 : 0.1,
+          rgb: dark ? "10,9,8" : isRain ? "158,176,204" : "238,210,170"
         });
       }
-      if (this.cat === "sunny" || this.cat === "clear" || this.cat === "partly") {
-        for (let i = 0; i < 22; i++) {
+      if (this.cat === "sunny" || this.cat === "clear" || this.cat === "partly" || !isRain) {
+        for (let i = 0; i < (isRain ? 0 : 26); i++) {
           p.push({ kind: "star", x: Math.random() * w, y: Math.random() * h * 0.72, r: 0.6 + Math.random() * 1.1, phase: Math.random() * 6.28, speed: 0.014 + Math.random() * 0.02 });
         }
       }
@@ -48886,7 +48907,7 @@ var V3PhotoFxController = class {
     this.particles = p;
   }
   start() {
-    if (this.raf || !this.active || !this.particles.length) return;
+    if (this.raf || !this.active) return;
     this.last = performance.now();
     const tick2 = (now) => {
       this.raf = 0;
@@ -48995,33 +49016,36 @@ var V3PhotoFxController = class {
     if (!ctx || !w || !h) return;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
+    const windK = 0.45 + Math.min(18, this.windMs) * 0.17;
+    this.skyPhase += dt * 0.16 * windK;
     if (this.night) {
       const skyKey = v3PhotoSkyKey(this.cat, "night");
       const skyImg = getSkyImg(skyKey);
       if (skyImg && skyImg.complete && skyImg.naturalWidth > 0) {
-        const driftX = Math.sin(now * 18e-5) * 18;
-        const scale2 = Math.max((w + 44) / skyImg.naturalWidth, (h + 16) / skyImg.naturalHeight);
+        const driftX = Math.sin(this.skyPhase) * 24;
+        const scale2 = Math.max((w + 56) / skyImg.naturalWidth, (h + 16) / skyImg.naturalHeight);
         const dw = skyImg.naturalWidth * scale2, dh = skyImg.naturalHeight * scale2;
         const dx = (w - dw) / 2 + driftX, dy = (h - dh) * 0.28;
         ctx.globalAlpha = 0.96;
         ctx.drawImage(skyImg, dx, dy, dw, dh);
-        const pulse = 0.06 + 0.04 * Math.sin(now * 55e-5);
+        const pulse = 0.09 + 0.06 * Math.sin(now * 65e-5);
         const gx = skyKey === "clearMoon" ? w * 0.78 : w * 0.5;
         const gy = h * 0.34;
         ctx.globalAlpha = pulse;
-        ctx.drawImage(glowSprite(skyKey === "rainClouds" ? "165,182,210" : "240,206,154"), gx - w * 0.35, gy - h * 0.65, w * 0.7, h * 1.3);
+        ctx.drawImage(glowSprite(skyKey === "rainClouds" ? "170,190,218" : "244,210,158"), gx - w * 0.38, gy - h * 0.7, w * 0.76, h * 1.4);
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, "rgba(6,5,5,0.12)");
-        g.addColorStop(1, "rgba(6,5,5,0.46)");
+        g.addColorStop(0, "rgba(6,5,5,0.10)");
+        g.addColorStop(1, "rgba(6,5,5,0.44)");
         ctx.globalAlpha = 1;
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
       }
     }
     const step = Math.min(3.5, Math.max(0.25, dt * 60));
+    const rainWind = 0.7 + Math.min(16, this.windMs) * 0.14;
     for (const p of this.particles) {
       if (p.kind === "wisp") {
-        p.x += p.speed * step;
+        p.x += p.speed * windK * step;
         if (p.x - p.rx > w) p.x = -p.rx;
         ctx.globalAlpha = p.opacity;
         ctx.drawImage(glowSprite(p.rgb), p.x - p.rx, p.y - p.ry, p.rx * 2, p.ry * 2);
@@ -49033,20 +49057,21 @@ var V3PhotoFxController = class {
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
       } else if (p.kind === "rain") {
+        const dr = p.drift * rainWind;
         ctx.globalAlpha = p.opacity;
-        ctx.strokeStyle = "rgba(218,224,234,0.85)";
-        ctx.lineWidth = 1.05;
+        ctx.strokeStyle = "rgba(222,228,238,0.88)";
+        ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - p.drift * 2, p.y + p.len);
+        ctx.lineTo(p.x - dr * 2.2, p.y + p.len);
         ctx.stroke();
         p.y += p.speed * step;
-        p.x -= p.drift * step;
+        p.x -= dr * step;
         if (p.y > h) {
           p.y = -p.len;
           p.x = Math.random() * w;
         }
-        if (p.x < -10) p.x = w + 10;
+        if (p.x < -14) p.x = w + 14;
       } else if (p.kind === "snow") {
         ctx.globalAlpha = p.opacity;
         ctx.fillStyle = "#f2eee8";
@@ -49055,7 +49080,7 @@ var V3PhotoFxController = class {
         ctx.fill();
         p.sway += 0.02 * step;
         p.y += p.speed * step;
-        p.x += (p.drift + Math.sin(p.sway) * 0.35) * step;
+        p.x += (p.drift + windK * 0.18 + Math.sin(p.sway) * 0.35) * step;
         if (p.y > h) {
           p.y = -p.r;
           p.x = Math.random() * w;
@@ -49065,7 +49090,7 @@ var V3PhotoFxController = class {
       } else if (p.kind === "snowBokeh") {
         p.sway += 0.015 * step;
         p.y += p.speed * step;
-        p.x += (p.drift + Math.sin(p.sway) * 0.45) * step;
+        p.x += (p.drift + windK * 0.22 + Math.sin(p.sway) * 0.45) * step;
         ctx.globalAlpha = p.opacity;
         ctx.drawImage(glowSprite("245,238,228"), p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
         if (p.y > h + p.r) {
@@ -51249,7 +51274,11 @@ HAHomeHeaderCard.prototype._photoFxAttach = function() {
   if (canvas && !this._pfx) this._pfx = new V3PhotoFxController(canvas);
   if (this._pfx) {
     const still2 = this._config?.animation === false || typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this._pfx.configure({ cat: this._v3Category(), night: this._v3TimeOfDay() === "night", seasonal: this._config?.seasonal_decor !== false, active: !still2 && this._config?.show_weather_fx !== false });
+    const wa = this._e(this._config?.weather)?.attributes || {};
+    const unit = String(wa.wind_speed_unit || "km/h").toLowerCase();
+    let ws = Number(wa.wind_speed) || 0;
+    ws = unit.includes("km") ? ws / 3.6 : unit.includes("mph") ? ws * 0.447 : unit.includes("kn") ? ws * 0.514 : ws;
+    this._pfx.configure({ cat: this._v3Category(), cond: this._condition(), night: this._v3TimeOfDay() === "night", seasonal: this._config?.seasonal_decor !== false, windMs: ws, active: !still2 && this._config?.show_weather_fx !== false });
   }
 };
 {

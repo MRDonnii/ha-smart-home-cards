@@ -91,9 +91,10 @@ export class V3PhotoFxController {
     this.ctx = canvas.getContext("2d");
     this.w = 0; this.h = 0; this.dpr = 1;
     this.particles = [];
-    this.raf = 0; this.last = 0;
+    this.raf = 0; this.last = 0; this.skyPhase = 0;
+    this.flash = 0; this.nextFlash = 0;
     this.key = ""; this.active = false;
-    this.cat = ""; this.night = false; this.seasonal = true;
+    this.cat = ""; this.cond = ""; this.night = false; this.seasonal = true; this.windMs = 3;
     this._onVis = () => { if (document.hidden) this.stop(); else if (this.active) this.start(); };
     document.addEventListener("visibilitychange", this._onVis);
     this._ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => this.resize()) : null;
@@ -111,15 +112,18 @@ export class V3PhotoFxController {
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
     this._rebuild();
+    if (this.active && !document.hidden) this.start();
   }
 
-  configure({ cat = "", night = false, seasonal = true, active = true } = {}) {
-    const k = `${cat}|${Boolean(night)}|${Boolean(seasonal)}|${Boolean(active)}`;
+  configure({ cat = "", cond = "", night = false, seasonal = true, windMs = 3, active = true } = {}) {
+    const wRound = Math.round(Math.max(0, Math.min(25, Number(windMs) || 0)) * 2) / 2;
+    const k = `${cat}|${cond}|${Boolean(night)}|${Boolean(seasonal)}|${wRound}|${Boolean(active)}`;
     if (k === this.key) return;
+    const rebuildNeeded = cat !== this.cat || cond !== this.cond || Boolean(night) !== this.night || Boolean(seasonal) !== this.seasonal || Boolean(active) !== this.active;
     this.key = k;
-    this.cat = cat; this.night = Boolean(night); this.seasonal = Boolean(seasonal); this.active = Boolean(active);
-    this._rebuild();
-    if (this.active && this.particles.length && !document.hidden) this.start();
+    this.cat = cat; this.cond = cond; this.night = Boolean(night); this.seasonal = Boolean(seasonal); this.windMs = wRound; this.active = Boolean(active);
+    if (rebuildNeeded || !this.particles.length) this._rebuild();
+    if (this.active && !document.hidden) this.start();
     else { this.stop(); this.ctx?.clearRect(0, 0, this.canvas.width, this.canvas.height); }
   }
 
@@ -128,35 +132,47 @@ export class V3PhotoFxController {
     const p = [], w = this.w, h = this.h;
     const density = (perPx, cap) => Math.min(cap, Math.max(4, Math.round((w * h) / perPx)));
 
-    if (this.cat === "rain" || this.cat === "storm") {
-      const heavy = this.cat === "storm";
+    const c = this.cond || this.cat;
+    const isRain = this.cat === "rain" || this.cat === "storm" || /rain|pouring|lightning|sleet/.test(c);
+    const isSnow = this.cat === "snow" || /snow|hail/.test(c);
+    const isFog = this.cat === "fog" || /fog/.test(c);
+
+    if (isRain) {
+      const heavy = this.cat === "storm" || /pouring/.test(c);
       const addRain = (cnt, spMin, spR, lenMin, lenR, opMin, opR) => {
-        for (let i = 0; i < cnt; i++) p.push({ kind: "rain", x: Math.random() * w, y: Math.random() * h, len: lenMin + Math.random() * lenR, speed: spMin + Math.random() * spR, drift: 1.15, opacity: opMin + Math.random() * opR });
+        for (let i = 0; i < cnt; i++) p.push({ kind: "rain", x: Math.random() * w, y: Math.random() * h, len: lenMin + Math.random() * lenR, speed: spMin + Math.random() * spR, drift: 1.0, opacity: opMin + Math.random() * opR });
       };
-      addRain(density(heavy ? 3200 : 4800, heavy ? 68 : 46), heavy ? 4.8 : 3.8, 2.8, 10, 9, 0.08, 0.09);
-      addRain(density(heavy ? 4500 : 6800, heavy ? 48 : 32), heavy ? 7.0 : 5.6, 3.6, 14, 12, 0.14, 0.16);
-    } else if (this.cat === "snow") {
-      for (let i = 0; i < density(4200, 46); i++) p.push({ kind: "snow", x: Math.random() * w, y: Math.random() * h, r: 0.8 + Math.random() * 1.1, speed: 0.25 + Math.random() * 0.4, drift: Math.random() * 0.45 - 0.225, sway: Math.random() * 6.28, opacity: 0.22 + Math.random() * 0.26 });
-      for (let i = 0; i < density(11000, 14); i++) p.push({ kind: "snowBokeh", x: Math.random() * w, y: Math.random() * h, r: 5 + Math.random() * 9, speed: 0.48 + Math.random() * 0.55, drift: Math.random() * 0.4 - 0.2, sway: Math.random() * 6.28, opacity: 0.12 + Math.random() * 0.15 });
+      addRain(density(heavy ? 2600 : 3800, heavy ? 85 : 58), heavy ? 5.2 : 4.2, 2.8, 12, 10, 0.14, 0.14);
+      addRain(density(heavy ? 3600 : 5400, heavy ? 60 : 42), heavy ? 7.6 : 6.2, 3.6, 16, 14, 0.24, 0.22);
+    }
+    if (isSnow) {
+      for (let i = 0; i < density(3200, 60); i++) p.push({ kind: "snow", x: Math.random() * w, y: Math.random() * h, r: 0.9 + Math.random() * 1.3, speed: 0.30 + Math.random() * 0.45, drift: Math.random() * 0.45 - 0.225, sway: Math.random() * 6.28, opacity: 0.30 + Math.random() * 0.32 });
+      for (let i = 0; i < density(8500, 18); i++) p.push({ kind: "snowBokeh", x: Math.random() * w, y: Math.random() * h, r: 6 + Math.random() * 10, speed: 0.55 + Math.random() * 0.60, drift: Math.random() * 0.4 - 0.2, sway: Math.random() * 6.28, opacity: 0.16 + Math.random() * 0.18 });
+    }
+    if (isFog) {
+      for (let i = 0; i < 6; i++) {
+        p.push({ kind: "wisp", x: Math.random() * w, y: h * (0.45 + Math.random() * 0.45), rx: w * (0.24 + Math.random() * 0.22), ry: h * (0.20 + Math.random() * 0.16), speed: 0.10 + Math.random() * 0.14, opacity: 0.14 + Math.random() * 0.10, rgb: "212,202,188" });
+      }
     }
 
     if (this.night) {
-      // Bløde, langsomt drivende sky-slør og varme månegløds-skyer hen over den fotorealistiske baggrund
-      const driftCount = (this.cat === "rain" || this.cat === "storm" || this.cat === "cloudy") ? 5 : 3;
+      // Drivende månebelyste sky-slør og mørke sky-skyggebanker (fart skaleres direkte af vindhastigheden!)
+      const driftCount = (isRain || this.cat === "cloudy" || this.cat === "windy") ? 7 : 5;
       for (let i = 0; i < driftCount; i++) {
+        const dark = i % 2 === 1;
         p.push({
           kind: "wisp",
-          x: Math.random() * w,
-          y: h * (0.12 + (i / driftCount) * 0.55),
-          rx: w * (0.18 + Math.random() * 0.20),
-          ry: h * (0.16 + Math.random() * 0.16),
-          speed: 0.08 + Math.random() * 0.14,
-          opacity: (this.cat === "rain" || this.cat === "storm") ? (0.06 + Math.random() * 0.06) : (0.05 + Math.random() * 0.06),
-          rgb: (this.cat === "rain" || this.cat === "storm") ? "148,162,184" : "232,204,166"
+          x: (i / driftCount) * w + Math.random() * 60,
+          y: h * (0.10 + (i / driftCount) * 0.58),
+          rx: w * (0.20 + Math.random() * 0.22),
+          ry: h * (0.18 + Math.random() * 0.18),
+          speed: (dark ? 0.16 : 0.11) + Math.random() * 0.14,
+          opacity: dark ? 0.24 : (isRain ? 0.11 : 0.10),
+          rgb: dark ? "10,9,8" : (isRain ? "158,176,204" : "238,210,170")
         });
       }
-      if (this.cat === "sunny" || this.cat === "clear" || this.cat === "partly") {
-        for (let i = 0; i < 22; i++) {
+      if (this.cat === "sunny" || this.cat === "clear" || this.cat === "partly" || !isRain) {
+        for (let i = 0; i < (isRain ? 0 : 26); i++) {
           p.push({ kind: "star", x: Math.random() * w, y: Math.random() * h * 0.72, r: 0.6 + Math.random() * 1.1, phase: Math.random() * 6.28, speed: 0.014 + Math.random() * 0.02 });
         }
       }
@@ -182,7 +198,7 @@ export class V3PhotoFxController {
   }
 
   start() {
-    if (this.raf || !this.active || !this.particles.length) return;
+    if (this.raf || !this.active) return;
     this.last = performance.now();
     const tick = (now) => {
       this.raf = 0;
@@ -265,36 +281,40 @@ export class V3PhotoFxController {
     if (!ctx || !w || !h) return;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    // Tegn den fotorealistiske nattehimmel med levende, blød horisontal drift + varm vejrtrækning
+    // Vind-skalering: stille vejr = rolig drift (0.5x), blæsevejr = tydeligt hurtigere skyer & skrå regn/sne (op til ~3.5x)
+    const windK = 0.45 + Math.min(18, this.windMs) * 0.17;
+    this.skyPhase += dt * 0.16 * windK;
+    // Tegn den fotorealistiske nattehimmel med levende, vindstyret drift + varm baggrundsbelysning
     if (this.night) {
       const skyKey = v3PhotoSkyKey(this.cat, "night");
       const skyImg = getSkyImg(skyKey);
       if (skyImg && skyImg.complete && skyImg.naturalWidth > 0) {
-        const driftX = Math.sin(now * 0.00018) * 18;
-        const scale = Math.max((w + 44) / skyImg.naturalWidth, (h + 16) / skyImg.naturalHeight);
+        const driftX = Math.sin(this.skyPhase) * 24;
+        const scale = Math.max((w + 56) / skyImg.naturalWidth, (h + 16) / skyImg.naturalHeight);
         const dw = skyImg.naturalWidth * scale, dh = skyImg.naturalHeight * scale;
         const dx = (w - dw) / 2 + driftX, dy = (h - dh) * 0.28;
         ctx.globalAlpha = 0.96;
         ctx.drawImage(skyImg, dx, dy, dw, dh);
-        // Subtil, levende pulserende varm måneglød i baggrunden
-        const pulse = 0.06 + 0.04 * Math.sin(now * 0.00055);
+        // Levende pulserende varm baggrundsbelysning bag skyerne
+        const pulse = 0.09 + 0.06 * Math.sin(now * 0.00065);
         const gx = skyKey === "clearMoon" ? w * 0.78 : w * 0.50;
         const gy = h * 0.34;
         ctx.globalAlpha = pulse;
-        ctx.drawImage(glowSprite(skyKey === "rainClouds" ? "165,182,210" : "240,206,154"), gx - w * 0.35, gy - h * 0.65, w * 0.70, h * 1.30);
+        ctx.drawImage(glowSprite(skyKey === "rainClouds" ? "170,190,218" : "244,210,158"), gx - w * 0.38, gy - h * 0.70, w * 0.76, h * 1.40);
         // Blød mørk gradient så header-teksten altid står knivskarpt
         const g = ctx.createLinearGradient(0, 0, 0, h);
-        g.addColorStop(0, "rgba(6,5,5,0.12)");
-        g.addColorStop(1, "rgba(6,5,5,0.46)");
+        g.addColorStop(0, "rgba(6,5,5,0.10)");
+        g.addColorStop(1, "rgba(6,5,5,0.44)");
         ctx.globalAlpha = 1;
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
       }
     }
     const step = Math.min(3.5, Math.max(0.25, dt * 60));
+    const rainWind = 0.7 + Math.min(16, this.windMs) * 0.14;
     for (const p of this.particles) {
       if (p.kind === "wisp") {
-        p.x += p.speed * step;
+        p.x += p.speed * windK * step;
         if (p.x - p.rx > w) p.x = -p.rx;
         ctx.globalAlpha = p.opacity;
         ctx.drawImage(glowSprite(p.rgb), p.x - p.rx, p.y - p.ry, p.rx * 2, p.ry * 2);
@@ -304,20 +324,21 @@ export class V3PhotoFxController {
         ctx.fillStyle = "#f4ecdf";
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
       } else if (p.kind === "rain") {
-        ctx.globalAlpha = p.opacity; ctx.strokeStyle = "rgba(218,224,234,0.85)"; ctx.lineWidth = 1.05;
-        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.drift * 2, p.y + p.len); ctx.stroke();
-        p.y += p.speed * step; p.x -= p.drift * step;
+        const dr = p.drift * rainWind;
+        ctx.globalAlpha = p.opacity; ctx.strokeStyle = "rgba(222,228,238,0.88)"; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - dr * 2.2, p.y + p.len); ctx.stroke();
+        p.y += p.speed * step; p.x -= dr * step;
         if (p.y > h) { p.y = -p.len; p.x = Math.random() * w; }
-        if (p.x < -10) p.x = w + 10;
+        if (p.x < -14) p.x = w + 14;
       } else if (p.kind === "snow") {
         ctx.globalAlpha = p.opacity; ctx.fillStyle = "#f2eee8";
         ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-        p.sway += 0.02 * step; p.y += p.speed * step; p.x += (p.drift + Math.sin(p.sway) * 0.35) * step;
+        p.sway += 0.02 * step; p.y += p.speed * step; p.x += (p.drift + windK * 0.18 + Math.sin(p.sway) * 0.35) * step;
         if (p.y > h) { p.y = -p.r; p.x = Math.random() * w; }
         if (p.x < -10) p.x = w + 10;
         if (p.x > w + 10) p.x = -10;
       } else if (p.kind === "snowBokeh") {
-        p.sway += 0.015 * step; p.y += p.speed * step; p.x += (p.drift + Math.sin(p.sway) * 0.45) * step;
+        p.sway += 0.015 * step; p.y += p.speed * step; p.x += (p.drift + windK * 0.22 + Math.sin(p.sway) * 0.45) * step;
         ctx.globalAlpha = p.opacity; ctx.drawImage(glowSprite("245,238,228"), p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
         if (p.y > h + p.r) { p.y = -p.r; p.x = Math.random() * w; }
         if (p.x < -p.r) p.x = w + p.r;

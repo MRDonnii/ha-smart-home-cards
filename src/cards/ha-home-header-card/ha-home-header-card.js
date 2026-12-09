@@ -595,7 +595,11 @@ HAHomeHeaderCard.prototype._photoFxAttach=function(){
   if(canvas&&!this._pfx)this._pfx=new V3PhotoFxController(canvas);
   if(this._pfx){
     const still=this._config?.animation===false||(typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches);
-    this._pfx.configure({cat:this._v3Category(),night:this._v3TimeOfDay()==="night",seasonal:this._config?.seasonal_decor!==false,active:!still&&this._config?.show_weather_fx!==false});
+    const wa=this._e(this._config?.weather)?.attributes||{};
+    const unit=String(wa.wind_speed_unit||"km/h").toLowerCase();
+    let ws=Number(wa.wind_speed)||0;
+    ws=unit.includes("km")?ws/3.6:unit.includes("mph")?ws*0.447:unit.includes("kn")?ws*0.514:ws;
+    this._pfx.configure({cat:this._v3Category(),cond:this._condition(),night:this._v3TimeOfDay()==="night",seasonal:this._config?.seasonal_decor!==false,windMs:ws,active:!still&&this._config?.show_weather_fx!==false});
   }
 };
 {const render=HAHomeHeaderCard.prototype._render;HAHomeHeaderCard.prototype._render=function(){render.call(this);this._skyAttach();this._fxAttach();this._nightAttach();this._photoFxAttach()};
