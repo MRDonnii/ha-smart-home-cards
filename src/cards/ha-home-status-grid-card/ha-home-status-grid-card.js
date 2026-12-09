@@ -424,6 +424,13 @@ class HaHomeStatusCard extends HTMLElement {
   number(id) {
     return Number(String(this.state(id)?.state ?? "").replace(",", "."));
   }
+  // Power in kW, whatever unit the sensor reports (EV Ledger server reports W, the old integration kW).
+  powerKw(id) {
+    const n = this.number(id);
+    if (!Number.isFinite(n)) return n;
+    const u = String(this.state(id)?.attributes?.unit_of_measurement || "kW").trim();
+    return u === "W" ? n / 1000 : u === "MW" ? n * 1000 : n;
+  }
   // Smart charging (EV Ledger's charge plan select): its sensors share the select's name (English entity ids).
   smartIds(mode) {
     const match = /^select\.(.+)_charge_mode$/.exec(String(mode || ""));
@@ -501,7 +508,7 @@ class HaHomeStatusCard extends HTMLElement {
 
     if (type === "home_energy") {
       const watts = this.number(cfg.entity);
-      const vehicleKw = this.number(cfg.vehicle_power_entity);
+      const vehicleKw = this.powerKw(cfg.vehicle_power_entity);
       const houseWatts = Math.max(
         0,
         watts - (Number.isFinite(vehicleKw) ? vehicleKw * 1000 : 0),
@@ -995,7 +1002,7 @@ class HaHomeStatusCard extends HTMLElement {
           : item.phase_max;
       const vehiclePerPhaseW =
         item.type === "home_energy"
-          ? Math.max(0, (this.number(item.vehicle_power_entity) || 0) * 1000) / 3
+          ? Math.max(0, (this.powerKw(item.vehicle_power_entity) || 0) * 1000) / 3
           : 0;
       const values = (item.phase_entities || []).map((id) =>
         Math.max(0, (this.number(id) || 0) - vehiclePerPhaseW),
