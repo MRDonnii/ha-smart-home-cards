@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.457 */
+/* MRDonnii Smart Home Cards v0.5.458 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn, res) => function __init() {
@@ -48767,6 +48767,16 @@ function getSantaImg() {
   santaImg = img;
   return img;
 }
+var skyImgCache = {};
+function getSkyImg(key2) {
+  if (!key2 || !V3_PHOTO_SKY[key2]) return null;
+  if (!skyImgCache[key2]) {
+    const img = new Image();
+    img.src = V3_PHOTO_SKY[key2];
+    skyImgCache[key2] = img;
+  }
+  return skyImgCache[key2];
+}
 var V3PhotoFxController = class {
   constructor(canvas) {
     this.canvas = canvas;
@@ -48835,6 +48845,26 @@ var V3PhotoFxController = class {
     } else if (this.cat === "snow") {
       for (let i = 0; i < density(4200, 46); i++) p.push({ kind: "snow", x: Math.random() * w, y: Math.random() * h, r: 0.8 + Math.random() * 1.1, speed: 0.25 + Math.random() * 0.4, drift: Math.random() * 0.45 - 0.225, sway: Math.random() * 6.28, opacity: 0.22 + Math.random() * 0.26 });
       for (let i = 0; i < density(11e3, 14); i++) p.push({ kind: "snowBokeh", x: Math.random() * w, y: Math.random() * h, r: 5 + Math.random() * 9, speed: 0.48 + Math.random() * 0.55, drift: Math.random() * 0.4 - 0.2, sway: Math.random() * 6.28, opacity: 0.12 + Math.random() * 0.15 });
+    }
+    if (this.night) {
+      const driftCount = this.cat === "rain" || this.cat === "storm" || this.cat === "cloudy" ? 5 : 3;
+      for (let i = 0; i < driftCount; i++) {
+        p.push({
+          kind: "wisp",
+          x: Math.random() * w,
+          y: h * (0.12 + i / driftCount * 0.55),
+          rx: w * (0.18 + Math.random() * 0.2),
+          ry: h * (0.16 + Math.random() * 0.16),
+          speed: 0.08 + Math.random() * 0.14,
+          opacity: this.cat === "rain" || this.cat === "storm" ? 0.06 + Math.random() * 0.06 : 0.05 + Math.random() * 0.06,
+          rgb: this.cat === "rain" || this.cat === "storm" ? "148,162,184" : "232,204,166"
+        });
+      }
+      if (this.cat === "sunny" || this.cat === "clear" || this.cat === "partly") {
+        for (let i = 0; i < 22; i++) {
+          p.push({ kind: "star", x: Math.random() * w, y: Math.random() * h * 0.72, r: 0.6 + Math.random() * 1.1, phase: Math.random() * 6.28, speed: 0.014 + Math.random() * 0.02 });
+        }
+      }
     }
     if (this.night && this.seasonal) {
       const s = currentSeason();
@@ -48965,9 +48995,44 @@ var V3PhotoFxController = class {
     if (!ctx || !w || !h) return;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
+    if (this.night) {
+      const skyKey = v3PhotoSkyKey(this.cat, "night");
+      const skyImg = getSkyImg(skyKey);
+      if (skyImg && skyImg.complete && skyImg.naturalWidth > 0) {
+        const driftX = Math.sin(now * 18e-5) * 18;
+        const scale2 = Math.max((w + 44) / skyImg.naturalWidth, (h + 16) / skyImg.naturalHeight);
+        const dw = skyImg.naturalWidth * scale2, dh = skyImg.naturalHeight * scale2;
+        const dx = (w - dw) / 2 + driftX, dy = (h - dh) * 0.28;
+        ctx.globalAlpha = 0.96;
+        ctx.drawImage(skyImg, dx, dy, dw, dh);
+        const pulse = 0.06 + 0.04 * Math.sin(now * 55e-5);
+        const gx = skyKey === "clearMoon" ? w * 0.78 : w * 0.5;
+        const gy = h * 0.34;
+        ctx.globalAlpha = pulse;
+        ctx.drawImage(glowSprite(skyKey === "rainClouds" ? "165,182,210" : "240,206,154"), gx - w * 0.35, gy - h * 0.65, w * 0.7, h * 1.3);
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, "rgba(6,5,5,0.12)");
+        g.addColorStop(1, "rgba(6,5,5,0.46)");
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      }
+    }
     const step = Math.min(3.5, Math.max(0.25, dt * 60));
     for (const p of this.particles) {
-      if (p.kind === "rain") {
+      if (p.kind === "wisp") {
+        p.x += p.speed * step;
+        if (p.x - p.rx > w) p.x = -p.rx;
+        ctx.globalAlpha = p.opacity;
+        ctx.drawImage(glowSprite(p.rgb), p.x - p.rx, p.y - p.ry, p.rx * 2, p.ry * 2);
+      } else if (p.kind === "star") {
+        p.phase += p.speed * step;
+        ctx.globalAlpha = 0.18 + (0.5 + 0.5 * Math.sin(p.phase)) * 0.45;
+        ctx.fillStyle = "#f4ecdf";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === "rain") {
         ctx.globalAlpha = p.opacity;
         ctx.strokeStyle = "rgba(218,224,234,0.85)";
         ctx.lineWidth = 1.05;
