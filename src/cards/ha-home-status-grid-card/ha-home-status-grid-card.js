@@ -11,7 +11,7 @@ import { enterStatus, enterSummary, lateSummary, redrawSummary } from "./entry.j
 
 const AC_MODES = { off: ["Fra", "mdi:power"], heat: ["Varme", "mdi:heat-pump-outline"], cool: ["Køl", "mdi:snowflake"], heat_cool: ["Auto", "mdi:sun-snowflake-variant"], auto: ["Auto", "mdi:thermostat-auto"], dry: ["Tør", "mdi:water-percent"], fan_only: ["Blæs", "mdi:fan"] };
 const AC_FANS = { auto: "Auto", low: "Lav", medium: "Mellem", high: "Høj", silent: "Stille", turbo: "Turbo", quiet: "Stille" };
-const VERSION = "1.9.2";
+const VERSION = "1.9.3";
 
 const PRESETS = {
   "home_energy": {
@@ -374,7 +374,7 @@ class HaHomeStatusCard extends HTMLElement {
       cfg.step_count_entity, cfg.fan_entity, cfg.mode_entity, cfg.driver_room_entity, cfg.driver_measure_entity,
       cfg.co2_entity, cfg.co2_room_entity, cfg.rh_entity, cfg.rh_room_entity, cfg.after_heater_entity,
       cfg.after_heater_setpoint_entity, cfg.after_heater_target_entity, cfg.after_heater_valve_entity, cfg.after_heater_active_entity, cfg.recovery_entity, cfg.diagnostics_entity,
-      cfg.diagnostics_text_entity, cfg.frost_entity, cfg.control_entity, cfg.recovery_status_entity, cfg.filter_ratio_entity,
+      cfg.diagnostics_text_entity, cfg.frost_entity, cfg.frost_protection_entity, cfg.frost_supply_entity, cfg.control_entity, cfg.recovery_status_entity, cfg.filter_ratio_entity,
       ...(cfg.alarm_entities || []).map((x) => (typeof x === "string" ? x : x?.entity)),
       ...(cfg.connection_entities || []).map((x) => (typeof x === "string" ? x : x?.entity)),
       ...Object.values(this.smartIds(cfg.smart_charge) || {}),
@@ -588,6 +588,8 @@ class HaHomeStatusCard extends HTMLElement {
       cfg.hasError = v.level === "critical";
       cfg.ventFault = v.level;
       cfg.ventRunning = v.running;
+      cfg.ventFrostProtect = v.frostProtect;
+      cfg.ventFrostTitle = v.frostTitle;
     } else if (type === "pet") {
       const statuses = (cfg.status_entities || []).map((id) =>
         this.text(id, "").toLowerCase(),
@@ -952,7 +954,13 @@ class HaHomeStatusCard extends HTMLElement {
     const value = worst === "critical" ? (offline ? "Offline" : "Fejl") : worst === "warning" ? "Advarsel"
       : fanOff ? "Slukket" : Number.isFinite(level) ? `Trin ${this.fmt(level, 0)}` : "—";
     const detail = faults.length ? `${faults[0].text}${faults.length > 1 ? ` (+${faults.length - 1})` : ""}` : normalDetail;
+    // The unit's own exchanger frost protection (it turns the supply fan down). A normal function, not a fault: only a
+    // small cool-blue snowflake on the tile, never red/amber. `frost_entity` above is something else (frost risk state).
+    const frostProtect = !!cfg.frost_protection_entity && this.on(cfg.frost_protection_entity);
+    const frostSupply = optional(cfg.frost_supply_entity);
+    const frostTitle = frostProtect ? `Frostsikring: tilluften skruet ned${Number.isFinite(frostSupply) ? ` til ${this.fmt(frostSupply, 0)} %` : ""}` : "";
     return {
+      frostProtect, frostTitle,
       value, detail, label, level: worst, running, segments: steps,
       meter: Number.isFinite(level) && !fanOff ? Math.round(level) : 0,
       color: worst === "critical" ? red : worst === "warning" ? amber
@@ -1183,7 +1191,9 @@ class HaHomeStatusCard extends HTMLElement {
       :host([v2]) .bg-icon{display:none}
       :host([v2]) .chip{display:grid;grid-row:1/3;grid-column:1;place-items:center;width:34px;height:34px;border-radius:11px;color:var(--accent);
         background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 30%,transparent),color-mix(in srgb,var(--accent) 10%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 38%,transparent),0 6px 16px -8px var(--accent);position:relative;z-index:2}
-      :host([v2]) .chip ha-icon{--mdc-icon-size:19px;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--accent) 55%,transparent));animation:chipFloat 4.5s ease-in-out infinite}
+      .frost-flake[hidden]{display:none}
+      :host([v2]) .chip ha-icon.frost-flake{position:absolute;top:-3px;right:-3px;--mdc-icon-size:12px;width:12px;height:12px;color:var(--frost-protect-color,#7dd3fc);filter:drop-shadow(0 0 3px rgba(56,189,248,.7));animation:none;pointer-events:auto}
+      :host([v2]) .chip ha-icon:not(.frost-flake){--mdc-icon-size:19px;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--accent) 55%,transparent));animation:chipFloat 4.5s ease-in-out infinite}
       @keyframes chipFloat{50%{transform:translateY(-1.5px) scale(1.05)}}
       :host([v2]) .value{grid-column:2;grid-row:1;font-size:19px;line-height:21px;font-weight:800;letter-spacing:-.01em}
       :host([v2]) .detail{grid-column:2;grid-row:2;padding-right:0;font-size:11px;line-height:14px;margin-top:1px}
@@ -1342,7 +1352,7 @@ class HaHomeStatusCard extends HTMLElement {
       :host([v2][premium]) .sec2 .sp{box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 9%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--c) 34%,transparent)}
       :host([v2][premium]) .sec2 .sp.on{background:linear-gradient(180deg,color-mix(in srgb,var(--c) 34%,transparent),color-mix(in srgb,var(--c) 14%,transparent));box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 12%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--c) 60%,transparent),0 0 10px -3px var(--c)}
       @media(prefers-reduced-motion:reduce){:host([v2][premium]) .led::after{animation:none;opacity:0}:host([v2][premium]) .item:active{transform:none}}
-    </style><button class="item"><span class="decoration"></span><span class="chip"><ha-icon></ha-icon><i class="led"></i></span><div class="value"></div><div class="meter"></div><div class="detail"></div><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="shcRing" gradientUnits="userSpaceOnUse" x1="36" y1="18" x2="0" y2="18"><stop class="s0" offset="0"></stop><stop class="s1" offset="1"></stop></linearGradient></defs><circle class="core" cx="18" cy="18" r="12.3"></circle><circle class="tr" cx="18" cy="18" r="15"></circle><circle class="pr" cx="18" cy="18" r="15" stroke-dasharray="0 100"></circle><circle class="cap" cx="33" cy="18" r="1.55"></circle></svg><div class="label"></div><ha-icon class="bg-icon"></ha-icon></button>`;
+    </style><button class="item"><span class="decoration"></span><span class="chip"><ha-icon></ha-icon><ha-icon class="frost-flake" icon="mdi:snowflake" hidden></ha-icon><i class="led"></i></span><div class="value"></div><div class="meter"></div><div class="detail"></div><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="shcRing" gradientUnits="userSpaceOnUse" x1="36" y1="18" x2="0" y2="18"><stop class="s0" offset="0"></stop><stop class="s1" offset="1"></stop></linearGradient></defs><circle class="core" cx="18" cy="18" r="12.3"></circle><circle class="tr" cx="18" cy="18" r="15"></circle><circle class="pr" cx="18" cy="18" r="15" stroke-dasharray="0 100"></circle><circle class="cap" cx="33" cy="18" r="1.55"></circle></svg><div class="label"></div><ha-icon class="bg-icon"></ha-icon></button>`;
       const tile = this.shadowRoot.querySelector(".item");
       tile.addEventListener("click", () => {
         // A completed long-press already opened the popup; swallow the click that follows it.
@@ -1423,8 +1433,10 @@ class HaHomeStatusCard extends HTMLElement {
       const d = this.shadowRoot.querySelector(".detail"); d._marqueeHtml = undefined; d.classList.remove("marquee"); d.textContent = det;
       const l = this.shadowRoot.querySelector(".label"); l._marqueeHtml = undefined; l.classList.remove("marquee"); l.innerHTML = `<span class="sec2">${rows}</span>`;
     }
+    const flake = this.shadowRoot.querySelector(".frost-flake");
+    if (flake) { flake.hidden = !item.ventFrostProtect; if (item.ventFrostProtect) flake.setAttribute("title", item.ventFrostTitle || ""); else flake.removeAttribute("title"); }
     if (v2) {
-      this.shadowRoot.querySelector(".chip ha-icon").setAttribute("icon", item.icon || "mdi:information-outline");
+      this.shadowRoot.querySelector(".chip ha-icon:not(.frost-flake)").setAttribute("icon", item.icon || "mdi:information-outline");
       const ring = this.shadowRoot.querySelector(".ring"); const C = 2 * Math.PI * 15;
       if (item.ringSegments && segmentStates.length > 1 && segmentStates.length <= 12) {
         // A field per part (meal, lock), each in its own state colour, from the top clockwise (Claude AI, 2026-10-27)
