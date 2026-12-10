@@ -106,3 +106,16 @@ assert.doesNotMatch(render({ ...base, value: 22, current: 20, frostLock: locked 
 assert.doesNotMatch(powerButton(render({ ...base, value: "off", current: "off", frostLock: locked })), /disabled/);
 
 console.log("Validated HCH5 afterheat frost lock");
+
+{
+  // Half-degree steps follow the entity's target_temperature_step.
+  const { stepUp, stepDown, stepOf, NO_FROST_LOCK } = lock;
+  assert.equal(stepOf({ target_temperature_step: 0.5 }), 0.5);
+  assert.equal(stepOf({}), 1);
+  assert.equal(stepUp(21, NO_FROST_LOCK, 0.5), 21.5);
+  assert.equal(stepDown(21.5, NO_FROST_LOCK, 0.5), 21);
+  assert.equal(stepDown(10.5, NO_FROST_LOCK, 0.5), 10);
+  assert.equal(stepDown(10, NO_FROST_LOCK, 0.5), "off");
+  assert.equal(stepDown(18.5, { locked: true, floor: 18 }, 0.5), 18);
+  assert.equal(stepUp(21, NO_FROST_LOCK), 22);
+}

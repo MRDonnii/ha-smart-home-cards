@@ -31,11 +31,12 @@ export function frostLockOf(attributes: Record<string, unknown> | undefined): Fr
 const lowest = (lock: FrostLock): AfterheatValue => lock.locked ? lock.floor : "off";
 
 /** Minus button / arrow down: never below the floor and never "off" while locked. */
-export function stepDown(value: AfterheatValue, lock: FrostLock = NO_FROST_LOCK): AfterheatValue {
+export function stepDown(value: AfterheatValue, lock: FrostLock = NO_FROST_LOCK, step = 1): AfterheatValue {
   if (value === "off") return lowest(lock);
-  if (!lock.locked) return value - 1 < AFTERHEAT_MIN ? "off" : value - 1;
+  const next = snap(value - step, step);
+  if (!lock.locked) return next < AFTERHEAT_MIN ? "off" : next;
   // A stored value already under the floor is left alone rather than raised by "minus".
-  return value - 1 >= lock.floor ? value - 1 : value > lock.floor ? lock.floor : value;
+  return next >= lock.floor ? next : value > lock.floor ? lock.floor : value;
 }
 
 /** Whether the minus button can still lower the value. */
@@ -44,9 +45,20 @@ export function canStepDown(value: AfterheatValue, lock: FrostLock = NO_FROST_LO
 }
 
 /** Plus button / arrow up: from "off" it starts at the lowest allowed setpoint. */
-export function stepUp(value: AfterheatValue, lock: FrostLock = NO_FROST_LOCK): AfterheatValue {
+export function stepUp(value: AfterheatValue, lock: FrostLock = NO_FROST_LOCK, step = 1): AfterheatValue {
   if (value === "off") return lock.locked ? lock.floor : AFTERHEAT_MIN;
-  return Math.min(AFTERHEAT_MAX, Math.max(value + 1, lock.locked ? lock.floor : AFTERHEAT_MIN));
+  return Math.min(AFTERHEAT_MAX, Math.max(snap(value + step, step), lock.locked ? lock.floor : AFTERHEAT_MIN));
+}
+
+/** The entity's setpoint step: 0.5 from integration 0.9.0-beta.24 on, else whole degrees. */
+export function stepOf(attributes: Record<string, unknown> | undefined): number {
+  const step = Number(attributes?.target_temperature_step);
+  return step === 0.5 ? 0.5 : 1;
+}
+
+/** A value rounded to the step grid (avoids 21.499999). */
+export function snap(value: number, step = 1): number {
+  return Math.round(value / step) * step;
 }
 
 /** A dragged or picked setpoint snapped to the allowed range. */

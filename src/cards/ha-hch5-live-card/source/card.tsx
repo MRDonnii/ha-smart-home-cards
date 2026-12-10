@@ -5,7 +5,7 @@ import { AfterheatThermostat } from "./AfterheatThermostat";
 import { describeControl } from "./control";
 import { bypassTravel, formatRemaining } from "./bypass";
 import { afterheatLevelOf, afterheatReadback, formatValvePercent, resolveValveEntity, shellyDrives, valveViewOf } from "./afterheatlevel";
-import { FROST_LOCK_BLOCKED, coolBlocked, frostLockOf, frostRefusal } from "./frostlock";
+import { FROST_LOCK_BLOCKED, coolBlocked, frostLockOf, stepOf, frostRefusal } from "./frostlock";
 import { ArrowRight, CloudFog, Flame, Gauge, Leaf, Roof, Snowflake, Wind, Zap } from "./icons";
 import css from "./webui.css";
 import { entryArm, type Entry } from "./entry";
@@ -506,7 +506,7 @@ function Overview({ hass, config, host }: { hass: Hass; config: Config; host: HT
     const saved = target === "off"
       ? await command("afterheat", "afterheat_climate", "climate", "set_hvac_mode", { hvac_mode: "off" }, "Eftervarmen er sat til OFF.")
       // A setpoint also switches the afterheat on again in the controller.
-      : await command("afterheat", "afterheat_climate", "climate", "set_temperature", { temperature: target }, `Eftervarmen er sat til ${target} °C.`);
+      : await command("afterheat", "afterheat_climate", "climate", "set_temperature", { temperature: target }, `Eftervarmen er sat til ${target.toLocaleString("da-DK")} °C.`);
     if (afterheatSeq.current !== seq) return;
     if (!saved) { setAfterheatSent(null); return; }
     if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
@@ -727,7 +727,7 @@ function Overview({ hass, config, host }: { hass: Hass; config: Config; host: HT
         </article>}
 
         {showAfterheatCard && <article className="surface afterheat-setpoint-card">
-          {showThermostat && <AfterheatThermostat value={shownAfterheat} onChange={setAfterheatTarget} heating={heating} lockout={afterheatLockout}
+          {showThermostat && <AfterheatThermostat value={shownAfterheat} step={stepOf(climate?.attributes)} onChange={setAfterheatTarget} heating={heating} lockout={afterheatLockout}
             cutoff={afterheatCutoff} outdoor={outdoor} airBefore={beforeHeater} airAfter={afterHeater}
             registered={actualAfterheatSelection} lastOn={afterheatSetpoint}
             current={committedAfterheat} onConfirm={confirmAfterheat} onCancel={() => setAfterheatDraft(null)} busy={busy !== null}

@@ -1,7 +1,7 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { Flame, Power, Snowflake } from "./icons";
 import { AFTERHEAT_LEVEL_MAX, controllerChip, formatValvePercent, levelLabel, levelPercent, shellyDrives, valveDetails, valveHeadline, valveLegend, valveSubline, wantedLabel, type AfterheatLevel, type ValveView } from "./afterheatlevel";
-import { AFTERHEAT_MAX as MAX, AFTERHEAT_MIN as MIN, FROST_LOCK_NOTE, NO_FROST_LOCK, allowedWhileLocked, canStepDown, clampSetpoint, frostRefusal, stepDown, stepUp, type AfterheatValue, type FrostLock } from "./frostlock";
+import { AFTERHEAT_MAX as MAX, AFTERHEAT_MIN as MIN, FROST_LOCK_NOTE, NO_FROST_LOCK, allowedWhileLocked, canStepDown, clampSetpoint, frostRefusal, snap, stepDown, stepUp, type AfterheatValue, type FrostLock } from "./frostlock";
 
 // Thermostat-style control for the HAC1 afterheat setpoint. The value is only
 // a local draft here; nothing is sent until the user confirms the change.
@@ -29,6 +29,8 @@ function fmt(value: number | null, digits = 1) {
 export interface AfterheatThermostatProps {
   value: AfterheatValue;
   onChange: (value: AfterheatValue) => void;
+  /** Setpoint step in °C (0.5 with integration 0.9.0-beta.24+). */
+  step?: number;
   heating: boolean;
   lockout: boolean;
   cutoff: number;
@@ -143,7 +145,7 @@ export function AfterheatLevelBar({ info, valve = null, view = null }: { info: A
   </div>;
 }
 
-export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff, outdoor, airBefore, airAfter, registered, lastOn = 20, current, onConfirm, onCancel, busy = false, showBefore = true, showRegistered = true, frostLock = NO_FROST_LOCK, level = null, valve: valveProp = null, valveView = null }: AfterheatThermostatProps) {
+export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff, outdoor, airBefore, airAfter, registered, lastOn = 20, current, onConfirm, onCancel, busy = false, showBefore = true, showRegistered = true, frostLock = NO_FROST_LOCK, level = null, valve: valveProp = null, valveView = null, step = 1 }: AfterheatThermostatProps) {
   // A view without a controller comes from an older integration: show exactly the old block.
   const gauge = valveView && valveView.controller !== null ? valveView : null;
   const valve = valveView && !gauge ? valveView.actual : valveProp;
@@ -172,7 +174,7 @@ export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff,
     if (offset < 0) offset += 360;
     // The gap at the bottom snaps to the nearest end.
     if (offset > SWEEP) offset = offset - SWEEP < (360 - SWEEP) / 2 ? SWEEP : 0;
-    return clampSetpoint(Math.round(MIN + (offset / SWEEP) * (MAX - MIN)), frostLock);
+    return clampSetpoint(snap(MIN + (offset / SWEEP) * (MAX - MIN), step), frostLock);
   };
   const pick = (event: ReactPointerEvent) => {
     const next = valueFromPointer(event);
@@ -185,10 +187,10 @@ export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff,
   return <div className={`afterheat-thermostat tone-${tone}${gauge || level || valve != null ? " has-level" : ""}`}>
     <div className="thermostat-dial">
       <svg ref={svgRef} viewBox="0 0 200 200" role="slider" aria-label="Eftervarme setpunkt" aria-valuemin={floor} aria-valuemax={MAX}
-        aria-valuenow={off ? undefined : value} aria-valuetext={off ? "Slukket" : `${value} grader`} tabIndex={0}
+        aria-valuenow={off ? undefined : value} aria-valuetext={off ? "Slukket" : `${value.toLocaleString("da-DK")} grader`} tabIndex={0}
         onKeyDown={event => {
-          if (event.key === "ArrowUp" || event.key === "ArrowRight") { event.preventDefault(); onChange(stepUp(value, frostLock)); }
-          if (event.key === "ArrowDown" || event.key === "ArrowLeft") { event.preventDefault(); if (canStepDown(value, frostLock)) onChange(stepDown(value, frostLock)); }
+          if (event.key === "ArrowUp" || event.key === "ArrowRight") { event.preventDefault(); onChange(stepUp(value, frostLock, step)); }
+          if (event.key === "ArrowDown" || event.key === "ArrowLeft") { event.preventDefault(); if (canStepDown(value, frostLock)) onChange(stepDown(value, frostLock, step)); }
         }}
         onPointerDown={event => { dragging.current = true; event.currentTarget.setPointerCapture(event.pointerId); pick(event); }}
         onPointerMove={event => { if (dragging.current) pick(event); }}
@@ -216,7 +218,7 @@ export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff,
       </svg>
       <div className="thermostat-center" aria-hidden="true">
         <span className="thermostat-state">{tone === "heating" ? <Flame size={13}/> : tone === "lockout" ? <Snowflake size={13}/> : null}{status}</span>
-        <strong>{off ? "OFF" : <>{value}<small>°C</small></>}</strong>
+        <strong>{off ? "OFF" : <>{value.toLocaleString("da-DK")}<small>°C</small></>}</strong>
         <span className="thermostat-sub">Luft ind {fmt(airAfter)}</span>
       </div>
     </div>
@@ -231,10 +233,10 @@ export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff,
       {locked && <p className="thermostat-note frost-lock-note" role="note"><Snowflake size={12}/> {FROST_LOCK_NOTE}{floor > MIN ? ` (mindst ${floor} °C)` : ""}.</p>}
       {lockout && !off && <p className="thermostat-note">Sommerstop: udetemperaturen er {fmt(outdoor)}. {shelly ? "Der varmes" : "HAC1 varmer"} først under {cutoff}{" "}°C ude.</p>}
       <div className="thermostat-actions">
-        <button type="button" aria-label="Sænk eftervarme" disabled={!canStepDown(value, frostLock)} onClick={() => onChange(stepDown(value, frostLock))}>−</button>
+        <button type="button" aria-label="Sænk eftervarme" disabled={!canStepDown(value, frostLock)} onClick={() => onChange(stepDown(value, frostLock, step))}>−</button>
         <button type="button" className={`thermostat-power${off ? "" : " on"}`} aria-pressed={!off} disabled={locked && !off} title={locked && !off ? FROST_LOCK_NOTE : undefined}
           onClick={() => onChange(off ? clampSetpoint(lastOn, frostLock) : locked ? value : "off")}><Power size={15}/>{off ? "Tænd" : "Sluk"}</button>
-        <button type="button" aria-label="Hæv eftervarme" disabled={!off && value >= MAX} onClick={() => onChange(stepUp(value, frostLock))}>+</button>
+        <button type="button" aria-label="Hæv eftervarme" disabled={!off && value >= MAX} onClick={() => onChange(stepUp(value, frostLock, step))}>+</button>
       </div>
     </div>
     {(gauge || level || valve != null) && <AfterheatLevelBar info={level ?? null} valve={valve ?? null} view={gauge}/>}
@@ -243,8 +245,8 @@ export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff,
         <span className="thermostat-confirm-title">Eftervarme</span>
         <div className="thermostat-confirm-values"><span>{label(current)}</span><em>→</em><strong>{label(value)}</strong></div>
         <div className="thermostat-confirm-adjust">
-          <button type="button" aria-label="Sænk eftervarme" disabled={busy || !canStepDown(value, frostLock)} onClick={() => onChange(stepDown(value, frostLock))}>−</button>
-          <button type="button" aria-label="Hæv eftervarme" disabled={busy || (!off && value >= MAX)} onClick={() => onChange(stepUp(value, frostLock))}>+</button>
+          <button type="button" aria-label="Sænk eftervarme" disabled={busy || !canStepDown(value, frostLock)} onClick={() => onChange(stepDown(value, frostLock, step))}>−</button>
+          <button type="button" aria-label="Hæv eftervarme" disabled={busy || (!off && value >= MAX)} onClick={() => onChange(stepUp(value, frostLock, step))}>+</button>
         </div>
         {!confirmable && <p className="thermostat-note frost-lock-note" role="note">{frostRefusal(value, frostLock)}</p>}
         <div className="thermostat-confirm-actions">
