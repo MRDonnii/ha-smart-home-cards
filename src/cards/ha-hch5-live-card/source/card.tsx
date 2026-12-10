@@ -4,7 +4,7 @@ import { Hch5UnitDiagram, type DiagramParts } from "./Hch5UnitDiagram";
 import { AfterheatThermostat } from "./AfterheatThermostat";
 import { describeControl } from "./control";
 import { bypassTravel, formatRemaining } from "./bypass";
-import { afterheatLevelOf, afterheatReadback, resolveValveEntity, valvePercentOf } from "./afterheatlevel";
+import { afterheatLevelOf, afterheatReadback, formatValvePercent, resolveValveEntity, shellyDrives, valveViewOf } from "./afterheatlevel";
 import { FROST_LOCK_BLOCKED, coolBlocked, frostLockOf, frostRefusal } from "./frostlock";
 import { ArrowRight, CloudFog, Flame, Gauge, Leaf, Roof, Snowflake, Wind, Zap } from "./icons";
 import css from "./webui.css";
@@ -202,8 +202,8 @@ function SmartdashCompact({ hass, config }: { hass: Hass; config: Config }) {
   const { has, parts, supplySensor, bypassSensor } = presence(hass, ids);
   const step = stepNumber(value("effective_level"));
   const climateAttributes = read("afterheat_climate")?.attributes;
-  const afterheatValve = valvePercentOf(value("afterheat_valve"), climateAttributes);
-  const afterheatReadout = afterheatReadback({ valvePercent: afterheatValve, level: afterheatLevelOf(climateAttributes)?.level ?? null, controlActive: climateAttributes?.control_active, heating: value("afterheat_active") === "on", lockout: value("afterheat_lockout") === "on" });
+  const afterheatView = valveViewOf(value("afterheat_valve"), climateAttributes);
+  const afterheatReadout = afterheatReadback({ valvePercent: afterheatView.actual, level: afterheatLevelOf(climateAttributes)?.level ?? null, controlActive: climateAttributes?.control_active, heating: value("afterheat_active") === "on", lockout: value("afterheat_lockout") === "on", view: afterheatView });
   const unit = unitNames(hass, config);
   const mode = String(value("mode_control") ?? "");
   const bypassRaw = num("bypass_raw");
@@ -268,7 +268,7 @@ function SmartdashCompact({ hass, config }: { hass: Hass; config: Config }) {
     <div className="hch-smartdash-head"><strong>{unit.short ?? "Ventilation"} <span>· {modeLabel(selected("mode_control"))}</span></strong><span className="hch-smartdash-state">{has("attic_temperature") && <span className="hch-smartdash-attic">Loft {temp(num("attic_temperature"))} · </span>}{has("power") && <span className="hch-smartdash-power">{watts(num("power"))} · </span>}{!has("active_master") ? (online ? "● Live" : "● Afventer") : value("active_master") === "pi" ? "● Live" : "● " + masterLabel(value("active_master"))}</span></div>
         {(num("supply_recovery") !== null || num("afterheat_power") !== null || alarm.active) && <div className="hch-smartdash-calc">{alarm.active && <span className={`hch-smartdash-alarm ${value("diagnostics_status")}`} title={text(alarm.text)}>⚠ <b>{text(alarm.text)}</b></span>}{num("supply_recovery") !== null && <span>Genv. ind <b>{whole(num("supply_recovery"))}%</b></span>}{num("recovered_heat") !== null && <span>Genvundet <b>{whole(num("recovered_heat"))} W</b></span>}{num("afterheat_power") !== null && <span>Eftervarme <b>{whole(num("afterheat_power"))} W</b></span>}</div>}
     <div className="hch-smartdash-body">
-      <div className="hch-smartdash-art"><Hch5UnitDiagram outdoor={outdoor} extract={extract} exhaust={exhaust} beforeHeater={num("afterheat_before")} afterHeater={supply} room={num("room_temperature")} frost={num("afterheat_frost")} flowWater={num("water_flow")} returnWater={num("water_return")} supplyRpm={num("supply_fan_rpm")} extractRpm={num("extract_fan_rpm")} supplyPercent={num("supply_fan_percent")} extractPercent={num("extract_fan_percent")} fanLevel={step} bypassActual={bypassRaw === 255 || value("bypass") === "on"} bypassRequest={bypassRequest} heating={value("afterheat_active") === "on"} recovery={recovery} busActive={value("rs485_healthy") === "on"} bypassRaw={bypassRaw} bypassTravelDirection={value("bypass_travel_direction")} bypassTravelSeconds={travelSeconds} bypassTravelTotal={num("bypass_travel_total")} afterheatLockout={value("afterheat_lockout") === "on"} afterheatReadout={afterheatReadout} afterheatSensor={has("afterheat_valve") ? "afterheat_valve" : "afterheat_active"} afterheatCoil={config.afterheat_coil === "water" ? "water" : "electric"} control={value("effective_source") === null ? null : describeControl({ active_master: value("active_master"), effective_source: value("effective_source"), effective_level: step, effective_reason: value("effective_reason"), fireplace: fireplaceActive })} controlCompact parts={parts} supplySensor={supplySensor} bypassSensor={bypassSensor} unitName={unit.full} unitLabel={unit.short}/></div>
+      <div className="hch-smartdash-art"><Hch5UnitDiagram outdoor={outdoor} extract={extract} exhaust={exhaust} beforeHeater={num("afterheat_before")} afterHeater={supply} room={num("room_temperature")} frost={num("afterheat_frost")} flowWater={num("water_flow")} returnWater={num("water_return")} supplyRpm={num("supply_fan_rpm")} extractRpm={num("extract_fan_rpm")} supplyPercent={num("supply_fan_percent")} extractPercent={num("extract_fan_percent")} fanLevel={step} bypassActual={bypassRaw === 255 || value("bypass") === "on"} bypassRequest={bypassRequest} heating={value("afterheat_active") === "on"} recovery={recovery} busActive={value("rs485_healthy") === "on"} bypassRaw={bypassRaw} bypassTravelDirection={value("bypass_travel_direction")} bypassTravelSeconds={travelSeconds} bypassTravelTotal={num("bypass_travel_total")} afterheatLockout={value("afterheat_lockout") === "on"} afterheatReadout={afterheatReadout} afterheatShelly={shellyDrives(afterheatView)} afterheatSensor={has("afterheat_valve") ? "afterheat_valve" : "afterheat_active"} afterheatCoil={config.afterheat_coil === "water" ? "water" : "electric"} control={value("effective_source") === null ? null : describeControl({ active_master: value("active_master"), effective_source: value("effective_source"), effective_level: step, effective_reason: value("effective_reason"), fireplace: fireplaceActive })} controlCompact parts={parts} supplySensor={supplySensor} bypassSensor={bypassSensor} unitName={unit.full} unitLabel={unit.short}/></div>
       {config.controls !== false && <div className="hch-smartdash-controls" onClick={event => event.stopPropagation()}>
         <div className="hch-smartdash-readings"><span>Ude <b>{temp(outdoor)}</b></span><span>Ind <b>{temp(supply)}</b></span><span>Gen. <b>{recovery === null ? "—" : `${recovery}%`}</b></span>{parts.bypass && <span>Bypass <b>{bypassLabel}</b></span>}</div>
         {has("mode_control") && <div className={`hch-smartdash-control-row hch-smartdash-mode${modeOptions(hass, ids.mode_control).length > 3 ? " many" : ""}`}><div className="hch-smartdash-control-label"><span>Driftstilstand</span><em>{modeLabel(selected("mode_control"))}</em></div><div className="hch-smartdash-choice">{modeOptions(hass, ids.mode_control).map(option => <button key={option} type="button" aria-pressed={selected("mode_control") === option} disabled={busy} onClick={() => void command("mode_control", "select", "select_option", { option }, option)}>{option === "local_auto" ? "Auto" : option === "smart_auto" ? "Smart" : modeLabel(option)}</button>)}</div></div>}
@@ -445,8 +445,14 @@ function Overview({ hass, config, host }: { hass: Hass; config: Config; host: HT
   // HAC1 level and the Pi controller's reason (gateway 1.9.0+); null with older integrations.
   const afterheatLevel = afterheatLevelOf(climate?.attributes);
   // Valve opening = HAC1 level × 10 % (0-10 V to the valve); "Eftervarme aktiv" is only on/off.
-  const afterheatValve = valvePercentOf(value("afterheat_valve"), climate?.attributes);
-  const afterheatReadout = afterheatReadback({ valvePercent: afterheatValve, level: afterheatLevel?.level ?? null, controlActive: climate?.attributes?.control_active, heating, lockout: afterheatLockout });
+  // Who drives the valve (HAC1 or the Shelly); controller null with older integrations.
+  const afterheatValveView = valveViewOf(value("afterheat_valve"), climate?.attributes);
+  const afterheatReadout = afterheatReadback({ valvePercent: afterheatValveView.actual, level: afterheatLevel?.level ?? null, controlActive: climate?.attributes?.control_active, heating, lockout: afterheatLockout, view: afterheatValveView });
+  // Short valve text for the setpoint tile; the Shelly's "works like" opening while it pulses.
+  const afterheatValveTile = afterheatValveView.controller === "starting" ? "Shelly tager over"
+    : afterheatValveView.controller === "shelly" ? (afterheatValveView.effective === null ? "Shelly styrer" : `ventil ${afterheatValveView.pulse ? "≈" : ""}${formatValvePercent(afterheatValveView.effective)} % · Shelly`)
+    : afterheatValveView.takeover ? [afterheatValveView.actual !== null ? `ventil ${afterheatValveView.actual} %` : null, "HAC1 har overtaget"].filter(Boolean).join(" · ")
+    : afterheatValveView.actual !== null ? `ventil ${afterheatValveView.actual} %` : null;
   const actualAfterheat: AfterheatValue = afterheatEnabled ? afterheatSetpoint : "off";
   const selection = value("afterheat_selection");
   const selectionNumber = number(selection);
@@ -644,7 +650,7 @@ function Overview({ hass, config, host }: { hass: Hass; config: Config; host: HT
     has("co2") && <div key="co2" className="climate-metric green" data-sensor="co2"><Leaf size={21}/><span>CO₂</span><strong>{whole(co2)} <small>ppm</small></strong><em>{co2 === null ? "Ukendt" : co2 < 800 ? "God" : co2 < 1200 ? "Moderat" : "Høj"}</em><i style={{ width: `${co2 === null ? 0 : Math.min(100, Math.max(5, co2 / 16))}%` }}/></div>,
     has("humidity") && <div key="humidity" className="climate-metric blue" data-sensor="humidity"><span className="metric-drop">●</span><span>Luftfugtighed</span><strong>{whole(humidity)} <small>%</small></strong><em>{humidity === null ? "Ukendt" : humidity < 60 ? "Normal" : "Høj"}</em><i style={{ width: `${humidity ?? 0}%` }}/></div>,
     has("filter_life") && <div key="filter" className="climate-metric cyan" data-sensor="filter_life"><span className="metric-filter">▧</span><span>Filter</span><strong>{whole(filterLife)} <small>%</small></strong><em>{filterLife === null ? "Ukendt" : filterLife > 40 ? "OK" : filterLife > 15 ? "Snart skift" : "Skift filter"}</em><i style={{ width: `${Math.max(0, Math.min(100, filterLife ?? 0))}%` }}/></div>,
-    has("afterheat_climate") && <div key="afterheat" className="climate-metric neutral" data-sensor="afterheat_selection"><span className="metric-heat">≋</span><span>Eftervarme setpunkt</span><strong>{shownAfterheat === "off" ? "OFF" : temp(shownAfterheat)}</strong><em>{[afterheatStatus, afterheatValve !== null ? `ventil ${afterheatValve} %` : null, frostLock.locked ? "frostsikring" : null].filter(Boolean).join(" · ")}</em><i style={{ width: `${shownAfterheat === "off" ? 0 : ((shownAfterheat - 10) / 25) * 100}%` }}/></div>,
+    has("afterheat_climate") && <div key="afterheat" className="climate-metric neutral" data-sensor="afterheat_selection"><span className="metric-heat">≋</span><span>Eftervarme setpunkt</span><strong>{shownAfterheat === "off" ? "OFF" : temp(shownAfterheat)}</strong><em>{[afterheatStatus, afterheatValveTile, frostLock.locked ? "frostsikring" : null].filter(Boolean).join(" · ")}</em><i style={{ width: `${shownAfterheat === "off" ? 0 : ((shownAfterheat - 10) / 25) * 100}%` }}/></div>,
   ].filter(Boolean);
   // Cost lines need the matching price entity.
   const diagnoseMetrics = [
@@ -700,7 +706,7 @@ function Overview({ hass, config, host }: { hass: Hass; config: Config; host: HT
             room={room} frost={frost} flowWater={flowWater} returnWater={returnWater}
             supplyRpm={supplyRpm} extractRpm={extractRpm} supplyPercent={supplyPercent} extractPercent={extractPercent} fanLevel={step}
             bypassActual={bypassActual} bypassRequest={bypassRequest} heating={heating} recovery={recovery}
-            busActive={busHealthy} bypassRaw={bypassRaw} afterheatLockout={afterheatLockout} afterheatReadout={afterheatReadout} afterheatSensor={has("afterheat_valve") ? "afterheat_valve" : "afterheat_active"} afterheatCoil={config.afterheat_coil === "water" ? "water" : "electric"}
+            busActive={busHealthy} bypassRaw={bypassRaw} afterheatLockout={afterheatLockout} afterheatReadout={afterheatReadout} afterheatShelly={shellyDrives(afterheatValveView)} afterheatSensor={has("afterheat_valve") ? "afterheat_valve" : "afterheat_active"} afterheatCoil={config.afterheat_coil === "water" ? "water" : "electric"}
             bypassTravelDirection={bypassTravelDirection} bypassTravelSeconds={bypassTravelSeconds} bypassTravelTotal={bypassTravelTotal}
             inlineControls={controlColumn} parts={parts} supplySensor={supplySensor} bypassSensor={bypassSensor} unitName={unit.full} unitLabel={unit.short}
             control={!online || value("effective_source") === null ? null : describeControl({ active_master: value("active_master"), effective_source: value("effective_source"), effective_level: step, effective_reason: value("effective_reason"), fireplace })}
@@ -725,7 +731,7 @@ function Overview({ hass, config, host }: { hass: Hass; config: Config; host: HT
             cutoff={afterheatCutoff} outdoor={outdoor} airBefore={beforeHeater} airAfter={afterHeater}
             registered={actualAfterheatSelection} lastOn={afterheatSetpoint}
             current={committedAfterheat} onConfirm={confirmAfterheat} onCancel={() => setAfterheatDraft(null)} busy={busy !== null}
-            showBefore={has("afterheat_before")} showRegistered={has("afterheat_selection")} frostLock={frostLock} level={afterheatLevel} valve={afterheatValve}/>}
+            showBefore={has("afterheat_before")} showRegistered={has("afterheat_selection")} frostLock={frostLock} level={afterheatLevel} valveView={afterheatValveView}/>}
           {showT2 ? <>
             <div className="pro-card-head compact air-calc-head"><div><h2>Beregnet fra målt T2</h2><p>Luftmængde anslået for aktuelt trin{num("supply_airflow") === null ? "" : ` · ${whole(num("supply_airflow"))} m³/h`}</p></div></div>
             <div className={`climate-metrics ${t2Metrics.length === 1 ? "metrics-1" : "metrics-2"}`} onClick={openTile}>{t2Metrics}</div>

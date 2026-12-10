@@ -1,6 +1,6 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { Flame, Power, Snowflake } from "./icons";
-import { AFTERHEAT_LEVEL_MAX, formatValvePercent, levelLabel, levelPercent, wantedLabel, type AfterheatLevel } from "./afterheatlevel";
+import { AFTERHEAT_LEVEL_MAX, controllerChip, formatValvePercent, levelLabel, levelPercent, shellyDrives, valveDetails, valveHeadline, valveLegend, valveSubline, wantedLabel, type AfterheatLevel, type ValveView } from "./afterheatlevel";
 import { AFTERHEAT_MAX as MAX, AFTERHEAT_MIN as MIN, FROST_LOCK_NOTE, NO_FROST_LOCK, allowedWhileLocked, canStepDown, clampSetpoint, frostRefusal, stepDown, stepUp, type AfterheatValue, type FrostLock } from "./frostlock";
 
 // Thermostat-style control for the HAC1 afterheat setpoint. The value is only
@@ -53,11 +53,76 @@ export interface AfterheatThermostatProps {
   level?: AfterheatLevel | null;
   /** Exact valve opening in % (one decimal), shown as "Ventil 13,4 %"; null/undefined leaves it out. */
   valve?: number | null;
+  /** Who drives the valve and its opening (newer integrations); a null controller keeps the old "Ventil x %" block. */
+  valveView?: ValveView | null;
+}
+
+const at = (value: number, top: number) => `${Math.min(100, Math.max(0, (value / top) * 100))}%`;
+
+/**
+ * The valve opening as one big sentence with a bar. The Shelly bar is zoomed
+ * (0-30 % etc.), so 11-16 % can be read; "af 100 %" keeps the zoom honest.
+ * While the Shelly pulses, the hatched band shows the two openings it switches
+ * between and the dot where it is right now.
+ */
+export function ValveGauge({ view }: { view: ValveView }) {
+  const { controller, effective, actual, pulse, zTop } = view;
+  const headline = valveHeadline(view);
+  const subline = valveSubline(view);
+  const legend = valveLegend(view);
+  const details = valveDetails(view);
+  const { takeover } = view;
+  const tickStep = zTop <= 30 ? 5 : 10;
+  const labelStep = zTop <= 50 ? 10 : zTop === 100 ? 25 : 20;
+  const ticks = Array.from({ length: Math.floor(zTop / tickStep) - 1 }, (_, i) => (i + 1) * tickStep);
+  const labels = Array.from({ length: Math.floor(zTop / labelStep) }, (_, i) => i * labelStep).filter(v => v < zTop);
+  return <div className={`valve-gauge is-${controller}${pulse ? " is-pulse" : ""}${takeover ? " is-takeover" : ""}`} role="group" aria-label="Ventilåbning">
+    <div className="valve-gauge-head"><span>Ventilåbning</span><b className="valve-chip"><i aria-hidden="true"/>{controllerChip(view)}</b></div>
+    {takeover && <div className={`valve-takeover is-${takeover.kind}`} role="status">
+      <b aria-hidden="true">!</b><span><strong>{takeover.text}</strong>{takeover.note && <em>{takeover.note}</em>}</span>
+    </div>}
+    <strong className="valve-gauge-headline">{headline}</strong>
+    {subline && <p className="valve-gauge-sub">{subline}</p>}
+    <div className="valve-gauge-bar" role="meter" aria-label="Ventilåbning i procent" aria-valuemin={0} aria-valuemax={zTop}
+      aria-valuenow={effective ?? undefined} aria-valuetext={headline}>
+      {ticks.map(tick => <i key={tick} className="valve-gauge-tick" style={{ left: at(tick, zTop) }}/>)}
+      {pulse && <span className="valve-gauge-band" style={{ left: at(pulse.low, zTop), width: `calc(${at(pulse.high, zTop)} - ${at(pulse.low, zTop)})` }}/>}
+      {effective !== null && <span className="valve-gauge-fill" style={{ width: at(effective, zTop) }}/>}
+      {effective !== null && <span className="valve-gauge-marker" style={{ left: at(effective, zTop) }}/>}
+      {pulse && actual !== null && <span className="valve-gauge-now" style={{ left: at(actual, zTop) }}/>}
+    </div>
+    <div className="valve-gauge-scale" aria-hidden="true">
+      {labels.map(v => <span key={v} style={{ left: at(v, zTop) }}>{v} %</span>)}
+      <span className="valve-gauge-top">{zTop} %{zTop < 100 && <em> af 100 %</em>}</span>
+    </div>
+    {legend && <p className="valve-gauge-legend">{legend.split(" · ").map((part, i) => <span key={i}>{i > 0 && " · "}<b className={`valve-gauge-glyph g${i}`}>{part.slice(0, 1)}</b>{part.slice(1)}</span>)}</p>}
+    {details && details.length > 0 && <dl className="valve-details" aria-label="Det gør Shelly'en lige nu">
+      {details.map(row => <div key={row.label} className={row.tone ? `is-${row.tone}` : undefined}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+    </dl>}
+  </div>;
 }
 
 /** "Trin N/10" with a bar, the controller's wanted level as a marker, and its reason. */
-export function AfterheatLevelBar({ info, valve = null }: { info: AfterheatLevel | null; valve?: number | null }) {
+export function AfterheatLevelBar({ info, valve = null, view = null }: { info: AfterheatLevel | null; valve?: number | null; view?: ValveView | null }) {
   const wanted = info ? wantedLabel(info) : null;
+  if (view && view.controller !== null) {
+    // HAC1's level, wanted level and reason are only shown while HAC1 really drives the valve.
+    const hac1 = view.controller === "hac1";
+    return <div className="thermostat-level has-gauge">
+      <ValveGauge view={view}/>
+      {hac1 && info && <>
+        {info.level !== null && <>
+          <div className="thermostat-level-head"><strong>{levelLabel(info)}</strong>{wanted && <em>{wanted}</em>}</div>
+          <div className="thermostat-level-bar" role="meter" aria-label="HAC1-trin" aria-valuemin={0} aria-valuemax={AFTERHEAT_LEVEL_MAX}
+            aria-valuenow={info.level} aria-valuetext={wanted ? `${levelLabel(info)}, ${wanted}` : levelLabel(info)}>
+            {Array.from({ length: AFTERHEAT_LEVEL_MAX }, (_, i) => <i key={i} className={info.level !== null && i < info.level ? "lit" : undefined}/>)}
+            {info.wanted !== null && <b className="thermostat-level-marker" style={{ left: `${levelPercent(info.wanted)}%` }}/>}
+          </div>
+        </>}
+        {info.reason && <p className="thermostat-level-reason">{info.reason}</p>}
+      </>}
+    </div>;
+  }
   return <div className="thermostat-level">
     {valve !== null && <div className="thermostat-valve" role="status" aria-label={`Ventilåbning ${formatValvePercent(valve)} procent`}>
       <span>Ventil</span><strong>{formatValvePercent(valve)} %</strong>
@@ -78,7 +143,11 @@ export function AfterheatLevelBar({ info, valve = null }: { info: AfterheatLevel
   </div>;
 }
 
-export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff, outdoor, airBefore, airAfter, registered, lastOn = 20, current, onConfirm, onCancel, busy = false, showBefore = true, showRegistered = true, frostLock = NO_FROST_LOCK, level = null, valve = null }: AfterheatThermostatProps) {
+export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff, outdoor, airBefore, airAfter, registered, lastOn = 20, current, onConfirm, onCancel, busy = false, showBefore = true, showRegistered = true, frostLock = NO_FROST_LOCK, level = null, valve: valveProp = null, valveView = null }: AfterheatThermostatProps) {
+  // A view without a controller comes from an older integration: show exactly the old block.
+  const gauge = valveView && valveView.controller !== null ? valveView : null;
+  const valve = valveView && !gauge ? valveView.actual : valveProp;
+  const shelly = shellyDrives(gauge);
   const locked = frostLock.locked;
   const floor = locked ? frostLock.floor : MIN;
   const pending = value !== current;
@@ -113,7 +182,7 @@ export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff,
   const ticks = Array.from({ length: MAX - MIN + 1 }, (_, i) => MIN + i);
   const knob = off ? null : point(angleOf(value));
 
-  return <div className={`afterheat-thermostat tone-${tone}${level || valve != null ? " has-level" : ""}`}>
+  return <div className={`afterheat-thermostat tone-${tone}${gauge || level || valve != null ? " has-level" : ""}`}>
     <div className="thermostat-dial">
       <svg ref={svgRef} viewBox="0 0 200 200" role="slider" aria-label="Eftervarme setpunkt" aria-valuemin={floor} aria-valuemax={MAX}
         aria-valuenow={off ? undefined : value} aria-valuetext={off ? "Slukket" : `${value} grader`} tabIndex={0}
@@ -152,15 +221,15 @@ export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff,
       </div>
     </div>
     <div className="thermostat-side">
-      <div className="thermostat-head"><span>Eftervarme</span><em>HAC1 · vandflade</em></div>
+      <div className="thermostat-head"><span>Eftervarme</span><em>{shelly ? "Shelly · vandflade" : "HAC1 · vandflade"}</em></div>
       <div className="thermostat-readings">
         {showBefore && <div><small>Før flade</small><strong>{fmt(airBefore)}</strong></div>}
         <div><small>Efter flade</small><strong>{fmt(airAfter)}</strong></div>
         {showBefore && <div><small>Løft</small><strong>{airBefore === null || airAfter === null ? "—" : fmt(airAfter - airBefore)}</strong></div>}
-        {showRegistered && <div><small>I HAC1</small><strong>{registered}</strong></div>}
+        {showRegistered && !shelly && <div><small>I HAC1</small><strong>{registered}</strong></div>}
       </div>
       {locked && <p className="thermostat-note frost-lock-note" role="note"><Snowflake size={12}/> {FROST_LOCK_NOTE}{floor > MIN ? ` (mindst ${floor} °C)` : ""}.</p>}
-      {lockout && !off && <p className="thermostat-note">Sommerstop: udetemperaturen er {fmt(outdoor)}. HAC1 varmer først under {cutoff}{" "}°C ude.</p>}
+      {lockout && !off && <p className="thermostat-note">Sommerstop: udetemperaturen er {fmt(outdoor)}. {shelly ? "Der varmes" : "HAC1 varmer"} først under {cutoff}{" "}°C ude.</p>}
       <div className="thermostat-actions">
         <button type="button" aria-label="Sænk eftervarme" disabled={!canStepDown(value, frostLock)} onClick={() => onChange(stepDown(value, frostLock))}>−</button>
         <button type="button" className={`thermostat-power${off ? "" : " on"}`} aria-pressed={!off} disabled={locked && !off} title={locked && !off ? FROST_LOCK_NOTE : undefined}
@@ -168,7 +237,7 @@ export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff,
         <button type="button" aria-label="Hæv eftervarme" disabled={!off && value >= MAX} onClick={() => onChange(stepUp(value, frostLock))}>+</button>
       </div>
     </div>
-    {(level || valve != null) && <AfterheatLevelBar info={level ?? null} valve={valve ?? null}/>}
+    {(gauge || level || valve != null) && <AfterheatLevelBar info={level ?? null} valve={valve ?? null} view={gauge}/>}
     {pending && <div className="thermostat-confirm" role="alertdialog" aria-modal="true" aria-label="Bekræft ændring af eftervarme">
       <div className="thermostat-confirm-box">
         <span className="thermostat-confirm-title">Eftervarme</span>

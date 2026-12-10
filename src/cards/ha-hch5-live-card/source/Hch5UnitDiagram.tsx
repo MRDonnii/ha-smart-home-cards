@@ -42,6 +42,8 @@ export interface Hch5UnitDiagramProps {
   afterheatReadout?: { value: string; note: string } | null;
   /** Entity key the afterheat readback opens: the valve opening, or the on/off flag. */
   afterheatSensor?: string;
+  /** The Shelly drives the afterheat valve (not HAC1): the coil is labelled "· Shelly". */
+  afterheatShelly?: boolean;
   /** Afterheater drawn after the unit: an electric element (default) or a water coil fed with flow/return water. */
   afterheatCoil?: AfterheatCoil;
   /** What currently decides the ventilation, shown bottom-right below T4. */
@@ -405,7 +407,7 @@ const WATER_VALVE_AT: Point = [5, 479];
 // because it would have to cross the water pipes. Without HAC1 or without the
 // Pi the cable stops at the other one; the card leaves the wiring out when
 // neither is there.
-function Rs485Wiring({ active, compact = false, water = false, hac1 = true, pi = true, frost = true }: { active: boolean; compact?: boolean; water?: boolean; hac1?: boolean; pi?: boolean; frost?: boolean }) {
+function Rs485Wiring({ active, compact = false, water = false, hac1 = true, pi = true, frost = true, shelly = false }: { active: boolean; compact?: boolean; water?: boolean; hac1?: boolean; pi?: boolean; frost?: boolean; shelly?: boolean }) {
   const { x, y, width, height } = HAC1_BOX, cx = x + width / 2;
   const valve: Point = water ? [WATER_VALVE_AT[0], WATER_VALVE_AT[1] + 14] : [23, 446];
   const bus = hac1 && pi ? `M254 410 V496 M${x + width} 496 H600` : pi ? "M254 410 V496 H600" : `M254 410 V496 H${x + width}`;
@@ -417,7 +419,7 @@ function Rs485Wiring({ active, compact = false, water = false, hac1 = true, pi =
     <rect className="hch-cable-gland" x="246" y="428" width="16" height="12" rx="3"/>
     {hac1 && pi && <circle className="hch-bus-joint" cx="254" cy="496" r="4"/>}
     {pi && <text className="hch-bus-label" x="425" y="486" textAnchor="middle">RS485 · Modbus RTU</text>}
-    {hac1 && <g className="hch-device hch-hac1-box"><rect className="device-body" x={x} y={y} width={width} height={height} rx="10"/><text x={cx} y={y + 22} textAnchor="middle">HAC1 styring</text><text className="device-sub" x={cx} y={y + 41} textAnchor="middle">Modbus-slave 0x40</text>{compact&&<text className="device-compact" x={cx} y={y + 38} textAnchor="middle">HAC1</text>}</g>}
+    {hac1 && <g className="hch-device hch-hac1-box"><rect className="device-body" x={x} y={y} width={width} height={height} rx="10"/><text x={cx} y={y + 22} textAnchor="middle">{shelly ? "HAC1" : "HAC1 styring"}</text><text className="device-sub" x={cx} y={y + 41} textAnchor="middle">{shelly ? "Shelly styrer ventilen" : "Modbus-slave 0x40"}</text>{compact&&<text className="device-compact" x={cx} y={y + 38} textAnchor="middle">HAC1</text>}</g>}
     {pi && <g className="hch-device hch-pi">
       <rect className="pi-board" x="600" y="468" width="180" height="72" rx="8"/>
       {[0,1,2,3,4,5,6,7,8,9].map(i => <rect key={i} className="pi-gpio" x={628 + i * 14} y="473" width="6" height="6" rx="1"/>)}
@@ -453,8 +455,8 @@ function LockoutBadge() {
 }
 
 // Electric afterheater: heating elements across the duct that glow while it heats.
-function ElectricCoil({ heating, lockout }: { heating: boolean; lockout: boolean }) {
-  return <g className={`hch-external-coil${heating?" active":""}`} transform={`translate(${COIL_AT[0]} ${COIL_AT[1]})`}><rect className="coil-case" x="-48" y="-68" width="96" height="136" rx="12"/><rect className="coil-duct" x="-61" y="-48" width="122" height="96" rx="20"/>{[-27,-14,-1,12,25].map(o=><path key={o} className="coil-pipe" d={`M${o} -42 C${o-12} -24 ${o+12} -8 ${o} 10 C${o-12} 27 ${o+12} 36 ${o} 43`}/>) }<circle className="water-port" cx="34" cy="-75" r="5"/><circle className="water-port" cx="-34" cy="75" r="5"/><text className="hch-part-label" x="0" y="93" textAnchor="middle">Ekstern eftervarme · HAC1</text>{lockout&&<LockoutBadge/>}</g>;
+function ElectricCoil({ heating, lockout, shelly = false }: { heating: boolean; lockout: boolean; shelly?: boolean }) {
+  return <g className={`hch-external-coil${heating?" active":""}`} transform={`translate(${COIL_AT[0]} ${COIL_AT[1]})`}><rect className="coil-case" x="-48" y="-68" width="96" height="136" rx="12"/><rect className="coil-duct" x="-61" y="-48" width="122" height="96" rx="20"/>{[-27,-14,-1,12,25].map(o=><path key={o} className="coil-pipe" d={`M${o} -42 C${o-12} -24 ${o+12} -8 ${o} 10 C${o-12} 27 ${o+12} 36 ${o} 43`}/>) }<circle className="water-port" cx="34" cy="-75" r="5"/><circle className="water-port" cx="-34" cy="75" r="5"/><text className="hch-part-label" x="0" y="93" textAnchor="middle">{shelly ? "Ekstern eftervarme · Shelly" : "Ekstern eftervarme · HAC1"}</text>{lockout&&<LockoutBadge/>}</g>;
 }
 
 // Water afterheat coil: a copper serpentine through aluminium fins. Flow water
@@ -517,7 +519,7 @@ function WaterCoil({ heating, lockout, flowWater, returnWater }: { heating: bool
 }
 
 export function Hch5UnitDiagram(props:Hch5UnitDiagramProps) {
-  const {onSensor,outdoor,extract,exhaust,afterHeater,beforeHeater=null,frost,flowWater,returnWater,supplyRpm,extractRpm,supplyPercent,extractPercent,fanLevel=null,bypassActual,bypassRequest,heating,recovery,busActive=false,bypassRaw=null,bypassTravelDirection=null,bypassTravelSeconds=null,bypassTravelTotal=null,afterheatLockout=false,afterheatReadout=null,afterheatSensor="afterheat_active",afterheatCoil="electric",control=null,controlCompact=false,inlineControls=null,supplySensor="afterheat_after",bypassSensor="bypass_raw",unitName=null,unitLabel=null}=props;
+  const {onSensor,outdoor,extract,exhaust,afterHeater,beforeHeater=null,frost,flowWater,returnWater,supplyRpm,extractRpm,supplyPercent,extractPercent,fanLevel=null,bypassActual,bypassRequest,heating,recovery,busActive=false,bypassRaw=null,bypassTravelDirection=null,bypassTravelSeconds=null,bypassTravelTotal=null,afterheatLockout=false,afterheatReadout=null,afterheatSensor="afterheat_active",afterheatShelly=false,afterheatCoil="electric",control=null,controlCompact=false,inlineControls=null,supplySensor="afterheat_after",bypassSensor="bypass_raw",unitName=null,unitLabel=null}=props;
   const show={...ALL_PARTS,...props.parts};
   // Without an afterheater the unit's own supply sensor is T2.
   const supplyName=show.afterheat?"T2AH":"T2";
@@ -664,8 +666,8 @@ export function Hch5UnitDiagram(props:Hch5UnitDiagramProps) {
         </g>
       </g>
       <DuctCollar x={164} y={205}/><DuctCollar x={164} y={365}/>
-      {show.afterheat && (water ? <WaterCoil heating={heating} lockout={afterheatLockout} flowWater={flowWater} returnWater={returnWater}/> : <ElectricCoil heating={heating} lockout={afterheatLockout}/>)}
-      {(show.afterheat || show.pi) && <Rs485Wiring active={busActive} water={water} hac1={show.afterheat} pi={show.pi} frost={show.frost}/>}
+      {show.afterheat && (water ? <WaterCoil heating={heating} lockout={afterheatLockout} flowWater={flowWater} returnWater={returnWater}/> : <ElectricCoil heating={heating} lockout={afterheatLockout} shelly={afterheatShelly}/>)}
+      {(show.afterheat || show.pi) && <Rs485Wiring active={busActive} water={water} hac1={show.afterheat} pi={show.pi} frost={show.frost} shelly={afterheatShelly}/>}
       {/* The core looks solid unless the user has opened it: the air layers are
           masked out where they pass through it, with a soft edge. */}
       <g className="hch-air-layer" mask={coreOpen ? undefined : "url(#coreSolidMask)"}>
