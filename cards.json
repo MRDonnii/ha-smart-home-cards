@@ -539,6 +539,13 @@
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   },
   {
+    "slug": "th-lights-card",
+    "name": "TH Lights Card",
+    "filename": "th-lights-card.js",
+    "category": "Devices and controls",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
     "slug": "ha-family-calendar-card",
     "name": "HA Family Calendar Card",
     "filename": "ha-family-calendar-card.js",

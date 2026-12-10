@@ -34,6 +34,7 @@ All 111 cards in the bundle, grouped like the [README](../README.md). Each card'
 | Air Quality Card | `custom:ha-air-quality-card` | Shows CO2 and PM2.5 with a combined rating, a short advice line, 24 hour charts with limit lines, and average and peak values. |
 | Light Scene | `custom:ha-light-scene-card` | Card for a lighting scene built from helpers: an on/off toggle and, for each lamp, a brightness slider and a colour/preset selector. |
 | Light Automation | `custom:ha-light-automation-card` | Controls room-based automatic lighting in one place: a daylight window (mode, planned start and end, sunrise and sunset offsets, manual times) and, per room, presence hold, lux threshold, turn-on delay and dim-before-off settings. |
+| TH Lights | `custom:th-lights-card` | A lighting page for phone and tablet: big lamp tiles per room that switch with one tap, a count of lights on, quick buttons with undo, Indoors/Outdoors/Christmas filters and a brightness and colour panel. |
 | AC and Heat Pumps | `custom:ha-ac-climate-card` | Card for air conditioners and heat pumps with an animated unit picture, current and target temperature, mode and fan selection, power, heat output, COP, outdoor temperature, humidity and daily energy and cost. |
 | AC Temperature Control | `custom:ac-temperature-control-card` | Tiny up/down control for the target temperature of a climate entity, showing the current set point. |
 | Heat Pump Overview Card | `custom:ha-heat-pump-overview-card` | An animated overview of several heat pumps or air conditioners. |
