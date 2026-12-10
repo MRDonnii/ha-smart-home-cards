@@ -1,6 +1,6 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { Flame, Power, Snowflake } from "./icons";
-import { AFTERHEAT_LEVEL_MAX, levelLabel, levelPercent, wantedLabel, type AfterheatLevel } from "./afterheatlevel";
+import { AFTERHEAT_LEVEL_MAX, formatValvePercent, levelLabel, levelPercent, wantedLabel, type AfterheatLevel } from "./afterheatlevel";
 import { AFTERHEAT_MAX as MAX, AFTERHEAT_MIN as MIN, FROST_LOCK_NOTE, NO_FROST_LOCK, allowedWhileLocked, canStepDown, clampSetpoint, frostRefusal, stepDown, stepUp, type AfterheatValue, type FrostLock } from "./frostlock";
 
 // Thermostat-style control for the HAC1 afterheat setpoint. The value is only
@@ -51,12 +51,19 @@ export interface AfterheatThermostatProps {
   frostLock?: FrostLock;
   /** HAC1 output level and the Pi controller's reason; left out with older integrations. */
   level?: AfterheatLevel | null;
+  /** Exact valve opening in % (one decimal), shown as "Ventil 13,4 %"; null/undefined leaves it out. */
+  valve?: number | null;
 }
 
 /** "Trin N/10" with a bar, the controller's wanted level as a marker, and its reason. */
-export function AfterheatLevelBar({ info }: { info: AfterheatLevel }) {
-  const wanted = wantedLabel(info);
+export function AfterheatLevelBar({ info, valve = null }: { info: AfterheatLevel | null; valve?: number | null }) {
+  const wanted = info ? wantedLabel(info) : null;
   return <div className="thermostat-level">
+    {valve !== null && <div className="thermostat-valve" role="status" aria-label={`Ventilåbning ${formatValvePercent(valve)} procent`}>
+      <span>Ventil</span><strong>{formatValvePercent(valve)} %</strong>
+      <div className="thermostat-valve-bar" aria-hidden="true"><i style={{ width: `${valve}%` }}/></div>
+    </div>}
+    {info && <>
     {/* A stale level is null: the controller has fallen back, so its wanted level means nothing either. */}
     {info.level !== null && <>
       <div className="thermostat-level-head"><strong>{levelLabel(info)}</strong>{wanted && <em>{wanted}</em>}</div>
@@ -67,10 +74,11 @@ export function AfterheatLevelBar({ info }: { info: AfterheatLevel }) {
       </div>
     </>}
     {info.reason && <p className="thermostat-level-reason">{info.reason}</p>}
+    </>}
   </div>;
 }
 
-export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff, outdoor, airBefore, airAfter, registered, lastOn = 20, current, onConfirm, onCancel, busy = false, showBefore = true, showRegistered = true, frostLock = NO_FROST_LOCK, level = null }: AfterheatThermostatProps) {
+export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff, outdoor, airBefore, airAfter, registered, lastOn = 20, current, onConfirm, onCancel, busy = false, showBefore = true, showRegistered = true, frostLock = NO_FROST_LOCK, level = null, valve = null }: AfterheatThermostatProps) {
   const locked = frostLock.locked;
   const floor = locked ? frostLock.floor : MIN;
   const pending = value !== current;
@@ -105,7 +113,7 @@ export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff,
   const ticks = Array.from({ length: MAX - MIN + 1 }, (_, i) => MIN + i);
   const knob = off ? null : point(angleOf(value));
 
-  return <div className={`afterheat-thermostat tone-${tone}${level ? " has-level" : ""}`}>
+  return <div className={`afterheat-thermostat tone-${tone}${level || valve != null ? " has-level" : ""}`}>
     <div className="thermostat-dial">
       <svg ref={svgRef} viewBox="0 0 200 200" role="slider" aria-label="Eftervarme setpunkt" aria-valuemin={floor} aria-valuemax={MAX}
         aria-valuenow={off ? undefined : value} aria-valuetext={off ? "Slukket" : `${value} grader`} tabIndex={0}
@@ -160,7 +168,7 @@ export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff,
         <button type="button" aria-label="Hæv eftervarme" disabled={!off && value >= MAX} onClick={() => onChange(stepUp(value, frostLock))}>+</button>
       </div>
     </div>
-    {level && <AfterheatLevelBar info={level}/>}
+    {(level || valve != null) && <AfterheatLevelBar info={level ?? null} valve={valve ?? null}/>}
     {pending && <div className="thermostat-confirm" role="alertdialog" aria-modal="true" aria-label="Bekræft ændring af eftervarme">
       <div className="thermostat-confirm-box">
         <span className="thermostat-confirm-title">Eftervarme</span>

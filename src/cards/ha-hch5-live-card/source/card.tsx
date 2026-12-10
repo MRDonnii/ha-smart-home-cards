@@ -4,7 +4,7 @@ import { Hch5UnitDiagram, type DiagramParts } from "./Hch5UnitDiagram";
 import { AfterheatThermostat } from "./AfterheatThermostat";
 import { describeControl } from "./control";
 import { bypassTravel, formatRemaining } from "./bypass";
-import { afterheatLevelOf, afterheatReadback, valvePercentOf } from "./afterheatlevel";
+import { afterheatLevelOf, afterheatReadback, resolveValveEntity, valvePercentOf } from "./afterheatlevel";
 import { FROST_LOCK_BLOCKED, coolBlocked, frostLockOf, frostRefusal } from "./frostlock";
 import { ArrowRight, CloudFog, Flame, Gauge, Leaf, Roof, Snowflake, Wind, Zap } from "./icons";
 import css from "./webui.css";
@@ -725,7 +725,7 @@ function Overview({ hass, config, host }: { hass: Hass; config: Config; host: HT
             cutoff={afterheatCutoff} outdoor={outdoor} airBefore={beforeHeater} airAfter={afterHeater}
             registered={actualAfterheatSelection} lastOn={afterheatSetpoint}
             current={committedAfterheat} onConfirm={confirmAfterheat} onCancel={() => setAfterheatDraft(null)} busy={busy !== null}
-            showBefore={has("afterheat_before")} showRegistered={has("afterheat_selection")} frostLock={frostLock} level={afterheatLevel}/>}
+            showBefore={has("afterheat_before")} showRegistered={has("afterheat_selection")} frostLock={frostLock} level={afterheatLevel} valve={afterheatValve}/>}
           {showT2 ? <>
             <div className="pro-card-head compact air-calc-head"><div><h2>Beregnet fra målt T2</h2><p>Luftmængde anslået for aktuelt trin{num("supply_airflow") === null ? "" : ` · ${whole(num("supply_airflow"))} m³/h`}</p></div></div>
             <div className={`climate-metrics ${t2Metrics.length === 1 ? "metrics-1" : "metrics-2"}`} onClick={openTile}>{t2Metrics}</div>
@@ -775,13 +775,23 @@ class DanthermLiveCard extends HTMLElement {
   private root: Root | null = null;
   private signature = "";
 
+  private rawConfig?: Config;
+
+  // `afterheat_valve` is optional: when it is missing the valve sensor is found next to the other afterheat entities.
+  private withValve(config: Config): Config {
+    if (config.afterheat === false || config.entities.afterheat_valve) return config;
+    const id = this.hassValue ? resolveValveEntity(config.entities, this.hassValue.states) : null;
+    return id ? { ...config, entities: { ...config.entities, afterheat_valve: id } } : config;
+  }
+
   static getStubConfig() { return { entities: {} }; }
 
   setConfig(config: Config) {
     if (!config || typeof config.entities !== "object" || config.entities === null) throw new Error("Dantherm-kortet kræver en entities-konfiguration.");
     this.toggleAttribute("embedded", config.embedded === true && config.variant !== "smartdash");
     this.toggleAttribute("premium", config.layout === "premium" && config.variant !== "smartdash");
-    this.config = limitEntities(config);
+    this.rawConfig = limitEntities(config);
+    this.config = this.withValve(this.rawConfig);
     this.signature = "";
     this.renderCard();
   }
@@ -791,6 +801,8 @@ class DanthermLiveCard extends HTMLElement {
     // The drawing has a light palette; follow HA's light/dark mode before the
     // entity signature check so a theme switch shows at once.
     this.toggleAttribute("light", (hass as { themes?: { darkMode?: boolean } }).themes?.darkMode === false);
+    if (!this.rawConfig) return;
+    this.config = this.withValve(this.rawConfig);
     if (!this.config) return;
     // HA sets hass on every state change in the house; only re-render when
     // one of this card's own entities changed.

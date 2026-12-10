@@ -26,7 +26,7 @@ const output = await build({
   logLevel: "silent",
 });
 const mod = await import(`data:text/javascript;base64,${Buffer.from(output.outputFiles[0].contents).toString("base64")}`);
-const { afterheatLevelOf, levelLabel, wantedLabel, levelPercent, AFTERHEAT_LEVEL_MAX, render } = mod;
+const { resolveValveEntity, afterheatLevelOf, levelLabel, wantedLabel, levelPercent, AFTERHEAT_LEVEL_MAX, render } = mod;
 
 assert.equal(AFTERHEAT_LEVEL_MAX, 10);
 
@@ -114,4 +114,27 @@ console.log("Validated HCH5 afterheat level");
     { value: "Aktiv", note: "Kun setpunkt styres" });
   assert.deepEqual(afterheatReadback({ valvePercent: null, level: null, heating: false, lockout: true }),
     { value: "Spærret", note: "Sommerstop: ude ≥ 15 °C" });
+}
+
+// Thermostat shows the exact valve opening, also without HAC1 level attributes (valve sensor only).
+{
+  const only = render({ ...base, valve: 13.4 });
+  assert.match(only, /class="afterheat-thermostat tone-heating has-level"/);
+  assert.match(only, /<span>Ventil<\/span><strong>13,4 %<\/strong>/);
+  assert.match(only, /width:13\.4%/);
+  const both = render({ ...base, valve: 18, level: afterheatLevelOf({ hac1_level: 2 }) });
+  assert.match(both, /<strong>18,0 %<\/strong>/);
+  assert.match(both, /Trin 2\/10/);
+  assert.doesNotMatch(render({ ...base }), /thermostat-valve/);
+  assert.match(render({ ...base, valve: 0 }), /<strong>0,0 %<\/strong>/);
+}
+
+// Auto-detect: configured wins; else same device prefix next to other afterheat entities.
+{
+  const states = { "sensor.dantherm_hch5_controller_eftervarme_ventil": {}, "sensor.other_eftervarme_ventil": {} };
+  assert.equal(resolveValveEntity({ afterheat_valve: "sensor.mine" }, states), "sensor.mine");
+  assert.equal(resolveValveEntity({ afterheat_frost: "binary_sensor.dantherm_hch5_controller_eftervarme_frost" }, states), "sensor.dantherm_hch5_controller_eftervarme_ventil");
+  assert.equal(resolveValveEntity({ afterheat_active: "binary_sensor.dantherm_hch5_controller_eftervarme_aktiv", afterheat_climate: "climate.eftervarme_eftervarme" }, states), "sensor.dantherm_hch5_controller_eftervarme_ventil");
+  assert.equal(resolveValveEntity({ afterheat_climate: "climate.eftervarme_eftervarme" }, states), null);
+  assert.equal(resolveValveEntity({ afterheat_frost: "sensor.nope_eftervarme_frost" }, states), null);
 }

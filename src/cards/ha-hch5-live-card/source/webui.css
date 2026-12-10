@@ -1278,3 +1278,9 @@ button { font: inherit; color: inherit; }
 :host([premium]) .dashboard-overview :has(> .hch-inline-controls) > .hch-mobile-subreadings { margin-top: 14px !important; padding: 0 !important; border: 0 !important; }
 @container hch-card (max-width: 430px) { :host([premium]) .dashboard-overview .unit-readback-row { grid-template-columns: minmax(0,1fr) !important; } }
 @container hch-card (min-width: 1000px) { :host([premium]) .dashboard-main-grid { grid-template-columns: minmax(0,1fr) 380px !important; grid-template-rows: auto 1fr !important; align-items: start !important; } :host([premium]) .dashboard-main-grid > .pro-air-card, :host([premium]) .dashboard-main-grid > .afterheat-setpoint-card { grid-column: 1 !important; grid-row: auto !important; align-self: start !important; height: auto !important; min-height: 0 !important; } :host([premium]) .dashboard-main-grid > .pro-control-column { grid-column: 2 !important; grid-row: 1 / span 2 !important; display: grid !important; gap: 14px !important; align-content: start; } }
+.thermostat-valve { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 10px; }
+.thermostat-valve span { color: #9fb6c4; font-size: 12px; font-weight: 700; }
+.thermostat-valve strong { justify-self: end; color: #ffffff; font-size: 22px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.thermostat-valve-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: #1c3442; overflow: hidden; }
+.thermostat-valve-bar i { display: block; height: 100%; border-radius: 3px; background: var(--tone); transition: width .4s ease; }
+:host([light]) .thermostat-valve strong { color: #0e2a3a; }

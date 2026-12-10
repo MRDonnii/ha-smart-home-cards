@@ -91,3 +91,21 @@ export function afterheatReadback({ valvePercent, level, controlActive, heating,
     : "Kun setpunkt styres";
   return { value, note };
 }
+
+/**
+ * The valve sensor: the configured `afterheat_valve`, else found next to the
+ * device's other afterheat entities (same prefix, suffix "_eftervarme_ventil"
+ * or "_afterheat_valve"). Returns the entity id, or null when there is none.
+ */
+export function resolveValveEntity(entities: Record<string, string>, states: Record<string, unknown>): string | null {
+  if (entities.afterheat_valve) return entities.afterheat_valve;
+  for (const id of Object.values(entities)) {
+    const match = /^[a-z_]+\.(.+?)_(eftervarme|afterheat)(?:_[a-z0-9_]+)?$/.exec(id);
+    if (!match) continue;
+    for (const suffix of ["eftervarme_ventil", "afterheat_valve"]) {
+      const candidate = `sensor.${match[1]}_${suffix}`;
+      if (candidate in states) return candidate;
+    }
+  }
+  return null;
+}
