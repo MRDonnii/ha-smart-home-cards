@@ -1022,6 +1022,18 @@ button { font: inherit; color: inherit; }
 .thermostat-level-bar i.lit { background: var(--tone); }
 .thermostat-level-marker { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: #eaf6fd; box-shadow: 0 0 0 1px rgb(0 0 0 / 45%); transition: left .4s ease; }
 .thermostat-level-reason { margin: 0; color: #9fb6c4; font-size: 11px; line-height: 1.35; }
+.thermostat-model { display: grid; gap: 4px; min-width: 0; }
+.thermostat-model-text { margin: 0; color: #9fb6c4; font-size: 11px; line-height: 1.35; }
+.thermostat-model-text strong { font-weight: 800; color: #6fd8c8; }
+.thermostat-model.is-learning .thermostat-model-text strong { color: #8fd0ff; }
+.thermostat-model.is-uncertain .thermostat-model-text strong { color: #ffc98a; }
+.thermostat-model-bar { height: 3px; border-radius: 2px; background: #1c3442; overflow: hidden; }
+.thermostat-model-bar i { display: block; height: 100%; border-radius: 2px; background: #58b9ff; transition: width .4s ease; }
+:host([light]) .thermostat-model-text { color: #44606f; }
+:host([light]) .thermostat-model-text strong { color: #0f7f72; }
+:host([light]) .thermostat-model.is-learning .thermostat-model-text strong { color: #1d6fb0; }
+:host([light]) .thermostat-model.is-uncertain .thermostat-model-text strong { color: #a8620f; }
+:host([light]) .thermostat-model-bar { background: #dbe7ee; }
 :host([light]) .thermostat-level { background: var(--surface, #fff); border-color: #c3d6e2; }
 :host([light]) .thermostat-level-head strong { color: #0f2733; }
 :host([light]) .thermostat-level-bar i { background: #dbe7ee; }

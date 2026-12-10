@@ -1,5 +1,6 @@
 import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { Flame, Power, Snowflake } from "./icons";
+import { type AfterheatModel } from "./afterheatmodel";
 import { AFTERHEAT_LEVEL_MAX, controllerChip, formatValvePercent, levelLabel, levelPercent, shellyDrives, valveDetails, valveHeadline, valveLegend, valveSubline, wantedLabel, type AfterheatLevel, type ValveView } from "./afterheatlevel";
 import { AFTERHEAT_MAX as MAX, AFTERHEAT_MIN as MIN, FROST_LOCK_NOTE, NO_FROST_LOCK, allowedWhileLocked, canStepDown, clampSetpoint, frostRefusal, snap, stepDown, stepUp, type AfterheatValue, type FrostLock } from "./frostlock";
 
@@ -57,6 +58,8 @@ export interface AfterheatThermostatProps {
   valve?: number | null;
   /** Who drives the valve and its opening (newer integrations); a null controller keeps the old "Ventil x %" block. */
   valveView?: ValveView | null;
+  /** Is the afterheat control model learning? Null hides the line. */
+  model?: AfterheatModel | null;
 }
 
 const at = (value: number, top: number) => `${Math.min(100, Math.max(0, (value / top) * 100))}%`;
@@ -145,7 +148,16 @@ export function AfterheatLevelBar({ info, valve = null, view = null }: { info: A
   </div>;
 }
 
-export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff, outdoor, airBefore, airAfter, registered, lastOn = 20, current, onConfirm, onCancel, busy = false, showBefore = true, showRegistered = true, frostLock = NO_FROST_LOCK, level = null, valve: valveProp = null, valveView = null, step = 1 }: AfterheatThermostatProps) {
+/** One compact line: state word + plain text, and a thin bar only while learning. */
+export function AfterheatModelLine({ model }: { model: AfterheatModel }) {
+  return <div className={`thermostat-model is-${model.state}`} role="status">
+    <p className="thermostat-model-text"><strong>{model.word}</strong> {model.text}</p>
+    {model.progress !== null && <div className="thermostat-model-bar" role="progressbar" aria-label="Styringen lærer anlægget at kende"
+      aria-valuemin={0} aria-valuemax={100} aria-valuenow={model.progress}><i style={{ width: `${model.progress}%` }}/></div>}
+  </div>;
+}
+
+export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff, outdoor, airBefore, airAfter, registered, lastOn = 20, current, onConfirm, onCancel, busy = false, showBefore = true, showRegistered = true, frostLock = NO_FROST_LOCK, level = null, valve: valveProp = null, valveView = null, step = 1, model = null }: AfterheatThermostatProps) {
   // A view without a controller comes from an older integration: show exactly the old block.
   const gauge = valveView && valveView.controller !== null ? valveView : null;
   const valve = valveView && !gauge ? valveView.actual : valveProp;
@@ -232,6 +244,7 @@ export function AfterheatThermostat({ value, onChange, heating, lockout, cutoff,
       </div>
       {locked && <p className="thermostat-note frost-lock-note" role="note"><Snowflake size={12}/> {FROST_LOCK_NOTE}{floor > MIN ? ` (mindst ${floor} °C)` : ""}.</p>}
       {lockout && !off && <p className="thermostat-note">Sommerstop: udetemperaturen er {fmt(outdoor)}. {shelly ? "Der varmes" : "HAC1 varmer"} først under {cutoff}{" "}°C ude.</p>}
+      {model && <AfterheatModelLine model={model}/>}
       <div className="thermostat-actions">
         <button type="button" aria-label="Sænk eftervarme" disabled={!canStepDown(value, frostLock)} onClick={() => onChange(stepDown(value, frostLock, step))}>−</button>
         <button type="button" className={`thermostat-power${off ? "" : " on"}`} aria-pressed={!off} disabled={locked && !off} title={locked && !off ? FROST_LOCK_NOTE : undefined}

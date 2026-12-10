@@ -14,6 +14,7 @@ entities:
   water_return: sensor.example_afterheat_water_return
   afterheat_active: binary_sensor.example_afterheat_active
   afterheat_valve: sensor.example_afterheat_valve
+  afterheat_learning: sensor.example_afterheat_learning  # optional: fallback for the learning line (state = percent, attributes model_state/text)
   power: sensor.example_unit_power
   attic_temperature: sensor.example_attic_temperature
   # … the other unit entities
@@ -62,3 +63,5 @@ entities:
 - `entities.standby_control` and `standby_remaining`: optional "Sluk anlæg" select and remaining-off-time sensor of the integration (0.8.1-beta.3 or newer). Adds OFF to the level row, with a popup for 1, 4 or 8 hours, until tomorrow at 07:00 or permanently. Pressing a level switches the unit on again.
 - `variant: smartdash`: the compact drawing and controls used by Smartdash.
 - `controls: false` (with `variant: smartdash`): the compact drawing and readings only, without the control rows — for a side panel that opens the full card elsewhere.
+
+- Learning line: under the afterheat readings the thermostat shows one plain Danish line, a state word ("Lærer", "Usikker" or "Klar") and the controller's text, with a thin progress bar only while learning. It reads the `model_state`, `learning_progress` and `learning_text` attributes of `afterheat_climate` (integration 0.9.0-beta.27+), else the optional `afterheat_learning` sensor (state = percent, attributes `model_state`/`text`). Without data nothing is shown and the card keeps its size.

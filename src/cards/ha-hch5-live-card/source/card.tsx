@@ -4,6 +4,7 @@ import { Hch5UnitDiagram, type DiagramParts } from "./Hch5UnitDiagram";
 import { AfterheatThermostat } from "./AfterheatThermostat";
 import { describeControl } from "./control";
 import { bypassTravel, formatRemaining } from "./bypass";
+import { afterheatModelOf } from "./afterheatmodel";
 import { afterheatLevelOf, afterheatReadback, formatValvePercent, resolveValveEntity, shellyDrives, valveViewOf } from "./afterheatlevel";
 import { FROST_LOCK_BLOCKED, coolBlocked, frostLockOf, stepOf, frostRefusal } from "./frostlock";
 import { ArrowRight, CloudFog, Flame, Gauge, Leaf, Roof, Snowflake, Wind, Zap } from "./icons";
@@ -444,6 +445,8 @@ function Overview({ hass, config, host }: { hass: Hass; config: Config; host: HT
   const frostLock = frostLockOf(climate?.attributes);
   // HAC1 level and the Pi controller's reason (gateway 1.9.0+); null with older integrations.
   const afterheatLevel = afterheatLevelOf(climate?.attributes);
+  // Is the afterheat control model learning (integration 0.9.0-beta.27+, or the optional afterheat_learning sensor)?
+  const afterheatModel = afterheatModelOf(climate?.attributes, entity("afterheat_learning"));
   // Valve opening = HAC1 level × 10 % (0-10 V to the valve); "Eftervarme aktiv" is only on/off.
   // Who drives the valve (HAC1 or the Shelly); controller null with older integrations.
   const afterheatValveView = valveViewOf(value("afterheat_valve"), climate?.attributes);
@@ -731,7 +734,7 @@ function Overview({ hass, config, host }: { hass: Hass; config: Config; host: HT
             cutoff={afterheatCutoff} outdoor={outdoor} airBefore={beforeHeater} airAfter={afterHeater}
             registered={actualAfterheatSelection} lastOn={afterheatSetpoint}
             current={committedAfterheat} onConfirm={confirmAfterheat} onCancel={() => setAfterheatDraft(null)} busy={busy !== null}
-            showBefore={has("afterheat_before")} showRegistered={has("afterheat_selection")} frostLock={frostLock} level={afterheatLevel} valveView={afterheatValveView}/>}
+            showBefore={has("afterheat_before")} showRegistered={has("afterheat_selection")} frostLock={frostLock} level={afterheatLevel} valveView={afterheatValveView} model={afterheatModel}/>}
           {showT2 ? <>
             <div className="pro-card-head compact air-calc-head"><div><h2>Beregnet fra målt T2</h2><p>Luftmængde anslået for aktuelt trin{num("supply_airflow") === null ? "" : ` · ${whole(num("supply_airflow"))} m³/h`}</p></div></div>
             <div className={`climate-metrics ${t2Metrics.length === 1 ? "metrics-1" : "metrics-2"}`} onClick={openTile}>{t2Metrics}</div>
