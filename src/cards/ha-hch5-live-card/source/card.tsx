@@ -237,8 +237,12 @@ function SmartdashCompact({ hass, config }: { hass: Hass; config: Config }) {
   };
   const outdoor = num("outdoor_temperature"), extract = num("extract_temperature"), exhaust = num("exhaust_temperature");
   const supply = num("afterheat_after") ?? num("supply_temperature");
-  const recovery = outdoor !== null && extract !== null && exhaust !== null && Math.abs(extract-outdoor) >= .5 && bypassRaw !== 255
-    ? Math.max(0, Math.min(100, Math.round((extract-exhaust)/(extract-outdoor)*100))) : null;
+  // Supply-side recovery from the Pi (fresh air warmed) is the value to follow; the extract-side figure is only a fallback.
+  const piRecovery = num("supply_recovery");
+  const recovery = bypassRaw === 255 ? null
+    : piRecovery !== null && piRecovery >= 0 && piRecovery <= 105 ? Math.min(100, Math.round(piRecovery))
+    : outdoor !== null && extract !== null && exhaust !== null && Math.abs(extract-outdoor) >= .5
+      ? Math.max(0, Math.min(100, Math.round((extract-exhaust)/(extract-outdoor)*100))) : null;
   const elapsed = num("bypass_travel_seconds");
   const changed = Date.parse(read("bypass_travel_seconds")?.last_changed ?? read("bypass_raw")?.last_changed ?? "");
   const travelSeconds = moving && Number.isFinite(changed) ? (elapsed ?? 0) + Math.max(0, (now-changed)/1000) : elapsed;
@@ -491,11 +495,15 @@ function Overview({ hass, config, host }: { hass: Hass; config: Config; host: HT
   const online = (!has("active_master") || entity("active_master") !== undefined) && entity("outdoor_temperature") !== undefined;
   const alarm = alarmOf(value("diagnostics_status"), value("diagnostics_alarm_text"), has("diagnostics_alarm_text"));
 
+  const supplyRecovery = num("supply_recovery");
   const recovery = useMemo(() => {
-    if (bypassActual || outdoor === null || extract === null || exhaust === null || Math.abs(extract - outdoor) < .5) return null;
+    if (bypassActual) return null;
+    // Supply-side recovery from the Pi is the value to follow; the extract side is only a fallback.
+    if (supplyRecovery !== null && supplyRecovery >= 0 && supplyRecovery <= 105) return Math.min(100, Math.round(supplyRecovery));
+    if (outdoor === null || extract === null || exhaust === null || Math.abs(extract - outdoor) < .5) return null;
     const result = ((extract - exhaust) / (extract - outdoor)) * 100;
     return result >= 0 && result <= 105 ? Math.round(result) : null;
-  }, [bypassActual, outdoor, extract, exhaust]);
+  }, [bypassActual, supplyRecovery, outdoor, extract, exhaust]);
 
   const [afterheatDraft, setAfterheatDraft] = useState<AfterheatValue | null>(null);
   // A confirmed value shown until HA reports it; not a draft needing confirmation.
