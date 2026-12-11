@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.466 */
+/* MRDonnii Smart Home Cards v0.5.467 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -6230,7 +6230,7 @@ function ttdMeasured(age) {
 var TTD_SC_STATUS = {
   plan_only: ["Kun plan", "muted"],
   manual: ["Manuel", "muted"],
-  disconnected: ["Ikke tilsluttet", "muted"],
+  disconnected: ["Ikke sat til", "warn"],
   other_car: ["Anden bil i laderen", "muted"],
   unknown: ["Ukendt", "muted"],
   charging: ["Lader", "ok"],
@@ -6240,7 +6240,12 @@ var TTD_SC_STATUS = {
   starting: ["Starter", "info"],
   done: ["M\xE5l n\xE5et", "ok"],
   waiting: ["Venter p\xE5 billig str\xF8m", "info"],
-  awaiting_confirmation: ["Venter p\xE5 bekr\xE6ftelse", "warn"]
+  awaiting_confirmation: ["Venter p\xE5 bekr\xE6ftelse", "warn"],
+  // EV Ledger Server's own names ("not_plugged" is shown as "disconnected", see _scModel).
+  waiting_cheap: ["Venter p\xE5 billig str\xF8m", "info"],
+  waiting_cheap_or_solar: ["Venter p\xE5 sol eller billig str\xF8m", "info"],
+  waiting_solar: ["Venter p\xE5 solstr\xF8m", "info"],
+  target_reached: ["M\xE5l n\xE5et", "ok"]
 };
 var TTD_PAINTS = {
   grey: ["#6b7482", "#363c47", "#1c2027"],
@@ -9005,7 +9010,10 @@ var ThTeslaDashboardCard = class extends HTMLElement {
   }
   _scModel(f) {
     const status = this._sc("charge_status");
-    const statusKey = ttdHasValue(status) ? status.state : null;
+    const rawKey = ttdHasValue(status) ? status.state : null;
+    const plugIdNow = plugId(this._hass, { plan: this._scIds().next_charge_start, mode: this._scIds().charge_mode });
+    const plugOff = !!plugIdNow && this._hass?.states?.[plugIdNow]?.state === "off";
+    const statusKey = rawKey === "not_plugged" || plugOff && rawKey !== "charging" ? "disconnected" : rawKey;
     const [label2, tone3] = TTD_SC_STATUS[statusKey] || [statusKey ? ttdHumanize(statusKey) : TTD_TEXT.unavailable, "muted"];
     const modeObj = this._sc("charge_mode");
     const mode = ttdHasValue(modeObj) ? modeObj.state : null;
@@ -12808,12 +12816,20 @@ var STATUS = {
   awaiting_confirmation: ["Venter p\xE5 din godkendelse", "warn"],
   manual: ["Du styrer selv", "muted"],
   plan_only: ["Kun plan", "muted"],
-  disconnected: ["Ikke sat i", "muted"],
+  disconnected: ["Ikke sat til", "warn"],
   other_car: ["Anden bil i laderen", "muted"],
   stopped_externally: ["Stoppet fra bilen eller appen", "warn"],
   not_responding: ["Laderen svarer ikke", "crit"],
-  unknown: ["Ukendt", "muted"]
+  unknown: ["Ukendt", "muted"],
+  // EV Ledger Server's own status names (sensor.<car>_charge_status).
+  not_plugged: ["Ikke sat til", "warn"],
+  waiting_cheap: ["Venter p\xE5 billig str\xF8m", "info"],
+  waiting_cheap_or_solar: ["Venter p\xE5 sol eller billig str\xF8m", "info"],
+  waiting_solar: ["Venter p\xE5 solstr\xF8m", "info"],
+  target_reached: ["Fyldt til m\xE5let", "ok"],
+  user_started: ["Lader", "ok"]
 };
+var UNPLUGGED_STATUS = /* @__PURE__ */ new Set(["not_plugged", "disconnected"]);
 var sheetModeLabel = (mode) => MODE_LABELS[mode] || String(mode || "").replace(/_/g, " ").replace(/^./, (c2) => c2.toUpperCase());
 function sheetHoldInfo(attrs) {
   const held = attrs?.manual_hold;
@@ -12860,7 +12876,9 @@ function sheetIds(mode) {
     targetSoc: `number.${p}_target_soc`,
     readyBy: `time.${p}_ready_by`,
     weekPlan: `switch.${p}_week_plan`,
-    trip: `datetime.${p}_temporary_departure`
+    trip: `datetime.${p}_temporary_departure`,
+    // The car's own "plugged in" sensor, when the card gives none (Tesla integrations name it <car>_plugged_in).
+    plugged: `binary_sensor.${p}_plugged_in`
   };
 }
 var num3 = (v) => {
@@ -12932,6 +12950,8 @@ function sheetConfig(popup = {}, extra = {}) {
     battery: extra.battery || e.battery,
     range: extra.range || e.range,
     charging: extra.charging || e.charging,
+    // The car's "plugged in" sensor: the truth for every "sat til / lader" text in the sheet.
+    plugged: extra.plugged || e.plugged_in || e.plugged || "",
     power: extra.power || e.charger_power || e.charging_rate,
     finish: extra.finish || e.charging_finish_time,
     smart_charge: extra.smart_charge || popup.smart_charge,
@@ -13208,6 +13228,10 @@ var HaEvChargeSheet = class extends HTMLElement {
     })();
     const chargingRaw = String(this._val(c2.charging)).toLowerCase();
     const charging = status === "charging" || ["on", "charging", "true"].includes(chargingRaw) || Number.isFinite(power2) && power2 > 0.3 && status !== "paused";
+    const plugObj = this._st(c2.plugged) || this._st(ids.plugged);
+    const plugRaw = String(plugObj?.state ?? "").toLowerCase();
+    const plugKnown = ["on", "off", "true", "false", "connected", "disconnected"].includes(plugRaw);
+    const unplugged = !charging && (plugKnown ? ["off", "false", "disconnected"].includes(plugRaw) : UNPLUGGED_STATUS.has(status));
     const plan = this._st(ids.start);
     const blocks = (Array.isArray(plan?.attributes?.blocks) ? plan.attributes.blocks : []).map((b) => ({ t: Date.parse(b.start), e: Date.parse(b.end) })).filter((b) => Number.isFinite(b.t));
     const next = blocks.find((b) => b.e > now) || null;
@@ -13217,7 +13241,7 @@ var HaEvChargeSheet = class extends HTMLElement {
     const cost = num3(this._val(ids.cost));
     const hold = sheetHoldInfo(sa);
     const ownNow = mode === "now" || hold?.mode === "now";
-    const saving = charging && !ownNow ? null : sheetSaving({
+    const saving = charging && !ownNow || unplugged ? null : sheetSaving({
       plan,
       costState: this._st(ids.cost),
       energy: this._val(ids.energy),
@@ -13239,6 +13263,7 @@ var HaEvChargeSheet = class extends HTMLElement {
       target: target2,
       power: power2,
       charging,
+      unplugged,
       next,
       startT,
       endT,
@@ -13247,7 +13272,7 @@ var HaEvChargeSheet = class extends HTMLElement {
       hold,
       saving,
       range: num3(this._val(c2.range)),
-      limit: status === "disconnected" ? null : sheetLimit(pa, { soc, mode, wait: this._val(ids.wait), limit: this._val(ids.limit), now }),
+      limit: unplugged || status === "disconnected" ? null : sheetLimit(pa, { soc, mode, wait: this._val(ids.wait), limit: this._val(ids.limit), now }),
       wait: this._val(ids.wait),
       energy: num3(this._val(ids.energy)),
       periods: future.length,
@@ -13272,6 +13297,15 @@ var HaEvChargeSheet = class extends HTMLElement {
     let big;
     let sub2 = "";
     let sub22 = "";
+    if (m.unplugged) {
+      const t = m.next && m.next.t > now ? m.next.t : Number.isFinite(m.startT) && m.startT > now ? m.startT : NaN;
+      const e = m.next && m.next.t > now ? m.next.e : m.endT;
+      const cheap = ["smart", "cheapest"].includes(m.mode) ? " (billigst)" : "";
+      big = "Ikke sat til";
+      sub2 = Number.isFinite(t) ? `S\xE6t den til \u2013 s\xE5 lader den ${sheetWhen(t, now)}${Number.isFinite(e) && e > t ? `\u2013${hm2(e)}` : ""}${cheap}` : "S\xE6t den til for at lade";
+      if (planName) sub22 = `Plan: ${esc6(planName)}`;
+      return { chip: "Ikke sat til", tone: "warn", big, sub: sub2, sub2: sub22 };
+    }
     if (m.charging) {
       big = `Lader nu${Number.isFinite(m.power) && m.power > 0 ? ` \xB7 <em>${tw("power", m.power, 1)} kW</em>` : ""}`;
       sub2 = Number.isFinite(endAt) ? `F\xE6rdig ${sheetWhen(endAt, now)}${aim}` : aim ? `Lader${aim}` : "";
@@ -13329,8 +13363,8 @@ var HaEvChargeSheet = class extends HTMLElement {
       <p class="warnl" data-r="short" hidden>${ICON.alert}<span data-r="shortT"></span></p>
       <div class="gl" data-r="gl">
         <button type="button" class="tl rv" style="--i:0" data-r="tReady" data-ready><span class="tk" data-r="readyK">Klar kl.</span><b data-r="readyV"></b><small data-r="readyS"></small><span class="go">${ICON.arrow}</span></button>
-        <div class="tl rv" style="--i:1" data-r="tNext"><span class="tk">N\xE6ste ladning</span><b data-r="nextV"></b><small data-r="nextS"></small><span class="tlb" data-r="tlb" aria-hidden="true"></span></div>
-        <div class="tl rv" style="--i:2" data-r="tCost"><span class="tk">Planlagt</span><b data-r="costV"></b><small data-r="costS"></small></div>
+        <div class="tl rv" style="--i:1" data-r="tNext"><span class="tk" data-r="nextK">N\xE6ste ladning</span><b data-r="nextV"></b><small data-r="nextS"></small><span class="tlb" data-r="tlb" aria-hidden="true"></span></div>
+        <div class="tl rv" style="--i:2" data-r="tCost"><span class="tk" data-r="costK">Planlagt</span><b data-r="costV"></b><small data-r="costS"></small></div>
         <div class="tl rv" style="--i:3" data-r="tTgt"><span class="tk">Ladegr\xE6nse</span><div class="st"><button type="button" data-step="-1" aria-label="Lavere ladegr\xE6nse">\u2212</button><b data-r="tgtV"></b><button type="button" data-step="1" aria-label="H\xF8jere ladegr\xE6nse">+</button></div></div>
       </div>
       <div class="ok" data-r="tgtOk" hidden role="group" aria-label="Bekr\xE6ft ny ladegr\xE6nse"><span data-r="tgtOkT"></span><button type="button" class="no" data-tgt="undo">Fortryd</button><button type="button" class="go" data-tgt="save">Gem</button></div>
@@ -13862,6 +13896,7 @@ var HaEvChargeSheet = class extends HTMLElement {
     r.tNext.hidden = !nextShown;
     if (nextShown) {
       shown2.push(r.tNext);
+      this._set("nextK", m.unplugged ? "Hvis sat til" : "N\xE6ste ladning");
       const endAt = m.charging && Number.isFinite(m.finishT) && m.finishT > now ? m.finishT : m.lastEnd;
       const inNow = m.charging || m.next.t <= now;
       this._morph("nextV", inNow ? "Nu" : hm2(m.next.t));
@@ -13872,6 +13907,7 @@ var HaEvChargeSheet = class extends HTMLElement {
     r.tCost.hidden = !costShown;
     if (costShown) {
       shown2.push(r.tCost);
+      this._set("costK", m.unplugged ? "Pris hvis sat til" : "Planlagt");
       this._html("costV", Number.isFinite(m.cost) && m.cost > 0 ? `${tw("cost", Math.round(m.cost))} kr` : "\u2013");
       this._html("costS", Number.isFinite(m.energy) && m.energy > 0 ? `${tw("kwh", m.energy, 1)} kWh` : "");
     }
@@ -14725,6 +14761,7 @@ var HATeslaGlanceCard = class extends HTMLElement {
         battery: c2.battery,
         range: c2.range,
         charging: c2.charging,
+        plugged: c2.plugged,
         power: c2.charger_power || e.charger_power,
         finish: c2.charge_finish,
         smart_charge: p.smart_charge || c2.charge_plan?.mode,
@@ -15122,7 +15159,7 @@ function tfModel(hass, cfg, now = Date.now()) {
   const home = where ? where === "home" : sa.car_at_home !== false;
   const placeName = where === "not_home" ? "Ude" : where && where !== "home" ? S(`zone.${where.toLowerCase().replace(/\s+/g, "_")}`)?.attributes?.friendly_name || where : "";
   const chMode = V(cfg.charger_mode);
-  const plugged = ["on", "true", "connected"].includes(V(cfg.plugged).toLowerCase()) || home && (chMode.startsWith("connected_") || statusObj && sa.car_plugged_in === true);
+  const plugged = ["on", "true", "connected"].includes(V(cfg.plugged || ids.plugged).toLowerCase()) || home && (chMode.startsWith("connected_") || statusObj && sa.car_plugged_in === true);
   const kwOf = (id) => {
     const o = S(id);
     const v = num4(o?.state);
@@ -15293,7 +15330,19 @@ function tfFooter(m, tx, now = Date.now()) {
     value: place || (km ? `${km} fra hjem` : "ude"),
     sub: Number.isFinite(m.since) && m.since <= now ? `siden ${at(m.since)}` : ""
   };
-  return m.plugged ? { icon: "mdi:power-plug-outline", label: "Sat i", value: "", sub: m.state === "paused" ? "lader ikke" : "venter p\xE5 planen" } : { icon: "mdi:car-outline", label: "Parkeret hjemme", value: "", sub: "ikke sat i" };
+  if (!m.plugged && m.next) return {
+    icon: "mdi:power-plug-off-outline",
+    label: "Hvis sat til",
+    value: `${hm3(m.next.t)}\u2013${hm3(m.next.e)}`,
+    sub: line(tfDay(m.next.t, now), ["smart", "cheapest"].includes(m.mode) ? "billigst" : "")
+  };
+  return m.plugged ? { icon: "mdi:power-plug-outline", label: "Sat i", value: "", sub: m.state === "paused" ? "lader ikke" : "venter p\xE5 planen" } : { icon: "mdi:car-outline", label: "Parkeret hjemme", value: "", sub: "ikke sat til" };
+}
+function tfIfPlugged(m, now = Date.now()) {
+  const n = m.next;
+  if (!n) return "S\xE6t den til for at lade";
+  const cheap = ["smart", "cheapest"].includes(m.mode) ? " (billigst)" : "";
+  return `S\xE6t den til \u2013 s\xE5 lader den ${sheetWhen(n.t, now)}${Number.isFinite(n.e) && n.e > n.t ? `\u2013${hm3(n.e)}` : ""}${cheap}`;
 }
 function tfAwayCharge({ ci, ok, session, kw: kw3, cfg, S, V }) {
   const brand = ok(ci.fast_charger_brand) ? String(ci.fast_charger_brand) : ok(session.operator) ? String(session.operator) : "";
@@ -15393,7 +15442,14 @@ function tfTexts(m, now = Date.now()) {
       break;
     case "unplugged": {
       const low = Number.isFinite(m.soc) && m.soc < 30;
-      o = { chip: "Ikke sat i", tone: low ? "warn" : "idle", title: low ? "Lavt batteri \u2013 s\xE6t bilen i" : "Parkeret hjemme", sub: line(range, seen), time: warm || outside };
+      const plan = !!m.next;
+      o = {
+        chip: "Ikke sat til",
+        tone: low || plan ? "warn" : "idle",
+        title: low ? "Lavt batteri \u2013 s\xE6t bilen til" : plan ? "Ikke sat til" : "Parkeret hjemme",
+        sub: line(range, seen),
+        time: warm || outside
+      };
       break;
     }
     case "away_charging": {
@@ -15427,6 +15483,11 @@ function tfTexts(m, now = Date.now()) {
   return o;
 }
 function tfInfo(m) {
+  if (m.state === "unplugged") {
+    if (m.next) return { tone: "warn", icon: "mdi:power-plug-off-outline", text: tfIfPlugged(m) };
+    if (m.cheap) return { tone: "idle", icon: "mdi:power-plug-outline", text: `S\xE6t bilen til \u2013 billigst ${sheetWhen(m.cheap.t)} til ${hm3(m.cheap.e)}` };
+    return null;
+  }
   if (m.limit) {
     const kwh3 = `${fmt2(m.limit.above, m.limit.above < 10 ? 1 : 0)} kWh`;
     const save = Number.isFinite(m.limit.saving) && m.limit.saving >= 1 ? ` \xB7 spar ca. ${fmt2(m.limit.saving)} kr` : "";
@@ -15437,7 +15498,6 @@ function tfInfo(m) {
   if (m.state === "charging" && Number.isFinite(m.added)) return { tone: "chg", icon: "mdi:battery-charging", text: [`+${fmt2(m.added, 1)} kWh ladet`, Number.isFinite(m.cost) && m.cost > 0 ? `${fmt2(m.cost)} kr i planen` : ""].filter(Boolean).join(" \xB7 ") };
   if (m.blocks.length && Number.isFinite(m.energy) && m.energy > 0) return { tone: "idle", icon: "mdi:calendar-clock", text: [`${fmt2(m.energy, 1)} kWh`, Number.isFinite(m.cost) && m.cost > 0 ? `ca. ${fmt2(m.cost)} kr` : "", m.cost > 0 ? `snit ${fmt2(m.cost / m.energy, 2)} kr/kWh` : ""].filter(Boolean).join(" \xB7 ") };
   if (m.state === "done") return { tone: "good", icon: "mdi:check-circle-outline", text: "Batteriet er fyldt til m\xE5let" };
-  if (m.state === "unplugged" && m.cheap) return { tone: "idle", icon: "mdi:power-plug-outline", text: `S\xE6t bilen i \u2013 billigst ${sheetWhen(m.cheap.t)} til ${hm3(m.cheap.e)}` };
   return null;
 }
 var planFaceOf = (m) => !!(m.hasPlan && m.home && (m.plugged || m.cheap));
@@ -15451,7 +15511,8 @@ function tfFlags(m) {
     lock: ["unlocked", "open", "locking", "unlocking"].includes(lock),
     climate: !!clim && !["off", "unknown", "unavailable"].includes(clim),
     sentry: m.cc?.sentry?.obj?.state === "on",
-    plan: !!(m.hasPlan && m.home && m.blocks?.length)
+    plan: !!(m.hasPlan && m.home && (m.plugged || m.charging) && m.blocks?.length)
+    // unplugged: the footer says "Hvis sat til"
   };
 }
 function tfActions(m) {
@@ -15495,7 +15556,7 @@ function tfTimeline(m, now = Date.now()) {
       w: X(x2.t + slot) - X(x2.t),
       h: hi2 > lo ? 0.22 + 0.78 * (x2.p - lo) / (hi2 - lo) : 0.6,
       cls: [on ? "on" : "", dear ? "dear" : "", held ? "held" : "", past ? "past" : "", on && x2.t <= now && x2.t + slot > now && m.charging ? "live" : ""].filter(Boolean).join(" "),
-      tip: `${hm3(x2.t)} \xB7 ${fmt2(x2.p, 2)} kr/kWh${on ? " \xB7 lader" : ""}`
+      tip: `${hm3(x2.t)} \xB7 ${fmt2(x2.p, 2)} kr/kWh${on ? m.plugged || m.charging ? " \xB7 lader" : " \xB7 hvis sat til" : ""}`
     };
   });
   const blocks = m.blocks.map((b, i) => ({
@@ -16672,6 +16733,7 @@ var ThTeslaFrontCard = class extends HTMLElement {
         battery: c2.battery,
         range: c2.range,
         charging: c2.charging,
+        plugged: c2.plugged,
         power: c2.charger_power || e.charger_power,
         finish: c2.charge_finish,
         smart_charge: c2.smart_charge,
@@ -16908,7 +16970,7 @@ function statusInfo(hass, cfg, now = /* @__PURE__ */ new Date()) {
   if (status === "charging" || kw3 !== null && kw3 >= 0.1) {
     return { text: kw3 !== null && kw3 >= 0.1 ? `Lader nu \xB7 ${dk(kw3, 1)} kW` : "Lader nu", tone: "go" };
   }
-  if (pluggedOn === false || status === "disconnected") return { text: "Ikke sat til", tone: "idle" };
+  if (pluggedOn === false || status === "disconnected" || status === "not_plugged") return { text: "Ikke sat til", tone: "idle" };
   if (status === "done" || pluggedOn && soc !== null && target2 !== null && soc >= target2) return { text: "F\xE6rdig", tone: "done" };
   if (pluggedOn === null && !status) return { text: "", tone: "idle" };
   if (mode === "off" || status === "manual") return { text: "Sat til \u2013 lader ikke (stoppet)", tone: "idle" };
@@ -19144,7 +19206,7 @@ var HAEvHistoryCard = class extends HTMLElement {
       }
     }
     const st = this._hass?.states?.[String(c2.entity).replace(/_charges$/, "_charge_status")]?.state;
-    const status = { charging: "Lader nu", disconnected: "Ikke tilsluttet", connected: "Tilsluttet", waiting: "Venter p\xE5 billig str\xF8m", finished: "F\xE6rdig", idle: "Holder stille" }[st] || r.short;
+    const status = { charging: "Lader nu", disconnected: "Ikke sat til", not_plugged: "Ikke sat til", connected: "Tilsluttet", waiting: "Venter p\xE5 billig str\xF8m", waiting_cheap: "Venter p\xE5 billig str\xF8m", finished: "F\xE6rdig", idle: "Holder stille" }[st] || r.short;
     const diffChip = Number.isFinite(diff) ? `<span class="chip ${diff > 0 ? "up" : "down"}">${diff > 0 ? "\u25B2" : "\u25BC"} ${num6(Math.abs(diff))} % mod ${{ year: "samme tid \xE5ret f\xF8r", month: "m\xE5neden f\xF8r", week: "ugen f\xF8r", day: "dagen f\xF8r" }[r.kind]}</span>` : "";
     const stat = (label2, value, unit, sub2 = "", n = "") => `<div class="stat"><small>${label2}</small><b${n}>${value}<i>${unit}</i></b><em>${sub2 || "&nbsp;"}</em></div>`;
     const stats = [
@@ -52092,14 +52154,23 @@ var HaHomeStatusCard = class extends HTMLElement {
       end: `sensor.${p}_next_charge_end`,
       cost: `sensor.${p}_planned_charge_cost`,
       energy: `sensor.${p}_planned_charge_energy`,
-      target: `sensor.${p}_plan_target_soc`
+      target: `sensor.${p}_plan_target_soc`,
+      plugged: `binary_sensor.${p}_plugged_in`
     };
+  }
+  // Is the car's cable out? The car's own sensor (or the tile's cable sensors) decides; without one EV Ledger's status.
+  evUnplugged(item2, ids, status) {
+    const known = (id) => ["on", "off"].includes(this.state(id)?.state);
+    const own = [item2?.vehicle_plug_entity, item2?.cable_entity, ids?.plugged].filter((id) => id && known(id));
+    if (own.length) return !own.some((id) => this.on(id));
+    return ["not_plugged", "disconnected"].includes(status);
   }
   // One line for the car's tile: the plan's time, price and what is missing to the target, or what the charging does
   // now. It scrolls when it is longer than the tile.
-  evPlanText(ids, battery, power2, session) {
+  evPlanText(ids, battery, power2, session, item2 = null) {
     if (!ids) return "";
     const status = this.text(ids.status, "");
+    if (!(power2 > 0) && this.evUnplugged(item2, ids, status)) return "";
     const clock5 = (id) => {
       const date3 = new Date(this.text(id, ""));
       return Number.isNaN(date3.getTime()) ? "" : date3.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
@@ -52186,7 +52257,7 @@ var HaHomeStatusCard = class extends HTMLElement {
         this.text(cfg.charger_state_entity, "")
       ].join(" ").toLowerCase();
       const sessionEnergy = this.number(cfg.session_energy_entity);
-      const plan = this.evPlanText(this.smartIds(cfg.smart_charge), battery, power2, sessionEnergy);
+      const plan = this.evPlanText(this.smartIds(cfg.smart_charge), battery, power2, sessionEnergy, cfg);
       detail = plan ? plan : power2 > 0 ? this._evCycle % 2 === 1 && Number.isFinite(sessionEnergy) && sessionEnergy > 0 ? `${this.fmt(sessionEnergy, 1)} kWh ladet` : `${this.fmt(power2, 1)} kW lader` : scheduleState.includes("scheduled") || scheduleState.split(" ").includes("waiting") ? "Planlagt" : `${this.fmt(this.number(cfg.daily_entity), 1)} kWh`;
       meter = Math.ceil((battery || 0) / 20);
       if (battery < 20) color = "var(--error-color, #f43f5e)";
@@ -52695,6 +52766,7 @@ var HaHomeStatusCard = class extends HTMLElement {
         name: p.name || item2.name,
         battery: p.entities?.battery || item2.entity,
         power: item2.power_entity,
+        plugged: item2.vehicle_plug_entity || item2.cable_entity,
         smart_charge: smart,
         navigation_path: item2.navigation_path || p.navigation_path
       }),
