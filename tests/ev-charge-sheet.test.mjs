@@ -227,4 +227,36 @@ t = make(quick("off", { "switch.car_wait_for_a_cheaper_day": s("on") }));
 t.card.toggleCheapDay();
 assert.deepEqual(JSON.parse(JSON.stringify(t.calls)), [["switch", "toggle", { entity_id: "switch.car_wait_for_a_cheaper_day" }]]);
 
+// --- not plugged in (Claude AI, 2026-12-11): the plan is only "if you plug it in", never "Lader i nat" ---
+{
+  const night = new Date(2026, 11, 12, 4, 15).getTime(); const nEnd = new Date(2026, 11, 12, 5, 53).getTime();
+  const nowT = new Date(2026, 11, 11, 20, 0).getTime();
+  const planSt = s(new Date(night).toISOString(), { blocks: [{ start: new Date(night).toISOString(), end: new Date(nEnd).toISOString() }] });
+  const st = (status, plug) => ({ "select.car_charge_mode": s("smart", { options: ["smart", "now", "off"] }), "sensor.car_charge_status": s(status),
+    "sensor.car_next_charge_start": planSt, "sensor.car_next_charge_end": s(new Date(nEnd).toISOString()),
+    ...(plug ? { "binary_sensor.car_plugged_in": s(plug) } : {}) });
+  const tx = (states) => { const { card } = make(states); const m = card._model(nowT); return { m, tx: card._texts(m, nowT) }; };
+  // EV Ledger still says waiting_cheap, but the car's own plug sensor is off: the plug sensor wins.
+  let r = tx(st("waiting_cheap", "off"));
+  assert.equal(r.m.unplugged, true);
+  assert.equal(r.tx.chip, "Ikke sat til");
+  assert.equal(r.tx.tone, "warn");
+  assert.equal(r.tx.big, "Ikke sat til");
+  assert.equal(r.tx.sub, `Sæt den til – så lader den ${sheetWhen(night, nowT)}–${new Date(nEnd).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" })} (billigst)`);
+  assert.equal(r.m.saving, null, "no savings line while unplugged");
+  // EV Ledger Server's not_plugged without any plug sensor.
+  assert.equal(tx(st("not_plugged")).tx.chip, "Ikke sat til");
+  // Plugged in and planned: "Lader i nat kl. …", and the chip says it waits for cheap power (not a grey "Sat i").
+  r = tx(st("waiting_cheap", "on"));
+  assert.equal(r.m.unplugged, false);
+  assert.equal(r.tx.big, `Lader ${sheetWhen(night, nowT)}`);
+  assert.equal(r.tx.chip, "Venter på billig strøm");
+  assert.equal(r.tx.tone, "info");
+  // The plug sensor says on, even if a stale status says not_plugged: plugged in.
+  assert.equal(tx(st("not_plugged", "on")).m.unplugged, false);
+  // The card's own plug sensor (config) is used first.
+  assert.equal(sheetConfig({ entities: { plugged_in: "binary_sensor.x" } }).plugged, "binary_sensor.x");
+  assert.equal(sheetConfig({}, { plugged: "binary_sensor.y" }).plugged, "binary_sensor.y");
+}
+
 console.log("ev-charge-sheet: all tests passed");

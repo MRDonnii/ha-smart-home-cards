@@ -36,9 +36,14 @@ const MODE_ORDER = ["smart", "fixed", "now", "price_cap", "off", "manual"];
 const STATUS = {
   charging: ["Lader", "ok"], waiting: ["Venter på billig strøm", "info"], starting: ["Starter", "info"], paused: ["På pause", "warn"],
   done: ["Fyldt til målet", "ok"], awaiting_confirmation: ["Venter på din godkendelse", "warn"], manual: ["Du styrer selv", "muted"],
-  plan_only: ["Kun plan", "muted"], disconnected: ["Ikke sat i", "muted"], other_car: ["Anden bil i laderen", "muted"],
+  plan_only: ["Kun plan", "muted"], disconnected: ["Ikke sat til", "warn"], other_car: ["Anden bil i laderen", "muted"],
   stopped_externally: ["Stoppet fra bilen eller appen", "warn"], not_responding: ["Laderen svarer ikke", "crit"], unknown: ["Ukendt", "muted"],
+  // EV Ledger Server's own status names (sensor.<car>_charge_status).
+  not_plugged: ["Ikke sat til", "warn"], waiting_cheap: ["Venter på billig strøm", "info"], waiting_cheap_or_solar: ["Venter på sol eller billig strøm", "info"],
+  waiting_solar: ["Venter på solstrøm", "info"], target_reached: ["Fyldt til målet", "ok"], user_started: ["Lader", "ok"],
 };
+// Statuses that mean the cable is out (EV Ledger Server 0.25.47+ "not_plugged", the older integration's "disconnected").
+const UNPLUGGED_STATUS = new Set(["not_plugged", "disconnected"]);
 
 export const sheetModeLabel = (mode) => MODE_LABELS[mode]
   || String(mode || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -79,7 +84,9 @@ export function sheetIds(mode) {
     cost: `sensor.${p}_planned_charge_cost`, energy: `sensor.${p}_planned_charge_energy`, target: `sensor.${p}_plan_target_soc`,
     // The quick choices (th-tesla-dashboard-card's TTD_SC_ROLES, same English ids).
     wait: `switch.${p}_wait_above_the_price_limit`, limit: `switch.${p}_price_limit_in_cheapest`, cheapDay: `switch.${p}_wait_for_a_cheaper_day`,
-    targetSoc: `number.${p}_target_soc`, readyBy: `time.${p}_ready_by`, weekPlan: `switch.${p}_week_plan`, trip: `datetime.${p}_temporary_departure` };
+    targetSoc: `number.${p}_target_soc`, readyBy: `time.${p}_ready_by`, weekPlan: `switch.${p}_week_plan`, trip: `datetime.${p}_temporary_departure`,
+    // The car's own "plugged in" sensor, when the card gives none (Tesla integrations name it <car>_plugged_in).
+    plugged: `binary_sensor.${p}_plugged_in` };
 }
 
 const num = (v) => { const n = Number.parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
@@ -172,6 +179,8 @@ export function sheetConfig(popup = {}, extra = {}) {
     battery: extra.battery || e.battery,
     range: extra.range || e.range,
     charging: extra.charging || e.charging,
+    // The car's "plugged in" sensor: the truth for every "sat til / lader" text in the sheet.
+    plugged: extra.plugged || e.plugged_in || e.plugged || "",
     power: extra.power || e.charger_power || e.charging_rate,
     finish: extra.finish || e.charging_finish_time,
     smart_charge: extra.smart_charge || popup.smart_charge,
@@ -449,6 +458,12 @@ export class HaEvChargeSheet extends HTMLElement {
     })();
     const chargingRaw = String(this._val(c.charging)).toLowerCase();
     const charging = status === "charging" || ["on", "charging", "true"].includes(chargingRaw) || (Number.isFinite(power) && power > 0.3 && status !== "paused");
+    // Plugged in? The car's own sensor decides; without one, EV Ledger's "not plugged" status. Not plugged in, the plan
+    // is only what WOULD happen if the car is plugged in (EV Ledger marks it plan_if_plugged).
+    const plugObj = this._st(c.plugged) || this._st(ids.plugged);
+    const plugRaw = String(plugObj?.state ?? "").toLowerCase();
+    const plugKnown = ["on", "off", "true", "false", "connected", "disconnected"].includes(plugRaw);
+    const unplugged = !charging && (plugKnown ? ["off", "false", "disconnected"].includes(plugRaw) : UNPLUGGED_STATUS.has(status));
     const plan = this._st(ids.start);
     const blocks = (Array.isArray(plan?.attributes?.blocks) ? plan.attributes.blocks : []).map((b) => ({ t: Date.parse(b.start), e: Date.parse(b.end) })).filter((b) => Number.isFinite(b.t));
     const next = blocks.find((b) => b.e > now) || null;
@@ -459,15 +474,15 @@ export class HaEvChargeSheet extends HTMLElement {
     const hold = sheetHoldInfo(sa);
     // Charging on the plan already: nothing to compare. Lad nu: what the plan would have saved.
     const ownNow = mode === "now" || hold?.mode === "now";
-    const saving = charging && !ownNow ? null : sheetSaving({ plan, costState: this._st(ids.cost), energy: this._val(ids.energy), now, kw: Number.isFinite(power) && power > 0.5 ? power : c.max_kw,
+    const saving = (charging && !ownNow) || unplugged ? null : sheetSaving({ plan, costState: this._st(ids.cost), energy: this._val(ids.energy), now, kw: Number.isFinite(power) && power > 0.5 ? power : c.max_kw,
       mode, charging: charging && ownNow });
     // The quick glance and choices (EV Ledger's plan attributes and its switches).
     const pa = plan?.attributes || {};
     const future = blocks.filter((b) => b.e > now);
     const tgtObj = this._st(ids.targetSoc);
     const trip = Date.parse(this._val(ids.trip));
-    return { status, mode, options, soc, est, target, power, charging, next, startT, endT, finishT, cost, hold, saving, range: num(this._val(c.range)),
-      limit: status === "disconnected" ? null : sheetLimit(pa, { soc, mode, wait: this._val(ids.wait), limit: this._val(ids.limit), now }),
+    return { status, mode, options, soc, est, target, power, charging, unplugged, next, startT, endT, finishT, cost, hold, saving, range: num(this._val(c.range)),
+      limit: unplugged || status === "disconnected" ? null : sheetLimit(pa, { soc, mode, wait: this._val(ids.wait), limit: this._val(ids.limit), now }),
       wait: this._val(ids.wait), energy: num(this._val(ids.energy)), periods: future.length, future, lastEnd: future.length ? Math.max(...future.map((b) => b.e)) : NaN,
       deadline: Date.parse(pa.deadline), goal: pa.deadline_target != null && Number.isFinite(num(pa.deadline_target)) ? num(pa.deadline_target) : target,
       trip: Number.isFinite(trip) && trip > now ? trip : NaN, shortfall: num(pa.shortfall_kwh),
@@ -482,6 +497,18 @@ export class HaEvChargeSheet extends HTMLElement {
     const endAt = Number.isFinite(m.finishT) && m.finishT > now ? m.finishT : Number.isFinite(m.endT) && m.endT > now ? m.endT : NaN;
     const planName = m.mode && m.mode !== "now" && m.mode !== "off" ? sheetModeLabel(m.mode) : "";
     let big; let sub = ""; let sub2 = "";
+    if (m.unplugged) {
+      // Not plugged in: say so first, and the plan only as "if you plug it in".
+      const t = m.next && m.next.t > now ? m.next.t : Number.isFinite(m.startT) && m.startT > now ? m.startT : NaN;
+      const e = m.next && m.next.t > now ? m.next.e : m.endT;
+      const cheap = ["smart", "cheapest"].includes(m.mode) ? " (billigst)" : "";
+      big = "Ikke sat til";
+      sub = Number.isFinite(t)
+        ? `Sæt den til – så lader den ${sheetWhen(t, now)}${Number.isFinite(e) && e > t ? `–${hm(e)}` : ""}${cheap}`
+        : "Sæt den til for at lade";
+      if (planName) sub2 = `Plan: ${esc(planName)}`;
+      return { chip: "Ikke sat til", tone: "warn", big, sub, sub2 };
+    }
     if (m.charging) {
       big = `Lader nu${Number.isFinite(m.power) && m.power > 0 ? ` · <em>${tw("power", m.power, 1)} kW</em>` : ""}`;
       sub = Number.isFinite(endAt) ? `Færdig ${sheetWhen(endAt, now)}${aim}` : aim ? `Lader${aim}` : "";
@@ -540,8 +567,8 @@ export class HaEvChargeSheet extends HTMLElement {
       <p class="warnl" data-r="short" hidden>${ICON.alert}<span data-r="shortT"></span></p>
       <div class="gl" data-r="gl">
         <button type="button" class="tl rv" style="--i:0" data-r="tReady" data-ready><span class="tk" data-r="readyK">Klar kl.</span><b data-r="readyV"></b><small data-r="readyS"></small><span class="go">${ICON.arrow}</span></button>
-        <div class="tl rv" style="--i:1" data-r="tNext"><span class="tk">Næste ladning</span><b data-r="nextV"></b><small data-r="nextS"></small><span class="tlb" data-r="tlb" aria-hidden="true"></span></div>
-        <div class="tl rv" style="--i:2" data-r="tCost"><span class="tk">Planlagt</span><b data-r="costV"></b><small data-r="costS"></small></div>
+        <div class="tl rv" style="--i:1" data-r="tNext"><span class="tk" data-r="nextK">Næste ladning</span><b data-r="nextV"></b><small data-r="nextS"></small><span class="tlb" data-r="tlb" aria-hidden="true"></span></div>
+        <div class="tl rv" style="--i:2" data-r="tCost"><span class="tk" data-r="costK">Planlagt</span><b data-r="costV"></b><small data-r="costS"></small></div>
         <div class="tl rv" style="--i:3" data-r="tTgt"><span class="tk">Ladegrænse</span><div class="st"><button type="button" data-step="-1" aria-label="Lavere ladegrænse">−</button><b data-r="tgtV"></b><button type="button" data-step="1" aria-label="Højere ladegrænse">+</button></div></div>
       </div>
       <div class="ok" data-r="tgtOk" hidden role="group" aria-label="Bekræft ny ladegrænse"><span data-r="tgtOkT"></span><button type="button" class="no" data-tgt="undo">Fortryd</button><button type="button" class="go" data-tgt="save">Gem</button></div>
@@ -956,6 +983,7 @@ export class HaEvChargeSheet extends HTMLElement {
     r.tNext.hidden = !nextShown;
     if (nextShown) {
       shown.push(r.tNext);
+      this._set("nextK", m.unplugged ? "Hvis sat til" : "Næste ladning");
       const endAt = m.charging && Number.isFinite(m.finishT) && m.finishT > now ? m.finishT : m.lastEnd;
       const inNow = m.charging || m.next.t <= now;
       this._morph("nextV", inNow ? "Nu" : hm(m.next.t));
@@ -966,6 +994,7 @@ export class HaEvChargeSheet extends HTMLElement {
     r.tCost.hidden = !costShown;
     if (costShown) {
       shown.push(r.tCost);
+      this._set("costK", m.unplugged ? "Pris hvis sat til" : "Planlagt");
       this._html("costV", Number.isFinite(m.cost) && m.cost > 0 ? `${tw("cost", Math.round(m.cost))} kr` : "–");
       this._html("costS", Number.isFinite(m.energy) && m.energy > 0 ? `${tw("kwh", m.energy, 1)} kWh` : "");
     }

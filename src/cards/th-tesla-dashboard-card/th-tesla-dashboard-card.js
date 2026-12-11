@@ -18,7 +18,7 @@
 import { CTL_CSS, ctlBattery, ctlLine, ctlParts, ctlStatus, ctlSummary, ctlTips, ctlTrack } from "../../shared/charge-timeline.js";
 import { chartHover } from "../../shared/chart-hover.js";
 import { onEnter, paint } from "../../shared/entry-anim.js";
-import { collectPlans, overlay, mountTick, keepInside, legendHtml, plugOn, PLAN_CSS } from "../shared/price-plan.js";
+import { collectPlans, overlay, mountTick, keepInside, legendHtml, plugId, plugOn, PLAN_CSS } from "../shared/price-plan.js";
 import { rsClock, rsDateInput, rsDays, rsEpoch, rsLabel, rsNearestAt, rsNext, rsOnceAt, rsQuickDate, rsTime } from "../../shared/ready-schedule.js";
 
 const TTD_VERSION = "1.23.2";
@@ -245,11 +245,14 @@ function ttdMeasured(age) {
   return `sidst målt for ${Math.floor(m / 60)} t${m % 60 ? ` ${m % 60} min` : ""} siden`;
 }
 const TTD_SC_STATUS = {
-  plan_only: ["Kun plan", "muted"], manual: ["Manuel", "muted"], disconnected: ["Ikke tilsluttet", "muted"],
+  plan_only: ["Kun plan", "muted"], manual: ["Manuel", "muted"], disconnected: ["Ikke sat til", "warn"],
   other_car: ["Anden bil i laderen", "muted"], unknown: ["Ukendt", "muted"], charging: ["Lader", "ok"],
   stopped_externally: ["Stoppet af bil/app", "warn"], not_responding: ["Laderen svarer ikke", "crit"], paused: ["På pause", "warn"],
   starting: ["Starter", "info"], done: ["Mål nået", "ok"], waiting: ["Venter på billig strøm", "info"],
   awaiting_confirmation: ["Venter på bekræftelse", "warn"],
+  // EV Ledger Server's own names ("not_plugged" is shown as "disconnected", see _scModel).
+  waiting_cheap: ["Venter på billig strøm", "info"], waiting_cheap_or_solar: ["Venter på sol eller billig strøm", "info"],
+  waiting_solar: ["Venter på solstrøm", "info"], target_reached: ["Mål nået", "ok"],
 };
 
 // Original side views of every Tesla body (no third-party assets), front to the left, painted from TTD_PAINTS.
@@ -2902,7 +2905,12 @@ class ThTeslaDashboardCard extends HTMLElement {
 
   _scModel(f) {
     const status = this._sc("charge_status");
-    const statusKey = ttdHasValue(status) ? status.state : null;
+    // Not plugged in (EV Ledger Server's "not_plugged", or the car's own plug sensor is off): the plan is only what would
+    // happen if it is plugged in, the same as the older "disconnected".
+    const rawKey = ttdHasValue(status) ? status.state : null;
+    const plugIdNow = plugId(this._hass, { plan: this._scIds().next_charge_start, mode: this._scIds().charge_mode });
+    const plugOff = !!plugIdNow && this._hass?.states?.[plugIdNow]?.state === "off";
+    const statusKey = rawKey === "not_plugged" || (plugOff && rawKey !== "charging") ? "disconnected" : rawKey;
     const [label, tone] = TTD_SC_STATUS[statusKey] || [statusKey ? ttdHumanize(statusKey) : TTD_TEXT.unavailable, "muted"];
     const modeObj = this._sc("charge_mode");
     const mode = ttdHasValue(modeObj) ? modeObj.state : null;

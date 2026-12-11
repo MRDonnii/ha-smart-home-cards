@@ -137,7 +137,7 @@ export function statusInfo(hass, cfg, now = new Date()) {
   if (status === "charging" || (kw !== null && kw >= 0.1)) {
     return { text: kw !== null && kw >= 0.1 ? `Lader nu · ${dk(kw, 1)} kW` : "Lader nu", tone: "go" };
   }
-  if (pluggedOn === false || status === "disconnected") return { text: "Ikke sat til", tone: "idle" };
+  if (pluggedOn === false || status === "disconnected" || status === "not_plugged") return { text: "Ikke sat til", tone: "idle" };
   if (status === "done" || (pluggedOn && soc !== null && target !== null && soc >= target)) return { text: "Færdig", tone: "done" };
   if (pluggedOn === null && !status) return { text: "", tone: "idle" };
   if (mode === "off" || status === "manual") return { text: "Sat til – lader ikke (stoppet)", tone: "idle" };

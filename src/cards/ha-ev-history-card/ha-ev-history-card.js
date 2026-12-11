@@ -365,7 +365,7 @@ class HAEvHistoryCard extends HTMLElement {
       }
     }
     const st = this._hass?.states?.[String(c.entity).replace(/_charges$/, "_charge_status")]?.state;
-    const status = { charging: "Lader nu", disconnected: "Ikke tilsluttet", connected: "Tilsluttet", waiting: "Venter på billig strøm", finished: "Færdig", idle: "Holder stille" }[st] || r.short;
+    const status = { charging: "Lader nu", disconnected: "Ikke sat til", not_plugged: "Ikke sat til", connected: "Tilsluttet", waiting: "Venter på billig strøm", waiting_cheap: "Venter på billig strøm", finished: "Færdig", idle: "Holder stille" }[st] || r.short;
     const diffChip = Number.isFinite(diff) ? `<span class="chip ${diff > 0 ? "up" : "down"}">${diff > 0 ? "▲" : "▼"} ${num(Math.abs(diff))} % mod ${{ year: "samme tid året før", month: "måneden før", week: "ugen før", day: "dagen før" }[r.kind]}</span>` : "";
     const stat = (label, value, unit, sub = "", n = "") => `<div class="stat"><small>${label}</small><b${n}>${value}<i>${unit}</i></b><em>${sub || "&nbsp;"}</em></div>`;
     const stats = [

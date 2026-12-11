@@ -545,7 +545,7 @@ class HATeslaGlanceCard extends HTMLElement {
     if (this._popupEl) return true;
     const c = this._config; const p = c.popup || {}; const e = p.entities || {};
     const { card, el } = openChargeSheet({
-      config: sheetConfig(p, { name: p.name || c.name, battery: c.battery, range: c.range, charging: c.charging,
+      config: sheetConfig(p, { name: p.name || c.name, battery: c.battery, range: c.range, charging: c.charging, plugged: c.plugged,
         power: c.charger_power || e.charger_power, finish: c.charge_finish, smart_charge: p.smart_charge || c.charge_plan?.mode,
         navigation_path: c.navigation_path || p.navigation_path }),
       hass: this._hass,

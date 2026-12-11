@@ -224,7 +224,7 @@ export function tfModel(hass, cfg, now = Date.now()) {
   const home = where ? where === "home" : sa.car_at_home !== false;
   const placeName = where === "not_home" ? "Ude" : where && where !== "home" ? (S(`zone.${where.toLowerCase().replace(/\s+/g, "_")}`)?.attributes?.friendly_name || where) : "";
   const chMode = V(cfg.charger_mode);
-  const plugged = ["on", "true", "connected"].includes(V(cfg.plugged).toLowerCase()) || (home && (chMode.startsWith("connected_") || (statusObj && sa.car_plugged_in === true)));
+  const plugged = ["on", "true", "connected"].includes(V(cfg.plugged || ids.plugged).toLowerCase()) || (home && (chMode.startsWith("connected_") || (statusObj && sa.car_plugged_in === true)));
   const kwOf = (id) => { const o = S(id); const v = num(o?.state); if (!Number.isFinite(v)) return NaN; return String(o.attributes?.unit_of_measurement || "").toLowerCase() === "w" || v > 400 ? v / 1000 : v; };
   const kw = home ? kwOf(cfg.charger_power) : kwOf(cfg.away_charger_power || cfg.charger_power);
   const ci = S(cfg.charger_info)?.attributes || {}; const ok = (v) => v != null && !/^<?invalid>?$|^none$|^unknown$/i.test(String(v)) && String(v) !== "";
@@ -330,8 +330,18 @@ export function tfFooter(m, tx, now = Date.now()) {
     return { icon: "mdi:sleep", label: "Sover", value: "", sub: line(m.home ? "" : place, Number.isFinite(t) && t <= now ? `sidst set ${at(t)}` : "") }; }
   if (!m.home) return { icon: "mdi:map-marker-outline", label: place.length > 12 ? "" : "Parkeret", value: place || (km ? `${km} fra hjem` : "ude"),
     sub: Number.isFinite(m.since) && m.since <= now ? `siden ${at(m.since)}` : "" };
+  // Not plugged in, with a plan: only what happens IF it is plugged in.
+  if (!m.plugged && m.next) return { icon: "mdi:power-plug-off-outline", label: "Hvis sat til", value: `${hm(m.next.t)}–${hm(m.next.e)}`,
+    sub: line(tfDay(m.next.t, now), ["smart", "cheapest"].includes(m.mode) ? "billigst" : "") };
   return m.plugged ? { icon: "mdi:power-plug-outline", label: "Sat i", value: "", sub: m.state === "paused" ? "lader ikke" : "venter på planen" }
-    : { icon: "mdi:car-outline", label: "Parkeret hjemme", value: "", sub: "ikke sat i" };
+    : { icon: "mdi:car-outline", label: "Parkeret hjemme", value: "", sub: "ikke sat til" };
+}
+
+/** Not plugged in, with a plan: "Sæt den til – så lader den i nat kl. 04.15–05.53 (billigst)". */
+export function tfIfPlugged(m, now = Date.now()) {
+  const n = m.next; if (!n) return "Sæt den til for at lade";
+  const cheap = ["smart", "cheapest"].includes(m.mode) ? " (billigst)" : "";
+  return `Sæt den til – så lader den ${sheetWhen(n.t, now)}${Number.isFinite(n.e) && n.e > n.t ? `–${hm(n.e)}` : ""}${cheap}`;
 }
 
 /** Charging away: { dc, type, where, kw, perKwh } from the car's charger attributes and EV Ledger's session and prices. */
@@ -410,8 +420,11 @@ export function tfTexts(m, now = Date.now()) {
       o = { chip: "Fyldt", tone: "good", title: "Klar til at køre", sub: range, time: warm || ready || outside };
       break;
     case "unplugged": {
+      // Not plugged in: EV Ledger's plan is only what would happen IF the car is plugged in, never "lader i nat".
       const low = Number.isFinite(m.soc) && m.soc < 30;
-      o = { chip: "Ikke sat i", tone: low ? "warn" : "idle", title: low ? "Lavt batteri – sæt bilen i" : "Parkeret hjemme", sub: line(range, seen), time: warm || outside };
+      const plan = !!m.next;
+      o = { chip: "Ikke sat til", tone: low || plan ? "warn" : "idle", title: low ? "Lavt batteri – sæt bilen til" : plan ? "Ikke sat til" : "Parkeret hjemme",
+        sub: line(range, seen), time: warm || outside };
       break;
     }
     case "away_charging": {
@@ -436,6 +449,12 @@ export function tfTexts(m, now = Date.now()) {
 
 /** The line under the timeline (one sentence, the most useful first) and its tone. */
 export function tfInfo(m) {
+  if (m.state === "unplugged") {
+    // The plan's energy and cost are only what would happen if the car is plugged in: say that, not "x kWh i nat".
+    if (m.next) return { tone: "warn", icon: "mdi:power-plug-off-outline", text: tfIfPlugged(m) };
+    if (m.cheap) return { tone: "idle", icon: "mdi:power-plug-outline", text: `Sæt bilen til – billigst ${sheetWhen(m.cheap.t)} til ${hm(m.cheap.e)}` };
+    return null;
+  }
   if (m.limit) {
     const kwh = `${fmt(m.limit.above, m.limit.above < 10 ? 1 : 0)} kWh`; const save = Number.isFinite(m.limit.saving) && m.limit.saving >= 1 ? ` · spar ca. ${fmt(m.limit.saving)} kr` : "";
     return { tone: "warn", icon: "mdi:timer-sand", text: m.limit.waiting ? `Venter med ${kwh} til ${m.limit.when}${save}` : `Vent med de sidste ${kwh}?${save}`, full: m.limit.text, sheet: true };
@@ -445,7 +464,6 @@ export function tfInfo(m) {
   if (m.state === "charging" && Number.isFinite(m.added)) return { tone: "chg", icon: "mdi:battery-charging", text: [`+${fmt(m.added, 1)} kWh ladet`, Number.isFinite(m.cost) && m.cost > 0 ? `${fmt(m.cost)} kr i planen` : ""].filter(Boolean).join(" · ") };
   if (m.blocks.length && Number.isFinite(m.energy) && m.energy > 0) return { tone: "idle", icon: "mdi:calendar-clock", text: [`${fmt(m.energy, 1)} kWh`, Number.isFinite(m.cost) && m.cost > 0 ? `ca. ${fmt(m.cost)} kr` : "", m.cost > 0 ? `snit ${fmt(m.cost / m.energy, 2)} kr/kWh` : ""].filter(Boolean).join(" · ") };
   if (m.state === "done") return { tone: "good", icon: "mdi:check-circle-outline", text: "Batteriet er fyldt til målet" };
-  if (m.state === "unplugged" && m.cheap) return { tone: "idle", icon: "mdi:power-plug-outline", text: `Sæt bilen i – billigst ${sheetWhen(m.cheap.t)} til ${hm(m.cheap.e)}` };
   return null;
 }
 
@@ -465,7 +483,7 @@ export function tfFlags(m) {
     lock: ["unlocked", "open", "locking", "unlocking"].includes(lock),
     climate: !!clim && !["off", "unknown", "unavailable"].includes(clim),
     sentry: m.cc?.sentry?.obj?.state === "on",
-    plan: !!(m.hasPlan && m.home && m.blocks?.length),
+    plan: !!(m.hasPlan && m.home && (m.plugged || m.charging) && m.blocks?.length), // unplugged: the footer says "Hvis sat til"
   };
 }
 
@@ -499,7 +517,7 @@ export function tfTimeline(m, now = Date.now()) {
     const held = !on && !past && !!m.limit?.waiting && Number.isFinite(m.priceLimit) && x.p > m.priceLimit + 1e-6;
     return { key: String(x.t), x: X(x.t), w: X(x.t + slot) - X(x.t), h: hi > lo ? 0.22 + (0.78 * (x.p - lo)) / (hi - lo) : 0.6,
       cls: [on ? "on" : "", dear ? "dear" : "", held ? "held" : "", past ? "past" : "", on && x.t <= now && x.t + slot > now && m.charging ? "live" : ""].filter(Boolean).join(" "),
-      tip: `${hm(x.t)} · ${fmt(x.p, 2)} kr/kWh${on ? " · lader" : ""}` };
+      tip: `${hm(x.t)} · ${fmt(x.p, 2)} kr/kWh${on ? (m.plugged || m.charging ? " · lader" : " · hvis sat til") : ""}` };
   });
   const blocks = m.blocks.map((b, i) => ({ key: String(i), x: X(Math.max(b.t, t0)), w: Math.max(0.8, X(b.e) - X(Math.max(b.t, t0))), run: b.t <= now && m.charging,
     tip: `${hm(b.t)}–${hm(b.e)}${Number.isFinite(b.kwh) ? ` · ${fmt(b.kwh, 1)} kWh` : ""}${Number.isFinite(b.cost) ? ` · ${fmt(b.cost)} kr` : ""}` }));
@@ -1361,7 +1379,7 @@ class ThTeslaFrontCard extends HTMLElement {
     if (!this._cfg.ids?.mode) { this._tapPage(); return; }
     const c = this._cfg; const p = c.popup || {}; const e = p.entities || {};
     const { card, el } = openChargeSheet({
-      config: sheetConfig(p, { name: c.name, battery: c.battery, range: c.range, charging: c.charging, power: c.charger_power || e.charger_power,
+      config: sheetConfig(p, { name: c.name, battery: c.battery, range: c.range, charging: c.charging, plugged: c.plugged, power: c.charger_power || e.charger_power,
         finish: c.charge_finish, smart_charge: c.smart_charge, navigation_path: c.navigation_path, image: c.image_charging,
         car: this, car_page: c.car_page || c.navigation_path }),
       hass: this._hass,

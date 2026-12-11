@@ -430,13 +430,23 @@ class HaHomeStatusCard extends HTMLElement {
     if (!match) return null;
     const p = match[1];
     return { mode, status: `sensor.${p}_charge_status`, start: `sensor.${p}_next_charge_start`, end: `sensor.${p}_next_charge_end`,
-      cost: `sensor.${p}_planned_charge_cost`, energy: `sensor.${p}_planned_charge_energy`, target: `sensor.${p}_plan_target_soc` };
+      cost: `sensor.${p}_planned_charge_cost`, energy: `sensor.${p}_planned_charge_energy`, target: `sensor.${p}_plan_target_soc`,
+      plugged: `binary_sensor.${p}_plugged_in` };
+  }
+  // Is the car's cable out? The car's own sensor (or the tile's cable sensors) decides; without one EV Ledger's status.
+  evUnplugged(item, ids, status) {
+    const known = (id) => ["on", "off"].includes(this.state(id)?.state);
+    const own = [item?.vehicle_plug_entity, item?.cable_entity, ids?.plugged].filter((id) => id && known(id));
+    if (own.length) return !own.some((id) => this.on(id));
+    return ["not_plugged", "disconnected"].includes(status);
   }
   // One line for the car's tile: the plan's time, price and what is missing to the target, or what the charging does
   // now. It scrolls when it is longer than the tile.
-  evPlanText(ids, battery, power, session) {
+  evPlanText(ids, battery, power, session, item = null) {
     if (!ids) return "";
     const status = this.text(ids.status, "");
+    // Not plugged in: the plan is only what would happen IF it is plugged in – never "Lader kl. …" here.
+    if (!(power > 0) && this.evUnplugged(item, ids, status)) return "";
     const clock = (id) => {
       const date = new Date(this.text(id, ""));
       return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
@@ -532,7 +542,7 @@ class HaHomeStatusCard extends HTMLElement {
         .join(" ")
         .toLowerCase();
       const sessionEnergy = this.number(cfg.session_energy_entity);
-      const plan = this.evPlanText(this.smartIds(cfg.smart_charge), battery, power, sessionEnergy);
+      const plan = this.evPlanText(this.smartIds(cfg.smart_charge), battery, power, sessionEnergy, cfg);
       detail = plan ? plan : power > 0
         ? this._evCycle % 2 === 1 && Number.isFinite(sessionEnergy) && sessionEnergy > 0
           ? `${this.fmt(sessionEnergy, 1)} kWh ladet`
@@ -1129,6 +1139,7 @@ class HaHomeStatusCard extends HTMLElement {
     }
     const { card, el } = openChargeSheet({
       config: sheetConfig(p, { name: p.name || item.name, battery: p.entities?.battery || item.entity, power: item.power_entity,
+        plugged: item.vehicle_plug_entity || item.cable_entity,
         smart_charge: smart, navigation_path: item.navigation_path || p.navigation_path }),
       hass: this._hass,
       onClose: () => { this._popupEl = null; this._popupCard = null; },

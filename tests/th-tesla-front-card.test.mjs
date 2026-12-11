@@ -127,7 +127,17 @@ eqJ([...v.acts], ["plan"]);
 // --- unplugged at home: the cheapest time tonight, no buttons ---
 v = view(states({ "binary_sensor.car_plugged": s("off"), "sensor.car_charge_status": s("disconnected", { car_plugged_in: false }) }));
 assert.equal(v.m.state, "unplugged");
-assert.equal(v.t.title, "Parkeret hjemme");
+// EV Ledger's plan while unplugged is only "if you plug it in" (Claude AI, 2026-12-11): say so, never "Lader i nat".
+assert.equal(v.t.title, "Ikke sat til");
+assert.equal(v.t.chip, "Ikke sat til");
+assert.equal(v.t.tone, "warn");
+assert.match(tfFooter(v.m, v.t, now).label, /^Hvis sat til$/);
+assert.equal(tfFooter(v.m, v.t, now).value, "01.00–04.00");
+assert.match(v.info.text, /^Sæt den til – så lader den .*kl\. 01.00–04.00 \(billigst\)$/, "the line under the timeline says the same, not the plan's kWh and price");
+// The same with EV Ledger Server's not_plugged status while the car's plug sensor is off.
+assert.equal(view(states({ "binary_sensor.car_plugged": s("off"), "sensor.car_charge_status": s("not_plugged") })).t.title, "Ikke sat til");
+// No plan: just parked.
+assert.equal(view(states({ "binary_sensor.car_plugged": s("off"), "sensor.car_charge_status": s("not_plugged"), "sensor.car_next_charge_start": s("unknown", { blocks: [], prices }) })).t.title, "Parkeret hjemme");
 assert.equal(v.t.time, null, "no teaser for the cheapest time");
 assert.equal(v.m.planFirst, false, "the car itself first");
 eqJ([...v.acts], []);
@@ -413,6 +423,9 @@ console.log("th-tesla-front-card: ok");
   assert.equal(fl({ "lock.car": s("unlocked"), "lock.ble_doors": s("unlocked") }).lock, true);
   assert.equal(fl({ "climate.car": s("heat_cool"), "climate.ble": s("heat_cool") }).climate, true);
   assert.equal(fl({ "switch.car_sentry": s("on"), "switch.ble_sentry": s("on") }).sentry, true);
+  // No "Plan 04.15" flag while the car is not plugged in (the plan is only "if you plug it in").
+  assert.equal(tfFlags(tfModel({ states: states({ "binary_sensor.car_plugged": s("off"), "sensor.car_charge_status": s("not_plugged") }) }, idleCfg, now)).plan, false);
+  assert.equal(tfFlags(tfModel({ states: states() }, idleCfg, now)).plan, true);
   let { c2: c3, calls: cs } = makeIdle(idle({ "switch.ble_sentry": s("off"), "switch.car_sentry": s("off") }));
   c3.pressCar("sentry");
   assert.equal(cs.length, 0, "one tap on Sentry sends nothing");
@@ -462,7 +475,10 @@ console.log("th-tesla-front-card: ok");
   assert.equal(f.icon, "mdi:map-marker-outline"); assert.equal(txt(f), "Parkeret Arbejde siden 19.00");
   [, f] = F({ ...away, "binary_sensor.car_asleep": s("on"), "sensor.car_seen": s(iso(now - 1 * H)), "device_tracker.car": s("Arbejde") });
   assert.equal(f.icon, "mdi:sleep"); assert.equal(txt(f), "Sover Arbejde · sidst set 21.00");
+  // Unplugged with a plan: only what happens if it is plugged in (Claude AI, 2026-12-11); without one: parked.
   [, f] = F({ "binary_sensor.car_plugged": s("off"), "sensor.car_charge_status": s("disconnected", { car_plugged_in: false }) });
+  assert.equal(f.icon, "mdi:power-plug-off-outline"); assert.equal(f.label, "Hvis sat til");
+  [, f] = F({ "binary_sensor.car_plugged": s("off"), "sensor.car_charge_status": s("disconnected", { car_plugged_in: false }), "sensor.car_next_charge_start": s("unknown", { blocks: [] }) });
   assert.equal(f.icon, "mdi:car-outline"); assert.equal(f.label, "Parkeret hjemme");
   [, f] = F({ "binary_sensor.car_plugged": s("off"), "sensor.car_charge_status": s("disconnected", { car_plugged_in: false }), "binary_sensor.car_asleep": s("on") });
   assert.equal(f.label, "Sover");
