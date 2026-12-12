@@ -49,6 +49,17 @@ limiter:
   cooling: sensor.calefa_metered_cooling_last_day
   wanted: number.calefa_wanted_cooling
   last_change: sensor.calefa_latest_return_limit_change
+  learning:                                  # optional, Wavin Calefa 0.9.0: what the brake learning does
+    status: sensor.calefa_brake_learning_status
+    result: sensor.calefa_brake_learning_latest_result
+    progress: sensor.calefa_brake_learning_trial_progress
+    strength: sensor.calefa_brake_strength_now
+    best: sensor.calefa_brake_strength_best_found
+    swing: sensor.calefa_return_swing_last_day
+  controls:                                  # optional fold-out: [entity, label, hint]; switch, number, select, button
+    - title: Return limit
+      items:
+        - [switch.calefa_automatic_return_limit, Automatic return limit, Follows the cooling]
 ```
 
 With `e8`/`e9` the cooling is exact; without them it is energy ÷ volume. Totals need long-term statistics.

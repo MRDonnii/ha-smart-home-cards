@@ -28,7 +28,7 @@ export async function fetchLimit(hass, c, kind) {
     hass.callWS({ type: "recorder/statistics_during_period", start_time, end_time, statistic_ids: stats, period: kind === "day" ? "5minute" : "hour", types: ["mean"] }),
     hass.callWS({ type: "history/history_during_period", start_time, end_time, entity_ids: [c.limit], minimal_response: true, no_attributes: true, significant_changes_only: false }),
   ]);
-  const line = (id) => (s?.[id] || []).filter((r) => Number.isFinite(r.mean)).map((r) => ({ t: stamp(r.start), v: r.mean }));
+  const line = (id) => (s?.[id] || []).filter((r) => Number.isFinite(r.mean)).map((r) => ({ t: stamp(r.start), v: r.mean })).filter((p) => p.t >= t0);
   return { t0, t1, kind, ret: line(c.return), calc: c.calculated ? line(c.calculated) : [], limit: steps(h?.[c.limit], t0, t1) };
 }
 
@@ -38,6 +38,42 @@ export function limitScale(d) {
   let lo = Math.floor(Math.min(...all) - 1), hi = Math.ceil(Math.max(...all) + 1);
   if (hi - lo < 6) { lo -= 2; hi += 2; }
   return { lo, hi, x: (t) => (t - d.t0) / (d.t1 - d.t0), y: (v) => 1 - (v - lo) / (hi - lo) };
+}
+
+/** One setting as a row: a switch, a number with minus and plus, a choice or a button. */
+function controlRow(hass, [id, label, hint]) {
+  const s = hass?.states?.[id];
+  if (!s) return "";
+  const domain = id.split(".")[0], a = s.attributes || {}, off = s.state === "unavailable" ? "disabled" : "", e = esc(id), text = esc(label);
+  let ctl = "";
+  if (domain === "switch") ctl = `<button class="lsw ${s.state === "on" ? "on" : ""}" role="switch" aria-checked="${s.state === "on"}" aria-label="${text}" data-set="${e}" ${off}><i></i></button>`;
+  else if (domain === "number") ctl = `<span class="lst"><button data-set="${e}" data-by="-1" aria-label="${text} ned" ${off}>−</button><b>${n1(parseFloat(s.state))}${a.unit_of_measurement ? ` ${esc({ K: "°", "°C": "°", d: "dage" }[a.unit_of_measurement] ?? a.unit_of_measurement)}`.replace(" °", "°") : ""}</b><button data-set="${e}" data-by="1" aria-label="${text} op" ${off}>+</button></span>`;
+  else if (domain === "select") ctl = `<span class="seg lse">${(a.options || []).map((o) => `<button data-set="${e}" data-opt="${esc(o)}" class="${o === s.state ? "on" : ""}" ${off}>${esc(o)}</button>`).join("")}</span>`;
+  else if (domain === "button") ctl = `<button class="chip" data-set="${e}" ${off}>Udfør</button>`;
+  return `<div class="lrow"><div><b>${text}</b>${hint ? `<small>${esc(hint)}</small>` : ""}</div>${ctl}</div>`;
+}
+
+/** The service call for a tapped control. */
+export function controlCall(hass, id, by, opt) {
+  const s = hass?.states?.[id], a = s?.attributes || {}, domain = id.split(".")[0];
+  if (!s) return null;
+  if (domain === "switch") return [domain, s.state === "on" ? "turn_off" : "turn_on", {}];
+  if (domain === "button") return [domain, "press", {}];
+  if (domain === "select") return [domain, "select_option", { option: opt }];
+  const step = Number(a.step) || 1, v = parseFloat(s.state) + by * step;
+  return [domain, "set_value", { value: Math.min(a.max ?? Infinity, Math.max(a.min ?? -Infinity, Math.round(v * 100) / 100)) }];
+}
+
+const VERDICT = { Målt: "", "Bedre, beholdt": "pos" };
+function learnHtml(c, hass) {
+  const l = c.learning;
+  if (!l) return "";
+  const st = (id) => hass?.states?.[id], s = st(l.status), num = (id) => parseFloat(st(id)?.state), rows = (st(l.result)?.attributes?.results || []).slice(0, 5);
+  if (!s) return "";
+  const p = num(l.progress), facts = [[l.strength, "Styrke nu", n1(num(l.strength))], [l.best, "Bedste fundet", n1(num(l.best))], [l.swing, "Svingning", Number.isFinite(num(l.swing)) ? `±${n1(num(l.swing))}°` : "—"]];
+  return `<div class="learn"><h4>Læring af bremsens styrke</h4><small>${esc(s.state)}${s.attributes?.description ? `. ${esc(s.attributes.description)}` : ""}</small>${Number.isFinite(p) ? `<div class="lpr" role="progressbar" aria-valuenow="${Math.round(p)}"><i style="width:${Math.max(2, p).toFixed(0)}%"></i></div>` : ""}
+<div class="lfacts">${facts.filter(([id]) => id).map(([id, t, v]) => `<button data-entity="${esc(id)}"><small>${t}</small><b>${v}</b></button>`).join("")}</div>
+${rows.length ? `<div class="ltab">${rows.map((r) => `<div><b>${n1(r.strength)}</b><span>svinger ±${n1(r.swing)}° · køler ${n1(r.cooling)}°</span><em class="${VERDICT[r.verdict] ?? "neg"}">${esc(r.verdict)}</em></div>`).join("")}</div>` : ""}</div>`;
 }
 
 export function limitHtml(state, c, hass) {
@@ -74,7 +110,9 @@ export function limitHtml(state, c, hass) {
 <div class="limx">${marks.join("")}</div>
 <div class="lg"><span data-entity="${esc(c.return)}"><i class="w"></i>Vand fra radiatorerne <b>${now(d.ret)}°</b></span><span data-entity="${esc(c.limit)}"><i class="kl"></i>Grænsen <b>${n1(num(c.limit))}°</b></span>${c.calculated ? `<span data-entity="${esc(c.calculated)}"><i class="kc"></i>Beregnet grænse <b>${n1(num(c.calculated))}°</b></span>` : ""}${Number.isFinite(share) ? `<span><i class="ko"></i>Over grænsen <b>${n1(share, 0)} % af tiden</b></span>` : ""}</div>`;
   }
-  return `<section class="panel limit">${head}${body}<div class="chips">${chips}</div>${on && note ? `<p class="muted limnote">${esc(note)}</p>` : ""}</section>`;
+  const groups = (c.controls || []).map((g) => [g.title, (g.items || []).map((i) => controlRow(hass, i)).join("")]).filter(([, h]) => h);
+  const settings = groups.length ? `<button class="lopen" data-settings aria-expanded="${!!state.open}">Indstillinger<i>${state.open ? "▴" : "▾"}</i></button>${state.open ? `<div class="lset">${state.error ? `<p class="muted">${esc(state.error)}</p>` : ""}${groups.map(([t, h]) => `<h4>${esc(t)}</h4>${h}`).join("")}</div>` : ""}` : "";
+  return `<section class="panel limit">${head}${body}<div class="chips">${chips}</div>${on && note ? `<p class="muted limnote">${esc(note)}</p>` : ""}${learnHtml(c, hass)}${settings}</section>`;
 }
 
 // `inset` follows the tiles of the Calefa flow card (same side padding and widest size), so the two line up.
@@ -84,4 +122,10 @@ export const LIMIT_STYLE = `
 .limbox em{position:absolute;left:0;transform:translateY(-100%);font-style:normal;font-size:11px;color:var(--secondary-text-color);pointer-events:none}
 .limx{position:relative;height:16px;margin:5px 0 10px}.limx span{position:absolute;transform:translateX(-50%);font-size:11px;color:var(--secondary-text-color);white-space:nowrap}
 .lg .kl{height:3px;border-radius:0;vertical-align:middle;background:var(--primary-text-color)}.lg .kc{height:3px;border-radius:0;vertical-align:middle;background:repeating-linear-gradient(90deg,var(--ok) 0 4px,transparent 4px 6px)}.lg .ko{background:color-mix(in srgb,var(--bad) 60%,transparent)}
+.learn,.lset{margin-top:16px;padding-top:14px;border-top:1px solid var(--l)}.limit h4{margin:0 0 3px;font-size:15px;font-weight:850}.learn>small,.lrow small{display:block;font-size:12.5px;line-height:1.4;color:var(--secondary-text-color)}.lpr{height:8px;margin-top:10px;border-radius:4px;background:var(--l);overflow:hidden}.lpr i{display:block;height:100%;background:var(--w)}
+.lfacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.lfacts button{padding:10px 12px;border-radius:14px;text-align:left;background:color-mix(in srgb,var(--primary-text-color) 5%,transparent)}.lfacts small{display:block;font-size:12px;color:var(--secondary-text-color)}.lfacts b{font-size:18px;font-weight:850}
+.ltab{margin-top:10px;font-size:13px}.ltab>div{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--l)}.ltab span{color:var(--secondary-text-color)}.ltab em{font-style:normal;font-weight:700;text-align:right}.ltab em.pos::before{content:"✓ ";color:var(--ok)}.ltab em.neg::before{content:"↩ ";color:var(--bad)}
+.lopen{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;margin-top:14px;padding:0 14px;border-radius:14px;font-weight:800;background:color-mix(in srgb,var(--primary-text-color) 6%,transparent)}.lopen i{font-style:normal}.lset h4:not(:first-child){margin-top:18px}
+.lrow{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;flex-wrap:wrap;min-height:52px;padding:8px 0;border-bottom:1px solid var(--l)}.lrow>div{flex:1 1 190px;min-width:0}.lrow>div>b{font-size:14px}.lst{display:flex;align-items:center;gap:6px}.lst b{min-width:62px;text-align:center;font-variant-numeric:tabular-nums}.lst button{width:44px;height:44px;border-radius:12px;font-size:20px;font-weight:800;background:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}
+.lsw{position:relative;width:56px;height:32px;border-radius:16px;background:color-mix(in srgb,var(--primary-text-color) 22%,transparent)}.lsw i{position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}.lsw.on{background:var(--ok)}.lsw.on i{transform:translateX(24px)}.lse{flex-wrap:wrap}.lse button{min-height:36px}.limit button:disabled{opacity:.45}
 .limnote{margin-top:12px;font-size:13px}.limit .chip{text-align:left}`;

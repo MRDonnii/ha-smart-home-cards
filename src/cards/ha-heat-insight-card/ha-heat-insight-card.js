@@ -5,10 +5,10 @@
 import { keepScroll } from "../shared/keep-scroll.js";
 import { entryConnect, entryDisconnect, entryRendered } from "../shared/count-up.js";
 import { fetchUsage, usageHtml, USAGE_STYLE } from "./usage.js";
-import { at, fetchLimit, limitHtml, limitScale, LIMIT_STYLE } from "./limit.js";
+import { at, controlCall, fetchLimit, limitHtml, limitScale, LIMIT_STYLE } from "./limit.js";
 import { chartHover, hoverTime, nearestPoint } from "../../shared/chart-hover.js";
 
-const VERSION = "1.7.2";
+const VERSION = "1.8.0";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -152,7 +152,7 @@ class HAHeatInsightCard extends HTMLElement {
     if (!this._onlyLimit() && !this._busy && Date.now() - (this._at || 0) > 600000) this._load();
     if (this._has("limit") && this._config.limiter) {
       if (!this._lim.busy && Date.now() - (this._lim.at || 0) > 300000) this._loadLimit();
-      const l = this._config.limiter, seen = [l.switch, l.status, l.limit, l.last_change, l.cooling, l.wanted, l.held_back].map((id) => hass.states[id]?.state).join("|");
+      const l = this._config.limiter, seen = [l.switch, l.status, l.limit, l.last_change, l.cooling, l.wanted, l.held_back, ...Object.values(l.learning || {}), ...(l.controls || []).flatMap((g) => (g.items || []).map((i) => i[0]))].map((id) => hass.states[id]?.state).join("|");
       if (seen !== this._lim.seen) { this._lim.seen = seen; this._drawLimit(); }
     }
     this._live();
@@ -183,6 +183,12 @@ class HAHeatInsightCard extends HTMLElement {
     const el = this.shadowRoot?.querySelector(".limit");
     if (el) keepScroll(this, () => { el.outerHTML = this._limit(); });
     else if (this._onlyLimit()) this._render();
+  }
+
+  async _control({ set, by, opt }) {
+    const c = controlCall(this._hass, set, Number(by), opt);
+    if (!c) return;
+    try { await this._hass.callService(c[0], c[1], c[2], { entity_id: set }); this._lim.error = ""; } catch (e) { this._lim.error = `Det lykkedes ikke: ${e?.message || e}`; this._drawLimit(); }
   }
 
   _limit() { return this._config.limiter ? limitHtml(this._lim, this._config.limiter, this._hass) : ""; }
@@ -241,6 +247,9 @@ class HAHeatInsightCard extends HTMLElement {
     if (use) { if (use.dataset.use !== this._use.kind || this._use.off) { Object.assign(this._use, { kind: use.dataset.use, off: 0, pick: null }); this._loadUsage(true); } return; }
     if (step) { if (!this._use.busy) { this._use.off = Math.max(0, this._use.off + Number(step.dataset.step)); this._use.pick = null; this._loadUsage(true); } return; }
     if (slot) { const t = Number(slot.dataset.slot); this._use.pick = this._use.pick === t ? null : t; this._drawUsage(true); return; }
+    if (ev.target.closest?.("[data-settings]")) { this._lim.open = !this._lim.open; this._lim.error = ""; this._drawLimit(); return; }
+    const ctl = ev.target.closest?.("[data-set]");
+    if (ctl) { this._control(ctl.dataset); return; }
     const lim = ev.target.closest?.("[data-limit]");
     if (lim) { if (lim.dataset.limit !== this._lim.kind) { Object.assign(this._lim, { kind: lim.dataset.limit, data: null }); this._drawLimit(); if (!this._lim.busy) this._loadLimit(); } return; }
     const mode = ev.target.closest?.("[data-mode]");

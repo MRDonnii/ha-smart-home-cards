@@ -58,3 +58,16 @@ const lh = { states: { "number.l": { state: "42" }, "switch.a": { state: "off" }
 const lhtml = limitHtml({ kind: "day", data: { t0: 1000, t1: 10000, kind: "day", ret, calc: [], limit: lim } }, lc, lh);
 assert.ok(lhtml.includes("Automatikken er slået fra") && lhtml.includes("50 % af tiden") && !lhtml.includes("NaN") && !lhtml.includes("Sidst ændret"));
 assert.ok(limitHtml({ kind: "day" }, lc, { states: {} }).includes("Indlæser"));
+
+// Settings on the card: each kind gives the right call, numbers stay in range, and hidden until opened.
+const { controlCall } = await import("../src/cards/ha-heat-insight-card/limit.js");
+const ch = { states: { "switch.a": { state: "on" }, "number.n": { state: "0.4", attributes: { step: 0.1, min: 0, max: 0.5, unit_of_measurement: "K" } }, "select.s": { state: "Normal", attributes: { options: ["Rolig", "Normal"] } }, "button.b": { state: "unknown" }, "sensor.ls": { state: "Måler", attributes: {} }, "sensor.lr": { state: "x", attributes: { results: [{ strength: 2, swing: 2.4, cooling: 28.1, verdict: "Målt" }] } } } };
+assert.deepEqual(controlCall(ch, "switch.a"), ["switch", "turn_off", {}]);
+assert.deepEqual(controlCall(ch, "number.n", 1), ["number", "set_value", { value: 0.5 }]);
+assert.equal(controlCall({ states: { "number.n": { ...ch.states["number.n"], state: "0.5" } } }, "number.n", 1)[2].value, 0.5);
+assert.deepEqual(controlCall(ch, "select.s", NaN, "Rolig"), ["select", "select_option", { option: "Rolig" }]);
+assert.deepEqual(controlCall(ch, "button.b"), ["button", "press", {}]); assert.equal(controlCall(ch, "switch.zz"), null);
+const cc = { return: "sensor.r", limit: "number.l", learning: { status: "sensor.ls", result: "sensor.lr" }, controls: [{ title: "T", items: [["switch.a", "A", "h"], ["number.n", "N"], ["select.s", "S"], ["switch.zz", "Z"]] }] };
+const closed = limitHtml({ kind: "day" }, cc, ch), opened = limitHtml({ kind: "day", open: true }, cc, ch);
+assert.ok(closed.includes("data-settings") && !closed.includes("data-set=") && closed.includes("±2,4°"));
+assert.ok(opened.includes('data-by="1"') && opened.includes("0,4°") && opened.includes('data-opt="Rolig"') && !opened.includes("switch.zz") && !opened.includes("NaN"));
