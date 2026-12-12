@@ -8,7 +8,7 @@ import { fetchUsage, usageHtml, USAGE_STYLE } from "./usage.js";
 import { at, fetchLimit, limitHtml, limitScale, LIMIT_STYLE } from "./limit.js";
 import { chartHover, hoverTime, nearestPoint } from "../../shared/chart-hover.js";
 
-const VERSION = "1.7.0";
+const VERSION = "1.7.1";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -381,7 +381,7 @@ class HAHeatInsightCard extends HTMLElement {
 
   _html() {
     const c = this._config, g = c.goal;
-    if (this._onlyLimit()) return `<div class="hi">${this._limit()}</div>`;
+    if (this._onlyLimit()) return `<div class="hi ${this._config.inset ? "inset" : ""}">${this._limit()}</div>`;
     const hero = this._has("hero") ? this._hero() : "";
     if (!this._days && hero) return `<div class="hi">${hero}${this._err ? `<p class="muted">${esc(this._err)}</p>` : ""}</div>`;
     if (Array.isArray(c.show) && c.show.length === 1 && hero) return `<div class="hi">${hero}</div>`;

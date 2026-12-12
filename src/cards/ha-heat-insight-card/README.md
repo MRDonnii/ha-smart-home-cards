@@ -35,7 +35,8 @@ split_month: { heat: sensor.heating_month, water: sensor.hot_water_month }
 
 The `limit` part draws the radiator return against the unit's return limit for 24 hours or 7 days and marks the time the
 return was above it. With the [Wavin Calefa integration](https://github.com/MRDonnii/wavin-calefa) 0.8.1 or newer it also
-shows what the automatic return limit does. Only `return` and `limit` are required. Use `show: [limit]` for a card of its own.
+shows what the automatic return limit does. Only `return` and `limit` are required. Use `show: [limit]` for a card of its own,
+and `inset: true` when it stands under the Calefa flow card, so it lines up with the tiles.
 
 ```yaml
 limiter:

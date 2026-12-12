@@ -77,7 +77,9 @@ export function limitHtml(state, c, hass) {
   return `<section class="panel limit">${head}${body}<div class="chips">${chips}</div>${on && note ? `<p class="muted limnote">${esc(note)}</p>` : ""}</section>`;
 }
 
+// `inset` follows the tiles of the Calefa flow card (same side padding and widest size), so the two line up.
 export const LIMIT_STYLE = `
+.hi.inset{margin:0 max(clamp(6px,1.8%,22px),calc((100% - 980px)/2))}
 .limbox{position:relative;height:190px;touch-action:pan-y}.limbox svg{width:100%;height:100%;display:block;overflow:visible}.limbox path,.limbox line{vector-effect:non-scaling-stroke}.lg0{stroke:var(--l);stroke-width:1}.lret,.llim,.lcalc{fill:none;stroke-linejoin:round}.lret{stroke:var(--w);stroke-width:2}.llim{stroke:var(--primary-text-color);stroke-width:2}.lcalc{stroke:var(--ok);stroke-width:2;stroke-dasharray:5 4}.lover{fill:color-mix(in srgb,var(--bad) 60%,transparent)}
 .limbox em{position:absolute;left:0;transform:translateY(-100%);font-style:normal;font-size:11px;color:var(--secondary-text-color);pointer-events:none}
 .limx{position:relative;height:16px;margin:5px 0 10px}.limx span{position:absolute;transform:translateX(-50%);font-size:11px;color:var(--secondary-text-color);white-space:nowrap}
