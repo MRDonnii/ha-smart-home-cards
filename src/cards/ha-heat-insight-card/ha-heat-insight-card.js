@@ -5,8 +5,10 @@
 import { keepScroll } from "../shared/keep-scroll.js";
 import { entryConnect, entryDisconnect, entryRendered } from "../shared/count-up.js";
 import { fetchUsage, usageHtml, USAGE_STYLE } from "./usage.js";
+import { at, fetchLimit, limitHtml, limitScale, LIMIT_STYLE } from "./limit.js";
+import { chartHover, hoverTime, nearestPoint } from "../../shared/chart-hover.js";
 
-const VERSION = "1.6.0";
+const VERSION = "1.7.0";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -130,10 +132,12 @@ class HAHeatInsightCard extends HTMLElement {
     this._config = { title: "Afkøling af fjernvarmevandet", goal: 20, ...c };
     this._mode = "days";
     this._use = { kind: c.usage_kind || "week", off: 0, pick: null, data: null };
+    this._lim = { kind: "day", data: null };
     this._pick = null;
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (ev) => this._click(ev));
+      chartHover(this.shadowRoot, ".limbox", (_box, f) => this._limitPoint(f));
     }
     this._at = 0;
     if (this._has("hero")) this._render();
@@ -145,18 +149,50 @@ class HAHeatInsightCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     if (!this._config) return;
-    if (!this._busy && Date.now() - (this._at || 0) > 600000) this._load();
+    if (!this._onlyLimit() && !this._busy && Date.now() - (this._at || 0) > 600000) this._load();
+    if (this._has("limit") && this._config.limiter) {
+      if (!this._lim.busy && Date.now() - (this._lim.at || 0) > 300000) this._loadLimit();
+      const l = this._config.limiter, seen = [l.switch, l.status, l.limit, l.last_change, l.cooling, l.wanted, l.held_back].map((id) => hass.states[id]?.state).join("|");
+      if (seen !== this._lim.seen) { this._lim.seen = seen; this._drawLimit(); }
+    }
     this._live();
   }
 
   connectedCallback() {
     // Entry animation (shared/entry-anim.js): blocks slide in, numbers count, the ring, the bars and the columns grow.
     entryConnect(this, "section.hero,section.panel");
-    if (this._hass && this._config && (this._days || this._has("hero"))) this._render();
+    if (this._hass && this._config && (this._days || this._has("hero") || this._onlyLimit())) this._render();
   }
   disconnectedCallback() { entryDisconnect(this); }
   getCardSize() { return 14; }
   getGridOptions() { return { rows: "auto", columns: 12, min_columns: 6 }; }
+
+  /** A card that draws nothing but the return limit needs no meter statistics. */
+  _onlyLimit() { const s = this._config.show; return Array.isArray(s) && s.length === 1 && s[0] === "limit"; }
+
+  async _loadLimit() {
+    const l = this._lim, kind = l.kind;
+    l.busy = true; l.at = Date.now();
+    try { const data = await fetchLimit(this._hass, this._config.limiter, kind); if (kind === l.kind) { l.data = data; l.failed = false; } } catch { l.failed = !l.data; }
+    l.busy = false;
+    if (kind !== l.kind) { this._loadLimit(); return; }
+    this._drawLimit();
+  }
+
+  _drawLimit() {
+    const el = this.shadowRoot?.querySelector(".limit");
+    if (el) keepScroll(this, () => { el.outerHTML = this._limit(); });
+    else if (this._onlyLimit()) this._render();
+  }
+
+  _limit() { return this._config.limiter ? limitHtml(this._lim, this._config.limiter, this._hass) : ""; }
+
+  _limitPoint(f) {
+    const d = this._lim.data, p = d && nearestPoint(d.ret, d.t0, d.t1, f);
+    if (!p) return null;
+    const s = limitScale(d), lim = at(d.limit, p.t);
+    return { x: s.x(p.t), y: s.y(p.v), color: "var(--w)", text: `${hoverTime(p.t, this._hass)} · retur ${fmt(p.v, 1)}°${Number.isFinite(lim) ? ` · grænse ${fmt(lim)}°` : ""}` };
+  }
 
   _num(id) { const n = parseFloat(String(this._hass?.states?.[id]?.state ?? "").replace(",", ".")); return Number.isFinite(n) ? n : NaN; }
 
@@ -205,6 +241,8 @@ class HAHeatInsightCard extends HTMLElement {
     if (use) { if (use.dataset.use !== this._use.kind || this._use.off) { Object.assign(this._use, { kind: use.dataset.use, off: 0, pick: null }); this._loadUsage(true); } return; }
     if (step) { if (!this._use.busy) { this._use.off = Math.max(0, this._use.off + Number(step.dataset.step)); this._use.pick = null; this._loadUsage(true); } return; }
     if (slot) { const t = Number(slot.dataset.slot); this._use.pick = this._use.pick === t ? null : t; this._drawUsage(true); return; }
+    const lim = ev.target.closest?.("[data-limit]");
+    if (lim) { if (lim.dataset.limit !== this._lim.kind) { Object.assign(this._lim, { kind: lim.dataset.limit, data: null }); this._drawLimit(); if (!this._lim.busy) this._loadLimit(); } return; }
     const mode = ev.target.closest?.("[data-mode]");
     if (mode) { this._mode = mode.dataset.mode; this._pick = null; this._render(); return; }
     const col = ev.target.closest?.("[data-col]");
@@ -217,7 +255,7 @@ class HAHeatInsightCard extends HTMLElement {
 
   _render() {
     if (!this.shadowRoot || !this._config) return;
-    keepScroll(this, () => { this.shadowRoot.innerHTML = `<style>${STYLE}${USAGE_STYLE}</style>${this._html()}`; entryRendered(this, this.shadowRoot, !!this._days); });
+    keepScroll(this, () => { this.shadowRoot.innerHTML = `<style>${STYLE}${USAGE_STYLE}${LIMIT_STYLE}</style>${this._html()}`; entryRendered(this, this.shadowRoot, !!this._days); });
     this._live();
   }
 
@@ -343,6 +381,7 @@ class HAHeatInsightCard extends HTMLElement {
 
   _html() {
     const c = this._config, g = c.goal;
+    if (this._onlyLimit()) return `<div class="hi">${this._limit()}</div>`;
     const hero = this._has("hero") ? this._hero() : "";
     if (!this._days && hero) return `<div class="hi">${hero}${this._err ? `<p class="muted">${esc(this._err)}</p>` : ""}</div>`;
     if (Array.isArray(c.show) && c.show.length === 1 && hero) return `<div class="hi">${hero}</div>`;
@@ -353,7 +392,7 @@ class HAHeatInsightCard extends HTMLElement {
     const dname = (r) => new Date(r.start).toLocaleDateString("da-DK", { day: "numeric", month: "short" });
     const facts = `<div class="chips"><span class="chip ${low.length ? "neg" : "pos"}">${low.length ? `${low.length} ${low.length === 1 ? "dag" : "dage"} under kravet` : "Ingen dage under kravet"}</span>${best ? `<span class="chip">Bedste dag ${dname(best)}: ${fmt(best.dt, 1)} K</span>` : ""}${worst ? `<span class="chip">Svageste dag ${dname(worst)}: ${fmt(worst.dt, 1)} K</span>` : ""}</div>`;
     return `<div class="hi">${hero}
-${this._has("usage") ? this._usage() : ""}${this._has("expected") ? this._expected() : ""}
+${this._has("usage") ? this._usage() : ""}${this._has("expected") ? this._expected() : ""}${this._has("limit") ? this._limit() : ""}
 ${!this._has("days") ? "" : `<section class="panel"><div class="ph row"><div><h3>${this._mode === "days" ? "Afkøling dag for dag" : "Afkøling måned for måned"}</h3><small>Tryk på en søjle for detaljer.</small></div><div class="seg"><button data-mode="days" class="${this._mode === "days" ? "on" : ""}">30 dage</button><button data-mode="months" class="${this._mode === "months" ? "on" : ""}">12 måneder</button></div></div>${this._mode === "days" ? this._columns(this._days, false) : this._columns(this._months, true)}${facts}</section>`}
 ${this._has("lines") || this._has("split") ? `<div class="two">${this._has("lines") ? this._lines(this._days) : ""}${this._has("split") ? this._split() : ""}</div>` : ""}
 ${this._has("table") ? this._table() : ""}</div>`;

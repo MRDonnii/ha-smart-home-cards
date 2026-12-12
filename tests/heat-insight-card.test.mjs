@@ -45,3 +45,16 @@ const half = coolingRows({ v: [{ start: 1, change: 85 }], k: [{ start: 1, change
 assert.ok(Math.abs(half[0].dt - 21.3) < 0.1 && Number.isNaN(half[0].supply));
 console.log("heat insight card tests passed");
 process.exit(0);
+
+// Return limit: the limit is a step line, and the share above it uses the limit that counted at the time.
+const { steps, at: limitAt, overShare, limitHtml } = await import("../src/cards/ha-heat-insight-card/limit.js");
+const lim = steps([{ s: "40.0", lu: 0.5 }, { s: "unavailable", lu: 3 }, { s: "42.0", lu: 5 }], 1000, 10000);
+assert.deepEqual(lim, [{ t: 1000, v: 40 }, { t: 5000, v: 42 }, { t: 10000, v: 42 }]);
+assert.equal(limitAt(lim, 4999), 40); assert.ok(Number.isNaN(limitAt(lim, 10)));
+const ret = [{ t: 2000, v: 41 }, { t: 4000, v: 39 }, { t: 6000, v: 41 }, { t: 8000, v: 42 }];
+assert.equal(overShare(ret, lim), 50);
+const lc = { return: "sensor.r", limit: "number.l", switch: "switch.a", last_change: "sensor.c" };
+const lh = { states: { "number.l": { state: "42" }, "switch.a": { state: "off" }, "sensor.c": { state: "Ingen endnu", attributes: {} } } };
+const lhtml = limitHtml({ kind: "day", data: { t0: 1000, t1: 10000, kind: "day", ret, calc: [], limit: lim } }, lc, lh);
+assert.ok(lhtml.includes("Automatikken er slået fra") && lhtml.includes("50 % af tiden") && !lhtml.includes("NaN") && !lhtml.includes("Sidst ændret"));
+assert.ok(limitHtml({ kind: "day" }, lc, { states: {} }).includes("Indlæser"));
