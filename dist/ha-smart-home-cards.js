@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.471 */
+/* MRDonnii Smart Home Cards v0.5.472 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -18479,7 +18479,7 @@ function limitHtml(state2, c2, hass) {
   return `<section class="panel limit">${head2}${body}<div class="chips">${chips}</div>${on && note ? `<p class="muted limnote">${esc10(note)}</p>` : ""}</section>`;
 }
 var LIMIT_STYLE = `
-.hi.inset{margin:0 max(clamp(6px,1.8%,22px),calc((100% - 980px)/2))}
+.hi.inset{margin:0 max(clamp(6px,1.8%,22px),calc((100% - 980px)/2))}@media(min-width:900px){.hi.inset-wide{margin:0 max(clamp(6px,1.8%,22px),calc((100% - 980px)/2))}}
 .limbox{position:relative;height:190px;touch-action:pan-y}.limbox svg{width:100%;height:100%;display:block;overflow:visible}.limbox path,.limbox line{vector-effect:non-scaling-stroke}.lg0{stroke:var(--l);stroke-width:1}.lret,.llim,.lcalc{fill:none;stroke-linejoin:round}.lret{stroke:var(--w);stroke-width:2}.llim{stroke:var(--primary-text-color);stroke-width:2}.lcalc{stroke:var(--ok);stroke-width:2;stroke-dasharray:5 4}.lover{fill:color-mix(in srgb,var(--bad) 60%,transparent)}
 .limbox em{position:absolute;left:0;transform:translateY(-100%);font-style:normal;font-size:11px;color:var(--secondary-text-color);pointer-events:none}
 .limx{position:relative;height:16px;margin:5px 0 10px}.limx span{position:absolute;transform:translateX(-50%);font-size:11px;color:var(--secondary-text-color);white-space:nowrap}
@@ -18488,7 +18488,7 @@ var LIMIT_STYLE = `
 
 // src/cards/ha-heat-insight-card/ha-heat-insight-card.js
 init_chart_hover();
-var VERSION8 = "1.7.1";
+var VERSION8 = "1.7.2";
 var MONTHS3 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 var fmt4 = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
 var esc11 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
@@ -18951,18 +18951,18 @@ var HAHeatInsightCard = class extends HTMLElement {
 <div class="tot"><span>I ${year} indtil nu<b>${fmt4(sum2)} kWh${Number.isFinite(price) ? ` \xB7 ${fmt4(sum2 * price)} kr` : ""}</b></span><span>Afk\xF8ling, alle viste m\xE5neder<b>${fmt4(wk, 1)} K</b></span></div></section>`;
   }
   _html() {
-    const c2 = this._config, g = c2.goal;
-    if (this._onlyLimit()) return `<div class="hi ${this._config.inset ? "inset" : ""}">${this._limit()}</div>`;
+    const c2 = this._config, g = c2.goal, inset = c2.inset === "wide" ? "inset-wide" : c2.inset ? "inset" : "";
+    if (this._onlyLimit()) return `<div class="hi ${inset}">${this._limit()}</div>`;
     const hero = this._has("hero") ? this._hero() : "";
-    if (!this._days && hero) return `<div class="hi">${hero}${this._err ? `<p class="muted">${esc11(this._err)}</p>` : ""}</div>`;
-    if (Array.isArray(c2.show) && c2.show.length === 1 && hero) return `<div class="hi">${hero}</div>`;
-    if (!this._days) return `<div class="hi"><section class="panel"><p class="muted">${this._err ? `Kunne ikke hente varmem\xE5lerens statistik: ${esc11(this._err)}` : "Indl\xE6ser\u2026"}</p></section></div>`;
+    if (!this._days && hero) return `<div class="hi ${inset}">${hero}${this._err ? `<p class="muted">${esc11(this._err)}</p>` : ""}</div>`;
+    if (Array.isArray(c2.show) && c2.show.length === 1 && hero) return `<div class="hi ${inset}">${hero}</div>`;
+    if (!this._days) return `<div class="hi ${inset}"><section class="panel"><p class="muted">${this._err ? `Kunne ikke hente varmem\xE5lerens statistik: ${esc11(this._err)}` : "Indl\xE6ser\u2026"}</p></section></div>`;
     const ok = this._days.filter((r) => Number.isFinite(r.dt));
     const low = ok.filter((r) => r.dt < g);
     const best = ok.reduce((a, r) => !a || r.dt > a.dt ? r : a, null), worst = ok.reduce((a, r) => !a || r.dt < a.dt ? r : a, null);
     const dname = (r) => new Date(r.start).toLocaleDateString("da-DK", { day: "numeric", month: "short" });
     const facts = `<div class="chips"><span class="chip ${low.length ? "neg" : "pos"}">${low.length ? `${low.length} ${low.length === 1 ? "dag" : "dage"} under kravet` : "Ingen dage under kravet"}</span>${best ? `<span class="chip">Bedste dag ${dname(best)}: ${fmt4(best.dt, 1)} K</span>` : ""}${worst ? `<span class="chip">Svageste dag ${dname(worst)}: ${fmt4(worst.dt, 1)} K</span>` : ""}</div>`;
-    return `<div class="hi">${hero}
+    return `<div class="hi ${inset}">${hero}
 ${this._has("usage") ? this._usage() : ""}${this._has("expected") ? this._expected() : ""}${this._has("limit") ? this._limit() : ""}
 ${!this._has("days") ? "" : `<section class="panel"><div class="ph row"><div><h3>${this._mode === "days" ? "Afk\xF8ling dag for dag" : "Afk\xF8ling m\xE5ned for m\xE5ned"}</h3><small>Tryk p\xE5 en s\xF8jle for detaljer.</small></div><div class="seg"><button data-mode="days" class="${this._mode === "days" ? "on" : ""}">30 dage</button><button data-mode="months" class="${this._mode === "months" ? "on" : ""}">12 m\xE5neder</button></div></div>${this._mode === "days" ? this._columns(this._days, false) : this._columns(this._months, true)}${facts}</section>`}
 ${this._has("lines") || this._has("split") ? `<div class="two">${this._has("lines") ? this._lines(this._days) : ""}${this._has("split") ? this._split() : ""}</div>` : ""}

@@ -8,7 +8,7 @@ import { fetchUsage, usageHtml, USAGE_STYLE } from "./usage.js";
 import { at, fetchLimit, limitHtml, limitScale, LIMIT_STYLE } from "./limit.js";
 import { chartHover, hoverTime, nearestPoint } from "../../shared/chart-hover.js";
 
-const VERSION = "1.7.1";
+const VERSION = "1.7.2";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -380,18 +380,18 @@ class HAHeatInsightCard extends HTMLElement {
   }
 
   _html() {
-    const c = this._config, g = c.goal;
-    if (this._onlyLimit()) return `<div class="hi ${this._config.inset ? "inset" : ""}">${this._limit()}</div>`;
+    const c = this._config, g = c.goal, inset = c.inset === "wide" ? "inset-wide" : c.inset ? "inset" : "";
+    if (this._onlyLimit()) return `<div class="hi ${inset}">${this._limit()}</div>`;
     const hero = this._has("hero") ? this._hero() : "";
-    if (!this._days && hero) return `<div class="hi">${hero}${this._err ? `<p class="muted">${esc(this._err)}</p>` : ""}</div>`;
-    if (Array.isArray(c.show) && c.show.length === 1 && hero) return `<div class="hi">${hero}</div>`;
-    if (!this._days) return `<div class="hi"><section class="panel"><p class="muted">${this._err ? `Kunne ikke hente varmemålerens statistik: ${esc(this._err)}` : "Indlæser…"}</p></section></div>`;
+    if (!this._days && hero) return `<div class="hi ${inset}">${hero}${this._err ? `<p class="muted">${esc(this._err)}</p>` : ""}</div>`;
+    if (Array.isArray(c.show) && c.show.length === 1 && hero) return `<div class="hi ${inset}">${hero}</div>`;
+    if (!this._days) return `<div class="hi ${inset}"><section class="panel"><p class="muted">${this._err ? `Kunne ikke hente varmemålerens statistik: ${esc(this._err)}` : "Indlæser…"}</p></section></div>`;
     const ok = this._days.filter((r) => Number.isFinite(r.dt));
     const low = ok.filter((r) => r.dt < g);
     const best = ok.reduce((a, r) => (!a || r.dt > a.dt ? r : a), null), worst = ok.reduce((a, r) => (!a || r.dt < a.dt ? r : a), null);
     const dname = (r) => new Date(r.start).toLocaleDateString("da-DK", { day: "numeric", month: "short" });
     const facts = `<div class="chips"><span class="chip ${low.length ? "neg" : "pos"}">${low.length ? `${low.length} ${low.length === 1 ? "dag" : "dage"} under kravet` : "Ingen dage under kravet"}</span>${best ? `<span class="chip">Bedste dag ${dname(best)}: ${fmt(best.dt, 1)} K</span>` : ""}${worst ? `<span class="chip">Svageste dag ${dname(worst)}: ${fmt(worst.dt, 1)} K</span>` : ""}</div>`;
-    return `<div class="hi">${hero}
+    return `<div class="hi ${inset}">${hero}
 ${this._has("usage") ? this._usage() : ""}${this._has("expected") ? this._expected() : ""}${this._has("limit") ? this._limit() : ""}
 ${!this._has("days") ? "" : `<section class="panel"><div class="ph row"><div><h3>${this._mode === "days" ? "Afkøling dag for dag" : "Afkøling måned for måned"}</h3><small>Tryk på en søjle for detaljer.</small></div><div class="seg"><button data-mode="days" class="${this._mode === "days" ? "on" : ""}">30 dage</button><button data-mode="months" class="${this._mode === "months" ? "on" : ""}">12 måneder</button></div></div>${this._mode === "days" ? this._columns(this._days, false) : this._columns(this._months, true)}${facts}</section>`}
 ${this._has("lines") || this._has("split") ? `<div class="two">${this._has("lines") ? this._lines(this._days) : ""}${this._has("split") ? this._split() : ""}</div>` : ""}
