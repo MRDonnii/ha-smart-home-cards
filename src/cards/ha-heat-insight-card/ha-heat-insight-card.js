@@ -8,7 +8,7 @@ import { fetchUsage, usageHtml, USAGE_STYLE } from "./usage.js";
 import { at, controlCall, fetchLimit, limitHtml, limitScale, LIMIT_STYLE } from "./limit.js";
 import { chartHover, hoverTime, nearestPoint } from "../../shared/chart-hover.js";
 
-const VERSION = "1.8.0";
+const VERSION = "1.8.1";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

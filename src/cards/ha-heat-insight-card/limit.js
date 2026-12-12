@@ -84,11 +84,14 @@ export function limitHtml(state, c, hass) {
   const head = `<div class="ph row"><div><h3>Returgrænse</h3><small>Når vandet fra radiatorerne når op over grænsen, skruer anlægget ned for varmen.</small></div><div class="seg">${tab("day", "24 timer")}${tab("week", "7 dage")}</div></div>`;
   const chip = (id, html, cls = "") => (html ? `<button class="chip ${cls}" data-entity="${esc(id)}">${html}</button>` : "");
   const held = num(c.held_back), cool = num(c.cooling), want = num(c.wanted), last = txt(c.last_change), when = Date.parse(st(c.last_change)?.attributes?.time), why = st(c.last_change)?.attributes?.reason;
+  const year = num(c.year), need = num(c.requirement), aim = num(c.target);
   const chips = [
     chip(c.switch, auto, on ? "pos" : ""),
     on && txt(c.status) ? chip(c.status, esc(txt(c.status))) : "",
     Number.isFinite(held) ? chip(c.held_back, `Holdt igen ${n1(held, 0)} % af varmetiden seneste døgn`) : "",
     Number.isFinite(cool) ? chip(c.cooling, `Afkøling seneste døgn ${n1(cool)}°${Number.isFinite(want) ? ` · ønsket ${n1(want)}°` : ""}`, Number.isFinite(want) ? (cool >= want ? "pos" : "neg") : "") : Number.isFinite(want) ? chip(c.wanted, `Ønsket afkøling ${n1(want)}°`) : "",
+    Number.isFinite(year) ? chip(c.year, `Seneste 12 måneder ${n1(year)}°${need > 0 ? ` · årskrav ${n1(need)}°` : ""}`, need > 0 ? (year >= need ? "pos" : "neg") : "") : "",
+    Number.isFinite(aim) && Number.isFinite(want) && aim > want ? chip(c.target, `Styrer efter ${n1(aim)}° for at hente året ind`) : "",
     Number.isFinite(when) ? chip(c.last_change, `Sidst ændret ${esc(last)} ${new Date(when).toLocaleString("da-DK", { weekday: "short", hour: "2-digit", minute: "2-digit" })}${why ? `: ${esc(why.charAt(0).toLowerCase() + why.slice(1))}` : ""}`) : "",
   ].join("");
   let body;

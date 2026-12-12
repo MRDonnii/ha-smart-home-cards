@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.474 */
+/* MRDonnii Smart Home Cards v0.5.475 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -18480,11 +18480,14 @@ function limitHtml(state2, c2, hass) {
   const head2 = `<div class="ph row"><div><h3>Returgr\xE6nse</h3><small>N\xE5r vandet fra radiatorerne n\xE5r op over gr\xE6nsen, skruer anl\xE6gget ned for varmen.</small></div><div class="seg">${tab("day", "24 timer")}${tab("week", "7 dage")}</div></div>`;
   const chip = (id, html, cls = "") => html ? `<button class="chip ${cls}" data-entity="${esc10(id)}">${html}</button>` : "";
   const held = num13(c2.held_back), cool = num13(c2.cooling), want = num13(c2.wanted), last = txt(c2.last_change), when2 = Date.parse(st2(c2.last_change)?.attributes?.time), why = st2(c2.last_change)?.attributes?.reason;
+  const year = num13(c2.year), need = num13(c2.requirement), aim = num13(c2.target);
   const chips = [
     chip(c2.switch, auto, on ? "pos" : ""),
     on && txt(c2.status) ? chip(c2.status, esc10(txt(c2.status))) : "",
     Number.isFinite(held) ? chip(c2.held_back, `Holdt igen ${n1(held, 0)} % af varmetiden seneste d\xF8gn`) : "",
     Number.isFinite(cool) ? chip(c2.cooling, `Afk\xF8ling seneste d\xF8gn ${n1(cool)}\xB0${Number.isFinite(want) ? ` \xB7 \xF8nsket ${n1(want)}\xB0` : ""}`, Number.isFinite(want) ? cool >= want ? "pos" : "neg" : "") : Number.isFinite(want) ? chip(c2.wanted, `\xD8nsket afk\xF8ling ${n1(want)}\xB0`) : "",
+    Number.isFinite(year) ? chip(c2.year, `Seneste 12 m\xE5neder ${n1(year)}\xB0${need > 0 ? ` \xB7 \xE5rskrav ${n1(need)}\xB0` : ""}`, need > 0 ? year >= need ? "pos" : "neg" : "") : "",
+    Number.isFinite(aim) && Number.isFinite(want) && aim > want ? chip(c2.target, `Styrer efter ${n1(aim)}\xB0 for at hente \xE5ret ind`) : "",
     Number.isFinite(when2) ? chip(c2.last_change, `Sidst \xE6ndret ${esc10(last)} ${new Date(when2).toLocaleString("da-DK", { weekday: "short", hour: "2-digit", minute: "2-digit" })}${why ? `: ${esc10(why.charAt(0).toLowerCase() + why.slice(1))}` : ""}`) : ""
   ].join("");
   let body;
@@ -18527,7 +18530,7 @@ var LIMIT_STYLE = `
 
 // src/cards/ha-heat-insight-card/ha-heat-insight-card.js
 init_chart_hover();
-var VERSION8 = "1.8.0";
+var VERSION8 = "1.8.1";
 var MONTHS3 = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 var fmt4 = (n, d = 0) => Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "\u2014";
 var esc11 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);

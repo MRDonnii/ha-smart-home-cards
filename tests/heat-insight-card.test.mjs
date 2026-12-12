@@ -71,3 +71,15 @@ const cc = { return: "sensor.r", limit: "number.l", learning: { status: "sensor.
 const closed = limitHtml({ kind: "day" }, cc, ch), opened = limitHtml({ kind: "day", open: true }, cc, ch);
 assert.ok(closed.includes("data-settings") && !closed.includes("data-set=") && closed.includes("±2,4°"));
 assert.ok(opened.includes('data-by="1"') && opened.includes("0,4°") && opened.includes('data-opt="Rolig"') && !opened.includes("switch.zz") && !opened.includes("NaN"));
+
+// Yearly requirement: twelve month chip, and the target only while it is above the wanted cooling.
+{
+  const yc = { return: "sensor.r", limit: "number.l", wanted: "number.w", year: "sensor.y", requirement: "number.q", target: "sensor.t" };
+  const ys = (y, q, t) => ({ states: { "sensor.y": { state: y }, "number.q": { state: q }, "number.w": { state: "25" }, "sensor.t": { state: t } } });
+  const behind = limitHtml({ kind: "day" }, yc, ys("21.9", "25", "27"));
+  assert.ok(behind.includes("Seneste 12 måneder 21,9° · årskrav 25°") && behind.includes('chip neg" data-entity="sensor.y"'));
+  assert.ok(behind.includes("Styrer efter 27° for at hente året ind"));
+  const fine = limitHtml({ kind: "day" }, yc, ys("25.9", "0", "25"));
+  assert.ok(fine.includes("Seneste 12 måneder 25,9°") && !fine.includes("årskrav") && !fine.includes("Styrer efter"));
+  assert.ok(!limitHtml({ kind: "day" }, yc, ys("unknown", "25", "25")).includes("Seneste 12"));
+}

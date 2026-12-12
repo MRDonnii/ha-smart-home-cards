@@ -49,6 +49,9 @@ limiter:
   cooling: sensor.calefa_metered_cooling_last_day
   wanted: number.calefa_wanted_cooling
   last_change: sensor.calefa_latest_return_limit_change
+  year: sensor.calefa_metered_cooling_last_12_months       # optional, Wavin Calefa 0.10.0
+  requirement: number.calefa_yearly_cooling_requirement   # optional: shown next to the 12 months
+  target: sensor.calefa_cooling_it_steers_for             # optional: shown while the year is being caught up
   learning:                                  # optional, Wavin Calefa 0.9.0: what the brake learning does
     status: sensor.calefa_brake_learning_status
     result: sensor.calefa_brake_learning_latest_result
