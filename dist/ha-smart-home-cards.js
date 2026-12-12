@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.472 */
+/* MRDonnii Smart Home Cards v0.5.473 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -49392,7 +49392,7 @@ var V3PhotoFxController = class {
       const s = currentSeason();
       const now = performance.now();
       if (s === "jul") {
-        p.push({ kind: "santa", active: false, next: now + 6e3 + Math.random() * 4e3, x: -160, y: h * 0.22, speed: 0.42, bob: 0, dust: [] });
+        p.push({ kind: "santa", flight: null, next: now + 4e3 + Math.random() * 5e3, dust: [] });
       } else if (s === "nytaar") {
         p.push({ kind: "newyear", next: now + 6e3 + Math.random() * 8e3, bursts: [] });
       } else if (s === "sommer" || s === "paaske") {
@@ -49413,7 +49413,8 @@ var V3PhotoFxController = class {
     const tick2 = (now) => {
       this.raf = 0;
       if (!this.active || document.hidden || !this.canvas.isConnected) return;
-      if (now - this.last < 30) {
+      const gap = this.particles.some((p) => p.flight) ? 14 : 30;
+      if (now - this.last < gap) {
         this.raf = requestAnimationFrame(tick2);
         return;
       }
@@ -49433,26 +49434,47 @@ var V3PhotoFxController = class {
     this._ro?.disconnect();
     document.removeEventListener("visibilitychange", this._onVis);
   }
+  // Ny tilfældig bane hver gang: retning, højde, bue, fart og størrelse.
+  _newFlight(now) {
+    const w = this.w, h = this.h, rnd = (a, b) => a + Math.random() * (b - a);
+    const dw2 = Math.min(320, h * rnd(1.6, 2.2), Math.max(130, w * rnd(0.22, 0.32)));
+    const dh2 = dw2 * (101 / 360), top = h * 0.05, room = Math.max(top, h - dh2 - top);
+    return {
+      dir: Math.random() < 0.5 ? 1 : -1,
+      dw: dw2,
+      dh: dh2,
+      top,
+      room,
+      y0: rnd(top, room),
+      y1: rnd(top, room),
+      amp: Math.min((room - top) / 2, h * rnd(0.05, 0.16)),
+      waves: rnd(0.6, 1.6),
+      phase: rnd(0, 6.28),
+      start: now,
+      dur: Math.max(rnd(9, 12), (w + dw2) / rnd(90, 150)) * 1e3
+    };
+  }
   _drawSanta(p, step, now) {
-    const ctx = this.ctx, w = this.w, h = this.h;
-    if (!p.active) {
+    const ctx = this.ctx, w = this.w;
+    if (!p.flight) {
       if (now < p.next) return;
-      p.active = true;
-      p.x = -165;
-      p.y = h * (0.2 + Math.random() * 0.14);
-      p.speed = 0.4 + Math.random() * 0.1;
-      p.bob = 0;
+      p.flight = this._newFlight(now);
       p.dust = [];
     }
-    p.x += p.speed * step;
-    p.y -= 0.025 * step;
-    p.bob += 0.018 * step;
-    const y = p.y + Math.sin(p.bob) * 2;
-    const dw2 = Math.min(148, Math.max(96, w * 0.2));
-    const dh2 = dw2 * (101 / 360);
-    if (Math.random() < 0.65) {
-      p.dust.push({ x: p.x + dw2 * 0.04 + (Math.random() - 0.5) * 10, y: y + dh2 * 0.78 + (Math.random() - 0.5) * 7, r: 0.5 + Math.random() * 0.9, a: 0.28 + Math.random() * 0.26, vy: 0.02 + Math.random() * 0.05 });
-      if (p.dust.length > 70) p.dust.shift();
+    const f = p.flight, t = (now - f.start) / f.dur, dw2 = f.dw, dh2 = f.dh;
+    if (t >= 1) {
+      p.flight = null;
+      p.next = now + 6e4 + Math.random() * 18e4;
+      return;
+    }
+    const yAt = (u2) => Math.max(f.top, Math.min(f.room, f.y0 + (f.y1 - f.y0) * u2 * u2 * (3 - 2 * u2) + Math.sin(u2 * f.waves * 6.283 + f.phase) * f.amp));
+    const x2 = f.dir > 0 ? -dw2 + (w + dw2) * t : w - (w + dw2) * t;
+    const y = yAt(t);
+    const tilt = Math.max(-0.16, Math.min(0.16, Math.atan2(yAt(t + 4e-3) - y, (w + dw2) * 4e-3)));
+    const size = dw2 / 148, bob = (now - f.start) / 1e3 * 1.1;
+    if (Math.random() < 0.35 * step) {
+      p.dust.push({ x: x2 + dw2 * (f.dir > 0 ? 0.04 : 0.96) + (Math.random() - 0.5) * 10 * size, y: y + dh2 * 0.78 + (Math.random() - 0.5) * 7 * size, r: (0.5 + Math.random() * 0.9) * Math.sqrt(size), a: 0.28 + Math.random() * 0.26, vy: 0.02 + Math.random() * 0.05 });
+      if (p.dust.length > 110) p.dust.shift();
     }
     p.dust = p.dust.filter((d) => {
       d.a -= 36e-4 * step;
@@ -49471,8 +49493,8 @@ var V3PhotoFxController = class {
       const sx1 = Math.round(iw2 * 0.34), sx2 = Math.round(iw2 * 0.68), legY = Math.round(ih2 * 0.62);
       const kx = dw2 / iw2, ky = dh2 / ih2;
       const drawPair = (sx, sw2, ph2, rudolph) => {
-        const g = p.bob * 3.4 + ph2;
-        const lift = Math.sin(g) * 2, pitch = Math.cos(g) * 0.04, legShear = Math.sin(g + 0.6) * 0.22;
+        const g = bob * 3.4 + ph2;
+        const lift = Math.sin(g) * 2 * size, pitch = Math.cos(g) * 0.04, legShear = Math.sin(g + 0.6) * 0.22;
         const dx = sx * kx, pw3 = sw2 * kx, bodyH = legY * ky, legH = (ih2 - legY) * ky;
         ctx.save();
         ctx.translate(dx + pw3 * 0.5, bodyH * 0.6 + lift);
@@ -49486,30 +49508,28 @@ var V3PhotoFxController = class {
         if (rudolph) {
           const rx = dw2 * 0.9821 - (dx + pw3 * 0.5), ry = dh2 * 0.2229 - bodyH * 0.6;
           ctx.globalAlpha = 0.92;
-          ctx.drawImage(glowSprite("228,88,68"), rx - 5, ry - 5, 10, 10);
+          ctx.drawImage(glowSprite("228,88,68"), rx - 5 * size, ry - 5 * size, 10 * size, 10 * size);
           ctx.fillStyle = "#f06854";
           ctx.beginPath();
-          ctx.arc(rx, ry, 1.3, 0, Math.PI * 2);
+          ctx.arc(rx, ry, 1.3 * size, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalAlpha = 0.9;
         }
         ctx.restore();
       };
       ctx.save();
-      ctx.translate(p.x, y);
-      ctx.rotate(-0.075);
-      ctx.globalAlpha = 0.9;
+      ctx.translate(x2 + dw2 / 2, y + dh2 / 2);
+      ctx.scale(f.dir, 1);
+      ctx.rotate(tilt - 0.05);
+      ctx.translate(-dw2 / 2, -dh2 / 2);
+      ctx.globalAlpha = 0.92;
       ctx.save();
-      ctx.translate(0, Math.sin(p.bob * 1.8) * 1.2);
+      ctx.translate(0, Math.sin(bob * 1.8) * 1.2 * size);
       ctx.drawImage(img, 0, 0, sx1, ih2, 0, 0, sx1 * kx, dh2);
       ctx.restore();
       drawPair(sx1, sx2 - sx1, 0, false);
       drawPair(sx2, iw2 - sx2, 1.45, true);
       ctx.restore();
-    }
-    if (p.x > w + 180) {
-      p.active = false;
-      p.next = now + 24e4 + Math.random() * 18e4;
     }
   }
   _draw(dt, now) {

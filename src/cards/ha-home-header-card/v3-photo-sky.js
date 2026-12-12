@@ -181,7 +181,7 @@ export class V3PhotoFxController {
       const s = currentSeason();
       const now = performance.now();
       if (s === "jul") {
-        p.push({ kind: "santa", active: false, next: now + 6000 + Math.random() * 4000, x: -160, y: h * 0.22, speed: 0.42, bob: 0, dust: [] });
+        p.push({ kind: "santa", flight: null, next: now + 4000 + Math.random() * 5000, dust: [] });
       } else if (s === "nytaar") {
         p.push({ kind: "newyear", next: now + 6000 + Math.random() * 8000, bursts: [] });
       } else if (s === "sommer" || s === "paaske") {
@@ -203,7 +203,9 @@ export class V3PhotoFxController {
     const tick = (now) => {
       this.raf = 0;
       if (!this.active || document.hidden || !this.canvas.isConnected) return;
-      if (now - this.last < 30) { this.raf = requestAnimationFrame(tick); return; }
+      // Fuld billedfrekvens kun mens julemanden flyver, ellers 30 fps.
+      const gap = this.particles.some((p) => p.flight) ? 14 : 30;
+      if (now - this.last < gap) { this.raf = requestAnimationFrame(tick); return; }
       const dt = Math.min(0.08, Math.max(0.008, (now - this.last) / 1000));
       this.last = now;
       this._draw(dt, now);
@@ -223,20 +225,36 @@ export class V3PhotoFxController {
     document.removeEventListener("visibilitychange", this._onVis);
   }
 
-  _drawSanta(p, step, now) {
-    const ctx = this.ctx, w = this.w, h = this.h;
-    if (!p.active) {
-      if (now < p.next) return;
-      p.active = true; p.x = -165; p.y = h * (0.20 + Math.random() * 0.14); p.speed = 0.40 + Math.random() * 0.10; p.bob = 0; p.dust = [];
-    }
-    p.x += p.speed * step; p.y -= 0.025 * step; p.bob += 0.018 * step;
-    const y = p.y + Math.sin(p.bob) * 2.0;
-    const dw = Math.min(148, Math.max(96, w * 0.20));
-    const dh = dw * (101 / 360);
+  // Ny tilfældig bane hver gang: retning, højde, bue, fart og størrelse.
+  _newFlight(now) {
+    const w = this.w, h = this.h, rnd = (a, b) => a + Math.random() * (b - a);
+    const dw = Math.min(320, h * rnd(1.6, 2.2), Math.max(130, w * rnd(0.22, 0.32)));
+    const dh = dw * (101 / 360), top = h * 0.05, room = Math.max(top, h - dh - top);
+    return {
+      dir: Math.random() < 0.5 ? 1 : -1, dw, dh, top, room,
+      y0: rnd(top, room), y1: rnd(top, room), amp: Math.min((room - top) / 2, h * rnd(0.05, 0.16)), waves: rnd(0.6, 1.6), phase: rnd(0, 6.28),
+      start: now, dur: Math.max(rnd(9, 12), (w + dw) / rnd(90, 150)) * 1000
+    };
+  }
 
-    if (Math.random() < 0.65) {
-      p.dust.push({ x: p.x + dw * 0.04 + (Math.random() - 0.5) * 10, y: y + dh * 0.78 + (Math.random() - 0.5) * 7, r: 0.5 + Math.random() * 0.9, a: 0.28 + Math.random() * 0.26, vy: 0.02 + Math.random() * 0.05 });
-      if (p.dust.length > 70) p.dust.shift();
+  _drawSanta(p, step, now) {
+    const ctx = this.ctx, w = this.w;
+    if (!p.flight) {
+      if (now < p.next) return;
+      p.flight = this._newFlight(now); p.dust = [];
+    }
+    const f = p.flight, t = (now - f.start) / f.dur, dw = f.dw, dh = f.dh;
+    if (t >= 1) { p.flight = null; p.next = now + 60000 + Math.random() * 180000; return; }
+    // Positionen regnes ud fra tiden, så flyvningen er jævn uanset billedfrekvens.
+    const yAt = (u) => Math.max(f.top, Math.min(f.room, f.y0 + (f.y1 - f.y0) * u * u * (3 - 2 * u) + Math.sin(u * f.waves * 6.283 + f.phase) * f.amp));
+    const x = f.dir > 0 ? -dw + (w + dw) * t : w - (w + dw) * t;
+    const y = yAt(t);
+    const tilt = Math.max(-0.16, Math.min(0.16, Math.atan2(yAt(t + 0.004) - y, (w + dw) * 0.004)));
+    const size = dw / 148, bob = ((now - f.start) / 1000) * 1.1;
+
+    if (Math.random() < 0.35 * step) {
+      p.dust.push({ x: x + dw * (f.dir > 0 ? 0.04 : 0.96) + (Math.random() - 0.5) * 10 * size, y: y + dh * 0.78 + (Math.random() - 0.5) * 7 * size, r: (0.5 + Math.random() * 0.9) * Math.sqrt(size), a: 0.28 + Math.random() * 0.26, vy: 0.02 + Math.random() * 0.05 });
+      if (p.dust.length > 110) p.dust.shift();
     }
     p.dust = p.dust.filter((d) => {
       d.a -= 0.0036 * step; d.y += d.vy * step;
@@ -252,8 +270,8 @@ export class V3PhotoFxController {
       const sx1 = Math.round(iw * 0.34), sx2 = Math.round(iw * 0.68), legY = Math.round(ih * 0.62);
       const kx = dw / iw, ky = dh / ih;
       const drawPair = (sx, sw, ph, rudolph) => {
-        const g = p.bob * 3.4 + ph;
-        const lift = Math.sin(g) * 2.0, pitch = Math.cos(g) * 0.04, legShear = Math.sin(g + 0.6) * 0.22;
+        const g = bob * 3.4 + ph;
+        const lift = Math.sin(g) * 2.0 * size, pitch = Math.cos(g) * 0.04, legShear = Math.sin(g + 0.6) * 0.22;
         const dx = sx * kx, pw = sw * kx, bodyH = legY * ky, legH = (ih - legY) * ky;
         ctx.save(); ctx.translate(dx + pw * 0.5, bodyH * 0.6 + lift); ctx.rotate(pitch);
         ctx.drawImage(img, sx, 0, sw, legY, -pw * 0.5, -bodyH * 0.6, pw, bodyH);
@@ -261,19 +279,20 @@ export class V3PhotoFxController {
         ctx.drawImage(img, sx, legY, sw, ih - legY, -pw * 0.5, 0, pw, legH); ctx.restore();
         if (rudolph) {
           const rx = (dw * 0.9821) - (dx + pw * 0.5), ry = (dh * 0.2229) - (bodyH * 0.6);
-          ctx.globalAlpha = 0.92; ctx.drawImage(glowSprite("228,88,68"), rx - 5, ry - 5, 10, 10);
-          ctx.fillStyle = "#f06854"; ctx.beginPath(); ctx.arc(rx, ry, 1.3, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 0.92; ctx.drawImage(glowSprite("228,88,68"), rx - 5 * size, ry - 5 * size, 10 * size, 10 * size);
+          ctx.fillStyle = "#f06854"; ctx.beginPath(); ctx.arc(rx, ry, 1.3 * size, 0, Math.PI * 2); ctx.fill();
           ctx.globalAlpha = 0.90;
         }
         ctx.restore();
       };
-      ctx.save(); ctx.translate(p.x, y); ctx.rotate(-0.075); ctx.globalAlpha = 0.90;
-      ctx.save(); ctx.translate(0, Math.sin(p.bob * 1.8) * 1.2); ctx.drawImage(img, 0, 0, sx1, ih, 0, 0, sx1 * kx, dh); ctx.restore();
+      // Spejlvendes når han flyver mod venstre.
+      ctx.save(); ctx.translate(x + dw / 2, y + dh / 2); ctx.scale(f.dir, 1); ctx.rotate(tilt - 0.05); ctx.translate(-dw / 2, -dh / 2);
+      ctx.globalAlpha = 0.92;
+      ctx.save(); ctx.translate(0, Math.sin(bob * 1.8) * 1.2 * size); ctx.drawImage(img, 0, 0, sx1, ih, 0, 0, sx1 * kx, dh); ctx.restore();
       drawPair(sx1, sx2 - sx1, 0, false);
       drawPair(sx2, iw - sx2, 1.45, true);
       ctx.restore();
     }
-    if (p.x > w + 180) { p.active = false; p.next = now + 240000 + Math.random() * 180000; }
   }
 
   _draw(dt, now) {
