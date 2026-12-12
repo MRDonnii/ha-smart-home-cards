@@ -44,6 +44,7 @@ const DEFAULTS = {
   planned_energy: "",
   planned_cost: "",
   week_plan: "",
+  car_info: [], // rows for the "Bilen" block: entity ids or {entity, name}
 };
 
 const MODES = [
@@ -630,7 +631,7 @@ const WIDE = `
 .cq{container-type:inline-size}
 .lay,.hrow,.gl,.gr,.ga,.gb,.gc,.gd,.pxm{display:contents}
 .cols{display:flex;flex-direction:column}
-.s-plan{order:1}.s-ready{order:2}.s-modes{order:3}.s-target{order:4}.s-usage{order:5}.s-charger{order:6}
+.s-plan{order:1}.s-ready{order:2}.s-modes{order:3}.s-target{order:4}.s-usage{order:5}.s-charger{order:6}.s-car{order:7}
 .pxd{display:none}
 @container (min-width:700px){
   ha-card{max-width:none}
@@ -695,6 +696,10 @@ const WIDE = `
   .f+.f{border-top:0;border-left:1px solid var(--hair)}
   .fv{font-size:21px}
   .ph{margin-top:12px}
+  .s-car .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .s-car .f{flex-direction:row;align-items:baseline}
+  .s-car .f:nth-child(odd){border-left:0}
+  .s-car .f:nth-child(n+3){border-top:1px solid var(--hair)}
 }
 @container (min-width:1060px){
   /* PC: three columns (control, ready time, plan) with usage and charger side by side below them. */
@@ -744,6 +749,23 @@ const ASK_CSS = `
 `;
 
 const HOLD_MS = 8000; // keep showing a sent value until Home Assistant reports it (or this long)
+
+const CAR_WORDS = {
+  lock: { locked: "Låst", unlocked: "Ikke låst", open: "Åben" },
+  cover: { closed: "Lukket", open: "Åben", opening: "Åbner", closing: "Lukker" },
+  device_tracker: { home: "Hjemme", not_home: "Ude" },
+  binary_sensor: { on: "Til", off: "Fra" }, switch: { on: "Til", off: "Fra" },
+};
+/** One row of the "Bilen" block as [value, unit] in plain Danish; tyre pressure in kPa is shown in bar. */
+function carValue(id, st) {
+  if (!live(st)) return ["—", ""];
+  const word = CAR_WORDS[String(id).split(".")[0]]?.[st.state];
+  if (word) return [word, ""];
+  const n = num(st), unit = String(st.attributes?.unit_of_measurement || "");
+  if (n === null) return [String(st.state), ""];
+  if (unit === "kPa") return [dk(n / 100, 1), "bar"];
+  return [dk(n, Number.isInteger(n) || Math.abs(n) >= 1000 ? 0 : 1), unit];
+}
 
 class HAEvSimpleCard extends HTMLElement {
   static getStubConfig() { return { ...DEFAULTS }; }
@@ -1165,6 +1187,17 @@ class HAEvSimpleCard extends HTMLElement {
     return `<section class="blk s-charger" style="--c:var(--ice)"><div class="bh"><div class="k">Laderen</div>${chip}</div>${facts.length ? `<div class="facts">${facts.join("")}</div>` : ""}${ph}</section>`;
   }
 
+  /** Bilen: read-only facts about the car itself (lock, windows, odometer, tyres …) from `car_info`. */
+  _car() {
+    const rows = (Array.isArray(this._cfg.car_info) ? this._cfg.car_info : []).map((x) => (typeof x === "string" ? { entity: x } : x || {}))
+      .map((x) => ({ ...x, st: this._hass?.states?.[x.entity] })).filter((x) => x.st);
+    if (!rows.length) return "";
+    return `<section class="blk s-car" style="--c:var(--ice)"><div class="bh"><div class="k">Bilen</div></div><div class="facts">${rows.map((x) => {
+      const [v, u] = carValue(x.entity, x.st);
+      return `<div class="f"><span>${esc(x.name || x.st.attributes?.friendly_name || x.entity)}</span><div class="fv">${esc(v)}${u && v !== "—" ? `<span class="u">${esc(u)}</span>` : ""}</div></div>`;
+    }).join("")}</div></section>`;
+  }
+
   _html() {
     const c = this._cfg, now = new Date();
     const plan = this._plan(now);
@@ -1213,7 +1246,7 @@ class HAEvSimpleCard extends HTMLElement {
 <div class="lay"><div class="hrow"><div class="hero"><div class="ring">${ring.svg}<div class="ctr">${center}</div></div>
 ${c.image ? `<div class="car${charging ? " on" : ""}"><div class="floor"></div><img src="${esc(c.image)}" alt="${esc(c.name)}">${charging ? `<span class="badge">${ico("bolt", 20, 2)}</span>` : ""}</div>` : ""}</div>
 ${this._tiles(info, now)}${this._price(now, plan.blocks)}</div>
-<div class="cols"><div class="gl"><div class="ga">${modes}${target}</div><div class="gb">${this._ready(now)}</div></div><div class="gr"><div class="gc">${plan.html}</div><div class="gd">${this._usage(now)}${this._charger(info)}</div></div></div></div></div></ha-card></div>${this._askHtml()}`;
+<div class="cols"><div class="gl"><div class="ga">${modes}${target}${this._car()}</div><div class="gb">${this._ready(now)}</div></div><div class="gr"><div class="gc">${plan.html}</div><div class="gd">${this._usage(now)}${this._charger(info)}</div></div></div></div></div></ha-card></div>${this._askHtml()}`;
   }
 
   _render(force) {

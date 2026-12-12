@@ -405,3 +405,14 @@ assert.doesNotMatch(make(wk({}), { ready_by: "time.rb", week_plan: "switch.wp" }
   assert.equal(context.measuredText(null), "");
 }
 console.log("ha-ev-simple-card tests passed");
+
+{
+  // "Bilen": read-only facts in plain Danish; missing entities are left out and nothing shows without car_info.
+  const st = { ...base(), "lock.c": s("locked"), "cover.c": s("closed"), "device_tracker.c": s("not_home"),
+    "sensor.km": s(35552, { unit_of_measurement: "km" }), "sensor.tyre": s(235, { unit_of_measurement: "kPa" }), "sensor.dead": s("unavailable") };
+  assert.ok(!make(st).html().includes("s-car\""));
+  const h = make(st, { charge_mode: "", target_soc: "", car_info: [{ entity: "lock.c", name: "Døre" }, "cover.c", { entity: "device_tracker.c", name: "Bilen er" },
+    { entity: "sensor.km", name: "Kørt" }, { entity: "sensor.tyre", name: "<b>Dæk" }, { entity: "sensor.dead", name: "Død" }, "sensor.findes_ikke"] }).html();
+  for (const t of ["Bilen</div>", "Låst", "Lukket", "Ude", "35.552<span class=\"u\">km", "2,4<span class=\"u\">bar", "&lt;b&gt;Dæk"]) assert.ok(h.includes(t), t);
+  assert.ok(!h.includes("findes_ikke") && !h.includes("data-mode="));
+}

@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.468 */
+/* MRDonnii Smart Home Cards v0.5.469 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -16886,7 +16886,9 @@ var DEFAULTS2 = {
   charger_phase_currents: [],
   planned_energy: "",
   planned_cost: "",
-  week_plan: ""
+  week_plan: "",
+  car_info: []
+  // rows for the "Bilen" block: entity ids or {entity, name}
 };
 var MODES = [
   { key: "smart", option: "smart", label: "Billigst", icon: "coin", c: "var(--emer)", hint: "n\xE5r str\xF8mmen er billig" },
@@ -17433,7 +17435,7 @@ var WIDE = `
 .cq{container-type:inline-size}
 .lay,.hrow,.gl,.gr,.ga,.gb,.gc,.gd,.pxm{display:contents}
 .cols{display:flex;flex-direction:column}
-.s-plan{order:1}.s-ready{order:2}.s-modes{order:3}.s-target{order:4}.s-usage{order:5}.s-charger{order:6}
+.s-plan{order:1}.s-ready{order:2}.s-modes{order:3}.s-target{order:4}.s-usage{order:5}.s-charger{order:6}.s-car{order:7}
 .pxd{display:none}
 @container (min-width:700px){
   ha-card{max-width:none}
@@ -17498,6 +17500,10 @@ var WIDE = `
   .f+.f{border-top:0;border-left:1px solid var(--hair)}
   .fv{font-size:21px}
   .ph{margin-top:12px}
+  .s-car .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .s-car .f{flex-direction:row;align-items:baseline}
+  .s-car .f:nth-child(odd){border-left:0}
+  .s-car .f:nth-child(n+3){border-top:1px solid var(--hair)}
 }
 @container (min-width:1060px){
   /* PC: three columns (control, ready time, plan) with usage and charger side by side below them. */
@@ -17544,6 +17550,22 @@ var ASK_CSS = `
 @media (prefers-reduced-motion:reduce){.ask.new .ask-bg,.ask.new .sheet{animation:none}}
 `;
 var HOLD_MS = 8e3;
+var CAR_WORDS = {
+  lock: { locked: "L\xE5st", unlocked: "Ikke l\xE5st", open: "\xC5ben" },
+  cover: { closed: "Lukket", open: "\xC5ben", opening: "\xC5bner", closing: "Lukker" },
+  device_tracker: { home: "Hjemme", not_home: "Ude" },
+  binary_sensor: { on: "Til", off: "Fra" },
+  switch: { on: "Til", off: "Fra" }
+};
+function carValue(id, st2) {
+  if (!live2(st2)) return ["\u2014", ""];
+  const word = CAR_WORDS[String(id).split(".")[0]]?.[st2.state];
+  if (word) return [word, ""];
+  const n = num5(st2), unit = String(st2.attributes?.unit_of_measurement || "");
+  if (n === null) return [String(st2.state), ""];
+  if (unit === "kPa") return [dk(n / 100, 1), "bar"];
+  return [dk(n, Number.isInteger(n) || Math.abs(n) >= 1e3 ? 0 : 1), unit];
+}
 var HAEvSimpleCard = class extends HTMLElement {
   static getStubConfig() {
     return { ...DEFAULTS2 };
@@ -18006,6 +18028,15 @@ var HAEvSimpleCard = class extends HTMLElement {
     }
     return `<section class="blk s-charger" style="--c:var(--ice)"><div class="bh"><div class="k">Laderen</div>${chip}</div>${facts.length ? `<div class="facts">${facts.join("")}</div>` : ""}${ph2}</section>`;
   }
+  /** Bilen: read-only facts about the car itself (lock, windows, odometer, tyres …) from `car_info`. */
+  _car() {
+    const rows2 = (Array.isArray(this._cfg.car_info) ? this._cfg.car_info : []).map((x2) => typeof x2 === "string" ? { entity: x2 } : x2 || {}).map((x2) => ({ ...x2, st: this._hass?.states?.[x2.entity] })).filter((x2) => x2.st);
+    if (!rows2.length) return "";
+    return `<section class="blk s-car" style="--c:var(--ice)"><div class="bh"><div class="k">Bilen</div></div><div class="facts">${rows2.map((x2) => {
+      const [v, u2] = carValue(x2.entity, x2.st);
+      return `<div class="f"><span>${esc8(x2.name || x2.st.attributes?.friendly_name || x2.entity)}</span><div class="fv">${esc8(v)}${u2 && v !== "\u2014" ? `<span class="u">${esc8(u2)}</span>` : ""}</div></div>`;
+    }).join("")}</div></section>`;
+  }
   _html() {
     const c2 = this._cfg, now = /* @__PURE__ */ new Date();
     const plan = this._plan(now);
@@ -18047,7 +18078,7 @@ var HAEvSimpleCard = class extends HTMLElement {
 <div class="lay"><div class="hrow"><div class="hero"><div class="ring">${ring.svg}<div class="ctr">${center}</div></div>
 ${c2.image ? `<div class="car${charging ? " on" : ""}"><div class="floor"></div><img src="${esc8(c2.image)}" alt="${esc8(c2.name)}">${charging ? `<span class="badge">${ico("bolt", 20, 2)}</span>` : ""}</div>` : ""}</div>
 ${this._tiles(info, now)}${this._price(now, plan.blocks)}</div>
-<div class="cols"><div class="gl"><div class="ga">${modes}${target2}</div><div class="gb">${this._ready(now)}</div></div><div class="gr"><div class="gc">${plan.html}</div><div class="gd">${this._usage(now)}${this._charger(info)}</div></div></div></div></div></ha-card></div>${this._askHtml()}`;
+<div class="cols"><div class="gl"><div class="ga">${modes}${target2}${this._car()}</div><div class="gb">${this._ready(now)}</div></div><div class="gr"><div class="gc">${plan.html}</div><div class="gd">${this._usage(now)}${this._charger(info)}</div></div></div></div></div></ha-card></div>${this._askHtml()}`;
   }
   _render(force) {
     if (!this._cfg || !this._hass) return;

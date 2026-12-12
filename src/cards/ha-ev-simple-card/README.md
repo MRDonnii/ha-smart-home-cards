@@ -16,6 +16,8 @@
 - **Sidste ladning** (`last_session_energy`, `last_session_cost`, `last_session_end` as an `input_datetime`): "23,4 kWh · 61 kr" and when it ended ("i går kl. 07:10"). Hidden when the energy is 0 or unknown.
 - **Laderen**: the charger's status code (`charger_status`: 0 Klar, 1 Bilen er sat til, 2 Venter på start, 3 Lader, 4 Færdig, 5 Fejl, 6 Venter, 7 Opdaterer, 8 Starter, 9 Alarm, 10 Venter på solstrøm, 11 Lader på solstrøm) as a pill, and a short list with `charger_temperature` (°C), `charger_max_current` (A, read only) and `charger_total` (kWh in all). With `charger_phase_currents` (a list of up to three current sensors) three small bars show the current on each phase while the car charges.
 
+- **Bilen** (`car_info`, a list of entities or `{entity, name}`): read-only facts about the car, such as lock, windows, odometer, where it is and tyre pressure (kPa is shown in bar).
+
 Every block is optional: it shows only when its key is set and the entity exists, and unknown values show "—".
 
 **Tablet and PC.** The layout follows the card's own width, so the phone look stays the same and the card still works in a narrow column on a big screen:
