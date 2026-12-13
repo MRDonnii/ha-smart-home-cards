@@ -121,6 +121,53 @@ export function tempColor(temp) {
   return "#ef4444";                     // hot water red
 }
 
+// Relative thermal air palette (coldest air in scene = icy blue, warmest = vivid warm coral/orange)
+const AIR_PALETTE = [
+  [0.0, 56, 189, 248],
+  [0.25, 14, 165, 233],
+  [0.5, 45, 212, 191],
+  [0.72, 245, 158, 11],
+  [0.9, 249, 115, 22],
+  [1.0, 244, 63, 94],
+];
+
+export function airRange(temps) {
+  const valid = temps.filter((t) => Number.isFinite(t));
+  if (!valid.length) return { lo: -5, hi: 30 };
+  let lo = Math.min(...valid);
+  let hi = Math.max(...valid);
+  if (hi - lo < 5) {
+    const mid = (lo + hi) / 2;
+    lo = mid - 2.5;
+    hi = mid + 2.5;
+  }
+  return { lo, hi };
+}
+
+export function airColour(temp, fallback, range) {
+  if (!Number.isFinite(temp)) return fallback;
+  const share = clamp((temp - range.lo) / (range.hi - range.lo || 1), 0, 1);
+  const idx = AIR_PALETTE.findIndex(([at]) => share <= at);
+  if (idx <= 0) return `rgb(${AIR_PALETTE[0].slice(1).join(",")})`;
+  const [p0, ...a] = AIR_PALETTE[idx - 1];
+  const [p1, ...b] = AIR_PALETTE[idx];
+  const k = (share - p0) / (p1 - p0 || 1);
+  return `rgb(${a.map((c, j) => Math.round(c + (b[j] - c) * k)).join(",")})`;
+}
+
+export function waterPath(flow, ret) {
+  const fOk = Number.isFinite(flow);
+  const rOk = Number.isFinite(ret);
+  if (!fOk && !rOk) return { flow: "#64748b", mid: "#64748b", ret: "#64748b" };
+  if (!fOk || !rOk || Math.abs(flow - ret) < 0.4) {
+    const c = tempColor(fOk && rOk ? (flow + ret) / 2 : fOk ? flow : ret);
+    return { flow: c, mid: c, ret: c };
+  }
+  return flow > ret
+    ? { flow: "#ef4444", mid: "#f97316", ret: "#3b82f6" }
+    : { flow: "#3b82f6", mid: "#f97316", ret: "#ef4444" };
+}
+
 /** Frost lock: when climate hvac_modes no longer include "off", floor is min_temp. */
 export function frostLockOf(attributes) {
   const modes = attributes?.hvac_modes;

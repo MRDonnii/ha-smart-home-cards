@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  airColour,
+  airRange,
   buildSnapshot,
   bypassOpenShare,
   bypassTravel,
@@ -10,8 +12,9 @@ import {
   stepDown,
   stepUp,
   ventilationValue,
+  waterPath,
 } from "../src/cards/ha-dantherm-studio-card/dantherm-studio-model.js";
-import { buildUnitCutawaySvg } from "../src/cards/ha-dantherm-studio-card/dantherm-studio-svg.js";
+import { ROUTE_EXTRACT_BYPASS, ROUTE_EXTRACT_CORE, ROUTE_SUPPLY, buildUnitCutawaySvg } from "../src/cards/ha-dantherm-studio-card/dantherm-studio-svg.js";
 import {
   renderHeroSkyline,
   renderMonthsPanel,
@@ -136,6 +139,13 @@ test("buildSnapshot integrates unit entities, frost lock, Shelly pulse and learn
   assert.ok(svg.includes("dt-rotor-extract"));
   assert.ok(svg.includes("dt-damper-blade"));
   assert.ok(svg.includes("dt-valve-pulse-ring"));
+  assert.ok(svg.includes("dt-bypass-channel-glow"));
+  assert.ok(svg.includes(">P1<") && svg.includes(">P2<") && svg.includes(">P3<") && svg.includes(">P4<"));
+  assert.ok(ROUTE_EXTRACT_BYPASS.includes("404") && ROUTE_EXTRACT_CORE.includes("254") && ROUTE_SUPPLY.includes("254"));
+  const rng = airRange([-2, 22]);
+  assert.notEqual(airColour(-2, "#000", rng), airColour(22, "#000", rng));
+  assert.equal(waterPath(51, 21).flow, "#ef4444");
+  assert.equal(waterPath(51, 21).ret, "#3b82f6");
 
   const now = Date.now();
   const sampleDays = Array.from({ length: 7 }, (_, i) => ({ start: now - (6 - i) * 86400000, rec: 10 + i, aft: 3, el: 0.6 }));

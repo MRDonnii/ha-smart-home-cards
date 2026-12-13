@@ -15,9 +15,11 @@ export const DANTHERM_STUDIO_CSS = `
   --dt-shadow: 0 12px 30px -14px rgba(2, 6, 23, 0.65), 0 3px 0 rgba(2, 6, 23, 0.55);
   --dt-btn-bg: rgba(255, 255, 255, 0.07);
   --dt-btn-hover: rgba(255, 255, 255, 0.13);
+  --dt-cab-bevel-hi: #64748b;
   --dt-cab-top: #475569;
   --dt-cab-mid: #334155;
   --dt-cab-bot: #1e293b;
+  --dt-fan-drum-back: #0b1322;
   --dt-chamber-bg: #0f172a;
   --dt-chamber-deep: #090f1d;
   --dt-plate-bg: #1e293b;
@@ -31,18 +33,21 @@ export const DANTHERM_STUDIO_CSS = `
   --dt-in-bot: rgba(168, 85, 247, 0.12);
   --dt-house-fill: #1e293b;
   --dt-filter-bg: #e0f2fe;
+  --dt-filter-top: #bae6fd;
+  --dt-filter-side: #7dd3fc;
   --dt-filter-stroke: #0284c7;
   --dt-good: #22c55e;
   --dt-warn: #f59e0b;
   --dt-bad: #ef4444;
   --dt-cold: #38bdf8;
   --dt-hot: #f97316;
-  --dt-fan-s-dur: 1.8s;
-  --dt-fan-e-dur: 1.8s;
+  --dt-fan-s-dur: 1.5s;
+  --dt-fan-e-dur: 1.5s;
   --dt-supply-dur: 1.4s;
   --dt-extract-dur: 1.4s;
-  --dt-bypass-deg: 0deg;
+  --dt-bypass-deg: 90deg;
   --dt-bypass-open: 0;
+  --dt-core-share: 1;
   --dt-heat-glow: 0;
   color: var(--dt-text);
 }
@@ -58,9 +63,11 @@ export const DANTHERM_STUDIO_CSS = `
   --dt-shadow: 0 10px 24px -14px rgba(15, 23, 42, 0.24), 0 3px 0 rgba(30, 41, 59, 0.14);
   --dt-btn-bg: #f1f5f9;
   --dt-btn-hover: #e2e8f0;
+  --dt-cab-bevel-hi: #f1f5f9;
   --dt-cab-top: #e2e8f0;
   --dt-cab-mid: #cbd5e1;
   --dt-cab-bot: #94a3b8;
+  --dt-fan-drum-back: #0f172a;
   --dt-chamber-bg: #1e293b;
   --dt-chamber-deep: #0f172a;
   --dt-plate-bg: #ffffff;
@@ -384,8 +391,85 @@ export const DANTHERM_STUDIO_CSS = `
 
 /* ==================== 2. CUTAWAY MACHINE PANEL ==================== */
 .dt-unit-panel {
-  padding: 16px 16px 14px;
+  padding: 16px 16px 16px;
 }
+
+.dt-stage-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.dt-stage-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 850;
+  color: var(--dt-muted);
+}
+
+.dt-sim-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  background: #fbbf24;
+  color: #451a03;
+  border: 1.5px solid var(--dt-ink);
+}
+.dt-sim-badge[hidden] { display: none; }
+
+.dt-stage-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dt-tool-btn {
+  appearance: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--dt-text);
+  background: var(--dt-btn-bg);
+  border: 1.8px solid var(--dt-ink);
+  border-radius: 11px;
+  padding: 5px 10px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--dt-ink);
+  transition: transform 0.1s ease, background-color 0.15s ease;
+}
+.dt-tool-btn:hover { background: var(--dt-btn-hover); transform: translateY(-1px); }
+.dt-tool-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--dt-ink); }
+.dt-tool-btn.is-on { background: #38bdf8; color: #082f49; }
+.dt-tool-btn.is-sim { background: #fbbf24; color: #451a03; }
+
+.dt-readbacks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.dt-rb {
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--dt-panel-soft);
+  border: 2px solid var(--dt-ink);
+  box-shadow: 0 2px 0 rgba(9, 16, 29, 0.35);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.dt-rb:hover { transform: translateY(-1px); }
+.dt-rb small { display: block; font-size: 11px; font-weight: 750; color: var(--dt-muted); }
+.dt-rb strong { display: block; font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.dt-rb em { display: block; font-style: normal; font-size: 11.5px; color: var(--dt-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt-rb.is-hot { border-color: #f97316; }
+.dt-rb.is-cool { border-color: #38bdf8; }
 
 .dt-alert-strip {
   display: flex;
@@ -419,20 +503,27 @@ export const DANTHERM_STUDIO_CSS = `
 }
 
 /* SVG typography */
-.dt-zone-title { font-size: 13px; font-weight: 900; letter-spacing: 0.12em; fill: var(--dt-muted); }
-.dt-brand-plate { font-size: 11.5px; font-weight: 900; letter-spacing: 0.1em; fill: var(--dt-text); }
-.dt-chip-txt { font-size: 11.5px; font-weight: 800; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
-.dt-shield-txt { font-size: 11px; font-weight: 900; fill: #ffffff; }
+.dt-zone-title { font-size: 12.5px; font-weight: 900; letter-spacing: 0.12em; fill: var(--dt-muted); }
+.dt-brand-plate { font-size: 11px; font-weight: 900; letter-spacing: 0.1em; fill: var(--dt-text); }
+.dt-part-lbl { font-size: 10.5px; font-weight: 850; fill: #cbd5e1; }
+.dt-micro-lbl { font-size: 10px; font-weight: 900; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
+.dt-port-txt { font-size: 10.5px; font-weight: 900; fill: #f8fafc; letter-spacing: 0.04em; }
+.dt-bypass-ch-lbl { font-size: 10.5px; font-weight: 900; letter-spacing: 0.12em; fill: rgba(248,250,252,0.82); }
+.dt-t2-val { font-size: 15px; font-weight: 900; fill: #ffffff; font-variant-numeric: tabular-nums; }
+.dt-chip-txt { font-size: 11px; font-weight: 800; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
+.dt-shield-txt { font-size: 10.5px; font-weight: 900; fill: #ffffff; }
 .dt-bus-title { font-size: 12.5px; font-weight: 850; fill: var(--dt-text); }
 .dt-bus-sub { font-size: 11px; font-weight: 700; fill: var(--dt-muted); }
-.dt-valve-pct-mini { font-size: 9px; font-weight: 900; fill: #ffffff; font-variant-numeric: tabular-nums; }
+.dt-valve-pct-mini { font-size: 8.5px; font-weight: 900; fill: #ffffff; font-variant-numeric: tabular-nums; }
 
-.dt-hx-pct { font-size: 21px; font-weight: 900; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
-.dt-hx-sub { font-size: 10.5px; font-weight: 850; fill: var(--dt-good); font-variant-numeric: tabular-nums; }
-.dt-hx-micro { font-size: 8.5px; font-weight: 800; letter-spacing: 0.1em; fill: var(--dt-muted); }
+.dt-hx-pct { font-size: 22px; font-weight: 900; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
+.dt-stage.is-bypass-open .dt-hx-pct { font-size: 17px; letter-spacing: 0.04em; fill: #38bdf8; }
+.dt-hx-sub { font-size: 9.5px; font-weight: 850; fill: var(--dt-good); font-variant-numeric: tabular-nums; }
+.dt-stage.is-bypass-open .dt-hx-sub { fill: #7dd3fc; }
+.dt-hx-micro { font-size: 7.5px; font-weight: 850; letter-spacing: 0.08em; fill: var(--dt-muted); }
 
 /* SVG sensor pills */
-.dt-pill-lbl { font-size: 9.5px; font-weight: 900; letter-spacing: 0.08em; fill: rgba(255,255,255,0.88); }
+.dt-pill-lbl { font-size: 9px; font-weight: 900; letter-spacing: 0.07em; fill: rgba(255,255,255,0.88); }
 .dt-pill-val { font-size: 18px; font-weight: 900; fill: #ffffff; font-variant-numeric: tabular-nums; }
 .dt-pill-sub { font-size: 9.5px; font-weight: 800; fill: rgba(255,255,255,0.92); }
 .dt-pill-cold .dt-pill-bg { fill: #0284c7; }
@@ -443,37 +534,46 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-pill:hover .dt-pill-bg { filter: brightness(1.12); }
 
 /* SVG Continuous 60 FPS Animations */
-.dt-rotor-supply { animation: dtSpin var(--dt-fan-s-dur) linear infinite; }
-.dt-rotor-extract { animation: dtSpin var(--dt-fan-e-dur) linear infinite reverse; }
+.dt-rotor-supply { animation: dtSpin 1.4s linear infinite; }
+.dt-rotor-extract { animation: dtSpin 1.4s linear infinite reverse; }
 .dt-stage.is-stopped .dt-rotor { animation-play-state: paused; }
+.dt-stage.is-stopped .dt-fan-blur { opacity: 0; }
 
 .dt-flow {
-  stroke-dasharray: 14 22;
-  opacity: 0.9;
+  stroke-dasharray: 20 26;
+  opacity: 0.94;
 }
-.dt-flow-alt { stroke-dasharray: 7 29; opacity: 0.6; }
-.dt-flow-supply { animation: dtFlow var(--dt-supply-dur) linear infinite; }
-.dt-flow-extract { animation: dtFlow var(--dt-extract-dur) linear infinite; }
-.dt-stage.is-stopped .dt-flow { animation-play-state: paused; opacity: 0.2; }
+.dt-flow-wisp { stroke-dasharray: 10 36; opacity: 0.85; }
+.dt-flow-supply { animation: dtFlow 1.5s linear infinite; }
+.dt-flow-extract { animation: dtFlow 1.5s linear infinite; }
+.dt-stage.is-stopped .dt-flow { animation-play-state: paused; opacity: 0.22; }
 
-.dt-bypass-duct { opacity: calc(0.28 + var(--dt-bypass-open) * 0.72); transition: opacity 0.5s ease; }
-.dt-flow-bypass {
-  opacity: var(--dt-bypass-open);
-  animation: dtFlow var(--dt-supply-dur) linear infinite;
-  transition: opacity 0.5s ease;
-}
+/* Authentic HCH5 lower-channel extract bypass cross-fade! */
+.dt-route-core { opacity: var(--dt-core-share); transition: opacity 0.65s ease; }
+.dt-route-bypass { opacity: var(--dt-bypass-open); transition: opacity 0.65s ease; }
+.dt-bypass-channel-glow { opacity: calc(var(--dt-bypass-open) * 0.42); transition: opacity 0.65s ease; }
+
+/* X-Ray Core View (click exchanger or X-Ray button) */
+.dt-hx-shell { transition: opacity 0.45s ease, filter 0.45s ease; }
+.dt-stage.is-xray .dt-hx-shell { opacity: 0.16; }
+.dt-stage.is-xray .dt-core-medallion { opacity: 0.88; }
+.dt-stage.is-bypass-open:not(.is-xray) .dt-hx-face { filter: saturate(0.28) brightness(0.85); }
+.dt-xray-sparks { opacity: 0; transition: opacity 0.4s ease; }
+.dt-stage.is-xray:not(.is-bypass-open) .dt-xray-sparks { opacity: 1; }
+.dt-spark-ring { animation: dtSpin 8s linear infinite; }
+
 .dt-damper-blade {
   transform: rotate(var(--dt-bypass-deg));
-  transition: transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.75s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .dt-bypass-gear { display: none; }
 .dt-stage.is-bypass-moving .dt-bypass-gear { display: block; }
-.dt-stage.is-bypass-moving .dt-bypass-gear-inner { animation: dtSpin 2.4s linear infinite; }
+.dt-stage.is-bypass-moving .dt-bypass-gear-inner { animation: dtSpin 2.2s linear infinite; }
 
-/* Plumes entering house */
-.dt-plume-1 { animation: dtPlume 2.2s ease-in-out infinite; }
-.dt-plume-2 { animation: dtPlume 2.2s ease-in-out 0.35s infinite; }
-.dt-plume-3 { animation: dtPlume 2.2s ease-in-out 0.7s infinite; }
+/* Plumes entering house (left-ward from supply duct!) */
+.dt-plume-1 { animation: dtPlumeLeft 2.1s ease-in-out infinite; }
+.dt-plume-2 { animation: dtPlumeLeft 2.1s ease-in-out 0.35s infinite; }
+.dt-plume-3 { animation: dtPlumeLeft 2.1s ease-in-out 0.7s infinite; }
 .dt-stage.is-stopped .dt-plumes { opacity: 0.15; }
 .dt-stage.is-stopped .dt-plumes path { animation-play-state: paused; }
 
@@ -505,8 +605,7 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-water-flow { stroke-dasharray: 8 14; opacity: 0; transition: opacity 0.4s ease; }
 .dt-stage.is-heating .dt-water-up { opacity: 0.92; animation: dtFlow 1.1s linear infinite; }
 .dt-stage.is-heating .dt-water-down { opacity: 0.82; animation: dtFlow 1.3s linear infinite; }
-.dt-stage.is-heating .dt-coil-tube { stroke: #ef4444; }
-.dt-stage:not(.is-heating) .dt-coil-tube { stroke: #94a3b8; }
+.dt-stage:not(.is-heating) .dt-coil-tube { opacity: 0.45; }
 
 .dt-valve-pulse-ring { opacity: 0; transform-box: fill-box; transform-origin: center; }
 .dt-stage.is-pulse .dt-valve-pulse-ring { animation: dtRipple 1.8s ease-out infinite; }
@@ -786,6 +885,33 @@ export const DANTHERM_STUDIO_CSS = `
 }
 
 .dt-valve-reason { font-size: 12px; color: var(--dt-muted); line-height: 1.38; }
+
+.dt-hac1-steps {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+}
+.dt-hac1-steps i {
+  height: 7px;
+  border-radius: 4px;
+  background: var(--dt-border);
+  border: 1.2px solid var(--dt-ink);
+  display: block;
+}
+.dt-hac1-steps i.is-on { background: #fb923c; }
+.dt-hac1-steps i.is-want { box-shadow: 0 0 0 1.5px #38bdf8; }
+
+.dt-pulse-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fb923c;
+  margin-right: 5px;
+  vertical-align: middle;
+  animation: dtPulse 1.4s ease-in-out infinite;
+}
 
 .dt-learn-line {
   display: flex;
@@ -1072,7 +1198,8 @@ export const DANTHERM_STUDIO_CSS = `
 
 /* ==================== KEYFRAMES ==================== */
 @keyframes dtSpin { to { transform: rotate(360deg); } }
-@keyframes dtFlow { to { stroke-dashoffset: -72; } }
+@keyframes dtFlow { to { stroke-dashoffset: -92; } }
+@keyframes dtPlumeLeft { 0%, 100% { transform: translateX(0); opacity: 0.35; } 50% { transform: translateX(-8px); opacity: 0.95; } }
 @keyframes dtPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.65; transform: scale(0.92); } }
 @keyframes dtSnow { 0% { transform: translateY(-6px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(28px); opacity: 0; } }
 @keyframes dtBreeze { 0%, 100% { transform: translateX(-4px); opacity: 0.6; } 50% { transform: translateX(6px); opacity: 1; } }
@@ -1091,7 +1218,7 @@ export const DANTHERM_STUDIO_CSS = `
 @media (max-width: 980px) {
   .dt-hero-top { grid-template-columns: 1fr auto; }
   .dt-skyline-box { grid-column: 1 / -1; order: 3; }
-  .dt-hero-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dt-hero-kpis, .dt-readbacks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dt-ctrl-grid, .dt-dual-grid { grid-template-columns: 1fr; }
 }
 

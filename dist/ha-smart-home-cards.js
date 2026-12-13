@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.484 */
+/* MRDonnii Smart Home Cards v0.5.485 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -2046,16 +2046,16 @@ init_entry_anim();
       const d = new Date(t);
       return t == null ? "" : Number.isNaN(d.getTime()) ? String(t) : /T\d\d:/.test(String(t)) && !/T00:00/.test(String(t)) ? d.toLocaleString("da-DK", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : this.weekday(d.toLocaleDateString("sv-SE"));
     }
-    lineChart(pts, limit, empty) {
-      const vals = pts.map((p) => p.v).filter((v) => v != null);
+    lineChart(pts2, limit, empty) {
+      const vals = pts2.map((p) => p.v).filter((v) => v != null);
       if (!vals.length) return `<p class="lead">${empty || "Ingen m\xE5ling"}</p>`;
       let min = Math.min(...vals, ...limit == null ? [] : [limit]), max = Math.max(...vals, ...limit == null ? [] : [limit]);
       const pad8 = Math.max(0.5, (max - min) * 0.18);
       min -= pad8;
       max += pad8;
-      const N2 = pts.length, x2 = (i) => (i + 0.5) * 100 / N2, y = (v) => 100 - (v - min) / (max - min) * 100;
+      const N2 = pts2.length, x2 = (i) => (i + 0.5) * 100 / N2, y = (v) => 100 - (v - min) / (max - min) * 100;
       let d = "", pen = false;
-      pts.forEach((p, i) => {
+      pts2.forEach((p, i) => {
         if (p.v == null) {
           pen = false;
           return;
@@ -2063,17 +2063,17 @@ init_entry_anim();
         d += `${pen ? "L" : "M"}${x2(i).toFixed(2)} ${y(p.v).toFixed(2)}`;
         pen = true;
       });
-      const few = N2 <= 8, hi2 = vals.indexOf(Math.max(...vals)), lastI = N2 - 1 - [...pts].reverse().findIndex((p) => p.v != null);
-      const show2 = (i) => few || i === 0 || i === lastI || pts[i].v === vals[hi2];
+      const few = N2 <= 8, hi2 = vals.indexOf(Math.max(...vals)), lastI = N2 - 1 - [...pts2].reverse().findIndex((p) => p.v != null);
+      const show2 = (i) => few || i === 0 || i === lastI || pts2[i].v === vals[hi2];
       const lab = (i) => few || i % Math.ceil(N2 / 6) === 0;
-      return `<div class="lc" role="img" aria-label="${safe2(pts.map((p) => `${p.l} ${p.v == null ? "ingen m\xE5ling" : this.fmt(p.v) + " grader"}`).join(", "))}"><div class="lc-plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${limit == null ? "" : `<line class="th" x1="0" x2="100" y1="${y(limit)}" y2="${y(limit)}"/>`}<path class="ln" d="${d}"/></svg>${limit == null ? "" : `<em style="top:${y(limit).toFixed(1)}%">Badetemperatur ${this.fmt(limit, 0)} \xB0C</em>`}${pts.map((p, i) => p.v == null ? "" : `<i style="left:${x2(i).toFixed(2)}%;top:${y(p.v).toFixed(2)}%" title="${safe2(p.l)}: ${this.fmt(p.v)} \xB0C">${show2(i) ? `<b>${this.fmt(p.v)}\xB0</b>` : ""}</i>`).join("")}</div><div class="xs">${pts.map((p, i) => `<span>${lab(i) ? safe2(p.l) : ""}</span>`).join("")}</div></div>`;
+      return `<div class="lc" role="img" aria-label="${safe2(pts2.map((p) => `${p.l} ${p.v == null ? "ingen m\xE5ling" : this.fmt(p.v) + " grader"}`).join(", "))}"><div class="lc-plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${limit == null ? "" : `<line class="th" x1="0" x2="100" y1="${y(limit)}" y2="${y(limit)}"/>`}<path class="ln" d="${d}"/></svg>${limit == null ? "" : `<em style="top:${y(limit).toFixed(1)}%">Badetemperatur ${this.fmt(limit, 0)} \xB0C</em>`}${pts2.map((p, i) => p.v == null ? "" : `<i style="left:${x2(i).toFixed(2)}%;top:${y(p.v).toFixed(2)}%" title="${safe2(p.l)}: ${this.fmt(p.v)} \xB0C">${show2(i) ? `<b>${this.fmt(p.v)}\xB0</b>` : ""}</i>`).join("")}</div><div class="xs">${pts2.map((p, i) => `<span>${lab(i) ? safe2(p.l) : ""}</span>`).join("")}</div></div>`;
     }
-    barChart(pts, goal) {
-      const vals = pts.map((p) => p.v).filter((v) => v != null);
+    barChart(pts2, goal) {
+      const vals = pts2.map((p) => p.v).filter((v) => v != null);
       if (!vals.length) return '<p class="lead">Ingen k\xF8retid registreret.</p>';
       if (!vals.some((v) => v >= 0.05)) return '<p class="lead">Pumpen har ikke k\xF8rt de sidste 7 dage.</p>';
       const max = Math.max(...vals, goal || 0, 1);
-      return `<div class="bc">${pts.map((p) => `<div class="bc-c" title="${safe2(p.l)}: ${this.fmt(p.v ?? 0)} t"><b>${p.v == null ? "" : this.fmt(p.v)}</b><span><i style="height:${Math.max(0, (p.v ?? 0) / max * 100)}%"></i></span><small>${safe2(p.l)}</small></div>`).join("")}</div>${goal ? `<p class="lead">Timer pr. dag. M\xE5let er ${this.fmt(goal)} t.</p>` : ""}`;
+      return `<div class="bc">${pts2.map((p) => `<div class="bc-c" title="${safe2(p.l)}: ${this.fmt(p.v ?? 0)} t"><b>${p.v == null ? "" : this.fmt(p.v)}</b><span><i style="height:${Math.max(0, (p.v ?? 0) / max * 100)}%"></i></span><small>${safe2(p.l)}</small></div>`).join("")}</div>${goal ? `<p class="lead">Timer pr. dag. M\xE5let er ${this.fmt(goal)} t.</p>` : ""}`;
     }
     patch(id, html) {
       const el = this.shadowRoot.getElementById(id);
@@ -2188,15 +2188,15 @@ init_entry_anim();
       }
     }
     historyChart() {
-      const pts = this.history;
-      if (!pts.length) return '<p class="empty">Henter historik\u2026</p>';
-      const validPts = pts.map((d) => d.temp).filter((v) => v != null);
+      const pts2 = this.history;
+      if (!pts2.length) return '<p class="empty">Henter historik\u2026</p>';
+      const validPts = pts2.map((d) => d.temp).filter((v) => v != null);
       if (!validPts.length) return '<p class="empty">Ingen temperaturhistorik tilg\xE6ngelig</p>';
       const min = Math.floor(Math.min(...validPts) - 1), max = Math.ceil(Math.max(...validPts) + 1), span2 = Math.max(1, max - min);
       const x2 = (i) => 40 + i * 82, y = (v) => 155 - (v - min) / span2 * 125;
-      const line = pts.map((d, i) => d.temp == null ? "" : `${i ? "L" : "M"} ${x2(i)} ${y(d.temp)}`).join(" ");
-      const bars = pts.map((d, i) => d.pump == null ? "" : `<rect x="${x2(i) - 12}" y="${155 - Math.min(d.pump, 12) * 5}" width="24" height="${Math.min(d.pump, 12) * 5}" rx="3" class="bar"/>`).join("");
-      return `<svg viewBox="0 0 580 190" role="img" aria-label="Vandtemperatur og pumpek\xF8retid i syv dage"><line x1="32" y1="155" x2="560" y2="155" class="axis"/>${bars}<path d="${line}" class="line"/>${pts.map((d, i) => `<text x="${x2(i)}" y="181" text-anchor="middle">${safe2(d.label)}</text>${d.temp == null ? "" : `<circle cx="${x2(i)}" cy="${y(d.temp)}" r="4" class="dot"><title>${safe2(d.label)}: ${this.fmt(d.temp)} \xB0C</title></circle>`}`).join("")}</svg><div class="legend"><span>\u25CF Vandtemperatur</span><span>\u2587 Pumpens k\xF8retid</span></div>`;
+      const line = pts2.map((d, i) => d.temp == null ? "" : `${i ? "L" : "M"} ${x2(i)} ${y(d.temp)}`).join(" ");
+      const bars = pts2.map((d, i) => d.pump == null ? "" : `<rect x="${x2(i) - 12}" y="${155 - Math.min(d.pump, 12) * 5}" width="24" height="${Math.min(d.pump, 12) * 5}" rx="3" class="bar"/>`).join("");
+      return `<svg viewBox="0 0 580 190" role="img" aria-label="Vandtemperatur og pumpek\xF8retid i syv dage"><line x1="32" y1="155" x2="560" y2="155" class="axis"/>${bars}<path d="${line}" class="line"/>${pts2.map((d, i) => `<text x="${x2(i)}" y="181" text-anchor="middle">${safe2(d.label)}</text>${d.temp == null ? "" : `<circle cx="${x2(i)}" cy="${y(d.temp)}" r="4" class="dot"><title>${safe2(d.label)}: ${this.fmt(d.temp)} \xB0C</title></circle>`}`).join("")}</svg><div class="legend"><span>\u25CF Vandtemperatur</span><span>\u2587 Pumpens k\xF8retid</span></div>`;
     }
     forecastChart() {
       const state2 = this.state("forecast"), points = state2?.attributes?.forecast_points;
@@ -27030,26 +27030,26 @@ var ThElectricityPriceCard = class extends HTMLElement {
     const pk = this._ps + mode + all.length + "|" + Math.floor(now / 9e5) + "|" + pc.clientWidth + "x" + pc.clientHeight + (this._ek || "") + "|" + plans.map((p) => p.id + p.live + p.runs.map((r) => r.t + "-" + r.e).join()).join();
     if (pk === this._pk) return;
     this._pk = pk;
-    let pts = all.filter((p) => p.e > t0 && p.t < t12);
+    let pts2 = all.filter((p) => p.e > t0 && p.t < t12);
     if (mode === "7") {
       const hr = {};
-      for (const p of pts) {
+      for (const p of pts2) {
         const h = Math.floor(p.t / 36e5);
         (hr[h] = hr[h] || { t: h * 36e5, e: h * 36e5 + 36e5, s: 0, n: 0, f: p.f }).s += p.p;
         hr[h].n++;
         hr[h].f = hr[h].f && p.f;
       }
-      pts = Object.values(hr).map((h) => ({ t: h.t, e: h.e, p: h.s / h.n, f: h.f })).sort((a, b) => a.t - b.t);
+      pts2 = Object.values(hr).map((h) => ({ t: h.t, e: h.e, p: h.s / h.n, f: h.f })).sort((a, b) => a.t - b.t);
     }
-    if (!pts.length) return;
+    if (!pts2.length) return;
     const gb2 = parseFloat(getComputedStyle(pc).getPropertyValue("--gb")) || 16;
-    const vmax = Math.max(...pts.map((p) => p.p)), vmin = Math.min(...pts.map((p) => p.p)), max = vmax * 1.06, min = Math.min(vmin * 0.9, vmin - 0.05), W3 = 1e3, H6 = 100, base = 100;
+    const vmax = Math.max(...pts2.map((p) => p.p)), vmin = Math.min(...pts2.map((p) => p.p)), max = vmax * 1.06, min = Math.min(vmin * 0.9, vmin - 0.05), W3 = 1e3, H6 = 100, base = 100;
     const X = (t) => (t - t0) / (t12 - t0) * W3, Y = (v) => 8 + (1 - (v - min) / (max - min)) * (H6 - 14);
     const inCh = (p) => ch2 && ch2.blocks.some((b) => b.t < p.e && b.e > p.t);
     const meanP = this.n(C3.mean), thr = ch2?.limit ? ch2.limit.over ? ch2.limit.price : Infinity : this.levels().dear, dear = (p) => p.p >= thr;
     const LV = this.levels(), vd = LV.very_dear, veryDear = (p) => p.p >= vd && p.e > now;
     const line = (arr2) => arr2.map((p, i) => `${i ? "L" : "M"}${X((p.t + p.e) / 2).toFixed(1)} ${Y(p.p).toFixed(1)}`).join("");
-    const mids = pts.map((p) => [(p.t + p.e) / 2, Y(p.p)]);
+    const mids = pts2.map((p) => [(p.t + p.e) / 2, Y(p.p)]);
     const yAt = (t) => {
       if (t <= mids[0][0]) return mids[0][1];
       for (let i = 1; i < mids.length; i++) if (t <= mids[i][0]) {
@@ -27077,7 +27077,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
     };
     const isBar = this._ps === "bar", calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     const gap0 = mode === "48" ? 0.3 : mode === "7" ? 0.4 : 0.7, bgap = (p) => mode !== "7" && p.e - p.t > 9e5 + 1e3 ? Math.max(gap0, (X(p.e) - X(p.t)) * 0.14) : gap0;
-    const A1 = pts.filter((p) => !p.f), F1 = pts.filter((p) => p.f);
+    const A1 = pts2.filter((p) => !p.f), F1 = pts2.filter((p) => p.f);
     if (A1.length && F1.length) F1.unshift(A1[A1.length - 1]);
     const cs = getComputedStyle(this), cv = (n2) => cs.getPropertyValue(n2).trim();
     const cG = cv("--good") || "#6be3a8", cW = cv("--warn") || "#e8c37e", cB = cv("--bad") || "#ff9e7a", cE = cv("--ev") || "#b7a4ff";
@@ -27091,7 +27091,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
       <linearGradient id="pa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${cW}" stop-opacity=".28"/><stop offset="1" stop-color="${cW}" stop-opacity="0"/></linearGradient></defs>`;
     const evBars = [];
     if (this._ps === "bar") {
-      pts.forEach((p, i) => {
+      pts2.forEach((p, i) => {
         const x2 = Math.max(0, X(p.t)), w = Math.max(0.5, Math.min(W3, X(p.e)) - x2 - bgap(p)), y = Y(p.p), past = p.e <= now, evp = inCh(p);
         if (evp) evBars.push({ x: x2, w, y, x2: dear(p) });
         g += `<rect x="${x2.toFixed(2)}" y="${y.toFixed(1)}" width="${w.toFixed(2)}" height="${(base - y).toFixed(1)}" rx="1.5" fill="${tone3(p.p)}" opacity="${past ? 0.25 : p.f ? 0.45 : 0.9}" style="transform-origin:${x2}px ${base}px;animation:barin .7s cubic-bezier(.16,1,.3,1) ${Math.min(i * 6, 900)}ms both"/>`;
@@ -27102,11 +27102,11 @@ var ThElectricityPriceCard = class extends HTMLElement {
         g += `<path d="${d}L${X((A1[A1.length - 1].t + A1[A1.length - 1].e) / 2)} ${base}L${X((A1[0].t + A1[0].e) / 2)} ${base}Z" fill="url(#pa)" class="fadein"/><path d="${d}" fill="none" stroke="url(#pl)" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round" class="draw"/>`;
       }
       if (F1.length > 1) g += `<path d="${line(F1)}" fill="none" stroke="url(#pl)" stroke-width="1.6" stroke-dasharray="4 5" vector-effect="non-scaling-stroke" opacity=".7" class="fadein"/>`;
-      pts.forEach((p) => {
+      pts2.forEach((p) => {
         if (!inCh(p)) return;
         evBars.push({ ...lineBar(p), x2: dear(p) });
       });
-      const fut = pts.filter((p) => p.e > now);
+      const fut = pts2.filter((p) => p.e > now);
       if (fut.length > 2 && !calm) {
         const sx = Math.max(0.1, pc.clientWidth / W3), sy = Math.max(0.1, (pc.clientHeight - gb2) / H6);
         const fd = line(fut), xs = X((fut[0].t + fut[0].e) / 2), xe = X((fut[fut.length - 1].t + fut[fut.length - 1].e) / 2), tail = Math.max(60, (xe - xs) * 0.16);
@@ -27140,7 +27140,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
         if (!best || a2 < best.a) best = { a: a2, t: fut[i].t, e: fut[i + win - 1].e };
       }
       if (best) {
-        liq = pts.filter((p) => p.t < best.e && p.e > best.t).map((p) => {
+        liq = pts2.filter((p) => p.t < best.e && p.e > best.t).map((p) => {
           if (!isBar) return lineBar(p);
           const x2 = Math.max(0, X(p.t));
           return { x: x2, w: Math.max(0.5, Math.min(W3, X(p.e)) - x2 - bgap(p)), y: Y(p.p) };
@@ -27167,7 +27167,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
         }
       });
     }
-    const hotP = pts.filter(veryDear);
+    const hotP = pts2.filter(veryDear);
     if (hotP.length && !calm) {
       const sx = Math.max(0.1, pc.clientWidth / W3), sy = Math.max(0.1, (pc.clientHeight - gb2) / H6);
       let hs = hotP.length * 13 + Math.floor(X(hotP[0].t));
@@ -27184,7 +27184,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
       });
       if (!isBar) {
         const runs = [];
-        for (const p of pts) {
+        for (const p of pts2) {
           const last2 = runs[runs.length - 1];
           if (veryDear(p)) {
             if (last2 && last2.open) last2.ps.push(p);
@@ -27192,7 +27192,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
           } else if (last2) last2.open = false;
         }
         for (const r of runs) {
-          const i0 = pts.indexOf(r.ps[0]), i12 = pts.indexOf(r.ps[r.ps.length - 1]), seg = pts.slice(Math.max(0, i0 - 1), Math.min(pts.length, i12 + 2));
+          const i0 = pts2.indexOf(r.ps[0]), i12 = pts2.indexOf(r.ps[r.ps.length - 1]), seg = pts2.slice(Math.max(0, i0 - 1), Math.min(pts2.length, i12 + 2));
           g += `<path d="${line(seg)}" fill="none" stroke="${cB}" stroke-width="4.5" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity=".5" style="filter:drop-shadow(0 0 5px ${cB});pointer-events:none"><animate attributeName="opacity" values=".25;1;.25" dur="1.4s" repeatCount="indefinite"/></path>`;
         }
       }
@@ -27218,7 +27218,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
         else merged.push({ ...b });
       }
       const vis = merged.filter((b) => b.e > t0 && b.t < t12), wid = vis.reduce((m, b, i) => b.e - b.t > (vis[m]?.e - vis[m]?.t || 0) ? i : m, 0);
-      const hotIn = (b) => pts.some((p) => p.t < b.e && p.e > b.t && inCh(p) && dear(p));
+      const hotIn = (b) => pts2.some((p) => p.t < b.e && p.e > b.t && inCh(p) && dear(p));
       const lb = vis[wid];
       if (lb) {
         const l = Math.max(0, X(lb.t) / W3 * 100), r = Math.min(100, X(lb.e) / W3 * 100), hot = hotIn(lb);
@@ -27258,7 +27258,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
     }
     {
       const hot = (p) => p.p >= vd, runs = [];
-      for (const p of pts) {
+      for (const p of pts2) {
         const last2 = runs[runs.length - 1];
         if (hot(p)) {
           if (last2 && last2.e >= p.t - 1) last2.e = p.e;
@@ -27301,7 +27301,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
     }
     const tip = this.$("tip");
     pc.onpointermove = pc.onpointerdown = (e) => {
-      const b = pc.getBoundingClientRect(), t = t0 + (e.clientX - b.left) / b.width * (t12 - t0), p = pts.find((q) => q.t <= t && q.e > t);
+      const b = pc.getBoundingClientRect(), t = t0 + (e.clientX - b.left) / b.width * (t12 - t0), p = pts2.find((q) => q.t <= t && q.e > t);
       if (!p) {
         tip.style.opacity = 0;
         return;
@@ -48894,24 +48894,24 @@ var HATemperatureTargetCard = class extends HTMLElement {
     max += span2 * 0.08;
     const step = max - min > 6 ? 2 : max - min > 3 ? 1 : 0.5;
     const W3 = 1e3, H6 = 100, x2 = (t) => Math.max(0, Math.min(1, (t - start) / (now - start))) * W3, y = (v) => (max - v) / (max - min) * H6;
-    const pts = values.map((p) => [x2(p.time), y(p.value)]);
+    const pts2 = values.map((p) => [x2(p.time), y(p.value)]);
     this._graphs[index] = { points: values.map((p) => ({ t: p.time, v: p.value, now: p.now })), start, now, min, max, target: target2 };
     let path = "";
-    if (pts.length === 1) path = `M0 ${pts[0][1].toFixed(2)} L${W3} ${pts[0][1].toFixed(2)}`;
-    else if (pts.length > 1) {
-      const n2 = pts.length, d = [], m = [];
-      for (let i = 0; i < n2 - 1; i++) d.push((pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0] || 1));
+    if (pts2.length === 1) path = `M0 ${pts2[0][1].toFixed(2)} L${W3} ${pts2[0][1].toFixed(2)}`;
+    else if (pts2.length > 1) {
+      const n2 = pts2.length, d = [], m = [];
+      for (let i = 0; i < n2 - 1; i++) d.push((pts2[i + 1][1] - pts2[i][1]) / (pts2[i + 1][0] - pts2[i][0] || 1));
       m[0] = d[0];
       m[n2 - 1] = d[n2 - 2];
       for (let i = 1; i < n2 - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 3 * (d[i - 1] + d[i]) / ((2 * d[i] + d[i - 1]) / d[i - 1] + (d[i] + 2 * d[i - 1]) / d[i]);
-      path = `M${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)}`;
+      path = `M${pts2[0][0].toFixed(2)} ${pts2[0][1].toFixed(2)}`;
       for (let i = 0; i < n2 - 1; i++) {
-        const h = (pts[i + 1][0] - pts[i][0]) / 3;
-        path += ` C${(pts[i][0] + h).toFixed(2)} ${(pts[i][1] + m[i] * h).toFixed(2)} ${(pts[i + 1][0] - h).toFixed(2)} ${(pts[i + 1][1] - m[i + 1] * h).toFixed(2)} ${pts[i + 1][0].toFixed(2)} ${pts[i + 1][1].toFixed(2)}`;
+        const h = (pts2[i + 1][0] - pts2[i][0]) / 3;
+        path += ` C${(pts2[i][0] + h).toFixed(2)} ${(pts2[i][1] + m[i] * h).toFixed(2)} ${(pts2[i + 1][0] - h).toFixed(2)} ${(pts2[i + 1][1] - m[i + 1] * h).toFixed(2)} ${pts2[i + 1][0].toFixed(2)} ${pts2[i + 1][1].toFixed(2)}`;
       }
     }
-    const first = pts[0], last = pts[pts.length - 1];
-    const area = path && pts.length > 1 ? `${path} L${last[0].toFixed(2)} ${H6} L${first[0].toFixed(2)} ${H6} Z` : "";
+    const first = pts2[0], last = pts2[pts2.length - 1];
+    const area = path && pts2.length > 1 ? `${path} L${last[0].toFixed(2)} ${H6} L${first[0].toFixed(2)} ${H6} Z` : "";
     const grid = [];
     for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) grid.push(v);
     const pct7 = (v) => (y(v) / H6 * 100).toFixed(2);
@@ -54073,16 +54073,16 @@ var HaHomeSummaryCard = class extends HTMLElement {
       comfortTone = c2.tone;
       st2 = { ok: "ok", cool: "cold", cold: "cold", humid: "cold", warm: "warm", dry: "warm", hot: "warm", air: "warm" }[c2.tone] || "plain";
     }
-    const pts = [...r.series.map((p) => p.v), ...Number.isFinite(r.temp) ? [r.temp] : []];
+    const pts2 = [...r.series.map((p) => p.v), ...Number.isFinite(r.temp) ? [r.temp] : []];
     let curve = "";
-    if (pts.length > 2) {
+    if (pts2.length > 2) {
       const goal = Number.isFinite(r.target) ? r.target : room.outdoor ? NaN : Number(room.target ?? this.config.default_target ?? 22);
-      const all = pts.concat(Number.isFinite(goal) ? [goal] : []);
+      const all = pts2.concat(Number.isFinite(goal) ? [goal] : []);
       const lo = Math.min(...all) - 0.3;
       const hi2 = Math.max(...all) + 0.3;
       const Y = (v) => 38 - (v - lo) / (hi2 - lo) * 34;
-      const line = pts.map((v, k) => `${k ? "L" : "M"}${(k / (pts.length - 1) * 100).toFixed(2)} ${Y(v).toFixed(2)}`).join("");
-      curve = `<div class="rt-cw"><svg class="rt-curve" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${line}L100 40L0 40Z"/><path class="l" d="${line}"/>${Number.isFinite(goal) ? `<line class="g" x1="0" x2="100" y1="${Y(goal).toFixed(2)}" y2="${Y(goal).toFixed(2)}"/>` : ""}</svg><i class="rt-dot" style="top:${(Y(pts[pts.length - 1]) / 40 * 100).toFixed(1)}%"></i></div>`;
+      const line = pts2.map((v, k) => `${k ? "L" : "M"}${(k / (pts2.length - 1) * 100).toFixed(2)} ${Y(v).toFixed(2)}`).join("");
+      curve = `<div class="rt-cw"><svg class="rt-curve" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${line}L100 40L0 40Z"/><path class="l" d="${line}"/>${Number.isFinite(goal) ? `<line class="g" x1="0" x2="100" y1="${Y(goal).toFixed(2)}" y2="${Y(goal).toFixed(2)}"/>` : ""}</svg><i class="rt-dot" style="top:${(Y(pts2[pts2.length - 1]) / 40 * 100).toFixed(1)}%"></i></div>`;
     }
     const trend = r.trend > 0.15 ? '<ha-icon class="rt-tr up" icon="mdi:arrow-up-right"></ha-icon>' : r.trend < -0.15 ? '<ha-icon class="rt-tr dn" icon="mdi:arrow-down-right"></ha-icon>' : "";
     const sub2 = `${Number.isFinite(r.humidity) ? `<span class="rt-rh"><ha-icon icon="mdi:water-percent"></ha-icon>${f(r.humidity, 0)} %</span>` : ""}${Number.isFinite(r.target) ? `<span class="rt-tg">${r.acTarget ? "AC" : "m\xE5l"} ${f(r.target)}\xB0</span>` : ""}`;
@@ -54178,8 +54178,8 @@ var HaHomeSummaryCard = class extends HTMLElement {
     const lo = Math.min(...v);
     const hi2 = Math.max(...v);
     const span2 = Math.max(hi2 - lo, 0.6);
-    const pts = v.map((y, i) => [i / (v.length - 1) * 100, 30 - (y - lo) / span2 * 26 - 2]);
-    const line = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("");
+    const pts2 = v.map((y, i) => [i / (v.length - 1) * 100, 30 - (y - lo) / span2 * 26 - 2]);
+    const line = pts2.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("");
     return `<svg class="room-spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="${line}L100 32L0 32Z"/><path class="l" d="${line}"/></svg>`;
   }
   // Hourly means for every room sensor, one recorder call every 15 minutes.
@@ -54445,21 +54445,21 @@ ${LUX_KEYFRAMES}
     if (!force && key2 === this._roomSheetKey) return;
     this._roomSheetKey = key2;
     box.className = `box ${!Number.isFinite(r.temp) ? "na" : r.delta > 0.7 ? "warm" : r.delta < -0.7 ? "cold" : ""}`;
-    const pts = [...r.series.map((p) => ({ t: p.t + 18e5, v: p.v })), ...Number.isFinite(r.temp) ? [{ t: Date.now(), v: r.temp, now: true }] : []];
+    const pts2 = [...r.series.map((p) => ({ t: p.t + 18e5, v: p.v })), ...Number.isFinite(r.temp) ? [{ t: Date.now(), v: r.temp, now: true }] : []];
     let chart = '<div class="empty">Ingen historik endnu</div>';
     this._roomChart = null;
-    if (pts.length > 2) {
+    if (pts2.length > 2) {
       const t0 = Date.now() - 24 * 36e5;
       const t12 = Date.now();
-      const vs = pts.map((p) => p.v).concat(Number.isFinite(r.target) ? [r.target] : []);
+      const vs = pts2.map((p) => p.v).concat(Number.isFinite(r.target) ? [r.target] : []);
       const lo = Math.floor(Math.min(...vs) - 0.3);
       const hi2 = Math.ceil(Math.max(...vs) + 0.3);
       const X = (t) => Math.max(0, (t - t0) / (t12 - t0) * 100);
       const Y = (v) => 100 - (v - lo) / (hi2 - lo) * 100;
-      const line = pts.map((p, i) => `${i ? "L" : "M"}${X(p.t).toFixed(2)} ${Y(p.v).toFixed(2)}`).join("");
-      const last = pts[pts.length - 1];
-      this._roomChart = { pts, t0, t1: t12, lo, hi: hi2 };
-      chart = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="ar" d="${line}L${X(last.t)} 100L${X(pts[0].t)} 100Z"/><path class="ln" d="${line}"/>${Number.isFinite(r.target) ? `<line class="tg" x1="0" x2="100" y1="${Y(r.target)}" y2="${Y(r.target)}"/>` : ""}</svg>
+      const line = pts2.map((p, i) => `${i ? "L" : "M"}${X(p.t).toFixed(2)} ${Y(p.v).toFixed(2)}`).join("");
+      const last = pts2[pts2.length - 1];
+      this._roomChart = { pts: pts2, t0, t1: t12, lo, hi: hi2 };
+      chart = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="ar" d="${line}L${X(last.t)} 100L${X(pts2[0].t)} 100Z"/><path class="ln" d="${line}"/>${Number.isFinite(r.target) ? `<line class="tg" x1="0" x2="100" y1="${Y(r.target)}" y2="${Y(r.target)}"/>` : ""}</svg>
         <span class="lb" style="left:4px;top:2px">${f(hi2, 0)}\xB0</span><span class="lb" style="left:4px;bottom:3px">${f(lo, 0)}\xB0</span><span class="lb" style="left:0;bottom:-16px">for 24 t</span><span class="lb" style="left:50%;bottom:-16px;transform:translateX(-50%)">for 12 t</span><span class="lb" style="right:0;bottom:-16px">nu</span>
         <i class="nd" style="left:${X(last.t)}%;top:${Y(last.v)}%"></i>`;
     }
@@ -57307,8 +57307,8 @@ var HAPetNutritionCard = class extends HTMLElement {
     const vals = hist.map(([, v]) => v).concat(goal > 5 ? [goal] : []);
     const lo = Math.min(...vals) - 0.3, hi2 = Math.max(...vals) + 0.3;
     const X = (t) => (t - t0) / Math.max(1, t12 - t0) * W3, Y = (v) => H6 - (v - lo) / (hi2 - lo) * (H6 - 8) - 4;
-    const pts = hist.map(([t, v]) => `${X(t).toFixed(1)},${Y(v).toFixed(1)}`);
-    const line = `M${pts.join(" L")}`;
+    const pts2 = hist.map(([t, v]) => `${X(t).toFixed(1)},${Y(v).toFixed(1)}`);
+    const line = `M${pts2.join(" L")}`;
     return `<svg class="spark" viewBox="0 0 ${W3} ${H6}" preserveAspectRatio="none"><defs><linearGradient id="pnspark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--pn-accent)" stop-opacity=".35"/><stop offset="1" stop-color="var(--pn-accent)" stop-opacity="0"/></linearGradient></defs>
       ${goal > 5 ? `<line class="goal" x1="0" x2="${W3}" y1="${Y(goal).toFixed(1)}" y2="${Y(goal).toFixed(1)}"/>` : ""}
       <path d="${line} L${W3},${H6} L0,${H6} Z" fill="url(#pnspark)"/><path class="ln" d="${line}"/>
@@ -58685,8 +58685,8 @@ var ThWeatherCard = class extends HTMLElement {
       this._rrFc = fc;
       if (sp && sp._k !== k) {
         sp._k = k;
-        const pts = fc.map((f, i) => `${i / (fc.length - 1) * 44},${34 - (f.precipitation_probability || 0) / 100 * 22}`).join(" ");
-        sp.innerHTML = `<polygon points="0,34 ${pts} 44,34" fill="rgba(142,209,255,.18)" class="fi"/><polyline points="${pts}" fill="none" stroke="#8ed1ff" stroke-width="1.4" stroke-linejoin="round" class="draw"/>`;
+        const pts2 = fc.map((f, i) => `${i / (fc.length - 1) * 44},${34 - (f.precipitation_probability || 0) / 100 * 22}`).join(" ");
+        sp.innerHTML = `<polygon points="0,34 ${pts2} 44,34" fill="rgba(142,209,255,.18)" class="fi"/><polyline points="${pts2}" fill="none" stroke="#8ed1ff" stroke-width="1.4" stroke-linejoin="round" class="draw"/>`;
       }
     }
     const tr = this._ptr;
@@ -58903,10 +58903,10 @@ var ThWeatherCard = class extends HTMLElement {
       const m = d2.getHours() * 60 + d2.getMinutes() + 30;
       return m < S.riseM || m >= S.setM;
     };
-    const pts = fc.map((f, i) => [X(i), Y(f.temperature)]);
-    let d = `M${pts[0][0]} ${pts[0][1]}`;
+    const pts2 = fc.map((f, i) => [X(i), Y(f.temperature)]);
+    let d = `M${pts2[0][0]} ${pts2[0][1]}`;
     for (let i = 0; i < n2 - 1; i++) {
-      const p0 = pts[i - 1] || pts[i], p12 = pts[i], p212 = pts[i + 1], p3 = pts[i + 2] || p212;
+      const p0 = pts2[i - 1] || pts2[i], p12 = pts2[i], p212 = pts2[i + 1], p3 = pts2[i + 2] || p212;
       d += `C${p12[0] + (p212[0] - p0[0]) / 6} ${p12[1] + (p212[1] - p0[1]) / 6} ${p212[0] - (p3[0] - p12[0]) / 6} ${p212[1] - (p3[1] - p12[1]) / 6} ${p212[0]} ${p212[1]}`;
     }
     const tc2 = (t) => t <= 0 ? "#8ed1ff" : t < 8 ? "#9fd8c4" : t < 16 ? "#e8c37e" : t < 24 ? "#ffb27a" : "#ff8a7a";
@@ -58951,19 +58951,19 @@ var ThWeatherCard = class extends HTMLElement {
       } else if (pp >= 30) g += `<text x="${X(i)}" y="155" text-anchor="middle" font-size="8.5" fill="rgba(142,209,255,.7)" class="fi">${Math.round(pp)}%</text>`;
     });
     g += `<line x1="0" y1="158.5" x2="${W3}" y2="158.5" stroke="rgba(255,255,255,.07)"/>`;
-    g += `<path d="${d}L${pts[n2 - 1][0]} 158L${pts[0][0]} 158Z" fill="url(#ta)" class="fi"/><path d="${d}" fill="none" stroke="url(#tl)" stroke-width="2.6" stroke-linecap="round" class="draw"/>`;
+    g += `<path d="${d}L${pts2[n2 - 1][0]} 158L${pts2[0][0]} 158Z" fill="url(#ta)" class="fi"/><path d="${d}" fill="none" stroke="url(#tl)" stroke-width="2.6" stroke-linecap="round" class="draw"/>`;
     const step = cw2 < 40 ? 2 : 1, iMax = T.indexOf(mx), iMin = T.indexOf(mn2);
     fc.forEach((f, i) => {
       const dt = new Date(f.datetime), [, ic2] = cnd(f.condition, isNight(dt)), ext = i === iMax || i === iMin;
       const lbl2 = i === 0 ? "Nu" : dt.getHours() === 0 ? dt.toLocaleDateString("da-DK", { weekday: "short" }).replace(".", "") : String(dt.getHours()).padStart(2, "0");
       g += `<text x="${X(i)}" y="12" text-anchor="middle" font-size="10.5" font-weight="${i === 0 || dt.getHours() === 0 ? 700 : 500}" fill="${i === 0 ? "#f4f1ea" : dt.getHours() === 0 ? "#e8c37e" : "rgba(244,241,234,.55)"}" style="text-transform:capitalize">${lbl2}</text>`;
       if (i % step === 0) g += `<g transform="translate(${X(i) - 9} 20) scale(.75)" fill="none" stroke="${["sun", "pcloud"].includes(ic2) ? "#f6d58f" : ic2 === "rain" ? "#8ed1ff" : "rgba(244,241,234,.85)"}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="fi" style="animation-delay:${0.3 + i * 0.015}s">${P[ic2]}</g>`;
-      if (i % step === 0 || ext) g += `<text x="${X(i)}" y="${pts[i][1] - 9}" text-anchor="middle" font-size="${ext ? 12 : 11}" font-weight="${ext ? 600 : 500}" fill="${ext ? tc2(f.temperature) : "#f4f1ea"}" class="fi" style="animation-delay:${0.8 + i * 0.02}s">${Math.round(f.temperature)}\xB0</text>`;
-      g += `<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="${i === 0 ? 3.6 : 1.8}" fill="${i === 0 ? "#fff" : tc2(f.temperature)}" class="fi" style="animation-delay:${1 + i * 0.02}s"/>`;
+      if (i % step === 0 || ext) g += `<text x="${X(i)}" y="${pts2[i][1] - 9}" text-anchor="middle" font-size="${ext ? 12 : 11}" font-weight="${ext ? 600 : 500}" fill="${ext ? tc2(f.temperature) : "#f4f1ea"}" class="fi" style="animation-delay:${0.8 + i * 0.02}s">${Math.round(f.temperature)}\xB0</text>`;
+      g += `<circle cx="${pts2[i][0]}" cy="${pts2[i][1]}" r="${i === 0 ? 3.6 : 1.8}" fill="${i === 0 ? "#fff" : tc2(f.temperature)}" class="fi" style="animation-delay:${1 + i * 0.02}s"/>`;
       const wv = (f.wind_speed || 0) / 3.6, wc = wv >= 10.8 ? "#ff9e7a" : wv >= 5.5 ? "#e8c37e" : "rgba(244,241,234,.5)";
       if (i % step === 0) g += `<g transform="translate(${X(i)} 174) rotate(${(f.wind_bearing || 0) + 180})" class="fi"><path d="M0 -5.5 3.6 4 0 2 -3.6 4Z" fill="${wc}"/></g><text x="${X(i)}" y="192" text-anchor="middle" font-size="9.5" fill="${wc}">${Math.round(wv)}</text>`;
     });
-    g += `<circle cx="${pts[0][0]}" cy="${pts[0][1]}" r="4" fill="#fff" class="nowdot"/>`;
+    g += `<circle cx="${pts2[0][0]}" cy="${pts2[0][1]}" r="4" fill="#fff" class="nowdot"/>`;
     g += `<rect id="hl" x="0" y="0" width="${cw2}" height="${H6}" rx="12" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.12)" opacity="0" style="transition:x .12s,opacity .2s"/>`;
     const sv = this.$("hsvg");
     sv.setAttribute("viewBox", `0 0 ${W3} ${H6}`);
@@ -59043,7 +59043,7 @@ var num8 = (v) => {
 };
 var fmt8 = (v, d = 1) => v == null ? "\u2013" : Number(v).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });
 var hh2 = (t) => String(new Date(t).getHours()).padStart(2, "0");
-function smoothPath2(pts) {
+function smoothPath2(pts2) {
   let d = "";
   let run2 = [];
   const flush = () => {
@@ -59088,7 +59088,7 @@ function smoothPath2(pts) {
     }
     run2 = [];
   };
-  for (const p of pts) {
+  for (const p of pts2) {
     if (p[1] == null || !Number.isFinite(p[1])) flush();
     else run2.push(p);
   }
@@ -59380,7 +59380,7 @@ var HAWeatherChartsCard = class extends HTMLElement {
         unit: "W/m\xB2",
         d: 0,
         min: 0,
-        heat: [["H\xF8je", C.purple, this._timer("cloudHigh")], ["Mellem", C.cold, this._timer("cloudMid")], ["Lave", C.grey, this._timer("cloudLow")]].filter(([, , pts]) => pts.length),
+        heat: [["H\xF8je", C.purple, this._timer("cloudHigh")], ["Mellem", C.cold, this._timer("cloudMid")], ["Lave", C.grey, this._timer("cloudLow")]].filter(([, , pts2]) => pts2.length),
         series: [
           { name: "Sol prognose", color: C.warm, type: "area", points: this._timer("sunFc") },
           { name: "Sol m\xE5lt", color: C.green, type: "line", width: 2.2, glow: true, points: bucket(this._h("sun"), 30 * 6e4) }
@@ -59569,9 +59569,9 @@ var HAWeatherChartsCard = class extends HTMLElement {
       }
     }
     const barW = (s) => {
-      const pts = (s.points || []).filter(inSpan);
-      if (pts.length < 2) return 6;
-      const gap = Math.min(...pts.slice(1).map((p, i) => p[0] - pts[i][0]).filter((g) => g > 0));
+      const pts2 = (s.points || []).filter(inSpan);
+      if (pts2.length < 2) return 6;
+      const gap = Math.min(...pts2.slice(1).map((p, i) => p[0] - pts2[i][0]).filter((g) => g > 0));
       return Math.max(2, gap / (to - from) * (x1 - x0) * 0.72);
     };
     const ax = (s) => (s.axis || "left") === "right" ? R3 : L;
@@ -59615,10 +59615,10 @@ var HAWeatherChartsCard = class extends HTMLElement {
         svg += `<path class="ln${s.dash ? " dash" : ""}${s.glow ? " glow" : ""}" d="${smoothPath2(p)}" style="--c:${s.color};--w:${s.width || 1.8}"/>`;
       }
     });
-    if (heatH) ch2.heat.forEach(([name, color, pts], r) => {
+    if (heatH) ch2.heat.forEach(([name, color, pts2], r) => {
       const y = y1 + 24 + r * 13;
       svg += `<text class="hl" x="${x0 - 6}" y="${y + 8.5}" text-anchor="end">${esc19(name)}</text>`;
-      const inPts = pts.filter((p) => p[0] >= from && p[0] <= to);
+      const inPts = pts2.filter((p) => p[0] >= from && p[0] <= to);
       const w = inPts.length > 1 ? Math.max(1, X(inPts[1][0]) - X(inPts[0][0])) : 6;
       for (const [t, v] of inPts) {
         if (v == null) continue;
@@ -59650,9 +59650,9 @@ var HAWeatherChartsCard = class extends HTMLElement {
       if (x2 < x0 || x2 > x1) return leave();
       const t = from + (x2 - x0) / (x1 - x0) * (to - from);
       const hidden = this._hidden[panel.dataset.chart] || {};
-      const near = (pts) => {
+      const near = (pts2) => {
         let best = null;
-        for (const p of pts || []) {
+        for (const p of pts2 || []) {
           if (p[1] == null) continue;
           if (!best || Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p;
         }
@@ -59668,8 +59668,8 @@ var HAWeatherChartsCard = class extends HTMLElement {
         const p = near(s.points);
         return p ? `<span style="--c:${s.color}"><i></i>${esc19(s.name)}<b>${fmt8(p[1], d)} ${esc19(unit)}</b></span>` : "";
       }).filter(Boolean);
-      for (const [name, color, pts] of ch2.heat || []) {
-        const p = near(pts);
+      for (const [name, color, pts2] of ch2.heat || []) {
+        const p = near(pts2);
         if (p) rows2.push(`<span style="--c:${color}"><i></i>${esc19(name)} skyer<b>${fmt8(p[1], 0)} %</b></span>`);
       }
       const when2 = new Date(t);
@@ -65775,27 +65775,27 @@ var ThProtectPlayer = class extends HTMLElement {
   }
   // ---- knapper og visning ---------------------------------------------------------------------------------------------
   _bind() {
-    const tl = this.q(".tlw"), pts = /* @__PURE__ */ new Map();
+    const tl = this.q(".tlw"), pts2 = /* @__PURE__ */ new Map();
     tl.addEventListener("pointerdown", (ev) => {
       tl.setPointerCapture?.(ev.pointerId);
-      pts.set(ev.pointerId, ev.clientX);
-      if (pts.size === 1) this._dragStart(ev.clientX);
-      else if (pts.size === 2) {
-        const [a, b] = [...pts.values()];
+      pts2.set(ev.pointerId, ev.clientX);
+      if (pts2.size === 1) this._dragStart(ev.clientX);
+      else if (pts2.size === 2) {
+        const [a, b] = [...pts2.values()];
         this._pinch = { d: Math.max(10, Math.abs(a - b)), span: this._span };
       }
     });
     tl.addEventListener("pointermove", (ev) => {
-      if (!pts.has(ev.pointerId)) {
+      if (!pts2.has(ev.pointerId)) {
         if (ev.pointerType === "mouse" && !this._drag) {
           const r = tl.getBoundingClientRect(), t = this._t + (ev.clientX - r.left - r.width / 2) / r.width * this._span;
           this._tip(this._hit(t, r.width), ev.clientX - r.left);
         }
         return;
       }
-      pts.set(ev.pointerId, ev.clientX);
-      if (pts.size >= 2 && this._pinch) {
-        const [a, b] = [...pts.values()];
+      pts2.set(ev.pointerId, ev.clientX);
+      if (pts2.size >= 2 && this._pinch) {
+        const [a, b] = [...pts2.values()];
         this._setSpan(this._pinch.span * this._pinch.d / Math.max(10, Math.abs(a - b)));
         this._moved = true;
         return;
@@ -65803,13 +65803,13 @@ var ThProtectPlayer = class extends HTMLElement {
       this._dragMove(ev.clientX);
     });
     const up2 = (ev) => {
-      if (!pts.has(ev.pointerId)) return;
-      pts.delete(ev.pointerId);
-      if (!pts.size) {
+      if (!pts2.has(ev.pointerId)) return;
+      pts2.delete(ev.pointerId);
+      if (!pts2.size) {
         const pinch = !!this._pinch;
         this._pinch = null;
         this._dragEnd(ev, pinch);
-      } else if (pts.size === 1) this._dragStart([...pts.values()][0], true);
+      } else if (pts2.size === 1) this._dragStart([...pts2.values()][0], true);
     };
     tl.addEventListener("pointerup", up2);
     tl.addEventListener("pointercancel", up2);
@@ -82101,10 +82101,10 @@ var HAElectricityDashboardCard = class _HAElectricityDashboardCard extends HTMLE
     let line = "";
     let area = "";
     for (const seg of segments) {
-      const pts = seg.map((e) => [X(mid(e)), Y(e.price)]);
-      const d = monotonePath(pts);
+      const pts2 = seg.map((e) => [X(mid(e)), Y(e.price)]);
+      const d = monotonePath(pts2);
       line += d;
-      area += `${d}L${pts[pts.length - 1][0].toFixed(2)},${zeroY.toFixed(2)}L${pts[0][0].toFixed(2)},${zeroY.toFixed(2)}Z`;
+      area += `${d}L${pts2[pts2.length - 1][0].toFixed(2)},${zeroY.toFixed(2)}L${pts2[0][0].toFixed(2)},${zeroY.toFixed(2)}Z`;
     }
     const grid = scale2.ticks.map((v) => `<line class="${v === 0 ? "zero-line" : "grid-line"}" x1="0" x2="${W3}" y1="${Y(v).toFixed(2)}" y2="${Y(v).toFixed(2)}"/>`).join("");
     const avgY = Number.isFinite(a.avg) ? Y(a.avg).toFixed(2) : void 0;
@@ -83406,12 +83406,12 @@ var PowerDetail = class {
       const { max, step } = scale(Math.max(1, ...um2.filter(Number.isFinite)) * 1.2, 3);
       const X = this._x(w, n2);
       const Y = (x2) => ch2 - PAD2.b - (ch2 - PAD2.t - PAD2.b) * x2 / max;
-      const pts = [];
-      um2.forEach((x2, i) => Number.isFinite(x2) && pts.push([i === 0 ? PAD2.l : i === n2 - 1 ? w - PAD2.r : X.cx(i), Y(x2)]));
+      const pts2 = [];
+      um2.forEach((x2, i) => Number.isFinite(x2) && pts2.push([i === 0 ? PAD2.l : i === n2 - 1 ? w - PAD2.r : X.cx(i), Y(x2)]));
       let s = `<svg width="${w}" height="${ch2}" role="img" aria-label="Um\xE5lt forbrug"><defs><linearGradient id="pdug" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#aab4c2" stop-opacity=".35"/><stop offset="1" stop-color="#aab4c2" stop-opacity="0"/></linearGradient></defs>${this._axis(w, ch2, max, step, W_FMT)}`;
-      if (pts.length > 1) {
-        const line = pts.map((p) => p.join(",")).join("L");
-        s += `<path d="M${line}L${pts[pts.length - 1][0]},${Y(0)}L${pts[0][0]},${Y(0)}Z" fill="url(#pdug)"/><path d="M${line}" class="pd-line"/>`;
+      if (pts2.length > 1) {
+        const line = pts2.map((p) => p.join(",")).join("L");
+        s += `<path d="M${line}L${pts2[pts2.length - 1][0]},${Y(0)}L${pts2[0][0]},${Y(0)}Z" fill="url(#pdug)"/><path d="M${line}" class="pd-line"/>`;
         const mi = um2.reduce((a, x2, i) => Number.isFinite(x2) && (a < 0 || x2 > um2[a]) ? i : a, -1);
         if (Number.isFinite(uAvg)) s += `<line x1="${PAD2.l}" x2="${w - PAD2.r}" y1="${Y(uAvg)}" y2="${Y(uAvg)}" class="pd-avg"/>`;
         if (mi >= 0) s += `<circle cx="${X.cx(mi)}" cy="${Y(um2[mi])}" r="4" class="pd-dot"/><text x="${Math.min(Math.max(X.cx(mi), PAD2.l + 40), w - PAD2.r - 40)}" y="${Y(um2[mi]) - 8}" text-anchor="middle" class="pd-lab">${W_FMT(um2[mi])} kl. ${pad23(new Date(v.rows[mi].b.start).getHours())}</text>`;
@@ -83454,8 +83454,8 @@ var PowerDetail = class {
     const mx = Math.max(...a);
     const mn2 = Math.min(...a);
     const rg = Math.max(mx - mn2, mx * 0.15, 1);
-    const pts = a.map((v, i) => `${(i / (a.length - 1) * w).toFixed(1)},${(h - 3 - (h - 6) * (v - mn2) / rg).toFixed(1)}`);
-    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="M0,${h - 1}L${pts.join("L")}L${w},${h - 1}Z" fill="${c2}" opacity=".13"/><path d="M${pts.join("L")}" fill="none" stroke="${c2}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+    const pts2 = a.map((v, i) => `${(i / (a.length - 1) * w).toFixed(1)},${(h - 3 - (h - 6) * (v - mn2) / rg).toFixed(1)}`);
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="M0,${h - 1}L${pts2.join("L")}L${w},${h - 1}Z" fill="${c2}" opacity=".13"/><path d="M${pts2.join("L")}" fill="none" stroke="${c2}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
   }
   _renderKpiSparks() {
     const d = this.data;
@@ -90903,12 +90903,12 @@ function yearCompare(year, h, cfg, heatPrice) {
 var GAS_SHAPE = [0.1, 0.08, 0.03, -0.03, -0.06, -0.08, -0.08, -0.06, -0.03, 0.01, 0.05, 0.08];
 function seasonIndex(months, now = /* @__PURE__ */ new Date()) {
   const lim = new Date(now.getFullYear(), now.getMonth() - 12, 1);
-  const pts = Object.entries(months || {}).map(([k, v]) => ({ d: new Date(+k.slice(0, 4), +k.slice(5) - 1, 1), v: Number(v) })).filter((p) => p.v > 0 && p.d >= lim);
+  const pts2 = Object.entries(months || {}).map(([k, v]) => ({ d: new Date(+k.slice(0, 4), +k.slice(5) - 1, 1), v: Number(v) })).filter((p) => p.v > 0 && p.d >= lim);
   let a = 1;
-  const xs = pts.map((p) => GAS_SHAPE[p.d.getMonth()]);
-  if (pts.length >= 4 && Math.max(...xs) - Math.min(...xs) > 0.05) {
-    const n2 = pts.length, mx = xs.reduce((s, x2) => s + x2, 0) / n2, my = pts.reduce((s, p) => s + p.v, 0) / n2;
-    const b1 = pts.reduce((s, p, i) => s + (xs[i] - mx) * (p.v - my), 0) / (xs.reduce((s, x2) => s + (x2 - mx) ** 2, 0) || 1);
+  const xs = pts2.map((p) => GAS_SHAPE[p.d.getMonth()]);
+  if (pts2.length >= 4 && Math.max(...xs) - Math.min(...xs) > 0.05) {
+    const n2 = pts2.length, mx = xs.reduce((s, x2) => s + x2, 0) / n2, my = pts2.reduce((s, p) => s + p.v, 0) / n2;
+    const b1 = pts2.reduce((s, p, i) => s + (xs[i] - mx) * (p.v - my), 0) / (xs.reduce((s, x2) => s + (x2 - mx) ** 2, 0) || 1);
     const b0 = my - b1 * mx;
     if (b0 > 0) a = Math.max(0.3, Math.min(2.5, b1 / b0));
   }
@@ -95180,14 +95180,14 @@ ${this._wide() ? this._wideHtml({ today: today2, now, months, mNow, pNow, spot, 
     const min = lo - (hi2 - lo) * 0.18, max = hi2 + (hi2 - lo) * 0.12 || hi2 + 1;
     const X = (i) => step / 2 + i * step;
     const Y = (v) => PT + (1 - (v - min) / (max - min)) * (H6 - PT - PB);
-    const pts = all.map((x2, i) => [X(i), Y(x2.p)]);
-    let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
-    for (let i = 0; i < pts.length - 1; i += 1) {
-      const p0 = pts[i - 1] || pts[i], p12 = pts[i], p212 = pts[i + 1], p3 = pts[i + 2] || p212;
+    const pts2 = all.map((x2, i) => [X(i), Y(x2.p)]);
+    let d = `M${pts2[0][0].toFixed(1)},${pts2[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts2.length - 1; i += 1) {
+      const p0 = pts2[i - 1] || pts2[i], p12 = pts2[i], p212 = pts2[i + 1], p3 = pts2[i + 2] || p212;
       const t = 0.18;
       d += ` C${(p12[0] + (p212[0] - p0[0]) * t).toFixed(1)},${(p12[1] + (p212[1] - p0[1]) * t).toFixed(1)} ${(p212[0] - (p3[0] - p12[0]) * t).toFixed(1)},${(p212[1] - (p3[1] - p12[1]) * t).toFixed(1)} ${p212[0].toFixed(1)},${p212[1].toFixed(1)}`;
     }
-    const area = `${d} L${pts[n2 - 1][0].toFixed(1)},${H6 - PB} L${pts[0][0].toFixed(1)},${H6 - PB} Z`;
+    const area = `${d} L${pts2[n2 - 1][0].toFixed(1)},${H6 - PB} L${pts2[0][0].toFixed(1)},${H6 - PB} Z`;
     const off = (v) => Math.max(0, Math.min(1, (Y(v) - Y(max)) / (Y(min) - Y(max))));
     const g = `eoc${this._uid}`;
     const stops = `<stop offset="0" stop-color="var(--bad)"/><stop offset="${off(tAvg * 1.12).toFixed(3)}" stop-color="var(--bad)"/><stop offset="${off(tAvg).toFixed(3)}" stop-color="var(--e)"/><stop offset="${off(tAvg * 0.92).toFixed(3)}" stop-color="var(--ok)"/><stop offset="1" stop-color="var(--ok)"/>`;
@@ -96572,9 +96572,9 @@ var Scene3D = {
       const [x2, z] = px2m(px, py);
       return [(x2 - ix0) * k, (z - iz0) * k];
     };
-    const poly = (pts, fill, stroke, lw2) => {
+    const poly = (pts2, fill, stroke, lw2) => {
       g.beginPath();
-      pts.forEach((q2, i) => {
+      pts2.forEach((q2, i) => {
         const [a, b] = P2(q2[0], q2[1]);
         i ? g.lineTo(a, b) : g.moveTo(a, b);
       });
@@ -96589,9 +96589,9 @@ var Scene3D = {
         g.stroke();
       }
     };
-    const line = (pts, color, w, dash) => {
+    const line = (pts2, color, w, dash) => {
       g.beginPath();
-      pts.forEach((q2, i) => {
+      pts2.forEach((q2, i) => {
         const [a, b] = P2(q2[0], q2[1]);
         i ? g.lineTo(a, b) : g.moveTo(a, b);
       });
@@ -96615,9 +96615,9 @@ var Scene3D = {
       g.fillStyle = rnd() > 0.5 ? "rgba(60,110,40,.35)" : "rgba(170,215,120,.35)";
       g.fillRect(rnd() * CS, rnd() * CS, 2, 4);
     }
-    const field = (pts, base, row, ang) => {
+    const field = (pts2, base, row, ang) => {
       g.save();
-      poly(pts, base);
+      poly(pts2, base);
       g.clip();
       g.translate(CS / 2, CS / 2);
       g.rotate(ang);
@@ -96630,7 +96630,7 @@ var Scene3D = {
         g.stroke();
       }
       g.restore();
-      poly(pts, null, "rgba(60,60,20,.25)", 0.4);
+      poly(pts2, null, "rgba(60,60,20,.25)", 0.4);
     };
     for (const f of SITE.paint.fields) field(f.p, f.c, f.r, f.a);
     if (SITE.paint.lawn) {
@@ -97059,12 +97059,12 @@ var Scene3D = {
       const n2 = 26, geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n2 * 3), 3));
       const mat = new THREE.PointsMaterial({ map: gl, color: COLORS2[k2], size: 1.1, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
-      const pts = new THREE.Points(geo, mat);
-      pts.frustumCulled = false;
-      scene2.add(pts);
+      const pts2 = new THREE.Points(geo, mat);
+      pts2.frustumCulled = false;
+      scene2.add(pts2);
       const tube = new THREE.Mesh(new THREE.TubeGeometry(curves[k2], 60, 0.045, 6), new THREE.MeshBasicMaterial({ color: COLORS2[k2], transparent: true, opacity: 0, depthWrite: false }));
       scene2.add(tube);
-      S.flows[k2] = { curve: curves[k2], pts, tube, n: n2, w: 0, dir: 1, ph: Math.random(), vis: 0, len: curves[k2].getLength() };
+      S.flows[k2] = { curve: curves[k2], pts: pts2, tube, n: n2, w: 0, dir: 1, ph: Math.random(), vis: 0, len: curves[k2].getLength() };
     }
     S.COLORS = COLORS2;
     const cloudM = new THREE.MeshToonMaterial({ color: "#ffffff", gradientMap: grad, transparent: true, opacity: 0.92 });
@@ -99183,11 +99183,11 @@ var IC2 = {
   tag: '<path d="M3.5 12V4h8l9 9-8 8z"/><circle cx="8" cy="8.5" r="1.4"/>'
 };
 var ico3 = (k, s = 18, sw2 = 1.6) => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC2[k] || ""}</svg>`;
-function smooth(pts) {
-  if (pts.length < 2) return "";
-  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] || pts[i], p12 = pts[i], p212 = pts[i + 1], p3 = pts[i + 2] || p212;
+function smooth(pts2) {
+  if (pts2.length < 2) return "";
+  let d = `M${pts2[0][0].toFixed(1)} ${pts2[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts2.length - 1; i++) {
+    const p0 = pts2[i - 1] || pts2[i], p12 = pts2[i], p212 = pts2[i + 1], p3 = pts2[i + 2] || p212;
     const c12 = [p12[0] + (p212[0] - p0[0]) / 6, p12[1] + (p212[1] - p0[1]) / 6], c2 = [p212[0] - (p3[0] - p12[0]) / 6, p212[1] - (p3[1] - p12[1]) / 6];
     d += `C${c12[0].toFixed(1)} ${c12[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p212[0].toFixed(1)} ${p212[1].toFixed(1)}`;
   }
@@ -99619,17 +99619,17 @@ var ThEnergyCard = class extends HTMLElement {
     for (let i = 0; i <= nf4; i++) done += (i ? "L" : "M") + X(i / 60).toFixed(1) + " " + Y(i / 60).toFixed(1);
     let prod = "";
     if (this._series) {
-      const S = this._series, pts = [];
+      const S = this._series, pts2 = [];
       let mx = 1;
       S.pv.forEach((v, i) => {
         const t = S.t0 + i * S.step, f = (t - rise) / (set - rise);
         if (f >= 0 && f <= 1 && v != null && t <= now) {
-          pts.push([X(f), v]);
+          pts2.push([X(f), v]);
           mx = Math.max(mx, v);
         }
       });
-      if (pts.length > 2) {
-        const sc2 = (yH - peakY) * 0.8 / Math.max(mx, 3e3), p212 = pts.map(([x2, v]) => [x2, yH - v * sc2]);
+      if (pts2.length > 2) {
+        const sc2 = (yH - peakY) * 0.8 / Math.max(mx, 3e3), p212 = pts2.map(([x2, v]) => [x2, yH - v * sc2]);
         prod = `<path d="${smooth(p212)} L${p212[p212.length - 1][0]} ${yH} L${p212[0][0]} ${yH}Z" fill="url(#gProd)" class="fadein"/><path d="${smooth(p212)}" fill="none" stroke="var(--gold)" stroke-width="1.6" class="draw" opacity=".9"/>`;
       }
     }
@@ -99728,7 +99728,7 @@ var ThEnergyCard = class extends HTMLElement {
     this._pk = key2;
     const W3 = 800, H6 = 220, pt = 20, pb2 = 30, max = Math.max(...all.map((p) => p.price)) * 1.08, min = Math.min(...all.map((p) => p.price)) * 0.9;
     const Xp = (i) => 10 + i / (all.length - 1) * (W3 - 20), Yp = (v) => pt + (H6 - pt - pb2) * (1 - (v - min) / (max - min));
-    const pts = all.map((p, i) => [Xp(i), Yp(p.price)]), line = smooth(pts);
+    const pts2 = all.map((p, i) => [Xp(i), Yp(p.price)]), line = smooth(pts2);
     const ni = all.findIndex((p) => new Date(p.hour).getTime() === nowH.getTime());
     const win = (len) => {
       let best = null;
@@ -101512,15 +101512,15 @@ var ThHomeCard = class extends HTMLElement {
       if (c2.length) out.push(c2);
       return out;
     };
-    const sm2 = (pts) => {
-      let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
-      for (let i = 0; i < pts.length - 1; i++) {
-        const p0 = pts[i - 1] || pts[i], p12 = pts[i], p212 = pts[i + 1], p3 = pts[i + 2] || p212;
+    const sm2 = (pts2) => {
+      let d = `M${pts2[0][0].toFixed(1)} ${pts2[0][1].toFixed(1)}`;
+      for (let i = 0; i < pts2.length - 1; i++) {
+        const p0 = pts2[i - 1] || pts2[i], p12 = pts2[i], p212 = pts2[i + 1], p3 = pts2[i + 2] || p212;
         d += `C${(p12[0] + (p212[0] - p0[0]) / 6).toFixed(1)} ${(p12[1] + (p212[1] - p0[1]) / 6).toFixed(1)} ${(p212[0] - (p3[0] - p12[0]) / 6).toFixed(1)} ${(p212[1] - (p3[1] - p12[1]) / 6).toFixed(1)} ${p212[0].toFixed(1)} ${p212[1].toFixed(1)}`;
       }
       return d;
     };
-    const area = (pts) => `${sm2(pts)}L${pts[pts.length - 1][0]} ${H6}L${pts[0][0]} ${H6}Z`;
+    const area = (pts2) => `${sm2(pts2)}L${pts2[pts2.length - 1][0]} ${H6}L${pts2[0][0]} ${H6}Z`;
     const N2 = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 864e5), noon = 90 - this._latitude() + 23.44 * Math.sin(2 * Math.PI * (284 + N2) / 365), arcTop = H6 - Math.min(1, noon / 55) * 92;
     const AX = (f) => X(rise.getTime() + f * (set - rise)), AY = (f) => H6 - Math.sin(f * Math.PI) * (H6 - arcTop);
     let arc = "", done = "";
@@ -101603,21 +101603,21 @@ var ThHomeCard = class extends HTMLElement {
     const pk = (this._ps || "line") + mode + all.length + "|" + Math.floor(now / 9e5) + (this.$("pchart").clientWidth > 0);
     if (pk === this._pk) return;
     this._pk = pk;
-    let pts = all.filter((p) => p.e > t0 && p.t < t12);
+    let pts2 = all.filter((p) => p.e > t0 && p.t < t12);
     if (mode === "7") {
       const hr = {};
-      for (const p of pts) {
+      for (const p of pts2) {
         const h = Math.floor(p.t / 36e5);
         (hr[h] = hr[h] || { t: h * 36e5, e: h * 36e5 + 36e5, s: 0, n: 0, f: p.f }).s += p.p;
         hr[h].n++;
         hr[h].f = hr[h].f && p.f;
       }
-      pts = Object.values(hr).map((h) => ({ t: h.t, e: h.e, p: h.s / h.n, f: h.f })).sort((a, b) => a.t - b.t);
+      pts2 = Object.values(hr).map((h) => ({ t: h.t, e: h.e, p: h.s / h.n, f: h.f })).sort((a, b) => a.t - b.t);
     }
-    const max = Math.max(...pts.map((p) => p.p)) * 1.06, min = Math.min(...pts.map((p) => p.p)) * 0.9, W3 = 1e3, H6 = 100, base = 100;
+    const max = Math.max(...pts2.map((p) => p.p)) * 1.06, min = Math.min(...pts2.map((p) => p.p)) * 0.9, W3 = 1e3, H6 = 100, base = 100;
     const X = (t) => (t - t0) / (t12 - t0) * W3, Y = (v) => 8 + (1 - (v - min) / (max - min)) * (H6 - 14);
     const line = (arr2) => arr2.map((p, i) => `${i ? "L" : "M"}${X((p.t + p.e) / 2).toFixed(1)} ${Y(p.p).toFixed(1)}`).join("");
-    const A1 = pts.filter((p) => !p.f), F1 = pts.filter((p) => p.f);
+    const A1 = pts2.filter((p) => !p.f), F1 = pts2.filter((p) => p.f);
     if (A1.length && F1.length) F1.unshift(A1[A1.length - 1]);
     let g = `<defs><linearGradient id="pl" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H6}"><stop offset="0" stop-color="#ff9e7a"/><stop offset=".55" stop-color="#e8c37e"/><stop offset="1" stop-color="#6be3a8"/></linearGradient>
       <linearGradient id="pa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8c37e" stop-opacity=".25"/><stop offset="1" stop-color="#e8c37e" stop-opacity="0"/></linearGradient></defs>`;
@@ -101627,7 +101627,7 @@ var ThHomeCard = class extends HTMLElement {
         return r < 0.33 ? "#6be3a8" : r < 0.66 ? "#e8c37e" : "#ff9e7a";
       };
       const gap = mode === "48" ? 0.25 : 0.6;
-      pts.forEach((p, i) => {
+      pts2.forEach((p, i) => {
         const x2 = X(p.t), w = Math.max(0.5, X(p.e) - X(p.t) - gap), y = Y(p.p), past = p.e <= now;
         g += `<rect x="${x2.toFixed(2)}" y="${y.toFixed(1)}" width="${w.toFixed(2)}" height="${(base - y).toFixed(1)}" rx="1.5" fill="${col2(p.p)}" opacity="${past ? 0.25 : p.f ? 0.45 : 0.85}" style="transform-origin:${x2}px ${base}px;animation:barin .7s cubic-bezier(.16,1,.3,1) ${Math.min(i * 6, 900)}ms both"/>`;
       });
@@ -101661,7 +101661,7 @@ var ThHomeCard = class extends HTMLElement {
     this.$("pov").innerHTML = ov;
     const ch22 = this.$("pchart"), tip = this.$("ptip");
     ch22.onpointermove = ch22.onpointerdown = (e) => {
-      const b = ch22.getBoundingClientRect(), t = t0 + (e.clientX - b.left) / b.width * (t12 - t0), p = pts.find((q) => q.t <= t && q.e > t);
+      const b = ch22.getBoundingClientRect(), t = t0 + (e.clientX - b.left) / b.width * (t12 - t0), p = pts2.find((q) => q.t <= t && q.e > t);
       if (!p) {
         tip.style.opacity = 0;
         return;
@@ -104952,14 +104952,14 @@ function readState(hass, id) {
 }
 function parseReferenceProfile(raw) {
   if (!Array.isArray(raw) || raw.length < 2) return [];
-  const pts = [];
+  const pts2 = [];
   for (const row of raw) {
     if (!Array.isArray(row) || row.length < 2) continue;
     const t = Number(row[0]);
     const w = Number(row[1]);
-    if (Number.isFinite(t) && Number.isFinite(w) && t >= 0 && w >= 0) pts.push([t, w]);
+    if (Number.isFinite(t) && Number.isFinite(w) && t >= 0 && w >= 0) pts2.push([t, w]);
   }
-  return pts;
+  return pts2;
 }
 function parsePhaseRanges(raw) {
   if (!Array.isArray(raw)) return [];
@@ -106809,11 +106809,11 @@ function renderPowerCurveSvg(model, uid, localTrace = []) {
   maxW = Math.ceil(maxW / 100) * 100;
   const xOf = (t) => padL + Math.max(0, Math.min(1, t / maxT)) * plotW;
   const yOf = (w) => padT + plotH - Math.max(0, Math.min(1, w / maxW)) * plotH;
-  const toPath = (pts) => pts.map(([t, w], idx) => `${idx === 0 ? "M" : "L"}${xOf(t).toFixed(1)} ${yOf(w).toFixed(1)}`).join(" ");
-  const toArea = (pts) => {
-    if (pts.length < 2) return "";
+  const toPath = (pts2) => pts2.map(([t, w], idx) => `${idx === 0 ? "M" : "L"}${xOf(t).toFixed(1)} ${yOf(w).toFixed(1)}`).join(" ");
+  const toArea = (pts2) => {
+    if (pts2.length < 2) return "";
     const baseY = (padT + plotH).toFixed(1);
-    return `${toPath(pts)} L${xOf(pts[pts.length - 1][0]).toFixed(1)} ${baseY} L${xOf(pts[0][0]).toFixed(1)} ${baseY} Z`;
+    return `${toPath(pts2)} L${xOf(pts2[pts2.length - 1][0]).toFixed(1)} ${baseY} L${xOf(pts2[0][0]).toFixed(1)} ${baseY} Z`;
   };
   const refLine = refPts.length >= 2 ? toPath(refPts) : "";
   const refArea = refPts.length >= 2 ? toArea(refPts) : "";
@@ -108248,6 +108248,56 @@ function stateObj(hass, entityId2) {
 function hasEntity(hass, entityId2) {
   return Boolean(entityId2 && hass?.states?.[entityId2]);
 }
+function tempColor(temp) {
+  if (!Number.isFinite(temp)) return "#64748b";
+  if (temp <= 0) return "#38bdf8";
+  if (temp <= 8) return "#3b82f6";
+  if (temp <= 15) return "#14b8a6";
+  if (temp <= 19.5) return "#22c55e";
+  if (temp <= 23.5) return "#f59e0b";
+  if (temp <= 32) return "#f97316";
+  return "#ef4444";
+}
+var AIR_PALETTE = [
+  [0, 56, 189, 248],
+  [0.25, 14, 165, 233],
+  [0.5, 45, 212, 191],
+  [0.72, 245, 158, 11],
+  [0.9, 249, 115, 22],
+  [1, 244, 63, 94]
+];
+function airRange(temps) {
+  const valid3 = temps.filter((t) => Number.isFinite(t));
+  if (!valid3.length) return { lo: -5, hi: 30 };
+  let lo = Math.min(...valid3);
+  let hi2 = Math.max(...valid3);
+  if (hi2 - lo < 5) {
+    const mid = (lo + hi2) / 2;
+    lo = mid - 2.5;
+    hi2 = mid + 2.5;
+  }
+  return { lo, hi: hi2 };
+}
+function airColour(temp, fallback, range) {
+  if (!Number.isFinite(temp)) return fallback;
+  const share = clamp8((temp - range.lo) / (range.hi - range.lo || 1), 0, 1);
+  const idx = AIR_PALETTE.findIndex(([at2]) => share <= at2);
+  if (idx <= 0) return `rgb(${AIR_PALETTE[0].slice(1).join(",")})`;
+  const [p0, ...a] = AIR_PALETTE[idx - 1];
+  const [p12, ...b] = AIR_PALETTE[idx];
+  const k = (share - p0) / (p12 - p0 || 1);
+  return `rgb(${a.map((c2, j2) => Math.round(c2 + (b[j2] - c2) * k)).join(",")})`;
+}
+function waterPath(flow, ret) {
+  const fOk = Number.isFinite(flow);
+  const rOk = Number.isFinite(ret);
+  if (!fOk && !rOk) return { flow: "#64748b", mid: "#64748b", ret: "#64748b" };
+  if (!fOk || !rOk || Math.abs(flow - ret) < 0.4) {
+    const c2 = tempColor(fOk && rOk ? (flow + ret) / 2 : fOk ? flow : ret);
+    return { flow: c2, mid: c2, ret: c2 };
+  }
+  return flow > ret ? { flow: "#ef4444", mid: "#f97316", ret: "#3b82f6" } : { flow: "#3b82f6", mid: "#f97316", ret: "#ef4444" };
+}
 function frostLockOf(attributes) {
   const modes = attributes?.hvac_modes;
   if (!Array.isArray(modes) || modes.includes("off")) {
@@ -108673,237 +108723,288 @@ function buildSnapshot(hass, config) {
 }
 
 // src/cards/ha-dantherm-studio-card/dantherm-studio-svg.js
-function fanRotor(cx, cy, r, uid, role) {
-  const blades = [];
-  const count2 = 7;
-  for (let i = 0; i < count2; i += 1) {
-    const a = i * 360 / count2;
-    blades.push(
-      `<path d="M0,-4 C${(r * 0.34).toFixed(1)},${(-r * 0.28).toFixed(1)} ${(r * 0.72).toFixed(1)},${(-r * 0.54).toFixed(1)} ${(r * 0.88).toFixed(1)},${(-r * 0.14).toFixed(1)} C${(r * 0.76).toFixed(1)},${(r * 0.18).toFixed(1)} ${(r * 0.36).toFixed(1)},${(r * 0.16).toFixed(1)} 0,4 Z" transform="rotate(${a.toFixed(1)})" fill="url(#${uid}-blade-${role})" stroke="var(--dt-ink)" stroke-width="1.6" stroke-linejoin="round"/>`
-    );
+var ROUTE_SUPPLY = "M1170,154 C1105,160 1055,176 996,176 H930 Q890,176 856,196 Q810,206 765,214 L650,254 L535,294 Q492,310 470,334 Q452,356 420,356 H112";
+var ROUTE_EXTRACT_CORE = "M112,176 H460 Q495,176 535,212 L650,254 L765,296 Q814,316 874,332 C924,336 950,356 996,356 C1055,356 1105,342 1170,334";
+var ROUTE_EXTRACT_BYPASS = "M112,176 H414 Q444,176 444,206 V376 Q444,404 472,404 H844 Q874,404 874,374 V332 C924,336 950,356 996,356 C1055,356 1105,342 1170,334";
+var CORE_CORNERS = [
+  [544, 162],
+  [756, 162],
+  [828, 254],
+  [756, 346],
+  [544, 346],
+  [472, 254]
+];
+var CORE_POINTS = CORE_CORNERS.map(([x2, y]) => `${x2},${y}`).join(" ");
+var CORE_DEPTH = [-24, -20];
+var FILTER_DEPTH = [-18, -15];
+var pts = (list) => list.map(([x2, y]) => `${Math.round(x2 * 10) / 10},${Math.round(y * 10) / 10}`).join(" ");
+function prismSides(front, depth) {
+  let area = 0;
+  front.forEach(([x1, y1], i) => {
+    const [x2, y2] = front[(i + 1) % front.length];
+    area += x1 * y2 - x2 * y1;
+  });
+  const turn = area > 0 ? 1 : -1;
+  const out = [];
+  for (let i = 0; i < front.length; i += 1) {
+    const a = front[i];
+    const b = front[(i + 1) % front.length];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const nx = turn * (b[1] - a[1]) / len;
+    const ny = -turn * (b[0] - a[0]) / len;
+    if (nx * depth[0] + ny * depth[1] < 1) continue;
+    const back = ([x2, y]) => [x2 + depth[0], y + depth[1]];
+    out.push({ points: pts([a, b, back(b), back(a)]), top: -ny > Math.abs(nx) });
   }
-  return `
-    <g class="dt-fan-wrap dt-fan-${role}" data-entity-slot="${role === "supply" ? "supply_fan_rpm" : "extract_fan_rpm"}" style="cursor:pointer">
-      <circle cx="${cx}" cy="${cy}" r="${r + 7}" fill="url(#${uid}-fan-shell)" stroke="var(--dt-ink)" stroke-width="2.6"/>
-      <circle cx="${cx}" cy="${cy}" r="${r + 2}" fill="var(--dt-chamber-deep)" stroke="var(--dt-ink)" stroke-width="1.8"/>
-      <path d="M${cx - r * 0.65},${cy - r * 0.82} A${r + 5},${r + 5} 0 0,1 ${cx + r * 0.65},${cy - r * 0.82}" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2.5" stroke-linecap="round"/>
-      <g class="dt-rotor dt-rotor-${role}" style="transform-origin:${cx}px ${cy}px">
-        <g transform="translate(${cx},${cy})">${blades.join("")}</g>
-      </g>
-      <circle cx="${cx}" cy="${cy}" r="${(r * 0.28).toFixed(1)}" fill="url(#${uid}-hub)" stroke="var(--dt-ink)" stroke-width="2"/>
-      <circle cx="${cx - 2.5}" cy="${cy - 2.5}" r="${(r * 0.09).toFixed(1)}" fill="rgba(255,255,255,0.75)"/>
-    </g>`;
+  return out;
 }
-function pleatedFilter(x2, y, w, h, slot) {
-  const pleats = 7;
-  const step = h / pleats;
-  let d = `M${x2 + 4},${y + 3}`;
-  for (let i = 0; i < pleats; i += 1) {
-    const yMid = y + 3 + (i + 0.5) * (step - 0.8);
-    const yEnd = y + 3 + (i + 1) * (step - 0.8);
-    d += ` L${x2 + w - 4},${yMid.toFixed(1)} L${x2 + 4},${yEnd.toFixed(1)}`;
+function slantedFilter3D(cx, cy, angle, label2, slot) {
+  const rad = angle * Math.PI / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const rect = [
+    [-19, -48],
+    [19, -48],
+    [19, 48],
+    [-19, 48]
+  ].map(([px, py]) => [cx + px * cos - py * sin, cy + px * sin + py * cos]);
+  const sides = prismSides(rect, FILTER_DEPTH).map(
+    (f) => `<polygon points="${f.points}" fill="${f.top ? "var(--dt-filter-top)" : "var(--dt-filter-side)"}" stroke="var(--dt-ink)" stroke-width="2" stroke-linejoin="round"/>`
+  ).join("");
+  let zig = "M-12,-38";
+  for (let i = 0; i < 6; i += 1) {
+    const y1 = -38 + (i + 0.5) * 12.6;
+    const y2 = -38 + (i + 1) * 12.6;
+    zig += ` L12,${y1.toFixed(1)} L-12,${y2.toFixed(1)}`;
   }
   return `
     <g class="dt-filter dt-filter-${slot}" data-entity-slot="filter_life" style="cursor:pointer">
-      <rect x="${x2}" y="${y}" width="${w}" height="${h}" rx="6" fill="var(--dt-filter-bg)" stroke="var(--dt-ink)" stroke-width="2.2"/>
-      <path class="dt-filter-pleats" d="${d}" fill="none" stroke="var(--dt-filter-stroke)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      <rect x="${x2 + 2}" y="${y + 2}" width="${w - 4}" height="4" rx="2" fill="rgba(255,255,255,0.35)"/>
+      ${sides}
+      <g transform="translate(${cx},${cy}) rotate(${angle})">
+        <rect x="-19" y="-48" width="38" height="96" rx="5" fill="var(--dt-filter-bg)" stroke="var(--dt-ink)" stroke-width="2.2"/>
+        <path d="${zig}" fill="none" stroke="var(--dt-filter-stroke)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="-13" y1="-42" x2="13" y2="-42" stroke="rgba(255,255,255,0.55)" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+      <text class="dt-part-lbl" x="${cx + (slot === "extract" ? -12 : 12)}" y="${cy + 68}" text-anchor="middle">${esc38(label2)}</text>
+    </g>`;
+}
+function tiltedFan3D(cx, cy, uid, role, label2, entitySlot) {
+  const r = 40;
+  const tilt = "matrix(.64 -.13 0 1 0 0)";
+  const blade = "M-3.5,-11.5 C2.5,-19.5 7,-26.5 16,-31.5 C18,-27 15.5,-19.5 6,-11 Z";
+  const blades = [0, 51.43, 102.86, 154.29, 205.71, 257.14, 308.57].map(
+    (a) => `<path d="${blade}" transform="rotate(${a})" fill="url(#${uid}-blade-${role})" stroke="var(--dt-ink)" stroke-width="1.5" stroke-linejoin="round"/>`
+  ).join("");
+  return `
+    <g class="dt-fan-wrap dt-fan-${role}" data-entity-slot="${entitySlot}" transform="translate(${cx},${cy})" style="cursor:pointer">
+      <!-- Receding 3D drum back -->
+      <g transform="translate(11,-2)"><g transform="${tilt}"><circle r="${r}" fill="var(--dt-fan-drum-back)" stroke="var(--dt-ink)" stroke-width="2.2"/></g></g>
+      <!-- Drum side wall -->
+      <polygon points="3,-40.3 14,-42.3 8,38.3 -3,40.3" fill="url(#${uid}-fan-shell)" stroke="var(--dt-ink)" stroke-width="2"/>
+      <!-- Tilted front impeller shroud -->
+      <g transform="${tilt}">
+        <circle r="${r}" fill="url(#${uid}-fan-shell)" stroke="var(--dt-ink)" stroke-width="2.6"/>
+        <circle r="${r - 5}" fill="var(--dt-chamber-deep)" stroke="var(--dt-ink)" stroke-width="1.8"/>
+        <circle class="dt-fan-blur dt-fan-blur-${role}" r="${r - 7}" fill="url(#${uid}-blur-${role})"/>
+        <g class="dt-rotor dt-rotor-${role}">
+          ${blades}
+        </g>
+        <circle r="12.5" fill="url(#${uid}-hub)" stroke="var(--dt-ink)" stroke-width="2"/>
+      </g>
+      <!-- Protruding motor hub cap -->
+      <g transform="translate(-7,1.5)"><g transform="${tilt}"><circle r="11" fill="url(#${uid}-hub)" stroke="var(--dt-ink)" stroke-width="1.8"/><circle cx="-2" cy="-2" r="3.5" fill="rgba(255,255,255,0.75)"/></g></g>
+      <text class="dt-part-lbl" x="0" y="${role === "supply" ? -48 : 56}" text-anchor="middle">${esc38(label2)}</text>
+    </g>`;
+}
+function rearPerspectiveDuct(y, uid, kind) {
+  const farY = y - 22;
+  const body = `M994,${y - 30} H1022 C1070,${y - 30} 1114,${y - 42} 1178,${farY - 18} L1178,${farY + 18} C1114,${y + 2} 1070,${y + 30} 1022,${y + 30} H994 Z`;
+  const shine = `M1006,${y - 20} H1024 C1070,${y - 20} 1114,${y - 34} 1174,${farY - 12}`;
+  const seams = [
+    [1044, y - 3, 28],
+    [1088, y - 10, 24],
+    [1130, y - 16, 20]
+  ].map(
+    ([sx, sy, sr]) => `<path d="M${sx},${sy - sr} Q${sx + sr * 0.25},${sy} ${sx},${sy + sr}" fill="none" stroke="rgba(15,23,42,0.35)" stroke-width="2"/>`
+  ).join("");
+  return `
+    <g class="dt-rear-duct dt-rear-${kind}">
+      <path d="${body}" fill="url(#${uid}-duct-metal)" stroke="var(--dt-ink)" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="${shine}" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="3" stroke-linecap="round"/>
+      ${seams}
+      <rect x="992" y="${y - 35}" width="12" height="70" rx="4" fill="url(#${uid}-cab-bevel)" stroke="var(--dt-ink)" stroke-width="2.2"/>
     </g>`;
 }
 function pillBadge(x2, y, w, h, key2, label2, defaultVal, tone3, entitySlot, subKey = "") {
   const rx = Math.round(h / 2);
   return `
     <g class="dt-pill dt-pill-${tone3}" data-entity-slot="${entitySlot}" transform="translate(${x2},${y})" style="cursor:pointer">
-      <rect x="0" y="3" width="${w}" height="${h}" rx="${rx}" fill="rgba(0,0,0,0.22)"/>
-      <rect class="dt-pill-bg" x="0" y="0" width="${w}" height="${h}" rx="${rx}" stroke="var(--dt-ink)" stroke-width="2.2"/>
-      <path d="M${rx},3.5 H${w - rx}" stroke="rgba(255,255,255,0.42)" stroke-width="2" stroke-linecap="round"/>
-      <text class="dt-pill-lbl" x="${w / 2}" y="${subKey ? 15 : 16}" text-anchor="middle">${esc38(label2)}</text>
-      <text class="dt-pill-val" data-svg-text="${key2}" x="${w / 2}" y="${subKey ? 34 : 36}" text-anchor="middle">${esc38(defaultVal)}</text>
-      ${subKey ? `<text class="dt-pill-sub" data-svg-text="${subKey}" x="${w / 2}" y="47" text-anchor="middle"></text>` : ""}
+      <rect x="0" y="3.5" width="${w}" height="${h}" rx="${rx}" fill="rgba(2,6,23,0.28)"/>
+      <rect class="dt-pill-bg" x="0" y="0" width="${w}" height="${h}" rx="${rx}" stroke="var(--dt-ink)" stroke-width="2.3"/>
+      <path d="M${rx},3.8 H${w - rx}" stroke="rgba(255,255,255,0.45)" stroke-width="2.2" stroke-linecap="round"/>
+      <text class="dt-pill-lbl" x="${w / 2}" y="${subKey ? 15 : 17}" text-anchor="middle">${esc38(label2)}</text>
+      <text class="dt-pill-val" data-svg-text="${key2}" x="${w / 2}" y="${subKey ? 35 : 38}" text-anchor="middle">${esc38(defaultVal)}</text>
+      ${subKey ? `<text class="dt-pill-sub" data-svg-text="${subKey}" x="${w / 2}" y="49" text-anchor="middle"></text>` : ""}
     </g>`;
 }
 function buildUnitCutawaySvg(uid, { showAfterheat = true, showWater = true, showBus = true } = {}) {
-  const hxPlates = [];
-  for (let i = -6; i <= 6; i += 1) {
-    const off = i * 13.5;
-    const half = 96 - Math.abs(off) * 0.92;
-    if (half < 16) continue;
-    hxPlates.push(
-      `<line x1="${(480 - half * 0.72 + off * 0.72).toFixed(1)}" y1="${(260 - half * 0.72 - off * 0.72).toFixed(1)}" x2="${(480 + half * 0.72 + off * 0.72).toFixed(1)}" y2="${(260 + half * 0.72 - off * 0.72).toFixed(1)}" stroke="rgba(255,255,255,0.42)" stroke-width="2.2" stroke-linecap="round"/>`
-    );
-    hxPlates.push(
-      `<line x1="${(480 - half * 0.72 - off * 0.72).toFixed(1)}" y1="${(260 + half * 0.72 - off * 0.72).toFixed(1)}" x2="${(480 + half * 0.72 - off * 0.72).toFixed(1)}" y2="${(260 - half * 0.72 - off * 0.72).toFixed(1)}" stroke="rgba(15,23,42,0.22)" stroke-width="1.6" stroke-linecap="round"/>`
-    );
-  }
+  const hxSides = prismSides(CORE_CORNERS, CORE_DEPTH).map(
+    (f) => `<polygon points="${f.points}" fill="${f.top ? `url(#${uid}-hx-top)` : `url(#${uid}-hx-side)`}" stroke="var(--dt-ink)" stroke-width="2.4" stroke-linejoin="round"/>`
+  ).join("");
+  const plateYs = [180, 198, 216, 234, 252, 270, 288, 306, 324];
+  const hxPlates = plateYs.map((py) => `<line x1="474" y1="${py}" x2="826" y2="${py}" stroke="rgba(255,255,255,0.38)" stroke-width="2"/>`).join("");
+  const hxSideEdges = plateYs.filter((py) => py < 254).map((py) => {
+    const lx = (472 + (254 - py) * 72 / 92).toFixed(1);
+    return `<path d="M${lx},${py} l${CORE_DEPTH[0]},${CORE_DEPTH[1]}" stroke="rgba(15,23,42,0.34)" stroke-width="1.6"/>`;
+  }).join("");
+  const coilSerpentine = "M208,408 V318 Q208,310 216,310 Q224,310 224,318 V394 Q224,402 232,402 Q240,402 240,394 V318 Q240,310 248,310 Q256,310 256,318 V408";
   return `
-<svg class="dt-unit-svg" viewBox="0 0 1120 572" role="img" aria-label="Dantherm HCH5 live cutaway illustration">
+<svg class="dt-unit-svg" viewBox="0 0 1260 628" role="img" aria-label="Dantherm HCH5 autentisk 2.5D cutaway-illustration">
   <defs>
-    <!-- Backdrop sky & room gradients -->
-    <linearGradient id="${uid}-out-bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="var(--dt-out-top)"/>
-      <stop offset="100%" stop-color="var(--dt-out-bot)"/>
-    </linearGradient>
+    <!-- Sky & House zone backdrops -->
     <linearGradient id="${uid}-in-bg" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="var(--dt-in-top)"/>
       <stop offset="100%" stop-color="var(--dt-in-bot)"/>
     </linearGradient>
+    <linearGradient id="${uid}-out-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="var(--dt-out-top)"/>
+      <stop offset="100%" stop-color="var(--dt-out-bot)"/>
+    </linearGradient>
 
-    <!-- Main Dantherm cabinet 2.5D shell -->
-    <linearGradient id="${uid}-cab" x1="0" y1="0" x2="0" y2="1">
+    <!-- 2.5D HCH5 Cabinet Metal Faces -->
+    <linearGradient id="${uid}-cab-front" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="var(--dt-cab-top)"/>
-      <stop offset="48%" stop-color="var(--dt-cab-mid)"/>
+      <stop offset="50%" stop-color="var(--dt-cab-mid)"/>
       <stop offset="100%" stop-color="var(--dt-cab-bot)"/>
     </linearGradient>
-    <linearGradient id="${uid}-cab-bevel" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="rgba(255,255,255,0.34)"/>
-      <stop offset="100%" stop-color="rgba(255,255,255,0.03)"/>
+    <linearGradient id="${uid}-cab-top" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="var(--dt-cab-bevel-hi)"/>
+      <stop offset="55%" stop-color="var(--dt-cab-top)"/>
+      <stop offset="100%" stop-color="var(--dt-cab-mid)"/>
+    </linearGradient>
+    <linearGradient id="${uid}-cab-side" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="var(--dt-cab-top)"/>
+      <stop offset="100%" stop-color="var(--dt-cab-bot)"/>
+    </linearGradient>
+    <linearGradient id="${uid}-cab-bevel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <linearGradient id="${uid}-duct-metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="45%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#1e293b"/>
     </linearGradient>
 
-    <!-- Thermal airflow duct gradients -->
-    <linearGradient id="${uid}-duct-intake" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="100%" stop-color="#0284c7"/>
+    <!-- Dynamic Thermal Airflow Gradients (stops updated live via JS without rebuilding DOM!) -->
+    <linearGradient id="${uid}-air-supply" gradientUnits="userSpaceOnUse" x1="1150" y1="0" x2="120" y2="0">
+      <stop data-grad-stop="sup-0" offset="0%" stop-color="#38bdf8"/>
+      <stop data-grad-stop="sup-1" offset="40%" stop-color="#0ea5e9"/>
+      <stop data-grad-stop="sup-2" offset="68%" stop-color="#22c55e"/>
+      <stop data-grad-stop="sup-3" offset="86%" stop-color="#f59e0b"/>
+      <stop data-grad-stop="sup-4" offset="100%" stop-color="#f97316"/>
     </linearGradient>
-    <linearGradient id="${uid}-duct-posthx" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#14b8a6"/>
-      <stop offset="100%" stop-color="#22c55e"/>
+    <linearGradient id="${uid}-air-extract" gradientUnits="userSpaceOnUse" x1="120" y1="0" x2="1150" y2="0">
+      <stop data-grad-stop="ext-0" offset="0%" stop-color="#f43f5e"/>
+      <stop data-grad-stop="ext-1" offset="38%" stop-color="#ec4899"/>
+      <stop data-grad-stop="ext-2" offset="68%" stop-color="#6366f1"/>
+      <stop data-grad-stop="ext-3" offset="100%" stop-color="#38bdf8"/>
     </linearGradient>
-    <linearGradient id="${uid}-duct-supply" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#f59e0b"/>
-      <stop offset="100%" stop-color="#f97316"/>
-    </linearGradient>
-    <linearGradient id="${uid}-duct-extract" x1="1" y1="0" x2="0" y2="0">
-      <stop offset="0%" stop-color="#ec4899"/>
-      <stop offset="100%" stop-color="#a855f7"/>
-    </linearGradient>
-    <linearGradient id="${uid}-duct-exhaust" x1="1" y1="0" x2="0" y2="0">
-      <stop offset="0%" stop-color="#6366f1"/>
-      <stop offset="100%" stop-color="#38bdf8"/>
-    </linearGradient>
-    <linearGradient id="${uid}-duct-bypass" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="50%" stop-color="#22d3ee"/>
-      <stop offset="100%" stop-color="#34d399"/>
+    <linearGradient id="${uid}-air-bypass" gradientUnits="userSpaceOnUse" x1="120" y1="0" x2="1150" y2="0">
+      <stop data-grad-stop="byp-0" offset="0%" stop-color="#f43f5e"/>
+      <stop data-grad-stop="byp-1" offset="50%" stop-color="#fb7185"/>
+      <stop data-grad-stop="byp-2" offset="100%" stop-color="#f97316"/>
     </linearGradient>
 
-    <!-- Heat exchanger thermal core -->
-    <linearGradient id="${uid}-hx-core" x1="0" y1="0.2" x2="1" y2="0.8">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="35%" stop-color="#14b8a6"/>
-      <stop offset="68%" stop-color="#f59e0b"/>
-      <stop offset="100%" stop-color="#f97316"/>
+    <!-- Heat Exchanger 3D Core Faces -->
+    <linearGradient id="${uid}-hx-core" x1="1" y1="0.15" x2="0" y2="0.85">
+      <stop data-grad-stop="hx-0" offset="0%" stop-color="#38bdf8"/>
+      <stop data-grad-stop="hx-1" offset="42%" stop-color="#14b8a6"/>
+      <stop data-grad-stop="hx-2" offset="74%" stop-color="#f59e0b"/>
+      <stop data-grad-stop="hx-3" offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+    <linearGradient id="${uid}-hx-top" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#cbd5e1"/>
+      <stop offset="100%" stop-color="#64748b"/>
+    </linearGradient>
+    <linearGradient id="${uid}-hx-side" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#334155"/>
     </linearGradient>
 
-    <!-- Fan shells and blades -->
+    <!-- Fans -->
     <linearGradient id="${uid}-fan-shell" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#94a3b8"/>
-      <stop offset="100%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#334155"/>
     </linearGradient>
     <linearGradient id="${uid}-blade-supply" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#6ee7b7"/>
-      <stop offset="100%" stop-color="#059669"/>
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="100%" stop-color="#0284c7"/>
     </linearGradient>
     <linearGradient id="${uid}-blade-extract" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#c4b5fd"/>
-      <stop offset="100%" stop-color="#7c3aed"/>
+      <stop offset="0%" stop-color="#f0abfc"/>
+      <stop offset="100%" stop-color="#9333ea"/>
     </linearGradient>
+    <radialGradient id="${uid}-blur-supply" cx="50%" cy="50%" r="50%">
+      <stop offset="35%" stop-color="#38bdf8" stop-opacity="0"/>
+      <stop offset="80%" stop-color="#38bdf8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#bae6fd" stop-opacity="0.06"/>
+    </radialGradient>
+    <radialGradient id="${uid}-blur-extract" cx="50%" cy="50%" r="50%">
+      <stop offset="35%" stop-color="#c084fc" stop-opacity="0"/>
+      <stop offset="80%" stop-color="#c084fc" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#f5d0fe" stop-opacity="0.06"/>
+    </radialGradient>
     <radialGradient id="${uid}-hub" cx="35%" cy="30%" r="70%">
       <stop offset="0%" stop-color="#f8fafc"/>
-      <stop offset="100%" stop-color="#64748b"/>
+      <stop offset="100%" stop-color="#475569"/>
     </radialGradient>
 
-    <!-- Copper water pipes & afterheat glow -->
-    <linearGradient id="${uid}-copper-hot" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#ef4444"/>
-      <stop offset="42%" stop-color="#fca5a5"/>
-      <stop offset="100%" stop-color="#b91c1c"/>
-    </linearGradient>
-    <linearGradient id="${uid}-copper-ret" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#3b82f6"/>
-      <stop offset="42%" stop-color="#93c5fd"/>
-      <stop offset="100%" stop-color="#1d4ed8"/>
+    <!-- Water Afterheat Copper Gradient (flow hot -> mid -> return cool) -->
+    <linearGradient id="${uid}-water-coil" x1="0" y1="0" x2="1" y2="0">
+      <stop data-grad-stop="w-flow" offset="0%" stop-color="#ef4444"/>
+      <stop data-grad-stop="w-mid" offset="50%" stop-color="#f97316"/>
+      <stop data-grad-stop="w-ret" offset="100%" stop-color="#3b82f6"/>
     </linearGradient>
     <radialGradient id="${uid}-heat-glow" cx="50%" cy="50%" r="55%">
       <stop offset="0%" stop-color="#fb923c" stop-opacity="0.88"/>
-      <stop offset="60%" stop-color="#ef4444" stop-opacity="0.32"/>
+      <stop offset="60%" stop-color="#ef4444" stop-opacity="0.34"/>
       <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
     </radialGradient>
 
-    <!-- Clip for diamond exchanger -->
     <clipPath id="${uid}-hx-clip">
-      <polygon points="480,156 584,260 480,364 376,260"/>
+      <polygon points="${CORE_POINTS}"/>
+    </clipPath>
+    <clipPath id="${uid}-cab-clip">
+      <rect x="364" y="98" width="612" height="348" rx="14"/>
     </clipPath>
 
-    <!-- Soft drop shadow -->
-    <filter id="${uid}-shadow" x="-12%" y="-12%" width="124%" height="128%">
-      <feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#020617" flood-opacity="0.28"/>
+    <filter id="${uid}-shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#020617" flood-opacity="0.34"/>
+    </filter>
+    <filter id="${uid}-fog" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="7"/>
     </filter>
   </defs>
 
-  <!-- ==================== 1. LEFT ZONE: OUTSIDE / WEATHER ==================== -->
-  <g class="dt-zone-outside">
-    <rect x="12" y="20" width="194" height="444" rx="28" fill="url(#${uid}-out-bg)" stroke="var(--dt-zone-stroke)" stroke-width="2"/>
-    <text class="dt-zone-title" x="109" y="48" text-anchor="middle">UDENFOR</text>
-
-    <!-- Animated weather emblem (snowflakes when frost, sun when warm, breeze otherwise) -->
-    <g class="dt-weather-frost" transform="translate(109, 255)">
-      <!-- Fluffy winter cloud -->
-      <path d="M-36,8 C-46,8 -52,0 -52,-9 C-52,-19 -44,-26 -34,-26 C-31,-37 -20,-44 -7,-44 C8,-44 20,-33 22,-19 C33,-19 42,-10 42,1 C42,11 33,19 22,19 L-34,19 C-44,19 -50,14 -36,8 Z" fill="#e0f2fe" stroke="var(--dt-ink)" stroke-width="2.4" stroke-linejoin="round"/>
-      <path d="M-26,-24 C-22,-32 -14,-36 -5,-36" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
-      <!-- Falling crystal snowflakes -->
-      <g class="dt-snow dt-snow-1"><circle cx="-24" cy="30" r="4" fill="#bae6fd" stroke="var(--dt-ink)" stroke-width="1.2"/></g>
-      <g class="dt-snow dt-snow-2"><circle cx="2" cy="36" r="4.5" fill="#e0f2fe" stroke="var(--dt-ink)" stroke-width="1.2"/></g>
-      <g class="dt-snow dt-snow-3"><circle cx="26" cy="28" r="3.6" fill="#7dd3fc" stroke="var(--dt-ink)" stroke-width="1.2"/></g>
-    </g>
-
-    <g class="dt-weather-sun" transform="translate(109, 255)">
-      <g class="dt-sun-rays">
-        <line x1="0" y1="-44" x2="0" y2="-32" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
-        <line x1="0" y1="32" x2="0" y2="44" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
-        <line x1="-44" y1="0" x2="-32" y2="0" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
-        <line x1="32" y1="0" x2="44" y2="0" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
-        <line x1="-31" y1="-31" x2="-22" y2="-22" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
-        <line x1="22" y1="22" x2="31" y2="31" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
-        <line x1="31" y1="-31" x2="22" y2="-22" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
-        <line x1="-22" y1="22" x2="-31" y2="31" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
-      </g>
-      <circle cx="0" cy="0" r="24" fill="#fde047" stroke="var(--dt-ink)" stroke-width="2.6"/>
-      <path d="M-11,-9 A14,14 0 0,1 8,-12" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
-    </g>
-
-    <g class="dt-weather-mild" transform="translate(109, 255)">
-      <path d="M-36,-10 Q-10,-26 16,-10 T42,-10" fill="none" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" class="dt-breeze-1"/>
-      <path d="M-42,8 Q-12,-6 14,8 T36,8" fill="none" stroke="#2dd4bf" stroke-width="4" stroke-linecap="round" class="dt-breeze-2"/>
-      <path d="M-28,24 Q-4,14 20,24" fill="none" stroke="#7dd3fc" stroke-width="3.5" stroke-linecap="round" class="dt-breeze-1"/>
-    </g>
-
-    <!-- Attic & outdoor air chips -->
-    <g class="dt-mini-chip" data-entity-slot="attic_temperature" transform="translate(26, 316)" style="cursor:pointer">
-      <rect width="166" height="28" rx="14" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
-      <text class="dt-chip-txt" x="83" y="18" text-anchor="middle" data-svg-text="attic">Loftrum \u2014</text>
-    </g>
-    <g class="dt-mini-chip" data-entity-slot="outdoor_air_quality" transform="translate(26, 424)" style="cursor:pointer">
-      <rect width="166" height="28" rx="14" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
-      <text class="dt-chip-txt" x="83" y="18" text-anchor="middle" data-svg-text="eaqi">Udeluft \u2014</text>
-    </g>
-  </g>
-
-  <!-- ==================== 2. RIGHT ZONE: INSIDE THE HOUSE ==================== -->
+  <!-- ==================== 1. LEFT ZONE: HOUSE (T3 Extract top, T2AH Supply bottom) ==================== -->
   <g class="dt-zone-inside">
-    <rect x="914" y="20" width="194" height="444" rx="28" fill="url(#${uid}-in-bg)" stroke="var(--dt-zone-stroke)" stroke-width="2"/>
-    <text class="dt-zone-title" x="1011" y="48" text-anchor="middle">INDENFOR</text>
+    <rect x="12" y="22" width="184" height="466" rx="28" fill="url(#${uid}-in-bg)" stroke="var(--dt-zone-stroke)" stroke-width="2"/>
+    <text class="dt-zone-title" x="104" y="48" text-anchor="middle">INDENFOR \xB7 HUSET</text>
 
-    <!-- Stylized cozy house roof & window silhouette -->
-    <g transform="translate(1011, 260)">
-      <path d="M-48,-10 L0,-46 L48,-10 V38 C48,43 44,47 39,47 H-39 C-44,47 -48,43 -48,38 Z" fill="var(--dt-house-fill)" stroke="var(--dt-ink)" stroke-width="2.6" stroke-linejoin="round"/>
-      <path d="M-56,-6 L0,-49 L56,-6" fill="none" stroke="#f97316" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M-56,-6 L0,-49 L56,-6" fill="none" stroke="var(--dt-ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      <!-- Warm glowing window -->
-      <rect x="-18" y="-6" width="36" height="30" rx="6" fill="#fef08a" stroke="var(--dt-ink)" stroke-width="2.2"/>
-      <line x1="0" y1="-6" x2="0" y2="24" stroke="var(--dt-ink)" stroke-width="2"/>
-      <line x1="-18" y1="9" x2="18" y2="9" stroke="var(--dt-ink)" stroke-width="2"/>
-      <!-- Fireplace flame overlay (visible when fireplace active) -->
-      <g class="dt-house-flame" transform="translate(0, 12)">
+    <!-- Cozy 2.5D stylized cartoon house -->
+    <g transform="translate(104, 256)">
+      <path d="M-46,-8 L0,-44 L46,-8 V38 C46,43 42,47 37,47 H-37 C-42,47 -46,43 -46,38 Z" fill="var(--dt-house-fill)" stroke="var(--dt-ink)" stroke-width="2.6" stroke-linejoin="round"/>
+      <!-- Chimney -->
+      <rect x="20" y="-38" width="12" height="22" rx="2" fill="#94a3b8" stroke="var(--dt-ink)" stroke-width="2"/>
+      <path d="M-54,-4 L0,-48 L54,-4" fill="none" stroke="#f97316" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-54,-4 L0,-48 L54,-4" fill="none" stroke="var(--dt-ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Glowing window -->
+      <rect x="-18" y="-4" width="36" height="30" rx="6" fill="#fef08a" stroke="var(--dt-ink)" stroke-width="2.2"/>
+      <line x1="0" y1="-4" x2="0" y2="26" stroke="var(--dt-ink)" stroke-width="2"/>
+      <line x1="-18" y1="11" x2="18" y2="11" stroke="var(--dt-ink)" stroke-width="2"/>
+      <!-- Fireplace flame overlay -->
+      <g class="dt-house-flame" transform="translate(0, 14)">
         <g class="dt-house-flame-inner">
           <path d="M0,-22 C10,-10 14,0 10,10 C6,18 -6,18 -10,10 C-14,0 -10,-10 0,-22 Z" fill="#f97316" stroke="var(--dt-ink)" stroke-width="1.8"/>
           <path d="M0,-12 C5,-4 6,4 4,9 C2,13 -2,13 -4,9 C-6,4 -5,-4 0,-12 Z" fill="#fde047"/>
@@ -108912,277 +109013,377 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true, showWater = true, show
     </g>
 
     <!-- House CO2 & RH chips -->
-    <g class="dt-mini-chip" data-entity-slot="highest_co2" transform="translate(928, 316)" style="cursor:pointer">
-      <rect width="166" height="28" rx="14" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
-      <text class="dt-chip-txt" x="83" y="18" text-anchor="middle" data-svg-text="house_co2">CO\u2082 \u2014</text>
+    <g class="dt-mini-chip" data-entity-slot="highest_co2" transform="translate(24, 314)" style="cursor:pointer">
+      <rect width="160" height="26" rx="13" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
+      <text class="dt-chip-txt" x="80" y="17" text-anchor="middle" data-svg-text="house_co2">CO\u2082 \u2014</text>
     </g>
-    <g class="dt-mini-chip" data-entity-slot="highest_humidity" transform="translate(928, 424)" style="cursor:pointer">
-      <rect width="166" height="28" rx="14" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
-      <text class="dt-chip-txt" x="83" y="18" text-anchor="middle" data-svg-text="house_rh">Fugt \u2014</text>
+    <g class="dt-mini-chip" data-entity-slot="highest_humidity" transform="translate(24, 450)" style="cursor:pointer">
+      <rect width="160" height="26" rx="13" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
+      <text class="dt-chip-txt" x="80" y="17" text-anchor="middle" data-svg-text="house_rh">Fugt \u2014</text>
     </g>
   </g>
 
-  <!-- ==================== 3. MAIN DANTHERM HCH5 CABINET ==================== -->
-  <ellipse cx="480" cy="482" rx="255" ry="14" fill="rgba(2,6,23,0.22)"/>
+  <!-- ==================== 2. RIGHT ZONE: OUTSIDE & WEATHER (T1 Outdoor top, T4 Exhaust bottom) ==================== -->
+  <g class="dt-zone-outside">
+    <rect x="1064" y="22" width="184" height="466" rx="28" fill="url(#${uid}-out-bg)" stroke="var(--dt-zone-stroke)" stroke-width="2"/>
+    <text class="dt-zone-title" x="1156" y="48" text-anchor="middle">UDENFOR</text>
+
+    <!-- Animated weather emblem -->
+    <g class="dt-weather-frost" transform="translate(1156, 206)">
+      <path d="M-34,8 C-44,8 -50,0 -50,-9 C-50,-19 -42,-26 -32,-26 C-29,-37 -18,-44 -6,-44 C8,-44 19,-33 21,-19 C32,-19 40,-10 40,1 C40,11 32,19 21,19 L-32,19 C-42,19 -48,14 -34,8 Z" fill="#e0f2fe" stroke="var(--dt-ink)" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M-24,-24 C-20,-32 -12,-36 -4,-36" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+      <g class="dt-snow dt-snow-1"><circle cx="-24" cy="27" r="3.8" fill="#bae6fd" stroke="var(--dt-ink)" stroke-width="1.2"/></g>
+      <g class="dt-snow dt-snow-2"><circle cx="0" cy="34" r="4.4" fill="#e0f2fe" stroke="var(--dt-ink)" stroke-width="1.2"/></g>
+      <g class="dt-snow dt-snow-3"><circle cx="22" cy="25" r="3.5" fill="#7dd3fc" stroke="var(--dt-ink)" stroke-width="1.2"/></g>
+    </g>
+
+    <g class="dt-weather-sun" transform="translate(1156, 206)">
+      <g class="dt-sun-rays">
+        <line x1="0" y1="-38" x2="0" y2="-28" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+        <line x1="0" y1="28" x2="0" y2="38" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+        <line x1="-38" y1="0" x2="-28" y2="0" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+        <line x1="28" y1="0" x2="38" y2="0" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+        <line x1="-27" y1="-27" x2="-19" y2="-19" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+        <line x1="19" y1="19" x2="27" y2="27" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+        <line x1="27" y1="-27" x2="19" y2="-19" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+        <line x1="-19" y1="19" x2="-27" y2="27" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/>
+      </g>
+      <circle cx="0" cy="0" r="21" fill="#fde047" stroke="var(--dt-ink)" stroke-width="2.6"/>
+      <path d="M-9,-7 A12,12 0 0,1 7,-10" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+    </g>
+
+    <g class="dt-weather-mild" transform="translate(1156, 206)">
+      <path d="M-34,-10 Q-10,-24 14,-10 T38,-10" fill="none" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" class="dt-breeze-1"/>
+      <path d="M-38,8 Q-12,-6 12,8 T34,8" fill="none" stroke="#2dd4bf" stroke-width="4" stroke-linecap="round" class="dt-breeze-2"/>
+      <path d="M-24,24 Q-4,14 18,24" fill="none" stroke="#7dd3fc" stroke-width="3.5" stroke-linecap="round" class="dt-breeze-1"/>
+    </g>
+
+    <!-- Attic & EAQI chips (positioned cleanly between top & bottom outdoor ducts!) -->
+    <g class="dt-mini-chip" data-entity-slot="attic_temperature" transform="translate(1076, 266)" style="cursor:pointer">
+      <rect width="160" height="26" rx="13" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
+      <text class="dt-chip-txt" x="80" y="17" text-anchor="middle" data-svg-text="attic">Loftrum \u2014</text>
+    </g>
+    <g class="dt-mini-chip" data-entity-slot="outdoor_air_quality" transform="translate(1076, 450)" style="cursor:pointer">
+      <rect width="160" height="26" rx="13" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
+      <text class="dt-chip-txt" x="80" y="17" text-anchor="middle" data-svg-text="eaqi">Udeluft \u2014</text>
+    </g>
+  </g>
+
+  <!-- ==================== 3. RETRACTING 3D REAR DUCTS (OUTSIDE) & FRONT COLLARS (HOUSE) ==================== -->
+  <ellipse cx="660" cy="488" rx="340" ry="20" fill="rgba(2,6,23,0.26)"/>
+  ${rearPerspectiveDuct(176, uid, "intake")}
+  ${rearPerspectiveDuct(356, uid, "exhaust")}
+
+  <!-- Left horizontal ducts connecting house <-> cabinet -->
+  <g stroke="var(--dt-ink)" stroke-width="2.4">
+    <!-- Top-left Extract pipe (T3) -->
+    <rect x="148" y="150" width="198" height="52" rx="8" fill="url(#${uid}-duct-metal)"/>
+    <line x1="158" y1="159" x2="334" y2="159" stroke="rgba(255,255,255,0.38)" stroke-width="3" stroke-linecap="round"/>
+    <!-- Bottom-left Supply pipe (P2 -> Coil -> T2AH) -->
+    <rect x="148" y="330" width="198" height="52" rx="8" fill="url(#${uid}-duct-metal)"/>
+    <line x1="158" y1="339" x2="334" y2="339" stroke="rgba(255,255,255,0.38)" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- ==================== 4. 2.5D OBLIQUE DANTHERM HCH5 CABINET ==================== -->
   <g filter="url(#${uid}-shadow)">
-    <!-- Outer 2.5D unit chassis -->
-    <rect x="224" y="42" width="512" height="426" rx="34" fill="url(#${uid}-cab)" stroke="var(--dt-ink)" stroke-width="3.2"/>
-    <!-- Specular top bevel -->
-    <path d="M258,48 H702" stroke="rgba(255,255,255,0.52)" stroke-width="4" stroke-linecap="round"/>
-    <!-- Inner cutaway recess -->
-    <rect x="242" y="72" width="476" height="378" rx="24" fill="var(--dt-chamber-bg)" stroke="var(--dt-ink)" stroke-width="2.4"/>
-    <!-- Corner cartoon rivets -->
-    <circle cx="242" cy="58" r="4" fill="#94a3b8" stroke="var(--dt-ink)" stroke-width="1.5"/>
-    <circle cx="718" cy="58" r="4" fill="#94a3b8" stroke="var(--dt-ink)" stroke-width="1.5"/>
-    <circle cx="242" cy="454" r="4" fill="#94a3b8" stroke="var(--dt-ink)" stroke-width="1.5"/>
-    <circle cx="718" cy="454" r="4" fill="#94a3b8" stroke="var(--dt-ink)" stroke-width="1.5"/>
-    <!-- Brand nameplate -->
-    <rect x="382" y="48" width="196" height="22" rx="11" fill="var(--dt-plate-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
-    <text class="dt-brand-plate" x="480" y="63" text-anchor="middle" data-svg-text="unit_name">DANTHERM \xB7 HCH5</text>
+    <!-- 3D Top Bevel Face -->
+    <polygon points="344,78 314,52 966,52 996,78" fill="url(#${uid}-cab-top)" stroke="var(--dt-ink)" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M332,62 H962" stroke="rgba(255,255,255,0.48)" stroke-width="3" stroke-linecap="round"/>
+    <!-- 3D Left Side Face -->
+    <polygon points="344,78 314,52 314,440 344,466" fill="url(#${uid}-cab-side)" stroke="var(--dt-ink)" stroke-width="2.8" stroke-linejoin="round"/>
+    <line x1="328" y1="74" x2="328" y2="442" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>
+    <!-- Main Front Chassis -->
+    <rect x="344" y="78" width="652" height="388" rx="18" fill="url(#${uid}-cab-front)" stroke="var(--dt-ink)" stroke-width="3"/>
+    <!-- Rubber gasket rim around open cutaway -->
+    <rect x="358" y="92" width="624" height="360" rx="17" fill="none" stroke="var(--dt-ink)" stroke-width="3.5" opacity="0.55"/>
+    <!-- Inner Cutaway Cavity -->
+    <rect x="364" y="98" width="612" height="348" rx="14" fill="var(--dt-chamber-bg)" stroke="var(--dt-ink)" stroke-width="2.4"/>
+
+    <!-- 4 corner cabinet fasteners -->
+    <circle cx="355" cy="89" r="3.8" fill="#cbd5e1" stroke="var(--dt-ink)" stroke-width="1.5"/>
+    <circle cx="985" cy="89" r="3.8" fill="#cbd5e1" stroke="var(--dt-ink)" stroke-width="1.5"/>
+    <circle cx="355" cy="455" r="3.8" fill="#cbd5e1" stroke="var(--dt-ink)" stroke-width="1.5"/>
+    <circle cx="985" cy="455" r="3.8" fill="#cbd5e1" stroke="var(--dt-ink)" stroke-width="1.5"/>
+
+    <!-- Brand Nameplate on top lip -->
+    <rect x="556" y="71" width="228" height="24" rx="12" fill="var(--dt-plate-bg)" stroke="var(--dt-ink)" stroke-width="2"/>
+    <text class="dt-brand-plate" x="670" y="87" text-anchor="middle" data-svg-text="unit_name">DANTHERM \xB7 HCH5</text>
+
+    <!-- Inside the Cutaway Cavity -->
+    <g clip-path="url(#${uid}-cab-clip)">
+      <!-- 2.5D perspective cavity floor & right wall -->
+      <polygon points="364,422 946,422 976,446 364,446" fill="var(--dt-chamber-deep)" stroke="rgba(148,163,184,0.16)" stroke-width="1.5"/>
+      <polygon points="946,98 976,98 976,446 946,422" fill="var(--dt-chamber-deep)" stroke="rgba(148,163,184,0.16)" stroke-width="1.5"/>
+      <line x1="380" y1="112" x2="936" y2="112" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
+
+      <!-- ===== AUTHENTIC LOWER BYPASS CHANNEL (underneath the exchanger!) ===== -->
+      <g class="dt-bypass-channel-wrap">
+        <rect x="436" y="384" width="424" height="38" rx="14" fill="var(--dt-chamber-deep)" stroke="var(--dt-ink)" stroke-width="2.4"/>
+        <rect class="dt-bypass-channel-glow" x="438" y="386" width="420" height="34" rx="12" fill="url(#${uid}-air-bypass)"/>
+      </g>
+
+      <!-- Internal service / control module box bottom-left -->
+      <g data-entity-slot="filter_life" style="cursor:pointer">
+        <rect x="372" y="388" width="56" height="46" rx="9" fill="var(--dt-plate-bg)" stroke="var(--dt-ink)" stroke-width="2"/>
+        <circle cx="386" cy="402" r="3" fill="#22c55e"/>
+        <circle cx="397" cy="402" r="3" fill="#38bdf8"/>
+        <text class="dt-micro-lbl" x="400" y="423" text-anchor="middle" data-svg-text="filter_mini">80%</text>
+      </g>
+
+      <!-- Two Slanted 3D Corner Filter Cassettes -->
+      ${slantedFilter3D(422, 174, 24, "Udsugning", "extract")}
+      ${slantedFilter3D(920, 174, -24, "Udeluft", "intake")}
+
+      <!-- ===== AIRFLOW LAYER BEHIND SOLID CORE (always visible in X-Ray mode!) ===== -->
+      <g class="dt-air-under-core">
+        <!-- Blurred thermal fog aura -->
+        <g filter="url(#${uid}-fog)" opacity="0.52">
+          <path class="dt-fog dt-fog-supply" d="${ROUTE_SUPPLY}" fill="none" stroke="url(#${uid}-air-supply)" stroke-width="24" stroke-linecap="round"/>
+          <path class="dt-fog dt-fog-extract dt-route-core" d="${ROUTE_EXTRACT_CORE}" fill="none" stroke="url(#${uid}-air-extract)" stroke-width="24" stroke-linecap="round"/>
+          <path class="dt-fog dt-fog-bypass dt-route-bypass" d="${ROUTE_EXTRACT_BYPASS}" fill="none" stroke="url(#${uid}-air-bypass)" stroke-width="24" stroke-linecap="round"/>
+        </g>
+        <!-- Crisp animated cartoon streamlines -->
+        <g fill="none" stroke-linecap="round">
+          <path class="dt-flow dt-flow-supply" d="${ROUTE_SUPPLY}" stroke="url(#${uid}-air-supply)" stroke-width="11"/>
+          <path class="dt-flow dt-flow-supply dt-flow-wisp" d="${ROUTE_SUPPLY}" stroke="#ffffff" stroke-width="3.6"/>
+
+          <g class="dt-route-core">
+            <path class="dt-flow dt-flow-extract" d="${ROUTE_EXTRACT_CORE}" stroke="url(#${uid}-air-extract)" stroke-width="11"/>
+            <path class="dt-flow dt-flow-extract dt-flow-wisp" d="${ROUTE_EXTRACT_CORE}" stroke="#ffffff" stroke-width="3.6"/>
+          </g>
+
+          <g class="dt-route-bypass">
+            <path class="dt-flow dt-flow-extract" d="${ROUTE_EXTRACT_BYPASS}" stroke="url(#${uid}-air-bypass)" stroke-width="11"/>
+            <path class="dt-flow dt-flow-extract dt-flow-wisp" d="${ROUTE_EXTRACT_BYPASS}" stroke="#fef3c7" stroke-width="3.8"/>
+          </g>
+        </g>
+      </g>
+
+      <!-- ===== CENTRAL 3D HEXAGONAL COUNTER-FLOW HEAT EXCHANGER (CLICK FOR X-RAY!) ===== -->
+      <g class="dt-hx" data-act="toggle-xray" style="cursor:pointer">
+        <title>Tryk p\xE5 varmeveksleren for at skifte mellem massiv kappe og r\xF8ntgen-visning</title>
+        <g class="dt-hx-shell">
+          ${hxSides}
+          ${hxSideEdges}
+          <polygon class="dt-hx-face" points="${CORE_POINTS}" fill="url(#${uid}-hx-core)" stroke="var(--dt-ink)" stroke-width="3" stroke-linejoin="round"/>
+          <g clip-path="url(#${uid}-hx-clip)">
+            ${hxPlates}
+            <polygon points="544,162 668,162 560,346 472,254" fill="rgba(255,255,255,0.12)"/>
+          </g>
+          <polygon points="${CORE_POINTS}" fill="none" stroke="rgba(255,255,255,0.36)" stroke-width="2"/>
+        </g>
+
+        <!-- Authentic HCH5 Port Stickers: P3 top-left, P1 top-right, P2 bottom-left, P4 bottom-right -->
+        <g class="dt-port-badges">
+          <rect x="540" y="174" width="28" height="18" rx="6" fill="rgba(15,23,42,0.72)" stroke="var(--dt-ink)" stroke-width="1.4"/>
+          <text class="dt-port-txt" x="554" y="187" text-anchor="middle">P3</text>
+          <rect x="732" y="174" width="28" height="18" rx="6" fill="rgba(15,23,42,0.72)" stroke="var(--dt-ink)" stroke-width="1.4"/>
+          <text class="dt-port-txt" x="746" y="187" text-anchor="middle">P1</text>
+          <rect x="540" y="316" width="28" height="18" rx="6" fill="rgba(15,23,42,0.72)" stroke="var(--dt-ink)" stroke-width="1.4"/>
+          <text class="dt-port-txt" x="554" y="329" text-anchor="middle">P2</text>
+          <rect x="732" y="316" width="28" height="18" rx="6" fill="rgba(15,23,42,0.72)" stroke="var(--dt-ink)" stroke-width="1.4"/>
+          <text class="dt-port-txt" x="746" y="329" text-anchor="middle">P4</text>
+        </g>
+
+        <!-- X-Ray thermal exchange sparks (visible when X-Ray open & not bypassed!) -->
+        <g class="dt-xray-sparks" transform="translate(650, 254)">
+          <circle cx="0" cy="0" r="68" fill="rgba(253,224,71,0.12)"/>
+          <circle class="dt-spark-ring" cx="0" cy="0" r="64" fill="none" stroke="#fde047" stroke-width="2.8" stroke-dasharray="9 9"/>
+        </g>
+
+        <!-- Frost crystal warning on the cold P4 exhaust corner of the exchanger -->
+        <g class="dt-hx-frost" transform="translate(768, 286)">
+          <g class="dt-hx-frost-inner">
+            <circle cx="0" cy="0" r="18" fill="rgba(56,189,248,0.36)" stroke="#38bdf8" stroke-width="2.2"/>
+            <path d="M0,-12 V12 M-12,0 H12 M-8,-8 L8,8 M8,-8 L-8,8" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="0" cy="0" r="3" fill="#ffffff"/>
+          </g>
+        </g>
+
+        <!-- Center Recovery / Bypass Travel Medallion -->
+        <g class="dt-core-medallion" transform="translate(650, 254)">
+          <circle cx="0" cy="3" r="55" fill="rgba(2,6,23,0.38)"/>
+          <circle cx="0" cy="0" r="55" fill="var(--dt-medallion-bg)" stroke="var(--dt-ink)" stroke-width="2.8"/>
+          <circle cx="0" cy="0" r="47" fill="none" stroke="var(--dt-hx-ring-bg)" stroke-width="5.5"/>
+          <circle class="dt-hx-ring" cx="0" cy="0" r="47" fill="none" stroke="#22c55e" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="220 300" transform="rotate(-90)"/>
+          <text class="dt-hx-pct" data-svg-text="hx_eff" x="0" y="-2" text-anchor="middle">\u2014%</text>
+          <text class="dt-hx-sub" data-svg-text="hx_watts" x="0" y="15" text-anchor="middle">GENVINDING</text>
+          <text class="dt-hx-micro" data-svg-text="hx_micro" x="0" y="29" text-anchor="middle">TRYK \xB7 R\xD8NTGEN</text>
+        </g>
+      </g>
+
+      <!-- Crisp Bypass Channel Label Pill ABOVE the airflow so it is always 100% readable -->
+      <g class="dt-bypass-ch-pill" data-entity-slot="bypass" transform="translate(486, 392)" style="cursor:pointer">
+        <rect width="324" height="22" rx="11" fill="rgba(9,15,29,0.88)" stroke="var(--dt-ink)" stroke-width="1.6"/>
+        <text class="dt-bypass-ch-lbl" x="162" y="14.5" text-anchor="middle" data-svg-text="bypass_channel_lbl">BYPASS-KANAL \xB7 LUKKET</text>
+      </g>
+
+      <!-- ===== TWO AUTHENTIC RIGHT-SIDE 3D TILTED CENTRIFUGAL FANS ===== -->
+      ${tiltedFan3D(856, 196, uid, "supply", "Tilluft", "supply_fan_rpm")}
+      ${tiltedFan3D(874, 330, uid, "extract", "Fraluft", "extract_fan_rpm")}
+
+      <!-- ===== AUTHENTIC MOTORIZED BYPASS DAMPER UNDER THE EXTRACT FAN (ORANGE ACTUATOR!) ===== -->
+      <g class="dt-bypass-unit" data-entity-slot="bypass" transform="translate(874, 404)" style="cursor:pointer">
+        <!-- Damper metal housing frame -->
+        <rect x="-24" y="-16" width="48" height="28" rx="7" fill="var(--dt-plate-bg)" stroke="var(--dt-ink)" stroke-width="2.4"/>
+        <!-- Rotating mechanical blade (90\xB0 vertical = closed, 0\xB0 horizontal = open!) -->
+        <g class="dt-damper-blade">
+          <rect x="-18" y="-4" width="36" height="8" rx="4" fill="#38bdf8" stroke="var(--dt-ink)" stroke-width="2"/>
+          <line x1="-11" y1="-1" x2="11" y2="-1" stroke="rgba(255,255,255,0.7)" stroke-width="1.6" stroke-linecap="round"/>
+        </g>
+        <circle cx="0" cy="0" r="4.5" fill="#f8fafc" stroke="var(--dt-ink)" stroke-width="1.6"/>
+        <!-- Iconic Dantherm orange actuator motor box at the bottom -->
+        <rect x="-18" y="13" width="36" height="13" rx="4" fill="#f97316" stroke="var(--dt-ink)" stroke-width="2"/>
+        <line x1="-10" y1="17" x2="10" y2="17" stroke="rgba(255,255,255,0.55)" stroke-width="1.6" stroke-linecap="round"/>
+        <!-- Spinning gear while damper travels -->
+        <g class="dt-bypass-gear" transform="translate(34, -4)">
+          <g class="dt-bypass-gear-inner">
+            <circle cx="0" cy="0" r="9.5" fill="#fbbf24" stroke="var(--dt-ink)" stroke-width="1.8" stroke-dasharray="4 3"/>
+            <circle cx="0" cy="0" r="3.5" fill="var(--dt-plate-bg)" stroke="var(--dt-ink)" stroke-width="1.4"/>
+          </g>
+        </g>
+      </g>
+    </g>
   </g>
 
-  <!-- ==================== 4. AIR DUCTS & ANIMATED FLOW STREAMS ==================== -->
-  <!-- Duct outer walls (2.5D pipes) -->
-  <g stroke="var(--dt-ink)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
-    <!-- Top-left Intake duct: Outside -> Filter -> Exchanger -->
-    <path d="M60,124 H345 Q388,124 418,162 L442,192 L408,224 L378,188 Q364,172 342,172 H60 Z" fill="url(#${uid}-duct-intake)"/>
-    <!-- Top-right Post-HX duct: Exchanger -> Supply Fan -> Cabinet exit -->
-    <path d="M518,192 L548,162 Q574,124 616,124 H768 V172 H618 Q594,172 578,190 L552,224 Z" fill="url(#${uid}-duct-posthx)"/>
-    <!-- External Supply duct: Afterheat -> House diffuser -->
-    <path d="M884,124 H976 V172 H884 Z" fill="url(#${uid}-duct-supply)"/>
-    <!-- Bottom-right Extract duct: House -> Filter -> Exchanger (y: 356..404) -->
-    <path d="M976,404 H612 Q570,404 540,368 L488,318 L522,286 L574,340 Q588,356 616,356 H976 Z" fill="url(#${uid}-duct-extract)"/>
-    <!-- Bottom-left Exhaust duct: Exchanger -> Extract Fan -> Outside -->
-    <path d="M442,290 L408,324 Q382,356 340,356 H60 V404 H346 Q392,404 422,368 L472,318 Z" fill="url(#${uid}-duct-exhaust)"/>
-    <!-- Bypass arch duct above exchanger -->
-    <path class="dt-bypass-duct" d="M350,126 Q390,82 480,82 Q570,82 610,126 L576,144 Q548,116 480,116 Q412,116 384,144 Z" fill="url(#${uid}-duct-bypass)"/>
+  <!-- ==================== 5. EXTERNAL AIRFLOW OVERLAY OUTSIDE THE CABINET ==================== -->
+  <g class="dt-air-outside" fill="none" stroke-linecap="round">
+    <!-- Left Extract (House -> Cabinet) -->
+    <path class="dt-flow dt-flow-extract" d="M112,176 H344" stroke="url(#${uid}-air-extract)" stroke-width="11"/>
+    <path class="dt-flow dt-flow-extract dt-flow-wisp" d="M112,176 H344" stroke="#ffffff" stroke-width="3.6"/>
+    <!-- Left Supply (Cabinet -> Afterheat -> House) -->
+    <path class="dt-flow dt-flow-supply" d="M344,356 H112" stroke="url(#${uid}-air-supply)" stroke-width="11"/>
+    <path class="dt-flow dt-flow-supply dt-flow-wisp" d="M344,356 H112" stroke="#ffffff" stroke-width="3.6"/>
+    <!-- Right Outdoor Intake (Outside -> Cabinet) -->
+    <path class="dt-flow dt-flow-supply" d="M1168,154 C1105,160 1055,176 996,176" stroke="url(#${uid}-air-supply)" stroke-width="10"/>
+    <path class="dt-flow dt-flow-supply dt-flow-wisp" d="M1168,154 C1105,160 1055,176 996,176" stroke="#ffffff" stroke-width="3.2"/>
+    <!-- Right Exhaust (Cabinet -> Outside) -->
+    <path class="dt-flow dt-flow-extract dt-route-core" d="M996,356 C1055,356 1105,342 1168,334" stroke="url(#${uid}-air-extract)" stroke-width="10"/>
+    <path class="dt-flow dt-flow-extract dt-flow-wisp dt-route-core" d="M996,356 C1055,356 1105,342 1168,334" stroke="#ffffff" stroke-width="3.2"/>
+    <path class="dt-flow dt-flow-extract dt-route-bypass" d="M996,356 C1055,356 1105,342 1168,334" stroke="url(#${uid}-air-bypass)" stroke-width="10"/>
+    <path class="dt-flow dt-flow-extract dt-flow-wisp dt-route-bypass" d="M996,356 C1055,356 1105,342 1168,334" stroke="#fef3c7" stroke-width="3.2"/>
   </g>
 
-  <!-- Gloss highlights on horizontal ducts -->
-  <g fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="3.2" stroke-linecap="round">
-    <line x1="72" y1="133" x2="338" y2="133"/>
-    <line x1="658" y1="133" x2="758" y2="133"/>
-    <line x1="896" y1="133" x2="966" y2="133"/>
-    <line x1="620" y1="365" x2="966" y2="365"/>
-    <line x1="72" y1="365" x2="296" y2="365"/>
-  </g>
-
-  <!-- Animated continuous flow streamlines (DOM-stable CSS keyframes!) -->
-  <g class="dt-flows" fill="none" stroke-linecap="round">
-    <!-- Intake flow (left -> HX) -->
-    <path class="dt-flow dt-flow-supply" d="M68,148 H342 Q378,148 408,182 L442,218" stroke="#e0f2fe" stroke-width="4.5"/>
-    <path class="dt-flow dt-flow-supply dt-flow-alt" d="M68,158 H338 Q372,158 400,190 L432,226" stroke="#bae6fd" stroke-width="2.5"/>
-
-    <!-- Bypass flow (visible when bypass is open/opening) -->
-    <path class="dt-flow dt-flow-bypass" d="M356,136 Q400,98 480,98 Q560,98 604,136" stroke="#ecfeff" stroke-width="4.5"/>
-
-    <!-- Post-HX -> Afterheat -> House flow -->
-    <path class="dt-flow dt-flow-supply" d="M520,218 L558,180 Q584,148 620,148 H762" stroke="#dcfce7" stroke-width="4.5"/>
-    <path class="dt-flow dt-flow-supply" d="M888,148 H992" stroke="#fef3c7" stroke-width="5"/>
-    <path class="dt-flow dt-flow-supply dt-flow-alt" d="M888,158 H986" stroke="#fde68a" stroke-width="2.6"/>
-
-    <!-- House -> Extract -> HX flow -->
-    <path class="dt-flow dt-flow-extract" d="M982,380 H616 Q584,380 558,348 L522,306" stroke="#fce7f3" stroke-width="4.5"/>
-    <path class="dt-flow dt-flow-extract dt-flow-alt" d="M982,390 H612 Q578,390 550,356 L516,314" stroke="#f5d0fe" stroke-width="2.5"/>
-
-    <!-- HX -> Exhaust -> Outside flow -->
-    <path class="dt-flow dt-flow-extract" d="M442,306 L402,350 Q374,380 338,380 H62" stroke="#dbeafe" stroke-width="4.5"/>
-  </g>
-
-  <!-- Diffuser plumes entering the house -->
+  <!-- Warm supply air plumes entering the house -->
   <g class="dt-plumes" fill="none" stroke="#fb923c" stroke-width="3" stroke-linecap="round">
-    <path class="dt-plume-1" d="M982,138 Q1004,126 1024,136"/>
-    <path class="dt-plume-2" d="M984,149 Q1010,149 1034,149"/>
-    <path class="dt-plume-3" d="M982,160 Q1004,172 1024,162"/>
+    <path class="dt-plume-1" d="M116,346 Q94,335 76,344"/>
+    <path class="dt-plume-2" d="M114,356 Q88,356 68,356"/>
+    <path class="dt-plume-3" d="M116,366 Q94,377 76,368"/>
   </g>
 
-  <!-- ==================== 5. PLEATED FILTERS ==================== -->
-  ${pleatedFilter(260, 114, 30, 68, "intake")}
-  ${pleatedFilter(670, 346, 30, 68, "extract")}
-
-  <!-- ==================== 6. CENTRAL DIAMOND HEAT EXCHANGER ==================== -->
-  <g class="dt-hx" data-entity-slot="supply_recovery" style="cursor:pointer">
-    <!-- Outer diamond housing -->
-    <polygon points="480,148 592,260 480,372 368,260" fill="url(#${uid}-hx-core)" stroke="var(--dt-ink)" stroke-width="3.2" stroke-linejoin="round"/>
-    <!-- Internal cross-flow heat exchanger plates -->
-    <g clip-path="url(#${uid}-hx-clip)">
-      ${hxPlates.join("")}
-      <!-- Glossy glass diagonal shine -->
-      <polygon points="480,156 544,220 436,328 376,260" fill="rgba(255,255,255,0.12)"/>
-    </g>
-    <!-- Inner frame line -->
-    <polygon points="480,158 582,260 480,362 378,260" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2"/>
-
-    <!-- Frost crystal alert overlay on cold corner of exchanger -->
-    <g class="dt-hx-frost" transform="translate(414, 294)">
-      <g class="dt-hx-frost-inner">
-        <circle cx="0" cy="0" r="18" fill="rgba(56,189,248,0.34)" stroke="#38bdf8" stroke-width="2.2"/>
-        <path d="M0,-12 V12 M-12,0 H12 M-8,-8 L8,8 M8,-8 L-8,8" stroke="#e0f2fe" stroke-width="2.4" stroke-linecap="round"/>
-        <circle cx="0" cy="0" r="3" fill="#ffffff"/>
-      </g>
-    </g>
-
-    <!-- Center recovery medallion -->
-    <g transform="translate(480, 260)">
-      <circle cx="0" cy="3" r="46" fill="rgba(2,6,23,0.32)"/>
-      <circle cx="0" cy="0" r="46" fill="var(--dt-medallion-bg)" stroke="var(--dt-ink)" stroke-width="2.8"/>
-      <circle cx="0" cy="0" r="39" fill="none" stroke="var(--dt-hx-ring-bg)" stroke-width="5"/>
-      <circle class="dt-hx-ring" cx="0" cy="0" r="39" fill="none" stroke="#22c55e" stroke-width="5" stroke-linecap="round" stroke-dasharray="180 260" transform="rotate(-90)"/>
-      <text class="dt-hx-pct" data-svg-text="hx_eff" x="0" y="-2" text-anchor="middle">\u2014%</text>
-      <text class="dt-hx-sub" data-svg-text="hx_watts" x="0" y="15" text-anchor="middle">GENVINDING</text>
-      <text class="dt-hx-micro" x="0" y="28" text-anchor="middle">VEKSLER</text>
-    </g>
-  </g>
-
-  <!-- ==================== 7. MECHANICAL BYPASS DAMPER ==================== -->
-  <g class="dt-bypass-unit" data-entity-slot="bypass" transform="translate(480, 100)" style="cursor:pointer">
-    <!-- Damper pivot housing -->
-    <circle cx="0" cy="0" r="16" fill="var(--dt-plate-bg)" stroke="var(--dt-ink)" stroke-width="2.2"/>
-    <!-- Rotating mechanical damper blade -->
-    <g class="dt-damper-blade">
-      <rect x="-26" y="-4.5" width="52" height="9" rx="4.5" fill="#38bdf8" stroke="var(--dt-ink)" stroke-width="2"/>
-      <line x1="-18" y1="-1.5" x2="18" y2="-1.5" stroke="rgba(255,255,255,0.65)" stroke-width="1.6" stroke-linecap="round"/>
-    </g>
-    <!-- Traveling gear indicator (spins while bypass opens/closes) -->
-    <g class="dt-bypass-gear" transform="translate(34, -2)">
-      <g class="dt-bypass-gear-inner">
-        <circle cx="0" cy="0" r="9" fill="#fbbf24" stroke="var(--dt-ink)" stroke-width="1.8" stroke-dasharray="4 3"/>
-        <circle cx="0" cy="0" r="3.5" fill="var(--dt-plate-bg)" stroke="var(--dt-ink)" stroke-width="1.4"/>
-      </g>
-    </g>
-    <circle cx="0" cy="0" r="5" fill="#f8fafc" stroke="var(--dt-ink)" stroke-width="1.8"/>
-  </g>
-  <!-- Bypass status pill -->
-  <g class="dt-mini-chip dt-bypass-chip" data-entity-slot="bypass" transform="translate(402, 121)" style="cursor:pointer">
-    <rect width="156" height="24" rx="12" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
-    <text class="dt-chip-txt" x="78" y="16" text-anchor="middle" data-svg-text="bypass_status">Bypass \xB7 Lukket</text>
-  </g>
-
-  <!-- ==================== 8. TWO 2.5D CENTRIFUGAL FANS ==================== -->
-  ${fanRotor(620, 148, 36, uid, "supply")}
-  ${fanRotor(340, 380, 36, uid, "extract")}
-
-  <!-- Fan speed readouts -->
-  <g class="dt-mini-chip" data-entity-slot="supply_fan_rpm" transform="translate(556, 200)" style="cursor:pointer">
-    <rect width="128" height="24" rx="12" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
-    <text class="dt-chip-txt" x="64" y="16" text-anchor="middle" data-svg-text="fan_supply">Indbl. \u2014</text>
-  </g>
-  <g class="dt-mini-chip" data-entity-slot="extract_fan_rpm" transform="translate(276, 428)" style="cursor:pointer">
-    <rect width="128" height="24" rx="12" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
-    <text class="dt-chip-txt" x="64" y="16" text-anchor="middle" data-svg-text="fan_extract">Udsug. \u2014</text>
-  </g>
-
-  <!-- ==================== 9. EXTERNAL WATER AFTERHEAT COIL ==================== -->
+  <!-- ==================== 6. LEFT-SIDE EXTERNAL WATER AFTERHEAT COIL (AUTHENTIC POSITION!) ==================== -->
   ${showAfterheat ? `
   <g class="dt-afterheat-unit">
-    <!-- Radiant heat glow behind coil when heating -->
-    <ellipse class="dt-heat-aura" cx="826" cy="148" rx="76" ry="56" fill="url(#${uid}-heat-glow)"/>
+    <ellipse class="dt-heat-aura" cx="232" cy="356" rx="68" ry="68" fill="url(#${uid}-heat-glow)"/>
 
     ${showWater ? `
-    <!-- Copper flow & return pipes running below the coil -->
+    <!-- Copper Flow (left) & Return (right) pipes dropping down below coil -->
     <g stroke="var(--dt-ink)" stroke-width="2.2">
-      <!-- Flow (hot red) pipe -->
-      <rect x="790" y="186" width="16" height="104" rx="6" fill="url(#${uid}-copper-hot)"/>
-      <!-- Return (cooler blue) pipe -->
-      <rect x="846" y="186" width="16" height="104" rx="6" fill="url(#${uid}-copper-ret)"/>
+      <rect x="201" y="408" width="14" height="92" rx="5" fill="#ef4444"/>
+      <rect x="249" y="408" width="14" height="92" rx="5" fill="#3b82f6"/>
     </g>
-    <!-- Animated water beads inside pipes -->
-    <path class="dt-water-flow dt-water-up" d="M798,284 V194" fill="none" stroke="#fef2f2" stroke-width="3.6" stroke-linecap="round"/>
-    <path class="dt-water-flow dt-water-down" d="M854,194 V284" fill="none" stroke="#dbeafe" stroke-width="3.6" stroke-linecap="round"/>
+    <path class="dt-water-flow dt-water-up" d="M208,494 V412" fill="none" stroke="#fef2f2" stroke-width="3.4" stroke-linecap="round"/>
+    <path class="dt-water-flow dt-water-down" d="M256,412 V494" fill="none" stroke="#dbeafe" stroke-width="3.4" stroke-linecap="round"/>
 
     <!-- Motorized 0-10V / Shelly valve actuator on flow pipe -->
-    <g class="dt-valve-actuator" data-entity-slot="afterheat_valve" transform="translate(798, 256)" style="cursor:pointer">
-      <circle cx="0" cy="0" r="17" fill="#1e293b" stroke="var(--dt-ink)" stroke-width="2.2"/>
-      <circle class="dt-valve-pulse-ring" cx="0" cy="0" r="21" fill="none" stroke="#fb923c" stroke-width="2.6"/>
-      <circle cx="0" cy="0" r="11" fill="#f97316" stroke="var(--dt-ink)" stroke-width="1.6"/>
-      <text class="dt-valve-pct-mini" data-svg-text="valve_mini" x="0" y="3.5" text-anchor="middle">\u2014%</text>
+    <g class="dt-valve-actuator" data-entity-slot="afterheat_valve" transform="translate(208, 456)" style="cursor:pointer">
+      <circle cx="0" cy="0" r="16" fill="#1e293b" stroke="var(--dt-ink)" stroke-width="2.2"/>
+      <circle class="dt-valve-pulse-ring" cx="0" cy="0" r="20" fill="none" stroke="#fb923c" stroke-width="2.6"/>
+      <circle cx="0" cy="0" r="10.5" fill="#f97316" stroke="var(--dt-ink)" stroke-width="1.6"/>
+      <text class="dt-valve-pct-mini" data-svg-text="valve_mini" x="0" y="3.2" text-anchor="middle">\u2014%</text>
     </g>
 
-    <!-- Water Flow & Return pills -->
-    <g class="dt-mini-chip dt-water-chip-hot" data-entity-slot="water_flow" transform="translate(746, 294)" style="cursor:pointer">
-      <rect width="78" height="26" rx="13" fill="var(--dt-chip-bg)" stroke="#ef4444" stroke-width="2"/>
-      <text class="dt-chip-txt" x="39" y="17" text-anchor="middle" data-svg-text="water_flow">Frem \u2014</text>
+    <!-- Water Flow, Return & Delta chips -->
+    <g class="dt-mini-chip" data-entity-slot="water_flow" transform="translate(132, 496)" style="cursor:pointer">
+      <rect width="88" height="25" rx="12.5" fill="var(--dt-chip-bg)" stroke="#ef4444" stroke-width="2"/>
+      <text class="dt-chip-txt" x="44" y="16.5" text-anchor="middle" data-svg-text="water_flow">Frem \u2014</text>
     </g>
-    <g class="dt-mini-chip dt-water-chip-ret" data-entity-slot="water_return" transform="translate(830, 294)" style="cursor:pointer">
-      <rect width="78" height="26" rx="13" fill="var(--dt-chip-bg)" stroke="#3b82f6" stroke-width="2"/>
-      <text class="dt-chip-txt" x="39" y="17" text-anchor="middle" data-svg-text="water_return">Retur \u2014</text>
+    <g class="dt-mini-chip" data-entity-slot="water_return" transform="translate(226, 496)" style="cursor:pointer">
+      <rect width="88" height="25" rx="12.5" fill="var(--dt-chip-bg)" stroke="#3b82f6" stroke-width="2"/>
+      <text class="dt-chip-txt" x="44" y="16.5" text-anchor="middle" data-svg-text="water_return">Retur \u2014</text>
     </g>
     ` : ""}
 
-    <!-- Coil housing box -->
+    <!-- Water Coil Box sitting directly on the P2 -> T2AH supply duct -->
     <g data-entity-slot="afterheat_climate" style="cursor:pointer">
-      <rect x="762" y="104" width="128" height="88" rx="18" fill="url(#${uid}-cab)" stroke="var(--dt-ink)" stroke-width="2.8"/>
-      <rect x="772" y="114" width="108" height="68" rx="12" fill="var(--dt-chamber-deep)" stroke="var(--dt-ink)" stroke-width="2"/>
-      <!-- Serpentine copper coil fins -->
-      <g class="dt-coil-fins" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M786,174 V126 Q786,120 794,120 Q802,120 802,126 V168 Q802,174 810,174 Q818,174 818,168 V126 Q818,120 826,120 Q834,120 834,126 V168 Q834,174 842,174 Q850,174 850,168 V126 Q850,120 858,120 Q866,120 866,126 V174" stroke="var(--dt-ink)" stroke-width="9"/>
-        <path class="dt-coil-tube" d="M786,174 V126 Q786,120 794,120 Q802,120 802,126 V168 Q802,174 810,174 Q818,174 818,168 V126 Q818,120 826,120 Q834,120 834,126 V168 Q834,174 842,174 Q850,174 850,168 V126 Q850,120 858,120 Q866,120 866,126 V174" stroke="#f97316" stroke-width="5.2"/>
-        <path class="dt-coil-shine" d="M786,170 V128 M818,166 V128 M850,166 V128" stroke="rgba(255,255,255,0.45)" stroke-width="1.8"/>
+      <rect x="184" y="296" width="96" height="120" rx="16" fill="url(#${uid}-cab-front)" stroke="var(--dt-ink)" stroke-width="2.8"/>
+      <rect x="193" y="305" width="78" height="102" rx="10" fill="var(--dt-chamber-deep)" stroke="var(--dt-ink)" stroke-width="2"/>
+      <!-- Aluminum fins -->
+      <g stroke="rgba(148,163,184,0.34)" stroke-width="1.6">
+        <line x1="198" y1="322" x2="266" y2="322"/><line x1="198" y1="336" x2="266" y2="336"/>
+        <line x1="198" y1="350" x2="266" y2="350"/><line x1="198" y1="364" x2="266" y2="364"/>
+        <line x1="198" y1="378" x2="266" y2="378"/><line x1="198" y1="392" x2="266" y2="392"/>
       </g>
-      <!-- Label plate above coil -->
-      <rect x="774" y="84" width="104" height="22" rx="11" fill="var(--dt-plate-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
-      <text class="dt-brand-plate" x="826" y="99" text-anchor="middle">EFTERVARME</text>
+      <!-- Serpentine Copper Coil with live hot->cool water gradient -->
+      <path d="${coilSerpentine}" fill="none" stroke="var(--dt-ink)" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="dt-coil-tube" d="${coilSerpentine}" fill="none" stroke="url(#${uid}-water-coil)" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="dt-water-flow dt-water-up" d="${coilSerpentine}" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+
+      <!-- Coil nameplate -->
+      <rect x="184" y="278" width="96" height="22" rx="11" fill="var(--dt-plate-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
+      <text class="dt-brand-plate" x="232" y="293" text-anchor="middle">EFTERVARME</text>
     </g>
 
-    <!-- Frost lock shield + frost sensor pill -->
-    <g class="dt-frost-shield" data-entity-slot="afterheat_frost" transform="translate(826, 208)" style="cursor:pointer">
-      <rect x="-56" y="0" width="112" height="22" rx="11" fill="#0ea5e9" stroke="var(--dt-ink)" stroke-width="1.8"/>
-      <text class="dt-shield-txt" x="0" y="14.5" text-anchor="middle" data-svg-text="frost_pin">\u2744 Frostf\xF8ler \u2014</text>
+    <!-- Frost Sensor Pin & Frost Lock Shield above Coil (clean separation from T2!) -->
+    <g class="dt-frost-shield" data-entity-slot="afterheat_frost" transform="translate(222, 224)" style="cursor:pointer">
+      <line x1="10" y1="22" x2="10" y2="56" stroke="var(--dt-ink)" stroke-width="2.2"/>
+      <rect x="-56" y="0" width="112" height="23" rx="11.5" fill="#0ea5e9" stroke="var(--dt-ink)" stroke-width="1.8"/>
+      <text class="dt-shield-txt" x="0" y="15" text-anchor="middle" data-svg-text="frost_pin">\u2744 Frostf\xF8ler \u2014</text>
+    </g>
+
+    <!-- Measured T2 Sensor Pin on the supply duct between Unit (P2) and Coil! -->
+    <g class="dt-t2-pin" data-entity-slot="afterheat_before" transform="translate(322, 330)" style="cursor:pointer">
+      <line x1="0" y1="0" x2="0" y2="-44" stroke="var(--dt-ink)" stroke-width="2.2"/>
+      <circle cx="0" cy="0" r="5" fill="#14b8a6" stroke="var(--dt-ink)" stroke-width="1.8"/>
+      <rect x="-40" y="-86" width="80" height="42" rx="11" fill="#0d9488" stroke="var(--dt-ink)" stroke-width="2"/>
+      <text class="dt-pill-lbl" x="0" y="-72" text-anchor="middle">T2 \xB7 M\xC5LT</text>
+      <text class="dt-t2-val" data-svg-text="t_before" x="0" y="-52" text-anchor="middle">\u2014</text>
     </g>
   </g>
   ` : ""}
 
-  <!-- ==================== 10. CLICKABLE THERMAL SENSOR PILLS ==================== -->
-  ${pillBadge(34, 62, 148, 52, "t_outdoor", "UDELUFT", "\u2014", "cold", "outdoor_temperature")}
-  ${pillBadge(574, 238, 146, 52, "t_before", "EFTER VEKSLER", "\u2014", "teal", "afterheat_before")}
-  ${pillBadge(938, 62, 148, 52, "t_supply", "IND I HUSET", "\u2014", "warm", "supply_temperature", "t_lift")}
-  ${pillBadge(938, 358, 148, 52, "t_extract", "FRA HUSET", "\u2014", "extract", "extract_temperature")}
-  ${pillBadge(34, 358, 148, 52, "t_exhaust", "AFKAST", "\u2014", "exhaust", "exhaust_temperature")}
+  <!-- ==================== 7. FOUR AUTHENTIC THERMAL SENSOR PORT PILLS ==================== -->
+  ${pillBadge(24, 72, 160, 54, "t_extract", "UDSUGNING \xB7 T3", "\u2014", "extract", "extract_temperature")}
+  ${pillBadge(24, 384, 160, 58, "t_supply", "INDBL\xC6SNING \xB7 T2AH", "\u2014", "warm", "supply_temperature", "t_lift")}
+  ${pillBadge(1076, 72, 160, 54, "t_outdoor", "UDELUFT \xB7 T1", "\u2014", "cold", "outdoor_temperature")}
+  ${pillBadge(1076, 384, 160, 54, "t_exhaust", "AFKAST \xB7 T4", "\u2014", "exhaust", "exhaust_temperature")}
 
-  <!-- Filter life badge inside cabinet bottom-right -->
-  <g class="dt-mini-chip" data-entity-slot="filter_life" transform="translate(566, 428)" style="cursor:pointer">
-    <rect width="140" height="24" rx="12" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="1.8"/>
-    <text class="dt-chip-txt" x="70" y="16" text-anchor="middle" data-svg-text="filter_badge">Filter \u2014</text>
-  </g>
-
-  <!-- ==================== 11. BOTTOM BUS: RASPBERRY PI <-> RS485 <-> HAC1 ==================== -->
+  <!-- ==================== 8. BOTTOM CONTROL BUS: HAC1/SHELLY <-> RS485 <-> RASPBERRY PI ==================== -->
   ${showBus ? `
-  <g class="dt-bus-bar" transform="translate(0, 502)">
-    <!-- RS485 cable -->
-    <path d="M440,28 H680" stroke="var(--dt-ink)" stroke-width="7" stroke-linecap="round"/>
-    <path class="dt-rs485-wire" d="M440,28 H680" stroke="#22c55e" stroke-width="3.2" stroke-linecap="round"/>
-    <path class="dt-rs485-pulse" d="M444,28 H676" stroke="#dcfce7" stroke-width="3.4" stroke-linecap="round"/>
+  <g class="dt-bus-bar" transform="translate(0, 540)">
+    <!-- Control wire from HAC1/Shelly up to Afterheat Valve -->
+    ${showAfterheat ? `<path d="M208,-42 V28 H348" fill="none" stroke="var(--dt-ink)" stroke-width="3" stroke-dasharray="5 5" opacity="0.5"/>` : ""}
+    <!-- RS485 data bus cable -->
+    <path d="M610,32 H802" stroke="var(--dt-ink)" stroke-width="7" stroke-linecap="round"/>
+    <path class="dt-rs485-wire" d="M610,32 H802" stroke="#22c55e" stroke-width="3.2" stroke-linecap="round"/>
+    <path class="dt-rs485-pulse" d="M614,32 H798" stroke="#dcfce7" stroke-width="3.6" stroke-linecap="round"/>
 
-    <!-- Wire from HAC1 up to Afterheat Valve -->
-    ${showAfterheat ? `<path d="M798,6 V-185" fill="none" stroke="var(--dt-ink)" stroke-width="3" stroke-dasharray="5 5" opacity="0.45"/>` : ""}
-
-    <!-- Raspberry Pi cute cartoon board -->
-    <g class="dt-pi-box" data-entity-slot="active_master" transform="translate(232, 4)" style="cursor:pointer">
-      <rect width="210" height="48" rx="14" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="2.2"/>
-      <!-- Mini green PCB -->
-      <rect x="10" y="10" width="34" height="28" rx="5" fill="#16a34a" stroke="var(--dt-ink)" stroke-width="1.8"/>
-      <rect x="19" y="17" width="12" height="12" rx="2" fill="#334155" stroke="var(--dt-ink)" stroke-width="1.2"/>
-      <circle class="dt-pi-led" cx="37" cy="16" r="3" fill="#4ade80"/>
-      <text class="dt-bus-title" x="54" y="23">Raspberry Pi</text>
-      <text class="dt-bus-sub" x="54" y="38" data-svg-text="bus_master">Master: \u2014</text>
+    <!-- HAC1 + Shelly module (left, near afterheat coil) -->
+    <g class="dt-hac1-box" data-entity-slot="afterheat_climate" transform="translate(342, 6)" style="cursor:pointer">
+      <rect width="272" height="52" rx="15" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="2.2"/>
+      <rect x="10" y="11" width="36" height="30" rx="6" fill="#475569" stroke="var(--dt-ink)" stroke-width="1.8"/>
+      <rect x="15" y="16" width="26" height="10" rx="2" fill="#38bdf8" stroke="var(--dt-ink)" stroke-width="1.2"/>
+      <circle cx="21" cy="34" r="2.6" fill="#fb923c"/>
+      <circle cx="30" cy="34" r="2.6" fill="#22c55e"/>
+      <text class="dt-bus-title" x="56" y="25">HAC1 \xB7 Eftervarme</text>
+      <text class="dt-bus-sub" x="56" y="41" data-svg-text="bus_hac1">Ventil \u2014</text>
     </g>
 
-    <!-- RS485 pill in the center -->
-    <g class="dt-rs485-pill" data-entity-slot="rs485_healthy" transform="translate(490, 12)" style="cursor:pointer">
-      <rect width="140" height="32" rx="16" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="2"/>
+    <!-- RS485 health badge in the center -->
+    <g class="dt-rs485-pill" data-entity-slot="rs485_healthy" transform="translate(640, 16)" style="cursor:pointer">
+      <rect width="136" height="32" rx="16" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="2"/>
       <circle class="dt-rs485-dot" cx="18" cy="16" r="5" fill="#22c55e"/>
-      <text class="dt-chip-txt" x="78" y="20" text-anchor="middle" data-svg-text="bus_rs485">RS485 \xB7 \u2014</text>
+      <text class="dt-chip-txt" x="76" y="20" text-anchor="middle" data-svg-text="bus_rs485">RS485 \xB7 \u2014</text>
     </g>
 
-    <!-- HAC1 + Shelly module -->
-    <g class="dt-hac1-box" data-entity-slot="afterheat_climate" transform="translate(678, 4)" style="cursor:pointer">
-      <rect width="210" height="48" rx="14" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="2.2"/>
-      <rect x="10" y="10" width="34" height="28" rx="6" fill="#475569" stroke="var(--dt-ink)" stroke-width="1.8"/>
-      <rect x="15" y="15" width="24" height="10" rx="2" fill="#38bdf8" stroke="var(--dt-ink)" stroke-width="1.2"/>
-      <circle cx="20" cy="32" r="2.4" fill="#fb923c"/>
-      <circle cx="28" cy="32" r="2.4" fill="#22c55e"/>
-      <text class="dt-bus-title" x="54" y="23">HAC1 \xB7 Eftervarme</text>
-      <text class="dt-bus-sub" x="54" y="38" data-svg-text="bus_hac1">Ventil \u2014</text>
+    <!-- Raspberry Pi controller board (right) -->
+    <g class="dt-pi-box" data-entity-slot="active_master" transform="translate(798, 6)" style="cursor:pointer">
+      <rect width="234" height="52" rx="15" fill="var(--dt-chip-bg)" stroke="var(--dt-ink)" stroke-width="2.2"/>
+      <rect x="10" y="11" width="36" height="30" rx="5" fill="#16a34a" stroke="var(--dt-ink)" stroke-width="1.8"/>
+      <rect x="19" y="18" width="13" height="13" rx="2" fill="#334155" stroke="var(--dt-ink)" stroke-width="1.2"/>
+      <circle class="dt-pi-led" cx="38" cy="17" r="3.2" fill="#4ade80"/>
+      <text class="dt-bus-title" x="56" y="25">Raspberry Pi</text>
+      <text class="dt-bus-sub" x="56" y="41" data-svg-text="bus_master">Master: \u2014</text>
     </g>
   </g>
   ` : ""}
@@ -109306,18 +109507,18 @@ function renderUsagePanel(stats, snap2, ui) {
     <div class="dt-usage-wrap">${chartSvg}</div>`;
 }
 function renderAirSparkline(rows2, key2, limit, color, unit) {
-  const pts = (rows2 || []).filter((r) => Number.isFinite(r[key2]));
-  if (pts.length < 4) return `<div class="dt-spark-empty">Indsamler timehistorik\u2026</div>`;
+  const pts2 = (rows2 || []).filter((r) => Number.isFinite(r[key2]));
+  if (pts2.length < 4) return `<div class="dt-spark-empty">Indsamler timehistorik\u2026</div>`;
   const W3 = 540;
   const H6 = 84;
-  const lo = Math.min(...pts.map((r) => r[key2]), limit) * 0.93;
-  const hi2 = Math.max(...pts.map((r) => r[key2]), limit) * 1.05;
-  const t0 = pts[0].start;
-  const t12 = pts[pts.length - 1].start;
+  const lo = Math.min(...pts2.map((r) => r[key2]), limit) * 0.93;
+  const hi2 = Math.max(...pts2.map((r) => r[key2]), limit) * 1.05;
+  const t0 = pts2[0].start;
+  const t12 = pts2[pts2.length - 1].start;
   const x2 = (t) => (t - t0) / (t12 - t0 || 1) * W3;
   const y = (v) => H6 - 6 - (v - lo) / (hi2 - lo || 1) * (H6 - 12);
-  const d = pts.map((r, i) => `${i ? "L" : "M"}${x2(r.start).toFixed(1)},${y(r[key2]).toFixed(1)}`).join("");
-  const top = pts.reduce((a, r) => r[key2] > a[key2] ? r : a, pts[0]);
+  const d = pts2.map((r, i) => `${i ? "L" : "M"}${x2(r.start).toFixed(1)},${y(r[key2]).toFixed(1)}`).join("");
+  const top = pts2.reduce((a, r) => r[key2] > a[key2] ? r : a, pts2[0]);
   const topDate = new Date(top.start);
   const ly = y(limit).toFixed(1);
   return `
@@ -109332,23 +109533,23 @@ function renderAirSparkline(rows2, key2, limit, color, unit) {
     <div class="dt-spark-cap">Seneste 48 timer \xB7 h\xF8jest <strong>${fmt19(top[key2])} ${unit}</strong> (${topDate.toLocaleDateString("da-DK", { weekday: "short" })} kl. ${topDate.getHours()})</div>`;
 }
 function renderTempsChart(temps, liveTemps) {
-  const pts = (temps || []).filter((r) => Number.isFinite(r.supply) || Number.isFinite(r.extract));
-  if (pts.length < 6) {
+  const pts2 = (temps || []).filter((r) => Number.isFinite(r.supply) || Number.isFinite(r.extract));
+  if (pts2.length < 6) {
     return `<div class="dt-panel-head"><div><h3>Temperaturrejse (7 dage)</h3><p class="dt-panel-sub">Henter temperaturhistorik\u2026</p></div></div>`;
   }
-  const active2 = TEMP_LINES.filter(([k]) => pts.some((r) => Number.isFinite(r[k])));
-  const all = pts.flatMap((r) => active2.map(([k]) => r[k])).filter(Number.isFinite);
+  const active2 = TEMP_LINES.filter(([k]) => pts2.some((r) => Number.isFinite(r[k])));
+  const all = pts2.flatMap((r) => active2.map(([k]) => r[k])).filter(Number.isFinite);
   const lo = Math.floor(Math.min(...all) / 5) * 5;
   const hi2 = Math.ceil(Math.max(...all) / 5) * 5;
   const W3 = 720;
   const H6 = 228;
-  const t0 = pts[0].start;
-  const t12 = pts[pts.length - 1].start;
+  const t0 = pts2[0].start;
+  const t12 = pts2[pts2.length - 1].start;
   const x2 = (t) => (t - t0) / (t12 - t0 || 1) * W3;
   const y = (v) => H6 - (v - lo) / (hi2 - lo || 1) * H6;
   const linePath = (k) => {
     let pen = false;
-    return pts.map((r) => {
+    return pts2.map((r) => {
       if (!Number.isFinite(r[k])) {
         pen = false;
         return "";
@@ -109359,7 +109560,7 @@ function renderTempsChart(temps, liveTemps) {
     }).join("");
   };
   const bandPath = (kA, kB) => {
-    const valid3 = pts.filter((r) => Number.isFinite(r[kA]) && Number.isFinite(r[kB]));
+    const valid3 = pts2.filter((r) => Number.isFinite(r[kA]) && Number.isFinite(r[kB]));
     if (valid3.length < 3) return "";
     const top = valid3.map((r, i) => `${i ? "L" : "M"}${x2(r.start).toFixed(1)},${y(r[kB]).toFixed(1)}`).join("");
     const bot = valid3.slice().reverse().map((r) => `L${x2(r.start).toFixed(1)},${y(r[kA]).toFixed(1)}`).join("");
@@ -109368,7 +109569,7 @@ function renderTempsChart(temps, liveTemps) {
   const grid = [];
   for (let v = lo; v <= hi2; v += 5) grid.push(v);
   const days = [];
-  for (const r of pts) {
+  for (const r of pts2) {
     if (new Date(r.start).getHours() === 0) days.push(r.start);
   }
   const freeBand = bandPath("outdoor", "before");
@@ -109463,9 +109664,11 @@ var DANTHERM_STUDIO_CSS = `
   --dt-shadow: 0 12px 30px -14px rgba(2, 6, 23, 0.65), 0 3px 0 rgba(2, 6, 23, 0.55);
   --dt-btn-bg: rgba(255, 255, 255, 0.07);
   --dt-btn-hover: rgba(255, 255, 255, 0.13);
+  --dt-cab-bevel-hi: #64748b;
   --dt-cab-top: #475569;
   --dt-cab-mid: #334155;
   --dt-cab-bot: #1e293b;
+  --dt-fan-drum-back: #0b1322;
   --dt-chamber-bg: #0f172a;
   --dt-chamber-deep: #090f1d;
   --dt-plate-bg: #1e293b;
@@ -109479,18 +109682,21 @@ var DANTHERM_STUDIO_CSS = `
   --dt-in-bot: rgba(168, 85, 247, 0.12);
   --dt-house-fill: #1e293b;
   --dt-filter-bg: #e0f2fe;
+  --dt-filter-top: #bae6fd;
+  --dt-filter-side: #7dd3fc;
   --dt-filter-stroke: #0284c7;
   --dt-good: #22c55e;
   --dt-warn: #f59e0b;
   --dt-bad: #ef4444;
   --dt-cold: #38bdf8;
   --dt-hot: #f97316;
-  --dt-fan-s-dur: 1.8s;
-  --dt-fan-e-dur: 1.8s;
+  --dt-fan-s-dur: 1.5s;
+  --dt-fan-e-dur: 1.5s;
   --dt-supply-dur: 1.4s;
   --dt-extract-dur: 1.4s;
-  --dt-bypass-deg: 0deg;
+  --dt-bypass-deg: 90deg;
   --dt-bypass-open: 0;
+  --dt-core-share: 1;
   --dt-heat-glow: 0;
   color: var(--dt-text);
 }
@@ -109506,9 +109712,11 @@ var DANTHERM_STUDIO_CSS = `
   --dt-shadow: 0 10px 24px -14px rgba(15, 23, 42, 0.24), 0 3px 0 rgba(30, 41, 59, 0.14);
   --dt-btn-bg: #f1f5f9;
   --dt-btn-hover: #e2e8f0;
+  --dt-cab-bevel-hi: #f1f5f9;
   --dt-cab-top: #e2e8f0;
   --dt-cab-mid: #cbd5e1;
   --dt-cab-bot: #94a3b8;
+  --dt-fan-drum-back: #0f172a;
   --dt-chamber-bg: #1e293b;
   --dt-chamber-deep: #0f172a;
   --dt-plate-bg: #ffffff;
@@ -109832,8 +110040,85 @@ var DANTHERM_STUDIO_CSS = `
 
 /* ==================== 2. CUTAWAY MACHINE PANEL ==================== */
 .dt-unit-panel {
-  padding: 16px 16px 14px;
+  padding: 16px 16px 16px;
 }
+
+.dt-stage-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.dt-stage-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 850;
+  color: var(--dt-muted);
+}
+
+.dt-sim-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  background: #fbbf24;
+  color: #451a03;
+  border: 1.5px solid var(--dt-ink);
+}
+.dt-sim-badge[hidden] { display: none; }
+
+.dt-stage-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dt-tool-btn {
+  appearance: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--dt-text);
+  background: var(--dt-btn-bg);
+  border: 1.8px solid var(--dt-ink);
+  border-radius: 11px;
+  padding: 5px 10px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--dt-ink);
+  transition: transform 0.1s ease, background-color 0.15s ease;
+}
+.dt-tool-btn:hover { background: var(--dt-btn-hover); transform: translateY(-1px); }
+.dt-tool-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--dt-ink); }
+.dt-tool-btn.is-on { background: #38bdf8; color: #082f49; }
+.dt-tool-btn.is-sim { background: #fbbf24; color: #451a03; }
+
+.dt-readbacks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.dt-rb {
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--dt-panel-soft);
+  border: 2px solid var(--dt-ink);
+  box-shadow: 0 2px 0 rgba(9, 16, 29, 0.35);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.dt-rb:hover { transform: translateY(-1px); }
+.dt-rb small { display: block; font-size: 11px; font-weight: 750; color: var(--dt-muted); }
+.dt-rb strong { display: block; font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.dt-rb em { display: block; font-style: normal; font-size: 11.5px; color: var(--dt-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt-rb.is-hot { border-color: #f97316; }
+.dt-rb.is-cool { border-color: #38bdf8; }
 
 .dt-alert-strip {
   display: flex;
@@ -109867,20 +110152,27 @@ var DANTHERM_STUDIO_CSS = `
 }
 
 /* SVG typography */
-.dt-zone-title { font-size: 13px; font-weight: 900; letter-spacing: 0.12em; fill: var(--dt-muted); }
-.dt-brand-plate { font-size: 11.5px; font-weight: 900; letter-spacing: 0.1em; fill: var(--dt-text); }
-.dt-chip-txt { font-size: 11.5px; font-weight: 800; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
-.dt-shield-txt { font-size: 11px; font-weight: 900; fill: #ffffff; }
+.dt-zone-title { font-size: 12.5px; font-weight: 900; letter-spacing: 0.12em; fill: var(--dt-muted); }
+.dt-brand-plate { font-size: 11px; font-weight: 900; letter-spacing: 0.1em; fill: var(--dt-text); }
+.dt-part-lbl { font-size: 10.5px; font-weight: 850; fill: #cbd5e1; }
+.dt-micro-lbl { font-size: 10px; font-weight: 900; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
+.dt-port-txt { font-size: 10.5px; font-weight: 900; fill: #f8fafc; letter-spacing: 0.04em; }
+.dt-bypass-ch-lbl { font-size: 10.5px; font-weight: 900; letter-spacing: 0.12em; fill: rgba(248,250,252,0.82); }
+.dt-t2-val { font-size: 15px; font-weight: 900; fill: #ffffff; font-variant-numeric: tabular-nums; }
+.dt-chip-txt { font-size: 11px; font-weight: 800; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
+.dt-shield-txt { font-size: 10.5px; font-weight: 900; fill: #ffffff; }
 .dt-bus-title { font-size: 12.5px; font-weight: 850; fill: var(--dt-text); }
 .dt-bus-sub { font-size: 11px; font-weight: 700; fill: var(--dt-muted); }
-.dt-valve-pct-mini { font-size: 9px; font-weight: 900; fill: #ffffff; font-variant-numeric: tabular-nums; }
+.dt-valve-pct-mini { font-size: 8.5px; font-weight: 900; fill: #ffffff; font-variant-numeric: tabular-nums; }
 
-.dt-hx-pct { font-size: 21px; font-weight: 900; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
-.dt-hx-sub { font-size: 10.5px; font-weight: 850; fill: var(--dt-good); font-variant-numeric: tabular-nums; }
-.dt-hx-micro { font-size: 8.5px; font-weight: 800; letter-spacing: 0.1em; fill: var(--dt-muted); }
+.dt-hx-pct { font-size: 22px; font-weight: 900; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
+.dt-stage.is-bypass-open .dt-hx-pct { font-size: 17px; letter-spacing: 0.04em; fill: #38bdf8; }
+.dt-hx-sub { font-size: 9.5px; font-weight: 850; fill: var(--dt-good); font-variant-numeric: tabular-nums; }
+.dt-stage.is-bypass-open .dt-hx-sub { fill: #7dd3fc; }
+.dt-hx-micro { font-size: 7.5px; font-weight: 850; letter-spacing: 0.08em; fill: var(--dt-muted); }
 
 /* SVG sensor pills */
-.dt-pill-lbl { font-size: 9.5px; font-weight: 900; letter-spacing: 0.08em; fill: rgba(255,255,255,0.88); }
+.dt-pill-lbl { font-size: 9px; font-weight: 900; letter-spacing: 0.07em; fill: rgba(255,255,255,0.88); }
 .dt-pill-val { font-size: 18px; font-weight: 900; fill: #ffffff; font-variant-numeric: tabular-nums; }
 .dt-pill-sub { font-size: 9.5px; font-weight: 800; fill: rgba(255,255,255,0.92); }
 .dt-pill-cold .dt-pill-bg { fill: #0284c7; }
@@ -109891,37 +110183,46 @@ var DANTHERM_STUDIO_CSS = `
 .dt-pill:hover .dt-pill-bg { filter: brightness(1.12); }
 
 /* SVG Continuous 60 FPS Animations */
-.dt-rotor-supply { animation: dtSpin var(--dt-fan-s-dur) linear infinite; }
-.dt-rotor-extract { animation: dtSpin var(--dt-fan-e-dur) linear infinite reverse; }
+.dt-rotor-supply { animation: dtSpin 1.4s linear infinite; }
+.dt-rotor-extract { animation: dtSpin 1.4s linear infinite reverse; }
 .dt-stage.is-stopped .dt-rotor { animation-play-state: paused; }
+.dt-stage.is-stopped .dt-fan-blur { opacity: 0; }
 
 .dt-flow {
-  stroke-dasharray: 14 22;
-  opacity: 0.9;
+  stroke-dasharray: 20 26;
+  opacity: 0.94;
 }
-.dt-flow-alt { stroke-dasharray: 7 29; opacity: 0.6; }
-.dt-flow-supply { animation: dtFlow var(--dt-supply-dur) linear infinite; }
-.dt-flow-extract { animation: dtFlow var(--dt-extract-dur) linear infinite; }
-.dt-stage.is-stopped .dt-flow { animation-play-state: paused; opacity: 0.2; }
+.dt-flow-wisp { stroke-dasharray: 10 36; opacity: 0.85; }
+.dt-flow-supply { animation: dtFlow 1.5s linear infinite; }
+.dt-flow-extract { animation: dtFlow 1.5s linear infinite; }
+.dt-stage.is-stopped .dt-flow { animation-play-state: paused; opacity: 0.22; }
 
-.dt-bypass-duct { opacity: calc(0.28 + var(--dt-bypass-open) * 0.72); transition: opacity 0.5s ease; }
-.dt-flow-bypass {
-  opacity: var(--dt-bypass-open);
-  animation: dtFlow var(--dt-supply-dur) linear infinite;
-  transition: opacity 0.5s ease;
-}
+/* Authentic HCH5 lower-channel extract bypass cross-fade! */
+.dt-route-core { opacity: var(--dt-core-share); transition: opacity 0.65s ease; }
+.dt-route-bypass { opacity: var(--dt-bypass-open); transition: opacity 0.65s ease; }
+.dt-bypass-channel-glow { opacity: calc(var(--dt-bypass-open) * 0.42); transition: opacity 0.65s ease; }
+
+/* X-Ray Core View (click exchanger or X-Ray button) */
+.dt-hx-shell { transition: opacity 0.45s ease, filter 0.45s ease; }
+.dt-stage.is-xray .dt-hx-shell { opacity: 0.16; }
+.dt-stage.is-xray .dt-core-medallion { opacity: 0.88; }
+.dt-stage.is-bypass-open:not(.is-xray) .dt-hx-face { filter: saturate(0.28) brightness(0.85); }
+.dt-xray-sparks { opacity: 0; transition: opacity 0.4s ease; }
+.dt-stage.is-xray:not(.is-bypass-open) .dt-xray-sparks { opacity: 1; }
+.dt-spark-ring { animation: dtSpin 8s linear infinite; }
+
 .dt-damper-blade {
   transform: rotate(var(--dt-bypass-deg));
-  transition: transform 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.75s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .dt-bypass-gear { display: none; }
 .dt-stage.is-bypass-moving .dt-bypass-gear { display: block; }
-.dt-stage.is-bypass-moving .dt-bypass-gear-inner { animation: dtSpin 2.4s linear infinite; }
+.dt-stage.is-bypass-moving .dt-bypass-gear-inner { animation: dtSpin 2.2s linear infinite; }
 
-/* Plumes entering house */
-.dt-plume-1 { animation: dtPlume 2.2s ease-in-out infinite; }
-.dt-plume-2 { animation: dtPlume 2.2s ease-in-out 0.35s infinite; }
-.dt-plume-3 { animation: dtPlume 2.2s ease-in-out 0.7s infinite; }
+/* Plumes entering house (left-ward from supply duct!) */
+.dt-plume-1 { animation: dtPlumeLeft 2.1s ease-in-out infinite; }
+.dt-plume-2 { animation: dtPlumeLeft 2.1s ease-in-out 0.35s infinite; }
+.dt-plume-3 { animation: dtPlumeLeft 2.1s ease-in-out 0.7s infinite; }
 .dt-stage.is-stopped .dt-plumes { opacity: 0.15; }
 .dt-stage.is-stopped .dt-plumes path { animation-play-state: paused; }
 
@@ -109953,8 +110254,7 @@ var DANTHERM_STUDIO_CSS = `
 .dt-water-flow { stroke-dasharray: 8 14; opacity: 0; transition: opacity 0.4s ease; }
 .dt-stage.is-heating .dt-water-up { opacity: 0.92; animation: dtFlow 1.1s linear infinite; }
 .dt-stage.is-heating .dt-water-down { opacity: 0.82; animation: dtFlow 1.3s linear infinite; }
-.dt-stage.is-heating .dt-coil-tube { stroke: #ef4444; }
-.dt-stage:not(.is-heating) .dt-coil-tube { stroke: #94a3b8; }
+.dt-stage:not(.is-heating) .dt-coil-tube { opacity: 0.45; }
 
 .dt-valve-pulse-ring { opacity: 0; transform-box: fill-box; transform-origin: center; }
 .dt-stage.is-pulse .dt-valve-pulse-ring { animation: dtRipple 1.8s ease-out infinite; }
@@ -110234,6 +110534,33 @@ var DANTHERM_STUDIO_CSS = `
 }
 
 .dt-valve-reason { font-size: 12px; color: var(--dt-muted); line-height: 1.38; }
+
+.dt-hac1-steps {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+}
+.dt-hac1-steps i {
+  height: 7px;
+  border-radius: 4px;
+  background: var(--dt-border);
+  border: 1.2px solid var(--dt-ink);
+  display: block;
+}
+.dt-hac1-steps i.is-on { background: #fb923c; }
+.dt-hac1-steps i.is-want { box-shadow: 0 0 0 1.5px #38bdf8; }
+
+.dt-pulse-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fb923c;
+  margin-right: 5px;
+  vertical-align: middle;
+  animation: dtPulse 1.4s ease-in-out infinite;
+}
 
 .dt-learn-line {
   display: flex;
@@ -110520,7 +110847,8 @@ var DANTHERM_STUDIO_CSS = `
 
 /* ==================== KEYFRAMES ==================== */
 @keyframes dtSpin { to { transform: rotate(360deg); } }
-@keyframes dtFlow { to { stroke-dashoffset: -72; } }
+@keyframes dtFlow { to { stroke-dashoffset: -92; } }
+@keyframes dtPlumeLeft { 0%, 100% { transform: translateX(0); opacity: 0.35; } 50% { transform: translateX(-8px); opacity: 0.95; } }
 @keyframes dtPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.65; transform: scale(0.92); } }
 @keyframes dtSnow { 0% { transform: translateY(-6px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(28px); opacity: 0; } }
 @keyframes dtBreeze { 0%, 100% { transform: translateX(-4px); opacity: 0.6; } 50% { transform: translateX(6px); opacity: 1; } }
@@ -110539,7 +110867,7 @@ var DANTHERM_STUDIO_CSS = `
 @media (max-width: 980px) {
   .dt-hero-top { grid-template-columns: 1fr auto; }
   .dt-skyline-box { grid-column: 1 / -1; order: 3; }
-  .dt-hero-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dt-hero-kpis, .dt-readbacks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dt-ctrl-grid, .dt-dual-grid { grid-template-columns: 1fr; }
 }
 
@@ -110558,7 +110886,7 @@ var DANTHERM_STUDIO_CSS = `
 `;
 
 // src/cards/ha-dantherm-studio-card/ha-dantherm-studio-card.js
-var VERSION69 = "2.0.0";
+var VERSION69 = "2.1.0";
 var CARD_TAG9 = "ha-dantherm-studio-card";
 var STATS_CACHE = /* @__PURE__ */ new Map();
 var EAQI_DA = {
@@ -110629,12 +110957,6 @@ function loadStatistics(hass, e) {
   data.catch(() => STATS_CACHE.delete(key2));
   return data;
 }
-function speedDuration(pct7, rpm, minDur, maxDur) {
-  let frac = Number.isFinite(pct7) ? clamp8(pct7 / 100, 0, 1) : NaN;
-  if (!Number.isFinite(frac) && Number.isFinite(rpm)) frac = clamp8(rpm / 3e3, 0, 1);
-  if (!Number.isFinite(frac) || frac <= 0.01) return maxDur;
-  return maxDur - frac * (maxDur - minDur);
-}
 var HaDanthermStudioCard = class extends HTMLElement {
   constructor() {
     super();
@@ -110653,9 +110975,13 @@ var HaDanthermStudioCard = class extends HTMLElement {
       thermoDraft: null,
       // number | "off" | null
       busy: false,
-      modal: null
+      modal: null,
       // "standby" | "cool" | null
+      xray: false,
+      simMode: null
+      // null | "bypass" | "fireplace"
     };
+    this._xrayTimer = null;
     this._toastTimer = null;
     this._draggingDial = false;
     this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
@@ -110717,6 +111043,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
     window.removeEventListener("pointermove", this._boundPointerMove);
     window.removeEventListener("pointerup", this._boundPointerUp);
     clearTimeout(this._toastTimer);
+    clearTimeout(this._xrayTimer);
   }
   getCardSize() {
     return 18;
@@ -110836,10 +111163,22 @@ var HaDanthermStudioCard = class extends HTMLElement {
     if (this._hasSection("unit")) {
       sections.push(`
       <section class="dt-panel dt-unit-panel">
+        <div class="dt-stage-toolbar">
+          <div class="dt-stage-title">
+            <span>Autentisk Dantherm HCH5 \xB7 2.5D Live Cutaway</span>
+            <span class="dt-sim-badge" data-el="sim_badge" hidden>FORH\xC5NDSVISNING \xB7 R\xD8RER IKKE ANL\xC6GGET</span>
+          </div>
+          <div class="dt-stage-tools">
+            <button type="button" class="dt-tool-btn" data-act="toggle-xray" data-el="btn_xray">\u{1F441} R\xF8ntgen</button>
+            <button type="button" class="dt-tool-btn" data-act="sim-mode" data-val="bypass" data-el="btn_sim_bypass">\u{1F9EA} Pr\xF8v Bypass</button>
+            <button type="button" class="dt-tool-btn" data-act="sim-mode" data-val="fireplace" data-el="btn_sim_fire">\u{1F525} Pr\xF8v Pejs</button>
+          </div>
+        </div>
         <div class="dt-alert-strip" data-el="alert_strip" hidden></div>
         <div class="dt-stage" data-el="stage" data-weather="mild">
           ${buildUnitCutawaySvg(this._uid, { showAfterheat, showWater, showBus })}
         </div>
+        <div class="dt-readbacks" data-slot="unit_readbacks"></div>
       </section>`);
     }
     if (this._hasSection("controls")) {
@@ -110968,11 +111307,23 @@ var HaDanthermStudioCard = class extends HTMLElement {
       Number.isFinite(mv.factor) ? `${fmt19(mv.factor, 1)}\xD7 anl\xE6ggets str\xF8m` : "Sparet minus str\xF8m"
     );
   }
-  /** DOM-stable live patch of the 2.5D cutaway SVG: updates ONLY CSS vars, classes and textContent! */
+  /** DOM-stable live patch of the authentic 2.5D cutaway SVG: updates ONLY CSS vars, gradient stops, playbackRate, classes and textContent! */
   _patchUnitSvg() {
     const s = this._snap;
     const stage = this.shadowRoot.querySelector('[data-el="stage"]');
     if (!stage) return;
+    const sim = this._ui.simMode;
+    const simBypass = sim === "bypass";
+    const simFire = sim === "fireplace";
+    const effBypassShare = simBypass ? 1 : simFire ? 0 : s.bypass.share;
+    const effBypassOpen = effBypassShare >= 0.5;
+    const effBypassMoving = !sim && Boolean(s.bypass.travel);
+    const effFireplace = simFire || s.controls.fireplaceActive;
+    const simBadge = this.shadowRoot.querySelector('[data-el="sim_badge"]');
+    if (simBadge) simBadge.hidden = !sim;
+    this.shadowRoot.querySelector('[data-el="btn_xray"]')?.classList.toggle("is-on", this._ui.xray);
+    this.shadowRoot.querySelector('[data-el="btn_sim_bypass"]')?.classList.toggle("is-sim", simBypass);
+    this.shadowRoot.querySelector('[data-el="btn_sim_fire"]')?.classList.toggle("is-sim", simFire);
     const alertEl = this.shadowRoot.querySelector('[data-el="alert_strip"]');
     if (alertEl) {
       const st2 = s.health.diagStatus;
@@ -110994,68 +111345,113 @@ var HaDanthermStudioCard = class extends HTMLElement {
     }
     const weather = Number.isFinite(s.temps.outdoor) && s.temps.outdoor <= 3 ? "frost" : Number.isFinite(s.temps.outdoor) && s.temps.outdoor >= 20 ? "summer" : "mild";
     stage.dataset.weather = weather;
-    const fanSDur = speedDuration(s.fans.supplyPct, s.fans.supplyRpm, 0.45, 2.8);
-    const fanEDur = speedDuration(s.fans.extractPct, s.fans.extractRpm, 0.45, 2.8);
-    const flowSDur = speedDuration(s.fans.supplyPct, s.fans.supplyRpm, 0.65, 3);
-    const flowEDur = speedDuration(s.fans.extractPct, s.fans.extractRpm, 0.65, 3);
-    stage.style.setProperty("--dt-fan-s-dur", `${fanSDur.toFixed(2)}s`);
-    stage.style.setProperty("--dt-fan-e-dur", `${fanEDur.toFixed(2)}s`);
-    stage.style.setProperty("--dt-supply-dur", `${flowSDur.toFixed(2)}s`);
-    stage.style.setProperty("--dt-extract-dur", `${flowEDur.toFixed(2)}s`);
-    stage.style.setProperty("--dt-bypass-deg", `${(s.bypass.share * 90).toFixed(1)}deg`);
-    stage.style.setProperty("--dt-bypass-open", s.bypass.share.toFixed(2));
-    const heatGlow = s.afterheat.active ? clamp8(0.28 + (Number.isFinite(s.afterheat.valvePercent) ? s.afterheat.valvePercent : 35) / 100 * 0.72, 0.25, 1) : 0;
+    const bladeAngle = 90 * (1 - effBypassShare);
+    stage.style.setProperty("--dt-bypass-deg", `${bladeAngle.toFixed(1)}deg`);
+    stage.style.setProperty("--dt-bypass-open", effBypassShare.toFixed(2));
+    stage.style.setProperty("--dt-core-share", (1 - effBypassShare).toFixed(2));
+    const lvl = clamp8(Math.round(Number.isFinite(s.controls.effectiveLevel) ? s.controls.effectiveLevel : 3), 1, 6);
+    const rate = [0.6, 0.78, 0.96, 1.15, 1.38, 1.65][lvl - 1];
+    try {
+      for (const node of stage.querySelectorAll(".dt-rotor, .dt-flow")) {
+        for (const anim of node.getAnimations?.() || []) {
+          if (Math.abs(anim.playbackRate - rate) > 0.02) anim.updatePlaybackRate(rate);
+        }
+      }
+    } catch {
+    }
+    const heatGlow = s.afterheat.active && !simBypass ? clamp8(0.32 + (Number.isFinite(s.afterheat.valvePercent) ? s.afterheat.valvePercent : 35) / 100 * 0.68, 0.3, 1) : 0;
     stage.style.setProperty("--dt-heat-glow", heatGlow.toFixed(2));
+    const tOut = s.temps.outdoor;
+    const tExt = s.temps.extract;
+    const tExh = simBypass ? tExt : s.temps.exhaust;
+    const tBef = simBypass ? tOut : s.temps.before;
+    const tSup = simBypass ? tOut : s.temps.supply;
+    const range = airRange([tOut, tExt, tExh, tBef, tSup]);
+    const cOut = airColour(tOut, "#38bdf8", range);
+    const cBef = airColour(tBef, "#22c55e", range);
+    const cSup = airColour(tSup, "#f97316", range);
+    const cExt = airColour(tExt, "#ec4899", range);
+    const cExh = airColour(tExh, "#6366f1", range);
+    const wp = waterPath(s.afterheat.waterFlow, s.afterheat.waterReturn);
+    const setStop = (key2, col) => {
+      const el = stage.querySelector(`[data-grad-stop="${key2}"]`);
+      if (el && el.getAttribute("stop-color") !== col) el.setAttribute("stop-color", col);
+    };
+    setStop("sup-0", cOut);
+    setStop("sup-1", cOut);
+    setStop("sup-2", cBef);
+    setStop("sup-3", cSup);
+    setStop("sup-4", cSup);
+    setStop("ext-0", cExt);
+    setStop("ext-1", cExt);
+    setStop("ext-2", cExh);
+    setStop("ext-3", cExh);
+    setStop("byp-0", cExt);
+    setStop("byp-1", cExt);
+    setStop("byp-2", cExt);
+    setStop("hx-0", cOut);
+    setStop("hx-1", effBypassOpen ? cOut : cBef);
+    setStop("hx-2", effBypassOpen ? cOut : cExt);
+    setStop("hx-3", effBypassOpen ? cOut : cSup);
+    setStop("w-flow", wp.flow);
+    setStop("w-mid", wp.mid);
+    setStop("w-ret", wp.ret);
     stage.classList.toggle("is-stopped", !s.running);
-    stage.classList.toggle("is-bypass-moving", Boolean(s.bypass.travel));
-    stage.classList.toggle("is-fireplace", s.controls.fireplaceActive);
-    stage.classList.toggle("is-hx-frost", Boolean(s.health.frostState && s.health.frostState !== "ok"));
-    stage.classList.toggle("is-heating", s.afterheat.active);
-    stage.classList.toggle("is-pulse", s.afterheat.pulseActive);
+    stage.classList.toggle("is-xray", this._ui.xray);
+    stage.classList.toggle("is-bypass-open", effBypassOpen);
+    stage.classList.toggle("is-bypass-moving", effBypassMoving);
+    stage.classList.toggle("is-fireplace", effFireplace);
+    stage.classList.toggle("is-hx-frost", !effBypassOpen && Boolean(s.health.frostState && s.health.frostState !== "ok"));
+    stage.classList.toggle("is-heating", s.afterheat.active && !simBypass);
+    stage.classList.toggle("is-pulse", s.afterheat.pulseActive && !simBypass);
     stage.classList.toggle("is-frost-lock", s.afterheat.lock.locked);
     stage.classList.toggle("is-bus-warn", !s.controls.rs485Healthy);
     stage.classList.toggle("is-filter-warn", Number.isFinite(s.health.filter) && s.health.filter <= 30 && s.health.filter > 10);
     stage.classList.toggle("is-filter-bad", Number.isFinite(s.health.filter) && s.health.filter <= 10);
     this._setSvgText("unit_name", String(this._config.unit_name || "DANTHERM \xB7 HCH5").toUpperCase());
-    this._setSvgText("t_outdoor", fmtDeg(s.temps.outdoor, 1));
-    this._setSvgText("t_before", fmtDeg(s.temps.before, 1));
-    this._setSvgText("t_supply", fmtDeg(s.temps.supply, 1));
-    const liftTxt = Number.isFinite(s.afterheat.lift) ? `+${fmt19(s.afterheat.lift, 1)}\xB0${Number.isFinite(s.afterheat.powerW) ? ` \xB7 ${fmt19(s.afterheat.powerW)} W` : ""}` : "";
+    this._setSvgText("t_outdoor", fmtDeg(tOut, 1));
+    this._setSvgText("t_before", fmtDeg(tBef, 1));
+    this._setSvgText("t_supply", fmtDeg(tSup, 1));
+    const liftTxt = !simBypass && Number.isFinite(s.afterheat.lift) ? `+${fmt19(s.afterheat.lift, 1)}\xB0${Number.isFinite(s.afterheat.powerW) ? ` \xB7 ${fmt19(s.afterheat.powerW)} W` : ""}` : simBypass ? "Uden varmegenvinding" : "";
     this._setSvgText("t_lift", liftTxt);
-    this._setSvgText("t_extract", fmtDeg(s.temps.extract, 1));
-    this._setSvgText("t_exhaust", fmtDeg(s.temps.exhaust, 1));
+    this._setSvgText("t_extract", fmtDeg(tExt, 1));
+    this._setSvgText("t_exhaust", fmtDeg(tExh, 1));
     this._setSvgText("attic", `Loftrum ${fmtDeg(s.temps.attic, 1)}`);
     const eaqiTxt = EAQI_DA[s.air.eaqi] || s.air.eaqi || "";
     const pmTxt = Number.isFinite(s.air.pm25) ? `PM2,5 ${fmt19(s.air.pm25, 0)}` : "";
     this._setSvgText("eaqi", [eaqiTxt ? `Udeluft: ${eaqiTxt}` : "", pmTxt].filter(Boolean).join(" \xB7 ") || "Udeluft \u2014");
     this._setSvgText("house_co2", Number.isFinite(s.air.co2) ? `CO\u2082 ${fmt19(s.air.co2)} ppm` : "CO\u2082 \u2014");
     this._setSvgText("house_rh", Number.isFinite(s.air.rh) ? `Fugt ${fmt19(s.air.rh, 0)} %` : "Fugt \u2014");
-    this._setSvgText("hx_eff", Number.isFinite(s.recovery.efficiency) ? `${fmt19(s.recovery.efficiency, 0)}%` : "\u2014%");
-    this._setSvgText("hx_watts", Number.isFinite(s.recovery.recoveredW) ? `${fmt19(s.recovery.recoveredW)} W` : "GENVINDING");
+    const chLbl = effBypassMoving ? s.bypass.travel.direction === "opening" ? `BYPASS-KANAL \xB7 \xC5BNER ${s.bypass.travel.percent ?? ""} %` : `BYPASS-KANAL \xB7 LUKKER ${s.bypass.travel.percent ?? ""} %` : effBypassOpen ? "BYPASS-KANAL \xB7 \xC5BEN (FRALUFT UDENOM VEKSLER)" : "BYPASS-KANAL \xB7 LUKKET";
+    this._setSvgText("bypass_channel_lbl", chLbl);
     const hxRing = stage.querySelector(".dt-hx-ring");
-    if (hxRing) {
-      const c2 = 2 * Math.PI * 39;
-      const len = c2 * clamp8((s.recovery.efficiency || 0) / 100, 0, 1);
-      hxRing.setAttribute("stroke-dasharray", `${len.toFixed(1)} 260`);
+    const c2 = 2 * Math.PI * 47;
+    if (effBypassMoving) {
+      const pct7 = s.bypass.travel.percent ?? 50;
+      this._setSvgText("hx_eff", `${pct7}%`);
+      this._setSvgText("hx_watts", s.bypass.travel.direction === "opening" ? "\xC5BNER BYPASS" : "LUKKER BYPASS");
+      this._setSvgText("hx_micro", s.bypass.travel.remainingSeconds !== null ? `CA. ${formatRemaining(s.bypass.travel.remainingSeconds)}` : "SPJ\xC6LD K\xD8RER");
+      if (hxRing) {
+        hxRing.setAttribute("stroke", "#38bdf8");
+        hxRing.setAttribute("stroke-dasharray", `${(c2 * (pct7 / 100)).toFixed(1)} 300`);
+      }
+    } else if (effBypassOpen) {
+      this._setSvgText("hx_eff", "BYPASS");
+      this._setSvgText("hx_watts", "FRALUFT UDENOM");
+      this._setSvgText("hx_micro", this._ui.xray ? "R\xD8NTGEN AKTIV" : "TRYK \xB7 R\xD8NTGEN");
+      if (hxRing) {
+        hxRing.setAttribute("stroke", "#38bdf8");
+        hxRing.setAttribute("stroke-dasharray", `${c2.toFixed(1)} 300`);
+      }
+    } else {
+      this._setSvgText("hx_eff", Number.isFinite(s.recovery.efficiency) ? `${fmt19(s.recovery.efficiency, 0)}%` : "\u2014%");
+      this._setSvgText("hx_watts", Number.isFinite(s.recovery.recoveredW) ? `${fmt19(s.recovery.recoveredW)} W` : "GENVINDING");
+      this._setSvgText("hx_micro", this._ui.xray ? "R\xD8NTGEN AKTIV" : "TRYK \xB7 R\xD8NTGEN");
+      if (hxRing) {
+        hxRing.setAttribute("stroke", "#22c55e");
+        hxRing.setAttribute("stroke-dasharray", `${(c2 * clamp8((s.recovery.efficiency || 0) / 100, 0, 1)).toFixed(1)} 300`);
+      }
     }
-    let bpTxt = s.bypass.open ? "Bypass \xB7 \xC5ben" : "Bypass \xB7 Lukket";
-    if (s.bypass.travel) {
-      const verb = s.bypass.travel.direction === "opening" ? "\xC5bner" : s.bypass.travel.direction === "closing" ? "Lukker" : "K\xF8rer";
-      const pct7 = s.bypass.travel.percent !== null ? ` ${s.bypass.travel.percent}%` : "";
-      const rem = s.bypass.travel.remainingSeconds !== null ? ` (${formatRemaining(s.bypass.travel.remainingSeconds)})` : "";
-      bpTxt = `${verb}${pct7}${rem}`;
-    }
-    this._setSvgText("bypass_status", bpTxt);
-    const supLabel = [
-      Number.isFinite(s.fans.supplyPct) ? `${fmt19(s.fans.supplyPct)}%` : "",
-      Number.isFinite(s.fans.supplyRpm) ? `${fmt19(s.fans.supplyRpm)} rpm` : ""
-    ].filter(Boolean).join(" \xB7 ") || "Indbl. \u2014";
-    const extLabel = [
-      Number.isFinite(s.fans.extractPct) ? `${fmt19(s.fans.extractPct)}%` : "",
-      Number.isFinite(s.fans.extractRpm) ? `${fmt19(s.fans.extractRpm)} rpm` : ""
-    ].filter(Boolean).join(" \xB7 ") || "Udsug. \u2014";
-    this._setSvgText("fan_supply", supLabel);
-    this._setSvgText("fan_extract", extLabel);
     const vPct = s.afterheat.valvePercent;
     this._setSvgText("valve_mini", Number.isFinite(vPct) ? `${fmt19(vPct, 0)}%` : "\u2014");
     this._setSvgText("water_flow", `Frem ${fmtDegShort(s.afterheat.waterFlow, 1)}`);
@@ -111064,16 +111460,48 @@ var HaDanthermStudioCard = class extends HTMLElement {
       "frost_pin",
       s.afterheat.lock.locked ? `\u2744 L\xE5s \xB7 ${fmtDegShort(s.afterheat.frostSensor, 1)}` : `Frostf\xF8ler ${fmtDegShort(s.afterheat.frostSensor, 1)}`
     );
-    this._setSvgText("filter_badge", Number.isFinite(s.health.filter) ? `Filter ${fmt19(s.health.filter)}%` : "Filter \u2014");
+    this._setSvgText("filter_mini", Number.isFinite(s.health.filter) ? `${fmt19(s.health.filter)}%` : "\u2014");
     const masterTxt = s.controls.activeMaster === "pi" ? "Aktiv Master" : s.controls.activeMaster === "hcp4" ? "HCP4 aktiv" : "Afventer";
     this._setSvgText("bus_master", masterTxt);
     this._setSvgText("bus_rs485", s.controls.rs485Healthy ? "RS485 \xB7 Sund" : "RS485 \xB7 Afventer");
     const hacBits = [
       Number.isFinite(vPct) ? `Ventil ${fmt19(vPct, 0)}%` : s.afterheat.active ? "Aktiv" : "Standby",
       s.afterheat.hac1Level !== null ? `Trin ${s.afterheat.hac1Level}/10` : "",
-      s.afterheat.pulseActive ? "Puls" : ""
+      s.afterheat.pulseActive ? "Shelly puls" : ""
     ].filter(Boolean);
     this._setSvgText("bus_hac1", hacBits.join(" \xB7 "));
+    const rbSlot = this.shadowRoot.querySelector('[data-slot="unit_readbacks"]');
+    if (rbSlot) {
+      const bpState = effBypassMoving ? `${s.bypass.travel.direction === "opening" ? "\xC5bner" : "Lukker"} ${s.bypass.travel.percent ?? ""} %` : effBypassOpen ? "\xC5bent" : "Lukket";
+      const bpNote = simBypass ? "Visuel simulering (fraluft gennem bundkanal)" : effBypassMoving && s.bypass.travel.remainingSeconds !== null ? `ca. ${formatRemaining(s.bypass.travel.remainingSeconds)} tilbage` : `\xD8nske: ${s.bypass.requestOn ? "\xC5ben" : "Auto"} \xB7 spj\xE6ld under fraluft`;
+      const ahVal = Number.isFinite(vPct) ? `Ventil ${fmt19(vPct, 1)} %` : s.afterheat.active ? "Aktiv" : "Ikke aktiv";
+      const ahNote = [
+        s.afterheat.hac1Level !== null ? `HAC1 trin ${s.afterheat.hac1Level}/10` : "",
+        s.afterheat.pulseActive ? "Shelly puls" : "",
+        Number.isFinite(s.afterheat.waterDelta) ? `Afk\xF8l ${fmt19(s.afterheat.waterDelta, 1)}\xB0` : ""
+      ].filter(Boolean).join(" \xB7 ") || "Vandvarmeflade";
+      rbSlot.innerHTML = `
+        <div class="dt-rb" data-entity-slot="supply_fan_rpm">
+          <small>Tilluft ventilator</small>
+          <strong>${Number.isFinite(s.fans.supplyRpm) ? `${fmt19(s.fans.supplyRpm)} RPM` : `${fmt19(s.fans.supplyPct)} %`}</strong>
+          <em>${Number.isFinite(s.fans.supplyPct) ? `${fmt19(s.fans.supplyPct)} % \xB7 ` : ""}${Number.isFinite(s.fans.airflow) ? `${fmt19(s.fans.airflow)} m\xB3/h` : "P1 \u2192 P2"}</em>
+        </div>
+        <div class="dt-rb" data-entity-slot="extract_fan_rpm">
+          <small>Fraluft ventilator</small>
+          <strong>${Number.isFinite(s.fans.extractRpm) ? `${fmt19(s.fans.extractRpm)} RPM` : `${fmt19(s.fans.extractPct)} %`}</strong>
+          <em>${Number.isFinite(s.fans.extractPct) ? `${fmt19(s.fans.extractPct)} % \xB7 ` : ""}${effBypassOpen ? "Via bund-bypass" : "Via P3 \u2192 P4"}</em>
+        </div>
+        <div class="dt-rb${effBypassOpen ? " is-cool" : ""}" data-entity-slot="bypass">
+          <small>Bypass-spj\xE6ld</small>
+          <strong>${esc38(bpState)}</strong>
+          <em>${esc38(bpNote)}</em>
+        </div>
+        <div class="dt-rb${s.afterheat.active && !simBypass ? " is-hot" : ""}" data-entity-slot="${s.afterheat.valveEntity ? "afterheat_valve" : "afterheat_active"}">
+          <small>Ekstern eftervarme</small>
+          <strong>${esc38(ahVal)}</strong>
+          <em>${esc38(ahNote)}</em>
+        </div>`;
+    }
   }
   /** Render the interactive Command Bridge controls (full V1 parity). */
   _renderControls() {
@@ -111290,14 +111718,18 @@ var HaDanthermStudioCard = class extends HTMLElement {
 
       <div class="dt-valve-box" data-entity-slot="${ah2.valveEntity ? "afterheat_valve" : "afterheat_active"}" style="cursor:pointer">
         <div class="dt-valve-top">
-          <strong>${Number.isFinite(valvePct) ? `Ventil ${fmt19(valvePct, 1)} %` : ah2.active ? "Eftervarme aktiv" : "Eftervarme i hvile"}</strong>
+          <strong>${ah2.pulseActive ? `<i class="dt-pulse-dot"></i>` : ""}${Number.isFinite(valvePct) ? `Ventil ${fmt19(valvePct, 1)} %` : ah2.active ? "Eftervarme aktiv" : "Eftervarme i hvile"}</strong>
           <span>${[Number.isFinite(effValve) && Math.abs(effValve - valvePct) >= 0.4 ? `Effektiv ${fmt19(effValve, 1)} %` : "", ah2.hac1Level !== null ? `HAC1 trin ${ah2.hac1Level}/10` : ""].filter(Boolean).join(" \xB7 ")}</span>
         </div>
         ${Number.isFinite(valvePct) ? `
         <div class="dt-bar-track">
           <div class="dt-bar-fill" style="width:${clamp8(valvePct, 0, 100).toFixed(1)}%"></div>
         </div>` : ""}
-        ${ah2.valveReason || ah2.controlReason ? `<div class="dt-valve-reason">${esc38(ah2.valveReason || ah2.controlReason)}</div>` : ""}
+        ${ah2.hac1Level !== null ? `
+        <div class="dt-hac1-steps" title="HAC1 0\u201310 V trin (${ah2.hac1Level}/10)">
+          ${Array.from({ length: 10 }, (_, i) => `<i class="${i < ah2.hac1Level ? "is-on" : ""}${ah2.levelWanted === i + 1 ? " is-want" : ""}"></i>`).join("")}
+        </div>` : ""}
+        ${ah2.valveReason || ah2.controlReason ? `<div class="dt-valve-reason" style="margin-top:6px">${esc38(ah2.valveReason || ah2.controlReason)}</div>` : ""}
         ${ah2.model ? `
         <div class="dt-learn-line">
           <span class="dt-learn-badge is-${ah2.model.state}">${esc38(ah2.model.word)}${ah2.model.progress !== null ? ` ${ah2.model.progress}%` : ""}</span>
@@ -111585,6 +112017,23 @@ var HaDanthermStudioCard = class extends HTMLElement {
       const s = this._snap;
       const e = s?.entities || {};
       if (!s) return;
+      if (act === "toggle-xray") {
+        this._ui.xray = !this._ui.xray;
+        clearTimeout(this._xrayTimer);
+        if (this._ui.xray) {
+          this._xrayTimer = setTimeout(() => {
+            this._ui.xray = false;
+            this._patchUnitSvg();
+          }, 6e4);
+        }
+        this._patchUnitSvg();
+        return;
+      }
+      if (act === "sim-mode") {
+        this._ui.simMode = this._ui.simMode === val ? null : val;
+        this._patchUnitSvg();
+        return;
+      }
       if (act === "usage-metric") {
         this._ui.usageMetric = val;
         this._renderCharts();

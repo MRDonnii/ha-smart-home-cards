@@ -11,6 +11,8 @@ import {
   FROST_LOCK_NOTE,
   MODE_LABELS,
   STANDBY_CHOICES,
+  airColour,
+  airRange,
   buildSnapshot,
   canStepDown,
   clamp,
@@ -32,6 +34,7 @@ import {
   stepUp,
   txtOf,
   ventilationValue,
+  waterPath,
 } from "./dantherm-studio-model.js";
 import { CARTOON_ICONS, buildUnitCutawaySvg } from "./dantherm-studio-svg.js";
 import {
@@ -43,7 +46,7 @@ import {
 } from "./dantherm-studio-charts.js";
 import { DANTHERM_STUDIO_CSS } from "./dantherm-studio-style.js";
 
-const VERSION = "2.0.0";
+const VERSION = "2.1.0";
 const CARD_TAG = "ha-dantherm-studio-card";
 const STATS_CACHE = new Map();
 
@@ -150,7 +153,10 @@ class HaDanthermStudioCard extends HTMLElement {
       thermoDraft: null, // number | "off" | null
       busy: false,
       modal: null, // "standby" | "cool" | null
+      xray: false,
+      simMode: null, // null | "bypass" | "fireplace"
     };
+    this._xrayTimer = null;
     this._toastTimer = null;
     this._draggingDial = false;
 
@@ -218,6 +224,7 @@ class HaDanthermStudioCard extends HTMLElement {
     window.removeEventListener("pointermove", this._boundPointerMove);
     window.removeEventListener("pointerup", this._boundPointerUp);
     clearTimeout(this._toastTimer);
+    clearTimeout(this._xrayTimer);
   }
 
   getCardSize() {
@@ -347,10 +354,22 @@ class HaDanthermStudioCard extends HTMLElement {
     if (this._hasSection("unit")) {
       sections.push(`
       <section class="dt-panel dt-unit-panel">
+        <div class="dt-stage-toolbar">
+          <div class="dt-stage-title">
+            <span>Autentisk Dantherm HCH5 · 2.5D Live Cutaway</span>
+            <span class="dt-sim-badge" data-el="sim_badge" hidden>FORHÅNDSVISNING · RØRER IKKE ANLÆGGET</span>
+          </div>
+          <div class="dt-stage-tools">
+            <button type="button" class="dt-tool-btn" data-act="toggle-xray" data-el="btn_xray">👁 Røntgen</button>
+            <button type="button" class="dt-tool-btn" data-act="sim-mode" data-val="bypass" data-el="btn_sim_bypass">🧪 Prøv Bypass</button>
+            <button type="button" class="dt-tool-btn" data-act="sim-mode" data-val="fireplace" data-el="btn_sim_fire">🔥 Prøv Pejs</button>
+          </div>
+        </div>
         <div class="dt-alert-strip" data-el="alert_strip" hidden></div>
         <div class="dt-stage" data-el="stage" data-weather="mild">
           ${buildUnitCutawaySvg(this._uid, { showAfterheat, showWater, showBus })}
         </div>
+        <div class="dt-readbacks" data-slot="unit_readbacks"></div>
       </section>`);
     }
 
@@ -503,11 +522,27 @@ class HaDanthermStudioCard extends HTMLElement {
     );
   }
 
-  /** DOM-stable live patch of the 2.5D cutaway SVG: updates ONLY CSS vars, classes and textContent! */
+  /** DOM-stable live patch of the authentic 2.5D cutaway SVG: updates ONLY CSS vars, gradient stops, playbackRate, classes and textContent! */
   _patchUnitSvg() {
     const s = this._snap;
     const stage = this.shadowRoot.querySelector('[data-el="stage"]');
     if (!stage) return;
+
+    const sim = this._ui.simMode;
+    const simBypass = sim === "bypass";
+    const simFire = sim === "fireplace";
+
+    const effBypassShare = simBypass ? 1 : simFire ? 0 : s.bypass.share;
+    const effBypassOpen = effBypassShare >= 0.5;
+    const effBypassMoving = !sim && Boolean(s.bypass.travel);
+    const effFireplace = simFire || s.controls.fireplaceActive;
+
+    // Toolbar state sync
+    const simBadge = this.shadowRoot.querySelector('[data-el="sim_badge"]');
+    if (simBadge) simBadge.hidden = !sim;
+    this.shadowRoot.querySelector('[data-el="btn_xray"]')?.classList.toggle("is-on", this._ui.xray);
+    this.shadowRoot.querySelector('[data-el="btn_sim_bypass"]')?.classList.toggle("is-sim", simBypass);
+    this.shadowRoot.querySelector('[data-el="btn_sim_fire"]')?.classList.toggle("is-sim", simFire);
 
     // Alert strip (active alarm or frost lock banner)
     const alertEl = this.shadowRoot.querySelector('[data-el="alert_strip"]');
@@ -539,31 +574,79 @@ class HaDanthermStudioCard extends HTMLElement {
           : "mild";
     stage.dataset.weather = weather;
 
-    // Animation speed CSS custom properties (continuous 60 FPS without reset!)
-    const fanSDur = speedDuration(s.fans.supplyPct, s.fans.supplyRpm, 0.45, 2.8);
-    const fanEDur = speedDuration(s.fans.extractPct, s.fans.extractRpm, 0.45, 2.8);
-    const flowSDur = speedDuration(s.fans.supplyPct, s.fans.supplyRpm, 0.65, 3.0);
-    const flowEDur = speedDuration(s.fans.extractPct, s.fans.extractRpm, 0.65, 3.0);
+    // Authentic HCH5 bypass damper physics:
+    // 90 deg (vertical) = closed, blocking the lower bypass channel.
+    // 0 deg (horizontal) = open, letting extract air flow through the lower bypass channel under the exchanger!
+    const bladeAngle = 90 * (1 - effBypassShare);
+    stage.style.setProperty("--dt-bypass-deg", `${bladeAngle.toFixed(1)}deg`);
+    stage.style.setProperty("--dt-bypass-open", effBypassShare.toFixed(2));
+    stage.style.setProperty("--dt-core-share", (1 - effBypassShare).toFixed(2));
 
-    stage.style.setProperty("--dt-fan-s-dur", `${fanSDur.toFixed(2)}s`);
-    stage.style.setProperty("--dt-fan-e-dur", `${fanEDur.toFixed(2)}s`);
-    stage.style.setProperty("--dt-supply-dur", `${flowSDur.toFixed(2)}s`);
-    stage.style.setProperty("--dt-extract-dur", `${flowEDur.toFixed(2)}s`);
-    stage.style.setProperty("--dt-bypass-deg", `${(s.bypass.share * 90).toFixed(1)}deg`);
-    stage.style.setProperty("--dt-bypass-open", s.bypass.share.toFixed(2));
+    // Smooth Web Animations playbackRate (never resets fan/flow phase on noisy RPM updates!)
+    const lvl = clamp(Math.round(Number.isFinite(s.controls.effectiveLevel) ? s.controls.effectiveLevel : 3), 1, 6);
+    const rate = [0.6, 0.78, 0.96, 1.15, 1.38, 1.65][lvl - 1];
+    try {
+      for (const node of stage.querySelectorAll(".dt-rotor, .dt-flow")) {
+        for (const anim of node.getAnimations?.() || []) {
+          if (Math.abs(anim.playbackRate - rate) > 0.02) anim.updatePlaybackRate(rate);
+        }
+      }
+    } catch {
+      // Fallback: CSS defaults still animate smoothly.
+    }
 
-    const heatGlow = s.afterheat.active
-      ? clamp(0.28 + ((Number.isFinite(s.afterheat.valvePercent) ? s.afterheat.valvePercent : 35) / 100) * 0.72, 0.25, 1)
+    const heatGlow = s.afterheat.active && !simBypass
+      ? clamp(0.32 + ((Number.isFinite(s.afterheat.valvePercent) ? s.afterheat.valvePercent : 35) / 100) * 0.68, 0.3, 1)
       : 0;
     stage.style.setProperty("--dt-heat-glow", heatGlow.toFixed(2));
 
+    // Dynamic thermal air & water gradient colors
+    const tOut = s.temps.outdoor;
+    const tExt = s.temps.extract;
+    const tExh = simBypass ? tExt : s.temps.exhaust;
+    const tBef = simBypass ? tOut : s.temps.before;
+    const tSup = simBypass ? tOut : s.temps.supply;
+    const range = airRange([tOut, tExt, tExh, tBef, tSup]);
+    const cOut = airColour(tOut, "#38bdf8", range);
+    const cBef = airColour(tBef, "#22c55e", range);
+    const cSup = airColour(tSup, "#f97316", range);
+    const cExt = airColour(tExt, "#ec4899", range);
+    const cExh = airColour(tExh, "#6366f1", range);
+    const wp = waterPath(s.afterheat.waterFlow, s.afterheat.waterReturn);
+
+    const setStop = (key, col) => {
+      const el = stage.querySelector(`[data-grad-stop="${key}"]`);
+      if (el && el.getAttribute("stop-color") !== col) el.setAttribute("stop-color", col);
+    };
+    setStop("sup-0", cOut);
+    setStop("sup-1", cOut);
+    setStop("sup-2", cBef);
+    setStop("sup-3", cSup);
+    setStop("sup-4", cSup);
+    setStop("ext-0", cExt);
+    setStop("ext-1", cExt);
+    setStop("ext-2", cExh);
+    setStop("ext-3", cExh);
+    setStop("byp-0", cExt);
+    setStop("byp-1", cExt);
+    setStop("byp-2", cExt);
+    setStop("hx-0", cOut);
+    setStop("hx-1", effBypassOpen ? cOut : cBef);
+    setStop("hx-2", effBypassOpen ? cOut : cExt);
+    setStop("hx-3", effBypassOpen ? cOut : cSup);
+    setStop("w-flow", wp.flow);
+    setStop("w-mid", wp.mid);
+    setStop("w-ret", wp.ret);
+
     // State classes
     stage.classList.toggle("is-stopped", !s.running);
-    stage.classList.toggle("is-bypass-moving", Boolean(s.bypass.travel));
-    stage.classList.toggle("is-fireplace", s.controls.fireplaceActive);
-    stage.classList.toggle("is-hx-frost", Boolean(s.health.frostState && s.health.frostState !== "ok"));
-    stage.classList.toggle("is-heating", s.afterheat.active);
-    stage.classList.toggle("is-pulse", s.afterheat.pulseActive);
+    stage.classList.toggle("is-xray", this._ui.xray);
+    stage.classList.toggle("is-bypass-open", effBypassOpen);
+    stage.classList.toggle("is-bypass-moving", effBypassMoving);
+    stage.classList.toggle("is-fireplace", effFireplace);
+    stage.classList.toggle("is-hx-frost", !effBypassOpen && Boolean(s.health.frostState && s.health.frostState !== "ok"));
+    stage.classList.toggle("is-heating", s.afterheat.active && !simBypass);
+    stage.classList.toggle("is-pulse", s.afterheat.pulseActive && !simBypass);
     stage.classList.toggle("is-frost-lock", s.afterheat.lock.locked);
     stage.classList.toggle("is-bus-warn", !s.controls.rs485Healthy);
     stage.classList.toggle("is-filter-warn", Number.isFinite(s.health.filter) && s.health.filter <= 30 && s.health.filter > 10);
@@ -571,15 +654,17 @@ class HaDanthermStudioCard extends HTMLElement {
 
     // SVG text labels
     this._setSvgText("unit_name", String(this._config.unit_name || "DANTHERM · HCH5").toUpperCase());
-    this._setSvgText("t_outdoor", fmtDeg(s.temps.outdoor, 1));
-    this._setSvgText("t_before", fmtDeg(s.temps.before, 1));
-    this._setSvgText("t_supply", fmtDeg(s.temps.supply, 1));
-    const liftTxt = Number.isFinite(s.afterheat.lift)
+    this._setSvgText("t_outdoor", fmtDeg(tOut, 1));
+    this._setSvgText("t_before", fmtDeg(tBef, 1));
+    this._setSvgText("t_supply", fmtDeg(tSup, 1));
+    const liftTxt = !simBypass && Number.isFinite(s.afterheat.lift)
       ? `+${fmt(s.afterheat.lift, 1)}°${Number.isFinite(s.afterheat.powerW) ? ` · ${fmt(s.afterheat.powerW)} W` : ""}`
-      : "";
+      : simBypass
+        ? "Uden varmegenvinding"
+        : "";
     this._setSvgText("t_lift", liftTxt);
-    this._setSvgText("t_extract", fmtDeg(s.temps.extract, 1));
-    this._setSvgText("t_exhaust", fmtDeg(s.temps.exhaust, 1));
+    this._setSvgText("t_extract", fmtDeg(tExt, 1));
+    this._setSvgText("t_exhaust", fmtDeg(tExh, 1));
 
     this._setSvgText("attic", `Loftrum ${fmtDeg(s.temps.attic, 1)}`);
     const eaqiTxt = EAQI_DA[s.air.eaqi] || s.air.eaqi || "";
@@ -589,37 +674,45 @@ class HaDanthermStudioCard extends HTMLElement {
     this._setSvgText("house_co2", Number.isFinite(s.air.co2) ? `CO₂ ${fmt(s.air.co2)} ppm` : "CO₂ —");
     this._setSvgText("house_rh", Number.isFinite(s.air.rh) ? `Fugt ${fmt(s.air.rh, 0)} %` : "Fugt —");
 
-    // Heat exchanger medallion ring & values
-    this._setSvgText("hx_eff", Number.isFinite(s.recovery.efficiency) ? `${fmt(s.recovery.efficiency, 0)}%` : "—%");
-    this._setSvgText("hx_watts", Number.isFinite(s.recovery.recoveredW) ? `${fmt(s.recovery.recoveredW)} W` : "GENVINDING");
+    // Lower bypass channel engraved label
+    const chLbl = effBypassMoving
+      ? s.bypass.travel.direction === "opening"
+        ? `BYPASS-KANAL · ÅBNER ${s.bypass.travel.percent ?? ""} %`
+        : `BYPASS-KANAL · LUKKER ${s.bypass.travel.percent ?? ""} %`
+      : effBypassOpen
+        ? "BYPASS-KANAL · ÅBEN (FRALUFT UDENOM VEKSLER)"
+        : "BYPASS-KANAL · LUKKET";
+    this._setSvgText("bypass_channel_lbl", chLbl);
+
+    // Heat exchanger center medallion (Recovery OR Bypass Travel OR Bypass Open!)
     const hxRing = stage.querySelector(".dt-hx-ring");
-    if (hxRing) {
-      const c = 2 * Math.PI * 39;
-      const len = c * clamp((s.recovery.efficiency || 0) / 100, 0, 1);
-      hxRing.setAttribute("stroke-dasharray", `${len.toFixed(1)} 260`);
+    const c = 2 * Math.PI * 47;
+    if (effBypassMoving) {
+      const pct = s.bypass.travel.percent ?? 50;
+      this._setSvgText("hx_eff", `${pct}%`);
+      this._setSvgText("hx_watts", s.bypass.travel.direction === "opening" ? "ÅBNER BYPASS" : "LUKKER BYPASS");
+      this._setSvgText("hx_micro", s.bypass.travel.remainingSeconds !== null ? `CA. ${formatRemaining(s.bypass.travel.remainingSeconds)}` : "SPJÆLD KØRER");
+      if (hxRing) {
+        hxRing.setAttribute("stroke", "#38bdf8");
+        hxRing.setAttribute("stroke-dasharray", `${(c * (pct / 100)).toFixed(1)} 300`);
+      }
+    } else if (effBypassOpen) {
+      this._setSvgText("hx_eff", "BYPASS");
+      this._setSvgText("hx_watts", "FRALUFT UDENOM");
+      this._setSvgText("hx_micro", this._ui.xray ? "RØNTGEN AKTIV" : "TRYK · RØNTGEN");
+      if (hxRing) {
+        hxRing.setAttribute("stroke", "#38bdf8");
+        hxRing.setAttribute("stroke-dasharray", `${c.toFixed(1)} 300`);
+      }
+    } else {
+      this._setSvgText("hx_eff", Number.isFinite(s.recovery.efficiency) ? `${fmt(s.recovery.efficiency, 0)}%` : "—%");
+      this._setSvgText("hx_watts", Number.isFinite(s.recovery.recoveredW) ? `${fmt(s.recovery.recoveredW)} W` : "GENVINDING");
+      this._setSvgText("hx_micro", this._ui.xray ? "RØNTGEN AKTIV" : "TRYK · RØNTGEN");
+      if (hxRing) {
+        hxRing.setAttribute("stroke", "#22c55e");
+        hxRing.setAttribute("stroke-dasharray", `${(c * clamp((s.recovery.efficiency || 0) / 100, 0, 1)).toFixed(1)} 300`);
+      }
     }
-
-    // Bypass status pill
-    let bpTxt = s.bypass.open ? "Bypass · Åben" : "Bypass · Lukket";
-    if (s.bypass.travel) {
-      const verb = s.bypass.travel.direction === "opening" ? "Åbner" : s.bypass.travel.direction === "closing" ? "Lukker" : "Kører";
-      const pct = s.bypass.travel.percent !== null ? ` ${s.bypass.travel.percent}%` : "";
-      const rem = s.bypass.travel.remainingSeconds !== null ? ` (${formatRemaining(s.bypass.travel.remainingSeconds)})` : "";
-      bpTxt = `${verb}${pct}${rem}`;
-    }
-    this._setSvgText("bypass_status", bpTxt);
-
-    // Fans
-    const supLabel = [
-      Number.isFinite(s.fans.supplyPct) ? `${fmt(s.fans.supplyPct)}%` : "",
-      Number.isFinite(s.fans.supplyRpm) ? `${fmt(s.fans.supplyRpm)} rpm` : "",
-    ].filter(Boolean).join(" · ") || "Indbl. —";
-    const extLabel = [
-      Number.isFinite(s.fans.extractPct) ? `${fmt(s.fans.extractPct)}%` : "",
-      Number.isFinite(s.fans.extractRpm) ? `${fmt(s.fans.extractRpm)} rpm` : "",
-    ].filter(Boolean).join(" · ") || "Udsug. —";
-    this._setSvgText("fan_supply", supLabel);
-    this._setSvgText("fan_extract", extLabel);
 
     // Water & valve
     const vPct = s.afterheat.valvePercent;
@@ -634,7 +727,7 @@ class HaDanthermStudioCard extends HTMLElement {
     );
 
     // Filter
-    this._setSvgText("filter_badge", Number.isFinite(s.health.filter) ? `Filter ${fmt(s.health.filter)}%` : "Filter —");
+    this._setSvgText("filter_mini", Number.isFinite(s.health.filter) ? `${fmt(s.health.filter)}%` : "—");
 
     // Bus: Pi, RS485, HAC1
     const masterTxt = s.controls.activeMaster === "pi" ? "Aktiv Master" : s.controls.activeMaster === "hcp4" ? "HCP4 aktiv" : "Afventer";
@@ -643,9 +736,52 @@ class HaDanthermStudioCard extends HTMLElement {
     const hacBits = [
       Number.isFinite(vPct) ? `Ventil ${fmt(vPct, 0)}%` : s.afterheat.active ? "Aktiv" : "Standby",
       s.afterheat.hac1Level !== null ? `Trin ${s.afterheat.hac1Level}/10` : "",
-      s.afterheat.pulseActive ? "Puls" : "",
+      s.afterheat.pulseActive ? "Shelly puls" : "",
     ].filter(Boolean);
     this._setSvgText("bus_hac1", hacBits.join(" · "));
+
+    // 4 Live Readback Tiles directly beneath the cutaway unit
+    const rbSlot = this.shadowRoot.querySelector('[data-slot="unit_readbacks"]');
+    if (rbSlot) {
+      const bpState = effBypassMoving
+        ? `${s.bypass.travel.direction === "opening" ? "Åbner" : "Lukker"} ${s.bypass.travel.percent ?? ""} %`
+        : effBypassOpen
+          ? "Åbent"
+          : "Lukket";
+      const bpNote = simBypass
+        ? "Visuel simulering (fraluft gennem bundkanal)"
+        : effBypassMoving && s.bypass.travel.remainingSeconds !== null
+          ? `ca. ${formatRemaining(s.bypass.travel.remainingSeconds)} tilbage`
+          : `Ønske: ${s.bypass.requestOn ? "Åben" : "Auto"} · spjæld under fraluft`;
+      const ahVal = Number.isFinite(vPct) ? `Ventil ${fmt(vPct, 1)} %` : s.afterheat.active ? "Aktiv" : "Ikke aktiv";
+      const ahNote = [
+        s.afterheat.hac1Level !== null ? `HAC1 trin ${s.afterheat.hac1Level}/10` : "",
+        s.afterheat.pulseActive ? "Shelly puls" : "",
+        Number.isFinite(s.afterheat.waterDelta) ? `Afkøl ${fmt(s.afterheat.waterDelta, 1)}°` : "",
+      ].filter(Boolean).join(" · ") || "Vandvarmeflade";
+
+      rbSlot.innerHTML = `
+        <div class="dt-rb" data-entity-slot="supply_fan_rpm">
+          <small>Tilluft ventilator</small>
+          <strong>${Number.isFinite(s.fans.supplyRpm) ? `${fmt(s.fans.supplyRpm)} RPM` : `${fmt(s.fans.supplyPct)} %`}</strong>
+          <em>${Number.isFinite(s.fans.supplyPct) ? `${fmt(s.fans.supplyPct)} % · ` : ""}${Number.isFinite(s.fans.airflow) ? `${fmt(s.fans.airflow)} m³/h` : "P1 → P2"}</em>
+        </div>
+        <div class="dt-rb" data-entity-slot="extract_fan_rpm">
+          <small>Fraluft ventilator</small>
+          <strong>${Number.isFinite(s.fans.extractRpm) ? `${fmt(s.fans.extractRpm)} RPM` : `${fmt(s.fans.extractPct)} %`}</strong>
+          <em>${Number.isFinite(s.fans.extractPct) ? `${fmt(s.fans.extractPct)} % · ` : ""}${effBypassOpen ? "Via bund-bypass" : "Via P3 → P4"}</em>
+        </div>
+        <div class="dt-rb${effBypassOpen ? " is-cool" : ""}" data-entity-slot="bypass">
+          <small>Bypass-spjæld</small>
+          <strong>${esc(bpState)}</strong>
+          <em>${esc(bpNote)}</em>
+        </div>
+        <div class="dt-rb${s.afterheat.active && !simBypass ? " is-hot" : ""}" data-entity-slot="${s.afterheat.valveEntity ? "afterheat_valve" : "afterheat_active"}">
+          <small>Ekstern eftervarme</small>
+          <strong>${esc(ahVal)}</strong>
+          <em>${esc(ahNote)}</em>
+        </div>`;
+    }
   }
 
   /** Render the interactive Command Bridge controls (full V1 parity). */
@@ -892,14 +1028,18 @@ class HaDanthermStudioCard extends HTMLElement {
 
       <div class="dt-valve-box" data-entity-slot="${ah.valveEntity ? "afterheat_valve" : "afterheat_active"}" style="cursor:pointer">
         <div class="dt-valve-top">
-          <strong>${Number.isFinite(valvePct) ? `Ventil ${fmt(valvePct, 1)} %` : ah.active ? "Eftervarme aktiv" : "Eftervarme i hvile"}</strong>
+          <strong>${ah.pulseActive ? `<i class="dt-pulse-dot"></i>` : ""}${Number.isFinite(valvePct) ? `Ventil ${fmt(valvePct, 1)} %` : ah.active ? "Eftervarme aktiv" : "Eftervarme i hvile"}</strong>
           <span>${[Number.isFinite(effValve) && Math.abs(effValve - valvePct) >= 0.4 ? `Effektiv ${fmt(effValve, 1)} %` : "", ah.hac1Level !== null ? `HAC1 trin ${ah.hac1Level}/10` : ""].filter(Boolean).join(" · ")}</span>
         </div>
         ${Number.isFinite(valvePct) ? `
         <div class="dt-bar-track">
           <div class="dt-bar-fill" style="width:${clamp(valvePct, 0, 100).toFixed(1)}%"></div>
         </div>` : ""}
-        ${(ah.valveReason || ah.controlReason) ? `<div class="dt-valve-reason">${esc(ah.valveReason || ah.controlReason)}</div>` : ""}
+        ${ah.hac1Level !== null ? `
+        <div class="dt-hac1-steps" title="HAC1 0–10 V trin (${ah.hac1Level}/10)">
+          ${Array.from({ length: 10 }, (_, i) => `<i class="${i < ah.hac1Level ? "is-on" : ""}${ah.levelWanted === i + 1 ? " is-want" : ""}"></i>`).join("")}
+        </div>` : ""}
+        ${(ah.valveReason || ah.controlReason) ? `<div class="dt-valve-reason" style="margin-top:6px">${esc(ah.valveReason || ah.controlReason)}</div>` : ""}
         ${ah.model ? `
         <div class="dt-learn-line">
           <span class="dt-learn-badge is-${ah.model.state}">${esc(ah.model.word)}${ah.model.progress !== null ? ` ${ah.model.progress}%` : ""}</span>
@@ -1224,6 +1364,23 @@ class HaDanthermStudioCard extends HTMLElement {
       const e = s?.entities || {};
       if (!s) return;
 
+      if (act === "toggle-xray") {
+        this._ui.xray = !this._ui.xray;
+        clearTimeout(this._xrayTimer);
+        if (this._ui.xray) {
+          this._xrayTimer = setTimeout(() => {
+            this._ui.xray = false;
+            this._patchUnitSvg();
+          }, 60000);
+        }
+        this._patchUnitSvg();
+        return;
+      }
+      if (act === "sim-mode") {
+        this._ui.simMode = this._ui.simMode === val ? null : val;
+        this._patchUnitSvg();
+        return;
+      }
       if (act === "usage-metric") {
         this._ui.usageMetric = val;
         this._renderCharts();
