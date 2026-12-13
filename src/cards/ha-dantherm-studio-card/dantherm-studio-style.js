@@ -15,13 +15,14 @@ export const DANTHERM_STUDIO_CSS = `
   --dt-shadow: 0 12px 30px -14px rgba(2, 6, 23, 0.65), 0 3px 0 rgba(2, 6, 23, 0.55);
   --dt-btn-bg: rgba(255, 255, 255, 0.07);
   --dt-btn-hover: rgba(255, 255, 255, 0.13);
-  --dt-cab-bevel-hi: #64748b;
-  --dt-cab-top: #475569;
-  --dt-cab-mid: #334155;
-  --dt-cab-bot: #1e293b;
-  --dt-fan-drum-back: #0b1322;
-  --dt-chamber-bg: #0f172a;
-  --dt-chamber-deep: #090f1d;
+  --dt-cap-top: #475569;
+  --dt-cap-mid: #334155;
+  --dt-cap-bot: #1e293b;
+  --dt-pipe-hi: #64748b;
+  --dt-pipe-mid: #334155;
+  --dt-pipe-lo: #1e293b;
+  --dt-chamber-bg: #0c1425;
+  --dt-chamber-deep: #070d19;
   --dt-plate-bg: #1e293b;
   --dt-medallion-bg: #0f172a;
   --dt-hx-ring-bg: rgba(148, 163, 184, 0.22);
@@ -63,13 +64,14 @@ export const DANTHERM_STUDIO_CSS = `
   --dt-shadow: 0 10px 24px -14px rgba(15, 23, 42, 0.24), 0 3px 0 rgba(30, 41, 59, 0.14);
   --dt-btn-bg: #f1f5f9;
   --dt-btn-hover: #e2e8f0;
-  --dt-cab-bevel-hi: #f1f5f9;
-  --dt-cab-top: #e2e8f0;
-  --dt-cab-mid: #cbd5e1;
-  --dt-cab-bot: #94a3b8;
-  --dt-fan-drum-back: #0f172a;
-  --dt-chamber-bg: #1e293b;
-  --dt-chamber-deep: #0f172a;
+  --dt-cap-top: #f1f5f9;
+  --dt-cap-mid: #e2e8f0;
+  --dt-cap-bot: #cbd5e1;
+  --dt-pipe-hi: #cbd5e1;
+  --dt-pipe-mid: #94a3b8;
+  --dt-pipe-lo: #64748b;
+  --dt-chamber-bg: #172236;
+  --dt-chamber-deep: #0c1322;
   --dt-plate-bg: #ffffff;
   --dt-medallion-bg: #ffffff;
   --dt-hx-ring-bg: rgba(15, 23, 42, 0.12);
@@ -448,28 +450,138 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-tool-btn.is-on { background: #38bdf8; color: #082f49; }
 .dt-tool-btn.is-sim { background: #fbbf24; color: #451a03; }
 
+/* 3-column Air-Lab Arena: Big Readable HTML Temp Ports | Pure Cartoon Capsule | Big Readable HTML Temp Ports */
+.dt-arena {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr) 208px;
+  gap: 14px;
+  align-items: center;
+}
+
+.dt-port-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.dt-col-head {
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dt-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+
+.dt-tcard {
+  padding: 13px 14px;
+  border-radius: 20px;
+  background: var(--dt-panel-soft);
+  border: 2.2px solid var(--dt-ink);
+  box-shadow: 0 3px 0 rgba(9, 16, 29, 0.38);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.dt-tcard:hover { transform: translateY(-2px); }
+.dt-tcard:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(9, 16, 29, 0.38); }
+.dt-tcard::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  background: var(--tc-accent, #38bdf8);
+}
+
+.dt-tcard-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 850;
+  color: var(--dt-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.dt-tcard-dir {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tc-accent, #38bdf8) 20%, transparent);
+  color: var(--dt-text);
+  border: 1.4px solid var(--dt-ink);
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+  flex: none;
+}
+
+.dt-tcard-val {
+  font-size: 28px;
+  line-height: 1.05;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  margin-top: 6px;
+  letter-spacing: -0.02em;
+}
+
+.dt-tcard-sub {
+  margin-top: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dt-muted);
+  line-height: 1.3;
+}
+.dt-tcard-sub b { color: var(--dt-text); font-weight: 850; }
+
+.dt-tcard-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+.dt-tcard-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 9px;
+  background: var(--dt-btn-bg);
+  border: 1.4px solid var(--dt-border);
+  font-variant-numeric: tabular-nums;
+}
+
 .dt-readbacks {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
-  margin-top: 12px;
+  margin-top: 14px;
 }
 
 .dt-rb {
-  padding: 10px 12px;
-  border-radius: 16px;
+  padding: 11px 13px;
+  border-radius: 17px;
   background: var(--dt-panel-soft);
   border: 2px solid var(--dt-ink);
-  box-shadow: 0 2px 0 rgba(9, 16, 29, 0.35);
+  box-shadow: 0 3px 0 rgba(9, 16, 29, 0.32);
   cursor: pointer;
   transition: transform 0.12s ease;
+  min-width: 0;
 }
 .dt-rb:hover { transform: translateY(-1px); }
-.dt-rb small { display: block; font-size: 11px; font-weight: 750; color: var(--dt-muted); }
-.dt-rb strong { display: block; font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
-.dt-rb em { display: block; font-style: normal; font-size: 11.5px; color: var(--dt-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dt-rb small { display: block; font-size: 11px; font-weight: 800; color: var(--dt-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.dt-rb strong { display: block; font-size: 15.5px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 3px; }
+.dt-rb em { display: block; font-style: normal; font-size: 11.5px; font-weight: 650; color: var(--dt-muted); margin-top: 2px; line-height: 1.3; }
 .dt-rb.is-hot { border-color: #f97316; }
 .dt-rb.is-cool { border-color: #38bdf8; }
+.dt-rb.is-good { border-color: #22c55e; }
+.dt-rb.is-warn { border-color: #f59e0b; }
 
 .dt-alert-strip {
   display: flex;
@@ -622,7 +734,9 @@ export const DANTHERM_STUDIO_CSS = `
 
 /* Filter visual wear */
 .dt-stage.is-filter-warn { --dt-filter-bg: #fef3c7; --dt-filter-stroke: #d97706; }
+.dt-stage.is-filter-warn .dt-filter-led { fill: #fbbf24; }
 .dt-stage.is-filter-bad { --dt-filter-bg: #fee2e2; --dt-filter-stroke: #dc2626; }
+.dt-stage.is-filter-bad .dt-filter-led { fill: #ef4444; }
 
 /* ==================== 3. CONTROLS + AFTERHEAT THERMOSTAT GRID ==================== */
 .dt-ctrl-grid {
@@ -1215,10 +1329,18 @@ export const DANTHERM_STUDIO_CSS = `
 :host([data-motion-rest]) * { animation-play-state: paused !important; }
 
 /* ==================== RESPONSIVE BREAKPOINTS ==================== */
+@media (max-width: 1080px) {
+  .dt-arena { grid-template-columns: 1fr; }
+  .dt-stage { order: -1; }
+  .dt-port-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .dt-col-head { grid-column: 1 / -1; }
+  .dt-readbacks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 @media (max-width: 980px) {
   .dt-hero-top { grid-template-columns: 1fr auto; }
   .dt-skyline-box { grid-column: 1 / -1; order: 3; }
-  .dt-hero-kpis, .dt-readbacks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dt-hero-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dt-ctrl-grid, .dt-dual-grid { grid-template-columns: 1fr; }
 }
 
@@ -1227,6 +1349,8 @@ export const DANTHERM_STUDIO_CSS = `
   .dt-hero-top { grid-template-columns: 1fr; }
   .dt-hero-gauge { margin: 0 auto; }
   .dt-hero-kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dt-readbacks { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dt-tcard-val { font-size: 23px; }
   .dt-kpi { padding: 10px; gap: 8px; }
   .dt-kpi-ico, .dt-kpi-ico svg { width: 26px; height: 26px; }
   .dt-kpi-body strong { font-size: 14.5px; }
