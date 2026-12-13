@@ -1,6 +1,6 @@
 import "../ha-ai-usage-card/ha-card-list-editor.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 
 // 0.1.0 (Claude AI, 2026-12-13; bruger: "Du skal sørge for den åbner siden med alt info om Aula så man nemt kan se,
 // også med mere info"): samlet skole- og Aula-side. Viser hvad der skal huskes til i morgen, den seneste Aula-besked
@@ -77,6 +77,7 @@ class HAAulaCard extends HTMLElement {
   connectedCallback() { this._timer = setInterval(() => { this._weeks = {}; this._free = null; this._loadWeek(); this._loadFree(); }, 30 * 60e3); }
   disconnectedCallback() { clearInterval(this._timer); }
 
+  // 0.1.1: farvede tekster blandes med tekstfarven, så de kan læses i både lyst og mørkt tema.
   // Ugen der vises: denne uge på hverdage, næste uge i weekenden
   _weekStart() { const t = midnight(new Date()), wd = t.getDay(); const off = wd === 6 ? 2 : wd === 0 ? 1 : 1 - wd; return new Date(t.getTime() + off * DAY); }
 
@@ -206,9 +207,9 @@ ha-card{padding:18px 16px 20px;overflow:hidden;background:var(--ha-card-backgrou
 .hero{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--secondary-text-color);font-weight:700}
 h1{margin:4px 0 0;font-size:26px;font-weight:700;letter-spacing:-.02em}
-.aula{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;background:color-mix(in srgb,#4f8cff 18%,transparent);color:#9cc0ff;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+.aula{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;background:color-mix(in srgb,#4f8cff 18%,transparent);color:color-mix(in srgb,#3b82f6 62%,var(--primary-text-color));font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
 .aula ha-icon{--mdc-icon-size:15px}
-.free-chip:not(:empty){display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:6px 11px;border-radius:999px;background:color-mix(in srgb,#34d399 16%,transparent);color:#6ee7b7;font-size:12.5px;font-weight:600}
+.free-chip:not(:empty){display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:6px 11px;border-radius:999px;background:color-mix(in srgb,#34d399 16%,transparent);color:color-mix(in srgb,#10b981 62%,var(--primary-text-color));font-size:12.5px;font-weight:600}
 .free-chip ha-icon{--mdc-icon-size:15px}
 .s{margin-top:14px;padding:14px;border-radius:18px;background:color-mix(in srgb,var(--primary-text-color) 5%,transparent);border:1px solid color-mix(in srgb,var(--primary-text-color) 8%,transparent)}
 .sh{display:flex;align-items:center;gap:8px;margin-bottom:10px}
@@ -223,17 +224,17 @@ h2{margin:0;font-size:15px;font-weight:700;flex:1}
 .kid p{margin:2px 0 0;font-size:15px;line-height:1.4}
 .kid p.mut{font-size:14px}
 .banner{display:flex;align-items:center;gap:7px;margin:0 0 10px;padding:9px 12px;border-radius:12px;font-size:14px;font-weight:600;line-height:1.35}
-.banner.free{background:color-mix(in srgb,#34d399 15%,transparent);color:#6ee7b7}
-.banner.back{background:color-mix(in srgb,#f59e0b 15%,transparent);color:#fcd34d}
-.banner.sport{background:color-mix(in srgb,#4f8cff 15%,transparent);color:#9cc0ff}
+.banner.free{background:color-mix(in srgb,#34d399 15%,transparent);color:color-mix(in srgb,#10b981 62%,var(--primary-text-color))}
+.banner.back{background:color-mix(in srgb,#f59e0b 15%,transparent);color:color-mix(in srgb,#d97706 62%,var(--primary-text-color))}
+.banner.sport{background:color-mix(in srgb,#4f8cff 15%,transparent);color:color-mix(in srgb,#3b82f6 62%,var(--primary-text-color))}
 .banner ha-icon{--mdc-icon-size:17px}
 .lvl{display:inline-block;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);font-size:11.5px;font-weight:700}
 h3{margin:8px 0 2px;font-size:17px;line-height:1.3}
 .from{font-size:12.5px;color:var(--secondary-text-color)}
 .kort{margin:10px 0 0;font-size:15px;line-height:1.45}
 .todo{display:flex;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#f97316 13%,transparent);font-size:14px;line-height:1.4}
-.todo ha-icon{--mdc-icon-size:18px;color:#fb923c;flex:0 0 auto}
-.frist{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,#f97316 22%,transparent);color:#fdba74;font-size:12px;font-weight:700}
+.todo ha-icon{--mdc-icon-size:18px;color:color-mix(in srgb,#ea580c 62%,var(--primary-text-color));flex:0 0 auto}
+.frist{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,#f97316 22%,transparent);color:color-mix(in srgb,#ea580c 62%,var(--primary-text-color));font-size:12px;font-weight:700}
 .more{display:inline-flex;align-items:center;gap:4px;margin-top:12px;padding:7px 12px;border:0;border-radius:999px;background:color-mix(in srgb,var(--primary-text-color) 9%,transparent);color:var(--primary-text-color);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .more ha-icon{--mdc-icon-size:17px}
 .full{margin-top:10px;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--primary-text-color) 4%,transparent);font-size:14px;line-height:1.5;color:var(--primary-text-color);overflow-wrap:anywhere}
@@ -245,7 +246,7 @@ h3{margin:8px 0 2px;font-size:17px;line-height:1.3}
 .day{display:flex;flex-direction:column;align-items:center;padding:7px 0;border-radius:12px;border:0;background:color-mix(in srgb,var(--primary-text-color) 5%,transparent);color:var(--secondary-text-color);font:inherit;cursor:pointer}
 .day span{font-size:11px;font-weight:600}
 .day b{font-size:17px;color:var(--primary-text-color)}
-.day.today span{color:#9cc0ff}
+.day.today span{color:color-mix(in srgb,#3b82f6 62%,var(--primary-text-color))}
 .day.on{background:#4f8cff;color:#fff}
 .day.on b,.day.on span{color:#fff}
 .lessons{list-style:none;margin:0;padding:0}
@@ -259,7 +260,7 @@ h3{margin:8px 0 2px;font-size:17px;line-height:1.3}
 .period+.period{border-top:1px solid color-mix(in srgb,var(--primary-text-color) 8%,transparent)}
 .period b{display:block;font-size:14.5px}
 .period span{font-size:12.5px;color:var(--secondary-text-color)}
-.period em{font-style:normal;font-size:12.5px;font-weight:700;color:#6ee7b7;white-space:nowrap}
+.period em{font-style:normal;font-size:12.5px;font-weight:700;color:color-mix(in srgb,#10b981 62%,var(--primary-text-color));white-space:nowrap}
 `;
 
 if (!customElements.get("ha-aula-card")) customElements.define("ha-aula-card", HAAulaCard);
