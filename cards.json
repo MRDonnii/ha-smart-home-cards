@@ -560,6 +560,13 @@
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   },
   {
+    "slug": "ha-aula-card",
+    "name": "HA Aula Card",
+    "filename": "ha-aula-card.js",
+    "category": "People and home",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
     "slug": "ha-calefa-flow-card",
     "name": "HA Calefa Flow Card",
     "filename": "ha-calefa-flow-card.js",
