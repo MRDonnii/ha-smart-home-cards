@@ -111,4 +111,7 @@ import "./cards/scroll-stack-card/scroll-stack-card.js";
 import "./cards/th-theme-card/th-theme-card.js";
 import "./cards/ha-dashboard-kiosk-card/ha-dashboard-kiosk-card.js";
 import "./cards/ha-history-chart-card/ha-history-chart-card.js";
+import "./cards/ha-appliances-card/ha-appliances-card.js";
+import "./cards/ha-appliance-machine-card/ha-appliance-machine-card.js";
+import "./cards/ha-appliances-overview-card/ha-appliances-overview-card.js";
 import "./cards/shared/motion-rest-end.js";
