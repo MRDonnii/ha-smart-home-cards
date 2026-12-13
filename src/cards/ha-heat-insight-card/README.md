@@ -29,6 +29,7 @@ usage_kind: day                        # optional first period of the use chart 
 split_day: { heat: sensor.heating_today, water: sensor.hot_water_today, extra: sensor.air_heating_today, extra_name: Of which air }
 # or total: instead of heat:, then heat = total - water
 split_month: { heat: sensor.heating_month, water: sensor.hot_water_month }
+balance: { entity: sensor.heat_balance_unaccounted, other_name: Ventilation }   # optional, Room Energy Optimizer 1.13: the last 24 hours set up as radiators, hot water, other measured and the rest; drawn in the split part
 ```
 
 ### Return limit (Wavin Calefa)

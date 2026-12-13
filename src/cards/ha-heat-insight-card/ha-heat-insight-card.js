@@ -5,10 +5,11 @@
 import { keepScroll } from "../shared/keep-scroll.js";
 import { entryConnect, entryDisconnect, entryRendered } from "../shared/count-up.js";
 import { fetchUsage, usageHtml, USAGE_STYLE } from "./usage.js";
+import { balanceHtml } from "./balance.js";
 import { at, controlCall, fetchLimit, limitHtml, limitScale, LIMIT_STYLE } from "./limit.js";
 import { chartHover, hoverTime, nearestPoint } from "../../shared/chart-hover.js";
 
-const VERSION = "1.8.1";
+const VERSION = "1.9.0";
 const MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const fmt = (n, d = 0) => (Number.isFinite(n) ? n.toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d }) : "—");
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -297,6 +298,14 @@ class HAHeatInsightCard extends HTMLElement {
       set(`${k}h`, `${fmt(h, 1)} kWh · ${fmt(h / sum * 100)} %`); set(`${k}w`, `${fmt(w, 1)} kWh · ${fmt(w / sum * 100)} %`); set(`${k}s`, `${fmt(sum, 1)} kWh`);
       if (s.extra) set(`${k}x`, `${fmt(this._num(s.extra), 1)} kWh`);
     }
+    this._drawBalance(r);
+  }
+
+  _drawBalance(root) {
+    const box = root.querySelector("[data-balance]"), cfg = this._config.balance;
+    if (!box) return;
+    const html = balanceHtml(cfg, this._hass.states[cfg.entity || cfg]);
+    if (box._html !== html) box.innerHTML = box._html = html;
   }
 
   _hero() {
@@ -373,7 +382,8 @@ class HAHeatInsightCard extends HTMLElement {
   _split() {
     const c = this._config;
     const one = (k, title, s) => (s ? `<div class="sp"><div class="sph"><b>${title}</b><span data-live="${k}s">—</span></div><div class="sbar" data-split="${k}"><i class="h"></i><i class="w"></i></div><div class="lg"><span data-entity="${esc(s.heat || s.total)}"><i class="h"></i>Varme <b data-live="${k}h">—</b></span>${s.extra ? `<span data-entity="${esc(s.extra)}">${esc(s.extra_name || "Heraf")} <b data-live="${k}x">—</b></span>` : ""}<span data-entity="${esc(s.water)}"><i class="w"></i>Varmt vand <b data-live="${k}w">—</b></span></div></div>` : "");
-    const html = one("day", "I dag", c.split_day) + one("month", "Denne måned", c.split_month);
+    const balance = c.balance ? `<div class="sp" data-balance></div>` : "";
+    const html = one("day", "I dag", c.split_day) + one("month", "Denne måned", c.split_month) + balance;
     return html ? `<section class="panel"><div class="ph"><h3>Hvor går varmen hen</h3><small>Skøn fra fjernvarmeunitten, ikke officiel afregning.</small></div>${html}</section>` : "";
   }
 
@@ -440,7 +450,7 @@ export const STYLE = `
 .tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}.tot span{font-size:12.5px;color:var(--secondary-text-color);padding:12px;border-radius:14px;background:color-mix(in srgb,var(--primary-text-color) 5%,transparent)}.tot b{display:block;font-size:17px;color:var(--primary-text-color)}
 .exp{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}.exp .big{font-size:42px;line-height:1;font-weight:850}.exp .unit{margin-left:8px;font-size:16px;font-weight:750;color:var(--secondary-text-color)}.kr{text-align:right}.kr b{display:block;font-size:20px;font-weight:850}.kr small{font-size:12px;color:var(--secondary-text-color)}
 .prog{position:relative;height:20px;border-radius:5px;background:var(--l);margin:14px 0 10px}.prog i{position:absolute;top:0;bottom:0}.prog .done{left:0;background:var(--h);border-radius:5px 0 0 5px}.prog .rest{background:color-mix(in srgb,var(--h) 45%,transparent);border-radius:0 5px 5px 0;margin-left:2px}.prog u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--primary-text-color)}
-.lg .soft{background:color-mix(in srgb,var(--h) 45%,transparent)}.lg .faint{background:color-mix(in srgb,var(--h) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--h) 60%,transparent)}.lg .mark{width:3px;background:var(--primary-text-color)}
+.sbar .pr{background:var(--h)}.sbar .pw{background:var(--w)}.sbar .po{background:#8b5cf6}.sbar .pu{background:color-mix(in srgb,var(--primary-text-color) 32%,transparent)}.lg .pr{background:var(--h)}.lg .pw{background:var(--w)}.lg .po{background:#8b5cf6}.lg .pu{background:color-mix(in srgb,var(--primary-text-color) 32%,transparent)}.sp .why{margin:8px 0 0;font-size:13px;color:var(--secondary-text-color)}.lg .soft{background:color-mix(in srgb,var(--h) 45%,transparent)}.lg .faint{background:color-mix(in srgb,var(--h) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--h) 60%,transparent)}.lg .mark{width:3px;background:var(--primary-text-color)}
 .readout.ex{min-height:26px;margin:16px 0 8px}.ecols{height:110px}.col i.e{opacity:1;background:var(--h)}.col i.forecast{background:color-mix(in srgb,var(--h) 45%,transparent)}.col i.normal{background:color-mix(in srgb,var(--h) 20%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--h) 60%,transparent)}.col i.today{background:linear-gradient(0deg,var(--h) var(--done),color-mix(in srgb,var(--h) 45%,transparent) var(--done))}.ecols+.xlab{margin-bottom:10px}
 .muted{margin:0;color:var(--secondary-text-color)}
 @media(max-width:620px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .ring{width:132px;height:132px}.ring-in b{font-size:30px}.tr{grid-template-columns:82px minmax(0,1fr) minmax(78px,auto) 80px;gap:8px}.end b{font-size:21px}.pipe{gap:10px}.panel,.hero{padding:15px}}

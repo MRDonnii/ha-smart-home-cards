@@ -83,3 +83,16 @@ assert.ok(opened.includes('data-by="1"') && opened.includes("0,4°") && opened.i
   assert.ok(fine.includes("Seneste 12 måneder 25,9°") && !fine.includes("årskrav") && !fine.includes("Styrer efter"));
   assert.ok(!limitHtml({ kind: "day" }, yc, ys("unknown", "25", "25")).includes("Seneste 12"));
 }
+
+// Heat balance: the parts of the last 24 hours, the rest, and the two special cases.
+{
+  const { balanceHtml } = await import("../src/cards/ha-heat-insight-card/balance.js");
+  const cfg = { entity: "sensor.rest", other_name: "Ventilation <x>" };
+  const breakdown = [{ key: "radiators", kwh: 40 }, { key: "hot_water", kwh: 0 }, { key: "other", kwh: 10 }, { key: "unaccounted", kwh: 50 }];
+  const full = balanceHtml(cfg, { state: "50", attributes: { total_kwh: 100, coverage_hours: 24, breakdown } });
+  assert.ok(full.includes("100,0 kWh") && full.includes("Radiatorer <b>40,0 kWh · 40 %") && full.includes("Resten <b>50,0 kWh · 50 %"));
+  assert.ok(full.includes("Ventilation &lt;x&gt;") && full.includes('class="pw" style="flex-grow:0"') && !full.includes("af 24 timer endnu"));
+  assert.ok(balanceHtml("sensor.rest", { state: "5", attributes: { total_kwh: 10, coverage_hours: 3.2, breakdown } }).includes("målt i 3 af 24 timer"));
+  assert.ok(balanceHtml(cfg, { state: "0", attributes: { total_kwh: 10, coverage_hours: 24, breakdown, estimate_exceeds_meter: true } }).includes("højere end måleren"));
+  for (const s of [undefined, { state: "unknown", attributes: {} }]) assert.ok(balanceHtml(cfg, s).includes("Måler stadig"));
+}
