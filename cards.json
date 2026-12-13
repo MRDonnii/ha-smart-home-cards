@@ -789,5 +789,12 @@
     "filename": "ha-appliances-overview-card.js",
     "category": "Home and rooms",
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
+    "slug": "ha-dantherm-studio-card",
+    "name": "HA Dantherm Studio Card (V2)",
+    "filename": "ha-dantherm-studio-card.js",
+    "category": "Energy and climate",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   }
 ]

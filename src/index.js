@@ -114,4 +114,5 @@ import "./cards/ha-history-chart-card/ha-history-chart-card.js";
 import "./cards/ha-appliances-card/ha-appliances-card.js";
 import "./cards/ha-appliance-machine-card/ha-appliance-machine-card.js";
 import "./cards/ha-appliances-overview-card/ha-appliances-overview-card.js";
+import "./cards/ha-dantherm-studio-card/ha-dantherm-studio-card.js";
 import "./cards/shared/motion-rest-end.js";

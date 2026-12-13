@@ -1,0 +1,1396 @@
+// ha-dantherm-studio-card.js — Over-engineered, animated professional cartoon-illustrated
+// Dantherm V2 Studio Card with full V1 parity (hero, cutaway HCH5 + water afterheat + Pi/HAC1,
+// command bridge, frost-locked thermostat, usage chart, air quality, 7-day thermal ribbon, health & monthly ledger).
+
+import {
+  AFTERHEAT_MAX,
+  AFTERHEAT_MIN,
+  BONFIRE_CHOICES,
+  COOL_CHOICES,
+  FROST_LOCK_BLOCKED,
+  FROST_LOCK_NOTE,
+  MODE_LABELS,
+  STANDBY_CHOICES,
+  buildSnapshot,
+  canStepDown,
+  clamp,
+  clampSetpoint,
+  coolBlocked,
+  dayKey,
+  esc,
+  fmt,
+  fmtDeg,
+  fmtDegShort,
+  fmtKr,
+  formatRemaining,
+  frostRefusal,
+  hasEntity,
+  numOf,
+  snap,
+  stateObj,
+  stepDown,
+  stepUp,
+  txtOf,
+  ventilationValue,
+} from "./dantherm-studio-model.js";
+import { CARTOON_ICONS, buildUnitCutawaySvg } from "./dantherm-studio-svg.js";
+import {
+  renderAirSparkline,
+  renderHeroSkyline,
+  renderMonthsPanel,
+  renderTempsChart,
+  renderUsagePanel,
+} from "./dantherm-studio-charts.js";
+import { DANTHERM_STUDIO_CSS } from "./dantherm-studio-style.js";
+
+const VERSION = "2.0.0";
+const CARD_TAG = "ha-dantherm-studio-card";
+const STATS_CACHE = new Map();
+
+const EAQI_DA = {
+  good_air_quality: "God",
+  fair_air_quality: "Rimelig",
+  moderate_air_quality: "Moderat",
+  poor_air_quality: "Dårlig",
+  very_poor_air_quality: "Meget dårlig",
+  extremely_poor_air_quality: "Ekstremt dårlig",
+};
+
+function rowsOf(st, ids) {
+  const by = new Map();
+  for (const [k, id] of Object.entries(ids)) {
+    for (const r of (id && st?.[id]) || []) {
+      const o = by.get(r.start) || { start: r.start };
+      if (Number.isFinite(r.change)) o[k] = Math.max(0, r.change);
+      else if (Number.isFinite(r.mean)) o[k] = r.mean;
+      by.set(r.start, o);
+    }
+  }
+  return [...by.values()].sort((a, b) => a.start - b.start);
+}
+
+function loadStatistics(hass, e) {
+  const key = [e.recovered_energy, e.unit_energy, e.supply_temperature].join("|");
+  const hit = STATS_CACHE.get(key);
+  if (hit && Date.now() - hit.at < 480000) return hit.data;
+
+  const at = (daysBack, monthsBack = 0) => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    if (monthsBack) {
+      d.setDate(1);
+      d.setMonth(d.getMonth() - monthsBack);
+    } else {
+      d.setDate(d.getDate() - daysBack);
+    }
+    return d;
+  };
+
+  const ask = (start, period, ids) => {
+    const statIds = Object.values(ids).filter(Boolean);
+    if (!statIds.length) return Promise.resolve([]);
+    return hass
+      .callWS({
+        type: "recorder/statistics_during_period",
+        start_time: start.toISOString(),
+        statistic_ids: statIds,
+        period,
+        types: ["change", "mean"],
+        units: { energy: "kWh" },
+      })
+      .then((st) => rowsOf(st, ids));
+  };
+
+  const eIds = { rec: e.recovered_energy, aft: e.afterheat_energy, el: e.unit_energy };
+  const data = Promise.all([
+    ask(at(29), "day", eIds),
+    ask(at(0, 11), "month", eIds),
+    ask(at(1), "hour", { co2: e.highest_co2 || e.co2, rh: e.highest_humidity || e.humidity }),
+    ask(at(6), "hour", {
+      outdoor: e.outdoor_temperature,
+      before: e.afterheat_before,
+      supply: e.supply_temperature,
+      extract: e.extract_temperature,
+    }),
+  ]).then(([days, months, air, temps]) => ({
+    days,
+    months: months.filter((r) => (r.rec || 0) > 0 || (r.el || 0) > 0),
+    air,
+    temps,
+  }));
+
+  STATS_CACHE.set(key, { at: Date.now(), data });
+  data.catch(() => STATS_CACHE.delete(key));
+  return data;
+}
+
+/** Speed duration in seconds for smooth fan rotation & airflow streamlines. */
+function speedDuration(pct, rpm, minDur, maxDur) {
+  let frac = Number.isFinite(pct) ? clamp(pct / 100, 0, 1) : NaN;
+  if (!Number.isFinite(frac) && Number.isFinite(rpm)) frac = clamp(rpm / 3000, 0, 1);
+  if (!Number.isFinite(frac) || frac <= 0.01) return maxDur;
+  return maxDur - frac * (maxDur - minDur);
+}
+
+class HaDanthermStudioCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._uid = `dt${Math.random().toString(36).slice(2, 7)}`;
+    this._config = null;
+    this._hass = null;
+    this._snap = null;
+    this._stats = null;
+    this._statsAt = 0;
+    this._statsBusy = false;
+    this._shellBuilt = false;
+    this._ui = {
+      usageMetric: "rec",
+      usageRange: "week",
+      thermoDraft: null, // number | "off" | null
+      busy: false,
+      modal: null, // "standby" | "cool" | null
+    };
+    this._toastTimer = null;
+    this._draggingDial = false;
+
+    this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
+    this.shadowRoot.addEventListener("pointerdown", (ev) => this._onPointerDown(ev));
+    this._boundPointerMove = (ev) => this._onPointerMove(ev);
+    this._boundPointerUp = () => this._onPointerUp();
+  }
+
+  static getStubConfig() {
+    return {
+      title: "Dantherm",
+      unit_name: "DANTHERM · HCH5",
+      afterheat_coil: "water",
+      entities: {
+        outdoor_temperature: "sensor.example_outdoor_temperature",
+        supply_temperature: "sensor.example_supply_temperature",
+        extract_temperature: "sensor.example_extract_temperature",
+        exhaust_temperature: "sensor.example_exhaust_temperature",
+      },
+    };
+  }
+
+  setConfig(config) {
+    if (!config) throw new Error("Missing configuration");
+    const next = {
+      title: "Dantherm",
+      unit_name: "DANTHERM · HCH5",
+      afterheat_coil: "water",
+      co2_limit: 800,
+      humidity_limit: 55,
+      ...config,
+    };
+    const sig = JSON.stringify(next);
+    if (sig === this._sig) return;
+    this._sig = sig;
+    this._config = next;
+    this._shellBuilt = false;
+    this._statsAt = 0;
+    if (this.isConnected) {
+      this._renderShell();
+      if (this._hass) this._syncAll();
+    }
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._syncTheme();
+    if (!this._config) return;
+    if (!this._shellBuilt) this._renderShell();
+    this._syncAll();
+    if (!this._statsBusy && Date.now() - this._statsAt > 480000) {
+      this._fetchStats();
+    }
+  }
+
+  connectedCallback() {
+    window.addEventListener("pointermove", this._boundPointerMove);
+    window.addEventListener("pointerup", this._boundPointerUp);
+    if (this._config && !this._shellBuilt) this._renderShell();
+    if (this._hass && this._config) this._syncAll();
+  }
+
+  disconnectedCallback() {
+    window.removeEventListener("pointermove", this._boundPointerMove);
+    window.removeEventListener("pointerup", this._boundPointerUp);
+    clearTimeout(this._toastTimer);
+  }
+
+  getCardSize() {
+    return 18;
+  }
+
+  getGridOptions() {
+    return { rows: "auto", columns: 12, min_columns: 6 };
+  }
+
+  _hasSection(name) {
+    const s = this._config?.sections;
+    return !Array.isArray(s) || s.includes(name);
+  }
+
+  _syncTheme() {
+    const dark = this._hass?.themes?.darkMode;
+    const isLight = dark === false || (dark === undefined && window.matchMedia?.("(prefers-color-scheme: light)")?.matches);
+    this.setAttribute("data-theme", isLight ? "light" : "dark");
+  }
+
+  async _fetchStats() {
+    if (!this._hass || !this._config) return;
+    this._statsBusy = true;
+    this._statsAt = Date.now();
+    try {
+      const snap = this._snap || buildSnapshot(this._hass, this._config);
+      this._stats = await loadStatistics(this._hass, snap.entities);
+    } catch {
+      // Keep UI functional even if recorder statistics are unavailable.
+    }
+    this._statsBusy = false;
+    this._renderCharts();
+    this._renderAirPanel();
+    this._patchHeroStats();
+  }
+
+  /** Build the persistent shadow DOM shell ONCE so SVG animations never reset on HA state ticks. */
+  _renderShell() {
+    const c = this._config;
+    const showAfterheat = c.afterheat !== false;
+    const showWater = c.afterheat_coil !== "electric";
+    const showBus = c.integration !== "dantherm";
+
+    const sections = [];
+
+    if (this._hasSection("hero")) {
+      sections.push(`
+      <section class="dt-panel dt-hero" data-el="hero" data-mood="mild">
+        <div class="dt-hero-top">
+          <div class="dt-hero-main">
+            <div class="dt-eyebrow">
+              <span>${esc(c.title)}</span>
+              <span class="dt-v2-tag">STUDIO V2</span>
+              <span class="dt-status-pill" data-entity-slot="effective_reason">
+                <i class="dt-status-dot"></i>
+                <span data-live="hero_status">—</span>
+              </span>
+            </div>
+            <div class="dt-mega" data-entity-slot="supply_airflow">
+              <b data-live="hero_mega">—</b>
+              <span data-live="hero_mega_unit">m³/h</span>
+            </div>
+            <div class="dt-mega-sub" data-live="hero_sub">Frisk luft ind i huset lige nu</div>
+            <div class="dt-hero-meta">
+              <span class="dt-meta-chip" data-entity-slot="supply_fan_percent"><small>Indblæsning</small><b data-live="hero_su">—</b></span>
+              <span class="dt-meta-chip" data-entity-slot="extract_fan_percent"><small>Udsugning</small><b data-live="hero_ex">—</b></span>
+              <span class="dt-meta-chip" data-entity-slot="power"><small>Strøm</small><b data-live="hero_w">—</b></span>
+              <span class="dt-meta-chip" data-entity-slot="attic_temperature"><small>Loftrum</small><b data-live="hero_attic">—</b></span>
+            </div>
+          </div>
+
+          <div class="dt-skyline-box" data-slot="skyline">
+            <div class="dt-skyline-empty">Henter 30 dages genvinding…</div>
+          </div>
+
+          <div class="dt-hero-gauge" data-entity-slot="supply_recovery" title="Varmegenvinding på indblæsningssiden">
+            <svg viewBox="0 0 140 140" aria-hidden="true">
+              <circle class="dt-gauge-track" cx="70" cy="70" r="56"/>
+              <circle class="dt-gauge-arc" data-el="hero_arc" cx="70" cy="70" r="56" stroke-dasharray="0 400"/>
+            </svg>
+            <div class="dt-gauge-inner">
+              <b><span data-live="hero_eff">—</span><small>%</small></b>
+              <span>Genvinding</span>
+              <em data-live="hero_rec_w">— W</em>
+            </div>
+          </div>
+        </div>
+
+        <div class="dt-hero-kpis">
+          <div class="dt-kpi" data-entity-slot="recovered_energy">
+            <span class="dt-kpi-ico">${CARTOON_ICONS.leaf}</span>
+            <div class="dt-kpi-body">
+              <small>Genvundet i dag</small>
+              <strong data-live="kpi_today">—</strong>
+              <em data-live="kpi_today_sub">—</em>
+            </div>
+          </div>
+          <div class="dt-kpi" data-entity-slot="recovered_energy">
+            <span class="dt-kpi-ico">${CARTOON_ICONS.boost}</span>
+            <div class="dt-kpi-body">
+              <small data-live="kpi_month_lbl">Denne måned</small>
+              <strong data-live="kpi_month">—</strong>
+              <em data-live="kpi_month_sub">—</em>
+            </div>
+          </div>
+          <div class="dt-kpi" data-entity-slot="highest_co2">
+            <span class="dt-kpi-ico">${CARTOON_ICONS.co2}</span>
+            <div class="dt-kpi-body">
+              <small>Luften i huset</small>
+              <strong data-live="kpi_co2">—</strong>
+              <em data-live="kpi_co2_sub">—</em>
+            </div>
+          </div>
+          <div class="dt-kpi" data-entity-slot="filter_life">
+            <span class="dt-kpi-ico">${CARTOON_ICONS.filter}</span>
+            <div class="dt-kpi-body">
+              <small>Filter-helbred</small>
+              <strong data-live="kpi_filter">—</strong>
+              <em data-live="kpi_filter_sub">—</em>
+            </div>
+          </div>
+        </div>
+      </section>`);
+    }
+
+    if (this._hasSection("unit")) {
+      sections.push(`
+      <section class="dt-panel dt-unit-panel">
+        <div class="dt-alert-strip" data-el="alert_strip" hidden></div>
+        <div class="dt-stage" data-el="stage" data-weather="mild">
+          ${buildUnitCutawaySvg(this._uid, { showAfterheat, showWater, showBus })}
+        </div>
+      </section>`);
+    }
+
+    if (this._hasSection("controls")) {
+      sections.push(`
+      <div class="dt-ctrl-grid">
+        <section class="dt-panel" data-slot="command_bridge"></section>
+        ${showAfterheat ? `<section class="dt-panel" data-slot="thermostat"></section>` : ""}
+      </div>`);
+    }
+
+    if (this._hasSection("usage")) {
+      sections.push(`<section class="dt-panel" data-slot="usage"></section>`);
+    }
+
+    if (this._hasSection("air_temps")) {
+      sections.push(`
+      <div class="dt-dual-grid">
+        <section class="dt-panel" data-slot="air_panel"></section>
+        <section class="dt-panel" data-slot="temps_panel"></section>
+      </div>`);
+    }
+
+    if (this._hasSection("condition")) {
+      sections.push(`<section class="dt-panel" data-slot="condition_panel"></section>`);
+    }
+
+    if (this._hasSection("months")) {
+      sections.push(`<section class="dt-panel" data-slot="months_panel"></section>`);
+    }
+
+    this.shadowRoot.innerHTML = `
+      <style>${DANTHERM_STUDIO_CSS}</style>
+      <div class="dt-root">${sections.join("")}</div>
+      <div class="dt-modal-backdrop" data-el="modal_backdrop" hidden>
+        <div class="dt-modal" data-el="modal_box" role="dialog" aria-modal="true"></div>
+      </div>
+      <div class="dt-toast" data-el="toast" role="status" aria-live="polite"></div>
+    `;
+
+    this._shellBuilt = true;
+  }
+
+  _syncAll() {
+    if (!this._hass || !this._config) return;
+    this._snap = buildSnapshot(this._hass, this._config);
+    this._patchHero();
+    this._patchHeroStats();
+    this._patchUnitSvg();
+    this._renderControls();
+    this._renderThermostat();
+    this._renderAirPanel();
+    this._renderConditionPanel();
+    this._renderCharts();
+    if (this._ui.modal) this._renderModal();
+  }
+
+  _setLive(key, text) {
+    for (const el of this.shadowRoot.querySelectorAll(`[data-live="${key}"]`)) {
+      if (el.textContent !== text) el.textContent = text;
+    }
+  }
+
+  _setSvgText(key, text) {
+    for (const el of this.shadowRoot.querySelectorAll(`[data-svg-text="${key}"]`)) {
+      if (el.textContent !== text) el.textContent = text;
+    }
+  }
+
+  _patchHero() {
+    const s = this._snap;
+    const hero = this.shadowRoot.querySelector('[data-el="hero"]');
+    if (!hero) return;
+
+    hero.dataset.mood = s.sceneMood;
+    hero.classList.toggle("is-standby", s.controls.standbyActive);
+
+    const statusBits = [
+      s.controls.standbyActive ? "Slukket" : Number.isFinite(s.controls.effectiveLevel) ? `Trin ${fmt(s.controls.effectiveLevel)}` : "",
+      s.controls.summary.reason || s.controls.summary.title,
+    ].filter(Boolean);
+    this._setLive("hero_status", statusBits.join(" · ") || "Kører");
+
+    const hasFlow = Number.isFinite(s.fans.airflow);
+    this._setLive("hero_mega", hasFlow ? fmt(s.fans.airflow) : fmt(s.fans.supplyPct));
+    this._setLive("hero_mega_unit", hasFlow ? "m³/h" : "%");
+    this._setLive("hero_sub", hasFlow ? "Frisk luft ind i huset lige nu" : "Indblæsning lige nu");
+
+    this._setLive("hero_su", Number.isFinite(s.fans.supplyPct) ? `${fmt(s.fans.supplyPct)} %` : "—");
+    this._setLive("hero_ex", Number.isFinite(s.fans.extractPct) ? `${fmt(s.fans.extractPct)} %` : "—");
+    this._setLive("hero_w", Number.isFinite(s.fans.power) ? `${fmt(s.fans.power, 1)} W` : "—");
+    this._setLive("hero_attic", fmtDegShort(s.temps.attic, 1));
+
+    const eff = s.recovery.efficiency;
+    this._setLive("hero_eff", fmt(eff, 0));
+    this._setLive("hero_rec_w", Number.isFinite(s.recovery.recoveredW) ? `${fmt(s.recovery.recoveredW)} W gratis` : "af varmen");
+    const arc = this.shadowRoot.querySelector('[data-el="hero_arc"]');
+    if (arc) {
+      const circ = 2 * Math.PI * 56;
+      const len = circ * clamp((eff || 0) / 100, 0, 1);
+      arc.setAttribute("stroke-dasharray", `${len.toFixed(1)} 400`);
+    }
+
+    // Air & Filter KPIs
+    const co2Txt = Number.isFinite(s.air.co2) ? `${fmt(s.air.co2)} ppm` : "—";
+    const co2Desc = { good: "Frisk luft", warn: "Lidt tung luft", bad: "Tung luft", "": "—" }[s.air.co2Level];
+    this._setLive("kpi_co2", co2Txt);
+    this._setLive("kpi_co2_sub", [co2Desc, s.air.co2Room].filter(Boolean).join(" · "));
+
+    this._setLive("kpi_filter", Number.isFinite(s.health.filter) ? `${fmt(s.health.filter)} %` : "—");
+    this._setLive(
+      "kpi_filter_sub",
+      Number.isFinite(s.health.filterHours) ? `${fmt(s.health.filterHours)} timer siden skift` : "tilbage"
+    );
+  }
+
+  _patchHeroStats() {
+    const s = this._snap;
+    if (!s || !this.shadowRoot.querySelector('[data-el="hero"]')) return;
+    const now = new Date();
+    const monthName = now.toLocaleDateString("da-DK", { month: "long" });
+    this._setLive("kpi_month_lbl", `${monthName.charAt(0).toUpperCase()}${monthName.slice(1)} indtil nu`);
+
+    const days = this._stats?.days || [];
+    const months = this._stats?.months || [];
+    const todayRow = days.find((r) => dayKey(r.start) === dayKey(now));
+    const yestRow = days.find((r) => dayKey(r.start) === dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)));
+    const recToday = Number.isFinite(s.recovery.recoveredToday) ? s.recovery.recoveredToday : todayRow?.rec;
+    const hp = s.recovery.heatPrice;
+    const ep = s.recovery.elPrice;
+
+    const kpiTodayEl = this.shadowRoot.querySelector('[data-live="kpi_today"]');
+    if (kpiTodayEl) {
+      const kr = Number.isFinite(recToday) && Number.isFinite(hp) ? `<u>${fmtKr(recToday * hp)}</u>` : "";
+      kpiTodayEl.innerHTML = `${fmt(recToday, 1)} kWh ${kr}`;
+    }
+    this._setLive("kpi_today_sub", yestRow ? `I går ${fmt(yestRow.rec, 1)} kWh` : "Genvundet via veksler");
+
+    const lastM = months.length ? months[months.length - 1] : null;
+    const curM = lastM && new Date(lastM.start).getMonth() === now.getMonth() ? lastM : null;
+    const mv = ventilationValue(curM, hp, ep);
+    const kpiMonthEl = this.shadowRoot.querySelector('[data-live="kpi_month"]');
+    if (kpiMonthEl) {
+      const netKr = Number.isFinite(mv.net) ? `<u>${fmtKr(mv.net)}</u>` : "";
+      kpiMonthEl.innerHTML = curM ? `${fmt(mv.rec, 1)} kWh ${netKr}` : "—";
+    }
+    this._setLive(
+      "kpi_month_sub",
+      Number.isFinite(mv.factor) ? `${fmt(mv.factor, 1)}× anlæggets strøm` : "Sparet minus strøm"
+    );
+  }
+
+  /** DOM-stable live patch of the 2.5D cutaway SVG: updates ONLY CSS vars, classes and textContent! */
+  _patchUnitSvg() {
+    const s = this._snap;
+    const stage = this.shadowRoot.querySelector('[data-el="stage"]');
+    if (!stage) return;
+
+    // Alert strip (active alarm or frost lock banner)
+    const alertEl = this.shadowRoot.querySelector('[data-el="alert_strip"]');
+    if (alertEl) {
+      const st = s.health.diagStatus;
+      if (st === "alarm" || st === "error") {
+        alertEl.hidden = false;
+        alertEl.className = "dt-alert-strip is-bad";
+        alertEl.textContent = `⚠ Alarm: ${s.health.diagText || st}`;
+      } else if (s.afterheat.lock.locked) {
+        alertEl.hidden = false;
+        alertEl.className = "dt-alert-strip is-frost";
+        alertEl.textContent = `❄ Frostsikring aktiv (min. ${fmt(s.afterheat.lock.floor, 0)} °C) · ${s.afterheat.lock.reason || "Beskytter vandvarmefladen mod frost"}`;
+      } else if (s.health.frostState && s.health.frostState !== "ok") {
+        alertEl.hidden = false;
+        alertEl.className = "dt-alert-strip is-warn";
+        alertEl.textContent = `❄ Frostrisiko i varmeveksler (${s.health.frostState}) · anlægget overvåger afkastet`;
+      } else {
+        alertEl.hidden = true;
+      }
+    }
+
+    // Weather backdrop
+    const weather =
+      Number.isFinite(s.temps.outdoor) && s.temps.outdoor <= 3
+        ? "frost"
+        : Number.isFinite(s.temps.outdoor) && s.temps.outdoor >= 20
+          ? "summer"
+          : "mild";
+    stage.dataset.weather = weather;
+
+    // Animation speed CSS custom properties (continuous 60 FPS without reset!)
+    const fanSDur = speedDuration(s.fans.supplyPct, s.fans.supplyRpm, 0.45, 2.8);
+    const fanEDur = speedDuration(s.fans.extractPct, s.fans.extractRpm, 0.45, 2.8);
+    const flowSDur = speedDuration(s.fans.supplyPct, s.fans.supplyRpm, 0.65, 3.0);
+    const flowEDur = speedDuration(s.fans.extractPct, s.fans.extractRpm, 0.65, 3.0);
+
+    stage.style.setProperty("--dt-fan-s-dur", `${fanSDur.toFixed(2)}s`);
+    stage.style.setProperty("--dt-fan-e-dur", `${fanEDur.toFixed(2)}s`);
+    stage.style.setProperty("--dt-supply-dur", `${flowSDur.toFixed(2)}s`);
+    stage.style.setProperty("--dt-extract-dur", `${flowEDur.toFixed(2)}s`);
+    stage.style.setProperty("--dt-bypass-deg", `${(s.bypass.share * 90).toFixed(1)}deg`);
+    stage.style.setProperty("--dt-bypass-open", s.bypass.share.toFixed(2));
+
+    const heatGlow = s.afterheat.active
+      ? clamp(0.28 + ((Number.isFinite(s.afterheat.valvePercent) ? s.afterheat.valvePercent : 35) / 100) * 0.72, 0.25, 1)
+      : 0;
+    stage.style.setProperty("--dt-heat-glow", heatGlow.toFixed(2));
+
+    // State classes
+    stage.classList.toggle("is-stopped", !s.running);
+    stage.classList.toggle("is-bypass-moving", Boolean(s.bypass.travel));
+    stage.classList.toggle("is-fireplace", s.controls.fireplaceActive);
+    stage.classList.toggle("is-hx-frost", Boolean(s.health.frostState && s.health.frostState !== "ok"));
+    stage.classList.toggle("is-heating", s.afterheat.active);
+    stage.classList.toggle("is-pulse", s.afterheat.pulseActive);
+    stage.classList.toggle("is-frost-lock", s.afterheat.lock.locked);
+    stage.classList.toggle("is-bus-warn", !s.controls.rs485Healthy);
+    stage.classList.toggle("is-filter-warn", Number.isFinite(s.health.filter) && s.health.filter <= 30 && s.health.filter > 10);
+    stage.classList.toggle("is-filter-bad", Number.isFinite(s.health.filter) && s.health.filter <= 10);
+
+    // SVG text labels
+    this._setSvgText("unit_name", String(this._config.unit_name || "DANTHERM · HCH5").toUpperCase());
+    this._setSvgText("t_outdoor", fmtDeg(s.temps.outdoor, 1));
+    this._setSvgText("t_before", fmtDeg(s.temps.before, 1));
+    this._setSvgText("t_supply", fmtDeg(s.temps.supply, 1));
+    const liftTxt = Number.isFinite(s.afterheat.lift)
+      ? `+${fmt(s.afterheat.lift, 1)}°${Number.isFinite(s.afterheat.powerW) ? ` · ${fmt(s.afterheat.powerW)} W` : ""}`
+      : "";
+    this._setSvgText("t_lift", liftTxt);
+    this._setSvgText("t_extract", fmtDeg(s.temps.extract, 1));
+    this._setSvgText("t_exhaust", fmtDeg(s.temps.exhaust, 1));
+
+    this._setSvgText("attic", `Loftrum ${fmtDeg(s.temps.attic, 1)}`);
+    const eaqiTxt = EAQI_DA[s.air.eaqi] || s.air.eaqi || "";
+    const pmTxt = Number.isFinite(s.air.pm25) ? `PM2,5 ${fmt(s.air.pm25, 0)}` : "";
+    this._setSvgText("eaqi", [eaqiTxt ? `Udeluft: ${eaqiTxt}` : "", pmTxt].filter(Boolean).join(" · ") || "Udeluft —");
+
+    this._setSvgText("house_co2", Number.isFinite(s.air.co2) ? `CO₂ ${fmt(s.air.co2)} ppm` : "CO₂ —");
+    this._setSvgText("house_rh", Number.isFinite(s.air.rh) ? `Fugt ${fmt(s.air.rh, 0)} %` : "Fugt —");
+
+    // Heat exchanger medallion ring & values
+    this._setSvgText("hx_eff", Number.isFinite(s.recovery.efficiency) ? `${fmt(s.recovery.efficiency, 0)}%` : "—%");
+    this._setSvgText("hx_watts", Number.isFinite(s.recovery.recoveredW) ? `${fmt(s.recovery.recoveredW)} W` : "GENVINDING");
+    const hxRing = stage.querySelector(".dt-hx-ring");
+    if (hxRing) {
+      const c = 2 * Math.PI * 39;
+      const len = c * clamp((s.recovery.efficiency || 0) / 100, 0, 1);
+      hxRing.setAttribute("stroke-dasharray", `${len.toFixed(1)} 260`);
+    }
+
+    // Bypass status pill
+    let bpTxt = s.bypass.open ? "Bypass · Åben" : "Bypass · Lukket";
+    if (s.bypass.travel) {
+      const verb = s.bypass.travel.direction === "opening" ? "Åbner" : s.bypass.travel.direction === "closing" ? "Lukker" : "Kører";
+      const pct = s.bypass.travel.percent !== null ? ` ${s.bypass.travel.percent}%` : "";
+      const rem = s.bypass.travel.remainingSeconds !== null ? ` (${formatRemaining(s.bypass.travel.remainingSeconds)})` : "";
+      bpTxt = `${verb}${pct}${rem}`;
+    }
+    this._setSvgText("bypass_status", bpTxt);
+
+    // Fans
+    const supLabel = [
+      Number.isFinite(s.fans.supplyPct) ? `${fmt(s.fans.supplyPct)}%` : "",
+      Number.isFinite(s.fans.supplyRpm) ? `${fmt(s.fans.supplyRpm)} rpm` : "",
+    ].filter(Boolean).join(" · ") || "Indbl. —";
+    const extLabel = [
+      Number.isFinite(s.fans.extractPct) ? `${fmt(s.fans.extractPct)}%` : "",
+      Number.isFinite(s.fans.extractRpm) ? `${fmt(s.fans.extractRpm)} rpm` : "",
+    ].filter(Boolean).join(" · ") || "Udsug. —";
+    this._setSvgText("fan_supply", supLabel);
+    this._setSvgText("fan_extract", extLabel);
+
+    // Water & valve
+    const vPct = s.afterheat.valvePercent;
+    this._setSvgText("valve_mini", Number.isFinite(vPct) ? `${fmt(vPct, 0)}%` : "—");
+    this._setSvgText("water_flow", `Frem ${fmtDegShort(s.afterheat.waterFlow, 1)}`);
+    this._setSvgText("water_return", `Retur ${fmtDegShort(s.afterheat.waterReturn, 1)}`);
+    this._setSvgText(
+      "frost_pin",
+      s.afterheat.lock.locked
+        ? `❄ Lås · ${fmtDegShort(s.afterheat.frostSensor, 1)}`
+        : `Frostføler ${fmtDegShort(s.afterheat.frostSensor, 1)}`
+    );
+
+    // Filter
+    this._setSvgText("filter_badge", Number.isFinite(s.health.filter) ? `Filter ${fmt(s.health.filter)}%` : "Filter —");
+
+    // Bus: Pi, RS485, HAC1
+    const masterTxt = s.controls.activeMaster === "pi" ? "Aktiv Master" : s.controls.activeMaster === "hcp4" ? "HCP4 aktiv" : "Afventer";
+    this._setSvgText("bus_master", masterTxt);
+    this._setSvgText("bus_rs485", s.controls.rs485Healthy ? "RS485 · Sund" : "RS485 · Afventer");
+    const hacBits = [
+      Number.isFinite(vPct) ? `Ventil ${fmt(vPct, 0)}%` : s.afterheat.active ? "Aktiv" : "Standby",
+      s.afterheat.hac1Level !== null ? `Trin ${s.afterheat.hac1Level}/10` : "",
+      s.afterheat.pulseActive ? "Puls" : "",
+    ].filter(Boolean);
+    this._setSvgText("bus_hac1", hacBits.join(" · "));
+  }
+
+  /** Render the interactive Command Bridge controls (full V1 parity). */
+  _renderControls() {
+    const slot = this.shadowRoot.querySelector('[data-slot="command_bridge"]');
+    if (!slot) return;
+    const s = this._snap;
+    const e = s.entities;
+    const c = s.controls;
+    const busy = this._ui.busy;
+
+    const boosts = [15, 30, 60].filter((m) => hasEntity(this._hass, e[`boost_${m}`]));
+    const hasCoolBtns = COOL_CHOICES.some(([k]) => hasEntity(this._hass, e[k]));
+    const coolAllBlocked = COOL_CHOICES.every(([k]) => !hasEntity(this._hass, e[k]) || coolBlocked(s.afterheat.lock, stateObj(this._hass, e[k])?.state));
+    const isManual = c.modeSelected === "manual";
+    const normalLevel = !isManual && hasEntity(this._hass, e.auto_normal) ? Math.round(c.autoNormal) : null;
+    const effStep = Number.isFinite(c.effectiveLevel) ? Math.round(c.effectiveLevel) : null;
+
+    slot.innerHTML = `
+      <div class="dt-panel-head">
+        <div>
+          <h3>Kommandobro</h3>
+          <p class="dt-panel-sub">Styr driftstilstand, trin og specialfunktioner direkte på anlægget.</p>
+        </div>
+      </div>
+
+      <div class="dt-decision-box" data-tone="${esc(c.summary.tone)}">
+        <div>
+          <div class="dt-decision-title">${esc(c.summary.title)}</div>
+          <div class="dt-decision-reason">${esc(c.summary.reason)}</div>
+        </div>
+        <span class="dt-decision-pill">${c.summary.level !== null ? `Trin ${c.summary.level}` : esc(c.summary.footer)}</span>
+      </div>
+
+      ${hasEntity(this._hass, e.mode_control) ? `
+      <div class="dt-ctrl-block">
+        <div class="dt-ctrl-lbl"><span>Driftstilstand</span><em>${esc(MODE_LABELS[c.modeSelected] || c.modeSelected || "—")}</em></div>
+        <div class="dt-btn-row is-stretch">
+          ${c.modeOptions
+            .map((opt) => {
+              const lbl = MODE_LABELS[opt] || opt;
+              return `<button type="button" class="dt-btn${c.modeSelected === opt ? " is-active" : ""}" data-act="mode" data-val="${esc(opt)}" ${busy ? "disabled" : ""}>${esc(lbl)}</button>`;
+            })
+            .join("")}
+        </div>
+      </div>` : ""}
+
+      ${(hasEntity(this._hass, e.level_control) || hasEntity(this._hass, e.auto_normal)) ? `
+      <div class="dt-ctrl-block">
+        <div class="dt-ctrl-lbl">
+          <span>${isManual ? "Ventilationstrin" : "Normaltrin (Auto)"}</span>
+          <em>${c.standbyActive ? `Slukket${c.standbyRemaining > 0 ? ` · ${formatRemaining(c.standbyRemaining)}` : ""}` : effStep ? `Aktuelt trin ${effStep}` : "—"}</em>
+        </div>
+        <div class="dt-btn-row is-stretch">
+          ${c.fanLevels
+            .map((lvl) => {
+              const active = !c.standbyActive && effStep === lvl;
+              const isNorm = normalLevel === lvl && !active;
+              return `<button type="button" class="dt-btn${active ? " is-active" : ""}${isNorm ? " is-normal" : ""}" data-act="level" data-val="${lvl}" title="${isNorm ? "Valgt normaltrin" : `Trin ${lvl}`}" ${busy ? "disabled" : ""}>${lvl}</button>`;
+            })
+            .join("")}
+          ${hasEntity(this._hass, e.standby_control)
+            ? `<button type="button" class="dt-btn is-danger${c.standbyActive ? " is-active" : ""}" data-act="open-standby" ${busy ? "disabled" : ""}>OFF</button>`
+            : ""}
+        </div>
+      </div>` : ""}
+
+      <div class="dt-specials">
+        ${boosts.length ? `
+        <div class="dt-special${c.boostRemaining > 0 ? " is-lit" : ""}">
+          <div class="dt-special-head">
+            <span class="dt-sp-ico">${CARTOON_ICONS.boost}</span>
+            <div>
+              <strong>Hurtig Boost</strong>
+              <small>${c.boostRemaining > 0 ? `${formatRemaining(c.boostRemaining)} tilbage` : "Maks luftskifte"}</small>
+            </div>
+          </div>
+          <div class="dt-btn-row is-stretch">
+            ${c.boostRemaining > 0 && hasEntity(this._hass, e.boost_stop)
+              ? `<button type="button" class="dt-btn is-warm is-active" data-act="boost-stop" ${busy ? "disabled" : ""}>Stop boost</button>`
+              : boosts
+                  .map((m) => `<button type="button" class="dt-btn is-warm" data-act="boost" data-val="${m}" ${busy || c.fireplaceActive ? "disabled" : ""}>${m}m</button>`)
+                  .join("")}
+          </div>
+        </div>` : ""}
+
+        ${hasEntity(this._hass, e.bypass_control) ? `
+        <div class="dt-special${s.bypass.open ? " is-lit-cool" : ""}">
+          <div class="dt-special-head">
+            <span class="dt-sp-ico">${CARTOON_ICONS.bypass}</span>
+            <div>
+              <strong>Bypass-spjæld</strong>
+              <small>${s.bypass.travel ? "Spjældet arbejder…" : s.bypass.open ? "Åben · køler med udeluft" : "Lukket · genvinder varme"}</small>
+            </div>
+          </div>
+          <div class="dt-btn-row is-stretch">
+            <button type="button" class="dt-btn${s.bypass.control !== "on" ? " is-active" : ""}" data-act="bypass" data-val="off" ${busy || Boolean(s.bypass.travel) ? "disabled" : ""}>Auto</button>
+            <button type="button" class="dt-btn${s.bypass.control === "on" ? " is-active" : ""}" data-act="bypass" data-val="on" ${busy || Boolean(s.bypass.travel) || c.fireplaceActive ? "disabled" : ""}>Åbn</button>
+          </div>
+        </div>` : ""}
+
+        ${hasEntity(this._hass, e.fireplace_control) ? `
+        <div class="dt-special${c.fireplaceActive ? " is-lit" : ""}">
+          <div class="dt-special-head">
+            <span class="dt-sp-ico">${CARTOON_ICONS.fireplace}</span>
+            <div>
+              <strong>Pejsefunktion</strong>
+              <small>${c.fireplaceRemaining > 0 ? `${formatRemaining(c.fireplaceRemaining)} tilbage` : c.fireplaceAuto ? "Holdt af auto-signal" : "Skaber overtryk"}</small>
+            </div>
+          </div>
+          <div class="dt-btn-row is-stretch">
+            ${c.fireplaceActive
+              ? `<button type="button" class="dt-btn is-warm is-active" data-act="fireplace" data-val="Slukket" ${busy ? "disabled" : ""}>Stop</button>`
+              : `<button type="button" class="dt-btn is-warm" data-act="fireplace" data-val="15 min" ${busy ? "disabled" : ""}>15 min</button><button type="button" class="dt-btn is-warm" data-act="fireplace" data-val="30 min" ${busy ? "disabled" : ""}>30 min</button>`}
+          </div>
+        </div>` : ""}
+
+        ${hasEntity(this._hass, e.bonfire_control) ? `
+        <div class="dt-special${c.bonfireActive ? " is-lit" : ""}">
+          <div class="dt-special-head">
+            <span class="dt-sp-ico">${CARTOON_ICONS.bonfire}</span>
+            <div>
+              <strong>Bål i haven</strong>
+              <small>${c.bonfireRemaining > 0 ? `${formatRemaining(c.bonfireRemaining)} tilbage` : "Min. ventilation mod røg"}</small>
+            </div>
+          </div>
+          <div class="dt-btn-row is-stretch">
+            ${c.bonfireActive
+              ? `<button type="button" class="dt-btn is-warm is-active" data-act="bonfire" data-val="Slukket" ${busy ? "disabled" : ""}>Stop</button>`
+              : BONFIRE_CHOICES.slice(0, 4)
+                  .map(([opt, lbl]) => `<button type="button" class="dt-btn" data-act="bonfire" data-val="${esc(opt)}" ${busy || c.fireplaceActive || c.standbyActive ? "disabled" : ""}>${lbl}</button>`)
+                  .join("")}
+          </div>
+        </div>` : ""}
+
+        ${(hasEntity(this._hass, e.cooling_control) || hasCoolBtns) ? `
+        <div class="dt-special${c.coolActive || c.coolingEnabled ? " is-lit-cool" : ""}" style="grid-column: 1 / -1">
+          <div class="dt-special-head">
+            <span class="dt-sp-ico">${CARTOON_ICONS.cool}</span>
+            <div>
+              <strong>Frikøling &amp; Aktiv Køl</strong>
+              <small>${c.coolActive ? `Aktiv køl · ${formatRemaining(c.coolRemaining)} tilbage` : s.afterheat.lock.locked ? FROST_LOCK_BLOCKED : c.coolingState || (c.coolingEnabled ? "Frikøling er aktiveret" : "Frikøling er slået fra")}</small>
+            </div>
+          </div>
+          <div class="dt-btn-row is-stretch">
+            ${hasEntity(this._hass, e.cooling_control) ? `
+              <button type="button" class="dt-btn${c.coolingEnabled ? " is-active" : ""}" data-act="cooling" data-val="on" ${busy ? "disabled" : ""}>Frikøling Til</button>
+              <button type="button" class="dt-btn${!c.coolingEnabled ? " is-active" : ""}" data-act="cooling" data-val="off" ${busy ? "disabled" : ""}>Fra</button>
+            ` : ""}
+            ${hasCoolBtns ? (c.coolActive && hasEntity(this._hass, e.cool_stop)
+              ? `<button type="button" class="dt-btn is-danger is-active" data-act="cool-stop" ${busy ? "disabled" : ""}>Stop køl</button>`
+              : `<button type="button" class="dt-btn" data-act="open-cool" title="${coolAllBlocked ? FROST_LOCK_BLOCKED : "Start midlertidig køl"}" ${busy || coolAllBlocked ? "disabled" : ""}>Køl nu…</button>`) : ""}
+          </div>
+        </div>` : ""}
+      </div>
+    `;
+  }
+
+  /** Render the interactive Afterheat Thermostat & Water/T2 telemetry panel. */
+  _renderThermostat() {
+    const slot = this.shadowRoot.querySelector('[data-slot="thermostat"]');
+    if (!slot) return;
+    const s = this._snap;
+    const ah = s.afterheat;
+    const lock = ah.lock;
+
+    const liveVal = ah.isOff ? "off" : (ah.target ?? lock.floor);
+    const shown = this._ui.thermoDraft !== null ? this._ui.thermoDraft : liveVal;
+    const isDirty = this._ui.thermoDraft !== null && this._ui.thermoDraft !== liveVal;
+    const refusal = isDirty ? frostRefusal(shown, lock) : null;
+
+    // Circular dial geometry (240 deg sweep from -210 deg to +30 deg)
+    const R = 84;
+    const CX = 107;
+    const CY = 107;
+    const startDeg = 150;
+    const sweepDeg = 240;
+    const frac = shown === "off" ? 0 : clamp((shown - AFTERHEAT_MIN) / (AFTERHEAT_MAX - AFTERHEAT_MIN), 0, 1);
+    const floorFrac = lock.locked ? clamp((lock.floor - AFTERHEAT_MIN) / (AFTERHEAT_MAX - AFTERHEAT_MIN), 0, 1) : 0;
+
+    const polar = (deg) => {
+      const rad = (deg * Math.PI) / 180;
+      return [CX + R * Math.cos(rad), CY + R * Math.sin(rad)];
+    };
+    const arcPath = (a0, a1) => {
+      const [x0, y0] = polar(a0);
+      const [x1, y1] = polar(a1);
+      const large = a1 - a0 > 180 ? 1 : 0;
+      return `M${x0.toFixed(1)},${y0.toFixed(1)} A${R},${R} 0 ${large},1 ${x1.toFixed(1)},${y1.toFixed(1)}`;
+    };
+
+    const valDeg = startDeg + frac * sweepDeg;
+    const [kx, ky] = polar(valDeg);
+    const floorDeg = startDeg + floorFrac * sweepDeg;
+
+    const valvePct = Number.isFinite(ah.valvePercent) ? ah.valvePercent : NaN;
+    const effValve = Number.isFinite(ah.valveEffective) ? ah.valveEffective : NaN;
+
+    const recToday = s.recovery.recoveredToday;
+    const elToday = s.recovery.unitEnergyToday;
+    const aftToday = s.recovery.afterheatToday;
+    const hp = s.recovery.heatPrice;
+    const ep = s.recovery.elPrice;
+
+    slot.innerHTML = `
+      <div class="dt-panel-head">
+        <div>
+          <h3>Eftervarme &amp; Vandkreds</h3>
+          <p class="dt-panel-sub">${ah.active ? "Varmer indblæsningsluften med fjernvarmevand" : ah.lockout ? "Sommerstop aktivt" : "Klar til eftervarme"}</p>
+        </div>
+      </div>
+
+      ${ah.climateEntity ? `
+      <div class="dt-thermo-stage">
+        <div class="dt-dial-wrap" data-el="dial_wrap">
+          <svg class="dt-dial-svg" viewBox="0 0 214 214" aria-label="Eftervarme termostat">
+            <path d="${arcPath(startDeg, startDeg + sweepDeg)}" fill="none" stroke="var(--dt-border)" stroke-width="18" stroke-linecap="round"/>
+            ${lock.locked && floorFrac > 0.01 ? `<path d="${arcPath(startDeg, floorDeg)}" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="round" opacity="0.45"/>` : ""}
+            ${shown !== "off" && frac > 0.01 ? `<path d="${arcPath(startDeg, valDeg)}" fill="none" stroke="${ah.active ? "#f97316" : "#38bdf8"}" stroke-width="18" stroke-linecap="round"/>` : ""}
+            <path d="${arcPath(startDeg, startDeg + sweepDeg)}" fill="none" stroke="var(--dt-ink)" stroke-width="2" stroke-linecap="round" opacity="0.35"/>
+            ${shown !== "off" ? `<circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="12.5" fill="#ffffff" stroke="var(--dt-ink)" stroke-width="3"/>` : ""}
+          </svg>
+          <div class="dt-dial-center">
+            <span class="dt-dial-mode">${shown === "off" ? "SLUKKET" : lock.locked ? "❄ FROSTLÅS" : ah.active ? "VARMER" : "SETPUNKT"}</span>
+            <strong class="dt-dial-temp">${shown === "off" ? "OFF" : `${fmt(shown, ah.step === 0.5 ? 1 : 0)}°`}</strong>
+            <span class="dt-dial-actual">Luft nu: ${fmtDeg(Number.isFinite(ah.after) ? ah.after : (Number.isFinite(ah.current) ? ah.current : s.temps.supply), 1)}</span>
+          </div>
+        </div>
+
+        <div class="dt-thermo-actions">
+          <button type="button" class="dt-btn" data-act="thermo-down" ${!canStepDown(shown, lock) ? "disabled" : ""} aria-label="Sænk temperatur">−</button>
+          <button type="button" class="dt-btn${shown === "off" ? " is-danger is-active" : ""}" data-act="thermo-power" title="${lock.locked ? FROST_LOCK_NOTE : "Tænd eller sluk eftervarme"}" ${lock.locked ? "disabled" : ""}>${shown === "off" ? "Tænd" : "Sluk"}</button>
+          <button type="button" class="dt-btn" data-act="thermo-up" ${shown !== "off" && shown >= AFTERHEAT_MAX ? "disabled" : ""} aria-label="Hæv temperatur">+</button>
+        </div>
+
+        ${isDirty ? `
+        <div class="dt-confirm-bar">
+          <button type="button" class="dt-btn is-green is-active" data-act="thermo-apply" ${refusal || this._ui.busy ? "disabled" : ""}>Anvend ${shown === "off" ? "OFF" : `${fmt(shown, ah.step === 0.5 ? 1 : 0)} °C`}</button>
+          <button type="button" class="dt-btn" data-act="thermo-cancel">Fortryd</button>
+        </div>` : ""}
+
+        ${refusal ? `<div class="dt-frost-note">❄ ${esc(refusal)}</div>` : lock.locked ? `<div class="dt-frost-note">❄ ${esc(FROST_LOCK_NOTE)} (min. ${fmt(lock.floor, 0)} °C)</div>` : ""}
+      </div>` : ""}
+
+      <div class="dt-valve-box" data-entity-slot="${ah.valveEntity ? "afterheat_valve" : "afterheat_active"}" style="cursor:pointer">
+        <div class="dt-valve-top">
+          <strong>${Number.isFinite(valvePct) ? `Ventil ${fmt(valvePct, 1)} %` : ah.active ? "Eftervarme aktiv" : "Eftervarme i hvile"}</strong>
+          <span>${[Number.isFinite(effValve) && Math.abs(effValve - valvePct) >= 0.4 ? `Effektiv ${fmt(effValve, 1)} %` : "", ah.hac1Level !== null ? `HAC1 trin ${ah.hac1Level}/10` : ""].filter(Boolean).join(" · ")}</span>
+        </div>
+        ${Number.isFinite(valvePct) ? `
+        <div class="dt-bar-track">
+          <div class="dt-bar-fill" style="width:${clamp(valvePct, 0, 100).toFixed(1)}%"></div>
+        </div>` : ""}
+        ${(ah.valveReason || ah.controlReason) ? `<div class="dt-valve-reason">${esc(ah.valveReason || ah.controlReason)}</div>` : ""}
+        ${ah.model ? `
+        <div class="dt-learn-line">
+          <span class="dt-learn-badge is-${ah.model.state}">${esc(ah.model.word)}${ah.model.progress !== null ? ` ${ah.model.progress}%` : ""}</span>
+          <span>${esc(ah.model.text)}</span>
+        </div>` : ""}
+      </div>
+
+      <div class="dt-tele-grid">
+        <div class="dt-tele" data-entity-slot="water_flow">
+          <small>Vand frem / retur</small>
+          <strong>${fmtDegShort(ah.waterFlow, 1)} / ${fmtDegShort(ah.waterReturn, 1)}</strong>
+          <em>${Number.isFinite(ah.waterDelta) ? `ΔT ${fmt(ah.waterDelta, 1)} °C · Frost ${fmtDegShort(ah.frostSensor, 1)}` : `Frostføler ${fmtDegShort(ah.frostSensor, 1)}`}</em>
+        </div>
+        <div class="dt-tele" data-entity-slot="afterheat_power">
+          <small>Luft-løft (målt T2)</small>
+          <strong>${Number.isFinite(ah.lift) ? `+${fmt(ah.lift, 1)} °C` : "—"} · ${Number.isFinite(ah.powerW) ? `${fmt(ah.powerW)} W` : "—"}</strong>
+          <em>${fmtDegShort(ah.before, 1)} → ${fmtDegShort(Number.isFinite(ah.after) ? ah.after : (Number.isFinite(ah.current) ? ah.current : s.temps.supply), 1)}</em>
+        </div>
+        <div class="dt-tele" data-entity-slot="recovered_today">
+          <small>Genvundet / Strøm i dag</small>
+          <strong>${fmt(recToday, 1)} / ${fmt(elToday, 2)} kWh</strong>
+          <em>${[Number.isFinite(s.recovery.recoveryFactor) ? `${fmt(s.recovery.recoveryFactor, 1)}× strømmen` : "", Number.isFinite(elToday) && Number.isFinite(ep) ? `El ~${fmtKr(elToday * ep)}` : ""].filter(Boolean).join(" · ") || "—"}</em>
+        </div>
+        <div class="dt-tele" data-entity-slot="afterheat_today">
+          <small>Eftervarme i dag</small>
+          <strong>${fmt(aftToday, 1)} kWh</strong>
+          <em>${Number.isFinite(aftToday) && Number.isFinite(hp) ? `ca. ${fmtKr(aftToday * hp)} ved dagens varmepris` : "Tilført luftvarme"}</em>
+        </div>
+      </div>
+    `;
+  }
+
+  /** Render the Air Quality panel (CO2, Humidity, PM2.5 + 48h sparklines). */
+  _renderAirPanel() {
+    const slot = this.shadowRoot.querySelector('[data-slot="air_panel"]');
+    if (!slot) return;
+    const s = this._snap;
+    const a = s.air;
+    const airRows = this._stats?.air || [];
+
+    const co2Pct = clamp(((a.co2 - 400) / (1500 - 400)) * 100, 0, 100) || 0;
+    const co2Mark = clamp(((a.co2Limit - 400) / (1500 - 400)) * 100, 0, 100);
+    const co2Word = { good: "Frisk luft", warn: "Lidt tung luft", bad: "Tung luft", "": "—" }[a.co2Level];
+
+    const rhPct = clamp(((a.rh - 20) / (80 - 20)) * 100, 0, 100) || 0;
+    const rhMark = clamp(((a.rhLimit - 20) / (80 - 20)) * 100, 0, 100);
+    const rhWord = !Number.isFinite(a.rh) ? "—" : a.rh < 30 ? "Tør luft" : { good: "Fin fugtighed", warn: "Lidt fugtigt", bad: "For fugtigt" }[a.rhLevel];
+
+    const pmPct = clamp((a.pm25 / 50) * 100, 0, 100) || 0;
+    const pmMark = clamp((15 / 50) * 100, 0, 100);
+
+    slot.innerHTML = `
+      <div class="dt-panel-head">
+        <div>
+          <h3>Luften i huset</h3>
+          <p class="dt-panel-sub">Det rum med højest CO₂ eller fugt styrer anlæggets behovsregulering.</p>
+        </div>
+      </div>
+      <div class="dt-air-list">
+        <div class="dt-air-item is-${a.co2Level || "good"}" data-entity-slot="highest_co2">
+          <div class="dt-air-head">
+            <span class="dt-air-ico">${CARTOON_ICONS.co2}</span>
+            <div><span class="dt-air-title">CO₂</span><span class="dt-air-room">${esc(a.co2Room)}</span></div>
+            <strong class="dt-air-val">${Number.isFinite(a.co2) ? `${fmt(a.co2)} ppm` : "—"}</strong>
+          </div>
+          <div class="dt-scale"><span class="dt-scale-fill" style="width:${co2Pct.toFixed(1)}%"></span><span class="dt-scale-mark" style="left:${co2Mark.toFixed(1)}%"></span></div>
+          <div class="dt-air-hint">${co2Word} · skruer op ved ${fmt(a.co2Limit)} ppm</div>
+          ${renderAirSparkline(airRows, "co2", a.co2Limit, "#38bdf8", "ppm")}
+        </div>
+
+        <div class="dt-air-item is-${a.rhLevel || "good"}" data-entity-slot="highest_humidity">
+          <div class="dt-air-head">
+            <span class="dt-air-ico">${CARTOON_ICONS.drop}</span>
+            <div><span class="dt-air-title">Fugtighed</span><span class="dt-air-room">${esc(a.rhRoom)}</span></div>
+            <strong class="dt-air-val">${Number.isFinite(a.rh) ? `${fmt(a.rh, 0)} %` : "—"}</strong>
+          </div>
+          <div class="dt-scale"><span class="dt-scale-fill" style="width:${rhPct.toFixed(1)}%"></span><span class="dt-scale-mark" style="left:${rhMark.toFixed(1)}%"></span></div>
+          <div class="dt-air-hint">${rhWord} · skruer op ved ${fmt(a.rhLimit)} %</div>
+          ${renderAirSparkline(airRows, "rh", a.rhLimit, "#22c55e", "%")}
+        </div>
+
+        ${hasEntity(this._hass, s.entities.outdoor_pm25) ? `
+        <div class="dt-air-item is-${a.pmLevel || "good"}" data-entity-slot="outdoor_pm25">
+          <div class="dt-air-head">
+            <span class="dt-air-ico">${CARTOON_ICONS.leaf}</span>
+            <div><span class="dt-air-title">Partikler ude (PM2,5)</span><span class="dt-air-room">${esc(EAQI_DA[a.eaqi] || "")}</span></div>
+            <strong class="dt-air-val">${Number.isFinite(a.pm25) ? `${fmt(a.pm25, 1)} µg/m³` : "—"}</strong>
+          </div>
+          <div class="dt-scale"><span class="dt-scale-fill" style="width:${pmPct.toFixed(1)}%"></span><span class="dt-scale-mark" style="left:${pmMark.toFixed(1)}%"></span></div>
+          <div class="dt-air-hint">WHO's døgngrænse er 15 µg/m³${Number.isFinite(a.pm10) ? ` · PM10: ${fmt(a.pm10, 1)} µg/m³` : ""}</div>
+        </div>` : ""}
+      </div>
+    `;
+  }
+
+  /** Render the Condition & Health tiles (including all configured `extra` items). */
+  _renderConditionPanel() {
+    const slot = this.shadowRoot.querySelector('[data-slot="condition_panel"]');
+    if (!slot) return;
+    const s = this._snap;
+    const e = s.entities;
+    const items = [];
+
+    if (hasEntity(this._hass, e.diagnostics_status)) {
+      const st = s.health.diagStatus;
+      items.push([
+        st === "ok" ? "good" : st === "alarm" || st === "error" ? "bad" : "warn",
+        "Diagnose",
+        st === "ok" ? "Alt i orden" : s.health.diagText || st || "—",
+        e.diagnostics_status,
+      ]);
+    }
+    if (hasEntity(this._hass, e.filter_life)) {
+      const v = s.health.filter;
+      items.push([v > 20 ? "good" : v > 5 ? "warn" : "bad", "Filter", `${fmt(v)} % tilbage`, e.filter_life]);
+    }
+    if (hasEntity(this._hass, e.frost_state)) {
+      const st = s.health.frostState;
+      items.push([st === "ok" ? "good" : "warn", "Frost i veksleren", st === "ok" ? "Ingen" : st || "—", e.frost_state]);
+    }
+    if (hasEntity(this._hass, e.bypass)) {
+      items.push(["good", "Bypass", s.bypass.open ? "Åben: køler med udeluft" : "Lukket: varmen genvindes", e.bypass]);
+    }
+    if (hasEntity(this._hass, e.air_balance)) {
+      const v = s.fans.airBalance;
+      items.push([
+        !Number.isFinite(v) || Math.abs(v) <= 12 ? "good" : "warn",
+        "Luftbalance",
+        Number.isFinite(v) ? `${v >= 0 ? "+" : "−"}${fmt(Math.abs(v), 1)} % udsugning` : "—",
+        e.air_balance,
+      ]);
+    }
+    if (hasEntity(this._hass, e.sfp)) {
+      const v = s.fans.sfp;
+      items.push([v <= 1200 ? "good" : "warn", "Strøm til luften (SFP)", Number.isFinite(v) ? `${fmt(v)} W/(m³/s)` : "—", e.sfp]);
+    }
+
+    for (const x of Array.isArray(this._config.extra) ? this._config.extra : []) {
+      const o = stateObj(this._hass, x.entity);
+      if (!o) continue;
+      const v = numOf(this._hass, x.entity);
+      const u = o.attributes?.unit_of_measurement || "";
+      const bad = x.ok !== undefined && o.state !== x.ok;
+      const val =
+        x.ok !== undefined && (x.ok_text || x.bad_text)
+          ? (bad ? x.bad_text : x.ok_text) || o.state
+          : Number.isFinite(v) && u
+            ? `${fmt(v, x.digits ?? 0)} ${u}`
+            : x.map?.[o.state] || txtOf(this._hass, x.entity) || "—";
+      items.push([bad ? "warn" : "good", x.name, val, x.entity]);
+    }
+
+    if (!items.length) {
+      slot.hidden = true;
+      return;
+    }
+    slot.hidden = false;
+    slot.innerHTML = `
+      <div class="dt-panel-head">
+        <div>
+          <h3>Anlæggets tilstand &amp; helbred</h3>
+          <p class="dt-panel-sub">Tryk på enhver flise for at åbne detaljeret historik i Home Assistant.</p>
+        </div>
+      </div>
+      <div class="dt-cond-grid">
+        ${items
+          .map(
+            ([lv, lbl, val, id]) => `
+          <div class="dt-cond-tile is-${lv}" data-entity="${esc(id)}">
+            <span class="dt-cond-dot">${lv === "good" ? "✓" : lv === "bad" ? "!" : "•"}</span>
+            <div><small>${esc(lbl)}</small><strong>${esc(val)}</strong></div>
+          </div>`
+          )
+          .join("")}
+      </div>`;
+  }
+
+  /** Render statistics-backed charts into their dedicated slots (never touches the live SVG!). */
+  _renderCharts() {
+    const s = this._snap;
+    if (!s) return;
+
+    const skySlot = this.shadowRoot.querySelector('[data-slot="skyline"]');
+    if (skySlot) skySlot.innerHTML = renderHeroSkyline(this._stats?.days);
+
+    const usageSlot = this.shadowRoot.querySelector('[data-slot="usage"]');
+    if (usageSlot) usageSlot.innerHTML = renderUsagePanel(this._stats, s, this._ui);
+
+    const tempsSlot = this.shadowRoot.querySelector('[data-slot="temps_panel"]');
+    if (tempsSlot) tempsSlot.innerHTML = renderTempsChart(this._stats?.temps, s.temps);
+
+    const monthsSlot = this.shadowRoot.querySelector('[data-slot="months_panel"]');
+    if (monthsSlot) monthsSlot.innerHTML = renderMonthsPanel(this._stats?.months, s.recovery.heatPrice, s.recovery.elPrice);
+  }
+
+  _renderModal() {
+    const backdrop = this.shadowRoot.querySelector('[data-el="modal_backdrop"]');
+    const box = this.shadowRoot.querySelector('[data-el="modal_box"]');
+    if (!backdrop || !box) return;
+    if (!this._ui.modal) {
+      backdrop.hidden = true;
+      return;
+    }
+    const s = this._snap;
+    const e = s.entities;
+    backdrop.hidden = false;
+
+    if (this._ui.modal === "standby") {
+      box.innerHTML = `
+        <h4>Sluk anlæg midlertidigt</h4>
+        <p>Vælg hvor længe ventilationen skal være på pause. Du kan altid trykke på et trin for at tænde igen.</p>
+        <div class="dt-modal-list">
+          ${STANDBY_CHOICES.map(
+            ([opt, lbl, hint]) => `
+            <button type="button" class="dt-btn dt-modal-opt${s.controls.standbySelected === opt ? " is-danger is-active" : ""}" data-act="standby-pick" data-val="${esc(opt)}">
+              <span>${esc(lbl)}</span><small>${esc(hint)}</small>
+            </button>`
+          ).join("")}
+          ${s.controls.standbyActive
+            ? `<button type="button" class="dt-btn is-green is-active" data-act="standby-pick" data-val="Tændt">Tænd anlægget igen</button>`
+            : ""}
+        </div>
+        <div class="dt-modal-foot"><button type="button" class="dt-btn" data-act="close-modal">Luk</button></div>`;
+    } else if (this._ui.modal === "cool") {
+      box.innerHTML = `
+        <h4>Aktiv Køl</h4>
+        <p>Åbner bypass og øger luftskiftet for at køle huset ned med køligere udeluft.</p>
+        <div class="dt-modal-list">
+          ${COOL_CHOICES.map(([k, lbl]) => {
+            const blocked = !hasEntity(this._hass, e[k]) || coolBlocked(s.afterheat.lock, stateObj(this._hass, e[k])?.state);
+            return `<button type="button" class="dt-btn dt-modal-opt" data-act="cool-pick" data-val="${k}" ${blocked ? "disabled" : ""}>
+              <span>${esc(lbl)}</span><small>${blocked ? FROST_LOCK_BLOCKED : "Bypass åben og boost"}</small>
+            </button>`;
+          }).join("")}
+          ${s.controls.coolActive && hasEntity(this._hass, e.cool_stop)
+            ? `<button type="button" class="dt-btn is-danger is-active" data-act="cool-stop">Stop køl</button>`
+            : ""}
+        </div>
+        <div class="dt-modal-foot"><button type="button" class="dt-btn" data-act="close-modal">Luk</button></div>`;
+    }
+  }
+
+  _toast(msg) {
+    const el = this.shadowRoot.querySelector('[data-el="toast"]');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("is-show");
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => el.classList.remove("is-show"), 2600);
+  }
+
+  async _call(domain, service, entityId, data = {}, okMsg = "") {
+    if (!this._hass || !entityId) return false;
+    this._ui.busy = true;
+    this._renderControls();
+    try {
+      await this._hass.callService(domain, service, { entity_id: entityId, ...data });
+      if (okMsg) this._toast(okMsg);
+      return true;
+    } catch (err) {
+      this._toast(`Fejl: ${err?.message || "kunne ikke sende kommando"}`);
+      return false;
+    } finally {
+      this._ui.busy = false;
+      this._renderControls();
+      this._renderThermostat();
+    }
+  }
+
+  /** Interactive pointer drag on the circular thermostat dial. */
+  _onPointerDown(ev) {
+    const dial = ev.target.closest?.('[data-el="dial_wrap"]');
+    if (!dial) return;
+    this._draggingDial = true;
+    this._updateDialFromEvent(ev, dial);
+  }
+
+  _onPointerMove(ev) {
+    if (!this._draggingDial) return;
+    const dial = this.shadowRoot.querySelector('[data-el="dial_wrap"]');
+    if (dial) this._updateDialFromEvent(ev, dial);
+  }
+
+  _onPointerUp() {
+    this._draggingDial = false;
+  }
+
+  _updateDialFromEvent(ev, dial) {
+    const ah = this._snap?.afterheat;
+    if (!ah || !ah.climateEntity) return;
+    const rect = dial.getBoundingClientRect();
+    const dx = ev.clientX - (rect.left + rect.width / 2);
+    const dy = ev.clientY - (rect.top + rect.height / 2);
+    let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+    if (deg < 0) deg += 360;
+    // Map [150..360, 0..30] onto 0..240 deg sweep
+    let rel = deg - 150;
+    if (rel < -60) rel += 360;
+    const frac = clamp(rel / 240, 0, 1);
+    const raw = AFTERHEAT_MIN + frac * (AFTERHEAT_MAX - AFTERHEAT_MIN);
+    const next = clampSetpoint(snap(raw, ah.step), ah.lock);
+    if (this._ui.thermoDraft !== next) {
+      this._ui.thermoDraft = next;
+      this._renderThermostat();
+    }
+  }
+
+  async _onClick(ev) {
+    const backdrop = this.shadowRoot.querySelector('[data-el="modal_backdrop"]');
+    if (ev.target === backdrop) {
+      this._ui.modal = null;
+      this._renderModal();
+      return;
+    }
+
+    const actBtn = ev.target.closest?.("[data-act]");
+    if (actBtn) {
+      ev.stopPropagation();
+      const act = actBtn.dataset.act;
+      const val = actBtn.dataset.val;
+      const s = this._snap;
+      const e = s?.entities || {};
+      if (!s) return;
+
+      if (act === "usage-metric") {
+        this._ui.usageMetric = val;
+        this._renderCharts();
+        return;
+      }
+      if (act === "usage-range") {
+        this._ui.usageRange = val;
+        this._renderCharts();
+        return;
+      }
+      if (act === "close-modal") {
+        this._ui.modal = null;
+        this._renderModal();
+        return;
+      }
+      if (act === "open-standby") {
+        this._ui.modal = "standby";
+        this._renderModal();
+        return;
+      }
+      if (act === "open-cool") {
+        this._ui.modal = "cool";
+        this._renderModal();
+        return;
+      }
+
+      if (act === "mode") {
+        await this._call("select", "select_option", e.mode_control, { option: val }, `Drift sat til ${MODE_LABELS[val] || val}`);
+        return;
+      }
+      if (act === "level") {
+        const lvl = Number(val);
+        if (s.controls.standbyActive && e.standby_control) {
+          await this._call("select", "select_option", e.standby_control, { option: "Tændt" });
+        }
+        const isManual = s.controls.modeSelected === "manual" || !hasEntity(this._hass, e.auto_normal);
+        if (isManual && e.level_control) {
+          await this._call("select", "select_option", e.level_control, { option: String(lvl) }, `Ventilation sat til trin ${lvl}`);
+        } else if (e.auto_normal) {
+          await this._call("number", "set_value", e.auto_normal, { value: lvl }, `Normaltrin sat til ${lvl}`);
+        }
+        return;
+      }
+      if (act === "boost") {
+        await this._call("button", "press", e[`boost_${val}`], {}, `Hurtig boost ${val} min startet`);
+        return;
+      }
+      if (act === "boost-stop") {
+        await this._call("button", "press", e.boost_stop, {}, "Hurtig boost stoppet");
+        return;
+      }
+      if (act === "bypass") {
+        const isSwitch = e.bypass_control?.startsWith("switch.");
+        await this._call(
+          isSwitch ? "switch" : "select",
+          isSwitch ? (val === "on" ? "turn_on" : "turn_off") : "select_option",
+          e.bypass_control,
+          isSwitch ? {} : { option: val },
+          val === "on" ? "Bypass åbnes" : "Bypass sat til Auto"
+        );
+        return;
+      }
+      if (act === "fireplace") {
+        await this._call("select", "select_option", e.fireplace_control, { option: val }, val === "Slukket" ? "Pejsefunktion stoppet" : `Pejsefunktion startet (${val})`);
+        return;
+      }
+      if (act === "bonfire") {
+        await this._call("select", "select_option", e.bonfire_control, { option: val }, val === "Slukket" ? "Bål-tilstand stoppet" : `Bål-tilstand startet (${val})`);
+        return;
+      }
+      if (act === "cooling") {
+        await this._call("switch", val === "on" ? "turn_on" : "turn_off", e.cooling_control, {}, val === "on" ? "Frikøling aktiveret" : "Frikøling slået fra");
+        return;
+      }
+      if (act === "standby-pick") {
+        this._ui.modal = null;
+        this._renderModal();
+        await this._call("select", "select_option", e.standby_control, { option: val }, val === "Tændt" ? "Anlægget er tændt igen" : `Anlæg slukket (${val})`);
+        return;
+      }
+      if (act === "cool-pick") {
+        this._ui.modal = null;
+        this._renderModal();
+        await this._call("button", "press", e[val], {}, "Aktiv køl startet");
+        return;
+      }
+      if (act === "cool-stop") {
+        this._ui.modal = null;
+        this._renderModal();
+        await this._call("button", "press", e.cool_stop, {}, "Aktiv køl stoppet");
+        return;
+      }
+
+      // Thermostat buttons
+      const ah = s.afterheat;
+      const cur = this._ui.thermoDraft !== null ? this._ui.thermoDraft : (ah.isOff ? "off" : (ah.target ?? ah.lock.floor));
+      if (act === "thermo-down") {
+        this._ui.thermoDraft = stepDown(cur, ah.lock, ah.step);
+        this._renderThermostat();
+        return;
+      }
+      if (act === "thermo-up") {
+        this._ui.thermoDraft = stepUp(cur, ah.lock, ah.step);
+        this._renderThermostat();
+        return;
+      }
+      if (act === "thermo-power") {
+        if (ah.lock.locked) {
+          this._toast(FROST_LOCK_NOTE);
+          return;
+        }
+        this._ui.thermoDraft = cur === "off" ? (ah.target ?? 20) : "off";
+        this._renderThermostat();
+        return;
+      }
+      if (act === "thermo-cancel") {
+        this._ui.thermoDraft = null;
+        this._renderThermostat();
+        return;
+      }
+      if (act === "thermo-apply") {
+        const draft = this._ui.thermoDraft;
+        const refusal = frostRefusal(draft, ah.lock);
+        if (refusal) {
+          this._toast(refusal);
+          return;
+        }
+        const ok =
+          draft === "off"
+            ? await this._call("climate", "set_hvac_mode", ah.climateEntity, { hvac_mode: "off" }, "Eftervarme slukket")
+            : await this._call("climate", "set_temperature", ah.climateEntity, { temperature: draft }, `Eftervarme sat til ${fmt(draft, ah.step === 0.5 ? 1 : 0)} °C`);
+        if (ok) {
+          this._ui.thermoDraft = null;
+          this._renderThermostat();
+        }
+        return;
+      }
+      return;
+    }
+
+    // Open Home Assistant more-info dialog when tapping any clickable sensor/tile/SVG pill
+    const entityEl = ev.target.closest?.("[data-entity], [data-entity-slot]");
+    if (entityEl && this._snap) {
+      let id = entityEl.dataset.entity;
+      if (!id && entityEl.dataset.entitySlot) {
+        const slotKey = entityEl.dataset.entitySlot;
+        id = slotKey === "afterheat_valve"
+          ? this._snap.afterheat.valveEntity || this._snap.entities.afterheat_active
+          : this._snap.entities[slotKey];
+      }
+      if (id && hasEntity(this._hass, id)) {
+        this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: id } }));
+      }
+    }
+  }
+}
+
+if (!customElements.get(CARD_TAG)) {
+  customElements.define(CARD_TAG, HaDanthermStudioCard);
+}
+
+window.customCards = window.customCards || [];
+window.customCards.push({
+  type: CARD_TAG,
+  name: "HA Dantherm Studio Card (V2)",
+  description: "Over-engineered cartoon-illustreret Dantherm V2-side med animeret cutaway-anlæg, eftervarme-termostat, grafer og fuld styring",
+  preview: true,
+});
+
+console.info(`%c HA-DANTHERM-STUDIO-CARD %c v${VERSION} `, "color:#09101d;background:#38bdf8;font-weight:900", "color:#38bdf8;background:#09101d");
