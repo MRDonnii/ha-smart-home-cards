@@ -11543,6 +11543,227 @@ if (!window.customCards.some((card) => card.type === TTD_TAG)) {
 
 // src/cards/th-tesla-premium-card/th-tesla-premium-card.js
 init_entry_anim();
+
+// src/cards/th-tesla-premium-card/charge-report.js
+var CR_Q = 15 * 6e4;
+var crNum = (v) => v == null || v === "" || typeof v === "boolean" || !Number.isFinite(Number(v)) ? null : Number(v);
+var crMs = (v) => {
+  if (v == null || v === "") return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? t : null;
+};
+var crEsc = (value) => String(value ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+var crIcon = (icon7) => `<ha-icon icon="${icon7}"></ha-icon>`;
+var CR_DASH = "\u2014";
+function crDuration(minutes2) {
+  if (minutes2 == null || !Number.isFinite(minutes2) || minutes2 < 0) return CR_DASH;
+  const total = Math.round(minutes2);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h ? m ? `${h} t ${m} min` : `${h} t` : `${m} min`;
+}
+function crUnit(currency) {
+  const c2 = String(currency || "DKK").trim().toUpperCase();
+  return ["DKK", "SEK", "NOK", "KR", "KR."].includes(c2) ? "kr" : c2 === "EUR" ? "\u20AC" : c2 || "kr";
+}
+function crReportId({ explicit, scIds = {}, registry, anchor, states } = {}) {
+  if (explicit === false) return null;
+  if (typeof explicit === "string" && explicit.includes(".")) return explicit.trim();
+  if (scIds.charge_report) return scIds.charge_report;
+  const found2 = [];
+  const own = anchor && registry ? registry[anchor] : null;
+  if (own?.device_id) {
+    for (const entry of Object.values(registry)) {
+      const id = String(entry?.entity_id || "");
+      if (entry.device_id === own.device_id && id.startsWith("binary_sensor.") && (entry.translation_key === "charge_report" || id.endsWith("_charge_report"))) {
+        found2.push(id);
+        break;
+      }
+    }
+  }
+  const status = scIds.charge_status;
+  if (typeof status === "string" && /^sensor\..+_charge_status$/.test(status)) found2.push(status.replace(/^sensor\./, "binary_sensor.").replace(/_charge_status$/, "_charge_report"));
+  if (typeof anchor === "string" && /^select\..+_charge_mode$/.test(anchor)) found2.push(anchor.replace(/^select\./, "binary_sensor.").replace(/_charge_mode$/, "_charge_report"));
+  return states && found2.find((id) => states[id]) || found2[0] || null;
+}
+function crModel(stateObj, { name, nowMs = Date.now() } = {}) {
+  if (!stateObj || stateObj.state !== "on") return null;
+  const a = stateObj.attributes || {};
+  const phase = a.phase === "unplugged" ? "unplugged" : "plugged";
+  const hideAt = crMs(a.hide_at);
+  if (phase === "unplugged" && hideAt != null && nowMs > hideAt + 12e4) return null;
+  const quarters = (Array.isArray(a.quarters) ? a.quarters : []).map((q) => {
+    const kwh4 = crNum(q?.kwh);
+    const cost2 = crNum(q?.cost);
+    return { t: crMs(q?.t ?? q?.start), kwh: kwh4, cost: cost2, price: crNum(q?.price) ?? (kwh4 > 0 && cost2 != null ? cost2 / kwh4 : null) };
+  }).filter((q) => q.t != null && q.kwh != null && q.kwh > 0).sort((x2, y) => x2.t - y.t);
+  const periods = (Array.isArray(a.periods) ? a.periods : []).map((p) => ({ s: crMs(p?.start), e: crMs(p?.end), kwh: crNum(p?.kwh), cost: crNum(p?.cost) })).filter((p) => p.s != null).sort((x2, y) => x2.s - y.s);
+  const kwh3 = crNum(a.kwh);
+  const cost = crNum(a.cost);
+  const avg2 = crNum(a.avg_price) ?? (kwh3 > 0 && cost != null ? cost / kwh3 : null);
+  const started3 = crMs(a.started_at) ?? periods[0]?.s ?? quarters[0]?.t ?? null;
+  const lastPeriodEnd = periods.length ? periods[periods.length - 1].e : null;
+  const finished = crMs(a.finished_at) ?? lastPeriodEnd ?? (quarters.length ? quarters[quarters.length - 1].t + CR_Q : null);
+  const socEnd = crNum(a.soc_end);
+  const target2 = crNum(a.target_soc);
+  const reached = a.reached === true ? true : a.reached === false ? false : !(socEnd != null && target2 != null && socEnd < target2 - 0.5);
+  const deadline = crMs(a.deadline);
+  const margin = crNum(a.margin_min) ?? (deadline != null && finished != null ? (deadline - finished) / 6e4 : null);
+  const costNow = crNum(a.cost_now);
+  const saved = crNum(a.saved) ?? (a.saved === void 0 && costNow != null && cost != null ? costNow - cost : null);
+  const starts = crNum(a.starts) ?? (periods.length || null);
+  return {
+    name: String(a.vehicle_name || name || "Bilen").trim() || "Bilen",
+    phase,
+    hideAt,
+    plugged: crMs(a.plugged_at),
+    started: started3,
+    finished,
+    unplugged: crMs(a.unplugged_at),
+    socStart: crNum(a.soc_start),
+    socEnd,
+    target: target2,
+    reached,
+    kwh: kwh3,
+    cost,
+    avg: avg2,
+    unit: crUnit(a.currency),
+    solar: crNum(a.solar_share_pct),
+    co2: crNum(a.co2_kg),
+    deadline,
+    margin,
+    starts,
+    periods,
+    quarters,
+    maxKw: crNum(a.max_kw),
+    avgKw: crNum(a.avg_kw),
+    costNow,
+    saved
+  };
+}
+function crHeadline(m, f) {
+  const pct7 = (n2) => `${f.number(n2, 0)}\xA0%`;
+  const soc = m.socEnd != null ? pct7(m.socEnd) : "";
+  if (m.reached) return `${m.name} er f\xE6rdig${soc ? ` \xB7 ${soc}` : ""}`;
+  return `${m.name} n\xE5ede ikke m\xE5let${soc ? ` \xB7 ${soc}${m.target != null ? `\xA0af\xA0${pct7(m.target)}` : ""}` : ""}`;
+}
+function crWhen(m, f) {
+  const day2 = m.margin >= 1440 && typeof f.weekday === "function" ? `${f.weekday(new Date(m.deadline), "long")} ` : "";
+  return `${day2}${f.time(m.deadline)}`;
+}
+function crCourse(m, f) {
+  const dur3 = f.duration || crDuration;
+  const parts = [];
+  let late = -1;
+  if (m.started != null && m.finished != null) parts.push(`Ladede ${f.time(m.started)}\u2013${f.time(m.finished)}${m.starts > 1 ? ` i ${f.number(m.starts, 0)} omgange` : ""}`);
+  else if (m.finished != null) parts.push(`F\xE6rdig ${f.time(m.finished)}`);
+  if (m.socStart != null && m.socEnd != null) parts.push(`${f.number(m.socStart, 0)} \u2192 ${f.number(m.socEnd, 0)} %`);
+  if (m.deadline != null && m.margin != null) {
+    const when2 = crWhen(m, f);
+    if (m.margin >= 1440) parts.push(`klar i god tid til ${when2}`);
+    else if (m.margin >= 1) parts.push(`klar ${dur3(m.margin)} f\xF8r ${when2}`);
+    else if (m.margin > -1) parts.push(`klar til tiden ${when2}`);
+    else {
+      late = parts.length;
+      parts.push(`klar ${dur3(-m.margin)} efter ${when2}`);
+    }
+  }
+  if (m.solar != null && m.solar >= 1) parts.push(`${f.number(m.solar, 0)} % solstr\xF8m`);
+  return { parts, late };
+}
+function crPriceColor(price, lo, hi2) {
+  if (price == null || lo == null || hi2 == null) return "var(--cr-none)";
+  const t = Math.max(0, Math.min(1, (price - lo) / Math.max(hi2 - lo, 0.4)));
+  if (t <= 0.5) return `color-mix(in srgb,var(--cr-mid) ${Math.round(t * 200)}%,var(--cr-lo))`;
+  return `color-mix(in srgb,var(--cr-hi) ${Math.round((t - 0.5) * 200)}%,var(--cr-mid))`;
+}
+function crChart(m, f, { maxTicks = 6 } = {}) {
+  const q = m.quarters;
+  if (!q.length) return "";
+  let t0 = Math.min(q[0].t, m.started ?? Infinity);
+  let t12 = Math.max(q[q.length - 1].t + CR_Q, m.finished ?? -Infinity);
+  t0 = Math.floor(t0 / CR_Q) * CR_Q;
+  t12 = Math.ceil(t12 / CR_Q) * CR_Q;
+  let mark2 = null;
+  if (m.deadline != null && m.deadline > t0) {
+    if (m.deadline <= t12) mark2 = m.deadline;
+    else if (m.deadline - t12 <= Math.max(t12 - t0, 3 * 36e5)) {
+      t12 = Math.ceil(m.deadline / CR_Q) * CR_Q;
+      mark2 = m.deadline;
+    }
+  }
+  const span2 = t12 - t0;
+  const pos = (t) => (t - t0) / span2 * 100;
+  const prices = q.map((x2) => x2.price).filter((p) => p != null);
+  const lo = prices.length ? Math.min(...prices) : null;
+  const hi2 = prices.length ? Math.max(...prices) : null;
+  const top = Math.max(...q.map((x2) => x2.kwh));
+  const w = CR_Q / span2 * 100;
+  const bars = q.map((x2) => {
+    const title = [f.time(x2.t), `${f.number(x2.kwh, 1)} kWh`, x2.price != null ? `${f.number(x2.price, 2)} ${m.unit}/kWh` : null].filter(Boolean).join(" \xB7 ");
+    return `<i class="pv-cr-b" data-gr="y" title="${crEsc(title)}" style="left:${pos(x2.t).toFixed(2)}%;width:max(calc(${w.toFixed(2)}% - 2px),2px);height:${Math.max(6, x2.kwh / top * 100).toFixed(1)}%;--c:${crPriceColor(x2.price, lo, hi2)}"></i>`;
+  }).join("");
+  const markHtml = mark2 != null ? `<span class="pv-cr-mark" style="left:${pos(mark2).toFixed(2)}%"${pos(mark2) > 70 ? ' data-edge="r"' : ""}><b>Klar ${crEsc(f.time(mark2))}</b></span>` : "";
+  const hours = span2 / 36e5;
+  const step = [1, 2, 3, 4, 6, 12].find((s) => hours / s <= maxTicks) || 24;
+  const ticks2 = [];
+  for (let t = Math.ceil(t0 / 36e5) * 36e5; t < t12; t += 36e5) {
+    const h = f.hour(new Date(t));
+    const left2 = pos(t);
+    if (h % step || left2 < 7 || left2 > 93) continue;
+    ticks2.push(`<span style="left:${left2.toFixed(2)}%">${String(h).padStart(2, "0")}:00</span>`);
+  }
+  const legend = lo != null ? `<p class="pv-cr-lg"><i aria-hidden="true"></i>billig \u2192 dyr${hi2 - lo >= 0.01 ? ` \xB7 ${f.number(lo, 2)}\u2013${f.number(hi2, 2)} ${m.unit}/kWh` : ` \xB7 ${f.number(lo, 2)} ${m.unit}/kWh`}</p>` : "";
+  return `<div class="pv-cr-plot" role="img" aria-label="Opladning pr. kvarter, farvet efter elprisen">${bars}${markHtml}</div><div class="pv-cr-ax" aria-hidden="true">${ticks2.join("")}</div>${legend}`;
+}
+var crTile = (label2, value, unit, cls = "") => `<div class="pv-cr-tile${cls ? ` ${cls}` : ""}"><b>${crEsc(value)}${unit && value !== CR_DASH ? `<i>${crEsc(unit)}</i>` : ""}</b><small>${crEsc(label2)}</small></div>`;
+function crHtml(m, f, { phone = false } = {}) {
+  const course = crCourse(m, f);
+  const saved = m.saved != null && m.saved >= 1 ? m.saved : null;
+  const tiles = [
+    crTile("Pris", f.number(m.cost, 2), m.unit),
+    crTile("Energi", f.number(m.kwh, 1), "kWh"),
+    m.avg != null ? crTile("Gns. pris", f.number(m.avg, 2), `${m.unit}/kWh`) : "",
+    saved != null ? crTile("Sparet", f.number(saved, 2), m.unit, "ok") : ""
+  ].filter(Boolean);
+  const savedTitle = saved != null ? ` title="${crEsc(`Sparet ${f.number(saved, 2)} ${m.unit} ved at vente p\xE5 billig str\xF8m`)}"` : "";
+  const chart = crChart(m, f, { maxTicks: phone ? 4 : 6 });
+  const out = m.phase === "unplugged" ? `<p class="pv-cr-out">${crIcon("mdi:power-plug-off-outline")}<span>Stikket er taget ud \u2013 forsvinder om lidt</span></p>` : "";
+  return `<div class="pv-cr-h">
+    <span class="pv-cr-ic" aria-hidden="true">${crIcon(m.reached ? "mdi:check-circle" : "mdi:battery-alert-variant-outline")}</span>
+    <span class="pv-cr-t"><b>${crEsc(crHeadline(m, f))}</b>${course.parts.length ? `<small>${course.parts.map((x2, i) => `<span${i === course.late ? ' data-late=""' : ""}>${crEsc(x2)}</span>`).join(" \xB7 ")}</small>` : ""}</span>
+    <button type="button" class="pv-cr-go" data-pvcr="open" aria-haspopup="dialog"><span>Se forl\xF8bet</span><i class="pv-chev2" aria-hidden="true"></i></button>
+  </div>${out}
+  <div class="pv-cr-body${chart ? "" : " solo"}"><div class="pv-cr-k" data-n="${tiles.length}" style="--n:${tiles.length}"${savedTitle}>${tiles.join("")}</div>${chart ? `<div class="pv-cr-c">${chart}</div>` : ""}</div>`;
+}
+function crDetailHtml(m, f) {
+  const dur3 = f.duration || crDuration;
+  const kr9 = (n2) => `${f.number(n2, 2)} ${m.unit}`;
+  const rows2 = [];
+  const row = (label2, value, cls = "") => {
+    if (value) rows2.push(`<div${cls ? ` class="${cls}"` : ""}><dt>${crEsc(label2)}</dt><dd>${crEsc(value)}</dd></div>`);
+  };
+  row("Sat til", m.plugged != null ? f.time(m.plugged) : "");
+  row("Ladede", m.started != null && m.finished != null ? `${f.time(m.started)}\u2013${f.time(m.finished)}${m.starts > 1 ? ` \xB7 ${f.number(m.starts, 0)} omgange` : ""}` : "");
+  if (m.unplugged != null) row("Taget ud", f.time(m.unplugged));
+  row("Batteri", m.socStart != null && m.socEnd != null ? `${f.number(m.socStart, 0)} \u2192 ${f.number(m.socEnd, 0)} %${m.target != null ? ` (m\xE5l ${f.number(m.target, 0)} %)` : ""}` : m.socEnd != null ? `${f.number(m.socEnd, 0)} %` : "");
+  if (m.deadline != null && m.margin != null) {
+    const when2 = crWhen(m, f);
+    row("Klar til", m.margin >= 1440 ? `${when2} \xB7 i god tid` : m.margin >= 1 ? `${when2} \xB7 ${dur3(m.margin)} f\xF8r` : m.margin > -1 ? `${when2} \xB7 til tiden` : `${when2} \xB7 ${dur3(-m.margin)} for sent`, m.margin <= -1 ? "warn" : "");
+  }
+  row("Energi", m.kwh != null ? `${f.number(m.kwh, 1)} kWh` : "");
+  row("Pris", m.cost != null ? `${kr9(m.cost)}${m.avg != null ? ` \xB7 ${f.number(m.avg, 2)} ${m.unit}/kWh` : ""}` : "");
+  if (m.costNow != null) row("Med det samme", kr9(m.costNow));
+  if (m.saved != null && m.saved >= 1) row("Sparet", kr9(m.saved), "ok");
+  row("Effekt", m.maxKw != null ? `h\xF8jst ${f.number(m.maxKw, 1)} kW${m.avgKw != null ? ` \xB7 i snit ${f.number(m.avgKw, 1)} kW` : ""}` : m.avgKw != null ? `i snit ${f.number(m.avgKw, 1)} kW` : "");
+  if (m.solar != null && m.solar >= 1) row("Solstr\xF8m", `${f.number(m.solar, 0)} %`);
+  if (m.co2 != null) row("CO\u2082", `${f.number(m.co2, 1)} kg`);
+  const periods = m.periods.filter((p) => p.e != null).map((p) => `<li><b>${crEsc(`${f.time(p.s)}\u2013${f.time(p.e)}`)}</b><span>${crEsc([p.kwh != null ? `${f.number(p.kwh, 1)} kWh` : null, p.cost != null ? kr9(p.cost) : null].filter(Boolean).join(" \xB7 "))}</span></li>`).join("");
+  const saving = m.saved != null && m.saved >= 1 ? `<p class="pv-crd-save">${crIcon("mdi:piggy-bank-outline")}<span>Sparet <b>${crEsc(kr9(m.saved))}</b> ved at vente p\xE5 billig str\xF8m${m.costNow != null ? ` \u2013 med det samme havde det kostet ${crEsc(kr9(m.costNow))}` : ""}.</span></p>` : "";
+  return `<h3>${crEsc(crHeadline(m, f))}</h3>${saving}<dl class="pv-crd-l">${rows2.join("")}</dl>${periods ? `<h4>Ladeperioder</h4><ul class="pv-crd-p">${periods}</ul>` : ""}`;
+}
+
+// src/cards/th-tesla-premium-card/th-tesla-premium-card.js
 var TPV_TAG = "th-tesla-premium-card";
 var TPV_VERSION = "0.1.0";
 var TPV_BASE_TAG = "th-tesla-dashboard-card";
@@ -11950,6 +12171,70 @@ var TPV_STYLES = `
 @container ttd (max-width:699px){.pv-dash .sc-chart{height:118px}.pvc-b{border-radius:5px 5px 2px 2px}}
 @media (prefers-reduced-motion:reduce){.pvc-now::after{animation:none}.pv-tog,.pv-tog::after{transition:none}}
 @media (prefers-reduced-motion:reduce){.pv-dash[data-enter] *{animation:none!important}.pv-aura,.pv-dash .hero[data-charging] .ring-fill,.pv-fold[data-open] .pv-fi{animation:none}.pv-fb{transition:none}}
+/* ---------- "Bilen er f\xE6rdig": the finished charge report right under the hero ---------- */
+/* The surface is dark glass in every theme, so the section keeps light text like the hero flow nodes do. */
+.pv-cr{--tdc-text:#eef2f7;--tdc-muted:#94a3b8;--tone:var(--tdc-green);--cr-lo:var(--tdc-green);--cr-mid:var(--tdc-amber,#eab308);--cr-hi:var(--tdc-red);
+  --cr-none:rgba(148,163,184,.4);color:var(--tdc-text);
+  display:grid;gap:10px;margin:4px 0 14px;padding:12px 14px;border-radius:18px;cursor:pointer;min-width:0;
+  background:color-mix(in srgb,var(--tone) 9%,transparent);border:1px solid color-mix(in srgb,var(--tone) 26%,transparent);
+  transition:background .2s ease;animation:pvUp .6s cubic-bezier(.16,1,.3,1) both}
+.pv-cr[hidden]{display:none!important}
+.pv-cr:hover{background:color-mix(in srgb,var(--tone) 13%,transparent)}
+.pv-cr[data-tone=warn]{--tone:var(--tdc-orange)}
+.pv-cr-h{display:flex;align-items:center;gap:12px;min-width:0}
+.pv-cr-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:color-mix(in srgb,var(--tone) 18%,transparent);color:var(--tone)}
+.pv-cr-ic ha-icon{--mdc-icon-size:21px}
+.pv-cr-t{display:grid;gap:2px;flex:1;min-width:0}
+.pv-cr-t b{font-size:16px;font-weight:650;line-height:1.25;overflow-wrap:anywhere}
+.pv-cr-t small{font-size:13px;line-height:1.35;color:var(--tdc-muted)}
+.pv-cr-t small [data-late]{color:var(--tdc-orange);font-weight:600}
+.pv-cr-t small span{white-space:nowrap}
+.pv-cr-go{flex:none;display:inline-flex;align-items:center;gap:8px;padding:7px 12px 7px 14px;border-radius:999px;border:1px solid var(--pv-hair);
+  font-size:13px;font-weight:650;color:var(--tdc-text);white-space:nowrap}
+.pv-cr-go:hover{background:rgba(238,242,247,.07)}
+.pv-cr-go .pv-chev2{margin:0 2px 0 0}
+.pv-cr-out{display:flex;align-items:center;gap:8px;margin:-4px 0 0 48px;font-size:13px;color:var(--tdc-muted)}
+.pv-cr-out ha-icon{--mdc-icon-size:16px;flex:none}
+.pv-cr-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px 28px;align-items:center;min-width:0}
+.pv-cr-body.solo{grid-template-columns:minmax(0,1fr)}
+.pv-cr-k{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));min-width:0}
+.pv-cr-tile{display:grid;gap:2px;min-width:0;padding:4px 10px}
+.pv-cr-tile:first-child{padding-left:0}
+.pv-cr-tile+.pv-cr-tile{border-left:1px solid var(--pv-hair)}
+.pv-cr-tile b{font-size:21px;font-weight:350;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.pv-cr-tile b i{font-style:normal;font-size:12px;font-weight:500;margin-left:3px;color:var(--tdc-muted)}
+.pv-cr-tile.ok b{color:var(--tdc-green)}
+.pv-cr-tile small{font-size:12px;color:var(--tdc-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-cr-c{min-width:0;padding-top:20px}
+.pv-cr-plot{position:relative;height:64px;border-bottom:1px solid var(--pv-hair)}
+.pv-cr-b{position:absolute;bottom:0;border-radius:4px 4px 1px 1px;background:linear-gradient(180deg,var(--c),color-mix(in srgb,var(--c) 55%,transparent))}
+.pv-cr-mark{position:absolute;top:-20px;bottom:0;border-left:1.5px dashed rgba(238,242,247,.5)}
+.pv-cr-mark b{position:absolute;top:0;left:5px;font-size:11px;font-weight:650;line-height:14px;white-space:nowrap;color:var(--tdc-muted)}
+.pv-cr-mark[data-edge=r] b{left:auto;right:5px}
+.pv-cr-ax{position:relative;height:14px;margin-top:4px}
+.pv-cr-ax span{position:absolute;transform:translateX(-50%);font-size:11px;line-height:14px;color:var(--tdc-muted);white-space:nowrap}
+.pv-cr-lg{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:3px;font-size:11px;color:var(--tdc-muted);white-space:nowrap;overflow:hidden}
+.pv-cr-lg i{flex:none;width:26px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--cr-lo),var(--cr-mid),var(--cr-hi))}
+/* its detail dialog (the same dialog as the "Lad nu" confirm) */
+.pv-crd{--pv-hair:color-mix(in srgb,var(--tdc-text) 12%,transparent);width:min(420px,calc(100vw - 32px))}
+.pv-crd .pv-dlg-b{gap:10px;max-height:calc(100dvh - 64px);overflow:auto;-webkit-overflow-scrolling:touch}
+.pv-crd h3{font-size:18px;font-weight:650;line-height:1.25}
+.pv-crd h4{margin-top:6px;font-size:12px;font-weight:650;letter-spacing:.14em;text-transform:uppercase;color:var(--tdc-muted)}
+.pv-crd-save{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.4;
+  background:color-mix(in srgb,var(--tdc-green) 11%,transparent)}
+.pv-crd-save ha-icon{--mdc-icon-size:18px;color:var(--tdc-green);flex:none;margin-top:1px}
+.pv-crd-save b{font-weight:650}
+.pv-crd-l{display:grid;margin:0}
+.pv-crd-l>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:8px 0;border-top:1px solid var(--pv-hair)}
+.pv-crd-l dt{font-size:14px;color:var(--tdc-muted);white-space:nowrap}
+.pv-crd-l dd{margin:0;font-size:14px;font-weight:600;text-align:right}
+.pv-crd-l .ok dd{color:var(--tdc-green)}
+.pv-crd-l .warn dd{color:var(--tdc-orange)}
+.pv-crd-p{display:grid;margin:0;padding:0;list-style:none}
+.pv-crd-p li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--pv-hair);font-size:14px}
+.pv-crd-p li b{font-weight:600}
+.pv-crd-p li span{color:var(--tdc-muted);text-align:right}
+@media (prefers-reduced-motion:reduce){.pv-cr{animation:none;transition:none}}
 /* ---------- tablet ---------- */
 @container ttd (max-width:1199px){
   .wrap .pv-dash .hero{grid-template-columns:minmax(200px,1fr) minmax(0,1.8fr) minmax(250px,auto)}
@@ -12003,6 +12288,25 @@ var TPV_STYLES = `
   .pv-hist>.panel+.panel{border-left:0;padding-left:0;border-top:1px solid var(--pv-hair);padding-top:18px;margin-top:18px}
   .pv-dash .kpi b{font-size:19px}
   .pv-note small{display:none}
+  .pv-cr{padding:12px;margin:2px 0 12px;gap:9px}
+  .pv-cr-h{gap:10px}
+  .pv-cr-ic{width:32px;height:32px}
+  .pv-cr-ic ha-icon{--mdc-icon-size:19px}
+  .pv-cr-go{padding:8px 4px;border:0}
+  .pv-cr-go span{display:none}
+  .pv-cr-out{margin-left:42px}
+  .pv-cr-body{grid-template-columns:minmax(0,1fr)}
+  .pv-cr-tile{padding:2px 7px}
+  .pv-cr-tile b{font-size:18px}
+  .pv-cr-tile b i{font-size:11px;margin-left:2px}
+  .pv-cr-tile small{font-size:11.5px}
+  .pv-cr-c{padding-top:18px}
+  .pv-cr-plot{height:56px}
+}
+/* a very narrow phone: four figures in two rows */
+@container ttd (max-width:389px){
+  .pv-cr-k[data-n="4"]{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:8px}
+  .pv-cr-k[data-n="4"] .pv-cr-tile:nth-child(odd){border-left:0;padding-left:0}
 }
 `;
 function definePremium(Base) {
@@ -12018,6 +12322,13 @@ function definePremium(Base) {
     }
     getCardSize() {
       return 12;
+    }
+    /** charge_report: the finished charge report's entity, or false to never show it; without it EV Ledger's own is found. */
+    setConfig(config) {
+      const own = config?.charge_report;
+      this._pvCrCfg = own === false ? false : typeof own === "string" && own.includes(".") ? own.trim() : null;
+      this._pvCrId = void 0;
+      super.setConfig(config);
     }
     /* ------------------------------------------------------------ build */
     _build() {
@@ -12070,6 +12381,17 @@ function definePremium(Base) {
       notes.className = "pv-notes";
       notes.setAttribute("aria-live", "polite");
       r.hero.after(notes);
+      const crSec = document.createElement("section");
+      crSec.className = "pv-cr";
+      crSec.hidden = true;
+      crSec.dataset.pvcr = "open";
+      crSec.setAttribute("aria-label", "Opladningen er f\xE6rdig");
+      crSec.setAttribute("aria-live", "polite");
+      r.hero.after(crSec);
+      const crDlg = document.createElement("dialog");
+      crDlg.className = "pv-dlg pv-crd";
+      crDlg.innerHTML = `<div class="pv-dlg-b"><div class="pv-crd-b" data-pvcrbody></div><div class="pv-dlg-a"><button type="button" class="pv-btn" data-pvcr="close">Luk</button></div></div>`;
+      r.wrap.appendChild(crDlg);
       const commuteEntity = this._cfg.commute_entity || (this._cfg.smart_charge ? this._cfg.smart_charge.replace(/^select\./, "sensor.").replace(/_charge_mode$/, "_commute_advisor") : "sensor.my_ev_commute_advisor");
       const modeEntity = this._cfg.smart_charge || "select.my_ev_charge_mode";
       const compactWrap = document.createElement("div");
@@ -12105,7 +12427,20 @@ function definePremium(Base) {
       };
       if (typeof tyreEl.setConfig === "function") initTyres();
       else customElements.whenDefined("evledger-tyre-card").then(initTyres);
-      this._pv = { dash, notes, heroFlow, epills, commuteCompactEl, commuteEl, commuteEntity, tyreEl, tyreEntity, folds: {}, sums: {} };
+      this._pv = {
+        dash,
+        notes,
+        heroFlow,
+        epills,
+        commuteCompactEl,
+        commuteEl,
+        commuteEntity,
+        tyreEl,
+        tyreEntity,
+        folds: {},
+        sums: {},
+        cr: { sec: crSec, dlg: crDlg, body: crDlg.querySelector("[data-pvcrbody]"), sig: "", model: null }
+      };
       let anchor = compactWrap;
       const fold = (key2, nodes, cls = "pv-pad") => {
         const [, icon7, title] = TPV_FOLDS.find(([k]) => k === key2);
@@ -12535,6 +12870,65 @@ function definePremium(Base) {
         cl("powerText").textContent = climateOn ? "Sluk" : "T\xE6nd";
         cl("line").textContent = [`Ude ${m.hero?.outside || "\u2014"}`, rsLine ? `Klar kl.: ${rsLine}` : "Klar kl. er ikke planlagt"].join(" \xB7 ");
       }
+      this._pvReport();
+    }
+    /* ------------------------------------------------------------ the finished charge report */
+    /** The report entity: charge_report from the config, or EV Ledger's binary_sensor.<car>_charge_report (cached per registry). */
+    _pvReportId() {
+      const registry = this._hass?.entities;
+      if (this._pvCrId !== void 0 && this._pvCrIdSrc === registry && this._pvCrIdCfg === this._cfg) return this._pvCrId;
+      this._pvCrId = crReportId({ explicit: this._pvCrCfg, scIds: this._cfg?.smart_charge ? this._scIds() : {}, registry, anchor: this._cfg?.smart_charge, states: this._hass?.states });
+      this._pvCrIdSrc = registry;
+      this._pvCrIdCfg = this._cfg;
+      return this._pvCrId;
+    }
+    /** The report entity is not one the dashboard card watches: a change of it alone must redraw the card too. */
+    _statesChanged() {
+      const changed = super._statesChanged();
+      const id = this._pv ? this._pvReportId() : null;
+      const st2 = id ? this._hass?.states?.[id] : void 0;
+      if (st2 === this._pvCrSeen) return changed;
+      this._pvCrSeen = st2;
+      return true;
+    }
+    /** Shown only while the report is on; drawn again only when the report (or the width class or locale) changes. */
+    _pvReport() {
+      const cr = this._pv?.cr;
+      if (!cr) return;
+      const id = this._pvReportId();
+      const st2 = id ? this._pvState(id) : void 0;
+      const model = crModel(st2, { name: this._cfg?.name });
+      cr.model = model;
+      if (!model) {
+        if (!cr.sec.hidden) cr.sec.hidden = true;
+        if (cr.dlg.open) {
+          cr.dlg.close?.();
+          cr.dlg.removeAttribute("open");
+        }
+        cr.sig = "";
+        return;
+      }
+      const f = this._format();
+      const phone = (this._r.wrap?.offsetWidth || 1e3) < 700;
+      const sig = JSON.stringify([st2.attributes, phone, f.lang, f.numberLocale, f.timeZone, f.hour12]);
+      const appear = cr.sec.hidden;
+      if (cr.sig !== sig) {
+        cr.sig = sig;
+        cr.sec.innerHTML = crHtml(model, f, { phone });
+        cr.sec.dataset.tone = model.reached ? "ok" : "warn";
+        cr.sec.dataset.phase = model.phase;
+        if (cr.dlg.open) cr.body.innerHTML = crDetailHtml(model, f);
+      }
+      if (appear) cr.sec.hidden = false;
+      if (appear || this._pvEntering) growBars(cr.sec.querySelector(".pv-cr-plot"), "[data-gr]", 120, "y", 14);
+    }
+    _pvReportOpen() {
+      const cr = this._pv?.cr;
+      if (!cr?.model) return;
+      cr.body.innerHTML = crDetailHtml(cr.model, this._format());
+      if (typeof cr.dlg.showModal === "function") {
+        if (!cr.dlg.open) cr.dlg.showModal();
+      } else cr.dlg.setAttribute("open", "");
     }
     _pvFolds() {
       for (const [key2, sec] of Object.entries(this._pv?.folds || {})) {
@@ -12655,15 +13049,27 @@ function definePremium(Base) {
       text2("phonesS", phones.length ? `${names2 || "Valgt i EV Ledger"} \xB7 tryk for at v\xE6lge` : "V\xE6lg mobiler i EV Ledger under Konfigurer.");
     }
     _pvClick(event) {
-      const target2 = event.target?.closest?.("[data-pvfold],[data-pvgo],[data-pvhold],[data-pvclmore],[data-pvsend],[data-pvphones],[data-scmode]");
+      const target2 = event.target?.closest?.("[data-pvfold],[data-pvgo],[data-pvhold],[data-pvclmore],[data-pvsend],[data-pvphones],[data-scmode],[data-pvcr]");
       if (!target2) {
         if (event.target === this._pv?.dlg) {
           this._pv.dlg.close?.();
           event.stopImmediatePropagation();
         }
+        if (event.target === this._pv?.cr?.dlg) {
+          this._pv.cr.dlg.close?.();
+          event.stopImmediatePropagation();
+        }
         return;
       }
       const ds = target2.dataset;
+      if (ds.pvcr) {
+        event.stopImmediatePropagation();
+        if (ds.pvcr === "close") {
+          this._pv.cr.dlg.close?.();
+          this._pv.cr.dlg.removeAttribute("open");
+        } else this._pvReportOpen();
+        return;
+      }
       if (ds.pvsend != null) {
         event.stopImmediatePropagation();
         if (this._armed === "pv:send") {

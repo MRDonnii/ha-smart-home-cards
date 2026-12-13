@@ -20,6 +20,13 @@ Kun udseendet er nyt.
 - **"Lad nu" til bilen tages fra** (EV Ledger 0.17, `manual_hold` på ladestatus): siden skriver
   "Lad nu gælder, til bilen tages fra" og spørger, før du skifter ladeplan.
 - **Anslået batteri** (EV Ledger 0.17, `battery_level_estimated`): ringen bliver stiplet og skriver "anslået".
+- **"Bilen er færdig"** (EV Ledger – Smart Charge, `binary_sensor.<bil>_charge_report`): når en opladning er færdig,
+  vises en kort rapport lige under bilen, så længe rapporten er tændt (mens kablet sidder i og ca. 10 minutter efter, at
+  stikket er taget ud). Den viser pris, energi, gennemsnitspris og hvad du sparede ved at vente, hvornår bilen ladede og
+  hvor længe før "klar kl." den var færdig, og et lille søjlediagram over natten pr. kvarter (grøn = billig strøm,
+  orange/rød = dyr). Tryk på rapporten for at se ladeperioderne, effekten og CO₂. Kortet finder selv rapporten ud fra
+  `smart_charge`; vil du bruge en anden, så sæt `charge_report: binary_sensor.min_bil_charge_report`
+  (`charge_report: false` skjuler den).
 
 Tryk på en linje for at åbne eller lukke den. Alle knapper kan altid nås.
 
@@ -29,6 +36,7 @@ Tryk på en linje for at åbne eller lukke den. Alle knapper kan altid nås.
 type: custom:th-tesla-premium-card
 # resten som th-tesla-dashboard-card: name, vehicle, location_entity, entities,
 # smart_charge, car_controls, ready_schedule …
+# charge_report: binary_sensor.min_bil_charge_report   # valgfri, findes ellers selv
 ```
 
 Et helt view med kortet ligger i [`docs/tesla-premium-view.example.json`](../../../docs/tesla-premium-view.example.json).

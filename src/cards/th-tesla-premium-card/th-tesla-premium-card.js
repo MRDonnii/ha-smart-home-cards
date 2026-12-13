@@ -8,6 +8,7 @@
 import "../th-tesla-dashboard-card/th-tesla-dashboard-card.js";
 import { growBars } from "../../shared/entry-anim.js";
 import { overlay, mountTick } from "../shared/price-plan.js";
+import { crReportId, crModel, crHtml, crDetailHtml } from "./charge-report.js";
 
 const TPV_TAG = "th-tesla-premium-card";
 const TPV_VERSION = "0.1.0";
@@ -415,6 +416,70 @@ const TPV_STYLES = `
 @container ttd (max-width:699px){.pv-dash .sc-chart{height:118px}.pvc-b{border-radius:5px 5px 2px 2px}}
 @media (prefers-reduced-motion:reduce){.pvc-now::after{animation:none}.pv-tog,.pv-tog::after{transition:none}}
 @media (prefers-reduced-motion:reduce){.pv-dash[data-enter] *{animation:none!important}.pv-aura,.pv-dash .hero[data-charging] .ring-fill,.pv-fold[data-open] .pv-fi{animation:none}.pv-fb{transition:none}}
+/* ---------- "Bilen er færdig": the finished charge report right under the hero ---------- */
+/* The surface is dark glass in every theme, so the section keeps light text like the hero flow nodes do. */
+.pv-cr{--tdc-text:#eef2f7;--tdc-muted:#94a3b8;--tone:var(--tdc-green);--cr-lo:var(--tdc-green);--cr-mid:var(--tdc-amber,#eab308);--cr-hi:var(--tdc-red);
+  --cr-none:rgba(148,163,184,.4);color:var(--tdc-text);
+  display:grid;gap:10px;margin:4px 0 14px;padding:12px 14px;border-radius:18px;cursor:pointer;min-width:0;
+  background:color-mix(in srgb,var(--tone) 9%,transparent);border:1px solid color-mix(in srgb,var(--tone) 26%,transparent);
+  transition:background .2s ease;animation:pvUp .6s cubic-bezier(.16,1,.3,1) both}
+.pv-cr[hidden]{display:none!important}
+.pv-cr:hover{background:color-mix(in srgb,var(--tone) 13%,transparent)}
+.pv-cr[data-tone=warn]{--tone:var(--tdc-orange)}
+.pv-cr-h{display:flex;align-items:center;gap:12px;min-width:0}
+.pv-cr-ic{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:color-mix(in srgb,var(--tone) 18%,transparent);color:var(--tone)}
+.pv-cr-ic ha-icon{--mdc-icon-size:21px}
+.pv-cr-t{display:grid;gap:2px;flex:1;min-width:0}
+.pv-cr-t b{font-size:16px;font-weight:650;line-height:1.25;overflow-wrap:anywhere}
+.pv-cr-t small{font-size:13px;line-height:1.35;color:var(--tdc-muted)}
+.pv-cr-t small [data-late]{color:var(--tdc-orange);font-weight:600}
+.pv-cr-t small span{white-space:nowrap}
+.pv-cr-go{flex:none;display:inline-flex;align-items:center;gap:8px;padding:7px 12px 7px 14px;border-radius:999px;border:1px solid var(--pv-hair);
+  font-size:13px;font-weight:650;color:var(--tdc-text);white-space:nowrap}
+.pv-cr-go:hover{background:rgba(238,242,247,.07)}
+.pv-cr-go .pv-chev2{margin:0 2px 0 0}
+.pv-cr-out{display:flex;align-items:center;gap:8px;margin:-4px 0 0 48px;font-size:13px;color:var(--tdc-muted)}
+.pv-cr-out ha-icon{--mdc-icon-size:16px;flex:none}
+.pv-cr-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px 28px;align-items:center;min-width:0}
+.pv-cr-body.solo{grid-template-columns:minmax(0,1fr)}
+.pv-cr-k{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));min-width:0}
+.pv-cr-tile{display:grid;gap:2px;min-width:0;padding:4px 10px}
+.pv-cr-tile:first-child{padding-left:0}
+.pv-cr-tile+.pv-cr-tile{border-left:1px solid var(--pv-hair)}
+.pv-cr-tile b{font-size:21px;font-weight:350;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.pv-cr-tile b i{font-style:normal;font-size:12px;font-weight:500;margin-left:3px;color:var(--tdc-muted)}
+.pv-cr-tile.ok b{color:var(--tdc-green)}
+.pv-cr-tile small{font-size:12px;color:var(--tdc-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv-cr-c{min-width:0;padding-top:20px}
+.pv-cr-plot{position:relative;height:64px;border-bottom:1px solid var(--pv-hair)}
+.pv-cr-b{position:absolute;bottom:0;border-radius:4px 4px 1px 1px;background:linear-gradient(180deg,var(--c),color-mix(in srgb,var(--c) 55%,transparent))}
+.pv-cr-mark{position:absolute;top:-20px;bottom:0;border-left:1.5px dashed rgba(238,242,247,.5)}
+.pv-cr-mark b{position:absolute;top:0;left:5px;font-size:11px;font-weight:650;line-height:14px;white-space:nowrap;color:var(--tdc-muted)}
+.pv-cr-mark[data-edge=r] b{left:auto;right:5px}
+.pv-cr-ax{position:relative;height:14px;margin-top:4px}
+.pv-cr-ax span{position:absolute;transform:translateX(-50%);font-size:11px;line-height:14px;color:var(--tdc-muted);white-space:nowrap}
+.pv-cr-lg{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:3px;font-size:11px;color:var(--tdc-muted);white-space:nowrap;overflow:hidden}
+.pv-cr-lg i{flex:none;width:26px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--cr-lo),var(--cr-mid),var(--cr-hi))}
+/* its detail dialog (the same dialog as the "Lad nu" confirm) */
+.pv-crd{--pv-hair:color-mix(in srgb,var(--tdc-text) 12%,transparent);width:min(420px,calc(100vw - 32px))}
+.pv-crd .pv-dlg-b{gap:10px;max-height:calc(100dvh - 64px);overflow:auto;-webkit-overflow-scrolling:touch}
+.pv-crd h3{font-size:18px;font-weight:650;line-height:1.25}
+.pv-crd h4{margin-top:6px;font-size:12px;font-weight:650;letter-spacing:.14em;text-transform:uppercase;color:var(--tdc-muted)}
+.pv-crd-save{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.4;
+  background:color-mix(in srgb,var(--tdc-green) 11%,transparent)}
+.pv-crd-save ha-icon{--mdc-icon-size:18px;color:var(--tdc-green);flex:none;margin-top:1px}
+.pv-crd-save b{font-weight:650}
+.pv-crd-l{display:grid;margin:0}
+.pv-crd-l>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:8px 0;border-top:1px solid var(--pv-hair)}
+.pv-crd-l dt{font-size:14px;color:var(--tdc-muted);white-space:nowrap}
+.pv-crd-l dd{margin:0;font-size:14px;font-weight:600;text-align:right}
+.pv-crd-l .ok dd{color:var(--tdc-green)}
+.pv-crd-l .warn dd{color:var(--tdc-orange)}
+.pv-crd-p{display:grid;margin:0;padding:0;list-style:none}
+.pv-crd-p li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--pv-hair);font-size:14px}
+.pv-crd-p li b{font-weight:600}
+.pv-crd-p li span{color:var(--tdc-muted);text-align:right}
+@media (prefers-reduced-motion:reduce){.pv-cr{animation:none;transition:none}}
 /* ---------- tablet ---------- */
 @container ttd (max-width:1199px){
   .wrap .pv-dash .hero{grid-template-columns:minmax(200px,1fr) minmax(0,1.8fr) minmax(250px,auto)}
@@ -468,6 +533,25 @@ const TPV_STYLES = `
   .pv-hist>.panel+.panel{border-left:0;padding-left:0;border-top:1px solid var(--pv-hair);padding-top:18px;margin-top:18px}
   .pv-dash .kpi b{font-size:19px}
   .pv-note small{display:none}
+  .pv-cr{padding:12px;margin:2px 0 12px;gap:9px}
+  .pv-cr-h{gap:10px}
+  .pv-cr-ic{width:32px;height:32px}
+  .pv-cr-ic ha-icon{--mdc-icon-size:19px}
+  .pv-cr-go{padding:8px 4px;border:0}
+  .pv-cr-go span{display:none}
+  .pv-cr-out{margin-left:42px}
+  .pv-cr-body{grid-template-columns:minmax(0,1fr)}
+  .pv-cr-tile{padding:2px 7px}
+  .pv-cr-tile b{font-size:18px}
+  .pv-cr-tile b i{font-size:11px;margin-left:2px}
+  .pv-cr-tile small{font-size:11.5px}
+  .pv-cr-c{padding-top:18px}
+  .pv-cr-plot{height:56px}
+}
+/* a very narrow phone: four figures in two rows */
+@container ttd (max-width:389px){
+  .pv-cr-k[data-n="4"]{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:8px}
+  .pv-cr-k[data-n="4"] .pv-cr-tile:nth-child(odd){border-left:0;padding-left:0}
 }
 `;
 
@@ -487,6 +571,14 @@ function definePremium(Base) {
 
     getCardSize() {
       return 12;
+    }
+
+    /** charge_report: the finished charge report's entity, or false to never show it; without it EV Ledger's own is found. */
+    setConfig(config) {
+      const own = config?.charge_report;
+      this._pvCrCfg = own === false ? false : typeof own === "string" && own.includes(".") ? own.trim() : null;
+      this._pvCrId = undefined;
+      super.setConfig(config);
     }
 
     /* ------------------------------------------------------------ build */
@@ -542,6 +634,15 @@ function definePremium(Base) {
       const notes = document.createElement("div");
       notes.className = "pv-notes"; notes.setAttribute("aria-live", "polite");
       r.hero.after(notes);
+      // "Bilen er færdig": EV Ledger's report of the finished charge, right under the hero while it is on (Claude AI).
+      const crSec = document.createElement("section");
+      crSec.className = "pv-cr"; crSec.hidden = true; crSec.dataset.pvcr = "open";
+      crSec.setAttribute("aria-label", "Opladningen er færdig"); crSec.setAttribute("aria-live", "polite");
+      r.hero.after(crSec);
+      const crDlg = document.createElement("dialog");
+      crDlg.className = "pv-dlg pv-crd";
+      crDlg.innerHTML = `<div class="pv-dlg-b"><div class="pv-crd-b" data-pvcrbody></div><div class="pv-dlg-a"><button type="button" class="pv-btn" data-pvcr="close">Luk</button></div></div>`;
+      r.wrap.appendChild(crDlg);
       const commuteEntity = this._cfg.commute_entity || (this._cfg.smart_charge ? this._cfg.smart_charge.replace(/^select\./, "sensor.").replace(/_charge_mode$/, "_commute_advisor") : "sensor.my_ev_commute_advisor");
       const modeEntity = this._cfg.smart_charge || "select.my_ev_charge_mode";
 
@@ -583,7 +684,8 @@ function definePremium(Base) {
       if (typeof tyreEl.setConfig === "function") initTyres();
       else customElements.whenDefined("evledger-tyre-card").then(initTyres);
 
-      this._pv = { dash, notes, heroFlow, epills, commuteCompactEl, commuteEl, commuteEntity, tyreEl, tyreEntity, folds: {}, sums: {} };
+      this._pv = { dash, notes, heroFlow, epills, commuteCompactEl, commuteEl, commuteEntity, tyreEl, tyreEntity, folds: {}, sums: {},
+        cr: { sec: crSec, dlg: crDlg, body: crDlg.querySelector("[data-pvcrbody]"), sig: "", model: null } };
       let anchor = compactWrap;
       const fold = (key, nodes, cls = "pv-pad") => {
         const [, icon, title] = TPV_FOLDS.find(([k]) => k === key);
@@ -1007,6 +1109,65 @@ function definePremium(Base) {
         cl("powerText").textContent = climateOn ? "Sluk" : "Tænd";
         cl("line").textContent = [`Ude ${m.hero?.outside || "—"}`, rsLine ? `Klar kl.: ${rsLine}` : "Klar kl. er ikke planlagt"].join(" · ");
       }
+
+      this._pvReport();
+    }
+
+    /* ------------------------------------------------------------ the finished charge report */
+
+    /** The report entity: charge_report from the config, or EV Ledger's binary_sensor.<car>_charge_report (cached per registry). */
+    _pvReportId() {
+      const registry = this._hass?.entities;
+      if (this._pvCrId !== undefined && this._pvCrIdSrc === registry && this._pvCrIdCfg === this._cfg) return this._pvCrId;
+      this._pvCrId = crReportId({ explicit: this._pvCrCfg, scIds: this._cfg?.smart_charge ? this._scIds() : {}, registry, anchor: this._cfg?.smart_charge, states: this._hass?.states });
+      this._pvCrIdSrc = registry; this._pvCrIdCfg = this._cfg;
+      return this._pvCrId;
+    }
+
+    /** The report entity is not one the dashboard card watches: a change of it alone must redraw the card too. */
+    _statesChanged() {
+      const changed = super._statesChanged();
+      const id = this._pv ? this._pvReportId() : null;
+      const st = id ? this._hass?.states?.[id] : undefined;
+      if (st === this._pvCrSeen) return changed;
+      this._pvCrSeen = st;
+      return true;
+    }
+
+    /** Shown only while the report is on; drawn again only when the report (or the width class or locale) changes. */
+    _pvReport() {
+      const cr = this._pv?.cr;
+      if (!cr) return;
+      const id = this._pvReportId();
+      const st = id ? this._pvState(id) : undefined;
+      const model = crModel(st, { name: this._cfg?.name });
+      cr.model = model;
+      if (!model) {
+        if (!cr.sec.hidden) cr.sec.hidden = true;
+        if (cr.dlg.open) { cr.dlg.close?.(); cr.dlg.removeAttribute("open"); }
+        cr.sig = "";
+        return;
+      }
+      const f = this._format();
+      const phone = (this._r.wrap?.offsetWidth || 1000) < 700;
+      const sig = JSON.stringify([st.attributes, phone, f.lang, f.numberLocale, f.timeZone, f.hour12]);
+      const appear = cr.sec.hidden;
+      if (cr.sig !== sig) {
+        cr.sig = sig;
+        cr.sec.innerHTML = crHtml(model, f, { phone });
+        cr.sec.dataset.tone = model.reached ? "ok" : "warn";
+        cr.sec.dataset.phase = model.phase;
+        if (cr.dlg.open) cr.body.innerHTML = crDetailHtml(model, f);
+      }
+      if (appear) cr.sec.hidden = false;
+      if (appear || this._pvEntering) growBars(cr.sec.querySelector(".pv-cr-plot"), "[data-gr]", 120, "y", 14);
+    }
+
+    _pvReportOpen() {
+      const cr = this._pv?.cr;
+      if (!cr?.model) return;
+      cr.body.innerHTML = crDetailHtml(cr.model, this._format());
+      if (typeof cr.dlg.showModal === "function") { if (!cr.dlg.open) cr.dlg.showModal(); } else cr.dlg.setAttribute("open", "");
     }
 
     _pvFolds() {
@@ -1128,12 +1289,19 @@ function definePremium(Base) {
     }
 
     _pvClick(event) {
-      const target = event.target?.closest?.("[data-pvfold],[data-pvgo],[data-pvhold],[data-pvclmore],[data-pvsend],[data-pvphones],[data-scmode]");
+      const target = event.target?.closest?.("[data-pvfold],[data-pvgo],[data-pvhold],[data-pvclmore],[data-pvsend],[data-pvphones],[data-scmode],[data-pvcr]");
       if (!target) {
         if (event.target === this._pv?.dlg) { this._pv.dlg.close?.(); event.stopImmediatePropagation(); }
+        if (event.target === this._pv?.cr?.dlg) { this._pv.cr.dlg.close?.(); event.stopImmediatePropagation(); }
         return;
       }
       const ds = target.dataset;
+      if (ds.pvcr) {
+        event.stopImmediatePropagation();
+        if (ds.pvcr === "close") { this._pv.cr.dlg.close?.(); this._pv.cr.dlg.removeAttribute("open"); }
+        else this._pvReportOpen();
+        return;
+      }
       if (ds.pvsend != null) {
         event.stopImmediatePropagation();
         // Second tap sends: the first only asks (4 s, like the card's other confirms).
