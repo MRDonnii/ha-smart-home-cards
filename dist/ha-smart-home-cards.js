@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.481 */
+/* MRDonnii Smart Home Cards v0.5.482 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -104984,18 +104984,18 @@ function resolveApplianceState(hass, item2, wsSnap = null, now = Date.now()) {
   const wsPower = parseNum2(wsSnap?.device?.current_power_w);
   const powerW = Number.isFinite(powerPrimary) ? powerPrimary : Number.isFinite(powerSecondary) ? powerSecondary : Number.isFinite(wsPower) ? wsPower : 0;
   let mode = "idle";
+  const isActivelyRunning = runningFlag || ACTIVE_STATES2.has(raw) || ACTIVE_STATES2.has(wsState) || statusLow.includes("i gang") || statusLow.includes("k\xF8rer") || powerW >= 15 && !DEAD7.has(raw);
   if (ERROR_TOKENS.some((t) => raw.includes(t) || statusLow.includes(t))) {
     mode = "error";
   } else if (PAUSED_STATES.has(raw) || wsSnap?.device?.is_user_paused || statusLow.includes("pause")) {
     mode = "paused";
-  } else if (DELAY_STATES.has(raw) || delayFlag || statusLow.includes("udskudt") || statusLow.includes("forsink")) {
-    mode = "delay";
   } else if (DONE_STATES.has(raw) || statusLow.includes("f\xE6rdig") || statusLow.includes("t\xF8m")) {
     mode = "done";
-  } else if (runningFlag || ACTIVE_STATES2.has(raw) || ACTIVE_STATES2.has(wsState)) {
+  } else if (isActivelyRunning) {
     mode = "running";
-  } else if (powerW >= 15 && !DEAD7.has(raw)) {
-    mode = "running";
+  } else if (DELAY_STATES.has(raw) || statusLow.includes("udskudt") || statusLow.includes("forsink") || delayFlag && powerW < 15 && !runningFlag && !ACTIVE_STATES2.has(raw)) {
+    const delayDevClass = String(readEntity(hass, item2.delay_entity)?.attributes?.device_class || "").toLowerCase();
+    mode = delayFlag && delayDevClass === "running" && !DELAY_STATES.has(raw) && !statusLow.includes("udskudt") && !statusLow.includes("forsink") ? "idle" : "delay";
   }
   const programRaw = cleanText(progObj?.state, "") || cleanText(wsSnap?.device?.current_program, "") || cleanText(stateAttrs.current_program_guess, "");
   const isDetecting = programRaw.toLowerCase().includes("detect") || programRaw.toLowerCase() === "starting";
@@ -106302,28 +106302,28 @@ var APPLIANCES_STUDIO_CSS = `
 
 /* \u2500\u2500 SVG Machine Animations \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 */
 .drum-group { transform-origin: 76px 108px; }
-.drum-spin { animation: apSpin 4.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
-.drum-spin-fast { animation: apSpin 0.52s linear infinite; }
-.drum-spin-slow { animation: apSpin 8.5s ease-in-out infinite; }
-.mini-spin { transform-origin: 16px 19px; animation: apSpin 2.6s linear infinite; }
+.drum-spin { animation: apSpin 3.0s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+.drum-spin-fast { animation: apSpin 0.45s linear infinite; }
+.drum-spin-slow { animation: apSpin 7.0s ease-in-out infinite; }
+.mini-spin { transform-origin: 16px 19px; animation: apSpin 2.2s linear infinite; }
 .cabinet-vibe { transform-origin: 76px 95px; animation: apVibe 0.22s linear infinite; }
 
-.wave-front { animation: apWave 2.8s linear infinite; }
-.wave-back { animation: apWaveRev 3.8s linear infinite; }
+.wave-front { animation: apWave 2.1s linear infinite; }
+.wave-back { animation: apWaveRev 3.0s linear infinite; }
 
-.b1 { animation: apBubble 2.3s ease-in infinite; }
-.b2 { animation: apBubble 2.9s ease-in 0.6s infinite; }
-.b3 { animation: apBubble 2.5s ease-in 1.2s infinite; }
-.b4 { animation: apBubble 3.2s ease-in 0.3s infinite; }
+.b1 { animation: apBubble 1.9s ease-in infinite; }
+.b2 { animation: apBubble 2.4s ease-in 0.5s infinite; }
+.b3 { animation: apBubble 2.1s ease-in 1.0s infinite; }
+.b4 { animation: apBubble 2.7s ease-in 0.25s infinite; }
 
-.air1 { stroke-dasharray: 28 24; animation: apFlow 1.7s linear infinite; }
-.air2 { stroke-dasharray: 32 24; animation: apFlow 1.4s linear 0.35s infinite; }
-.air3 { stroke-dasharray: 28 24; animation: apFlow 1.9s linear 0.7s infinite; }
+.air1 { stroke-dasharray: 28 22; animation: apFlow 1.35s linear infinite; }
+.air2 { stroke-dasharray: 32 22; animation: apFlow 1.15s linear 0.3s infinite; }
+.air3 { stroke-dasharray: 28 22; animation: apFlow 1.5s linear 0.6s infinite; }
 
-.spray-arm { transform-origin: 76px 141.5px; animation: apSprayRock 1.3s ease-in-out infinite alternate; }
-.jet1 { animation: apJet 0.9s linear infinite; }
-.jet2 { animation: apJet 1.1s linear 0.25s infinite; }
-.jet3 { animation: apJet 0.95s linear 0.5s infinite; }
+.spray-arm { transform-origin: 76px 141.5px; animation: apSprayRock 0.95s ease-in-out infinite alternate; }
+.jet1 { animation: apJet 0.7s linear infinite; }
+.jet2 { animation: apJet 0.85s linear 0.2s infinite; }
+.jet3 { animation: apJet 0.75s linear 0.4s infinite; }
 
 .st1 { stroke-dasharray: 36 28; animation: apFlow 2.5s linear infinite; }
 .st2 { stroke-dasharray: 42 28; animation: apFlow 2.1s linear 0.4s infinite; }
@@ -106487,32 +106487,35 @@ function renderApplianceMachineSvg(model, uid) {
 
         <g clip-path="url(#clip-${uid})">
           <!-- Drum rear honeycomb ring -->
-          <circle cx="76" cy="108" r="24" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1.2" stroke-dasharray="3 4"/>
+          <circle cx="76" cy="108" r="24" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="1.4" stroke-dasharray="3 4"/>
           ${heating ? `<circle cx="76" cy="108" r="39" fill="url(#heat-${uid})" class="heat-pulse"/>` : ""}
 
-          <!-- Rotating drum paddles + laundry items -->
+          <!-- Rotating drum paddles + vivid laundry items -->
           <g class="drum-group ${drumClass}">
-            <path d="M76 70 L80 86 L72 86 Z" fill="rgba(255,255,255,0.18)"/>
-            <path d="M109 127 L93 122 L97 115 Z" fill="rgba(255,255,255,0.18)"/>
-            <path d="M43 127 L55 115 L59 122 Z" fill="rgba(255,255,255,0.18)"/>
-            <circle cx="62" cy="96" r="10.5" fill="${running ? accent : "rgba(255,255,255,0.16)"}" opacity="${running ? 0.52 : 0.25}"/>
-            <circle cx="88" cy="101" r="11.5" fill="${running ? "#a7c8ff" : "rgba(255,255,255,0.13)"}" opacity="${running ? 0.44 : 0.22}"/>
-            <circle cx="75" cy="119" r="10" fill="${running ? "#e8c37e" : "rgba(255,255,255,0.11)"}" opacity="${running ? 0.38 : 0.18}"/>
-            ${spinning ? `<circle cx="76" cy="108" r="31" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="2" stroke-dasharray="18 14 8 16"/>` : ""}
+            <circle cx="76" cy="108" r="35.5" fill="none" stroke="${running ? glowColor : "rgba(255,255,255,0.12)"}" stroke-opacity="${running ? 0.38 : 0.2}" stroke-width="1.6" stroke-dasharray="10 12"/>
+            <path d="M76 69 L81 89 L71 89 Z" fill="rgba(255,255,255,0.34)"/>
+            <path d="M110 127 L91 121 L96 113 Z" fill="rgba(255,255,255,0.34)"/>
+            <path d="M42 127 L56 113 L61 121 Z" fill="rgba(255,255,255,0.34)"/>
+            <ellipse cx="60" cy="95" rx="13" ry="10" transform="rotate(-18 60 95)" fill="${running ? accent : "rgba(255,255,255,0.16)"}" opacity="${running ? 0.78 : 0.26}"/>
+            <ellipse cx="90" cy="101" rx="13" ry="9.5" transform="rotate(24 90 101)" fill="${running ? "#c7ddff" : "rgba(255,255,255,0.13)"}" opacity="${running ? 0.68 : 0.22}"/>
+            <ellipse cx="75" cy="121" rx="12" ry="9" fill="${running ? "#f4cf88" : "rgba(255,255,255,0.11)"}" opacity="${running ? 0.62 : 0.18}"/>
+            ${spinning ? `<circle cx="76" cy="108" r="31" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="2.4" stroke-dasharray="22 12 10 14"/>` : ""}
           </g>
 
-          <!-- Dynamic water waves & foam bubbles -->
+          <!-- Dynamic two-layer water waves, foam crest & rising bubbles -->
           ${running && !spinning ? `
           <g class="wave-layer">
-            <path class="wave-back" d="M24 114 Q42 106 60 114 T96 114 T132 114 T168 114 L168 154 L24 154 Z" fill="url(#water-${uid})" opacity="0.45"/>
-            <path class="wave-front" d="M24 118 Q44 110 64 118 T104 118 T144 118 T184 118 L184 154 L24 154 Z" fill="url(#water-${uid})" opacity="0.72"/>
+            <path class="wave-back" d="M16 111 Q36 101 56 111 T96 111 T136 111 T176 111 L176 156 L16 156 Z" fill="url(#water-${uid})" opacity="0.52"/>
+            <path class="wave-front" d="M16 116 Q38 106 60 116 T104 116 T148 116 T192 116 L192 156 L16 156 Z" fill="url(#water-${uid})" opacity="0.80"/>
+            <path class="wave-front" d="M16 116 Q38 106 60 116 T104 116 T148 116 T192 116" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="2" stroke-linecap="round"/>
           </g>
           <g class="bubbles">
-            <circle cx="56" cy="134" r="3.2" fill="#fff" class="b1"/>
-            <circle cx="74" cy="138" r="2.4" fill="#fff" class="b2"/>
-            <circle cx="92" cy="132" r="3.5" fill="#fff" class="b3"/>
-            <circle cx="66" cy="126" r="2.0" fill="#fff" class="b4"/>
-            <circle cx="84" cy="124" r="2.2" fill="#fff" class="b2"/>
+            <circle cx="52" cy="136" r="4.0" fill="#fff" class="b1"/>
+            <circle cx="72" cy="140" r="3.1" fill="#fff" class="b2"/>
+            <circle cx="94" cy="133" r="4.2" fill="#fff" class="b3"/>
+            <circle cx="63" cy="127" r="2.7" fill="#fff" class="b4"/>
+            <circle cx="84" cy="125" r="3.0" fill="#fff" class="b2"/>
+            <circle cx="101" cy="122" r="2.3" fill="#fff" class="b1"/>
           </g>` : ""}
 
           ${done ? `
@@ -106587,25 +106590,28 @@ function renderApplianceMachineSvg(model, uid) {
 
       <g clip-path="url(#clip-${uid})">
         <!-- Rear perforation ring -->
-        <circle cx="76" cy="108" r="22" fill="none" stroke="rgba(255,200,140,0.14)" stroke-width="1.3" stroke-dasharray="2 4"/>
-        <!-- Rotating paddles & warm tumbling items -->
+        <circle cx="76" cy="108" r="22" fill="none" stroke="rgba(255,200,140,0.20)" stroke-width="1.4" stroke-dasharray="2 4"/>
+        <!-- Rotating paddles & vivid warm tumbling items -->
         <g class="drum-group ${drumClass}">
-          <path d="M76 70 C82 78 82 88 76 92 C70 88 70 78 76 70 Z" fill="rgba(255,255,255,0.22)"/>
-          <path d="M108 126 C99 127 91 122 90 116 C97 113 105 118 108 126 Z" fill="rgba(255,255,255,0.22)"/>
-          <path d="M44 126 C47 118 55 113 62 116 C61 122 53 127 44 126 Z" fill="rgba(255,255,255,0.22)"/>
-          <ellipse cx="64" cy="100" rx="11" ry="8" fill="${running ? airColor : "rgba(255,255,255,0.16)"}" opacity="${running ? 0.36 : 0.2}"/>
-          <ellipse cx="89" cy="112" rx="10" ry="7.5" fill="${running ? "#ffd29d" : "rgba(255,255,255,0.13)"}" opacity="${running ? 0.32 : 0.18}"/>
+          <circle cx="76" cy="108" r="35.5" fill="none" stroke="${running ? airColor : "rgba(255,255,255,0.12)"}" stroke-opacity="${running ? 0.42 : 0.18}" stroke-width="1.6" stroke-dasharray="12 10"/>
+          <path d="M76 69 C83 78 83 89 76 94 C69 89 69 78 76 69 Z" fill="rgba(255,235,205,0.38)"/>
+          <path d="M109 127 C99 128 90 123 89 116 C97 112 106 118 109 127 Z" fill="rgba(255,235,205,0.38)"/>
+          <path d="M43 127 C46 118 55 112 63 116 C62 123 53 128 43 127 Z" fill="rgba(255,235,205,0.38)"/>
+          <ellipse cx="62" cy="99" rx="13" ry="9.5" transform="rotate(-20 62 99)" fill="${running ? airColor : "rgba(255,255,255,0.16)"}" opacity="${running ? 0.56 : 0.2}"/>
+          <ellipse cx="90" cy="111" rx="12" ry="9" transform="rotate(22 90 111)" fill="${running ? "#ffd29d" : "rgba(255,255,255,0.13)"}" opacity="${running ? 0.52 : 0.18}"/>
+          <ellipse cx="73" cy="122" rx="11" ry="8" fill="${running ? "#ffb066" : "rgba(255,255,255,0.10)"}" opacity="${running ? 0.46 : 0.15}"/>
         </g>
 
         <!-- Heated airflow streams & floating warm motes -->
         ${running ? `
         <g class="heat-streams">
-          <path d="M46 128 C58 118 60 100 50 88" fill="none" stroke="${airColor}" stroke-width="2.4" stroke-linecap="round" class="air1"/>
-          <path d="M76 136 C86 122 86 98 76 82" fill="none" stroke="#ffd29d" stroke-width="2.4" stroke-linecap="round" class="air2"/>
-          <path d="M104 128 C94 116 94 100 102 88" fill="none" stroke="${airColor}" stroke-width="2.4" stroke-linecap="round" class="air3"/>
-          <circle cx="62" cy="126" r="2.2" fill="#ffe1b5" class="b1"/>
-          <circle cx="88" cy="130" r="2.5" fill="${airColor}" class="b3"/>
-          <circle cx="74" cy="120" r="1.9" fill="#fff" class="b2"/>
+          <path d="M44 132 C58 118 60 98 48 84" fill="none" stroke="${airColor}" stroke-width="3.0" stroke-linecap="round" class="air1"/>
+          <path d="M76 140 C88 122 88 96 76 78" fill="none" stroke="#ffe0b2" stroke-width="3.0" stroke-linecap="round" class="air2"/>
+          <path d="M106 132 C94 116 94 98 104 84" fill="none" stroke="${airColor}" stroke-width="3.0" stroke-linecap="round" class="air3"/>
+          <circle cx="58" cy="128" r="2.8" fill="#ffe1b5" class="b1"/>
+          <circle cx="91" cy="132" r="3.1" fill="${airColor}" class="b3"/>
+          <circle cx="74" cy="122" r="2.4" fill="#fff" class="b2"/>
+          <circle cx="67" cy="136" r="2.2" fill="#ffd29d" class="b4"/>
         </g>` : ""}
 
         ${done ? `
@@ -106682,13 +106688,16 @@ function renderApplianceMachineSvg(model, uid) {
           <circle cx="76" cy="141.5" r="4" fill="#fff" opacity="0.65"/>
         </g>
 
-        <!-- Upward water jets during wash/heating -->
+        <!-- Upward water jets & droplets during wash/heating -->
         ${running && animPhase !== "steam" ? `
         <g class="water-jets">
-          <line x1="50" y1="138" x2="46" y2="70" stroke="${accent}" stroke-width="2" stroke-dasharray="6 7" class="jet1"/>
-          <line x1="64" y1="138" x2="68" y2="66" stroke="#a7f3e8" stroke-width="2" stroke-dasharray="5 8" class="jet2"/>
-          <line x1="88" y1="138" x2="84" y2="66" stroke="${accent}" stroke-width="2" stroke-dasharray="6 7" class="jet3"/>
-          <line x1="102" y1="138" x2="106" y2="72" stroke="#a7f3e8" stroke-width="2" stroke-dasharray="5 8" class="jet1"/>
+          <line x1="48" y1="138" x2="44" y2="66" stroke="${accent}" stroke-width="2.6" stroke-dasharray="7 6" stroke-linecap="round" class="jet1"/>
+          <line x1="63" y1="138" x2="68" y2="62" stroke="#a7f3e8" stroke-width="2.6" stroke-dasharray="6 7" stroke-linecap="round" class="jet2"/>
+          <line x1="89" y1="138" x2="84" y2="62" stroke="${accent}" stroke-width="2.6" stroke-dasharray="7 6" stroke-linecap="round" class="jet3"/>
+          <line x1="104" y1="138" x2="108" y2="68" stroke="#a7f3e8" stroke-width="2.6" stroke-dasharray="6 7" stroke-linecap="round" class="jet1"/>
+          <circle cx="56" cy="112" r="2.3" fill="#a7f3e8" class="b1"/>
+          <circle cx="76" cy="108" r="2.5" fill="#fff" class="b2"/>
+          <circle cx="96" cy="114" r="2.3" fill="${accent}" class="b3"/>
         </g>` : ""}
 
         <!-- Rising steam wisps during heating/drying -->
@@ -107130,11 +107139,50 @@ function renderStudioDrawer(m, idx, uiState) {
     ${body}
   </div>`;
 }
-function renderMachineCardHtml(m, idx, uid, { showChart = true, showPhases = true, showStudio = true, uiState = {}, localTrace = [] } = {}) {
+function machineVisualKey(m) {
+  const led = m.mode === "running" ? m.endTime || (m.progress > 0 ? `${Math.round(m.progress)}%` : "RUN") : m.mode;
+  return `${m.kind}|${m.mode}|${m.animPhase}|${m.accent}|${led}`;
+}
+function patchMachineCardDom(root, m, idx, uid, opts = {}) {
+  const hostEl = root.querySelector(`[data-mc-idx="${idx}"]`);
+  const nextKey = machineVisualKey(m);
+  if (!hostEl) return false;
+  const shell = hostEl.querySelector(".ap-shell");
+  if (shell) {
+    shell.classList.toggle("is-running", m.mode === "running");
+    shell.classList.toggle("is-done", m.mode === "done");
+    shell.style.setProperty("--ap-accent", m.accent);
+  }
+  const stage = hostEl.querySelector(".mc-stage");
+  if (stage) stage.classList.toggle("is-done", m.mode === "done");
+  const svgSlot = hostEl.querySelector(".mc-svg-slot");
+  if (svgSlot && svgSlot.dataset.vkey !== nextKey) {
+    svgSlot.dataset.vkey = nextKey;
+    svgSlot.innerHTML = renderApplianceMachineSvg(m, `${uid}-m`);
+  }
+  const wattEl = hostEl.querySelector(".mc-watt-pill");
+  if (wattEl) {
+    const wattCls = m.powerW >= 1e3 ? "hot" : m.powerW >= 12 ? "active" : "";
+    wattEl.className = `mc-watt-pill ${wattCls}`;
+    wattEl.textContent = `\u26A1 ${formatPower(m.powerW)}`;
+  }
+  const bodySlot = hostEl.querySelector(".mc-dynamic-body");
+  const extraSlot = hostEl.querySelector(".mc-dynamic-extra");
+  if (!bodySlot || !extraSlot) return false;
+  const { infoHtml, extraHtml } = buildMachineDynamicParts(m, idx, uid, opts);
+  if (bodySlot._h !== infoHtml) {
+    bodySlot._h = infoHtml;
+    bodySlot.innerHTML = infoHtml;
+  }
+  if (extraSlot._h !== extraHtml) {
+    extraSlot._h = extraHtml;
+    extraSlot.innerHTML = extraHtml;
+  }
+  return true;
+}
+function buildMachineDynamicParts(m, idx, uid, { showChart = true, showPhases = true, showStudio = true, uiState = {}, localTrace = [] } = {}) {
   const isConfirming = uiState.confirmUntil && uiState.confirmUntil > Date.now();
   const confirmSec = isConfirming ? Math.max(1, Math.ceil((uiState.confirmUntil - Date.now()) / 1e3)) : 0;
-  const shellCls = `ap-shell ${m.mode === "running" ? "is-running" : m.mode === "done" ? "is-done" : ""}`;
-  const wattCls = m.powerW >= 1e3 ? "hot" : m.powerW >= 12 ? "active" : "";
   const etaHeadline = m.mode === "done" ? "F\xE6rdig" : m.mode === "running" ? m.endTime ? `Kl. ${m.endTime}` : m.remainingText !== "\u2014" ? m.remainingText : "I gang" : m.mode === "paused" ? "Pause" : m.mode === "delay" ? "Planlagt" : "Klar";
   const etaSub = m.mode === "running" ? m.endTime && m.remainingText !== "\u2014" ? `${m.remainingText} tilbage` : m.progress > 0 ? `${Math.round(m.progress)} % f\xE6rdig` : "Beregner resttid\u2026" : m.mode === "done" ? "Klar til t\xF8mning" : m.lastStartRel ? `Sidst k\xF8rt ${m.lastStartRel}` : "Ingen aktiv k\xF8rsel";
   const programDisplay = m.mode === "idle" ? m.lastCycleFromWs?.profile_name ? `Sidst: ${m.lastCycleFromWs.profile_name}` : m.program || "Venter p\xE5 n\xE6ste k\xF8rsel" : m.program || "Analyserer program\u2026";
@@ -107144,85 +107192,94 @@ function renderMachineCardHtml(m, idx, uid, { showChart = true, showPhases = tru
         </div>` : "";
   const curveHtml = showChart ? renderPowerCurveSvg(m, `${uid}-c`, localTrace) : "";
   const selectOpts = m.selectOptions.length ? m.selectOptions : m.profiles.map((p) => p?.name).filter(Boolean);
-  return `<section class="${shellCls}" style="--ap-accent:${esc37(m.accent)}" data-machine-anchor="${esc37(m.rawItem?.entity || m.name)}">
+  const infoHtml = `
+    <div class="mc-header">
+      <div class="mc-title-col">
+        <div class="mc-title-row">
+          <h3 class="mc-name">${esc37(m.name)}</h3>
+          ${renderStatusPill(m)}
+        </div>
+        ${m.subtitle ? `<div class="mc-sub">${esc37(m.subtitle)}</div>` : ""}
+      </div>
+      <div class="mc-badges">${renderConfidenceBadges(m)}</div>
+    </div>
+
+    <div class="mc-program-bar">
+      <div class="mc-prog-left">
+        <div class="mc-prog-label">${m.mode === "idle" ? "Seneste / klar" : "WashData Program"}</div>
+        <div class="mc-prog-name">${esc37(programDisplay)}</div>
+      </div>
+      <div class="mc-prog-right">
+        <div class="mc-eta-big ${m.mode === "done" ? "done" : ""}">${esc37(etaHeadline)}</div>
+        <div class="mc-eta-sub">${esc37(etaSub)}</div>
+      </div>
+    </div>
+
+    ${m.mode === "running" || m.mode === "done" || m.mode === "paused" ? `
+    <div class="mc-progress-wrap">
+      <div class="mc-progress-track">
+        <div class="mc-progress-fill ${m.mode === "done" ? "done" : m.mode === "running" ? "running" : ""}" style="width:${Math.max(m.mode === "running" ? 4 : 0, Math.round(m.progress))}%"></div>
+      </div>
+      <div class="mc-progress-meta">
+        <span>${m.elapsedText !== "\u2014" ? `Forl\xF8bet ${esc37(m.elapsedText)}` : "Startet"}</span>
+        <span><strong>${Math.round(m.progress)} %</strong>${m.remainingText !== "\u2014" && m.mode === "running" ? ` \xB7 ${esc37(m.remainingText)} igen` : ""}</span>
+      </div>
+    </div>` : ""}
+
+    ${choicesHtml}
+    ${showPhases ? renderPhaseTimeline(m) : ""}
+    ${renderMetrics(m)}
+  `;
+  const extraHtml = `
+    ${curveHtml}
+    ${renderBanners(m, idx)}
+    ${uiState.toast ? `<div class="toast-bar">${esc37(uiState.toast)}</div>` : ""}
+
+    <div class="mc-actions">
+      <div class="mc-action-group">
+        ${selectOpts.length ? `
+        <select class="ap-select" data-act="select-program" data-idx="${idx}" aria-label="V\xE6lg program for ${esc37(m.name)}">
+          <option value="auto_detect"${!m.selectCurrent || m.selectCurrent === "auto_detect" ? " selected" : ""}>Auto-genkend program</option>
+          ${selectOpts.filter((o) => o !== "auto_detect").map((o) => `<option value="${esc37(o)}"${o === m.selectCurrent || o === m.program ? " selected" : ""}>${esc37(o)}</option>`).join("")}
+        </select>` : ""}
+        ${m.mode === "running" && m.canPause ? `<button class="ap-btn" data-act="pause" data-idx="${idx}">\u23F8 Pause</button>` : ""}
+        ${m.mode === "paused" && m.canResume ? `<button class="ap-btn gold" data-act="resume" data-idx="${idx}">\u25B6 Genoptag</button>` : ""}
+        ${m.mode === "done" && m.canMarkUnloaded ? `<button class="ap-btn primary" data-act="mark-unloaded" data-idx="${idx}">\u2713 T\xF8mt</button>` : ""}
+      </div>
+
+      <div class="mc-action-group">
+        ${(m.mode === "running" || m.mode === "paused") && m.canForceEnd ? `
+        <button class="ap-btn danger ${isConfirming ? "confirm" : ""}" data-act="force-end" data-idx="${idx}">
+          ${isConfirming ? `Tryk igen for stop (${confirmSec}s)` : "Afslut cyklus"}
+        </button>` : ""}
+        ${showStudio ? `
+        <button class="ap-btn ${uiState.open ? "gold" : ""}" data-act="toggle-studio" data-idx="${idx}">
+          ${uiState.open ? "Skjul WashData Studio \u25B2" : `WashData Studio${m.suggestionsCount ? ` (${m.suggestionsCount})` : ""} \u25BC`}
+        </button>` : ""}
+      </div>
+    </div>
+
+    ${showStudio && uiState.open ? renderStudioDrawer(m, idx, uiState) : ""}
+  `;
+  return { infoHtml, extraHtml };
+}
+function renderMachineCardHtml(m, idx, uid, opts = {}) {
+  const shellCls = `ap-shell ${m.mode === "running" ? "is-running" : m.mode === "done" ? "is-done" : ""}`;
+  const wattCls = m.powerW >= 1e3 ? "hot" : m.powerW >= 12 ? "active" : "";
+  const vkey = machineVisualKey(m);
+  const { infoHtml, extraHtml } = buildMachineDynamicParts(m, idx, uid, opts);
+  return `<div data-mc-idx="${idx}"><section class="${shellCls}" style="--ap-accent:${esc37(m.accent)}" data-machine-anchor="${esc37(m.rawItem?.entity || m.name)}">
     <div class="mc-wrap">
       <div class="mc-hero">
         <div class="mc-stage ${m.mode === "done" ? "is-done" : ""}" data-act="more-info" data-idx="${idx}" title="Vis detaljer for ${esc37(m.name)}">
-          ${renderApplianceMachineSvg(m, `${uid}-m`)}
+          <div class="mc-svg-slot" data-vkey="${esc37(vkey)}">${renderApplianceMachineSvg(m, `${uid}-m`)}</div>
           <div class="mc-watt-pill ${wattCls}">\u26A1 ${esc37(formatPower(m.powerW))}</div>
         </div>
-
-        <div class="mc-info">
-          <div class="mc-header">
-            <div class="mc-title-col">
-              <div class="mc-title-row">
-                <h3 class="mc-name">${esc37(m.name)}</h3>
-                ${renderStatusPill(m)}
-              </div>
-              ${m.subtitle ? `<div class="mc-sub">${esc37(m.subtitle)}</div>` : ""}
-            </div>
-            <div class="mc-badges">${renderConfidenceBadges(m)}</div>
-          </div>
-
-          <div class="mc-program-bar">
-            <div class="mc-prog-left">
-              <div class="mc-prog-label">${m.mode === "idle" ? "Seneste / klar" : "WashData Program"}</div>
-              <div class="mc-prog-name">${esc37(programDisplay)}</div>
-            </div>
-            <div class="mc-prog-right">
-              <div class="mc-eta-big ${m.mode === "done" ? "done" : ""}">${esc37(etaHeadline)}</div>
-              <div class="mc-eta-sub">${esc37(etaSub)}</div>
-            </div>
-          </div>
-
-          ${m.mode === "running" || m.mode === "done" || m.mode === "paused" ? `
-          <div class="mc-progress-wrap">
-            <div class="mc-progress-track">
-              <div class="mc-progress-fill ${m.mode === "done" ? "done" : m.mode === "running" ? "running" : ""}" style="width:${Math.max(m.mode === "running" ? 4 : 0, Math.round(m.progress))}%"></div>
-            </div>
-            <div class="mc-progress-meta">
-              <span>${m.elapsedText !== "\u2014" ? `Forl\xF8bet ${esc37(m.elapsedText)}` : "Startet"}</span>
-              <span><strong>${Math.round(m.progress)} %</strong>${m.remainingText !== "\u2014" && m.mode === "running" ? ` \xB7 ${esc37(m.remainingText)} igen` : ""}</span>
-            </div>
-          </div>` : ""}
-
-          ${choicesHtml}
-          ${showPhases ? renderPhaseTimeline(m) : ""}
-          ${renderMetrics(m)}
-        </div>
+        <div class="mc-info mc-dynamic-body">${infoHtml}</div>
       </div>
-
-      ${curveHtml}
-      ${renderBanners(m, idx)}
-      ${uiState.toast ? `<div class="toast-bar">${esc37(uiState.toast)}</div>` : ""}
-
-      <div class="mc-actions">
-        <div class="mc-action-group">
-          ${selectOpts.length ? `
-          <select class="ap-select" data-act="select-program" data-idx="${idx}" aria-label="V\xE6lg program for ${esc37(m.name)}">
-            <option value="auto_detect"${!m.selectCurrent || m.selectCurrent === "auto_detect" ? " selected" : ""}>Auto-genkend program</option>
-            ${selectOpts.filter((o) => o !== "auto_detect").map((o) => `<option value="${esc37(o)}"${o === m.selectCurrent || o === m.program ? " selected" : ""}>${esc37(o)}</option>`).join("")}
-          </select>` : ""}
-          ${m.mode === "running" && m.canPause ? `<button class="ap-btn" data-act="pause" data-idx="${idx}">\u23F8 Pause</button>` : ""}
-          ${m.mode === "paused" && m.canResume ? `<button class="ap-btn gold" data-act="resume" data-idx="${idx}">\u25B6 Genoptag</button>` : ""}
-          ${m.mode === "done" && m.canMarkUnloaded ? `<button class="ap-btn primary" data-act="mark-unloaded" data-idx="${idx}">\u2713 T\xF8mt</button>` : ""}
-        </div>
-
-        <div class="mc-action-group">
-          ${(m.mode === "running" || m.mode === "paused") && m.canForceEnd ? `
-          <button class="ap-btn danger ${isConfirming ? "confirm" : ""}" data-act="force-end" data-idx="${idx}">
-            ${isConfirming ? `Tryk igen for stop (${confirmSec}s)` : "Afslut cyklus"}
-          </button>` : ""}
-          ${showStudio ? `
-          <button class="ap-btn ${uiState.open ? "gold" : ""}" data-act="toggle-studio" data-idx="${idx}">
-            ${uiState.open ? "Skjul WashData Studio \u25B2" : `WashData Studio${m.suggestionsCount ? ` (${m.suggestionsCount})` : ""} \u25BC`}
-          </button>` : ""}
-        </div>
-      </div>
-
-      ${showStudio && uiState.open ? renderStudioDrawer(m, idx, uiState) : ""}
+      <div class="mc-dynamic-extra" style="display:flex;flex-direction:column;gap:14px">${extraHtml}</div>
     </div>
-  </section>`;
+  </section></div>`;
 }
 
 // src/cards/ha-appliances-card/appliances-actions.js
@@ -107440,9 +107497,11 @@ var HaAppliancesCard = class extends HTMLElement {
   }
   connectedCallback() {
     this._unsubWs = washDataBridge.subscribe(() => this._render());
+    (this._ae ||= autoEntry(this, { blocks: ".ap-shell" })).connect();
     if (this._hass) this._render();
   }
   disconnectedCallback() {
+    this._ae?.disconnect();
     if (this._unsubWs) {
       this._unsubWs();
       this._unsubWs = null;
@@ -107540,6 +107599,30 @@ var HaAppliancesCard = class extends HTMLElement {
             </div>
           </div>
         </header>` : "";
+    const mountedCount = this.shadowRoot.querySelectorAll("[data-mc-idx]").length;
+    if (mountedCount === this._models.length) {
+      const hdrSlot = this.shadowRoot.querySelector(".ap-header-slot");
+      if (hdrSlot && hdrSlot._h !== headerHtml) {
+        hdrSlot._h = headerHtml;
+        hdrSlot.innerHTML = headerHtml;
+      }
+      let allPatched = true;
+      for (let idx = 0; idx < this._models.length; idx += 1) {
+        const m = this._models[idx];
+        const ok = patchMachineCardDom(this.shadowRoot, m, idx, `${this._uid}-${idx}`, {
+          showChart: this._config.show_chart,
+          showPhases: this._config.show_phases,
+          showStudio: this._config.show_studio,
+          uiState: this._ui.get(idx) || {},
+          localTrace: this._recordLocalTrace(idx, m)
+        });
+        if (!ok) allPatched = false;
+      }
+      if (allPatched) {
+        this._ae?.rendered();
+        return;
+      }
+    }
     const cardsHtml = this._models.map(
       (m, idx) => renderMachineCardHtml(m, idx, `${this._uid}-${idx}`, {
         showChart: this._config.show_chart,
@@ -107550,12 +107633,12 @@ var HaAppliancesCard = class extends HTMLElement {
       })
     ).join("");
     const html = `<style>${APPLIANCES_STUDIO_CSS}</style>
-      ${headerHtml}
+      <div class="ap-header-slot">${headerHtml}</div>
       <div class="ap-stack ${this._config.columns === 2 ? "cols-2" : ""}">
         ${cardsHtml}
       </div>`;
     setHtml(this.shadowRoot, html);
-    autoEntry(this.shadowRoot);
+    this._ae?.rendered();
   }
 };
 var HaAppliancesCardEditor = class extends HTMLElement {
@@ -107683,9 +107766,11 @@ var HaApplianceMachineCard = class extends HTMLElement {
   }
   connectedCallback() {
     this._unsubWs = washDataBridge.subscribe(() => this._render());
+    (this._ae ||= autoEntry(this, { blocks: ".ap-shell" })).connect();
     if (this._hass) this._render();
   }
   disconnectedCallback() {
+    this._ae?.disconnect();
     if (this._unsubWs) {
       this._unsubWs();
       this._unsubWs = null;
@@ -107743,16 +107828,19 @@ var HaApplianceMachineCard = class extends HTMLElement {
     this._wire();
     const model = resolveApplianceState(this._hass, this._config, washDataBridge.getSnapshot(this._config));
     this._models = [model];
-    const html = `<style>${APPLIANCES_STUDIO_CSS}</style>
-      ${renderMachineCardHtml(model, 0, this._uid, {
+    const opts = {
       showChart: this._config.show_chart !== false,
       showPhases: this._config.show_phases !== false,
       showStudio: this._config.show_studio !== false,
       uiState: this._ui.get(0) || {},
       localTrace: this._recordTrace(model)
-    })}`;
-    setHtml(this.shadowRoot, html);
-    autoEntry(this.shadowRoot);
+    };
+    if (!patchMachineCardDom(this.shadowRoot, model, 0, this._uid, opts)) {
+      const html = `<style>${APPLIANCES_STUDIO_CSS}</style>
+        ${renderMachineCardHtml(model, 0, this._uid, opts)}`;
+      setHtml(this.shadowRoot, html);
+    }
+    this._ae?.rendered();
   }
 };
 var HaApplianceMachineCardEditor = class extends HTMLElement {
@@ -107899,9 +107987,11 @@ var HaAppliancesOverviewCard = class extends HTMLElement {
   }
   connectedCallback() {
     this._unsubWs = washDataBridge.subscribe(() => this._render());
+    (this._ae ||= autoEntry(this, { blocks: ".ap-shell" })).connect();
     if (this._hass) this._render();
   }
   disconnectedCallback() {
+    this._ae?.disconnect();
     if (this._unsubWs) {
       this._unsubWs();
       this._unsubWs = null;
@@ -108010,7 +108100,7 @@ var HaAppliancesOverviewCard = class extends HTMLElement {
         </div>
       </section>`;
     setHtml(this.shadowRoot, html);
-    autoEntry(this.shadowRoot);
+    this._ae?.rendered();
   }
 };
 var HaAppliancesOverviewCardEditor = class extends HTMLElement {

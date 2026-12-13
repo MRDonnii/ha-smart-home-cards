@@ -970,28 +970,28 @@ export const APPLIANCES_STUDIO_CSS = `
 
 /* ── SVG Machine Animations ───────────────────────────────────────────────── */
 .drum-group { transform-origin: 76px 108px; }
-.drum-spin { animation: apSpin 4.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
-.drum-spin-fast { animation: apSpin 0.52s linear infinite; }
-.drum-spin-slow { animation: apSpin 8.5s ease-in-out infinite; }
-.mini-spin { transform-origin: 16px 19px; animation: apSpin 2.6s linear infinite; }
+.drum-spin { animation: apSpin 3.0s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+.drum-spin-fast { animation: apSpin 0.45s linear infinite; }
+.drum-spin-slow { animation: apSpin 7.0s ease-in-out infinite; }
+.mini-spin { transform-origin: 16px 19px; animation: apSpin 2.2s linear infinite; }
 .cabinet-vibe { transform-origin: 76px 95px; animation: apVibe 0.22s linear infinite; }
 
-.wave-front { animation: apWave 2.8s linear infinite; }
-.wave-back { animation: apWaveRev 3.8s linear infinite; }
+.wave-front { animation: apWave 2.1s linear infinite; }
+.wave-back { animation: apWaveRev 3.0s linear infinite; }
 
-.b1 { animation: apBubble 2.3s ease-in infinite; }
-.b2 { animation: apBubble 2.9s ease-in 0.6s infinite; }
-.b3 { animation: apBubble 2.5s ease-in 1.2s infinite; }
-.b4 { animation: apBubble 3.2s ease-in 0.3s infinite; }
+.b1 { animation: apBubble 1.9s ease-in infinite; }
+.b2 { animation: apBubble 2.4s ease-in 0.5s infinite; }
+.b3 { animation: apBubble 2.1s ease-in 1.0s infinite; }
+.b4 { animation: apBubble 2.7s ease-in 0.25s infinite; }
 
-.air1 { stroke-dasharray: 28 24; animation: apFlow 1.7s linear infinite; }
-.air2 { stroke-dasharray: 32 24; animation: apFlow 1.4s linear 0.35s infinite; }
-.air3 { stroke-dasharray: 28 24; animation: apFlow 1.9s linear 0.7s infinite; }
+.air1 { stroke-dasharray: 28 22; animation: apFlow 1.35s linear infinite; }
+.air2 { stroke-dasharray: 32 22; animation: apFlow 1.15s linear 0.3s infinite; }
+.air3 { stroke-dasharray: 28 22; animation: apFlow 1.5s linear 0.6s infinite; }
 
-.spray-arm { transform-origin: 76px 141.5px; animation: apSprayRock 1.3s ease-in-out infinite alternate; }
-.jet1 { animation: apJet 0.9s linear infinite; }
-.jet2 { animation: apJet 1.1s linear 0.25s infinite; }
-.jet3 { animation: apJet 0.95s linear 0.5s infinite; }
+.spray-arm { transform-origin: 76px 141.5px; animation: apSprayRock 0.95s ease-in-out infinite alternate; }
+.jet1 { animation: apJet 0.7s linear infinite; }
+.jet2 { animation: apJet 0.85s linear 0.2s infinite; }
+.jet3 { animation: apJet 0.75s linear 0.4s infinite; }
 
 .st1 { stroke-dasharray: 36 28; animation: apFlow 2.5s linear infinite; }
 .st2 { stroke-dasharray: 42 28; animation: apFlow 2.1s linear 0.4s infinite; }

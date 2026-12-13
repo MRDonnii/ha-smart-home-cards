@@ -9,7 +9,7 @@ import {
   washDataBridge,
 } from "./appliances-model.js";
 import { APPLIANCES_STUDIO_CSS } from "./appliances-style.js";
-import { renderMachineCardHtml } from "./appliances-render.js";
+import { renderMachineCardHtml, patchMachineCardDom } from "./appliances-render.js";
 import { handleApplianceInteraction, syncThemeAttr } from "./appliances-actions.js";
 
 const CARD_TAG = "ha-appliances-card";
@@ -79,10 +79,12 @@ class HaAppliancesCard extends HTMLElement {
 
   connectedCallback() {
     this._unsubWs = washDataBridge.subscribe(() => this._render());
+    (this._ae ||= autoEntry(this, { blocks: ".ap-shell" })).connect();
     if (this._hass) this._render();
   }
 
   disconnectedCallback() {
+    this._ae?.disconnect();
     if (this._unsubWs) {
       this._unsubWs();
       this._unsubWs = null;
@@ -193,6 +195,31 @@ class HaAppliancesCard extends HTMLElement {
         </header>`
       : "";
 
+    const mountedCount = this.shadowRoot.querySelectorAll("[data-mc-idx]").length;
+    if (mountedCount === this._models.length) {
+      const hdrSlot = this.shadowRoot.querySelector(".ap-header-slot");
+      if (hdrSlot && hdrSlot._h !== headerHtml) {
+        hdrSlot._h = headerHtml;
+        hdrSlot.innerHTML = headerHtml;
+      }
+      let allPatched = true;
+      for (let idx = 0; idx < this._models.length; idx += 1) {
+        const m = this._models[idx];
+        const ok = patchMachineCardDom(this.shadowRoot, m, idx, `${this._uid}-${idx}`, {
+          showChart: this._config.show_chart,
+          showPhases: this._config.show_phases,
+          showStudio: this._config.show_studio,
+          uiState: this._ui.get(idx) || {},
+          localTrace: this._recordLocalTrace(idx, m),
+        });
+        if (!ok) allPatched = false;
+      }
+      if (allPatched) {
+        this._ae?.rendered();
+        return;
+      }
+    }
+
     const cardsHtml = this._models
       .map((m, idx) =>
         renderMachineCardHtml(m, idx, `${this._uid}-${idx}`, {
@@ -206,13 +233,13 @@ class HaAppliancesCard extends HTMLElement {
       .join("");
 
     const html = `<style>${APPLIANCES_STUDIO_CSS}</style>
-      ${headerHtml}
+      <div class="ap-header-slot">${headerHtml}</div>
       <div class="ap-stack ${this._config.columns === 2 ? "cols-2" : ""}">
         ${cardsHtml}
       </div>`;
 
     setHtml(this.shadowRoot, html);
-    autoEntry(this.shadowRoot);
+    this._ae?.rendered();
   }
 }
 

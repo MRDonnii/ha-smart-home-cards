@@ -79,10 +79,12 @@ class HaAppliancesOverviewCard extends HTMLElement {
 
   connectedCallback() {
     this._unsubWs = washDataBridge.subscribe(() => this._render());
+    (this._ae ||= autoEntry(this, { blocks: ".ap-shell" })).connect();
     if (this._hass) this._render();
   }
 
   disconnectedCallback() {
+    this._ae?.disconnect();
     if (this._unsubWs) {
       this._unsubWs();
       this._unsubWs = null;
@@ -228,7 +230,7 @@ class HaAppliancesOverviewCard extends HTMLElement {
       </section>`;
 
     setHtml(this.shadowRoot, html);
-    autoEntry(this.shadowRoot);
+    this._ae?.rendered();
   }
 }
 

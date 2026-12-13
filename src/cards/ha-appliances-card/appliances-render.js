@@ -329,12 +329,61 @@ function renderStudioDrawer(m, idx, uiState) {
   </div>`;
 }
 
-/** Render one complete bespoke machine card shell. */
-export function renderMachineCardHtml(m, idx, uid, { showChart = true, showPhases = true, showStudio = true, uiState = {}, localTrace = [] } = {}) {
+/** Stable visual key for the animated SVG machine so watt ticks never restart CSS animations. */
+export function machineVisualKey(m) {
+  const led = m.mode === "running"
+    ? (m.endTime || (m.progress > 0 ? `${Math.round(m.progress)}%` : "RUN"))
+    : m.mode;
+  return `${m.kind}|${m.mode}|${m.animPhase}|${m.accent}|${led}`;
+}
+
+/** Patch a mounted machine card in-place so the animated SVG stays untouched across power ticks. */
+export function patchMachineCardDom(root, m, idx, uid, opts = {}) {
+  const hostEl = root.querySelector(`[data-mc-idx="${idx}"]`);
+  const nextKey = machineVisualKey(m);
+  if (!hostEl) return false;
+
+  const shell = hostEl.querySelector(".ap-shell");
+  if (shell) {
+    shell.classList.toggle("is-running", m.mode === "running");
+    shell.classList.toggle("is-done", m.mode === "done");
+    shell.style.setProperty("--ap-accent", m.accent);
+  }
+  const stage = hostEl.querySelector(".mc-stage");
+  if (stage) stage.classList.toggle("is-done", m.mode === "done");
+
+  const svgSlot = hostEl.querySelector(".mc-svg-slot");
+  if (svgSlot && svgSlot.dataset.vkey !== nextKey) {
+    svgSlot.dataset.vkey = nextKey;
+    svgSlot.innerHTML = renderApplianceMachineSvg(m, `${uid}-m`);
+  }
+
+  const wattEl = hostEl.querySelector(".mc-watt-pill");
+  if (wattEl) {
+    const wattCls = m.powerW >= 1000 ? "hot" : m.powerW >= 12 ? "active" : "";
+    wattEl.className = `mc-watt-pill ${wattCls}`;
+    wattEl.textContent = `⚡ ${formatPower(m.powerW)}`;
+  }
+
+  const bodySlot = hostEl.querySelector(".mc-dynamic-body");
+  const extraSlot = hostEl.querySelector(".mc-dynamic-extra");
+  if (!bodySlot || !extraSlot) return false;
+
+  const { infoHtml, extraHtml } = buildMachineDynamicParts(m, idx, uid, opts);
+  if (bodySlot._h !== infoHtml) {
+    bodySlot._h = infoHtml;
+    bodySlot.innerHTML = infoHtml;
+  }
+  if (extraSlot._h !== extraHtml) {
+    extraSlot._h = extraHtml;
+    extraSlot.innerHTML = extraHtml;
+  }
+  return true;
+}
+
+function buildMachineDynamicParts(m, idx, uid, { showChart = true, showPhases = true, showStudio = true, uiState = {}, localTrace = [] } = {}) {
   const isConfirming = uiState.confirmUntil && uiState.confirmUntil > Date.now();
   const confirmSec = isConfirming ? Math.max(1, Math.ceil((uiState.confirmUntil - Date.now()) / 1000)) : 0;
-  const shellCls = `ap-shell ${m.mode === "running" ? "is-running" : m.mode === "done" ? "is-done" : ""}`;
-  const wattCls = m.powerW >= 1000 ? "hot" : m.powerW >= 12 ? "active" : "";
 
   const etaHeadline =
     m.mode === "done"
@@ -384,83 +433,97 @@ export function renderMachineCardHtml(m, idx, uid, { showChart = true, showPhase
     ? m.selectOptions
     : m.profiles.map((p) => p?.name).filter(Boolean);
 
-  return `<section class="${shellCls}" style="--ap-accent:${esc(m.accent)}" data-machine-anchor="${esc(m.rawItem?.entity || m.name)}">
+  const infoHtml = `
+    <div class="mc-header">
+      <div class="mc-title-col">
+        <div class="mc-title-row">
+          <h3 class="mc-name">${esc(m.name)}</h3>
+          ${renderStatusPill(m)}
+        </div>
+        ${m.subtitle ? `<div class="mc-sub">${esc(m.subtitle)}</div>` : ""}
+      </div>
+      <div class="mc-badges">${renderConfidenceBadges(m)}</div>
+    </div>
+
+    <div class="mc-program-bar">
+      <div class="mc-prog-left">
+        <div class="mc-prog-label">${m.mode === "idle" ? "Seneste / klar" : "WashData Program"}</div>
+        <div class="mc-prog-name">${esc(programDisplay)}</div>
+      </div>
+      <div class="mc-prog-right">
+        <div class="mc-eta-big ${m.mode === "done" ? "done" : ""}">${esc(etaHeadline)}</div>
+        <div class="mc-eta-sub">${esc(etaSub)}</div>
+      </div>
+    </div>
+
+    ${m.mode === "running" || m.mode === "done" || m.mode === "paused" ? `
+    <div class="mc-progress-wrap">
+      <div class="mc-progress-track">
+        <div class="mc-progress-fill ${m.mode === "done" ? "done" : m.mode === "running" ? "running" : ""}" style="width:${Math.max(m.mode === "running" ? 4 : 0, Math.round(m.progress))}%"></div>
+      </div>
+      <div class="mc-progress-meta">
+        <span>${m.elapsedText !== "—" ? `Forløbet ${esc(m.elapsedText)}` : "Startet"}</span>
+        <span><strong>${Math.round(m.progress)} %</strong>${m.remainingText !== "—" && m.mode === "running" ? ` · ${esc(m.remainingText)} igen` : ""}</span>
+      </div>
+    </div>` : ""}
+
+    ${choicesHtml}
+    ${showPhases ? renderPhaseTimeline(m) : ""}
+    ${renderMetrics(m)}
+  `;
+
+  const extraHtml = `
+    ${curveHtml}
+    ${renderBanners(m, idx)}
+    ${uiState.toast ? `<div class="toast-bar">${esc(uiState.toast)}</div>` : ""}
+
+    <div class="mc-actions">
+      <div class="mc-action-group">
+        ${selectOpts.length ? `
+        <select class="ap-select" data-act="select-program" data-idx="${idx}" aria-label="Vælg program for ${esc(m.name)}">
+          <option value="auto_detect"${!m.selectCurrent || m.selectCurrent === "auto_detect" ? " selected" : ""}>Auto-genkend program</option>
+          ${selectOpts.filter((o) => o !== "auto_detect").map((o) => `<option value="${esc(o)}"${o === m.selectCurrent || o === m.program ? " selected" : ""}>${esc(o)}</option>`).join("")}
+        </select>` : ""}
+        ${m.mode === "running" && m.canPause ? `<button class="ap-btn" data-act="pause" data-idx="${idx}">⏸ Pause</button>` : ""}
+        ${m.mode === "paused" && m.canResume ? `<button class="ap-btn gold" data-act="resume" data-idx="${idx}">▶ Genoptag</button>` : ""}
+        ${m.mode === "done" && m.canMarkUnloaded ? `<button class="ap-btn primary" data-act="mark-unloaded" data-idx="${idx}">✓ Tømt</button>` : ""}
+      </div>
+
+      <div class="mc-action-group">
+        ${(m.mode === "running" || m.mode === "paused") && m.canForceEnd ? `
+        <button class="ap-btn danger ${isConfirming ? "confirm" : ""}" data-act="force-end" data-idx="${idx}">
+          ${isConfirming ? `Tryk igen for stop (${confirmSec}s)` : "Afslut cyklus"}
+        </button>` : ""}
+        ${showStudio ? `
+        <button class="ap-btn ${uiState.open ? "gold" : ""}" data-act="toggle-studio" data-idx="${idx}">
+          ${uiState.open ? "Skjul WashData Studio ▲" : `WashData Studio${m.suggestionsCount ? ` (${m.suggestionsCount})` : ""} ▼`}
+        </button>` : ""}
+      </div>
+    </div>
+
+    ${showStudio && uiState.open ? renderStudioDrawer(m, idx, uiState) : ""}
+  `;
+
+  return { infoHtml, extraHtml };
+}
+
+/** Render one complete bespoke machine card shell. */
+export function renderMachineCardHtml(m, idx, uid, opts = {}) {
+  const shellCls = `ap-shell ${m.mode === "running" ? "is-running" : m.mode === "done" ? "is-done" : ""}`;
+  const wattCls = m.powerW >= 1000 ? "hot" : m.powerW >= 12 ? "active" : "";
+  const vkey = machineVisualKey(m);
+  const { infoHtml, extraHtml } = buildMachineDynamicParts(m, idx, uid, opts);
+
+  return `<div data-mc-idx="${idx}"><section class="${shellCls}" style="--ap-accent:${esc(m.accent)}" data-machine-anchor="${esc(m.rawItem?.entity || m.name)}">
     <div class="mc-wrap">
       <div class="mc-hero">
         <div class="mc-stage ${m.mode === "done" ? "is-done" : ""}" data-act="more-info" data-idx="${idx}" title="Vis detaljer for ${esc(m.name)}">
-          ${renderApplianceMachineSvg(m, `${uid}-m`)}
+          <div class="mc-svg-slot" data-vkey="${esc(vkey)}">${renderApplianceMachineSvg(m, `${uid}-m`)}</div>
           <div class="mc-watt-pill ${wattCls}">⚡ ${esc(formatPower(m.powerW))}</div>
         </div>
-
-        <div class="mc-info">
-          <div class="mc-header">
-            <div class="mc-title-col">
-              <div class="mc-title-row">
-                <h3 class="mc-name">${esc(m.name)}</h3>
-                ${renderStatusPill(m)}
-              </div>
-              ${m.subtitle ? `<div class="mc-sub">${esc(m.subtitle)}</div>` : ""}
-            </div>
-            <div class="mc-badges">${renderConfidenceBadges(m)}</div>
-          </div>
-
-          <div class="mc-program-bar">
-            <div class="mc-prog-left">
-              <div class="mc-prog-label">${m.mode === "idle" ? "Seneste / klar" : "WashData Program"}</div>
-              <div class="mc-prog-name">${esc(programDisplay)}</div>
-            </div>
-            <div class="mc-prog-right">
-              <div class="mc-eta-big ${m.mode === "done" ? "done" : ""}">${esc(etaHeadline)}</div>
-              <div class="mc-eta-sub">${esc(etaSub)}</div>
-            </div>
-          </div>
-
-          ${m.mode === "running" || m.mode === "done" || m.mode === "paused" ? `
-          <div class="mc-progress-wrap">
-            <div class="mc-progress-track">
-              <div class="mc-progress-fill ${m.mode === "done" ? "done" : m.mode === "running" ? "running" : ""}" style="width:${Math.max(m.mode === "running" ? 4 : 0, Math.round(m.progress))}%"></div>
-            </div>
-            <div class="mc-progress-meta">
-              <span>${m.elapsedText !== "—" ? `Forløbet ${esc(m.elapsedText)}` : "Startet"}</span>
-              <span><strong>${Math.round(m.progress)} %</strong>${m.remainingText !== "—" && m.mode === "running" ? ` · ${esc(m.remainingText)} igen` : ""}</span>
-            </div>
-          </div>` : ""}
-
-          ${choicesHtml}
-          ${showPhases ? renderPhaseTimeline(m) : ""}
-          ${renderMetrics(m)}
-        </div>
+        <div class="mc-info mc-dynamic-body">${infoHtml}</div>
       </div>
-
-      ${curveHtml}
-      ${renderBanners(m, idx)}
-      ${uiState.toast ? `<div class="toast-bar">${esc(uiState.toast)}</div>` : ""}
-
-      <div class="mc-actions">
-        <div class="mc-action-group">
-          ${selectOpts.length ? `
-          <select class="ap-select" data-act="select-program" data-idx="${idx}" aria-label="Vælg program for ${esc(m.name)}">
-            <option value="auto_detect"${!m.selectCurrent || m.selectCurrent === "auto_detect" ? " selected" : ""}>Auto-genkend program</option>
-            ${selectOpts.filter((o) => o !== "auto_detect").map((o) => `<option value="${esc(o)}"${o === m.selectCurrent || o === m.program ? " selected" : ""}>${esc(o)}</option>`).join("")}
-          </select>` : ""}
-          ${m.mode === "running" && m.canPause ? `<button class="ap-btn" data-act="pause" data-idx="${idx}">⏸ Pause</button>` : ""}
-          ${m.mode === "paused" && m.canResume ? `<button class="ap-btn gold" data-act="resume" data-idx="${idx}">▶ Genoptag</button>` : ""}
-          ${m.mode === "done" && m.canMarkUnloaded ? `<button class="ap-btn primary" data-act="mark-unloaded" data-idx="${idx}">✓ Tømt</button>` : ""}
-        </div>
-
-        <div class="mc-action-group">
-          ${(m.mode === "running" || m.mode === "paused") && m.canForceEnd ? `
-          <button class="ap-btn danger ${isConfirming ? "confirm" : ""}" data-act="force-end" data-idx="${idx}">
-            ${isConfirming ? `Tryk igen for stop (${confirmSec}s)` : "Afslut cyklus"}
-          </button>` : ""}
-          ${showStudio ? `
-          <button class="ap-btn ${uiState.open ? "gold" : ""}" data-act="toggle-studio" data-idx="${idx}">
-            ${uiState.open ? "Skjul WashData Studio ▲" : `WashData Studio${m.suggestionsCount ? ` (${m.suggestionsCount})` : ""} ▼`}
-          </button>` : ""}
-        </div>
-      </div>
-
-      ${showStudio && uiState.open ? renderStudioDrawer(m, idx, uiState) : ""}
+      <div class="mc-dynamic-extra" style="display:flex;flex-direction:column;gap:14px">${extraHtml}</div>
     </div>
-  </section>`;
+  </section></div>`;
 }

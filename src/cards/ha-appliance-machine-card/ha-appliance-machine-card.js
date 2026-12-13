@@ -8,7 +8,7 @@ import {
   washDataBridge,
 } from "../ha-appliances-card/appliances-model.js";
 import { APPLIANCES_STUDIO_CSS } from "../ha-appliances-card/appliances-style.js";
-import { renderMachineCardHtml } from "../ha-appliances-card/appliances-render.js";
+import { renderMachineCardHtml, patchMachineCardDom } from "../ha-appliances-card/appliances-render.js";
 import { handleApplianceInteraction, syncThemeAttr } from "../ha-appliances-card/appliances-actions.js";
 
 const CARD_TAG = "ha-appliance-machine-card";
@@ -71,10 +71,12 @@ class HaApplianceMachineCard extends HTMLElement {
 
   connectedCallback() {
     this._unsubWs = washDataBridge.subscribe(() => this._render());
+    (this._ae ||= autoEntry(this, { blocks: ".ap-shell" })).connect();
     if (this._hass) this._render();
   }
 
   disconnectedCallback() {
+    this._ae?.disconnect();
     if (this._unsubWs) {
       this._unsubWs();
       this._unsubWs = null;
@@ -139,17 +141,20 @@ class HaApplianceMachineCard extends HTMLElement {
     const model = resolveApplianceState(this._hass, this._config, washDataBridge.getSnapshot(this._config));
     this._models = [model];
 
-    const html = `<style>${APPLIANCES_STUDIO_CSS}</style>
-      ${renderMachineCardHtml(model, 0, this._uid, {
-        showChart: this._config.show_chart !== false,
-        showPhases: this._config.show_phases !== false,
-        showStudio: this._config.show_studio !== false,
-        uiState: this._ui.get(0) || {},
-        localTrace: this._recordTrace(model),
-      })}`;
+    const opts = {
+      showChart: this._config.show_chart !== false,
+      showPhases: this._config.show_phases !== false,
+      showStudio: this._config.show_studio !== false,
+      uiState: this._ui.get(0) || {},
+      localTrace: this._recordTrace(model),
+    };
 
-    setHtml(this.shadowRoot, html);
-    autoEntry(this.shadowRoot);
+    if (!patchMachineCardDom(this.shadowRoot, model, 0, this._uid, opts)) {
+      const html = `<style>${APPLIANCES_STUDIO_CSS}</style>
+        ${renderMachineCardHtml(model, 0, this._uid, opts)}`;
+      setHtml(this.shadowRoot, html);
+    }
+    this._ae?.rendered();
   }
 }
 

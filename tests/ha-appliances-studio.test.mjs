@@ -158,7 +158,29 @@ assert.ok(cardHtml.includes("WashData er i tvivl"), "quick choice buttons should
 assert.ok(cardHtml.includes("Anvend alle 1 WashData-forslag"), "apply suggestions button should render");
 assert.ok(cardHtml.includes("Rens fnugfilter"), "maintenance task should render");
 
-// 5. Downsampling preserves length cap
+// 5. Regression: active_delay sensor with device_class=running must NEVER override active running mode
+const delayOverlapHass = {
+  states: {
+    "sensor.demo_washer_state": { state: "running", attributes: { sub_state: "Running" } },
+    "binary_sensor.demo_washer_running": { state: "on" },
+    "binary_sensor.demo_washer_active_delay": { state: "on", attributes: { device_class: "running" } },
+    "sensor.demo_washer_power": { state: "1980" },
+    "sensor.demo_washer_status": { state: "Vask i gang" },
+  },
+};
+const mDelayOverlap = resolveApplianceState(delayOverlapHass, {
+  name: "Vaskemaskine",
+  kind: "washer",
+  entity: "sensor.demo_washer_state",
+  running_entity: "binary_sensor.demo_washer_running",
+  delay_entity: "binary_sensor.demo_washer_active_delay",
+  plug_power_entity: "sensor.demo_washer_power",
+  status_entity: "sensor.demo_washer_status",
+});
+assert.equal(mDelayOverlap.mode, "running", "active_delay must not override running state");
+assert.equal(mDelayOverlap.animPhase, "heating", "heating animation must engage at 1980 W");
+
+// 6. Downsampling preserves length cap
 const dense = Array.from({ length: 500 }, (_, i) => [i * 10, (i % 50) * 40]);
 assert.equal(downsampleCurve(dense, 80).length, 80);
 

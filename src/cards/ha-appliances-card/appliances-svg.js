@@ -106,32 +106,35 @@ export function renderApplianceMachineSvg(model, uid) {
 
         <g clip-path="url(#clip-${uid})">
           <!-- Drum rear honeycomb ring -->
-          <circle cx="76" cy="108" r="24" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1.2" stroke-dasharray="3 4"/>
+          <circle cx="76" cy="108" r="24" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="1.4" stroke-dasharray="3 4"/>
           ${heating ? `<circle cx="76" cy="108" r="39" fill="url(#heat-${uid})" class="heat-pulse"/>` : ""}
 
-          <!-- Rotating drum paddles + laundry items -->
+          <!-- Rotating drum paddles + vivid laundry items -->
           <g class="drum-group ${drumClass}">
-            <path d="M76 70 L80 86 L72 86 Z" fill="rgba(255,255,255,0.18)"/>
-            <path d="M109 127 L93 122 L97 115 Z" fill="rgba(255,255,255,0.18)"/>
-            <path d="M43 127 L55 115 L59 122 Z" fill="rgba(255,255,255,0.18)"/>
-            <circle cx="62" cy="96" r="10.5" fill="${running ? accent : "rgba(255,255,255,0.16)"}" opacity="${running ? 0.52 : 0.25}"/>
-            <circle cx="88" cy="101" r="11.5" fill="${running ? "#a7c8ff" : "rgba(255,255,255,0.13)"}" opacity="${running ? 0.44 : 0.22}"/>
-            <circle cx="75" cy="119" r="10" fill="${running ? "#e8c37e" : "rgba(255,255,255,0.11)"}" opacity="${running ? 0.38 : 0.18}"/>
-            ${spinning ? `<circle cx="76" cy="108" r="31" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="2" stroke-dasharray="18 14 8 16"/>` : ""}
+            <circle cx="76" cy="108" r="35.5" fill="none" stroke="${running ? glowColor : "rgba(255,255,255,0.12)"}" stroke-opacity="${running ? 0.38 : 0.2}" stroke-width="1.6" stroke-dasharray="10 12"/>
+            <path d="M76 69 L81 89 L71 89 Z" fill="rgba(255,255,255,0.34)"/>
+            <path d="M110 127 L91 121 L96 113 Z" fill="rgba(255,255,255,0.34)"/>
+            <path d="M42 127 L56 113 L61 121 Z" fill="rgba(255,255,255,0.34)"/>
+            <ellipse cx="60" cy="95" rx="13" ry="10" transform="rotate(-18 60 95)" fill="${running ? accent : "rgba(255,255,255,0.16)"}" opacity="${running ? 0.78 : 0.26}"/>
+            <ellipse cx="90" cy="101" rx="13" ry="9.5" transform="rotate(24 90 101)" fill="${running ? "#c7ddff" : "rgba(255,255,255,0.13)"}" opacity="${running ? 0.68 : 0.22}"/>
+            <ellipse cx="75" cy="121" rx="12" ry="9" fill="${running ? "#f4cf88" : "rgba(255,255,255,0.11)"}" opacity="${running ? 0.62 : 0.18}"/>
+            ${spinning ? `<circle cx="76" cy="108" r="31" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="2.4" stroke-dasharray="22 12 10 14"/>` : ""}
           </g>
 
-          <!-- Dynamic water waves & foam bubbles -->
+          <!-- Dynamic two-layer water waves, foam crest & rising bubbles -->
           ${running && !spinning ? `
           <g class="wave-layer">
-            <path class="wave-back" d="M24 114 Q42 106 60 114 T96 114 T132 114 T168 114 L168 154 L24 154 Z" fill="url(#water-${uid})" opacity="0.45"/>
-            <path class="wave-front" d="M24 118 Q44 110 64 118 T104 118 T144 118 T184 118 L184 154 L24 154 Z" fill="url(#water-${uid})" opacity="0.72"/>
+            <path class="wave-back" d="M16 111 Q36 101 56 111 T96 111 T136 111 T176 111 L176 156 L16 156 Z" fill="url(#water-${uid})" opacity="0.52"/>
+            <path class="wave-front" d="M16 116 Q38 106 60 116 T104 116 T148 116 T192 116 L192 156 L16 156 Z" fill="url(#water-${uid})" opacity="0.80"/>
+            <path class="wave-front" d="M16 116 Q38 106 60 116 T104 116 T148 116 T192 116" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="2" stroke-linecap="round"/>
           </g>
           <g class="bubbles">
-            <circle cx="56" cy="134" r="3.2" fill="#fff" class="b1"/>
-            <circle cx="74" cy="138" r="2.4" fill="#fff" class="b2"/>
-            <circle cx="92" cy="132" r="3.5" fill="#fff" class="b3"/>
-            <circle cx="66" cy="126" r="2.0" fill="#fff" class="b4"/>
-            <circle cx="84" cy="124" r="2.2" fill="#fff" class="b2"/>
+            <circle cx="52" cy="136" r="4.0" fill="#fff" class="b1"/>
+            <circle cx="72" cy="140" r="3.1" fill="#fff" class="b2"/>
+            <circle cx="94" cy="133" r="4.2" fill="#fff" class="b3"/>
+            <circle cx="63" cy="127" r="2.7" fill="#fff" class="b4"/>
+            <circle cx="84" cy="125" r="3.0" fill="#fff" class="b2"/>
+            <circle cx="101" cy="122" r="2.3" fill="#fff" class="b1"/>
           </g>` : ""}
 
           ${done ? `
@@ -207,25 +210,28 @@ export function renderApplianceMachineSvg(model, uid) {
 
       <g clip-path="url(#clip-${uid})">
         <!-- Rear perforation ring -->
-        <circle cx="76" cy="108" r="22" fill="none" stroke="rgba(255,200,140,0.14)" stroke-width="1.3" stroke-dasharray="2 4"/>
-        <!-- Rotating paddles & warm tumbling items -->
+        <circle cx="76" cy="108" r="22" fill="none" stroke="rgba(255,200,140,0.20)" stroke-width="1.4" stroke-dasharray="2 4"/>
+        <!-- Rotating paddles & vivid warm tumbling items -->
         <g class="drum-group ${drumClass}">
-          <path d="M76 70 C82 78 82 88 76 92 C70 88 70 78 76 70 Z" fill="rgba(255,255,255,0.22)"/>
-          <path d="M108 126 C99 127 91 122 90 116 C97 113 105 118 108 126 Z" fill="rgba(255,255,255,0.22)"/>
-          <path d="M44 126 C47 118 55 113 62 116 C61 122 53 127 44 126 Z" fill="rgba(255,255,255,0.22)"/>
-          <ellipse cx="64" cy="100" rx="11" ry="8" fill="${running ? airColor : "rgba(255,255,255,0.16)"}" opacity="${running ? 0.36 : 0.2}"/>
-          <ellipse cx="89" cy="112" rx="10" ry="7.5" fill="${running ? "#ffd29d" : "rgba(255,255,255,0.13)"}" opacity="${running ? 0.32 : 0.18}"/>
+          <circle cx="76" cy="108" r="35.5" fill="none" stroke="${running ? airColor : "rgba(255,255,255,0.12)"}" stroke-opacity="${running ? 0.42 : 0.18}" stroke-width="1.6" stroke-dasharray="12 10"/>
+          <path d="M76 69 C83 78 83 89 76 94 C69 89 69 78 76 69 Z" fill="rgba(255,235,205,0.38)"/>
+          <path d="M109 127 C99 128 90 123 89 116 C97 112 106 118 109 127 Z" fill="rgba(255,235,205,0.38)"/>
+          <path d="M43 127 C46 118 55 112 63 116 C62 123 53 128 43 127 Z" fill="rgba(255,235,205,0.38)"/>
+          <ellipse cx="62" cy="99" rx="13" ry="9.5" transform="rotate(-20 62 99)" fill="${running ? airColor : "rgba(255,255,255,0.16)"}" opacity="${running ? 0.56 : 0.2}"/>
+          <ellipse cx="90" cy="111" rx="12" ry="9" transform="rotate(22 90 111)" fill="${running ? "#ffd29d" : "rgba(255,255,255,0.13)"}" opacity="${running ? 0.52 : 0.18}"/>
+          <ellipse cx="73" cy="122" rx="11" ry="8" fill="${running ? "#ffb066" : "rgba(255,255,255,0.10)"}" opacity="${running ? 0.46 : 0.15}"/>
         </g>
 
         <!-- Heated airflow streams & floating warm motes -->
         ${running ? `
         <g class="heat-streams">
-          <path d="M46 128 C58 118 60 100 50 88" fill="none" stroke="${airColor}" stroke-width="2.4" stroke-linecap="round" class="air1"/>
-          <path d="M76 136 C86 122 86 98 76 82" fill="none" stroke="#ffd29d" stroke-width="2.4" stroke-linecap="round" class="air2"/>
-          <path d="M104 128 C94 116 94 100 102 88" fill="none" stroke="${airColor}" stroke-width="2.4" stroke-linecap="round" class="air3"/>
-          <circle cx="62" cy="126" r="2.2" fill="#ffe1b5" class="b1"/>
-          <circle cx="88" cy="130" r="2.5" fill="${airColor}" class="b3"/>
-          <circle cx="74" cy="120" r="1.9" fill="#fff" class="b2"/>
+          <path d="M44 132 C58 118 60 98 48 84" fill="none" stroke="${airColor}" stroke-width="3.0" stroke-linecap="round" class="air1"/>
+          <path d="M76 140 C88 122 88 96 76 78" fill="none" stroke="#ffe0b2" stroke-width="3.0" stroke-linecap="round" class="air2"/>
+          <path d="M106 132 C94 116 94 98 104 84" fill="none" stroke="${airColor}" stroke-width="3.0" stroke-linecap="round" class="air3"/>
+          <circle cx="58" cy="128" r="2.8" fill="#ffe1b5" class="b1"/>
+          <circle cx="91" cy="132" r="3.1" fill="${airColor}" class="b3"/>
+          <circle cx="74" cy="122" r="2.4" fill="#fff" class="b2"/>
+          <circle cx="67" cy="136" r="2.2" fill="#ffd29d" class="b4"/>
         </g>` : ""}
 
         ${done ? `
@@ -303,13 +309,16 @@ export function renderApplianceMachineSvg(model, uid) {
           <circle cx="76" cy="141.5" r="4" fill="#fff" opacity="0.65"/>
         </g>
 
-        <!-- Upward water jets during wash/heating -->
+        <!-- Upward water jets & droplets during wash/heating -->
         ${running && animPhase !== "steam" ? `
         <g class="water-jets">
-          <line x1="50" y1="138" x2="46" y2="70" stroke="${accent}" stroke-width="2" stroke-dasharray="6 7" class="jet1"/>
-          <line x1="64" y1="138" x2="68" y2="66" stroke="#a7f3e8" stroke-width="2" stroke-dasharray="5 8" class="jet2"/>
-          <line x1="88" y1="138" x2="84" y2="66" stroke="${accent}" stroke-width="2" stroke-dasharray="6 7" class="jet3"/>
-          <line x1="102" y1="138" x2="106" y2="72" stroke="#a7f3e8" stroke-width="2" stroke-dasharray="5 8" class="jet1"/>
+          <line x1="48" y1="138" x2="44" y2="66" stroke="${accent}" stroke-width="2.6" stroke-dasharray="7 6" stroke-linecap="round" class="jet1"/>
+          <line x1="63" y1="138" x2="68" y2="62" stroke="#a7f3e8" stroke-width="2.6" stroke-dasharray="6 7" stroke-linecap="round" class="jet2"/>
+          <line x1="89" y1="138" x2="84" y2="62" stroke="${accent}" stroke-width="2.6" stroke-dasharray="7 6" stroke-linecap="round" class="jet3"/>
+          <line x1="104" y1="138" x2="108" y2="68" stroke="#a7f3e8" stroke-width="2.6" stroke-dasharray="6 7" stroke-linecap="round" class="jet1"/>
+          <circle cx="56" cy="112" r="2.3" fill="#a7f3e8" class="b1"/>
+          <circle cx="76" cy="108" r="2.5" fill="#fff" class="b2"/>
+          <circle cx="96" cy="114" r="2.3" fill="${accent}" class="b3"/>
         </g>` : ""}
 
         <!-- Rising steam wisps during heating/drying -->

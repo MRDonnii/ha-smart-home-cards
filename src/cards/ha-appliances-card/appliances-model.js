@@ -262,18 +262,29 @@ export function resolveApplianceState(hass, item, wsSnap = null, now = Date.now(
         : 0;
 
   let mode = "idle";
+  const isActivelyRunning =
+    runningFlag ||
+    ACTIVE_STATES.has(raw) ||
+    ACTIVE_STATES.has(wsState) ||
+    statusLow.includes("i gang") ||
+    statusLow.includes("kører") ||
+    (powerW >= 15 && !DEAD.has(raw));
+
   if (ERROR_TOKENS.some((t) => raw.includes(t) || statusLow.includes(t))) {
     mode = "error";
   } else if (PAUSED_STATES.has(raw) || wsSnap?.device?.is_user_paused || statusLow.includes("pause")) {
     mode = "paused";
-  } else if (DELAY_STATES.has(raw) || delayFlag || statusLow.includes("udskudt") || statusLow.includes("forsink")) {
-    mode = "delay";
   } else if (DONE_STATES.has(raw) || statusLow.includes("færdig") || statusLow.includes("tøm")) {
     mode = "done";
-  } else if (runningFlag || ACTIVE_STATES.has(raw) || ACTIVE_STATES.has(wsState)) {
+  } else if (isActivelyRunning) {
     mode = "running";
-  } else if (powerW >= 15 && !DEAD.has(raw)) {
-    mode = "running";
+  } else if (DELAY_STATES.has(raw) || statusLow.includes("udskudt") || statusLow.includes("forsink") || (delayFlag && powerW < 15 && !runningFlag && !ACTIVE_STATES.has(raw))) {
+    // Only treat delay_entity as delayed start when the machine is NOT actively running
+    // (some templates expose *_active_delay with device_class: running while a cycle runs).
+    const delayDevClass = String(readEntity(hass, item.delay_entity)?.attributes?.device_class || "").toLowerCase();
+    mode = delayFlag && delayDevClass === "running" && !DELAY_STATES.has(raw) && !statusLow.includes("udskudt") && !statusLow.includes("forsink")
+      ? "idle"
+      : "delay";
   }
 
   const programRaw = cleanText(progObj?.state, "") || cleanText(wsSnap?.device?.current_program, "") || cleanText(stateAttrs.current_program_guess, "");
