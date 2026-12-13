@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.478 */
+/* MRDonnii Smart Home Cards v0.5.479 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -74557,7 +74557,7 @@ var HAAulaCard = class _HAAulaCard extends HTMLElement {
           label: "B\xF8rn",
           itemLabel: "barn",
           defaults: { name: "Barn", key: "", ugeplan: "", skema: "", color: "#4f8cff" },
-          fields: [{ key: "name", label: "Navn" }, { key: "key", label: "N\xF8gle i husk/uge (fx mads)" }, { key: "ugeplan", label: "Ugeplan-kalender", type: "entity" }, { key: "skema", label: "Skema-kalender", type: "entity" }, { key: "color", label: "Farve" }]
+          fields: [{ key: "name", label: "Navn" }, { key: "key", label: "N\xF8gle i husk/uge (fx anna)" }, { key: "ugeplan", label: "Ugeplan-kalender", type: "entity" }, { key: "skema", label: "Skema-kalender", type: "entity" }, { key: "color", label: "Farve" }]
         },
         { key: "holiday_calendars", label: "Skolefri-kalendere", itemLabel: "kalender", defaults: { entity: "" }, fields: [{ key: "entity", label: "Kalender", type: "entity" }] }
       ]
@@ -74689,7 +74689,7 @@ var HAAulaCard = class _HAAulaCard extends HTMLElement {
       </section>
 
       <section class="s uge"><div class="sh"><ha-icon icon="mdi:calendar-week"></ha-icon><h2>Ugen der kommer${uge.nr ? ` \xB7 uge ${esc23(uge.nr)}` : ""}</h2>${uge.tid ? `<span class="t">${esc23(ago(uge.tid))}</span>` : ""}</div>
-        ${uge.mads !== void 0 || uge.viggo !== void 0 || kids.some((k) => uge[k.key]) ? `${(uge.fri || []).length ? `<div class="banner free">Skolefri: ${esc23(uge.fri.join(", "))}</div>` : ""}${kidRows(uge)}` : `<p class="mut">Kommer s\xF8ndag kl. 17.</p>`}
+        ${uge.tid || kids.some((k) => uge[k.key]) ? `${(uge.fri || []).length ? `<div class="banner free">Skolefri: ${esc23(uge.fri.join(", "))}</div>` : ""}${kidRows(uge)}` : `<p class="mut">Kommer s\xF8ndag kl. 17.</p>`}
       </section>
 
       <section class="s plan"><div class="sh"><ha-icon icon="mdi:notebook-outline"></ha-icon><h2>Ugeplan</h2></div>

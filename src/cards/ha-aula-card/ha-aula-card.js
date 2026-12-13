@@ -48,7 +48,7 @@ class HAAulaCard extends HTMLElement {
       ],
       collections: [
         { key: "children", label: "Børn", itemLabel: "barn", defaults: { name: "Barn", key: "", ugeplan: "", skema: "", color: "#4f8cff" },
-          fields: [{ key: "name", label: "Navn" }, { key: "key", label: "Nøgle i husk/uge (fx mads)" }, { key: "ugeplan", label: "Ugeplan-kalender", type: "entity" }, { key: "skema", label: "Skema-kalender", type: "entity" }, { key: "color", label: "Farve" }] },
+          fields: [{ key: "name", label: "Navn" }, { key: "key", label: "Nøgle i husk/uge (fx anna)" }, { key: "ugeplan", label: "Ugeplan-kalender", type: "entity" }, { key: "skema", label: "Skema-kalender", type: "entity" }, { key: "color", label: "Farve" }] },
         { key: "holiday_calendars", label: "Skolefri-kalendere", itemLabel: "kalender", defaults: { entity: "" }, fields: [{ key: "entity", label: "Kalender", type: "entity" }] },
       ],
     };
@@ -152,7 +152,7 @@ class HAAulaCard extends HTMLElement {
       </section>
 
       <section class="s uge"><div class="sh"><ha-icon icon="mdi:calendar-week"></ha-icon><h2>Ugen der kommer${uge.nr ? ` · uge ${esc(uge.nr)}` : ""}</h2>${uge.tid ? `<span class="t">${esc(ago(uge.tid))}</span>` : ""}</div>
-        ${uge.mads !== undefined || uge.viggo !== undefined || kids.some((k) => uge[k.key]) ? `${(uge.fri || []).length ? `<div class="banner free">Skolefri: ${esc(uge.fri.join(", "))}</div>` : ""}${kidRows(uge)}` : `<p class="mut">Kommer søndag kl. 17.</p>`}
+        ${uge.tid || kids.some((k) => uge[k.key]) ? `${(uge.fri || []).length ? `<div class="banner free">Skolefri: ${esc(uge.fri.join(", "))}</div>` : ""}${kidRows(uge)}` : `<p class="mut">Kommer søndag kl. 17.</p>`}
       </section>
 
       <section class="s plan"><div class="sh"><ha-icon icon="mdi:notebook-outline"></ha-icon><h2>Ugeplan</h2></div>
