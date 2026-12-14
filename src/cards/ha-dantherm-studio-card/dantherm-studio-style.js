@@ -528,8 +528,8 @@ export const DANTHERM_STUDIO_CSS = `
 
 .dt-tcard {
   height: 100%;
-  padding: 9px 13px;
-  border-radius: 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
   background: var(--dt-panel-soft);
   border: 1px solid var(--dt-border);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
@@ -540,34 +540,6 @@ export const DANTHERM_STUDIO_CSS = `
   justify-content: center;
 }
 .dt-tcard:hover { transform: translateY(-1px); border-color: var(--dt-border-hi); background: var(--dt-panel-hover); }
-
-/* Compact single-row horizontal callout card: name, temp & pills sit inline on ONE tight row! */
-.dt-tcard-inline {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 10px;
-  flex-wrap: wrap;
-}
-.dt-tcard-inline .dt-tcard-name {
-  font-size: 12px;
-  font-weight: 750;
-  color: var(--dt-muted);
-}
-.dt-tcard-inline .dt-tcard-val {
-  font-size: clamp(18px, 1.8vw, 22px);
-  line-height: 1;
-  font-weight: 850;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  color: var(--dt-text);
-}
-.dt-tcard-inline-pills {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-}
 
 .dt-tcard-head {
   display: flex;
@@ -726,29 +698,23 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-readbacks {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 10px;
+  gap: 10px;
+  margin-top: 14px;
 }
 
 .dt-rb {
-  padding: 8px 11px;
-  border-radius: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
   background: var(--dt-panel-soft);
   border: 1px solid var(--dt-border);
   cursor: pointer;
   transition: transform 0.14s ease, border-color 0.18s ease, background-color 0.18s ease;
   min-width: 0;
 }
-.dt-rb-inline {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  flex-wrap: wrap;
-}
 .dt-rb:hover { transform: translateY(-1px); border-color: var(--dt-border-hi); background: var(--dt-panel-hover); }
-.dt-rb small { font-size: 11px; font-weight: 700; color: var(--dt-muted); }
-.dt-rb strong { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.dt-rb em { font-style: normal; font-size: 11px; color: var(--dt-muted); margin-left: auto; }
+.dt-rb small { display: block; font-size: 11px; font-weight: 700; color: var(--dt-muted); }
+.dt-rb strong { display: block; font-size: 15.5px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 3px; }
+.dt-rb em { display: block; font-style: normal; font-size: 11.5px; color: var(--dt-muted); margin-top: 2px; line-height: 1.3; }
 .dt-rb.is-hot { border-color: rgba(249, 115, 22, 0.36); }
 .dt-rb.is-cool { border-color: rgba(56, 189, 248, 0.4); }
 .dt-rb.is-good { border-color: rgba(34, 197, 94, 0.32); }
@@ -1419,19 +1385,18 @@ export const DANTHERM_STUDIO_CSS = `
   .dt-tcard-pills { justify-content: flex-start; }
 }
 
+/* KEEP top (2) and bottom (3) callout cards ALWAYS side-by-side on horizontal rows so leader lines ALWAYS align! */
 @media (max-width: 720px) {
-  .dt-leaders { opacity: 0.45; }
-  .dt-callouts-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
-  .dt-callouts-bot { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 6px; }
+  .dt-callouts-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dt-callouts-bot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .dt-callout-slot.is-top-left,
-  .dt-callout-slot.is-top-right,
-  .dt-callout-slot.is-bot-left,
-  .dt-callout-slot.is-bot-right { flex: none; }
-  .dt-tcard-head { flex-wrap: wrap; gap: 4px; }
+  .dt-callout-slot.is-top-right { flex: none; }
+  .dt-tcard-head { flex-wrap: wrap; gap: 3px; }
+  .dt-tcard-dir { display: none; }
 }
 
 @media (max-width: 640px) {
-  .dt-panel { padding: 14px; border-radius: 20px; }
+  .dt-panel { padding: 13px; border-radius: 20px; }
   .dt-hero-top { grid-template-columns: 1fr; }
   .dt-hero-gauge { margin: 0 auto; }
   .dt-nav-deck { grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -1442,11 +1407,12 @@ export const DANTHERM_STUDIO_CSS = `
   .dt-nav-title { font-size: 13px; white-space: normal; }
   .dt-nav-val { font-size: 17px; flex-wrap: wrap; gap: 4px; }
   .dt-readbacks { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .dt-tcard { padding: 10px 11px; }
-  .dt-tcard-val { font-size: 20px; }
-  .dt-tcard-trio { gap: 4px; padding: 5px; }
-  .dt-trio-cell { padding: 7px 5px; }
-  .dt-trio-val { font-size: 15px; }
+  .dt-tcard { padding: 8px 8px; border-radius: 12px; overflow: hidden; }
+  .dt-tcard-head { font-size: 9.5px; }
+  .dt-tcard-name { white-space: normal; line-height: 1.15; }
+  .dt-tcard-val { font-size: 16px; }
+  .dt-tcard-sub { font-size: 9.5px; }
+  .dt-tcard-pill { font-size: 9px; padding: 1px 5px; }
   .dt-specials { grid-template-columns: 1fr; }
   .dt-mrow { grid-template-columns: 74px minmax(0, 1fr) 74px; }
   .dt-mbar { display: none; }
