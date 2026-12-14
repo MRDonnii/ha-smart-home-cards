@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.502 */
+/* MRDonnii Smart Home Cards v0.5.503 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -26320,6 +26320,28 @@ var NOW_OPTIONS = [
   { value: "glow", label: "Rolig varm gl\xF8d-prik" },
   { value: "static", label: "Stille (ingen bev\xE6gelse)" }
 ];
+var PRESET_KEYS = Object.keys(ANIMATION_PRESETS);
+var PRESET_SHORT_LABELS = {
+  classic: "Klassisk",
+  nordic: "Nordisk ro",
+  luxury: "Eksklusiv glans",
+  vivid: "Levende energi",
+  zone: "Tydelige zoner",
+  cyber: "Neon / Laser",
+  nature: "Natur / \xD8ko",
+  spotlight: "Arkitektonisk fokus",
+  cinema: "Biograf / Krystal",
+  calm: "Rolig / Minimal"
+};
+function cycleOption(options, current2) {
+  const vals = options.map((o) => o.value).filter((v) => v !== "auto" && v !== "same");
+  if (!vals.length) return current2;
+  const idx = vals.indexOf(current2);
+  return vals[(idx + 1) % vals.length];
+}
+function optionLabel(options, value) {
+  return options.find((o) => o.value === value)?.label || String(value || "");
+}
 var validIn = (opts, v) => opts.some((o) => o.value === v && v !== "auto");
 function resolveAnimations(cfg = {}) {
   const presetKey = ANIMATION_PRESETS[cfg.animation_preset] ? cfg.animation_preset : "classic";
@@ -26358,7 +26380,8 @@ function animationFormSchema() {
       drop("line_animation", LINE_OPTIONS),
       drop("ev_animation", EV_OPTIONS),
       drop("now_animation", NOW_OPTIONS),
-      { name: "animation_preview", selector: { boolean: {} } }
+      { name: "animation_preview", selector: { boolean: {} } },
+      { name: "animation_switcher", selector: { boolean: {} } }
     ]
   };
 }
@@ -26370,7 +26393,8 @@ var ANIMATION_LABELS = {
   line_animation: "Linjegraf-effekt",
   ev_animation: "Elbil-ladning p\xE5 grafen",
   now_animation: '"Lige nu"-mark\xF8r p\xE5 grafen',
-  animation_preview: "Forh\xE5ndsvis alle effekter (viser billig, dyr & spare nu)"
+  animation_preview: "Forh\xE5ndsvis alle effekter (viser billig, dyr & spare nu)",
+  animation_switcher: "Vis hurtig-skifter knap over grafen"
 };
 var mkRng = (seed0) => {
   let s = Math.abs(Math.floor(seed0)) || 17;
@@ -27117,10 +27141,26 @@ var ANIM_CSS = `
 @media (prefers-reduced-motion:reduce){
   .pc .band.hot span,.pc .nd,.pc .nd::before,.pc .nd::after,.ppo .ppb.ppsv,.ppo .ppb.ppsv::before,.ppo .ppsf::before,.ppo .ppsr::before,.ppo .ppsd,.ppo .ppsl-m,.ppo .ppsp,.ppo .ppm,.ppo .ppm::before,.ppo .ppm span{animation:none!important}
 }
+
+/* Optional on-card animation quick-switcher (enabled via animation_switcher: true) */
+.anbar{display:none;flex-direction:column;gap:5px;margin-top:8px;flex:none}
+.anbar.on{display:flex}
+.anrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.anbtn{appearance:none;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:99px;font-size:11px;font-weight:700;line-height:1.2;color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent);box-shadow:inset 0 0 0 1px var(--hair);transition:background .18s,box-shadow .18s,transform .15s}
+.anbtn:hover{background:color-mix(in srgb,var(--acc) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent)}
+.anbtn:active{transform:scale(.97)}
+.anbtn.main{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 22%,transparent),color-mix(in srgb,var(--acc) 8%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 42%,transparent)}
+.anbtn.main b{color:var(--ink);font-weight:800}.anbtn.main small{color:var(--mut);font-weight:700;font-size:10px}
+.anbtn.on{color:#141018;background:var(--acc);box-shadow:0 4px 12px -4px color-mix(in srgb,var(--acc) 75%,transparent)}
+.anbtn.on small{color:#141018;opacity:.75}
+.anmix{display:none;align-items:center;gap:5px;flex-wrap:wrap}
+.anmix.open{display:flex}
+.anmix .anbtn{font-size:10.5px;padding:3px 8px;color:var(--mut);font-weight:600}
+.anmix .anbtn b{color:var(--ink);font-weight:750}
 `;
 
 // src/cards/th-electricity-price-card/th-electricity-price-card.js
-var TEP_VER = "1.23.0";
+var TEP_VER = "1.24.0";
 var LEVEL_NAME2 = ["Billig", "Normal pris", "Dyrt", "Meget dyrt", "Ekstremt dyrt"];
 var LEVEL_COL2 = ["var(--good)", "var(--warn)", "var(--bad)", "var(--bad)", "var(--xbad,#ff4d8d)"];
 var tn2 = (v, d = 2) => (Number.isFinite(v) ? v : 0).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -27453,6 +27493,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
           <div class="seg m" id="md"><button data-m="24">24 t</button><button data-m="48">48 t</button><button data-m="7">7 dage</button></div></div>
         <div class="big"><span id="now">\u2013</span><i class="lv" id="live" title="Str\xF8mligning"></i></div><div class="comp"><div class="bar" id="cbar"></div><div class="lg" id="clg"></div></div></div>
       <div class="ev" id="ev"></div>
+      <div class="anbar" id="anbar"></div>
       <div class="pc" id="pc"><svg id="svg" preserveAspectRatio="none"></svg><div id="ov"></div><div class="tip" id="tip"></div></div><div class="nx ppo-lg" id="nx"></div>
       <div class="days" id="days"></div>
       <dialog class="adv" id="adv" aria-label="Anbefalinger ud fra elprisen"></dialog></ha-card>`;
@@ -27485,6 +27526,12 @@ var ThElectricityPriceCard = class extends HTMLElement {
       this._ps = "bar";
       this._pm = "24";
     }
+    try {
+      this._ao = this.cfg.animation_switcher ? JSON.parse(localStorage.getItem("th-price-anim-ov") || "null") : null;
+    } catch (e) {
+      this._ao = null;
+    }
+    this._anMix = false;
     const sync = () => {
       r.querySelectorAll("#st button").forEach((b) => b.classList.toggle("on", b.dataset.s === this._ps));
       r.querySelectorAll("#md button").forEach((b) => b.classList.toggle("on", b.dataset.m === this._pm));
@@ -27510,6 +27557,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
       this._pk = null;
       this.update();
     });
+    this.renderAnimBar();
     if (!this._ro) {
       this._ro = new ResizeObserver(() => {
         this._pk = null;
@@ -27990,6 +28038,76 @@ var ThElectricityPriceCard = class extends HTMLElement {
     }
     el.classList.toggle("on", !!h);
   }
+  effectiveAnimCfg() {
+    const base = this.cfg || {};
+    return base.animation_switcher && this._ao ? resolveAnimations({ ...base, ...this._ao }) : resolveAnimations(base);
+  }
+  saveAnimOverride(next) {
+    this._ao = next;
+    try {
+      localStorage.setItem("th-price-anim-ov", JSON.stringify(next));
+    } catch (e) {
+    }
+    this.renderAnimBar();
+    this._pk = null;
+    this.update();
+  }
+  renderAnimBar() {
+    const bar = this.$("anbar");
+    if (!bar) return;
+    const on = this.cfg?.animation_switcher === true;
+    bar.classList.toggle("on", on);
+    if (!on) {
+      if (bar.innerHTML) bar.innerHTML = "";
+      return;
+    }
+    const a = this.effectiveAnimCfg();
+    const pIdx = Math.max(0, PRESET_KEYS.indexOf(a.preset));
+    const pName = PRESET_SHORT_LABELS[a.preset] || a.preset;
+    const isCustom = !!(this._ao && (this._ao.cheap_animation || this._ao.expensive_animation || this._ao.power_save_animation || this._ao.line_animation || this._ao.now_animation));
+    const cLbl = optionLabel(CHEAP_OPTIONS, a.cheap);
+    const eLbl = optionLabel(EXPENSIVE_OPTIONS, a.expensive);
+    const sLbl = optionLabel(POWER_SAVE_OPTIONS, a.powerSave);
+    const lLbl = optionLabel(LINE_OPTIONS, a.line);
+    const nLbl = optionLabel(NOW_OPTIONS, a.now);
+    bar.innerHTML = `<div class="anrow">
+        <button type="button" class="anbtn main" data-an="preset" title="Klik for n\xE6ste animationsprofil">\u2726 <b>${this.esc(pName)}${isCustom ? " \xB7 Mix" : ""}</b><small>${pIdx + 1}/${PRESET_KEYS.length}</small></button>
+        <button type="button" class="anbtn${this._anMix ? " on" : ""}" data-an="mix" title="Skift enkeltvis mellem billig, dyr, sparetilstand, linje og nu-mark\xF8r">Tilpas</button>
+        <button type="button" class="anbtn${a.preview ? " on" : ""}" data-an="preview" title="Vis billig, dyr og sparetilstand p\xE5 grafen nu">Demo${a.preview ? " til" : ""}</button>
+      </div>
+      <div class="anmix${this._anMix ? " open" : ""}">
+        <button type="button" class="anbtn" data-an="cheap">Billig: <b>${this.esc(cLbl)}</b></button>
+        <button type="button" class="anbtn" data-an="expensive">Dyr: <b>${this.esc(eLbl)}</b></button>
+        <button type="button" class="anbtn" data-an="powerSave">Spare: <b>${this.esc(sLbl)}</b></button>
+        <button type="button" class="anbtn" data-an="line">Linje: <b>${this.esc(lLbl)}</b></button>
+        <button type="button" class="anbtn" data-an="now">Nu: <b>${this.esc(nLbl)}</b></button>
+      </div>`;
+    bar.onclick = (ev) => {
+      const btn = ev.target.closest?.("[data-an]");
+      if (!btn) return;
+      ev.stopPropagation();
+      const act = btn.dataset.an, cur = this.effectiveAnimCfg(), ov = { ...this._ao || {} };
+      if (act === "preset") {
+        const nextP = PRESET_KEYS[(PRESET_KEYS.indexOf(cur.preset) + 1) % PRESET_KEYS.length];
+        this.saveAnimOverride({ animation_preset: nextP, animation_preview: cur.preview });
+      } else if (act === "mix") {
+        this._anMix = !this._anMix;
+        this.renderAnimBar();
+      } else if (act === "preview") {
+        this.saveAnimOverride({ ...ov, animation_preset: cur.preset, animation_preview: !cur.preview });
+      } else if (act === "cheap") {
+        this.saveAnimOverride({ ...ov, animation_preset: cur.preset, cheap_animation: cycleOption(CHEAP_OPTIONS, cur.cheap), animation_preview: cur.preview });
+      } else if (act === "expensive") {
+        this.saveAnimOverride({ ...ov, animation_preset: cur.preset, expensive_animation: cycleOption(EXPENSIVE_OPTIONS, cur.expensive), animation_preview: cur.preview });
+      } else if (act === "powerSave") {
+        this.saveAnimOverride({ ...ov, animation_preset: cur.preset, power_save_animation: cycleOption(POWER_SAVE_OPTIONS, cur.powerSave), animation_preview: cur.preview });
+      } else if (act === "line") {
+        this.saveAnimOverride({ ...ov, animation_preset: cur.preset, line_animation: cycleOption(LINE_OPTIONS, cur.line), animation_preview: cur.preview });
+      } else if (act === "now") {
+        this.saveAnimOverride({ ...ov, animation_preset: cur.preset, now_animation: cycleOption(NOW_OPTIONS, cur.now), animation_preview: cur.preview });
+      }
+    };
+  }
   chart(ch2) {
     const C3 = this.cfg, { act, lastA, all } = this.slots();
     const pc = this.$("pc");
@@ -28000,7 +28118,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
       return;
     }
     const first = Math.min(...all.map((p) => p.t)), last = Math.max(...all.map((p) => p.e));
-    const animCfg = resolveAnimations(C3);
+    const animCfg = this.effectiveAnimCfg();
     const now = Date.now(), mode = this._pm || "24", t0 = Math.max(first, now - (mode === "24" ? 2 : 3) * 36e5), t12 = Math.min(last, mode === "24" ? now + 24 * 36e5 : mode === "48" ? now + 48 * 36e5 : last);
     const pk = this._ps + mode + all.length + "|" + Math.floor(now / 9e5) + "|" + pc.clientWidth + "x" + pc.clientHeight + (this._ek || "") + "|" + animCfg.key + "|" + plans.map((p) => p.id + p.live + p.runs.map((r) => r.t + "-" + r.e).join()).join();
     if (pk === this._pk) return;

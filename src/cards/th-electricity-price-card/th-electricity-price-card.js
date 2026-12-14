@@ -20,10 +20,10 @@ import { smilPause } from '../../shared/smil-pause.js';
 import { StateWatch } from '../../shared/state-watch.js';
 import { animOn, countText, growBars, onEnter, reveal, waveDelay } from '../../shared/entry-anim.js';
 import { planLevels, runPieces, ti, TI, collectPlans, overlay, mountTick, plugId as sharedPlugId, plugOn as sharedPlugOn, nextCheap as sharedNextCheap, legendHtml, hoverHtml, PLAN_CSS } from '../shared/price-plan.js';
-import { resolveAnimations, animationFormSchema, ANIMATION_LABELS, renderCheapFx, renderExpensiveFx, renderLineFx, buildPreviewPowerSave, ANIM_CSS } from './chart-animations.js';
+import { resolveAnimations, animationFormSchema, ANIMATION_LABELS, PRESET_KEYS, PRESET_SHORT_LABELS, CHEAP_OPTIONS, EXPENSIVE_OPTIONS, POWER_SAVE_OPTIONS, LINE_OPTIONS, NOW_OPTIONS, cycleOption, optionLabel, renderCheapFx, renderExpensiveFx, renderLineFx, buildPreviewPowerSave, ANIM_CSS } from './chart-animations.js';
 export { planLevels, runPieces, resolveAnimations };
 
-const TEP_VER = '1.23.0';
+const TEP_VER = '1.24.0';
 const LEVEL_NAME = ['Billig', 'Normal pris', 'Dyrt', 'Meget dyrt', 'Ekstremt dyrt'], LEVEL_COL = ['var(--good)', 'var(--warn)', 'var(--bad)', 'var(--bad)', 'var(--xbad,#ff4d8d)'];
 
 const tn = (v, d = 2) => (Number.isFinite(v) ? v : 0).toLocaleString('da-DK', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -311,6 +311,7 @@ class ThElectricityPriceCard extends HTMLElement {
           <div class="seg m" id="md"><button data-m="24">24 t</button><button data-m="48">48 t</button><button data-m="7">7 dage</button></div></div>
         <div class="big"><span id="now">–</span><i class="lv" id="live" title="Strømligning"></i></div><div class="comp"><div class="bar" id="cbar"></div><div class="lg" id="clg"></div></div></div>
       <div class="ev" id="ev"></div>
+      <div class="anbar" id="anbar"></div>
       <div class="pc" id="pc"><svg id="svg" preserveAspectRatio="none"></svg><div id="ov"></div><div class="tip" id="tip"></div></div><div class="nx ppo-lg" id="nx"></div>
       <div class="days" id="days"></div>
       <dialog class="adv" id="adv" aria-label="Anbefalinger ud fra elprisen"></dialog></ha-card>`;
@@ -322,10 +323,13 @@ class ThElectricityPriceCard extends HTMLElement {
     adv.addEventListener('click', e => { if (e.target.closest?.('[data-wait]') || (e.detail === 0 && !e.target.closest?.('.x'))) return; const b = adv.getBoundingClientRect(); if (e.target.closest('.x') || e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) this.closeAdvice(); });
     adv.addEventListener('cancel', e => { e.preventDefault(); this.closeAdvice(); });
     try { this._ps = localStorage.getItem('th-price-style') || this.cfg.style || 'bar'; this._pm = localStorage.getItem('th-price-range') || '24'; } catch (e) { this._ps = 'bar'; this._pm = '24'; }
+    try { this._ao = this.cfg.animation_switcher ? JSON.parse(localStorage.getItem('th-price-anim-ov') || 'null') : null; } catch (e) { this._ao = null; }
+    this._anMix = false;
     const sync = () => { r.querySelectorAll('#st button').forEach(b => b.classList.toggle('on', b.dataset.s === this._ps)); r.querySelectorAll('#md button').forEach(b => b.classList.toggle('on', b.dataset.m === this._pm)); };
     sync();
     r.querySelectorAll('#st button').forEach(b => b.onclick = () => { this._ps = b.dataset.s; try { localStorage.setItem('th-price-style', this._ps); } catch (e) {} sync(); this._pk = null; this.update(); });
     r.querySelectorAll('#md button').forEach(b => b.onclick = () => { this._pm = b.dataset.m; try { localStorage.setItem('th-price-range', this._pm); } catch (e) {} sync(); this._pk = null; this.update(); });
+    this.renderAnimBar();
     if (!this._ro) { this._ro = new ResizeObserver(() => { this._pk = null; this.update(); }); }
     this._ro.disconnect(); this._ro.observe(r.getElementById('pc'));
   }
@@ -614,13 +618,75 @@ class ThElectricityPriceCard extends HTMLElement {
   nextCheap(all, now) { return sharedNextCheap(all, now, p => this.level(p)); }
   nxRow(all, plans, now) { const el = this.$('nx'); if (!el) return; const h = legendHtml(plans, now, this.cfg.next_cheap ? { cheap: { all, level: p => this.level(p) } } : {});
     if (el._v !== h) { el._v = h; el.innerHTML = h; } el.classList.toggle('on', !!h); }
+  effectiveAnimCfg() {
+    const base = this.cfg || {};
+    return base.animation_switcher && this._ao ? resolveAnimations({ ...base, ...this._ao }) : resolveAnimations(base);
+  }
+  saveAnimOverride(next) {
+    this._ao = next;
+    try { localStorage.setItem('th-price-anim-ov', JSON.stringify(next)); } catch (e) {}
+    this.renderAnimBar();
+    this._pk = null;
+    this.update();
+  }
+  renderAnimBar() {
+    const bar = this.$('anbar'); if (!bar) return;
+    const on = this.cfg?.animation_switcher === true;
+    bar.classList.toggle('on', on);
+    if (!on) { if (bar.innerHTML) bar.innerHTML = ''; return; }
+    const a = this.effectiveAnimCfg();
+    const pIdx = Math.max(0, PRESET_KEYS.indexOf(a.preset));
+    const pName = PRESET_SHORT_LABELS[a.preset] || a.preset;
+    const isCustom = !!(this._ao && (this._ao.cheap_animation || this._ao.expensive_animation || this._ao.power_save_animation || this._ao.line_animation || this._ao.now_animation));
+    const cLbl = optionLabel(CHEAP_OPTIONS, a.cheap);
+    const eLbl = optionLabel(EXPENSIVE_OPTIONS, a.expensive);
+    const sLbl = optionLabel(POWER_SAVE_OPTIONS, a.powerSave);
+    const lLbl = optionLabel(LINE_OPTIONS, a.line);
+    const nLbl = optionLabel(NOW_OPTIONS, a.now);
+    bar.innerHTML = `<div class="anrow">
+        <button type="button" class="anbtn main" data-an="preset" title="Klik for næste animationsprofil">✦ <b>${this.esc(pName)}${isCustom ? ' · Mix' : ''}</b><small>${pIdx + 1}/${PRESET_KEYS.length}</small></button>
+        <button type="button" class="anbtn${this._anMix ? ' on' : ''}" data-an="mix" title="Skift enkeltvis mellem billig, dyr, sparetilstand, linje og nu-markør">Tilpas</button>
+        <button type="button" class="anbtn${a.preview ? ' on' : ''}" data-an="preview" title="Vis billig, dyr og sparetilstand på grafen nu">Demo${a.preview ? ' til' : ''}</button>
+      </div>
+      <div class="anmix${this._anMix ? ' open' : ''}">
+        <button type="button" class="anbtn" data-an="cheap">Billig: <b>${this.esc(cLbl)}</b></button>
+        <button type="button" class="anbtn" data-an="expensive">Dyr: <b>${this.esc(eLbl)}</b></button>
+        <button type="button" class="anbtn" data-an="powerSave">Spare: <b>${this.esc(sLbl)}</b></button>
+        <button type="button" class="anbtn" data-an="line">Linje: <b>${this.esc(lLbl)}</b></button>
+        <button type="button" class="anbtn" data-an="now">Nu: <b>${this.esc(nLbl)}</b></button>
+      </div>`;
+    bar.onclick = (ev) => {
+      const btn = ev.target.closest?.('[data-an]'); if (!btn) return;
+      ev.stopPropagation();
+      const act = btn.dataset.an, cur = this.effectiveAnimCfg(), ov = { ...(this._ao || {}) };
+      if (act === 'preset') {
+        const nextP = PRESET_KEYS[(PRESET_KEYS.indexOf(cur.preset) + 1) % PRESET_KEYS.length];
+        this.saveAnimOverride({ animation_preset: nextP, animation_preview: cur.preview });
+      } else if (act === 'mix') {
+        this._anMix = !this._anMix;
+        this.renderAnimBar();
+      } else if (act === 'preview') {
+        this.saveAnimOverride({ ...ov, animation_preset: cur.preset, animation_preview: !cur.preview });
+      } else if (act === 'cheap') {
+        this.saveAnimOverride({ ...ov, animation_preset: cur.preset, cheap_animation: cycleOption(CHEAP_OPTIONS, cur.cheap), animation_preview: cur.preview });
+      } else if (act === 'expensive') {
+        this.saveAnimOverride({ ...ov, animation_preset: cur.preset, expensive_animation: cycleOption(EXPENSIVE_OPTIONS, cur.expensive), animation_preview: cur.preview });
+      } else if (act === 'powerSave') {
+        this.saveAnimOverride({ ...ov, animation_preset: cur.preset, power_save_animation: cycleOption(POWER_SAVE_OPTIONS, cur.powerSave), animation_preview: cur.preview });
+      } else if (act === 'line') {
+        this.saveAnimOverride({ ...ov, animation_preset: cur.preset, line_animation: cycleOption(LINE_OPTIONS, cur.line), animation_preview: cur.preview });
+      } else if (act === 'now') {
+        this.saveAnimOverride({ ...ov, animation_preset: cur.preset, now_animation: cycleOption(NOW_OPTIONS, cur.now), animation_preview: cur.preview });
+      }
+    };
+  }
   chart(ch) {
     const C = this.cfg, { act, lastA, all } = this.slots(); const pc = this.$('pc');
     const plans = this.planned(ch); this.nxRow(all, plans, Date.now());
     if (!all.length) { this.set('ov', '<div class="empty">Ingen prisdata endnu</div>'); return; }
     // Vinduet går fra lidt før nu, men aldrig før den første pris eller efter den sidste – ingen tom plads i siderne (Claude AI, 2026-10-13)
     const first = Math.min(...all.map(p => p.t)), last = Math.max(...all.map(p => p.e));
-    const animCfg = resolveAnimations(C);
+    const animCfg = this.effectiveAnimCfg();
     const now = Date.now(), mode = this._pm || '24', t0 = Math.max(first, now - (mode === '24' ? 2 : 3) * 36e5), t1 = Math.min(last, mode === '24' ? now + 24 * 36e5 : mode === '48' ? now + 48 * 36e5 : last);
     const pk = this._ps + mode + all.length + '|' + Math.floor(now / 9e5) + '|' + pc.clientWidth + 'x' + pc.clientHeight + (this._ek || '') + '|' + animCfg.key + '|' + plans.map(p => p.id + p.live + p.runs.map(r => r.t + '-' + r.e).join()).join();
     if (pk === this._pk) return; this._pk = pk;

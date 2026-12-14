@@ -170,6 +170,34 @@ export const NOW_OPTIONS = [
   { value: 'static', label: 'Stille (ingen bevægelse)' },
 ];
 
+export const PRESET_KEYS = Object.keys(ANIMATION_PRESETS);
+
+export const PRESET_SHORT_LABELS = {
+  classic: 'Klassisk',
+  nordic: 'Nordisk ro',
+  luxury: 'Eksklusiv glans',
+  vivid: 'Levende energi',
+  zone: 'Tydelige zoner',
+  cyber: 'Neon / Laser',
+  nature: 'Natur / Øko',
+  spotlight: 'Arkitektonisk fokus',
+  cinema: 'Biograf / Krystal',
+  calm: 'Rolig / Minimal',
+};
+
+/** Return the next concrete value in an options list (skipping 'auto' / 'same'). */
+export function cycleOption(options, current) {
+  const vals = options.map((o) => o.value).filter((v) => v !== 'auto' && v !== 'same');
+  if (!vals.length) return current;
+  const idx = vals.indexOf(current);
+  return vals[(idx + 1) % vals.length];
+}
+
+/** Human-readable Danish label for an option value. */
+export function optionLabel(options, value) {
+  return options.find((o) => o.value === value)?.label || String(value || '');
+}
+
 const validIn = (opts, v) => opts.some((o) => o.value === v && v !== 'auto');
 
 /** Resolve configured animation options + preset into concrete styles with backward-compatible defaults. */
@@ -213,6 +241,7 @@ export function animationFormSchema() {
       drop('ev_animation', EV_OPTIONS),
       drop('now_animation', NOW_OPTIONS),
       { name: 'animation_preview', selector: { boolean: {} } },
+      { name: 'animation_switcher', selector: { boolean: {} } },
     ],
   };
 }
@@ -226,6 +255,7 @@ export const ANIMATION_LABELS = {
   ev_animation: 'Elbil-ladning på grafen',
   now_animation: '"Lige nu"-markør på grafen',
   animation_preview: 'Forhåndsvis alle effekter (viser billig, dyr & spare nu)',
+  animation_switcher: 'Vis hurtig-skifter knap over grafen',
 };
 
 const mkRng = (seed0) => {
@@ -1031,4 +1061,20 @@ export const ANIM_CSS = `
 @media (prefers-reduced-motion:reduce){
   .pc .band.hot span,.pc .nd,.pc .nd::before,.pc .nd::after,.ppo .ppb.ppsv,.ppo .ppb.ppsv::before,.ppo .ppsf::before,.ppo .ppsr::before,.ppo .ppsd,.ppo .ppsl-m,.ppo .ppsp,.ppo .ppm,.ppo .ppm::before,.ppo .ppm span{animation:none!important}
 }
+
+/* Optional on-card animation quick-switcher (enabled via animation_switcher: true) */
+.anbar{display:none;flex-direction:column;gap:5px;margin-top:8px;flex:none}
+.anbar.on{display:flex}
+.anrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.anbtn{appearance:none;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:99px;font-size:11px;font-weight:700;line-height:1.2;color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent);box-shadow:inset 0 0 0 1px var(--hair);transition:background .18s,box-shadow .18s,transform .15s}
+.anbtn:hover{background:color-mix(in srgb,var(--acc) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 45%,transparent)}
+.anbtn:active{transform:scale(.97)}
+.anbtn.main{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 22%,transparent),color-mix(in srgb,var(--acc) 8%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 42%,transparent)}
+.anbtn.main b{color:var(--ink);font-weight:800}.anbtn.main small{color:var(--mut);font-weight:700;font-size:10px}
+.anbtn.on{color:#141018;background:var(--acc);box-shadow:0 4px 12px -4px color-mix(in srgb,var(--acc) 75%,transparent)}
+.anbtn.on small{color:#141018;opacity:.75}
+.anmix{display:none;align-items:center;gap:5px;flex-wrap:wrap}
+.anmix.open{display:flex}
+.anmix .anbtn{font-size:10.5px;padding:3px 8px;color:var(--mut);font-weight:600}
+.anmix .anbtn b{color:var(--ink);font-weight:750}
 `;

@@ -112,6 +112,7 @@ line_animation: auto               # auto | comet | plasma | flow | stars | puls
 ev_animation: auto                 # auto | same | bubbles | aurora | shimmer | wave | fireflies | rays | prism | spotlight | ripple | pulse | off
 now_animation: auto                # auto | pulse | radar | glow | static
 animation_preview: false           # true temporarily shows cheap, expensive and power-save demos together
+animation_switcher: false          # true adds a compact quick-switcher bar above the chart to cycle styles live
 ```
 
 Without any of these keys, the card uses `classic` (`bubbles`, `sparks`, `classic`, `comet`) — unchanged from earlier versions.

@@ -7,6 +7,10 @@ import {
   POWER_SAVE_OPTIONS,
   LINE_OPTIONS,
   NOW_OPTIONS,
+  PRESET_KEYS,
+  PRESET_SHORT_LABELS,
+  cycleOption,
+  optionLabel,
   resolveAnimations,
   animationFormSchema,
   renderCheapFx,
@@ -75,7 +79,13 @@ import { overlay } from '../src/cards/shared/price-plan.js';
     'ev_animation',
     'now_animation',
     'animation_preview',
+    'animation_switcher',
   ]);
+  assert.equal(PRESET_KEYS.length, 10);
+  assert.equal(PRESET_SHORT_LABELS.cyber, 'Neon / Laser');
+  assert.equal(cycleOption(CHEAP_OPTIONS, 'bubbles'), 'aurora');
+  assert.equal(cycleOption(CHEAP_OPTIONS, 'off'), 'bubbles');
+  assert.equal(optionLabel(POWER_SAVE_OPTIONS, 'glass'), 'Glasmorfisme-bånd (frosted)');
   assert.equal(EV_OPTIONS.length, 13);
   assert.equal(NOW_OPTIONS.length, 5);
 }
