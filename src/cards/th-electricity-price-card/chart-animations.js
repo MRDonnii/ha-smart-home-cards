@@ -6,12 +6,12 @@
 
 export const ANIMATION_PRESETS = {
   classic: {
-    label: 'Klassisk (Bobler · Små lyn på EV · Gnister)',
+    label: 'Klassisk (Bobler · Gnister · Klassisk spare)',
     cheap: 'bubbles',
     expensive: 'sparks',
     powerSave: 'classic',
     line: 'comet',
-    ev: 'bolts',
+    ev: 'same',
     now: 'pulse',
   },
   nordic: {

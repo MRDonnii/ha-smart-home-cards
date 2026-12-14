@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.504 */
+/* MRDonnii Smart Home Cards v0.5.505 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -26164,12 +26164,12 @@ init_entry_anim();
 // src/cards/th-electricity-price-card/chart-animations.js
 var ANIMATION_PRESETS = {
   classic: {
-    label: "Klassisk (Bobler \xB7 Sm\xE5 lyn p\xE5 EV \xB7 Gnister)",
+    label: "Klassisk (Bobler \xB7 Gnister \xB7 Klassisk spare)",
     cheap: "bubbles",
     expensive: "sparks",
     powerSave: "classic",
     line: "comet",
-    ev: "bolts",
+    ev: "same",
     now: "pulse"
   },
   nordic: {
@@ -27182,7 +27182,7 @@ var ANIM_CSS = `
 `;
 
 // src/cards/th-electricity-price-card/th-electricity-price-card.js
-var TEP_VER = "1.25.0";
+var TEP_VER = "1.25.1";
 var LEVEL_NAME2 = ["Billig", "Normal pris", "Dyrt", "Meget dyrt", "Ekstremt dyrt"];
 var LEVEL_COL2 = ["var(--good)", "var(--warn)", "var(--bad)", "var(--bad)", "var(--xbad,#ff4d8d)"];
 var tn2 = (v, d = 2) => (Number.isFinite(v) ? v : 0).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });

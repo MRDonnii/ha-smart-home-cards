@@ -28,7 +28,7 @@ import { overlay } from '../src/cards/shared/price-plan.js';
   assert.equal(a.expensive, 'sparks');
   assert.equal(a.powerSave, 'classic');
   assert.equal(a.line, 'comet');
-  assert.equal(a.ev, 'bolts');
+  assert.equal(a.ev, 'bubbles');
   assert.equal(a.now, 'pulse');
   assert.equal(a.preview, false);
 }
