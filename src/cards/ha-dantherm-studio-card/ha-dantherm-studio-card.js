@@ -48,7 +48,7 @@ import {
 } from "./dantherm-studio-charts.js";
 import { DANTHERM_STUDIO_CSS } from "./dantherm-studio-style.js";
 
-const VERSION = "2.5.0";
+const VERSION = "2.6.0";
 const CARD_TAG = "ha-dantherm-studio-card";
 const STATS_CACHE = new Map();
 
@@ -153,6 +153,7 @@ class HaDanthermStudioCard extends HTMLElement {
       modal: null, // "standby" | "cool" | null
       xray: false,
       simMode: null, // null | "bypass" | "fireplace"
+      simFilter: null, // null | "warn" | "bad"
     };
     this._xrayTimer = null;
     this._toastTimer = null;
@@ -366,6 +367,7 @@ class HaDanthermStudioCard extends HTMLElement {
               <button type="button" class="dt-tool-btn" data-act="toggle-xray" data-el="btn_xray">Røntgen</button>
               <button type="button" class="dt-tool-btn" data-act="sim-mode" data-val="bypass" data-el="btn_sim_bypass">Prøv Bypass</button>
               <button type="button" class="dt-tool-btn" data-act="sim-mode" data-val="fireplace" data-el="btn_sim_fire">Prøv Pejs</button>
+              <button type="button" class="dt-tool-btn" data-act="sim-filter" data-el="btn_sim_filter">Prøv Filter</button>
             </div>
           </div>
           <div class="dt-alert-strip" data-el="alert_strip" hidden></div>
@@ -636,11 +638,18 @@ class HaDanthermStudioCard extends HTMLElement {
     const effFireplace = simFire || s.controls.fireplaceActive;
 
     // Toolbar state sync
+    const simFilter = this._ui.simFilter;
     const simBadge = this.shadowRoot.querySelector('[data-el="sim_badge"]');
-    if (simBadge) simBadge.hidden = !sim;
+    if (simBadge) simBadge.hidden = !sim && !simFilter;
     this.shadowRoot.querySelector('[data-el="btn_xray"]')?.classList.toggle("is-on", this._ui.xray);
     this.shadowRoot.querySelector('[data-el="btn_sim_bypass"]')?.classList.toggle("is-sim", simBypass);
     this.shadowRoot.querySelector('[data-el="btn_sim_fire"]')?.classList.toggle("is-sim", simFire);
+    const btnFilter = this.shadowRoot.querySelector('[data-el="btn_sim_filter"]');
+    if (btnFilter) {
+      btnFilter.classList.toggle("is-sim", Boolean(simFilter));
+      btnFilter.textContent =
+        simFilter === "warn" ? "Filter: Snart" : simFilter === "bad" ? "Filter: Skift!" : "Prøv Filter";
+    }
 
     // Alert strip (active alarm or frost lock banner)
     const alertEl = this.shadowRoot.querySelector('[data-el="alert_strip"]');
@@ -736,7 +745,14 @@ class HaDanthermStudioCard extends HTMLElement {
     setStop("w-mid", wp.mid);
     setStop("w-ret", wp.ret);
 
-    // State classes
+    // State classes (classic bypass + filter wear color & pulse!)
+    const fPct = s.health.filter;
+    const fHrs = s.health.filterHours;
+    const realFilterBad = (Number.isFinite(fPct) && fPct <= 10) || (Number.isFinite(fHrs) && fHrs <= 168);
+    const realFilterWarn = !realFilterBad && ((Number.isFinite(fPct) && fPct <= 30) || (Number.isFinite(fHrs) && fHrs <= 720));
+    const isFilterBad = simFilter ? simFilter === "bad" : realFilterBad;
+    const isFilterWarn = simFilter ? simFilter === "warn" : realFilterWarn;
+
     stage.classList.toggle("is-stopped", !s.running);
     stage.classList.toggle("is-xray", this._ui.xray);
     stage.classList.toggle("is-bypass-open", effBypassOpen);
@@ -746,9 +762,13 @@ class HaDanthermStudioCard extends HTMLElement {
     stage.classList.toggle("is-heating", s.afterheat.active && !simBypass);
     stage.classList.toggle("is-pulse", s.afterheat.pulseActive && !simBypass);
     stage.classList.toggle("is-frost-lock", s.afterheat.lock.locked);
+    stage.classList.toggle("is-bus-active", Boolean(s.controls.rs485Healthy));
     stage.classList.toggle("is-bus-warn", !s.controls.rs485Healthy);
-    stage.classList.toggle("is-filter-warn", Number.isFinite(s.health.filter) && s.health.filter <= 30 && s.health.filter > 10);
-    stage.classList.toggle("is-filter-bad", Number.isFinite(s.health.filter) && s.health.filter <= 10);
+    stage.classList.toggle("is-filter-warn", isFilterWarn);
+    stage.classList.toggle("is-filter-bad", isFilterBad);
+
+    const lockoutBadge = stage.querySelector('[data-el="lockout_badge"]');
+    if (lockoutBadge) lockoutBadge.hidden = !s.afterheat.lockout;
 
     // Update hardware-accelerated 60 FPS Canvas fluid engine
     if (this._fluid) {
@@ -773,19 +793,19 @@ class HaDanthermStudioCard extends HTMLElement {
       });
     }
 
-    // Lower bypass channel engraved pill
+    // Classic lower bypass channel label
     const chLbl = effBypassMoving
       ? s.bypass.travel.direction === "opening"
-        ? `BYPASS · ÅBNER ${s.bypass.travel.percent ?? ""} %`
-        : `BYPASS · LUKKER ${s.bypass.travel.percent ?? ""} %`
+        ? `Bypass · åbner ${s.bypass.travel.percent ?? ""} %`
+        : `Bypass · lukker ${s.bypass.travel.percent ?? ""} %`
       : effBypassOpen
-        ? "BYPASS · ÅBEN (UDENOM VEKSLER)"
-        : "BYPASS · LUKKET";
+        ? "Bypass-kanal · åben"
+        : "Bypass-kanal";
     this._setSvgText("bypass_channel_lbl", chLbl);
 
-    // Heat exchanger center medallion (Recovery OR Bypass Travel OR Bypass Open!)
+    // Circular recovery medallion in center of the classic heat exchanger (r = 47)
     const hxRing = stage.querySelector(".dt-hx-ring");
-    const c = 2 * Math.PI * 44;
+    const c = 2 * Math.PI * 47;
     if (effBypassMoving) {
       const pct = s.bypass.travel.percent ?? 50;
       this._setSvgText("hx_eff", `${pct}%`);
@@ -1613,6 +1633,11 @@ class HaDanthermStudioCard extends HTMLElement {
       }
       if (act === "sim-mode") {
         this._ui.simMode = this._ui.simMode === val ? null : val;
+        this._patchUnitSvg();
+        return;
+      }
+      if (act === "sim-filter") {
+        this._ui.simFilter = this._ui.simFilter === null ? "warn" : this._ui.simFilter === "warn" ? "bad" : null;
         this._patchUnitSvg();
         return;
       }

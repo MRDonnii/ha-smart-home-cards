@@ -499,11 +499,11 @@ export const DANTHERM_STUDIO_CSS = `
   flex: none;
 }
 
-/* Pixel-locked 1:1 SVG + Canvas stage: guarantees ZERO drift on afterheat coil at every viewport width! */
+/* Pixel-locked 1:1 SVG + Canvas stage matching classic HCH5 viewBox "-195 50 1320 495" */
 .dt-stage-viewport {
   position: relative;
   width: 100%;
-  aspect-ratio: 1120 / 440;
+  aspect-ratio: 1320 / 495;
   overflow: hidden;
 }
 
@@ -524,7 +524,7 @@ export const DANTHERM_STUDIO_CSS = `
   justify-content: space-between;
   gap: 12px;
 }
-.dt-callout-slot.is-bot-left { flex: 0 0 43%; min-width: 0; }
+.dt-callout-slot.is-bot-left { flex: 0 0 39%; min-width: 0; }
 .dt-callout-slot.is-bot-right { flex: 0 0 32%; min-width: 0; }
 
 .dt-tcard {
@@ -721,45 +721,160 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-rb.is-good { border-color: rgba(34, 197, 94, 0.32); }
 .dt-rb.is-warn { border-color: rgba(245, 158, 11, 0.4); }
 
-/* SVG Typography */
-.dt-port-txt { font-size: 9.5px; font-weight: 800; fill: #e2e8f0; letter-spacing: 0.04em; }
-.dt-bypass-ch-lbl { font-size: 9.8px; font-weight: 800; letter-spacing: 0.12em; fill: rgba(241, 245, 249, 0.88); }
-.dt-probe-lbl { font-size: 11px; font-weight: 850; letter-spacing: 0.04em; }
-.dt-shield-txt { font-size: 10.5px; font-weight: 800; fill: #ffffff; }
-.dt-valve-pct-mini { font-size: 8.8px; font-weight: 850; fill: #ffffff; font-variant-numeric: tabular-nums; }
+/* ==================== AUTHENTIC CLASSIC HCH5 2.5D SVG STYLING ==================== */
+.hch-floor-shadow { fill: rgba(0, 0, 0, 0.34); }
+.hch-cabinet, .hch-top-panel, .hch-side-panel { stroke: #77909f; stroke-width: 1.4; }
+.hch-top-fold { fill: none; stroke: rgba(220, 236, 243, 0.34); stroke-width: 1.4; }
+.hch-side-inset { fill: none; stroke: #8199a7; stroke-width: 1; opacity: 0.45; }
+.hch-side-seam { fill: none; stroke: rgba(10, 24, 33, 0.55); stroke-width: 1.5; }
+.hch-opening-gasket { fill: none; stroke: #0b1a22; stroke-width: 7; opacity: 0.85; }
+.hch-cabinet-fastener circle { fill: #273b46; stroke: #a1b5bf; stroke-width: 1; }
+.hch-cabinet-fastener path { stroke: #b3c7cf; stroke-width: 1; }
+.hch-cavity-rail { fill: none; stroke: rgba(138, 165, 179, 0.2); stroke-width: 3; }
+.hch-inner { fill: #08151d; stroke: #334d5c; stroke-width: 1.5; }
+.hch-cavity-edge { fill: none; stroke: #2b4555; stroke-width: 1.2; }
+.hch-service-box { fill: #0a1820; stroke: #3c5665; stroke-width: 1.3; }
 
-.dt-hx-pct { font-size: 23px; font-weight: 850; fill: var(--dt-text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.dt-stage.is-bypass-open .dt-hx-pct { font-size: 16.5px; letter-spacing: 0.05em; fill: #38bdf8; }
-.dt-hx-sub { font-size: 9.5px; font-weight: 750; fill: var(--dt-good); font-variant-numeric: tabular-nums; }
-.dt-stage.is-bypass-open .dt-hx-sub { fill: #7dd3fc; }
-.dt-hx-micro { font-size: 7.5px; font-weight: 750; letter-spacing: 0.1em; fill: var(--dt-muted); }
+.hch-part-label, .hch-channel-label, .hch-core-port, .hch-bus-label {
+  paint-order: stroke;
+  stroke: #08141c;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.hch-part-label { fill: #b8cbd6; font-size: 14.5px; font-weight: 700; letter-spacing: 0.01em; }
+.hch-channel-label { fill: #8da6b4; font-size: 13.5px; font-weight: 750; letter-spacing: 0.02em; }
+.hch-core-port { fill: #d3dde2; font-size: 16px; font-weight: 800; opacity: 0.9; }
 
-/* ==================== GPU-COMPOSITED ROTORS & STATE TRANSITIONS (FLOW RUNS ON 60 FPS CANVAS!) ==================== */
+/* Classic 3D-tilted Centrifugal Fans */
+.hch-fan-ring { fill: #0b1821; stroke: #607887; stroke-width: 3; }
+.hch-fan-shroud { fill: none; stroke: #2c4452; stroke-width: 2; }
+.hch-fan-blur { opacity: 1; transition: opacity 0.6s ease; }
+.hch-fan-hub { fill: #17303d; stroke: #5f7a8a; stroke-width: 1; }
+.hch-fan-back { fill: #09141b; stroke: #4d6574; stroke-width: 2.4; }
+.hch-fan-drum { stroke: #4d6574; stroke-width: 1; stroke-linejoin: round; }
+.hch-fan-motor { fill: #29404d; stroke: #6f8b9b; stroke-width: 0.8; stroke-linejoin: round; }
+.hch-fan-cap { stroke: #9fb9c7; stroke-width: 1; }
+.hch-fan-cap-centre { fill: #0e1d26; stroke: #7c99aa; stroke-width: 1; }
+.hch-fan-rotor { transform-box: view-box; transform-origin: 0 0; }
+.hch-fan-rotor path { fill: #68bcf0; stroke: #a8ddff; stroke-width: 0.7; stroke-linejoin: round; opacity: 0.9; }
+.dt-stage.is-stopped .hch-fan-rotor { opacity: 0.45; }
+
+/* Classic 3D Hexagonal Heat Exchanger */
+.hch-exchanger { transition: opacity 0.8s ease; }
+.hch-exchanger polygon { stroke: #9aa9b1; stroke-width: 2; stroke-linejoin: round; }
+.hch-exchanger path { stroke: #c2ccd1; stroke-width: 1.3; opacity: 0.54; }
+.hch-exchanger .core-face-top { fill: #7d8d95; }
+.hch-exchanger .core-face-side { fill: #34464f; }
+.hch-exchanger .core-plate-edge { opacity: 0.42; }
+.dt-stage.is-bypass-open:not(.is-xray) .hch-exchanger { opacity: 0.38; }
+.dt-stage.is-xray .hch-exchanger { opacity: 0.2; }
+
+/* Classic Rear Perspective Ducts & Left Duct Collars */
+.hch-rear-duct-body { stroke: #6f8591; stroke-width: 1.4; }
+.hch-rear-duct-shine { fill: none; stroke: rgba(214, 228, 235, 0.42); stroke-width: 3; stroke-linecap: round; }
+.hch-rear-duct-shade { fill: none; stroke: rgba(0, 0, 0, 0.32); stroke-width: 5; stroke-linecap: round; }
+.hch-rear-duct-seam { fill: none; stroke: rgba(170, 190, 201, 0.38); stroke-width: 1.6; }
+.hch-rear-duct-flange { stroke: #8ba0ad; stroke-width: 1.4; }
+.hch-duct-collar .hch-duct-pipe { stroke: #6f8591; stroke-width: 1.4; }
+.hch-duct-collar .hch-duct-rim { stroke: #8ba0ad; stroke-width: 2.4; }
+.hch-duct-collar .hch-duct-inner { fill: #07131a; stroke: #3b5260; stroke-width: 1.6; }
+
+/* Classic External Afterheat Coil (HAC1) */
+.hch-external-coil .coil-case { fill: #172a35; stroke: #607987; stroke-width: 2; }
+.hch-external-coil .coil-duct { fill: #0a1821; stroke: #3f5a69; stroke-width: 2; }
+.hch-external-coil .coil-pipe { fill: none; stroke: #80614a; stroke-width: 3.2; transition: stroke 0.5s ease; }
+.dt-stage.is-heating .hch-external-coil .coil-pipe { stroke: #f99b4c; }
+.hch-external-coil .water-port { fill: #72bde9; }
+.hch-lockout-badge[hidden] { display: none; }
+.hch-lockout-badge rect { fill: rgba(40, 26, 8, 0.92); stroke: #e9a54a; stroke-width: 1.3; }
+.hch-lockout-badge text { fill: #ffd08a; font-size: 13.5px; font-weight: 800; }
+
+/* Classic RS485 / Modbus Wiring, HAC1 & Raspberry Pi */
+.hch-bus-cable { fill: none; stroke: #2b3d48; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.hch-bus-core { fill: none; stroke: #e9b45f; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.45; }
+.dt-stage.is-bus-active .hch-bus-core { stroke-dasharray: 4 14; opacity: 0.95; animation: dtBusData 1.1s linear infinite; }
+.hch-bus-joint { fill: #e9b45f; }
+.hch-cable-gland { fill: #1a2a33; stroke: #6f8591; stroke-width: 1.2; }
+.hch-bus-label { fill: #d9b574; font-size: 13.5px; font-weight: 750; letter-spacing: 0.03em; }
+.hch-device .device-body { fill: #0a1822; stroke: #3d6275; stroke-width: 1.4; }
+.hch-device text { fill: #d9e6ec; font-size: 15px; font-weight: 750; }
+.hch-device .device-sub { fill: #a3b9c6; font-size: 12px; font-weight: 650; }
+.hch-pi .pi-board { fill: #123524; stroke: #3fae74; stroke-width: 1.4; }
+.hch-pi .pi-chip { fill: #1d2a30; stroke: #5d7885; }
+.hch-pi .pi-gpio { fill: #d9b574; }
+
+/* ==================== CLASSIC BYPASS MECHANICS (100% AUTHENTIC 2.6s CROSS-FADE!) ==================== */
+.hch-bypass .damper-frame { fill: #0b1b25; stroke: #6f8591; stroke-width: 1.4; }
+.hch-bypass .bypass-blade {
+  fill: #72c6f8;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: rotate(var(--dt-bypass-deg));
+  transition: transform 2.6s cubic-bezier(0.45, 0, 0.2, 1), fill 0.6s ease;
+}
+.dt-stage.is-bypass-open .hch-bypass .bypass-blade { fill: #58dfa1; }
+.hch-bypass .bypass-actuator { fill: #e2711d; stroke: #ffae66; stroke-width: 1; }
+.dt-stage.is-bypass-moving .hch-bypass .bypass-actuator { animation: dtActuatorRun 0.7s ease-in-out infinite alternate; }
+.hch-bypass-channel { fill: #0a1820; stroke: #2f4756; stroke-width: 1.4; stroke-dasharray: 5 5; }
+.hch-bypass-channel-glow {
+  fill: rgba(255, 159, 90, 0.14);
+  stroke: #ff9f5a;
+  stroke-width: 1.6;
+  opacity: var(--dt-bypass-open);
+  transition: opacity 2.6s ease-in-out;
+}
+.hch-fog-route { transition: opacity 2.6s ease-in-out; }
+.dt-route-core { opacity: calc(var(--dt-core-share) * 0.22); }
+.dt-route-bypass { opacity: calc(var(--dt-bypass-open) * 0.28); }
+
+/* ==================== 3D SLANTED FILTERS WITH LIVE WEAR COLOR + CHANGE PULSE! ==================== */
+.hch-filter .filter-face-top { fill: #6f828c; stroke: #95a9b5; stroke-width: 1.4; stroke-linejoin: round; transition: fill 0.5s ease, stroke 0.5s ease; }
+.hch-filter .filter-face-side { fill: #354852; stroke: #95a9b5; stroke-width: 1.4; stroke-linejoin: round; transition: fill 0.5s ease, stroke 0.5s ease; }
+.hch-filter .hch-filter-face { stroke: #95a9b5; stroke-width: 2; transition: stroke 0.5s ease; }
+.hch-filter .hch-filter-tint { fill: transparent; transition: fill 0.5s ease; }
+.hch-filter .hch-filter-pleats path { stroke: #8499a5; stroke-width: 1.4; opacity: 0.75; transition: stroke 0.5s ease; }
+.hch-filter .hch-filter-led { fill: #22c55e; transition: fill 0.4s ease; }
+.hch-filter .hch-filter-pulse-halo { fill: none; stroke: transparent; stroke-width: 3; opacity: 0; pointer-events: none; }
+
+/* Warning state (11–30% left): shifts clearly to warm amber/yellow so wear stands out! */
+.dt-stage.is-filter-warn .hch-filter .filter-face-top { fill: #d97706; stroke: #fcd34d; }
+.dt-stage.is-filter-warn .hch-filter .filter-face-side { fill: #92400e; stroke: #f59e0b; }
+.dt-stage.is-filter-warn .hch-filter .hch-filter-face { stroke: #fcd34d; stroke-width: 2.5; }
+.dt-stage.is-filter-warn .hch-filter .hch-filter-tint { fill: rgba(245, 158, 11, 0.52); }
+.dt-stage.is-filter-warn .hch-filter .hch-filter-pleats path { stroke: #fef08a; opacity: 0.95; }
+.dt-stage.is-filter-warn .hch-filter .hch-filter-led { fill: #fbbf24; }
+.dt-stage.is-filter-warn .hch-filter .hch-filter-pulse-halo { stroke: rgba(251, 191, 36, 0.65); stroke-width: 3.2; opacity: 0.8; }
+
+/* Due for replacement (<= 10% left): shifts to vivid red & PULSES smoothly! */
+.dt-stage.is-filter-bad .hch-filter .filter-face-top { fill: #b91c1c; stroke: #f87171; animation: dtFilterPulseFill 1.4s ease-in-out infinite; }
+.dt-stage.is-filter-bad .hch-filter .filter-face-side { fill: #7f1d1d; stroke: #ef4444; }
+.dt-stage.is-filter-bad .hch-filter .hch-filter-face { stroke: #f87171; stroke-width: 2.6; }
+.dt-stage.is-filter-bad .hch-filter .hch-filter-tint { fill: rgba(239, 68, 68, 0.46); animation: dtFilterPulseOpacity 1.4s ease-in-out infinite; }
+.dt-stage.is-filter-bad .hch-filter .hch-filter-pleats path { stroke: #fecaca; opacity: 0.95; }
+.dt-stage.is-filter-bad .hch-filter .hch-filter-led { fill: #ef4444; animation: dtPulse 1s ease-in-out infinite; }
+.dt-stage.is-filter-bad .hch-filter .hch-filter-pulse-halo {
+  stroke: #ef4444;
+  stroke-width: 4;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dtFilterHalo 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* SVG Typography & Circular Center Medallion */
+.dt-probe-lbl { font-size: 12.5px; font-weight: 850; letter-spacing: 0.04em; paint-order: stroke; stroke: #08141c; stroke-width: 3.5px; stroke-linejoin: round; }
+.dt-shield-txt { font-size: 11px; font-weight: 800; fill: #ffffff; }
+.dt-hx-pct { font-size: 25px; font-weight: 850; fill: var(--dt-text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.dt-stage.is-bypass-open .dt-hx-pct { font-size: 17px; letter-spacing: 0.05em; fill: #38bdf8; }
+.dt-hx-sub { font-size: 10.2px; font-weight: 750; fill: var(--dt-good); font-variant-numeric: tabular-nums; }
+.dt-stage.is-bypass-open .dt-hx-sub { font-size: 8.4px; fill: #7dd3fc; }
+.dt-hx-micro { font-size: 8.2px; font-weight: 750; letter-spacing: 0.1em; fill: var(--dt-muted); }
+
+/* GPU-composited fan rotor rotation & state accents */
 .dt-rotor { will-change: transform; }
 .dt-rotor-supply { animation: dtSpin 1.6s linear infinite; }
 .dt-rotor-extract { animation: dtSpin 1.6s linear infinite reverse; }
 .dt-stage.is-stopped .dt-rotor { animation-play-state: paused; }
 .dt-stage.is-stopped .dt-fan-blur { opacity: 0; }
-
-.dt-route-core { opacity: var(--dt-core-share); transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
-.dt-route-bypass { opacity: var(--dt-bypass-open); transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
-.dt-bypass-channel-glow { opacity: calc(var(--dt-bypass-open) * 0.4); transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
-
-/* Smooth X-Ray Core View & Explosive Thermal Aura */
-.dt-hx-shell { transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.55s ease; }
-.dt-hx-aura-el { transition: opacity 0.6s ease; }
-.dt-stage.is-bypass-open .dt-hx-aura-el { opacity: 0.14; }
-.dt-stage.is-xray .dt-hx-shell { opacity: 0.18; }
-.dt-stage.is-xray .dt-core-medallion { opacity: 0.92; }
-.dt-stage.is-bypass-open:not(.is-xray) .dt-hx-face { filter: saturate(0.24) brightness(0.84); }
-
-.dt-damper-blade {
-  transform: rotate(var(--dt-bypass-deg));
-  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.dt-bypass-gear { display: none; }
-.dt-stage.is-bypass-moving .dt-bypass-gear { display: block; }
-.dt-stage.is-bypass-moving .dt-bypass-gear-inner { animation: dtSpin 2.6s linear infinite; }
 
 .dt-house-flame { display: none; }
 .dt-stage.is-fireplace .dt-house-flame { display: block; }
@@ -770,16 +885,7 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-stage.is-hx-frost .dt-hx-frost-inner { animation: dtPulse 2.8s ease-in-out infinite; }
 
 .dt-heat-aura { opacity: var(--dt-heat-glow); transition: opacity 0.7s ease; }
-.dt-stage:not(.is-heating) .dt-coil-tube { opacity: 0.42; }
-
-.dt-valve-pulse-ring { opacity: 0; transform-box: fill-box; transform-origin: center; }
-.dt-stage.is-pulse .dt-valve-pulse-ring { animation: dtRipple 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
-.dt-stage:not(.is-frost-lock) .dt-frost-shield rect { fill: rgba(51, 65, 85, 0.86); }
-
-.dt-stage.is-filter-warn { --dt-filter-bg: rgba(245, 158, 11, 0.18); --dt-filter-stroke: #fbbf24; }
-.dt-stage.is-filter-warn .dt-filter-led { fill: #fbbf24; }
-.dt-stage.is-filter-bad { --dt-filter-bg: rgba(239, 68, 68, 0.18); --dt-filter-stroke: #f87171; }
-.dt-stage.is-filter-bad .dt-filter-led { fill: #ef4444; }
+.dt-stage:not(.is-frost-lock) .dt-frost-shield rect { fill: rgba(51, 65, 85, 0.88); }
 
 /* ==================== 4. COMMAND BRIDGE & AFTERHEAT THERMOSTAT ==================== */
 .dt-decision-box {
@@ -1227,9 +1333,17 @@ export const DANTHERM_STUDIO_CSS = `
 
 /* ==================== SILKY KEYFRAMES ==================== */
 @keyframes dtSpin { to { transform: rotate(360deg); } }
+@keyframes dtBusData { to { stroke-dashoffset: -36; } }
+@keyframes dtActuatorRun { to { fill: #ffb070; } }
 @keyframes dtPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.62; transform: scale(0.92); } }
 @keyframes dtFlame { 0% { transform: scaleY(0.94) rotate(-1.5deg); } 100% { transform: scaleY(1.06) rotate(1.5deg); } }
-@keyframes dtRipple { 0% { transform: scale(0.86); opacity: 0.85; } 100% { transform: scale(1.42); opacity: 0; } }
+@keyframes dtFilterPulseFill { 0%, 100% { fill: #b91c1c; } 50% { fill: #ef4444; } }
+@keyframes dtFilterPulseOpacity { 0%, 100% { opacity: 0.42; } 50% { opacity: 0.85; } }
+@keyframes dtFilterHalo {
+  0% { opacity: 0.92; transform: scale(0.94); }
+  70% { opacity: 0.15; transform: scale(1.16); }
+  100% { opacity: 0; transform: scale(1.22); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
