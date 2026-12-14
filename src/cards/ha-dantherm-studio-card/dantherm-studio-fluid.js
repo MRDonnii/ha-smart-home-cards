@@ -197,7 +197,7 @@ const EXTRACT_SEEDS = makeSeeds(42, 7.5);
 
 /** Center recovery medallion mask at (520, 262) so percentage readout stays razor sharp. */
 function inCenterMedallion(x, y) {
-  return Math.hypot(x - 520, y - 262) < 57;
+  return Math.hypot(x - 520, y - 262) < 63;
 }
 
 /** Opaque hexagonal heat exchanger core mask when X-Ray is OFF (matches CORE_POINTS). */

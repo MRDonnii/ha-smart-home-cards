@@ -470,8 +470,8 @@ export const DANTHERM_STUDIO_CSS = `
   gap: 12px;
 }
 
-.dt-callout-slot.is-top-left { flex: 0 0 34%; min-width: 0; }
-.dt-callout-slot.is-top-right { flex: 0 0 32%; min-width: 0; }
+.dt-callout-slot.is-top-left { flex: 0 0 32.5%; min-width: 0; }
+.dt-callout-slot.is-top-right { flex: 0 0 32.5%; min-width: 0; }
 
 .dt-geo-divider {
   flex: 1 1 auto;
@@ -518,14 +518,13 @@ export const DANTHERM_STUDIO_CSS = `
 }
 .dt-fluid-canvas { pointer-events: none; }
 
+/* Symmetric 3-column bottom card row (T2AH | T2 | T4) aligning cleanly with top 32.5% columns! */
 .dt-callouts-bot {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
   align-items: stretch;
-  justify-content: space-between;
-  gap: 12px;
 }
-.dt-callout-slot.is-bot-left { flex: 0 0 39%; min-width: 0; }
-.dt-callout-slot.is-bot-right { flex: 0 0 32%; min-width: 0; }
 
 .dt-tcard {
   height: 100%;
@@ -741,9 +740,9 @@ export const DANTHERM_STUDIO_CSS = `
   stroke-width: 4px;
   stroke-linejoin: round;
 }
-.hch-part-label { fill: #b8cbd6; font-size: 14.5px; font-weight: 700; letter-spacing: 0.01em; }
-.hch-channel-label { fill: #8da6b4; font-size: 13.5px; font-weight: 750; letter-spacing: 0.02em; }
-.hch-core-port { fill: #d3dde2; font-size: 16px; font-weight: 800; opacity: 0.9; }
+.hch-part-label { fill: #d0e1eb; font-size: 18px; font-weight: 750; letter-spacing: 0.01em; }
+.hch-channel-label { fill: #a4bcc9; font-size: 17px; font-weight: 750; letter-spacing: 0.02em; }
+.hch-core-port { fill: #e2ecf2; font-size: 19.5px; font-weight: 850; opacity: 0.94; }
 
 /* Classic 3D-tilted Centrifugal Fans */
 .hch-fan-ring { fill: #0b1821; stroke: #607887; stroke-width: 3; }
@@ -797,8 +796,9 @@ export const DANTHERM_STUDIO_CSS = `
   transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .dt-valve-arc { transition: stroke-dasharray 0.8s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease; }
-.dt-valve-pct { font-size: 12px; font-weight: 850; fill: #ffffff; font-variant-numeric: tabular-nums; }
-.dt-valve-cap { font-size: 6.4px; font-weight: 800; letter-spacing: 0.1em; fill: #94a3b8; }
+.dt-valve-pct { font-size: 21px; font-weight: 850; fill: #ffffff; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.dt-valve-cap { font-size: 9.2px; font-weight: 800; letter-spacing: 0.1em; fill: #94a3b8; }
+.dt-ah-info-txt { font-size: 14.5px; font-weight: 800; fill: #fed7aa; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
 .dt-valve-pulse-ring { opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
 .dt-stage.is-pulse .dt-valve-pulse-ring { animation: dtValveRipple 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
 
@@ -808,10 +808,10 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-stage.is-bus-active .hch-bus-core { stroke-dasharray: 4 14; opacity: 0.95; animation: dtBusData 1.1s linear infinite; }
 .hch-bus-joint { fill: #e9b45f; }
 .hch-cable-gland { fill: #1a2a33; stroke: #6f8591; stroke-width: 1.2; }
-.hch-bus-label { fill: #d9b574; font-size: 13.5px; font-weight: 750; letter-spacing: 0.03em; }
-.hch-device .device-body { fill: #0a1822; stroke: #3d6275; stroke-width: 1.4; }
-.hch-device text { fill: #d9e6ec; font-size: 15px; font-weight: 750; }
-.hch-device .device-sub { fill: #a3b9c6; font-size: 12px; font-weight: 650; }
+.hch-bus-label { fill: #e5c384; font-size: 15.5px; font-weight: 800; letter-spacing: 0.02em; }
+.hch-device .device-body { fill: #0a1822; stroke: #3d6275; stroke-width: 1.5; }
+.hch-device text { fill: #e4f0f5; font-size: 17.5px; font-weight: 800; }
+.hch-device .device-sub { fill: #b0c6d3; font-size: 13.5px; font-weight: 650; }
 .hch-pi .pi-board { fill: #123524; stroke: #3fae74; stroke-width: 1.4; }
 .hch-pi .pi-chip { fill: #1d2a30; stroke: #5d7885; }
 .hch-pi .pi-gpio { fill: #d9b574; }
@@ -873,14 +873,14 @@ export const DANTHERM_STUDIO_CSS = `
   animation: dtFilterHalo 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
-/* SVG Typography & Circular Center Medallion */
-.dt-probe-lbl { font-size: 12.5px; font-weight: 850; letter-spacing: 0.04em; paint-order: stroke; stroke: #08141c; stroke-width: 3.5px; stroke-linejoin: round; }
-.dt-shield-txt { font-size: 11px; font-weight: 800; fill: #ffffff; }
-.dt-hx-pct { font-size: 25px; font-weight: 850; fill: var(--dt-text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.dt-stage.is-bypass-open .dt-hx-pct { font-size: 17px; letter-spacing: 0.05em; fill: #38bdf8; }
-.dt-hx-sub { font-size: 10.2px; font-weight: 750; fill: var(--dt-good); font-variant-numeric: tabular-nums; }
-.dt-stage.is-bypass-open .dt-hx-sub { font-size: 8.4px; fill: #7dd3fc; }
-.dt-hx-micro { font-size: 8.2px; font-weight: 750; letter-spacing: 0.1em; fill: var(--dt-muted); }
+/* Larger, High-Contrast SVG Typography & Circular Center Medallion */
+.dt-probe-lbl { font-size: 17px; font-weight: 850; letter-spacing: 0.03em; paint-order: stroke; stroke: #08141c; stroke-width: 4.5px; stroke-linejoin: round; }
+.dt-shield-txt { font-size: 14px; font-weight: 850; fill: #ffffff; }
+.dt-hx-pct { font-size: 31px; font-weight: 850; fill: var(--dt-text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.dt-stage.is-bypass-open .dt-hx-pct { font-size: 20px; letter-spacing: 0.05em; fill: #38bdf8; }
+.dt-hx-sub { font-size: 13.5px; font-weight: 800; fill: var(--dt-good); font-variant-numeric: tabular-nums; }
+.dt-stage.is-bypass-open .dt-hx-sub { font-size: 10.5px; fill: #7dd3fc; }
+.dt-hx-micro { font-size: 9.8px; font-weight: 800; letter-spacing: 0.1em; fill: var(--dt-muted); }
 
 /* GPU-composited fan rotor rotation & state accents */
 .dt-rotor { will-change: transform; }
@@ -1368,11 +1368,8 @@ export const DANTHERM_STUDIO_CSS = `
 @media (max-width: 1120px) {
   .dt-geo-divider { display: none; }
   .dt-callout-slot.is-top-left { flex: 0 0 42%; }
-  .dt-callout-slot.is-top-right { flex: 0 0 38%; }
-  .dt-callout-slot.is-bot-left { flex: 0 0 45%; }
-  .dt-callout-slot.is-bot-right { flex: 0 0 36%; }
-  .dt-trio-cell { padding: 8px 6px; }
-  .dt-trio-val { font-size: clamp(14.5px, 1.8vw, 18px); }
+  .dt-callout-slot.is-top-right { flex: 0 0 42%; }
+  .dt-callouts-bot { gap: 10px; }
   .dt-readbacks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dt-nav-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

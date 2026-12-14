@@ -48,7 +48,7 @@ import {
 } from "./dantherm-studio-charts.js";
 import { DANTHERM_STUDIO_CSS } from "./dantherm-studio-style.js";
 
-const VERSION = "2.7.0";
+const VERSION = "2.8.0";
 const CARD_TAG = "ha-dantherm-studio-card";
 const STATS_CACHE = new Map();
 
@@ -386,8 +386,9 @@ class HaDanthermStudioCard extends HTMLElement {
               <canvas class="dt-fluid-canvas" data-el="fluid_canvas" aria-hidden="true"></canvas>
             </div>
             <div class="dt-callouts-bot">
-              <div class="dt-callout-slot is-bot-left" data-slot="ports_house_bot"></div>
-              <div class="dt-callout-slot is-bot-right" data-slot="ports_out_bot"></div>
+              <div class="dt-callout-slot" data-slot="ports_house_after"></div>
+              <div class="dt-callout-slot" data-slot="ports_house_before"></div>
+              <div class="dt-callout-slot" data-slot="ports_out_bot"></div>
             </div>
           </div>
           <div class="dt-readbacks" data-slot="unit_readbacks"></div>
@@ -833,9 +834,9 @@ class HaDanthermStudioCard extends HTMLElement {
         : "Bypass-kanal";
     this._setSvgText("bypass_channel_lbl", chLbl);
 
-    // Circular recovery medallion in center of the classic heat exchanger (r = 47)
+    // Circular recovery medallion in center of the classic heat exchanger (r = 52)
     const hxRing = stage.querySelector(".dt-hx-ring");
-    const c = 2 * Math.PI * 47;
+    const c = 2 * Math.PI * 52;
     if (effBypassMoving) {
       const pct = s.bypass.travel.percent ?? 50;
       this._setSvgText("hx_eff", `${pct}%`);
@@ -863,17 +864,29 @@ class HaDanthermStudioCard extends HTMLElement {
       }
     }
 
-    // Animated Afterheat Motor Valve (opening % ring + rotating mechanical port vane + Shelly pulse) & Frost shield
+    // Large, readable Animated Afterheat Motor Valve (r = 29, opening % ring + rotating vane + info pill) & Frost shield
     const vPct = simBypass ? 0 : s.afterheat.valvePercent;
     const vFrac = Number.isFinite(vPct) ? clamp(vPct / 100, 0, 1) : s.afterheat.active && !simBypass ? 0.35 : 0;
     this._setSvgText("valve_mini", Number.isFinite(vPct) ? `${fmt(vPct, 0)}%` : s.afterheat.active && !simBypass ? "PÅ" : "0%");
     stage.style.setProperty("--dt-valve-deg", `${(vFrac * 90).toFixed(1)}deg`);
     const vArc = stage.querySelector(".dt-valve-arc");
     if (vArc) {
-      const vc = 2 * Math.PI * 20;
-      vArc.setAttribute("stroke-dasharray", `${(vc * vFrac).toFixed(1)} 140`);
+      const vc = 2 * Math.PI * 29;
+      vArc.setAttribute("stroke-dasharray", `${(vc * vFrac).toFixed(1)} 200`);
       vArc.setAttribute("stroke", vFrac <= 0.01 ? "#475569" : vFrac >= 0.6 ? "#ef4444" : "#f97316");
     }
+    const ahInfoParts = [];
+    if (simBypass) {
+      ahInfoParts.push("Bypass åben · Ikke aktiv");
+    } else {
+      if (Number.isFinite(s.afterheat.lift) && s.afterheat.lift > 0.05) ahInfoParts.push(`+${fmt(s.afterheat.lift, 1)}°`);
+      if (Number.isFinite(s.afterheat.powerW) && s.afterheat.powerW > 0) ahInfoParts.push(`${fmt(s.afterheat.powerW)} W`);
+      if (Number.isFinite(s.afterheat.waterFlow) && Number.isFinite(s.afterheat.waterReturn)) {
+        ahInfoParts.push(`${fmtDegShort(s.afterheat.waterFlow, 0)}/${fmtDegShort(s.afterheat.waterReturn, 0)}`);
+      }
+      if (!ahInfoParts.length) ahInfoParts.push(s.afterheat.active ? "Eftervarme aktiv" : "Eftervarme standby");
+    }
+    this._setSvgText("afterheat_info", ahInfoParts.join(" · "));
     this._setSvgText(
       "frost_pin",
       s.afterheat.lock.locked
@@ -931,62 +944,58 @@ class HaDanthermStudioCard extends HTMLElement {
         </div>`;
     }
 
-    // Bottom Left: GEOGRAPHIC 3-COLUMN UNIFIED CARD directly below T2AH (x=80) | Afterheat (x=241) | T2 (x=401)!
-    const lbSlot = this.shadowRoot.querySelector('[data-slot="ports_house_bot"]');
-    if (lbSlot) {
+    // Bottom Left (1/3): Supply AFTER coil T2AH (straight vertical orange leader to x=-109)
+    const lbAfterSlot = this.shadowRoot.querySelector('[data-slot="ports_house_after"]');
+    if (lbAfterSlot) {
       const showAh = this._config?.afterheat !== false;
-      const ah = s.afterheat;
-      if (showAh) {
-        const ahMain = simBypass
-          ? "Bypass"
-          : Number.isFinite(vPct)
-            ? `${fmt(vPct, 1)}%`
-            : ah.active
-              ? "Aktiv"
-              : "Standby";
-        const ahSub = simBypass
-          ? "Ikke aktiv"
-          : Number.isFinite(ah.lift)
-            ? `+${fmt(ah.lift, 1)}°${Number.isFinite(ah.powerW) ? ` · ${fmt(ah.powerW)} W` : ""}`
-            : Number.isFinite(ah.waterFlow)
-              ? `Vand ${fmtDegShort(ah.waterFlow, 0)}`
-              : "Vandflade";
-        lbSlot.innerHTML = `
-          <div class="dt-tcard dt-tcard-trio">
-            <div class="dt-trio-cell is-hot" style="--tc-accent:${simBypass ? "#38bdf8" : "#f97316"}" data-entity-slot="supply_temperature">
-              <div class="dt-trio-lbl"><i class="dt-tcard-dot"></i><span>Ind · <b>T2AH</b></span></div>
-              <div class="dt-trio-val">${fmtDeg(tSup, 1)}</div>
-              <div class="dt-trio-sub">← Efter flade</div>
-            </div>
-            <div class="dt-trio-cell is-mid" style="--tc-accent:#fb923c" data-entity-slot="${ah.valveEntity ? "afterheat_valve" : "afterheat_climate"}">
-              <div class="dt-trio-lbl"><i class="dt-tcard-dot"></i><span>Eftervarme</span></div>
-              <div class="dt-trio-val">${ah.pulseActive && !simBypass ? `<i class="dt-pulse-dot"></i>` : ""}${esc(ahMain)}</div>
-              <div class="dt-trio-sub">${esc(ahSub)}</div>
-            </div>
-            <div class="dt-trio-cell" style="--tc-accent:#14b8a6" data-entity-slot="afterheat_before">
-              <div class="dt-trio-lbl"><i class="dt-tcard-dot"></i><span>Før · <b>T2</b></span></div>
-              <div class="dt-trio-val">${fmtDeg(tBef, 1)}</div>
-              <div class="dt-trio-sub">Fra veksler</div>
-            </div>
-          </div>`;
-      } else {
-        lbSlot.innerHTML = `
-          <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#14b8a6" data-entity-slot="supply_temperature">
-            <div class="dt-tcard-head">
-              <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Indblæsning · <b>T2</b></span>
-              <span class="dt-tcard-dir">← Ind i huset</span>
-            </div>
-            <div class="dt-tcard-body">
-              <div class="dt-tcard-val">${fmtDeg(tSup, 1)}</div>
-              <div class="dt-tcard-meta">
-                <div class="dt-tcard-sub">${simBypass ? "Bypass åben · direkte udeluft" : "Forvarmet frisk luft til huset"}</div>
-                <div class="dt-tcard-pills">
-                  ${Number.isFinite(s.health.filter) ? `<span class="dt-tcard-pill" data-entity-slot="filter_life">Filter ${fmt(s.health.filter)}%</span>` : ""}
-                </div>
+      const liftLine = !simBypass && Number.isFinite(s.afterheat.lift)
+        ? `Efter flade · <b>+${fmt(s.afterheat.lift, 1)} °C</b>`
+        : simBypass
+          ? "Bypass åben · direkte udeluft"
+          : "Frisk luft ind i huset";
+      lbAfterSlot.innerHTML = `
+        <div class="dt-tcard dt-tcard-wide" style="--tc-accent:${simBypass ? "#38bdf8" : "#f97316"}" data-entity-slot="supply_temperature">
+          <div class="dt-tcard-head">
+            <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Indblæsning · <b>${showAh ? "T2AH" : "T2"}</b></span>
+            <span class="dt-tcard-dir">← Ind i huset</span>
+          </div>
+          <div class="dt-tcard-body">
+            <div class="dt-tcard-val">${fmtDeg(tSup, 1)}</div>
+            <div class="dt-tcard-meta">
+              <div class="dt-tcard-sub">${liftLine}</div>
+              <div class="dt-tcard-pills">
+                ${!simBypass && Number.isFinite(s.afterheat.powerW) ? `<span class="dt-tcard-pill" data-entity-slot="afterheat_power">${fmt(s.afterheat.powerW)} W</span>` : ""}
+                ${Number.isFinite(s.health.filter) ? `<span class="dt-tcard-pill" data-entity-slot="filter_life">Filter ${fmt(s.health.filter)}%</span>` : ""}
               </div>
             </div>
-          </div>`;
-      }
+          </div>
+        </div>`;
+    }
+
+    // Bottom Center (2/3): Supply BEFORE coil T2 (teal leader line to x=144 between exchanger and coil!)
+    const lbBeforeSlot = this.shadowRoot.querySelector('[data-slot="ports_house_before"]');
+    if (lbBeforeSlot) {
+      const showAh = this._config?.afterheat !== false;
+      const hxLift = Number.isFinite(tBef) && Number.isFinite(tOut) ? Math.max(0, tBef - tOut) : NaN;
+      lbBeforeSlot.innerHTML = showAh
+        ? `
+        <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#14b8a6" data-entity-slot="afterheat_before">
+          <div class="dt-tcard-head">
+            <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Før eftervarme · <b>T2</b></span>
+            <span class="dt-tcard-dir">Efter veksler</span>
+          </div>
+          <div class="dt-tcard-body">
+            <div class="dt-tcard-val">${fmtDeg(tBef, 1)}</div>
+            <div class="dt-tcard-meta">
+              <div class="dt-tcard-sub">${simBypass ? "Bypass åben · ingen genvinding" : Number.isFinite(hxLift) ? `Hævet <b>+${fmt(hxLift, 1)} °C</b> i veksler` : "Fra varmeveksler (P2)"}</div>
+              <div class="dt-tcard-pills">
+                ${Number.isFinite(s.recovery.efficiency) && !simBypass ? `<span class="dt-tcard-pill" data-entity-slot="supply_recovery">Genv. ${fmt(s.recovery.efficiency, 0)}%</span>` : ""}
+                ${Number.isFinite(s.recovery.recoveredW) && !simBypass ? `<span class="dt-tcard-pill" data-entity-slot="recovered_heat">${fmt(s.recovery.recoveredW)} W</span>` : ""}
+              </div>
+            </div>
+          </div>
+        </div>`
+        : "";
     }
 
     // Bottom Right: Exhaust T4 (directly below lower-right exhaust duct, indigo vertical leader at x=1004)

@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.491 */
+/* MRDonnii Smart Home Cards v0.5.492 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -108789,7 +108789,7 @@ function classicFan(x2, y, uid, role, label2, slot, labelRight = false) {
       </g>
       <polygon class="hch-fan-motor" points="${drumSide(13, FAN_MOTOR)}"/>
       <g transform="translate(${FAN_MOTOR[0]} ${FAN_MOTOR[1]})"><g transform="${FAN_TILT}"><circle class="hch-fan-cap" fill="url(#${uid}-fanHub)" r="13"/><circle class="hch-fan-cap-centre" r="4"/></g></g>
-      ${labelRight ? `<text class="hch-part-label" x="42" y="6">${label2}</text>` : `<text class="hch-part-label" x="0" y="64" text-anchor="middle">${label2}</text>`}
+      ${labelRight ? `<text class="hch-part-label" x="30" y="10">${label2}</text>` : `<text class="hch-part-label" x="0" y="66" text-anchor="middle">${label2}</text>`}
     </g>`;
 }
 function classicFilter(x2, y, angle, label2, uid) {
@@ -108802,7 +108802,7 @@ function classicFilter(x2, y, angle, label2, uid) {
   ]);
   const sides = prismSides(front, FILTER_DEPTH).map((f) => `<polygon class="${f.top ? "filter-face-top" : "filter-face-side"}" points="${f.points}"/>`).join("");
   const pleats = [-13, -6, 1, 8].map((o) => `<path d="M${o - 6} -43 L${o + 6} 43"/>`).join("");
-  const lines2 = label2.split(" \xB7 ").map((line, i) => `<text class="hch-part-label" x="${x2}" y="${y + 76 + i * 17}" text-anchor="middle">${line}</text>`).join("");
+  const lines2 = label2.split(" \xB7 ").map((line, i) => `<text class="hch-part-label" x="${x2}" y="${y + 78 + i * 20}" text-anchor="middle">${line}</text>`).join("");
   return `
     <g class="hch-filter" data-entity-slot="filter_life" style="cursor:pointer">
       <title>Filterstatus \u2013 tryk for historik</title>
@@ -108887,7 +108887,7 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
   const fasteners = [[199, 144], [916, 144], [199, 423], [916, 423]].map(([fx, fy]) => `<g class="hch-cabinet-fastener" transform="translate(${fx} ${fy})"><circle r="4"/><path d="M-2 0 H2"/></g>`).join("");
   const ports = [["P3", 438, 204], ["P1", 602, 204], ["P2", 438, 334], ["P4", 602, 334]].map(([port, px, py]) => `<text class="hch-core-port" x="${px}" y="${py}" text-anchor="middle">${port}</text>`).join("");
   const coilPipes = [-27, -14, -1, 12, 25].map((o) => `<path class="coil-pipe" d="M${o} -42 C${o - 12} -24 ${o + 12} -8 ${o} 10 C${o - 12} 27 ${o + 12} 36 ${o} 43"/>`).join("");
-  const piGpio = Array.from({ length: 10 }, (_, i) => `<rect class="pi-gpio" x="${614 + i * 14}" y="471" width="6" height="6" rx="1"/>`).join("");
+  const piGpio = Array.from({ length: 10 }, (_, i) => `<rect class="pi-gpio" x="${664 + i * 14}" y="471" width="6" height="6" rx="1"/>`).join("");
   return `
 <svg class="dt-unit-svg hch-classic-svg" viewBox="-195 50 1320 495" preserveAspectRatio="none" role="img" aria-label="Dantherm HCH5 2.5D luftstr\xF8m med intern bypass, filterstatus og ekstern eftervarme">
   <defs>
@@ -109043,15 +109043,15 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
           </g>
         </g>
 
-        <!-- NEW Circular Recovery Gauge Medallion right in the center (520, 262)! -->
+        <!-- NEW Larger Circular Recovery Gauge Medallion right in the center (520, 262)! -->
         <g class="dt-core-medallion" transform="translate(520, 262)">
-          <circle cx="0" cy="4" r="56" fill="rgba(2,6,23,0.52)"/>
-          <circle cx="0" cy="0" r="56" fill="var(--dt-medallion-bg)" stroke="rgba(255,255,255,0.22)" stroke-width="1.6"/>
-          <circle cx="0" cy="0" r="47" fill="none" stroke="var(--dt-hx-ring-bg)" stroke-width="5"/>
-          <circle class="dt-hx-ring" cx="0" cy="0" r="47" fill="none" stroke="#22c55e" stroke-width="5" stroke-linecap="round" stroke-dasharray="230 320" transform="rotate(-90)"/>
+          <circle cx="0" cy="4" r="62" fill="rgba(2,6,23,0.56)"/>
+          <circle cx="0" cy="0" r="62" fill="var(--dt-medallion-bg)" stroke="rgba(255,255,255,0.24)" stroke-width="1.8"/>
+          <circle cx="0" cy="0" r="52" fill="none" stroke="var(--dt-hx-ring-bg)" stroke-width="5.5"/>
+          <circle class="dt-hx-ring" cx="0" cy="0" r="52" fill="none" stroke="#22c55e" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="260 360" transform="rotate(-90)"/>
           <text class="dt-hx-pct" data-svg-text="hx_eff" x="0" y="-4" text-anchor="middle">\u2014%</text>
-          <text class="dt-hx-sub" data-svg-text="hx_watts" x="0" y="14" text-anchor="middle">GENVINDING</text>
-          <text class="dt-hx-micro" data-svg-text="hx_micro" x="0" y="29" text-anchor="middle">R\xD8NTGEN</text>
+          <text class="dt-hx-sub" data-svg-text="hx_watts" x="0" y="16" text-anchor="middle">GENVINDING</text>
+          <text class="dt-hx-micro" data-svg-text="hx_micro" x="0" y="33" text-anchor="middle">R\xD8NTGEN</text>
         </g>
       </g>
 
@@ -109066,7 +109066,7 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
         <rect class="bypass-actuator" x="-15" y="13" width="30" height="11" rx="4"/>
       </g>
 
-      <rect class="hch-service-box" x="214" y="374" width="80" height="36" rx="8"/>
+      <rect class="hch-service-box" x="212" y="372" width="84" height="38" rx="8"/>
       <text class="hch-part-label" x="254" y="397" text-anchor="middle">Styring</text>
     </g>
   </g>
@@ -109075,44 +109075,47 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
   ${ductCollar(164, 205, uid)}
   ${ductCollar(164, 365, uid)}
 
-  <!-- ==================== 2. AUTHENTIC EXTERNAL AFTERHEAT COIL (HAC1) + ANIMATED MOTOR VALVE ==================== -->
+  <!-- ==================== 2. AUTHENTIC EXTERNAL AFTERHEAT COIL (HAC1) + LARGE READABLE ANIMATED MOTOR VALVE ==================== -->
   ${showAfterheat ? `
   <g class="hch-external-coil" transform="translate(57 365)">
-    <circle class="dt-heat-aura" cx="0" cy="0" r="72" fill="url(#${uid}-heat-glow)"/>
+    <circle class="dt-heat-aura" cx="0" cy="0" r="74" fill="url(#${uid}-heat-glow)"/>
     <g data-entity-slot="afterheat_climate" style="cursor:pointer">
       <rect class="coil-case" x="-48" y="-68" width="96" height="136" rx="12"/>
       <rect class="coil-duct" x="-61" y="-48" width="122" height="96" rx="20"/>
       ${coilPipes}
-      <!-- Subtle hot feed (left) & cold return (right) water manifold pipes feeding the animated valve -->
-      <path d="M-30,68 V74 Q-30,82 -20,82 H-14" fill="none" stroke="#ef4444" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
-      <path d="M30,68 V74 Q30,82 20,82 H14" fill="none" stroke="#3b82f6" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+      <!-- Hot feed (left, red) & cold return (right, blue) water manifold pipes feeding the large animated valve -->
+      <path d="M-32,68 V82 Q-32,90 -24,90 H-18" fill="none" stroke="#ef4444" stroke-width="5" stroke-linecap="round" opacity="0.9"/>
+      <path d="M32,68 V82 Q32,90 24,90 H18" fill="none" stroke="#3b82f6" stroke-width="5" stroke-linecap="round" opacity="0.9"/>
       <circle class="water-port" cx="34" cy="-75" r="4.5"/>
     </g>
 
-    <!-- Animated Motor Valve with live opening % ring, rotating mechanical port vane & Shelly pulse halo! -->
-    <g class="dt-ah-valve" data-entity-slot="afterheat_valve" transform="translate(0, 74)" style="cursor:pointer">
+    <!-- LARGE, CRISP Animated Motor Valve (r = 35, ring r = 29, 21px % readout + Shelly pulse halo!) -->
+    <g class="dt-ah-valve" data-entity-slot="afterheat_valve" transform="translate(0, 90)" style="cursor:pointer">
       <title>Eftervarme-ventil \u2013 tryk for historik</title>
-      <!-- Breathing Shelly regulation pulse halo -->
-      <circle class="dt-valve-pulse-ring" cx="0" cy="0" r="28" fill="none" stroke="#fb923c" stroke-width="2.4"/>
-      <!-- Precision dark anodized valve body -->
-      <circle cx="0" cy="2" r="24" fill="rgba(2,6,23,0.48)"/>
-      <circle class="dt-valve-body" cx="0" cy="0" r="24" fill="#0b1824" stroke="#64748b" stroke-width="1.6"/>
-      <!-- Mechanical rotating valve port bar behind the readout (0 deg closed -> 90 deg open!) -->
+      <circle class="dt-valve-pulse-ring" cx="0" cy="0" r="40" fill="none" stroke="#fb923c" stroke-width="3"/>
+      <circle cx="0" cy="3" r="35" fill="rgba(2,6,23,0.55)"/>
+      <circle class="dt-valve-body" cx="0" cy="0" r="35" fill="#0b1824" stroke="#64748b" stroke-width="2"/>
+      <!-- Rotating mechanical valve port bar behind readout (0 deg closed -> 90 deg open!) -->
       <g class="dt-valve-vane">
-        <rect x="-15" y="-2.6" width="30" height="5.2" rx="2.6" fill="rgba(251,146,60,0.34)" stroke="rgba(251,146,60,0.55)" stroke-width="0.9"/>
+        <rect x="-22" y="-3.5" width="44" height="7" rx="3.5" fill="rgba(251,146,60,0.34)" stroke="rgba(251,146,60,0.6)" stroke-width="1.1"/>
       </g>
-      <!-- Live opening percentage gauge track + glowing progress arc (r = 20, C = 125.66) -->
-      <circle cx="0" cy="0" r="20" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="3.6"/>
-      <circle class="dt-valve-arc" cx="0" cy="0" r="20" fill="none" stroke="#f97316" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="0 140" transform="rotate(-90)"/>
-      <!-- Crisp percentage readout -->
-      <text class="dt-valve-pct" data-svg-text="valve_mini" x="0" y="4" text-anchor="middle">\u2014%</text>
-      <text class="dt-valve-cap" x="0" y="13.5" text-anchor="middle">VENTIL</text>
+      <!-- Live opening percentage gauge track + glowing progress arc (r = 29, C = 182.21) -->
+      <circle cx="0" cy="0" r="29" fill="none" stroke="rgba(148,163,184,0.24)" stroke-width="4.8"/>
+      <circle class="dt-valve-arc" cx="0" cy="0" r="29" fill="none" stroke="#f97316" stroke-width="4.8" stroke-linecap="round" stroke-dasharray="0 200" transform="rotate(-90)"/>
+      <text class="dt-valve-pct" data-svg-text="valve_mini" x="0" y="5" text-anchor="middle">\u2014%</text>
+      <text class="dt-valve-cap" x="0" y="18.5" text-anchor="middle">VENTIL</text>
     </g>
 
-    <!-- Frost Shield cleanly above external coil -->
-    <g class="dt-frost-shield" data-entity-slot="afterheat_frost" transform="translate(0, -104)" style="cursor:pointer">
-      <rect x="-44" y="0" width="88" height="22" rx="11" fill="rgba(14,165,233,0.92)" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
-      <text class="dt-shield-txt" x="0" y="14.5" text-anchor="middle" data-svg-text="frost_pin">\u2744 17,6\xB0</text>
+    <!-- Large, Readable Afterheat Power & Water Readout Pill right beneath the Valve -->
+    <g class="dt-ah-info-pill" data-entity-slot="afterheat_climate" transform="translate(0, 149)" style="cursor:pointer">
+      <rect x="-118" y="-16" width="236" height="32" rx="16" fill="rgba(10,20,34,0.92)" stroke="rgba(251,146,60,0.45)" stroke-width="1.4"/>
+      <text class="dt-ah-info-txt" data-svg-text="afterheat_info" x="0" y="5" text-anchor="middle">+4,6\xB0 \xB7 385 W \xB7 48\xB0/24\xB0</text>
+    </g>
+
+    <!-- Larger Frost Shield cleanly above external coil -->
+    <g class="dt-frost-shield" data-entity-slot="afterheat_frost" transform="translate(0, -108)" style="cursor:pointer">
+      <rect x="-58" y="0" width="116" height="27" rx="13.5" fill="rgba(14,165,233,0.94)" stroke="rgba(255,255,255,0.34)" stroke-width="1.2"/>
+      <text class="dt-shield-txt" x="0" y="18" text-anchor="middle" data-svg-text="frost_pin">\u2744 17,6\xB0</text>
     </g>
     <!-- Optional HAC1 summer lockout badge -->
     <g class="hch-lockout-badge" data-el="lockout_badge" hidden>
@@ -109123,24 +109126,24 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
   </g>
   ` : ""}
 
-  <!-- ==================== 3. CLASSIC RS485 / MODBUS WIRING (CLEANLY CENTERED BELOW CABINET) ==================== -->
+  <!-- ==================== 3. CLASSIC RS485 / MODBUS WIRING (CLEANLY RIGHT OF CENTER BELOW CABINET) ==================== -->
   <g class="hch-wiring">
-    <path class="hch-bus-cable" d="M268 434 V496 H598"/>
-    <path class="hch-bus-core" d="M268 434 V496 H598"/>
-    <rect class="hch-cable-gland" x="260" y="428" width="16" height="12" rx="3"/>
-    <circle class="hch-bus-joint" cx="268" cy="496" r="4"/>
-    <text class="hch-bus-label" x="526" y="486" text-anchor="middle">RS485 \xB7 Modbus</text>
+    <path class="hch-bus-cable" d="M352 434 V496 H648"/>
+    <path class="hch-bus-core" d="M352 434 V496 H648"/>
+    <rect class="hch-cable-gland" x="344" y="428" width="16" height="12" rx="3"/>
+    <circle class="hch-bus-joint" cx="352" cy="496" r="4"/>
+    <text class="hch-bus-label" x="591" y="484" text-anchor="middle">RS485 \xB7 Bus</text>
     <g class="hch-device hch-hac1-box" data-entity-slot="afterheat_climate" style="cursor:pointer">
-      <rect class="device-body" x="300" y="468" width="154" height="54" rx="10"/>
-      <text x="377" y="491" text-anchor="middle">HAC1 styring</text>
-      <text class="device-sub" x="377" y="510" text-anchor="middle">Modbus 0x40</text>
+      <rect class="device-body" x="376" y="466" width="158" height="56" rx="10"/>
+      <text x="455" y="490" text-anchor="middle">HAC1 styring</text>
+      <text class="device-sub" x="455" y="511" text-anchor="middle">Modbus 0x40</text>
     </g>
     <g class="hch-device hch-pi" data-entity-slot="rs485_healthy" style="cursor:pointer">
-      <rect class="pi-board" x="598" y="465" width="176" height="62" rx="8"/>
+      <rect class="pi-board" x="648" y="465" width="182" height="62" rx="8"/>
       ${piGpio}
-      <rect class="pi-chip" x="610" y="484" width="26" height="26" rx="3"/>
-      <text x="706" y="498" text-anchor="middle">Raspberry Pi</text>
-      <text class="device-sub" x="706" y="516" text-anchor="middle">Gateway \xB7 RS485</text>
+      <rect class="pi-chip" x="660" y="484" width="26" height="26" rx="3"/>
+      <text x="758" y="498" text-anchor="middle">Raspberry Pi</text>
+      <text class="device-sub" x="758" y="517" text-anchor="middle">Gateway \xB7 RS485</text>
     </g>
   </g>
 
@@ -109151,41 +109154,34 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
     <path class="hch-fog-route dt-route-bypass" d="${ROUTE_EXTRACT_BYPASS}" stroke="url(#${uid}-air-bypass)" stroke-width="24" opacity="0.18"/>
   </g>
 
-  <!-- ==================== 5. SIX ARCHITECTURAL LEADER LINES TO TOP/BOTTOM GEOGRAPHIC CARDS ==================== -->
+  <!-- ==================== 5. FIVE SYMMETRIC ARCHITECTURAL LEADER LINES TO TOP (2) & BOTTOM (3) CARDS ==================== -->
   <g class="dt-leaders" fill="none" stroke-linecap="round" stroke-linejoin="round">
     <!-- Top Left: Extract T3 card (top edge y=50) -> Probe on upper-left extract duct (30,205) -->
-    <path d="M30,52 V205" stroke="#c084fc" stroke-width="2.2" stroke-dasharray="4 4" opacity="0.9"/>
-    <circle cx="30" cy="54" r="3.8" fill="#c084fc"/>
-    ${probeDot(30, 205, "#c084fc", "T3", 22, -28)}
+    <path d="M30,52 V205" stroke="#c084fc" stroke-width="2.4" stroke-dasharray="5 4" opacity="0.92"/>
+    <circle cx="30" cy="54" r="4" fill="#c084fc"/>
+    ${probeDot(30, 205, "#c084fc", "T3", 24, -30)}
 
     <!-- Top Right: Outdoor T1 card (top edge y=50) -> Probe on upper-right rear duct (1010,190) -->
-    <path d="M1010,52 V190" stroke="#38bdf8" stroke-width="2.2" stroke-dasharray="4 4" opacity="0.9"/>
-    <circle cx="1010" cy="54" r="3.8" fill="#38bdf8"/>
-    ${probeDot(1010, 190, "#38bdf8", "T1", -24, -26)}
+    <path d="M1010,52 V190" stroke="#38bdf8" stroke-width="2.4" stroke-dasharray="5 4" opacity="0.92"/>
+    <circle cx="1010" cy="54" r="4" fill="#38bdf8"/>
+    ${probeDot(1010, 190, "#38bdf8", "T1", -28, -28)}
 
-    <!-- Bottom Left Col 1: Supply After Coil T2AH (y=545) -> Probe left of coil (-109,365) -->
-    <path d="M-109,543 V365" stroke="#f97316" stroke-width="2.2" stroke-dasharray="4 4" opacity="0.92"/>
-    <circle cx="-109" cy="541" r="3.8" fill="#f97316"/>
-    ${probeDot(-109, 365, "#f97316", showAfterheat ? "T2AH" : "T2", 26, -26)}
+    <!-- Bottom Left (1/3): Supply After Coil T2AH (y=545) -> Straight up to probe left of coil (-109,365) -->
+    <path d="M-109,543 V365" stroke="#f97316" stroke-width="2.4" stroke-dasharray="5 4" opacity="0.94"/>
+    <circle cx="-109" cy="541" r="4" fill="#f97316"/>
+    ${probeDot(-109, 365, "#f97316", showAfterheat ? "T2AH" : "T2", 30, -28)}
 
-    <!-- Bottom Left Col 2: Afterheat & Valve (y=545) -> Straight up to animated motor valve bottom (57,466) -->
+    <!-- Bottom Center (2/3): Supply Before Coil T2 (y=545, x=320) -> Clean elbow under cabinet corner to probe (144,365) -->
     ${showAfterheat ? `
-    <path d="M57,543 V466" stroke="#fb923c" stroke-width="2.2" stroke-dasharray="4 4" opacity="0.9"/>
-    <circle cx="57" cy="541" r="3.8" fill="#fb923c"/>
-    <circle cx="57" cy="466" r="3.8" fill="#fb923c" stroke="#ffffff" stroke-width="1.3"/>
+    <path d="M320,543 V508 L182,438 H144 V365" stroke="#14b8a6" stroke-width="2.4" stroke-dasharray="5 4" opacity="0.94"/>
+    <circle cx="320" cy="541" r="4" fill="#14b8a6"/>
+    ${probeDot(144, 365, "#14b8a6", "T2", -14, -34)}
     ` : ""}
 
-    <!-- Bottom Left Col 3: Supply Before Coil T2 (y=545) -> Clean architectural elbow to probe (144,365) -->
-    ${showAfterheat ? `
-    <path d="M228,543 V472 L144,424 V365" stroke="#14b8a6" stroke-width="2.2" stroke-dasharray="4 4" opacity="0.92"/>
-    <circle cx="228" cy="541" r="3.8" fill="#14b8a6"/>
-    ${probeDot(144, 365, "#14b8a6", "T2", -12, -32)}
-    ` : ""}
-
-    <!-- Bottom Right: Exhaust T4 card (y=545) -> Probe on lower-right rear duct (1010,350) -->
-    <path d="M1010,543 V350" stroke="#818cf8" stroke-width="2.2" stroke-dasharray="4 4" opacity="0.9"/>
-    <circle cx="1010" cy="541" r="3.8" fill="#818cf8"/>
-    ${probeDot(1010, 350, "#818cf8", "T4", -24, -26)}
+    <!-- Bottom Right (3/3): Exhaust T4 card (y=545) -> Straight up to probe on lower-right rear duct (1010,350) -->
+    <path d="M1010,543 V350" stroke="#818cf8" stroke-width="2.4" stroke-dasharray="5 4" opacity="0.92"/>
+    <circle cx="1010" cy="541" r="4" fill="#818cf8"/>
+    ${probeDot(1010, 350, "#818cf8", "T4", -28, -28)}
   </g>
 </svg>`;
 }
@@ -109371,7 +109367,7 @@ function makeSeeds(count2, spread = 8) {
 var SUPPLY_SEEDS = makeSeeds(42, 7.5);
 var EXTRACT_SEEDS = makeSeeds(42, 7.5);
 function inCenterMedallion(x2, y) {
-  return Math.hypot(x2 - 520, y - 262) < 57;
+  return Math.hypot(x2 - 520, y - 262) < 63;
 }
 function inSolidCore(x2, y) {
   if (x2 < 340 || x2 > 700 || y < 178 || y > 346) return false;
@@ -110300,8 +110296,8 @@ var DANTHERM_STUDIO_CSS = `
   gap: 12px;
 }
 
-.dt-callout-slot.is-top-left { flex: 0 0 34%; min-width: 0; }
-.dt-callout-slot.is-top-right { flex: 0 0 32%; min-width: 0; }
+.dt-callout-slot.is-top-left { flex: 0 0 32.5%; min-width: 0; }
+.dt-callout-slot.is-top-right { flex: 0 0 32.5%; min-width: 0; }
 
 .dt-geo-divider {
   flex: 1 1 auto;
@@ -110348,14 +110344,13 @@ var DANTHERM_STUDIO_CSS = `
 }
 .dt-fluid-canvas { pointer-events: none; }
 
+/* Symmetric 3-column bottom card row (T2AH | T2 | T4) aligning cleanly with top 32.5% columns! */
 .dt-callouts-bot {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
   align-items: stretch;
-  justify-content: space-between;
-  gap: 12px;
 }
-.dt-callout-slot.is-bot-left { flex: 0 0 39%; min-width: 0; }
-.dt-callout-slot.is-bot-right { flex: 0 0 32%; min-width: 0; }
 
 .dt-tcard {
   height: 100%;
@@ -110571,9 +110566,9 @@ var DANTHERM_STUDIO_CSS = `
   stroke-width: 4px;
   stroke-linejoin: round;
 }
-.hch-part-label { fill: #b8cbd6; font-size: 14.5px; font-weight: 700; letter-spacing: 0.01em; }
-.hch-channel-label { fill: #8da6b4; font-size: 13.5px; font-weight: 750; letter-spacing: 0.02em; }
-.hch-core-port { fill: #d3dde2; font-size: 16px; font-weight: 800; opacity: 0.9; }
+.hch-part-label { fill: #d0e1eb; font-size: 18px; font-weight: 750; letter-spacing: 0.01em; }
+.hch-channel-label { fill: #a4bcc9; font-size: 17px; font-weight: 750; letter-spacing: 0.02em; }
+.hch-core-port { fill: #e2ecf2; font-size: 19.5px; font-weight: 850; opacity: 0.94; }
 
 /* Classic 3D-tilted Centrifugal Fans */
 .hch-fan-ring { fill: #0b1821; stroke: #607887; stroke-width: 3; }
@@ -110627,8 +110622,9 @@ var DANTHERM_STUDIO_CSS = `
   transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .dt-valve-arc { transition: stroke-dasharray 0.8s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease; }
-.dt-valve-pct { font-size: 12px; font-weight: 850; fill: #ffffff; font-variant-numeric: tabular-nums; }
-.dt-valve-cap { font-size: 6.4px; font-weight: 800; letter-spacing: 0.1em; fill: #94a3b8; }
+.dt-valve-pct { font-size: 21px; font-weight: 850; fill: #ffffff; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.dt-valve-cap { font-size: 9.2px; font-weight: 800; letter-spacing: 0.1em; fill: #94a3b8; }
+.dt-ah-info-txt { font-size: 14.5px; font-weight: 800; fill: #fed7aa; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
 .dt-valve-pulse-ring { opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
 .dt-stage.is-pulse .dt-valve-pulse-ring { animation: dtValveRipple 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
 
@@ -110638,10 +110634,10 @@ var DANTHERM_STUDIO_CSS = `
 .dt-stage.is-bus-active .hch-bus-core { stroke-dasharray: 4 14; opacity: 0.95; animation: dtBusData 1.1s linear infinite; }
 .hch-bus-joint { fill: #e9b45f; }
 .hch-cable-gland { fill: #1a2a33; stroke: #6f8591; stroke-width: 1.2; }
-.hch-bus-label { fill: #d9b574; font-size: 13.5px; font-weight: 750; letter-spacing: 0.03em; }
-.hch-device .device-body { fill: #0a1822; stroke: #3d6275; stroke-width: 1.4; }
-.hch-device text { fill: #d9e6ec; font-size: 15px; font-weight: 750; }
-.hch-device .device-sub { fill: #a3b9c6; font-size: 12px; font-weight: 650; }
+.hch-bus-label { fill: #e5c384; font-size: 15.5px; font-weight: 800; letter-spacing: 0.02em; }
+.hch-device .device-body { fill: #0a1822; stroke: #3d6275; stroke-width: 1.5; }
+.hch-device text { fill: #e4f0f5; font-size: 17.5px; font-weight: 800; }
+.hch-device .device-sub { fill: #b0c6d3; font-size: 13.5px; font-weight: 650; }
 .hch-pi .pi-board { fill: #123524; stroke: #3fae74; stroke-width: 1.4; }
 .hch-pi .pi-chip { fill: #1d2a30; stroke: #5d7885; }
 .hch-pi .pi-gpio { fill: #d9b574; }
@@ -110703,14 +110699,14 @@ var DANTHERM_STUDIO_CSS = `
   animation: dtFilterHalo 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
-/* SVG Typography & Circular Center Medallion */
-.dt-probe-lbl { font-size: 12.5px; font-weight: 850; letter-spacing: 0.04em; paint-order: stroke; stroke: #08141c; stroke-width: 3.5px; stroke-linejoin: round; }
-.dt-shield-txt { font-size: 11px; font-weight: 800; fill: #ffffff; }
-.dt-hx-pct { font-size: 25px; font-weight: 850; fill: var(--dt-text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.dt-stage.is-bypass-open .dt-hx-pct { font-size: 17px; letter-spacing: 0.05em; fill: #38bdf8; }
-.dt-hx-sub { font-size: 10.2px; font-weight: 750; fill: var(--dt-good); font-variant-numeric: tabular-nums; }
-.dt-stage.is-bypass-open .dt-hx-sub { font-size: 8.4px; fill: #7dd3fc; }
-.dt-hx-micro { font-size: 8.2px; font-weight: 750; letter-spacing: 0.1em; fill: var(--dt-muted); }
+/* Larger, High-Contrast SVG Typography & Circular Center Medallion */
+.dt-probe-lbl { font-size: 17px; font-weight: 850; letter-spacing: 0.03em; paint-order: stroke; stroke: #08141c; stroke-width: 4.5px; stroke-linejoin: round; }
+.dt-shield-txt { font-size: 14px; font-weight: 850; fill: #ffffff; }
+.dt-hx-pct { font-size: 31px; font-weight: 850; fill: var(--dt-text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.dt-stage.is-bypass-open .dt-hx-pct { font-size: 20px; letter-spacing: 0.05em; fill: #38bdf8; }
+.dt-hx-sub { font-size: 13.5px; font-weight: 800; fill: var(--dt-good); font-variant-numeric: tabular-nums; }
+.dt-stage.is-bypass-open .dt-hx-sub { font-size: 10.5px; fill: #7dd3fc; }
+.dt-hx-micro { font-size: 9.8px; font-weight: 800; letter-spacing: 0.1em; fill: var(--dt-muted); }
 
 /* GPU-composited fan rotor rotation & state accents */
 .dt-rotor { will-change: transform; }
@@ -111198,11 +111194,8 @@ var DANTHERM_STUDIO_CSS = `
 @media (max-width: 1120px) {
   .dt-geo-divider { display: none; }
   .dt-callout-slot.is-top-left { flex: 0 0 42%; }
-  .dt-callout-slot.is-top-right { flex: 0 0 38%; }
-  .dt-callout-slot.is-bot-left { flex: 0 0 45%; }
-  .dt-callout-slot.is-bot-right { flex: 0 0 36%; }
-  .dt-trio-cell { padding: 8px 6px; }
-  .dt-trio-val { font-size: clamp(14.5px, 1.8vw, 18px); }
+  .dt-callout-slot.is-top-right { flex: 0 0 42%; }
+  .dt-callouts-bot { gap: 10px; }
   .dt-readbacks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dt-nav-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -111251,7 +111244,7 @@ var DANTHERM_STUDIO_CSS = `
 `;
 
 // src/cards/ha-dantherm-studio-card/ha-dantherm-studio-card.js
-var VERSION69 = "2.7.0";
+var VERSION69 = "2.8.0";
 var CARD_TAG9 = "ha-dantherm-studio-card";
 var STATS_CACHE = /* @__PURE__ */ new Map();
 var EAQI_DA = {
@@ -111563,8 +111556,9 @@ var HaDanthermStudioCard = class extends HTMLElement {
               <canvas class="dt-fluid-canvas" data-el="fluid_canvas" aria-hidden="true"></canvas>
             </div>
             <div class="dt-callouts-bot">
-              <div class="dt-callout-slot is-bot-left" data-slot="ports_house_bot"></div>
-              <div class="dt-callout-slot is-bot-right" data-slot="ports_out_bot"></div>
+              <div class="dt-callout-slot" data-slot="ports_house_after"></div>
+              <div class="dt-callout-slot" data-slot="ports_house_before"></div>
+              <div class="dt-callout-slot" data-slot="ports_out_bot"></div>
             </div>
           </div>
           <div class="dt-readbacks" data-slot="unit_readbacks"></div>
@@ -111909,7 +111903,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
     const chLbl = effBypassMoving ? s.bypass.travel.direction === "opening" ? `Bypass \xB7 \xE5bner ${s.bypass.travel.percent ?? ""} %` : `Bypass \xB7 lukker ${s.bypass.travel.percent ?? ""} %` : effBypassOpen ? "Bypass-kanal \xB7 \xE5ben" : "Bypass-kanal";
     this._setSvgText("bypass_channel_lbl", chLbl);
     const hxRing = stage.querySelector(".dt-hx-ring");
-    const c2 = 2 * Math.PI * 47;
+    const c2 = 2 * Math.PI * 52;
     if (effBypassMoving) {
       const pct7 = s.bypass.travel.percent ?? 50;
       this._setSvgText("hx_eff", `${pct7}%`);
@@ -111942,10 +111936,22 @@ var HaDanthermStudioCard = class extends HTMLElement {
     stage.style.setProperty("--dt-valve-deg", `${(vFrac * 90).toFixed(1)}deg`);
     const vArc = stage.querySelector(".dt-valve-arc");
     if (vArc) {
-      const vc = 2 * Math.PI * 20;
-      vArc.setAttribute("stroke-dasharray", `${(vc * vFrac).toFixed(1)} 140`);
+      const vc = 2 * Math.PI * 29;
+      vArc.setAttribute("stroke-dasharray", `${(vc * vFrac).toFixed(1)} 200`);
       vArc.setAttribute("stroke", vFrac <= 0.01 ? "#475569" : vFrac >= 0.6 ? "#ef4444" : "#f97316");
     }
+    const ahInfoParts = [];
+    if (simBypass) {
+      ahInfoParts.push("Bypass \xE5ben \xB7 Ikke aktiv");
+    } else {
+      if (Number.isFinite(s.afterheat.lift) && s.afterheat.lift > 0.05) ahInfoParts.push(`+${fmt19(s.afterheat.lift, 1)}\xB0`);
+      if (Number.isFinite(s.afterheat.powerW) && s.afterheat.powerW > 0) ahInfoParts.push(`${fmt19(s.afterheat.powerW)} W`);
+      if (Number.isFinite(s.afterheat.waterFlow) && Number.isFinite(s.afterheat.waterReturn)) {
+        ahInfoParts.push(`${fmtDegShort(s.afterheat.waterFlow, 0)}/${fmtDegShort(s.afterheat.waterReturn, 0)}`);
+      }
+      if (!ahInfoParts.length) ahInfoParts.push(s.afterheat.active ? "Eftervarme aktiv" : "Eftervarme standby");
+    }
+    this._setSvgText("afterheat_info", ahInfoParts.join(" \xB7 "));
     this._setSvgText(
       "frost_pin",
       s.afterheat.lock.locked ? `\u2744 L\xC5S \xB7 ${fmtDegShort(s.afterheat.frostSensor, 1)}` : `\u2744 ${fmtDegShort(s.afterheat.frostSensor, 1)}`
@@ -111994,49 +112000,49 @@ var HaDanthermStudioCard = class extends HTMLElement {
           </div>
         </div>`;
     }
-    const lbSlot = this.shadowRoot.querySelector('[data-slot="ports_house_bot"]');
-    if (lbSlot) {
+    const lbAfterSlot = this.shadowRoot.querySelector('[data-slot="ports_house_after"]');
+    if (lbAfterSlot) {
       const showAh = this._config?.afterheat !== false;
-      const ah2 = s.afterheat;
-      if (showAh) {
-        const ahMain = simBypass ? "Bypass" : Number.isFinite(vPct) ? `${fmt19(vPct, 1)}%` : ah2.active ? "Aktiv" : "Standby";
-        const ahSub = simBypass ? "Ikke aktiv" : Number.isFinite(ah2.lift) ? `+${fmt19(ah2.lift, 1)}\xB0${Number.isFinite(ah2.powerW) ? ` \xB7 ${fmt19(ah2.powerW)} W` : ""}` : Number.isFinite(ah2.waterFlow) ? `Vand ${fmtDegShort(ah2.waterFlow, 0)}` : "Vandflade";
-        lbSlot.innerHTML = `
-          <div class="dt-tcard dt-tcard-trio">
-            <div class="dt-trio-cell is-hot" style="--tc-accent:${simBypass ? "#38bdf8" : "#f97316"}" data-entity-slot="supply_temperature">
-              <div class="dt-trio-lbl"><i class="dt-tcard-dot"></i><span>Ind \xB7 <b>T2AH</b></span></div>
-              <div class="dt-trio-val">${fmtDeg(tSup, 1)}</div>
-              <div class="dt-trio-sub">\u2190 Efter flade</div>
-            </div>
-            <div class="dt-trio-cell is-mid" style="--tc-accent:#fb923c" data-entity-slot="${ah2.valveEntity ? "afterheat_valve" : "afterheat_climate"}">
-              <div class="dt-trio-lbl"><i class="dt-tcard-dot"></i><span>Eftervarme</span></div>
-              <div class="dt-trio-val">${ah2.pulseActive && !simBypass ? `<i class="dt-pulse-dot"></i>` : ""}${esc38(ahMain)}</div>
-              <div class="dt-trio-sub">${esc38(ahSub)}</div>
-            </div>
-            <div class="dt-trio-cell" style="--tc-accent:#14b8a6" data-entity-slot="afterheat_before">
-              <div class="dt-trio-lbl"><i class="dt-tcard-dot"></i><span>F\xF8r \xB7 <b>T2</b></span></div>
-              <div class="dt-trio-val">${fmtDeg(tBef, 1)}</div>
-              <div class="dt-trio-sub">Fra veksler</div>
-            </div>
-          </div>`;
-      } else {
-        lbSlot.innerHTML = `
-          <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#14b8a6" data-entity-slot="supply_temperature">
-            <div class="dt-tcard-head">
-              <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Indbl\xE6sning \xB7 <b>T2</b></span>
-              <span class="dt-tcard-dir">\u2190 Ind i huset</span>
-            </div>
-            <div class="dt-tcard-body">
-              <div class="dt-tcard-val">${fmtDeg(tSup, 1)}</div>
-              <div class="dt-tcard-meta">
-                <div class="dt-tcard-sub">${simBypass ? "Bypass \xE5ben \xB7 direkte udeluft" : "Forvarmet frisk luft til huset"}</div>
-                <div class="dt-tcard-pills">
-                  ${Number.isFinite(s.health.filter) ? `<span class="dt-tcard-pill" data-entity-slot="filter_life">Filter ${fmt19(s.health.filter)}%</span>` : ""}
-                </div>
+      const liftLine = !simBypass && Number.isFinite(s.afterheat.lift) ? `Efter flade \xB7 <b>+${fmt19(s.afterheat.lift, 1)} \xB0C</b>` : simBypass ? "Bypass \xE5ben \xB7 direkte udeluft" : "Frisk luft ind i huset";
+      lbAfterSlot.innerHTML = `
+        <div class="dt-tcard dt-tcard-wide" style="--tc-accent:${simBypass ? "#38bdf8" : "#f97316"}" data-entity-slot="supply_temperature">
+          <div class="dt-tcard-head">
+            <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Indbl\xE6sning \xB7 <b>${showAh ? "T2AH" : "T2"}</b></span>
+            <span class="dt-tcard-dir">\u2190 Ind i huset</span>
+          </div>
+          <div class="dt-tcard-body">
+            <div class="dt-tcard-val">${fmtDeg(tSup, 1)}</div>
+            <div class="dt-tcard-meta">
+              <div class="dt-tcard-sub">${liftLine}</div>
+              <div class="dt-tcard-pills">
+                ${!simBypass && Number.isFinite(s.afterheat.powerW) ? `<span class="dt-tcard-pill" data-entity-slot="afterheat_power">${fmt19(s.afterheat.powerW)} W</span>` : ""}
+                ${Number.isFinite(s.health.filter) ? `<span class="dt-tcard-pill" data-entity-slot="filter_life">Filter ${fmt19(s.health.filter)}%</span>` : ""}
               </div>
             </div>
-          </div>`;
-      }
+          </div>
+        </div>`;
+    }
+    const lbBeforeSlot = this.shadowRoot.querySelector('[data-slot="ports_house_before"]');
+    if (lbBeforeSlot) {
+      const showAh = this._config?.afterheat !== false;
+      const hxLift = Number.isFinite(tBef) && Number.isFinite(tOut) ? Math.max(0, tBef - tOut) : NaN;
+      lbBeforeSlot.innerHTML = showAh ? `
+        <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#14b8a6" data-entity-slot="afterheat_before">
+          <div class="dt-tcard-head">
+            <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>F\xF8r eftervarme \xB7 <b>T2</b></span>
+            <span class="dt-tcard-dir">Efter veksler</span>
+          </div>
+          <div class="dt-tcard-body">
+            <div class="dt-tcard-val">${fmtDeg(tBef, 1)}</div>
+            <div class="dt-tcard-meta">
+              <div class="dt-tcard-sub">${simBypass ? "Bypass \xE5ben \xB7 ingen genvinding" : Number.isFinite(hxLift) ? `H\xE6vet <b>+${fmt19(hxLift, 1)} \xB0C</b> i veksler` : "Fra varmeveksler (P2)"}</div>
+              <div class="dt-tcard-pills">
+                ${Number.isFinite(s.recovery.efficiency) && !simBypass ? `<span class="dt-tcard-pill" data-entity-slot="supply_recovery">Genv. ${fmt19(s.recovery.efficiency, 0)}%</span>` : ""}
+                ${Number.isFinite(s.recovery.recoveredW) && !simBypass ? `<span class="dt-tcard-pill" data-entity-slot="recovered_heat">${fmt19(s.recovery.recoveredW)} W</span>` : ""}
+              </div>
+            </div>
+          </div>
+        </div>` : "";
     }
     const rbOutSlot = this.shadowRoot.querySelector('[data-slot="ports_out_bot"]');
     if (rbOutSlot) {
