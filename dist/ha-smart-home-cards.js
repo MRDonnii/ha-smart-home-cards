@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.490 */
+/* MRDonnii Smart Home Cards v0.5.491 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -108826,7 +108826,19 @@ function classicExchanger(uid) {
     <g class="hch-exchanger dt-hx-shell">
       ${sides}
       ${edges}
+      <!-- Classic brushed metallic exchanger base -->
       <polygon class="hch-exchanger-face" points="${CORE_POINTS}" fill="url(#${uid}-exchangerMetal)"/>
+      <!-- Live 4-port Thermal Heat Map clipped cleanly to the hexagonal core -->
+      <g class="hch-heatmap-layer" clip-path="url(#${uid}-coreClip)">
+        <rect x="338" y="176" width="364" height="172" fill="url(#${uid}-hm-base)" opacity="0.62"/>
+        <ellipse cx="426" cy="210" rx="145" ry="96" fill="url(#${uid}-hm-p3)"/>
+        <ellipse cx="614" cy="210" rx="145" ry="96" fill="url(#${uid}-hm-p1)"/>
+        <ellipse cx="426" cy="316" rx="145" ry="96" fill="url(#${uid}-hm-p2)"/>
+        <ellipse cx="614" cy="316" rx="145" ry="96" fill="url(#${uid}-hm-p4)"/>
+        <!-- Crisp specular diagonal glass sheen over the heat map -->
+        <polygon points="420,178 532,178 446,346 340,262" fill="rgba(255,255,255,0.10)"/>
+      </g>
+      <!-- Counter-flow metal plates drawn ON TOP of the heat map so texture stays sharp -->
       <g clip-path="url(#${uid}-coreClip)">${frontPlates}</g>
     </g>`;
 }
@@ -108914,6 +108926,33 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
       <stop offset="0%" stop-color="#fb923c" stop-opacity="0.38"/>
       <stop offset="65%" stop-color="#f97316" stop-opacity="0.1"/>
       <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Live 4-Port Thermal Heat Map Gradients for the Heat Exchanger Core -->
+    <linearGradient id="${uid}-hm-base" x1="0" y1="0.2" x2="1" y2="0.8">
+      <stop data-grad-stop="hm-base-l" offset="0%" stop-color="#f43f5e"/>
+      <stop data-grad-stop="hm-base-m" offset="48%" stop-color="#f59e0b"/>
+      <stop data-grad-stop="hm-base-r" offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+    <radialGradient id="${uid}-hm-p3" cx="50%" cy="50%" r="55%">
+      <stop data-grad-stop="hm-p3" offset="0%" stop-color="#f43f5e" stop-opacity="0.92"/>
+      <stop data-grad-stop="hm-p3-mid" offset="58%" stop-color="#f43f5e" stop-opacity="0.35"/>
+      <stop data-grad-stop="hm-p3-end" offset="100%" stop-color="#f43f5e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="${uid}-hm-p1" cx="50%" cy="50%" r="55%">
+      <stop data-grad-stop="hm-p1" offset="0%" stop-color="#38bdf8" stop-opacity="0.92"/>
+      <stop data-grad-stop="hm-p1-mid" offset="58%" stop-color="#38bdf8" stop-opacity="0.35"/>
+      <stop data-grad-stop="hm-p1-end" offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="${uid}-hm-p2" cx="50%" cy="50%" r="55%">
+      <stop data-grad-stop="hm-p2" offset="0%" stop-color="#fb923c" stop-opacity="0.88"/>
+      <stop data-grad-stop="hm-p2-mid" offset="58%" stop-color="#fb923c" stop-opacity="0.32"/>
+      <stop data-grad-stop="hm-p2-end" offset="100%" stop-color="#fb923c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="${uid}-hm-p4" cx="50%" cy="50%" r="55%">
+      <stop data-grad-stop="hm-p4" offset="0%" stop-color="#6366f1" stop-opacity="0.88"/>
+      <stop data-grad-stop="hm-p4-mid" offset="58%" stop-color="#6366f1" stop-opacity="0.32"/>
+      <stop data-grad-stop="hm-p4-end" offset="100%" stop-color="#6366f1" stop-opacity="0"/>
     </radialGradient>
 
     <pattern id="${uid}-filterMesh" width="8" height="8" patternUnits="userSpaceOnUse">
@@ -109036,7 +109075,7 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
   ${ductCollar(164, 205, uid)}
   ${ductCollar(164, 365, uid)}
 
-  <!-- ==================== 2. AUTHENTIC EXTERNAL AFTERHEAT COIL (HAC1) ==================== -->
+  <!-- ==================== 2. AUTHENTIC EXTERNAL AFTERHEAT COIL (HAC1) + ANIMATED MOTOR VALVE ==================== -->
   ${showAfterheat ? `
   <g class="hch-external-coil" transform="translate(57 365)">
     <circle class="dt-heat-aura" cx="0" cy="0" r="72" fill="url(#${uid}-heat-glow)"/>
@@ -109044,9 +109083,32 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
       <rect class="coil-case" x="-48" y="-68" width="96" height="136" rx="12"/>
       <rect class="coil-duct" x="-61" y="-48" width="122" height="96" rx="20"/>
       ${coilPipes}
-      <circle class="water-port" cx="34" cy="-75" r="5"/>
-      <circle class="water-port" cx="-34" cy="75" r="5"/>
+      <!-- Subtle hot feed (left) & cold return (right) water manifold pipes feeding the animated valve -->
+      <path d="M-30,68 V74 Q-30,82 -20,82 H-14" fill="none" stroke="#ef4444" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+      <path d="M30,68 V74 Q30,82 20,82 H14" fill="none" stroke="#3b82f6" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+      <circle class="water-port" cx="34" cy="-75" r="4.5"/>
     </g>
+
+    <!-- Animated Motor Valve with live opening % ring, rotating mechanical port vane & Shelly pulse halo! -->
+    <g class="dt-ah-valve" data-entity-slot="afterheat_valve" transform="translate(0, 74)" style="cursor:pointer">
+      <title>Eftervarme-ventil \u2013 tryk for historik</title>
+      <!-- Breathing Shelly regulation pulse halo -->
+      <circle class="dt-valve-pulse-ring" cx="0" cy="0" r="28" fill="none" stroke="#fb923c" stroke-width="2.4"/>
+      <!-- Precision dark anodized valve body -->
+      <circle cx="0" cy="2" r="24" fill="rgba(2,6,23,0.48)"/>
+      <circle class="dt-valve-body" cx="0" cy="0" r="24" fill="#0b1824" stroke="#64748b" stroke-width="1.6"/>
+      <!-- Mechanical rotating valve port bar behind the readout (0 deg closed -> 90 deg open!) -->
+      <g class="dt-valve-vane">
+        <rect x="-15" y="-2.6" width="30" height="5.2" rx="2.6" fill="rgba(251,146,60,0.34)" stroke="rgba(251,146,60,0.55)" stroke-width="0.9"/>
+      </g>
+      <!-- Live opening percentage gauge track + glowing progress arc (r = 20, C = 125.66) -->
+      <circle cx="0" cy="0" r="20" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="3.6"/>
+      <circle class="dt-valve-arc" cx="0" cy="0" r="20" fill="none" stroke="#f97316" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="0 140" transform="rotate(-90)"/>
+      <!-- Crisp percentage readout -->
+      <text class="dt-valve-pct" data-svg-text="valve_mini" x="0" y="4" text-anchor="middle">\u2014%</text>
+      <text class="dt-valve-cap" x="0" y="13.5" text-anchor="middle">VENTIL</text>
+    </g>
+
     <!-- Frost Shield cleanly above external coil -->
     <g class="dt-frost-shield" data-entity-slot="afterheat_frost" transform="translate(0, -104)" style="cursor:pointer">
       <rect x="-44" y="0" width="88" height="22" rx="11" fill="rgba(14,165,233,0.92)" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
@@ -109106,11 +109168,11 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
     <circle cx="-109" cy="541" r="3.8" fill="#f97316"/>
     ${probeDot(-109, 365, "#f97316", showAfterheat ? "T2AH" : "T2", 26, -26)}
 
-    <!-- Bottom Left Col 2: Afterheat & Valve (y=545) -> Straight up to external coil bottom (57,438) -->
+    <!-- Bottom Left Col 2: Afterheat & Valve (y=545) -> Straight up to animated motor valve bottom (57,466) -->
     ${showAfterheat ? `
-    <path d="M57,543 V438" stroke="#fb923c" stroke-width="2.2" stroke-dasharray="4 4" opacity="0.9"/>
+    <path d="M57,543 V466" stroke="#fb923c" stroke-width="2.2" stroke-dasharray="4 4" opacity="0.9"/>
     <circle cx="57" cy="541" r="3.8" fill="#fb923c"/>
-    <circle cx="57" cy="438" r="4" fill="#fb923c" stroke="#ffffff" stroke-width="1.4"/>
+    <circle cx="57" cy="466" r="3.8" fill="#fb923c" stroke="#ffffff" stroke-width="1.3"/>
     ` : ""}
 
     <!-- Bottom Left Col 3: Supply Before Coil T2 (y=545) -> Clean architectural elbow to probe (144,365) -->
@@ -109242,31 +109304,6 @@ function buildSplineTable(pts, stepsPerSeg = 16) {
   raw.push(pts[n2 - 1]);
   return toArcTable(raw);
 }
-function buildExternalCoilTables() {
-  const cx = 57;
-  const cy = 365;
-  const offsets = [-27, -14, -1, 12, 25];
-  const cubic = (p0, p12, p212, p3, t) => {
-    const m = 1 - t;
-    return [
-      m * m * m * p0[0] + 3 * m * m * t * p12[0] + 3 * m * t * t * p212[0] + t * t * t * p3[0],
-      m * m * m * p0[1] + 3 * m * m * t * p12[1] + 3 * m * t * t * p212[1] + t * t * t * p3[1]
-    ];
-  };
-  return offsets.map((o) => {
-    const raw = [];
-    const a0 = [cx + o, cy - 42];
-    const a12 = [cx + o - 12, cy - 24];
-    const a2 = [cx + o + 12, cy - 8];
-    const a3 = [cx + o, cy + 10];
-    const b1 = [cx + o - 12, cy + 27];
-    const b2 = [cx + o + 12, cy + 36];
-    const b3 = [cx + o, cy + 43];
-    for (let i = 0; i < 16; i += 1) raw.push(cubic(a0, a12, a2, a3, i / 16));
-    for (let i = 0; i <= 14; i += 1) raw.push(cubic(a3, b1, b2, b3, i / 14));
-    return toArcTable(raw);
-  });
-}
 function sampleAt(table, u2) {
   const target2 = clamp8(u2, 0, 1) * table.total;
   const d = table.dists;
@@ -109318,7 +109355,6 @@ function lerpColor(stops, u2) {
 var SPLINE_SUPPLY = buildSplineTable(PTS_SUPPLY, 16);
 var SPLINE_EXT_CORE = buildSplineTable(PTS_EXTRACT_CORE, 16);
 var SPLINE_EXT_BYP = buildSplineTable(PTS_EXTRACT_BYPASS, 14);
-var COIL_TUBES = buildExternalCoilTables();
 function makeSeeds(count2, spread = 8) {
   const out = [];
   for (let i = 0; i < count2; i += 1) {
@@ -109515,30 +109551,6 @@ var DanthermFluidEngine = class {
       ctx.fill();
     }
   }
-  _drawExternalCoilWater() {
-    const s = this._state;
-    if (!s.heating) return;
-    const ctx = this.ctx;
-    const t = this._time;
-    const intensity = 0.5 + 0.5 * s.heatIntensity;
-    for (let c2 = 0; c2 < COIL_TUBES.length; c2 += 1) {
-      const tube = COIL_TUBES[c2];
-      for (let k = 0; k < 3; k += 1) {
-        const u2 = ((t * 0.42 + k / 3 + c2 * 0.17) % 1 + 1) % 1;
-        const p = sampleAt(tube, u2);
-        const edgeFade = Math.min(1, u2 * 10, (1 - u2) * 10);
-        const rgb = lerpColor(s.waterStops, u2);
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 3.8, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(0.36 * intensity * edgeFade).toFixed(3)})`;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 1.7, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255,255,255,${(0.92 * intensity * edgeFade).toFixed(3)})`;
-        ctx.fill();
-      }
-    }
-  }
   _renderFrame() {
     const ctx = this.ctx;
     const s = this._state;
@@ -109562,7 +109574,6 @@ var DanthermFluidEngine = class {
       ctx.arc(520, 262, 92, 0, Math.PI * 2);
       ctx.fill();
     }
-    this._drawExternalCoilWater();
     ctx.restore();
   }
   destroy() {
@@ -110578,15 +110589,16 @@ var DANTHERM_STUDIO_CSS = `
 .hch-fan-rotor path { fill: #68bcf0; stroke: #a8ddff; stroke-width: 0.7; stroke-linejoin: round; opacity: 0.9; }
 .dt-stage.is-stopped .hch-fan-rotor { opacity: 0.45; }
 
-/* Classic 3D Hexagonal Heat Exchanger */
+/* Classic 3D Hexagonal Heat Exchanger + Live 4-Port Thermal Heat Map */
 .hch-exchanger { transition: opacity 0.8s ease; }
 .hch-exchanger polygon { stroke: #9aa9b1; stroke-width: 2; stroke-linejoin: round; }
-.hch-exchanger path { stroke: #c2ccd1; stroke-width: 1.3; opacity: 0.54; }
+.hch-exchanger path { stroke: #d8e2e8; stroke-width: 1.3; opacity: 0.48; }
 .hch-exchanger .core-face-top { fill: #7d8d95; }
 .hch-exchanger .core-face-side { fill: #34464f; }
 .hch-exchanger .core-plate-edge { opacity: 0.42; }
-.dt-stage.is-bypass-open:not(.is-xray) .hch-exchanger { opacity: 0.38; }
-.dt-stage.is-xray .hch-exchanger { opacity: 0.2; }
+.hch-heatmap-layer { opacity: var(--dt-hx-heat-op, 0.82); transition: opacity 2.2s ease-in-out; }
+.dt-stage.is-bypass-open:not(.is-xray) .hch-exchanger { opacity: 0.46; }
+.dt-stage.is-xray .hch-exchanger { opacity: 0.24; }
 
 /* Classic Rear Perspective Ducts & Left Duct Collars */
 .hch-rear-duct-body { stroke: #6f8591; stroke-width: 1.4; }
@@ -110598,7 +110610,7 @@ var DANTHERM_STUDIO_CSS = `
 .hch-duct-collar .hch-duct-rim { stroke: #8ba0ad; stroke-width: 2.4; }
 .hch-duct-collar .hch-duct-inner { fill: #07131a; stroke: #3b5260; stroke-width: 1.6; }
 
-/* Classic External Afterheat Coil (HAC1) */
+/* Classic External Afterheat Coil (HAC1) + Animated Motor Valve */
 .hch-external-coil .coil-case { fill: #172a35; stroke: #607987; stroke-width: 2; }
 .hch-external-coil .coil-duct { fill: #0a1821; stroke: #3f5a69; stroke-width: 2; }
 .hch-external-coil .coil-pipe { fill: none; stroke: #80614a; stroke-width: 3.2; transition: stroke 0.5s ease; }
@@ -110607,6 +110619,18 @@ var DANTHERM_STUDIO_CSS = `
 .hch-lockout-badge[hidden] { display: none; }
 .hch-lockout-badge rect { fill: rgba(40, 26, 8, 0.92); stroke: #e9a54a; stroke-width: 1.3; }
 .hch-lockout-badge text { fill: #ffd08a; font-size: 13.5px; font-weight: 800; }
+
+.dt-valve-body { transition: stroke 0.4s ease; }
+.dt-stage.is-heating .dt-valve-body { stroke: #fb923c; }
+.dt-valve-vane {
+  transform: rotate(var(--dt-valve-deg, 0deg));
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dt-valve-arc { transition: stroke-dasharray 0.8s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease; }
+.dt-valve-pct { font-size: 12px; font-weight: 850; fill: #ffffff; font-variant-numeric: tabular-nums; }
+.dt-valve-cap { font-size: 6.4px; font-weight: 800; letter-spacing: 0.1em; fill: #94a3b8; }
+.dt-valve-pulse-ring { opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+.dt-stage.is-pulse .dt-valve-pulse-ring { animation: dtValveRipple 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
 
 /* Classic RS485 / Modbus Wiring, HAC1 & Raspberry Pi */
 .hch-bus-cable { fill: none; stroke: #2b3d48; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
@@ -111158,6 +111182,7 @@ var DANTHERM_STUDIO_CSS = `
 @keyframes dtFlame { 0% { transform: scaleY(0.94) rotate(-1.5deg); } 100% { transform: scaleY(1.06) rotate(1.5deg); } }
 @keyframes dtFilterPulseFill { 0%, 100% { fill: #b91c1c; } 50% { fill: #ef4444; } }
 @keyframes dtFilterPulseOpacity { 0%, 100% { opacity: 0.42; } 50% { opacity: 0.85; } }
+@keyframes dtValveRipple { 0% { transform: scale(0.86); opacity: 0.85; } 100% { transform: scale(1.36); opacity: 0; } }
 @keyframes dtFilterHalo {
   0% { opacity: 0.92; transform: scale(0.94); }
   70% { opacity: 0.15; transform: scale(1.16); }
@@ -111226,7 +111251,7 @@ var DANTHERM_STUDIO_CSS = `
 `;
 
 // src/cards/ha-dantherm-studio-card/ha-dantherm-studio-card.js
-var VERSION69 = "2.6.0";
+var VERSION69 = "2.7.0";
 var CARD_TAG9 = "ha-dantherm-studio-card";
 var STATS_CACHE = /* @__PURE__ */ new Map();
 var EAQI_DA = {
@@ -111815,6 +111840,27 @@ var HaDanthermStudioCard = class extends HTMLElement {
     setStop("hx-1", effBypassOpen ? cOut : cBef);
     setStop("hx-2", effBypassOpen ? cOut : cExt);
     setStop("hx-3", effBypassOpen ? cOut : cSup);
+    const hmP3 = effBypassOpen ? cOut : cExt;
+    const hmP1 = cOut;
+    const hmP2 = effBypassOpen ? cOut : cBef;
+    const hmP4 = effBypassOpen ? cOut : cExh;
+    const setHm = (key2, col) => {
+      setStop(key2, col);
+      setStop(`${key2}-mid`, col);
+      setStop(`${key2}-end`, col);
+    };
+    setHm("hm-p3", hmP3);
+    setHm("hm-p1", hmP1);
+    setHm("hm-p2", hmP2);
+    setHm("hm-p4", hmP4);
+    setStop("hm-base-l", effBypassOpen ? cOut : cExt);
+    setStop("hm-base-m", effBypassOpen ? cOut : cBef);
+    setStop("hm-base-r", cOut);
+    const dtSpread = Number.isFinite(tExt) && Number.isFinite(tOut) ? Math.abs(tExt - tOut) : 12;
+    const effFactor = Number.isFinite(s.recovery.efficiency) ? clamp8(s.recovery.efficiency / 100, 0.25, 1) : 0.78;
+    const spreadFactor = clamp8(dtSpread / 14, 0.32, 1);
+    const heatMapOp = effBypassOpen ? 0.26 : clamp8(0.36 + effFactor * spreadFactor * 0.56, 0.36, 0.94);
+    stage.style.setProperty("--dt-hx-heat-op", heatMapOp.toFixed(2));
     setStop("w-flow", wp.flow);
     setStop("w-mid", wp.mid);
     setStop("w-ret", wp.ret);
@@ -111890,8 +111936,16 @@ var HaDanthermStudioCard = class extends HTMLElement {
         hxRing.setAttribute("stroke-dasharray", `${(c2 * clamp8((s.recovery.efficiency || 0) / 100, 0, 1)).toFixed(1)} 300`);
       }
     }
-    const vPct = s.afterheat.valvePercent;
-    this._setSvgText("valve_mini", Number.isFinite(vPct) ? `${fmt19(vPct, 0)}%` : "\u2014");
+    const vPct = simBypass ? 0 : s.afterheat.valvePercent;
+    const vFrac = Number.isFinite(vPct) ? clamp8(vPct / 100, 0, 1) : s.afterheat.active && !simBypass ? 0.35 : 0;
+    this._setSvgText("valve_mini", Number.isFinite(vPct) ? `${fmt19(vPct, 0)}%` : s.afterheat.active && !simBypass ? "P\xC5" : "0%");
+    stage.style.setProperty("--dt-valve-deg", `${(vFrac * 90).toFixed(1)}deg`);
+    const vArc = stage.querySelector(".dt-valve-arc");
+    if (vArc) {
+      const vc = 2 * Math.PI * 20;
+      vArc.setAttribute("stroke-dasharray", `${(vc * vFrac).toFixed(1)} 140`);
+      vArc.setAttribute("stroke", vFrac <= 0.01 ? "#475569" : vFrac >= 0.6 ? "#ef4444" : "#f97316");
+    }
     this._setSvgText(
       "frost_pin",
       s.afterheat.lock.locked ? `\u2744 L\xC5S \xB7 ${fmtDegShort(s.afterheat.frostSensor, 1)}` : `\u2744 ${fmtDegShort(s.afterheat.frostSensor, 1)}`

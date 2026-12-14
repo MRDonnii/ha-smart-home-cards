@@ -130,7 +130,19 @@ function classicExchanger(uid) {
     <g class="hch-exchanger dt-hx-shell">
       ${sides}
       ${edges}
+      <!-- Classic brushed metallic exchanger base -->
       <polygon class="hch-exchanger-face" points="${CORE_POINTS}" fill="url(#${uid}-exchangerMetal)"/>
+      <!-- Live 4-port Thermal Heat Map clipped cleanly to the hexagonal core -->
+      <g class="hch-heatmap-layer" clip-path="url(#${uid}-coreClip)">
+        <rect x="338" y="176" width="364" height="172" fill="url(#${uid}-hm-base)" opacity="0.62"/>
+        <ellipse cx="426" cy="210" rx="145" ry="96" fill="url(#${uid}-hm-p3)"/>
+        <ellipse cx="614" cy="210" rx="145" ry="96" fill="url(#${uid}-hm-p1)"/>
+        <ellipse cx="426" cy="316" rx="145" ry="96" fill="url(#${uid}-hm-p2)"/>
+        <ellipse cx="614" cy="316" rx="145" ry="96" fill="url(#${uid}-hm-p4)"/>
+        <!-- Crisp specular diagonal glass sheen over the heat map -->
+        <polygon points="420,178 532,178 446,346 340,262" fill="rgba(255,255,255,0.10)"/>
+      </g>
+      <!-- Counter-flow metal plates drawn ON TOP of the heat map so texture stays sharp -->
       <g clip-path="url(#${uid}-coreClip)">${frontPlates}</g>
     </g>`;
 }
@@ -230,6 +242,33 @@ export function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
       <stop offset="0%" stop-color="#fb923c" stop-opacity="0.38"/>
       <stop offset="65%" stop-color="#f97316" stop-opacity="0.1"/>
       <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Live 4-Port Thermal Heat Map Gradients for the Heat Exchanger Core -->
+    <linearGradient id="${uid}-hm-base" x1="0" y1="0.2" x2="1" y2="0.8">
+      <stop data-grad-stop="hm-base-l" offset="0%" stop-color="#f43f5e"/>
+      <stop data-grad-stop="hm-base-m" offset="48%" stop-color="#f59e0b"/>
+      <stop data-grad-stop="hm-base-r" offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+    <radialGradient id="${uid}-hm-p3" cx="50%" cy="50%" r="55%">
+      <stop data-grad-stop="hm-p3" offset="0%" stop-color="#f43f5e" stop-opacity="0.92"/>
+      <stop data-grad-stop="hm-p3-mid" offset="58%" stop-color="#f43f5e" stop-opacity="0.35"/>
+      <stop data-grad-stop="hm-p3-end" offset="100%" stop-color="#f43f5e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="${uid}-hm-p1" cx="50%" cy="50%" r="55%">
+      <stop data-grad-stop="hm-p1" offset="0%" stop-color="#38bdf8" stop-opacity="0.92"/>
+      <stop data-grad-stop="hm-p1-mid" offset="58%" stop-color="#38bdf8" stop-opacity="0.35"/>
+      <stop data-grad-stop="hm-p1-end" offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="${uid}-hm-p2" cx="50%" cy="50%" r="55%">
+      <stop data-grad-stop="hm-p2" offset="0%" stop-color="#fb923c" stop-opacity="0.88"/>
+      <stop data-grad-stop="hm-p2-mid" offset="58%" stop-color="#fb923c" stop-opacity="0.32"/>
+      <stop data-grad-stop="hm-p2-end" offset="100%" stop-color="#fb923c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="${uid}-hm-p4" cx="50%" cy="50%" r="55%">
+      <stop data-grad-stop="hm-p4" offset="0%" stop-color="#6366f1" stop-opacity="0.88"/>
+      <stop data-grad-stop="hm-p4-mid" offset="58%" stop-color="#6366f1" stop-opacity="0.32"/>
+      <stop data-grad-stop="hm-p4-end" offset="100%" stop-color="#6366f1" stop-opacity="0"/>
     </radialGradient>
 
     <pattern id="${uid}-filterMesh" width="8" height="8" patternUnits="userSpaceOnUse">
@@ -352,7 +391,7 @@ export function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
   ${ductCollar(164, 205, uid)}
   ${ductCollar(164, 365, uid)}
 
-  <!-- ==================== 2. AUTHENTIC EXTERNAL AFTERHEAT COIL (HAC1) ==================== -->
+  <!-- ==================== 2. AUTHENTIC EXTERNAL AFTERHEAT COIL (HAC1) + ANIMATED MOTOR VALVE ==================== -->
   ${showAfterheat ? `
   <g class="hch-external-coil" transform="translate(57 365)">
     <circle class="dt-heat-aura" cx="0" cy="0" r="72" fill="url(#${uid}-heat-glow)"/>
@@ -360,9 +399,32 @@ export function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
       <rect class="coil-case" x="-48" y="-68" width="96" height="136" rx="12"/>
       <rect class="coil-duct" x="-61" y="-48" width="122" height="96" rx="20"/>
       ${coilPipes}
-      <circle class="water-port" cx="34" cy="-75" r="5"/>
-      <circle class="water-port" cx="-34" cy="75" r="5"/>
+      <!-- Subtle hot feed (left) & cold return (right) water manifold pipes feeding the animated valve -->
+      <path d="M-30,68 V74 Q-30,82 -20,82 H-14" fill="none" stroke="#ef4444" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+      <path d="M30,68 V74 Q30,82 20,82 H14" fill="none" stroke="#3b82f6" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+      <circle class="water-port" cx="34" cy="-75" r="4.5"/>
     </g>
+
+    <!-- Animated Motor Valve with live opening % ring, rotating mechanical port vane & Shelly pulse halo! -->
+    <g class="dt-ah-valve" data-entity-slot="afterheat_valve" transform="translate(0, 74)" style="cursor:pointer">
+      <title>Eftervarme-ventil – tryk for historik</title>
+      <!-- Breathing Shelly regulation pulse halo -->
+      <circle class="dt-valve-pulse-ring" cx="0" cy="0" r="28" fill="none" stroke="#fb923c" stroke-width="2.4"/>
+      <!-- Precision dark anodized valve body -->
+      <circle cx="0" cy="2" r="24" fill="rgba(2,6,23,0.48)"/>
+      <circle class="dt-valve-body" cx="0" cy="0" r="24" fill="#0b1824" stroke="#64748b" stroke-width="1.6"/>
+      <!-- Mechanical rotating valve port bar behind the readout (0 deg closed -> 90 deg open!) -->
+      <g class="dt-valve-vane">
+        <rect x="-15" y="-2.6" width="30" height="5.2" rx="2.6" fill="rgba(251,146,60,0.34)" stroke="rgba(251,146,60,0.55)" stroke-width="0.9"/>
+      </g>
+      <!-- Live opening percentage gauge track + glowing progress arc (r = 20, C = 125.66) -->
+      <circle cx="0" cy="0" r="20" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="3.6"/>
+      <circle class="dt-valve-arc" cx="0" cy="0" r="20" fill="none" stroke="#f97316" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="0 140" transform="rotate(-90)"/>
+      <!-- Crisp percentage readout -->
+      <text class="dt-valve-pct" data-svg-text="valve_mini" x="0" y="4" text-anchor="middle">—%</text>
+      <text class="dt-valve-cap" x="0" y="13.5" text-anchor="middle">VENTIL</text>
+    </g>
+
     <!-- Frost Shield cleanly above external coil -->
     <g class="dt-frost-shield" data-entity-slot="afterheat_frost" transform="translate(0, -104)" style="cursor:pointer">
       <rect x="-44" y="0" width="88" height="22" rx="11" fill="rgba(14,165,233,0.92)" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
@@ -422,11 +484,11 @@ export function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
     <circle cx="-109" cy="541" r="3.8" fill="#f97316"/>
     ${probeDot(-109, 365, "#f97316", showAfterheat ? "T2AH" : "T2", 26, -26)}
 
-    <!-- Bottom Left Col 2: Afterheat & Valve (y=545) -> Straight up to external coil bottom (57,438) -->
+    <!-- Bottom Left Col 2: Afterheat & Valve (y=545) -> Straight up to animated motor valve bottom (57,466) -->
     ${showAfterheat ? `
-    <path d="M57,543 V438" stroke="#fb923c" stroke-width="2.2" stroke-dasharray="4 4" opacity="0.9"/>
+    <path d="M57,543 V466" stroke="#fb923c" stroke-width="2.2" stroke-dasharray="4 4" opacity="0.9"/>
     <circle cx="57" cy="541" r="3.8" fill="#fb923c"/>
-    <circle cx="57" cy="438" r="4" fill="#fb923c" stroke="#ffffff" stroke-width="1.4"/>
+    <circle cx="57" cy="466" r="3.8" fill="#fb923c" stroke="#ffffff" stroke-width="1.3"/>
     ` : ""}
 
     <!-- Bottom Left Col 3: Supply Before Coil T2 (y=545) -> Clean architectural elbow to probe (144,365) -->

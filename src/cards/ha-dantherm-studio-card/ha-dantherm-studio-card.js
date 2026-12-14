@@ -48,7 +48,7 @@ import {
 } from "./dantherm-studio-charts.js";
 import { DANTHERM_STUDIO_CSS } from "./dantherm-studio-style.js";
 
-const VERSION = "2.6.0";
+const VERSION = "2.7.0";
 const CARD_TAG = "ha-dantherm-studio-card";
 const STATS_CACHE = new Map();
 
@@ -741,6 +741,36 @@ class HaDanthermStudioCard extends HTMLElement {
     setStop("hx-1", effBypassOpen ? cOut : cBef);
     setStop("hx-2", effBypassOpen ? cOut : cExt);
     setStop("hx-3", effBypassOpen ? cOut : cSup);
+
+    // Live 4-Port Thermal Heat Map on the classic HCH5 exchanger core!
+    // Each quadrant glows with the real port temperature (P3 extract, P1 outdoor, P2 supply-after-core, P4 exhaust),
+    // and cools down smoothly to outdoor temperature when bypass opens.
+    const hmP3 = effBypassOpen ? cOut : cExt;
+    const hmP1 = cOut;
+    const hmP2 = effBypassOpen ? cOut : cBef;
+    const hmP4 = effBypassOpen ? cOut : cExh;
+    const setHm = (key, col) => {
+      setStop(key, col);
+      setStop(`${key}-mid`, col);
+      setStop(`${key}-end`, col);
+    };
+    setHm("hm-p3", hmP3);
+    setHm("hm-p1", hmP1);
+    setHm("hm-p2", hmP2);
+    setHm("hm-p4", hmP4);
+    setStop("hm-base-l", effBypassOpen ? cOut : cExt);
+    setStop("hm-base-m", effBypassOpen ? cOut : cBef);
+    setStop("hm-base-r", cOut);
+
+    // Scale heat map intensity smoothly by actual recovery efficiency & temperature spread (delta-T)
+    const dtSpread = Number.isFinite(tExt) && Number.isFinite(tOut) ? Math.abs(tExt - tOut) : 12;
+    const effFactor = Number.isFinite(s.recovery.efficiency) ? clamp(s.recovery.efficiency / 100, 0.25, 1) : 0.78;
+    const spreadFactor = clamp(dtSpread / 14, 0.32, 1);
+    const heatMapOp = effBypassOpen
+      ? 0.26
+      : clamp(0.36 + effFactor * spreadFactor * 0.56, 0.36, 0.94);
+    stage.style.setProperty("--dt-hx-heat-op", heatMapOp.toFixed(2));
+
     setStop("w-flow", wp.flow);
     setStop("w-mid", wp.mid);
     setStop("w-ret", wp.ret);
@@ -833,9 +863,17 @@ class HaDanthermStudioCard extends HTMLElement {
       }
     }
 
-    // Valve & Frost shield inside SVG
-    const vPct = s.afterheat.valvePercent;
-    this._setSvgText("valve_mini", Number.isFinite(vPct) ? `${fmt(vPct, 0)}%` : "—");
+    // Animated Afterheat Motor Valve (opening % ring + rotating mechanical port vane + Shelly pulse) & Frost shield
+    const vPct = simBypass ? 0 : s.afterheat.valvePercent;
+    const vFrac = Number.isFinite(vPct) ? clamp(vPct / 100, 0, 1) : s.afterheat.active && !simBypass ? 0.35 : 0;
+    this._setSvgText("valve_mini", Number.isFinite(vPct) ? `${fmt(vPct, 0)}%` : s.afterheat.active && !simBypass ? "PÅ" : "0%");
+    stage.style.setProperty("--dt-valve-deg", `${(vFrac * 90).toFixed(1)}deg`);
+    const vArc = stage.querySelector(".dt-valve-arc");
+    if (vArc) {
+      const vc = 2 * Math.PI * 20;
+      vArc.setAttribute("stroke-dasharray", `${(vc * vFrac).toFixed(1)} 140`);
+      vArc.setAttribute("stroke", vFrac <= 0.01 ? "#475569" : vFrac >= 0.6 ? "#ef4444" : "#f97316");
+    }
     this._setSvgText(
       "frost_pin",
       s.afterheat.lock.locked

@@ -759,15 +759,16 @@ export const DANTHERM_STUDIO_CSS = `
 .hch-fan-rotor path { fill: #68bcf0; stroke: #a8ddff; stroke-width: 0.7; stroke-linejoin: round; opacity: 0.9; }
 .dt-stage.is-stopped .hch-fan-rotor { opacity: 0.45; }
 
-/* Classic 3D Hexagonal Heat Exchanger */
+/* Classic 3D Hexagonal Heat Exchanger + Live 4-Port Thermal Heat Map */
 .hch-exchanger { transition: opacity 0.8s ease; }
 .hch-exchanger polygon { stroke: #9aa9b1; stroke-width: 2; stroke-linejoin: round; }
-.hch-exchanger path { stroke: #c2ccd1; stroke-width: 1.3; opacity: 0.54; }
+.hch-exchanger path { stroke: #d8e2e8; stroke-width: 1.3; opacity: 0.48; }
 .hch-exchanger .core-face-top { fill: #7d8d95; }
 .hch-exchanger .core-face-side { fill: #34464f; }
 .hch-exchanger .core-plate-edge { opacity: 0.42; }
-.dt-stage.is-bypass-open:not(.is-xray) .hch-exchanger { opacity: 0.38; }
-.dt-stage.is-xray .hch-exchanger { opacity: 0.2; }
+.hch-heatmap-layer { opacity: var(--dt-hx-heat-op, 0.82); transition: opacity 2.2s ease-in-out; }
+.dt-stage.is-bypass-open:not(.is-xray) .hch-exchanger { opacity: 0.46; }
+.dt-stage.is-xray .hch-exchanger { opacity: 0.24; }
 
 /* Classic Rear Perspective Ducts & Left Duct Collars */
 .hch-rear-duct-body { stroke: #6f8591; stroke-width: 1.4; }
@@ -779,7 +780,7 @@ export const DANTHERM_STUDIO_CSS = `
 .hch-duct-collar .hch-duct-rim { stroke: #8ba0ad; stroke-width: 2.4; }
 .hch-duct-collar .hch-duct-inner { fill: #07131a; stroke: #3b5260; stroke-width: 1.6; }
 
-/* Classic External Afterheat Coil (HAC1) */
+/* Classic External Afterheat Coil (HAC1) + Animated Motor Valve */
 .hch-external-coil .coil-case { fill: #172a35; stroke: #607987; stroke-width: 2; }
 .hch-external-coil .coil-duct { fill: #0a1821; stroke: #3f5a69; stroke-width: 2; }
 .hch-external-coil .coil-pipe { fill: none; stroke: #80614a; stroke-width: 3.2; transition: stroke 0.5s ease; }
@@ -788,6 +789,18 @@ export const DANTHERM_STUDIO_CSS = `
 .hch-lockout-badge[hidden] { display: none; }
 .hch-lockout-badge rect { fill: rgba(40, 26, 8, 0.92); stroke: #e9a54a; stroke-width: 1.3; }
 .hch-lockout-badge text { fill: #ffd08a; font-size: 13.5px; font-weight: 800; }
+
+.dt-valve-body { transition: stroke 0.4s ease; }
+.dt-stage.is-heating .dt-valve-body { stroke: #fb923c; }
+.dt-valve-vane {
+  transform: rotate(var(--dt-valve-deg, 0deg));
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dt-valve-arc { transition: stroke-dasharray 0.8s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease; }
+.dt-valve-pct { font-size: 12px; font-weight: 850; fill: #ffffff; font-variant-numeric: tabular-nums; }
+.dt-valve-cap { font-size: 6.4px; font-weight: 800; letter-spacing: 0.1em; fill: #94a3b8; }
+.dt-valve-pulse-ring { opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+.dt-stage.is-pulse .dt-valve-pulse-ring { animation: dtValveRipple 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
 
 /* Classic RS485 / Modbus Wiring, HAC1 & Raspberry Pi */
 .hch-bus-cable { fill: none; stroke: #2b3d48; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
@@ -1339,6 +1352,7 @@ export const DANTHERM_STUDIO_CSS = `
 @keyframes dtFlame { 0% { transform: scaleY(0.94) rotate(-1.5deg); } 100% { transform: scaleY(1.06) rotate(1.5deg); } }
 @keyframes dtFilterPulseFill { 0%, 100% { fill: #b91c1c; } 50% { fill: #ef4444; } }
 @keyframes dtFilterPulseOpacity { 0%, 100% { opacity: 0.42; } 50% { opacity: 0.85; } }
+@keyframes dtValveRipple { 0% { transform: scale(0.86); opacity: 0.85; } 100% { transform: scale(1.36); opacity: 0; } }
 @keyframes dtFilterHalo {
   0% { opacity: 0.92; transform: scale(0.94); }
   70% { opacity: 0.15; transform: scale(1.16); }

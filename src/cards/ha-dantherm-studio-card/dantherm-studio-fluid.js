@@ -123,33 +123,6 @@ function buildSplineTable(pts, stepsPerSeg = 16) {
   return toArcTable(raw);
 }
 
-/** Exact cubic-Bezier sampler matching the 5 copper tubes in Hch5UnitDiagram's external coil (translate 57, 365). */
-function buildExternalCoilTables() {
-  const cx = 57;
-  const cy = 365;
-  const offsets = [-27, -14, -1, 12, 25];
-  const cubic = (p0, p1, p2, p3, t) => {
-    const m = 1 - t;
-    return [
-      m * m * m * p0[0] + 3 * m * m * t * p1[0] + 3 * m * t * t * p2[0] + t * t * t * p3[0],
-      m * m * m * p0[1] + 3 * m * m * t * p1[1] + 3 * m * t * t * p2[1] + t * t * t * p3[1],
-    ];
-  };
-  return offsets.map((o) => {
-    const raw = [];
-    const a0 = [cx + o, cy - 42];
-    const a1 = [cx + o - 12, cy - 24];
-    const a2 = [cx + o + 12, cy - 8];
-    const a3 = [cx + o, cy + 10];
-    const b1 = [cx + o - 12, cy + 27];
-    const b2 = [cx + o + 12, cy + 36];
-    const b3 = [cx + o, cy + 43];
-    for (let i = 0; i < 16; i += 1) raw.push(cubic(a0, a1, a2, a3, i / 16));
-    for (let i = 0; i <= 14; i += 1) raw.push(cubic(a3, b1, b2, b3, i / 14));
-    return toArcTable(raw);
-  });
-}
-
 function sampleAt(table, u) {
   const target = clamp(u, 0, 1) * table.total;
   const d = table.dists;
@@ -204,7 +177,6 @@ function lerpColor(stops, u) {
 const SPLINE_SUPPLY = buildSplineTable(PTS_SUPPLY, 16);
 const SPLINE_EXT_CORE = buildSplineTable(PTS_EXTRACT_CORE, 16);
 const SPLINE_EXT_BYP = buildSplineTable(PTS_EXTRACT_BYPASS, 14);
-const COIL_TUBES = buildExternalCoilTables();
 
 function makeSeeds(count, spread = 8) {
   const out = [];
@@ -428,35 +400,6 @@ export class DanthermFluidEngine {
     }
   }
 
-  _drawExternalCoilWater() {
-    const s = this._state;
-    if (!s.heating) return;
-    const ctx = this.ctx;
-    const t = this._time;
-    const intensity = 0.5 + 0.5 * s.heatIntensity;
-
-    // 3 glowing beads per copper tube following the exact cubic Bezier paths of Hch5UnitDiagram's external coil!
-    for (let c = 0; c < COIL_TUBES.length; c += 1) {
-      const tube = COIL_TUBES[c];
-      for (let k = 0; k < 3; k += 1) {
-        const u = ((t * 0.42 + k / 3 + c * 0.17) % 1 + 1) % 1;
-        const p = sampleAt(tube, u);
-        const edgeFade = Math.min(1, u * 10, (1 - u) * 10);
-        const rgb = lerpColor(s.waterStops, u);
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 3.8, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(0.36 * intensity * edgeFade).toFixed(3)})`;
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 1.7, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255,255,255,${(0.92 * intensity * edgeFade).toFixed(3)})`;
-        ctx.fill();
-      }
-    }
-  }
-
   _renderFrame() {
     const ctx = this.ctx;
     const s = this._state;
@@ -490,9 +433,6 @@ export class DanthermFluidEngine {
       ctx.arc(520, 262, 92, 0, Math.PI * 2);
       ctx.fill();
     }
-
-    // 5. External HAC1 water coil pearls
-    this._drawExternalCoilWater();
 
     ctx.restore();
   }

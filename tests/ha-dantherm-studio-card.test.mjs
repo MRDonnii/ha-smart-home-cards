@@ -140,6 +140,8 @@ test("buildSnapshot integrates unit entities, frost lock, Shelly pulse and learn
   assert.ok(svg.includes("dt-rotor-extract"));
   assert.ok(svg.includes("dt-damper-blade"));
   assert.ok(svg.includes("hch-filter-pulse-halo"));
+  assert.ok(svg.includes("hch-heatmap-layer"));
+  assert.ok(svg.includes("dt-ah-valve") && svg.includes("dt-valve-arc"));
   assert.ok(svg.includes("hch-bypass-channel-glow"));
   assert.ok(svg.includes("dt-core-medallion"));
   assert.ok(svg.includes("dt-leaders") && svg.includes(">T2AH<") && svg.includes(">T2<"));
