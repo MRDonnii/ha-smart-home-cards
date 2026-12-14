@@ -105,11 +105,11 @@ Open the card's visual editor under **Animationer & visning** (or configure dire
 
 ```yaml
 animation_preset: classic          # classic | nordic | luxury | vivid | zone | cyber | nature | spotlight | cinema | calm
-cheap_animation: auto              # auto | bubbles | aurora | shimmer | wave | fireflies | rays | prism | spotlight | ripple | pulse | off
+cheap_animation: auto              # auto | bubbles | bolts | aurora | shimmer | wave | fireflies | rays | prism | spotlight | ripple | pulse | off
 expensive_animation: auto          # auto | sparks | ember | beacon | electric | hazard | lava | laser | heartbeat | flame | pulse | off
 power_save_animation: auto         # auto | classic | flow | aurora | zone | wave | rails | leaves | glass | frame | breathe | minimal
 line_animation: auto               # auto | comet | plasma | flow | stars | pulse | off
-ev_animation: auto                 # auto | same | bubbles | aurora | shimmer | wave | fireflies | rays | prism | spotlight | ripple | pulse | off
+ev_animation: auto                 # auto | same | bubbles | bolts | aurora | shimmer | wave | fireflies | rays | prism | spotlight | ripple | pulse | off
 now_animation: auto                # auto | pulse | radar | glow | static
 animation_preview: false           # true temporarily shows cheap, expensive and power-save demos together
 animation_switcher: false          # true adds a compact quick-switcher bar above the chart to cycle styles live

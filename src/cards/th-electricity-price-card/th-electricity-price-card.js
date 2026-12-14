@@ -23,7 +23,7 @@ import { planLevels, runPieces, ti, TI, collectPlans, overlay, mountTick, plugId
 import { resolveAnimations, animationFormSchema, ANIMATION_LABELS, PRESET_KEYS, PRESET_SHORT_LABELS, CHEAP_OPTIONS, EXPENSIVE_OPTIONS, POWER_SAVE_OPTIONS, LINE_OPTIONS, NOW_OPTIONS, cycleOption, optionLabel, renderCheapFx, renderExpensiveFx, renderLineFx, buildPreviewPowerSave, ANIM_CSS } from './chart-animations.js';
 export { planLevels, runPieces, resolveAnimations };
 
-const TEP_VER = '1.24.0';
+const TEP_VER = '1.25.0';
 const LEVEL_NAME = ['Billig', 'Normal pris', 'Dyrt', 'Meget dyrt', 'Ekstremt dyrt'], LEVEL_COL = ['var(--good)', 'var(--warn)', 'var(--bad)', 'var(--bad)', 'var(--xbad,#ff4d8d)'];
 
 const tn = (v, d = 2) => (Number.isFinite(v) ? v : 0).toLocaleString('da-DK', { minimumFractionDigits: d, maximumFractionDigits: d });

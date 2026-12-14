@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.503 */
+/* MRDonnii Smart Home Cards v0.5.504 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -26164,12 +26164,12 @@ init_entry_anim();
 // src/cards/th-electricity-price-card/chart-animations.js
 var ANIMATION_PRESETS = {
   classic: {
-    label: "Klassisk (Bobler \xB7 Gnister \xB7 Klassisk spare)",
+    label: "Klassisk (Bobler \xB7 Sm\xE5 lyn p\xE5 EV \xB7 Gnister)",
     cheap: "bubbles",
     expensive: "sparks",
     powerSave: "classic",
     line: "comet",
-    ev: "same",
+    ev: "bolts",
     now: "pulse"
   },
   nordic: {
@@ -26256,6 +26256,7 @@ var ANIMATION_PRESETS = {
 };
 var CHEAP_STYLES = [
   { value: "bubbles", label: "Boblende v\xE6ske" },
+  { value: "bolts", label: "Sm\xE5 stigende lyn" },
   { value: "aurora", label: "Nordlys / Flydende sk\xE6r" },
   { value: "shimmer", label: "Diamantglimt & lysb\xF8lge" },
   { value: "wave", label: "Bl\xF8d energib\xF8lge" },
@@ -26401,6 +26402,7 @@ var mkRng = (seed0) => {
   return () => (s = (s * 9301 + 49297) % 233280) / 233280;
 };
 var starPath = (cx, cy, rx, ry) => `M${cx.toFixed(1)} ${(cy - ry).toFixed(1)}L${(cx + rx * 0.22).toFixed(1)} ${(cy - ry * 0.22).toFixed(1)}L${(cx + rx).toFixed(1)} ${cy.toFixed(1)}L${(cx + rx * 0.22).toFixed(1)} ${(cy + ry * 0.22).toFixed(1)}L${cx.toFixed(1)} ${(cy + ry).toFixed(1)}L${(cx - rx * 0.22).toFixed(1)} ${(cy + ry * 0.22).toFixed(1)}L${(cx - rx).toFixed(1)} ${cy.toFixed(1)}L${(cx - rx * 0.22).toFixed(1)} ${(cy - ry * 0.22).toFixed(1)}Z`;
+var boltPath = (rx, ry) => `M${(0.18 * rx).toFixed(2)} ${(-ry).toFixed(2)}L${(-0.85 * rx).toFixed(2)} ${(0.12 * ry).toFixed(2)}L${(-0.08 * rx).toFixed(2)} ${(0.12 * ry).toFixed(2)}L${(-0.22 * rx).toFixed(2)} ${ry.toFixed(2)}L${(0.85 * rx).toFixed(2)} ${(-0.12 * ry).toFixed(2)}L${(0.08 * rx).toFixed(2)} ${(-0.12 * ry).toFixed(2)}Z`;
 function renderCheapFx({ style, evStyle, groups, W: W3, H: H6, base, sx, sy, isBar, runsOf, areaRun, calm }) {
   let g = "";
   let bsTop = null;
@@ -26419,7 +26421,7 @@ function renderCheapFx({ style, evStyle, groups, W: W3, H: H6, base, sx, sy, isB
     const tint = `color-mix(in srgb,${mainCol} 45%,#fff)`;
     const bright = `color-mix(in srgb,${mainCol} 22%,#fff)`;
     if (liqId === "bs") {
-      const lift = effective === "bubbles" ? rise * 0.75 : effective === "fireflies" || effective === "rays" || effective === "spotlight" ? H6 * 0.22 : effective === "shimmer" || effective === "ripple" ? H6 * 0.16 : H6 * 0.12;
+      const lift = effective === "bubbles" || effective === "bolts" ? rise * 0.75 : effective === "fireflies" || effective === "rays" || effective === "spotlight" ? H6 * 0.22 : effective === "shimmer" || effective === "ripple" ? H6 * 0.16 : H6 * 0.12;
       bsTop = topY - lift;
     }
     const clipShapes = runsOf(liq.filter((b) => b.p).map((b) => b.p)).map((r) => `<path d="${areaRun(r)}"/>`).join("") + liq.filter((b) => !b.p).map((b) => `<rect x="${b.x.toFixed(2)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(2)}" height="${(base - b.y).toFixed(1)}" rx="1.5"/>`).join("");
@@ -26440,6 +26442,26 @@ function renderCheapFx({ style, evStyle, groups, W: W3, H: H6, base, sx, sy, isB
           const delay = (rnd() * 4.5).toFixed(2);
           const top = Math.max(3, b.y - rise * (0.35 + rnd() * 0.65));
           g += `<ellipse cx="${cx.toFixed(2)}" cy="${base}" rx="${(r / sx).toFixed(2)}" ry="${(r / sy).toFixed(2)}" style="fill:${k % 3 ? tint : mainCol}" opacity="0"><animate attributeName="cy" from="${base}" to="${top.toFixed(1)}" dur="${dur3}s" begin="${delay}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.6;.5;0" keyTimes="0;.15;.75;1" dur="${dur3}s" begin="${delay}s" repeatCount="indefinite"/></ellipse>`;
+        }
+      });
+      continue;
+    }
+    if (effective === "bolts") {
+      g += `<defs><clipPath id="${liqId}c">${clipShapes}</clipPath>${fillGrad}</defs><g clip-path="url(#${liqId}c)"><rect x="0" y="0" width="${W3}" height="${base}" fill="url(#${liqId}l)"/>
+        <rect x="0" y="0" width="${W3}" height="${base}" fill="#fff" opacity="0"><animate attributeName="opacity" values="0;.15;0" dur="3s" repeatCount="indefinite"/></rect></g>`;
+      const step = liq.length > 14 ? 2 : 1;
+      liq.forEach((b, idx) => {
+        if (idx % step) return;
+        const n2 = Math.max(2, Math.min(3, Math.round((base - b.y) / 18)));
+        for (let k = 0; k < n2; k++) {
+          const sz = 4 + rnd() * 2.2;
+          const cx = b.x + b.w * (0.18 + rnd() * 0.64);
+          const dur3 = (2.5 + rnd() * 2.4).toFixed(2);
+          const delay = (rnd() * 3.8).toFixed(2);
+          const startY = Math.min(base - 2, Math.max(b.y + 2, base - rnd() * Math.max(6, (base - b.y) * 0.4)));
+          const top = Math.max(4, b.y - rise * (0.45 + rnd() * 0.75));
+          const col = k % 3 === 0 ? hot ? "#ffe08a" : "#fff4bd" : k % 3 === 1 ? tint : mainCol;
+          g += `<path d="${boltPath(sz * 0.62 / sx, sz / sy)}" style="fill:${col};pointer-events:none" opacity="0"><animateTransform attributeName="transform" type="translate" from="${cx.toFixed(2)} ${startY.toFixed(1)}" to="${cx.toFixed(2)} ${top.toFixed(1)}" dur="${dur3}s" begin="${delay}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.95;.82;0" keyTimes="0;.15;.75;1" dur="${dur3}s" begin="${delay}s" repeatCount="indefinite"/></path>`;
         }
       });
       continue;
@@ -27160,7 +27182,7 @@ var ANIM_CSS = `
 `;
 
 // src/cards/th-electricity-price-card/th-electricity-price-card.js
-var TEP_VER = "1.24.0";
+var TEP_VER = "1.25.0";
 var LEVEL_NAME2 = ["Billig", "Normal pris", "Dyrt", "Meget dyrt", "Ekstremt dyrt"];
 var LEVEL_COL2 = ["var(--good)", "var(--warn)", "var(--bad)", "var(--bad)", "var(--xbad,#ff4d8d)"];
 var tn2 = (v, d = 2) => (Number.isFinite(v) ? v : 0).toLocaleString("da-DK", { minimumFractionDigits: d, maximumFractionDigits: d });

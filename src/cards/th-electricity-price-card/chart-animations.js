@@ -6,12 +6,12 @@
 
 export const ANIMATION_PRESETS = {
   classic: {
-    label: 'Klassisk (Bobler · Gnister · Klassisk spare)',
+    label: 'Klassisk (Bobler · Små lyn på EV · Gnister)',
     cheap: 'bubbles',
     expensive: 'sparks',
     powerSave: 'classic',
     line: 'comet',
-    ev: 'same',
+    ev: 'bolts',
     now: 'pulse',
   },
   nordic: {
@@ -99,6 +99,7 @@ export const ANIMATION_PRESETS = {
 
 const CHEAP_STYLES = [
   { value: 'bubbles', label: 'Boblende væske' },
+  { value: 'bolts', label: 'Små stigende lyn' },
   { value: 'aurora', label: 'Nordlys / Flydende skær' },
   { value: 'shimmer', label: 'Diamantglimt & lysbølge' },
   { value: 'wave', label: 'Blød energibølge' },
@@ -266,6 +267,9 @@ const mkRng = (seed0) => {
 const starPath = (cx, cy, rx, ry) =>
   `M${cx.toFixed(1)} ${(cy - ry).toFixed(1)}L${(cx + rx * 0.22).toFixed(1)} ${(cy - ry * 0.22).toFixed(1)}L${(cx + rx).toFixed(1)} ${cy.toFixed(1)}L${(cx + rx * 0.22).toFixed(1)} ${(cy + ry * 0.22).toFixed(1)}L${cx.toFixed(1)} ${(cy + ry).toFixed(1)}L${(cx - rx * 0.22).toFixed(1)} ${(cy + ry * 0.22).toFixed(1)}L${(cx - rx).toFixed(1)} ${cy.toFixed(1)}L${(cx - rx * 0.22).toFixed(1)} ${(cy - ry * 0.22).toFixed(1)}Z`;
 
+const boltPath = (rx, ry) =>
+  `M${(0.18 * rx).toFixed(2)} ${(-ry).toFixed(2)}L${(-0.85 * rx).toFixed(2)} ${(0.12 * ry).toFixed(2)}L${(-0.08 * rx).toFixed(2)} ${(0.12 * ry).toFixed(2)}L${(-0.22 * rx).toFixed(2)} ${ry.toFixed(2)}L${(0.85 * rx).toFixed(2)} ${(-0.12 * ry).toFixed(2)}L${(0.08 * rx).toFixed(2)} ${(-0.12 * ry).toFixed(2)}Z`;
+
 /** Render cheap / EV charging SVG markup for each group in `groups`. Supports per-group style override (`evStyle`). */
 export function renderCheapFx({ style, evStyle, groups, W, H, base, sx, sy, isBar, runsOf, areaRun, calm }) {
   let g = '';
@@ -287,7 +291,7 @@ export function renderCheapFx({ style, evStyle, groups, W, H, base, sx, sy, isBa
     const bright = `color-mix(in srgb,${mainCol} 22%,#fff)`;
 
     if (liqId === 'bs') {
-      const lift = effective === 'bubbles' ? rise * 0.75
+      const lift = effective === 'bubbles' || effective === 'bolts' ? rise * 0.75
         : effective === 'fireflies' || effective === 'rays' || effective === 'spotlight' ? H * 0.22
         : effective === 'shimmer' || effective === 'ripple' ? H * 0.16
         : H * 0.12;
@@ -319,6 +323,27 @@ export function renderCheapFx({ style, evStyle, groups, W, H, base, sx, sy, isBa
           const delay = (rnd() * 4.5).toFixed(2);
           const top = Math.max(3, b.y - rise * (0.35 + rnd() * 0.65));
           g += `<ellipse cx="${cx.toFixed(2)}" cy="${base}" rx="${(r / sx).toFixed(2)}" ry="${(r / sy).toFixed(2)}" style="fill:${k % 3 ? tint : mainCol}" opacity="0"><animate attributeName="cy" from="${base}" to="${top.toFixed(1)}" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.6;.5;0" keyTimes="0;.15;.75;1" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/></ellipse>`;
+        }
+      });
+      continue;
+    }
+
+    if (effective === 'bolts') {
+      g += `<defs><clipPath id="${liqId}c">${clipShapes}</clipPath>${fillGrad}</defs><g clip-path="url(#${liqId}c)"><rect x="0" y="0" width="${W}" height="${base}" fill="url(#${liqId}l)"/>
+        <rect x="0" y="0" width="${W}" height="${base}" fill="#fff" opacity="0"><animate attributeName="opacity" values="0;.15;0" dur="3s" repeatCount="indefinite"/></rect></g>`;
+      const step = liq.length > 14 ? 2 : 1;
+      liq.forEach((b, idx) => {
+        if (idx % step) return;
+        const n = Math.max(2, Math.min(3, Math.round((base - b.y) / 18)));
+        for (let k = 0; k < n; k++) {
+          const sz = 4.0 + rnd() * 2.2;
+          const cx = b.x + b.w * (0.18 + rnd() * 0.64);
+          const dur = (2.5 + rnd() * 2.4).toFixed(2);
+          const delay = (rnd() * 3.8).toFixed(2);
+          const startY = Math.min(base - 2, Math.max(b.y + 2, base - rnd() * Math.max(6, (base - b.y) * 0.4)));
+          const top = Math.max(4, b.y - rise * (0.45 + rnd() * 0.75));
+          const col = k % 3 === 0 ? (hot ? '#ffe08a' : '#fff4bd') : k % 3 === 1 ? tint : mainCol;
+          g += `<path d="${boltPath((sz * 0.62) / sx, sz / sy)}" style="fill:${col};pointer-events:none" opacity="0"><animateTransform attributeName="transform" type="translate" from="${cx.toFixed(2)} ${startY.toFixed(1)}" to="${cx.toFixed(2)} ${top.toFixed(1)}" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.95;.82;0" keyTimes="0;.15;.75;1" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/></path>`;
         }
       });
       continue;

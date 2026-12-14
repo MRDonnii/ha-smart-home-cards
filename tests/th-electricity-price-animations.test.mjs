@@ -28,7 +28,7 @@ import { overlay } from '../src/cards/shared/price-plan.js';
   assert.equal(a.expensive, 'sparks');
   assert.equal(a.powerSave, 'classic');
   assert.equal(a.line, 'comet');
-  assert.equal(a.ev, 'bubbles');
+  assert.equal(a.ev, 'bolts');
   assert.equal(a.now, 'pulse');
   assert.equal(a.preview, false);
 }
@@ -83,10 +83,10 @@ import { overlay } from '../src/cards/shared/price-plan.js';
   ]);
   assert.equal(PRESET_KEYS.length, 10);
   assert.equal(PRESET_SHORT_LABELS.cyber, 'Neon / Laser');
-  assert.equal(cycleOption(CHEAP_OPTIONS, 'bubbles'), 'aurora');
+  assert.equal(cycleOption(CHEAP_OPTIONS, 'bubbles'), 'bolts');
   assert.equal(cycleOption(CHEAP_OPTIONS, 'off'), 'bubbles');
   assert.equal(optionLabel(POWER_SAVE_OPTIONS, 'glass'), 'Glasmorfisme-bånd (frosted)');
-  assert.equal(EV_OPTIONS.length, 13);
+  assert.equal(EV_OPTIONS.length, 14);
   assert.equal(NOW_OPTIONS.length, 5);
 }
 
@@ -106,7 +106,7 @@ import { overlay } from '../src/cards/shared/price-plan.js';
   const areaRun = () => 'M100 100L100 60L194 60L194 100Z';
   const outputs = new Set();
   const styles = CHEAP_OPTIONS.filter((o) => o.value !== 'auto');
-  assert.equal(styles.length, 11);
+  assert.equal(styles.length, 12);
   for (const opt of styles) {
     const res = renderCheapFx({ style: opt.value, evStyle: 'bubbles', groups, W, H, base, sx: 0.5, sy: 1.4, isBar: true, runsOf, areaRun, calm: false });
     assert.ok(res.svg.includes('clipPath id="bsc"'), `cheap ${opt.value} missing clipPath`);
