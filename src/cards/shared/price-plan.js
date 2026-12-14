@@ -108,9 +108,14 @@ export function overlay(plans, t0, t1, now = Date.now(), opts = {}) {
     if (!p.car) for (const r of vis) { const a = Math.max(r.t, t0), z = Math.min(r.e, t1), mid = (r.t + r.e) / 2;
       const pcs = runPieces(a, z, p.lv);
       for (const pc of pcs) { const l = pos(pc.t), rr = pos(pc.e), icon = !prog && r === big && pc.t <= Math.max(a, Math.min(z, mid)) && pc.e >= Math.max(a, Math.min(z, mid));
-        const flowFx = pc.n && psStyle === 'flow' ? `<i class="ppsf"></i>${[18, 52, 82].map((px, k) => `<i class="ppsd" style="left:${px}%;animation-delay:${(k * 1.05).toFixed(2)}s"></i>`).join('')}` : '';
-        h += `<div class="ppb${p.car ? ' ppcar' : ''}${pc.n ? ' ppsv' : ''}" style="left:${l}%;width:${Math.max(.3, rr - l)}%${pc.n ? `;--lvc:${p.col[pc.n] || 'var(--ppo-ev)'}` : ''}">${flowFx}${icon ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ''}</div>`; }
-      if (prog && r === big && psStyle === 'zone') {
+        const extraFx = !pc.n ? ''
+          : psStyle === 'flow' ? `<i class="ppsf"></i>${[18, 52, 82].map((px, k) => `<i class="ppsd" style="left:${px}%;animation-delay:${(k * 1.05).toFixed(2)}s"></i>`).join('')}`
+          : psStyle === 'rails' ? '<i class="ppsf"></i><i class="ppsr"></i>'
+          : psStyle === 'leaves' ? [16, 44, 72, 88].map((px, k) => `<i class="ppsl-m" style="left:${px}%;animation-delay:${(k * 0.85).toFixed(2)}s"></i>`).join('')
+          : psStyle === 'breathe' ? '<i class="ppsp"></i>'
+          : '';
+        h += `<div class="ppb${p.car ? ' ppcar' : ''}${pc.n ? ' ppsv' : ''}" style="left:${l}%;width:${Math.max(.3, rr - l)}%${pc.n ? `;--lvc:${p.col[pc.n] || 'var(--ppo-ev)'}` : ''}">${extraFx}${icon ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ''}</div>`; }
+      if (prog && r === big && (psStyle === 'zone' || psStyle === 'glass' || psStyle === 'frame')) {
         const activePc = pcs.find((x) => x.n && now >= x.t && now < x.e) || pcs.find((x) => x.n);
         if (activePc) {
           const zl = pos(a), zr = pos(z), zc = p.col[activePc.n] || 'var(--ppo-ev)';

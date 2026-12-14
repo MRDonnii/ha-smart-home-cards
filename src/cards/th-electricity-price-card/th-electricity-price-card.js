@@ -23,7 +23,7 @@ import { planLevels, runPieces, ti, TI, collectPlans, overlay, mountTick, plugId
 import { resolveAnimations, animationFormSchema, ANIMATION_LABELS, renderCheapFx, renderExpensiveFx, renderLineFx, buildPreviewPowerSave, ANIM_CSS } from './chart-animations.js';
 export { planLevels, runPieces, resolveAnimations };
 
-const TEP_VER = '1.22.0';
+const TEP_VER = '1.23.0';
 const LEVEL_NAME = ['Billig', 'Normal pris', 'Dyrt', 'Meget dyrt', 'Ekstremt dyrt'], LEVEL_COL = ['var(--good)', 'var(--warn)', 'var(--bad)', 'var(--bad)', 'var(--xbad,#ff4d8d)'];
 
 const tn = (v, d = 2) => (Number.isFinite(v) ? v : 0).toLocaleString('da-DK', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -692,7 +692,7 @@ class ThElectricityPriceCard extends HTMLElement {
       if (best) { liq = pts.filter(p => p.t < best.e && p.e > best.t).map(p => { if (!isBar) return lineBar(p); const x = Math.max(0, X(p.t)); return { x, w: Math.max(.5, Math.min(W, X(p.e)) - x - bgap(p)), y: Y(p.p) }; }); liqCol = '#2ee6d6'; liqId = 'bs'; } }
     if (liq.length) groups.push({ bars: liq, col: liqCol, id: liqId });
     const sx = Math.max(.1, pc.clientWidth / W), sy = Math.max(.1, (pc.clientHeight - gb) / H);
-    const cheapRes = renderCheapFx({ style: animCfg.cheap, groups, W, H, base, sx, sy, isBar, runsOf, areaRun, calm });
+    const cheapRes = renderCheapFx({ style: animCfg.cheap, evStyle: animCfg.ev, groups, W, H, base, sx, sy, isBar, runsOf, areaRun, calm });
     g += cheapRes.svg;
     const bsTop = cheapRes.bsTop;
     let hotP = pts.filter(veryDear), hotPreview = false;
@@ -752,7 +752,7 @@ class ThElectricityPriceCard extends HTMLElement {
     // Plan layer (shared with every price graph): bands, icons on top of the bars, the sparetilstand icon that follows now
     const po = overlay(drawPlans, t0, t1, now, { powerSaveStyle: animCfg.powerSave }); ov += `<div class="ppo pps-${animCfg.powerSave}" style="--ppo-b:${gb}px">${po.html}</div>`;
     const nx = X(now) / W * 100, cp = all.find(p => p.t <= now && p.e > now);
-    if (cp) ov += `<div class="now" style="left:${nx}%"></div><div class="nd" style="left:${nx}%;top:${Y(cp.p) / H * (pc.clientHeight - gb)}px"></div>`;
+    if (cp) ov += `<div class="now now-${animCfg.now}" style="left:${nx}%"></div><div class="nd now-${animCfg.now}" style="left:${nx}%;top:${Y(cp.p) / H * (pc.clientHeight - gb)}px"></div>`;
     this.$('ov').innerHTML = ov;
     mountTick(this.$('ov').querySelector('.ppo'), po);
     // Mærkerne står midt over deres periode, men aldrig ude over grafens kanter (Claude AI, 2026-10-16; bruger: "billigst er uden for billedet")

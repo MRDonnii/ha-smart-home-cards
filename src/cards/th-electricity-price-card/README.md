@@ -104,11 +104,13 @@ The planned loads are also listed next to it, and the chart's pointer label name
 Open the card's visual editor under **Animationer & visning** (or configure directly in YAML) to choose a quick preset or mix individual styles for cheap hours, expensive peaks, power save and line chart motion:
 
 ```yaml
-animation_preset: classic          # classic | nordic | luxury | vivid | zone | calm
-cheap_animation: auto              # auto | bubbles | aurora | shimmer | wave | pulse | off
-expensive_animation: auto          # auto | sparks | ember | beacon | electric | pulse | off
-power_save_animation: auto         # auto | classic | flow | aurora | zone | wave | minimal
-line_animation: auto               # auto | comet | pulse | off
+animation_preset: classic          # classic | nordic | luxury | vivid | zone | cyber | nature | spotlight | cinema | calm
+cheap_animation: auto              # auto | bubbles | aurora | shimmer | wave | fireflies | rays | prism | spotlight | ripple | pulse | off
+expensive_animation: auto          # auto | sparks | ember | beacon | electric | hazard | lava | laser | heartbeat | flame | pulse | off
+power_save_animation: auto         # auto | classic | flow | aurora | zone | wave | rails | leaves | glass | frame | breathe | minimal
+line_animation: auto               # auto | comet | plasma | flow | stars | pulse | off
+ev_animation: auto                 # auto | same | bubbles | aurora | shimmer | wave | fireflies | rays | prism | spotlight | ripple | pulse | off
+now_animation: auto                # auto | pulse | radar | glow | static
 animation_preview: false           # true temporarily shows cheap, expensive and power-save demos together
 ```
 
