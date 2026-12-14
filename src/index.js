@@ -116,4 +116,5 @@ import "./cards/ha-appliance-machine-card/ha-appliance-machine-card.js";
 import "./cards/ha-appliances-overview-card/ha-appliances-overview-card.js";
 import "./cards/ha-dantherm-studio-card/ha-dantherm-studio-card.js";
 import "./cards/ha-light-fade-card/ha-light-fade-card.js";
+import "./cards/ha-room-studio-card/ha-room-studio-card.js";
 import "./cards/shared/motion-rest-end.js";

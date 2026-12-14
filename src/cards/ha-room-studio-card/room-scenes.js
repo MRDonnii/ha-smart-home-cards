@@ -1,0 +1,794 @@
+import { clamp, esc, formatTemp, formatWatts } from "./room-model.js";
+
+/**
+ * Infers which architectural miniature diorama scene to draw from the room's icon/flags
+ * (completely generic, zero private household names).
+ */
+export function inferSceneKind(room) {
+  if (room.scene_type) return room.scene_type;
+  if (room.outdoor) return "outdoor";
+  const ic = String(room.icon || "").toLowerCase();
+  if (ic.includes("sofa")) return "living";
+  if (ic.includes("countertop") || ic.includes("fridge") || ic.includes("silverware")) return "kitchen";
+  if (ic.includes("table-chair")) return "dining";
+  if (ic.includes("garage")) return "garage";
+  if (ic.includes("bed-king") || ic.includes("bed-double")) return "bedroom";
+  if (ic.includes("bed-single") || ic.includes("gamepad")) return "kids";
+  if (ic.includes("shower") || ic.includes("bathtub")) return "bath";
+  if (ic.includes("washing") || ic.includes("tumble") || ic.includes("boiler")) return "utility";
+  if (ic.includes("desk") || ic.includes("monitor") || ic.includes("laptop")) return "office";
+  if (ic.includes("toilet")) return "wc";
+  return "living";
+}
+
+/**
+ * Shared architectural room backdrop (3D recessed walls, reflective floor, soft ambient shadows & volumetric light).
+ */
+function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasWindow = true, fit = "xMidYMid slice" } = {}) {
+  return `<svg class="diorama-svg" viewBox="0 0 320 148" preserveAspectRatio="${fit}" aria-hidden="true">
+    <defs>
+      <!-- Soft architectural ceiling wash & floor reflection (replaces harsh spotlight cone) -->
+      <radialGradient id="cone-${uid}" cx="50%" cy="6%" r="72%" fx="50%" fy="4%">
+        <stop offset="0%" stop-color="rgb(var(--lrgb))" stop-opacity="0.52"/>
+        <stop offset="38%" stop-color="rgb(var(--lrgb))" stop-opacity="0.20"/>
+        <stop offset="76%" stop-color="rgb(var(--lrgb))" stop-opacity="0.05"/>
+        <stop offset="100%" stop-color="rgb(var(--lrgb))" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="floorglow-${uid}" cx="50%" cy="50%" r="52%">
+        <stop offset="0%" stop-color="rgb(var(--lrgb))" stop-opacity="0.26"/>
+        <stop offset="60%" stop-color="rgb(var(--lrgb))" stop-opacity="0.07"/>
+        <stop offset="100%" stop-color="rgb(var(--lrgb))" stop-opacity="0"/>
+      </radialGradient>
+      <!-- Warm Nordic charcoal/slate architectural palette -->
+      <linearGradient id="wall-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#111319"/>
+        <stop offset="62%" stop-color="#191c25"/>
+        <stop offset="100%" stop-color="#141720"/>
+      </linearGradient>
+      <linearGradient id="sideL-${uid}" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#0a0c11" stop-opacity="0.86"/>
+        <stop offset="100%" stop-color="#151821" stop-opacity="0.06"/>
+      </linearGradient>
+      <linearGradient id="sideR-${uid}" x1="1" y1="0" x2="0" y2="0">
+        <stop offset="0%" stop-color="#0a0c11" stop-opacity="0.86"/>
+        <stop offset="100%" stop-color="#151821" stop-opacity="0.06"/>
+      </linearGradient>
+      <linearGradient id="floor-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1c202a"/>
+        <stop offset="48%" stop-color="#14171f"/>
+        <stop offset="100%" stop-color="#0e1017"/>
+      </linearGradient>
+      <linearGradient id="mat-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#2f3442"/>
+        <stop offset="100%" stop-color="#1c202b"/>
+      </linearGradient>
+      <linearGradient id="matHi-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#3e4455"/>
+        <stop offset="100%" stop-color="#252a37"/>
+      </linearGradient>
+      <linearGradient id="metal-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#272c38"/>
+        <stop offset="50%" stop-color="#181c25"/>
+        <stop offset="100%" stop-color="#0f1219"/>
+      </linearGradient>
+      <linearGradient id="glass-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--win-sky-top, #1f2d44)" stop-opacity="0.88"/>
+        <stop offset="100%" stop-color="var(--win-sky-bot, #0b101b)" stop-opacity="0.94"/>
+      </linearGradient>
+      <linearGradient id="sunshaft-${uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="rgb(var(--sun-rgb, 245, 212, 148))" stop-opacity="0.28"/>
+        <stop offset="55%" stop-color="rgb(var(--sun-rgb, 245, 212, 148))" stop-opacity="0.08"/>
+        <stop offset="100%" stop-color="rgb(var(--sun-rgb, 245, 212, 148))" stop-opacity="0"/>
+      </linearGradient>
+      <radialGradient id="accentglow-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="rgb(var(--lrgb))" stop-opacity="0.62"/>
+        <stop offset="55%" stop-color="rgb(var(--lrgb))" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="rgb(var(--lrgb))" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="glare-${uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
+        <stop offset="45%" stop-color="#ffffff" stop-opacity="0.02"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+      </linearGradient>
+      <radialGradient id="ao-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#000000" stop-opacity="0.58"/>
+        <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="radglow-${uid}" cx="50%" cy="65%" r="55%">
+        <stop offset="0%" stop-color="#e59555" stop-opacity="0.38"/>
+        <stop offset="100%" stop-color="#e59555" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="tvambi-${uid}" cx="50%" cy="50%" r="54%">
+        <stop offset="0%" stop-color="var(--tv-color, #d8b77a)" stop-opacity="0.34"/>
+        <stop offset="55%" stop-color="var(--tv-color, #d8b77a)" stop-opacity="0.09"/>
+        <stop offset="100%" stop-color="var(--tv-color, #d8b77a)" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="fireglow-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#e59555" stop-opacity="0.48"/>
+        <stop offset="100%" stop-color="#e59555" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="heatg-${uid}" x1="0.5" y1="1" x2="0.5" y2="0">
+        <stop offset="0%" stop-color="#e59555" stop-opacity="0.68"/>
+        <stop offset="100%" stop-color="#e59555" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="acg-${uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--ac-flow)" stop-opacity="0.72"/>
+        <stop offset="100%" stop-color="var(--ac-flow)" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="fadebot-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0f1219" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#0f1219" stop-opacity="0.72"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Recessed 3D Architectural Room Shell -->
+    <rect x="0" y="0" width="320" height="106" fill="url(#wall-${uid})"/>
+    <!-- Left & right architectural corner vignettes for room depth -->
+    <polygon points="0,0 24,14 24,106 0,126" fill="url(#sideL-${uid})"/>
+    <polygon points="320,0 296,14 296,106 320,126" fill="url(#sideR-${uid})"/>
+    <line x1="24" y1="14" x2="296" y2="14" class="sc-ceil-line"/>
+    <line x1="24" y1="14" x2="24" y2="106" class="sc-corner-line"/>
+    <line x1="296" y1="14" x2="296" y2="106" class="sc-corner-line"/>
+
+    <!-- Reflective Perspective Floor + Skirting Board -->
+    <polygon points="0,106 320,106 320,148 0,148" fill="url(#floor-${uid})"/>
+    <rect x="0" y="102" width="320" height="4" class="sc-skirt"/>
+    <line x1="0" y1="106" x2="320" y2="106" class="sc-line"/>
+    <line x1="84" y1="106" x2="34" y2="148" class="sc-grid"/>
+    <line x1="160" y1="106" x2="160" y2="148" class="sc-grid"/>
+    <line x1="236" y1="106" x2="286" y2="148" class="sc-grid"/>
+
+    ${hasWindow ? `
+    <!-- Recessed Glass Window with Live Circadian Sky, Diagonal Sunbeam & Rain Streaks -->
+    <g class="sc-win">
+      <polygon class="sc-sunshaft" points="23,25 69,25 148,136 62,136" fill="url(#sunshaft-${uid})"/>
+      <rect x="19" y="21" width="54" height="53" rx="3.5" fill="url(#metal-${uid})" class="sc-win-frame"/>
+      <rect x="23" y="25" width="21" height="45" rx="1.8" fill="url(#glass-${uid})" class="sc-win-glass"/>
+      <rect x="48" y="25" width="21" height="45" rx="1.8" fill="url(#glass-${uid})" class="sc-win-glass sc-win-pane"/>
+      <g class="sc-win-rain">
+        <line class="wr1" x1="29" y1="28" x2="26" y2="42"/>
+        <line class="wr2" x1="39" y1="36" x2="36" y2="54"/>
+        <line class="wr3" x1="54" y1="29" x2="51" y2="46"/>
+        <line class="wr4" x1="63" y1="40" x2="60" y2="58"/>
+      </g>
+      <polygon points="23,25 44,25 32,70 23,70" fill="url(#glare-${uid})"/>
+      <polygon points="48,25 69,25 57,70 48,70" fill="url(#glare-${uid})"/>
+      <line x1="23" y1="47" x2="69" y2="47" class="sc-win-bar"/>
+      <line x1="18" y1="74" x2="74" y2="74" class="sc-spec-line"/>
+      <path class="sc-draft d1" d="M52,36 Q70,32 86,39"/>
+      <path class="sc-draft d2" d="M54,54 Q74,50 92,58"/>
+    </g>` : ""}
+
+    ${hasRad ? `
+    <!-- Metallic Panel Radiator with Proportional Thermal Aura & Convection Shimmer -->
+    <g class="sc-rad">
+      <ellipse class="sc-rad-aura" cx="46" cy="88" rx="36" ry="22" fill="url(#radglow-${uid})"/>
+      <ellipse cx="46" cy="105" rx="25" ry="4" fill="url(#ao-${uid})"/>
+      <rect x="23" y="79" width="46" height="22" rx="2.5" fill="url(#metal-${uid})" class="sc-rad-body"/>
+      <line x1="25" y1="80" x2="67" y2="80" class="sc-spec-line"/>
+      <line x1="31" y1="83" x2="31" y2="98" class="sc-rad-fin"/>
+      <line x1="38.5" y1="83" x2="38.5" y2="98" class="sc-rad-fin"/>
+      <line x1="46" y1="83" x2="46" y2="98" class="sc-rad-fin"/>
+      <line x1="53.5" y1="83" x2="53.5" y2="98" class="sc-rad-fin"/>
+      <line x1="61" y1="83" x2="61" y2="98" class="sc-rad-fin"/>
+      <path class="sc-rad-wave w1" d="M29,77 Q26,68 30,58" stroke="url(#heatg-${uid})"/>
+      <path class="sc-rad-wave w2" d="M38,77 Q35,67 39,56" stroke="url(#heatg-${uid})"/>
+      <path class="sc-rad-wave w3" d="M46,77 Q43,66 47,54" stroke="url(#heatg-${uid})"/>
+      <path class="sc-rad-wave w4" d="M54,77 Q51,67 55,56" stroke="url(#heatg-${uid})"/>
+      <path class="sc-rad-wave w5" d="M62,77 Q59,68 63,58" stroke="url(#heatg-${uid})"/>
+    </g>` : ""}
+
+    ${hasAc ? `
+    <!-- Brushed Inverter Heat Pump Unit with Swinging Louver & Multi-Ribbon Laminar Airflow -->
+    <g class="sc-ac">
+      <ellipse cx="264" cy="40" rx="36" ry="5" fill="url(#ao-${uid})"/>
+      <rect x="228" y="16" width="72" height="21" rx="5" fill="url(#matHi-${uid})" class="sc-ac-body"/>
+      <line x1="232" y1="17" x2="296" y2="17" class="sc-spec-line"/>
+      <rect x="282" y="21" width="12" height="4.5" rx="2" class="sc-ac-led"/>
+      <line x1="234" y1="32.5" x2="294" y2="32.5" class="sc-ac-louver"/>
+      <path class="sc-ac-air a1" d="M238,38 Q228,53 212,66" stroke="url(#acg-${uid})"/>
+      <path class="sc-ac-air a2" d="M250,38 Q242,57 226,74" stroke="url(#acg-${uid})"/>
+      <path class="sc-ac-air a3" d="M264,38 Q256,59 242,78" stroke="url(#acg-${uid})"/>
+      <path class="sc-ac-air a4" d="M276,38 Q270,56 256,72" stroke="url(#acg-${uid})"/>
+      <path class="sc-ac-air a5" d="M288,38 Q282,53 272,66" stroke="url(#acg-${uid})"/>
+    </g>` : ""}
+
+    <!-- Room-Specific Furniture & Animated Appliances -->
+    ${bodySvg}
+
+    <!-- Soft Architectural Ceiling Wash & Floor Glow (refined, non-sci-fi) -->
+    <g class="sc-light-fx">
+      <rect class="sc-cone" x="0" y="0" width="320" height="148" fill="url(#cone-${uid})"/>
+      <ellipse class="sc-pool" cx="160" cy="126" rx="116" ry="20" fill="url(#floorglow-${uid})"/>
+      <line x1="160" y1="0" x2="160" y2="9" class="sc-cord"/>
+      <path d="M150,13 Q160,7.5 170,13 Z" fill="url(#metal-${uid})"/>
+      <ellipse class="sc-bulb" cx="160" cy="13.5" rx="5.5" ry="2"/>
+    </g>
+
+    <!-- Seamless Bottom Vignette into Card Surface -->
+    <rect x="0" y="120" width="320" height="28" fill="url(#fadebot-${uid})" pointer-events="none"/>
+  </svg>`;
+}
+
+/**
+ * Builds a tailored, architectural glass-and-light SVG diorama for each room type.
+ */
+export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
+  const kind = inferSceneKind(room);
+  const hasAc = Boolean(room.ac);
+  const hasRad = Boolean(room.climate || room.optimization);
+
+  if (kind === "outdoor") {
+    return `<svg class="diorama-svg outdoor-svg" viewBox="0 0 320 148" preserveAspectRatio="${fit}" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--out-sky-top, #050b18)"/>
+          <stop offset="60%" stop-color="var(--out-sky-mid, #0d1d38)"/>
+          <stop offset="100%" stop-color="var(--out-sky-bot, #13294b)"/>
+        </linearGradient>
+        <radialGradient id="moon-${uid}" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.95"/>
+          <stop offset="35%" stop-color="#fde68a" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="#fde68a" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="sunorb-${uid}" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff4cc" stop-opacity="0.95"/>
+          <stop offset="40%" stop-color="#f5c06b" stop-opacity="0.42"/>
+          <stop offset="100%" stop-color="#f5c06b" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="outglow-${uid}" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="rgb(var(--lrgb))" stop-opacity="0.72"/>
+          <stop offset="55%" stop-color="rgb(var(--lrgb))" stop-opacity="0.2"/>
+          <stop offset="100%" stop-color="rgb(var(--lrgb))" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="housew-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#22324d"/>
+          <stop offset="100%" stop-color="#111a2c"/>
+        </linearGradient>
+        <linearGradient id="winwarm-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fde68a" stop-opacity="0.88"/>
+          <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.52"/>
+        </linearGradient>
+        <linearGradient id="gnd-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0f1c2e"/>
+          <stop offset="100%" stop-color="#070c16"/>
+        </linearGradient>
+      </defs>
+      <rect width="320" height="148" fill="url(#sky-${uid})"/>
+      <circle class="sc-star s1" cx="46" cy="24" r="1.1"/>
+      <circle class="sc-star s2" cx="102" cy="16" r="1.4"/>
+      <circle class="sc-star s3" cx="196" cy="22" r="1.0"/>
+      <circle class="sc-star s4" cx="272" cy="30" r="1.3"/>
+      <g class="sc-moon-orb">
+        <circle cx="256" cy="34" r="32" fill="url(#moon-${uid})"/>
+        <circle cx="256" cy="34" r="8.5" fill="#fef3c7" opacity="0.92"/>
+      </g>
+      <g class="sc-sun-orb">
+        <circle cx="248" cy="36" r="40" fill="url(#sunorb-${uid})"/>
+        <circle cx="248" cy="36" r="11" fill="#fff3c4" opacity="0.95"/>
+      </g>
+      <g class="sc-cloud c1"><path d="M38,46 Q50,34 66,38 Q78,28 96,35 Q108,35 112,46 Z" class="sc-cloud-fill"/></g>
+      <g class="sc-cloud c2"><path d="M176,54 Q190,42 208,46 Q218,38 236,45 Q248,45 250,54 Z" class="sc-cloud-fill"/></g>
+      <g class="sc-rain">
+        <line class="r1" x1="60" y1="44" x2="54" y2="70"/>
+        <line class="r2" x1="120" y1="36" x2="114" y2="64"/>
+        <line class="r3" x1="184" y1="42" x2="178" y2="68"/>
+        <line class="r4" x1="238" y1="48" x2="232" y2="74"/>
+      </g>
+      <!-- Distant hills + modern Nordic house silhouette -->
+      <path d="M0,118 Q85,108 165,116 T320,113 L320,148 L0,148 Z" fill="url(#gnd-${uid})"/>
+      <g class="sc-house">
+        <polygon points="92,117 92,82 146,63 200,82 200,117" fill="url(#housew-${uid})" class="sc-arch-stroke"/>
+        <polyline points="88,83 146,62 204,83" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.6" stroke-linecap="round"/>
+        <rect x="108" y="88" width="24" height="16" rx="1.8" fill="url(#winwarm-${uid})" class="sc-out-win"/>
+        <rect x="160" y="88" width="24" height="16" rx="1.8" fill="url(#winwarm-${uid})" class="sc-out-win"/>
+        <rect x="140" y="94" width="12" height="23" rx="1.5" fill="#0b1220" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>
+      </g>
+      <g class="sc-tree">
+        <line x1="246" y1="118" x2="246" y2="93" class="sc-furn-stroke"/>
+        <circle cx="246" cy="85" r="14" fill="url(#housew-${uid})" class="sc-arch-stroke"/>
+        <circle class="sc-out-lamp" cx="246" cy="96" r="28" fill="url(#outglow-${uid})"/>
+      </g>
+    </svg>`;
+  }
+
+  let body = "";
+  if (kind === "living") {
+    body = `
+      <!-- Wall TV with Soft Ambilight Wall Halo & Glass Glare -->
+      <g class="sc-tv">
+        <ellipse class="sc-tv-ambi" cx="159" cy="56" rx="68" ry="30" fill="url(#tvambi-${uid})"/>
+        <rect x="108" y="34" width="102" height="44" rx="4.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <rect x="111" y="37" width="96" height="38" rx="2.5" class="sc-tv-screen"/>
+        <polygon points="111,37 156,37 132,75 111,75" fill="url(#glare-${uid})" pointer-events="none"/>
+        <circle class="sc-tv-dot" cx="119" cy="45" r="2.4"/>
+        <text class="sc-tv-app" x="125" y="47.5"></text>
+        <text class="sc-tv-title" x="116" y="59"></text>
+        <text class="sc-tv-sub" x="116" y="68.5"></text>
+      </g>
+      <!-- Sculptural Nordic Floor Lamp (Panthella Accent Zone) -->
+      <g class="sc-accent-lamp">
+        <circle class="sc-zone-accent" cx="84" cy="79" r="24" fill="url(#accentglow-${uid})"/>
+        <line x1="84" y1="84" x2="84" y2="114" class="sc-furn-stroke"/>
+        <ellipse cx="84" cy="114" rx="7" ry="2.2" fill="url(#metal-${uid})"/>
+        <path d="M75,83 Q84,71 93,83 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      </g>
+      <!-- Sculpted Modern Sofa with Floor Shadow & Cushion Highlights -->
+      <g class="sc-sofa">
+        <ellipse cx="156" cy="118" rx="64" ry="7" fill="url(#ao-${uid})"/>
+        <rect x="100" y="84" width="112" height="27" rx="7" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <rect x="95" y="93" width="12" height="23" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <rect x="205" y="93" width="12" height="23" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <rect x="108" y="97" width="46" height="15" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <rect x="158" y="97" width="46" height="15" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <line x1="112" y1="98.5" x2="150" y2="98.5" class="sc-spec-line"/>
+        <line x1="162" y1="98.5" x2="200" y2="98.5" class="sc-spec-line"/>
+      </g>
+      <!-- Cast-Iron Wood-Burning Stove with Warm Fire Halo & Hearth Floor Firelight -->
+      <g class="sc-stove">
+        <ellipse class="sc-hearth-wash" cx="234" cy="123" rx="74" ry="21" fill="url(#fireglow-${uid})"/>
+        <ellipse class="sc-fire-aura" cx="258" cy="86" rx="28" ry="24" fill="url(#fireglow-${uid})"/>
+        <ellipse cx="258" cy="115" rx="20" ry="4.5" fill="url(#ao-${uid})"/>
+        <rect x="255.5" y="0" width="5" height="67" fill="url(#metal-${uid})"/>
+        <rect x="242" y="66" width="32" height="47" rx="5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <line x1="246" y1="67.5" x2="270" y2="67.5" class="sc-spec-line"/>
+        <rect x="248" y="74" width="20" height="21" rx="3" class="sc-firebox"/>
+        <path class="sc-flame f1" d="M258,92 C253,88 254,81 258,77 C262,81 263,88 258,92 Z"/>
+        <path class="sc-flame f2" d="M254,92 C251,89 252,84 254,82 C257,84 257,89 254,92 Z"/>
+        <path class="sc-flame f3" d="M262,92 C259,89 260,84 262,82 C265,84 265,89 262,92 Z"/>
+      </g>
+    `;
+  } else if (kind === "kitchen") {
+    body = `
+      <!-- Recessed Upper Cabinets + Warm Under-Cabinet LED -->
+      <rect x="104" y="28" width="110" height="24" rx="3" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <line x1="106" y1="29.5" x2="212" y2="29.5" class="sc-spec-line"/>
+      <line x1="106" y1="53" x2="212" y2="53" class="sc-ledstrip sc-zone-strip"/>
+      <!-- Kitchen Island with Stone Countertop & Live Miniature Studio Dishwasher -->
+      <ellipse cx="162" cy="116" rx="74" ry="6" fill="url(#ao-${uid})"/>
+      <rect x="94" y="72" width="136" height="42" rx="3.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <rect x="92" y="70" width="140" height="4.5" rx="2" fill="url(#matHi-${uid})"/>
+      <line x1="94" y1="71" x2="230" y2="71" class="sc-spec-line"/>
+      <rect x="102" y="80" width="36" height="28" rx="2.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+      <line x1="108" y1="86" x2="132" y2="86" class="sc-spec-line"/>
+      <rect x="188" y="80" width="34" height="28" rx="2.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+      <line x1="194" y1="93" x2="216" y2="93" class="sc-spec-line"/>
+      <g class="sc-mini-slot" data-ap-slot="dishwasher" data-x="144" data-y="72" data-w="38" data-h="45" data-uid="${uid}-dw"></g>
+    `;
+  } else if (kind === "dining") {
+    body = `
+      <!-- Sculpted Pendant + Dining Table & Chairs -->
+      <path d="M142,32 Q160,20 178,32 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <ellipse cx="160" cy="118" rx="68" ry="6.5" fill="url(#ao-${uid})"/>
+      <rect x="102" y="86" width="116" height="7" rx="3" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <line x1="106" y1="87.2" x2="214" y2="87.2" class="sc-spec-line"/>
+      <line x1="114" y1="93" x2="114" y2="116" class="sc-furn-stroke"/>
+      <line x1="206" y1="93" x2="206" y2="116" class="sc-furn-stroke"/>
+      <rect x="118" y="96" width="18" height="18" rx="3.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <rect x="151" y="96" width="18" height="18" rx="3.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <rect x="184" y="96" width="18" height="18" rx="3.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <g class="sc-sound">
+        <rect x="248" y="81" width="16" height="30" rx="4" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <circle cx="256" cy="91" r="3" fill="rgba(255,255,255,0.12)"/>
+        <circle cx="256" cy="102" r="4" fill="rgba(255,255,255,0.10)"/>
+        <path class="sw1" d="M270,90 Q276,96 270,102"/>
+        <path class="sw2" d="M276,85 Q285,96 276,107"/>
+      </g>
+    `;
+  } else if (kind === "garage") {
+    body = `
+      <!-- Recessed Sectional Garage Door -->
+      <g class="sc-gdoor">
+        <rect x="88" y="34" width="114" height="72" rx="4" fill="#070b14" class="sc-arch-stroke"/>
+        <g class="sc-gdoor-slats">
+          <rect x="92" y="38" width="106" height="14" rx="2" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+          <rect x="92" y="55" width="106" height="14" rx="2" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+          <rect x="92" y="72" width="106" height="14" rx="2" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+          <rect x="92" y="89" width="106" height="14" rx="2" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        </g>
+      </g>
+      <!-- Enclosed 3D Printer Chamber with Glass Front & Moving Toolhead -->
+      <g class="sc-printer">
+        <ellipse cx="242" cy="113" rx="26" ry="4.5" fill="url(#ao-${uid})"/>
+        <rect x="220" y="66" width="44" height="44" rx="4.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <line x1="224" y1="67.5" x2="260" y2="67.5" class="sc-spec-line"/>
+        <rect x="225" y="73" width="34" height="28" rx="2.5" class="sc-firebox"/>
+        <polygon points="225,73 245,73 234,101 225,101" fill="url(#glare-${uid})"/>
+        <line x1="227" y1="84" x2="257" y2="84" class="sc-line"/>
+        <rect class="sc-printhead" x="234" y="80.5" width="8" height="7" rx="1.5"/>
+      </g>
+    `;
+  } else if (kind === "bedroom") {
+    body = `
+      <!-- Sculpted Ceiling Fan -->
+      <g class="sc-cfan">
+        <line x1="160" y1="0" x2="160" y2="20" class="sc-furn-stroke"/>
+        <g class="sc-cfan-blades" transform="translate(160 22)">
+          <ellipse cx="-24" cy="0" rx="22" ry="3" fill="url(#matHi-${uid})"/>
+          <ellipse cx="24" cy="0" rx="22" ry="3" fill="url(#matHi-${uid})"/>
+          <circle cx="0" cy="0" r="4" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        </g>
+      </g>
+      <!-- Bedroom Wall TV with Ambilight Halo (cleanly below card temp-chip) -->
+      <g class="sc-tv">
+        <ellipse class="sc-tv-ambi" cx="250" cy="80" rx="64" ry="28" fill="url(#tvambi-${uid})"/>
+        <rect x="196" y="56" width="108" height="48" rx="4.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <rect x="199" y="59" width="102" height="42" rx="2.5" class="sc-tv-screen"/>
+        <polygon points="199,59 246,59 224,101 199,101" fill="url(#glare-${uid})" pointer-events="none"/>
+        <circle class="sc-tv-dot" cx="206" cy="68" r="2.4"/>
+        <text class="sc-tv-app" x="212" y="70.5"></text>
+        <text class="sc-tv-title" x="204" y="83"></text>
+        <text class="sc-tv-sub" x="204" y="93"></text>
+      </g>
+      <!-- Upholstered King Bed with Soft Pillows & Under-Bed LED -->
+      <ellipse cx="122" cy="118" rx="68" ry="6.5" fill="url(#ao-${uid})"/>
+      <rect x="64" y="70" width="116" height="30" rx="6" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <rect x="73" y="76" width="44" height="13" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <rect x="127" y="76" width="44" height="13" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <rect x="60" y="88" width="124" height="24" rx="5.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <line x1="66" y1="90" x2="178" y2="90" class="sc-spec-line"/>
+      <line x1="66" y1="114" x2="178" y2="114" class="sc-ledstrip sc-zone-underbed"/>
+      <circle class="sc-zone-accent" cx="56" cy="96" r="18" fill="url(#accentglow-${uid})"/>
+    `;
+  } else if (kind === "kids") {
+    body = `
+      <!-- Accent RGB Wall Strip + Single Bed + Gaming/TV Display (zero overlap!) -->
+      <line x1="88" y1="26" x2="196" y2="26" class="sc-ledstrip sc-zone-strip"/>
+      <circle class="sc-zone-accent" cx="182" cy="96" r="18" fill="url(#accentglow-${uid})"/>
+      <ellipse cx="127" cy="115" rx="50" ry="5.5" fill="url(#ao-${uid})"/>
+      <rect x="82" y="86" width="90" height="26" rx="5.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <rect x="86" y="78" width="26" height="12" rx="4" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <line x1="88" y1="88" x2="166" y2="88" class="sc-spec-line"/>
+      <g class="sc-tv">
+        <ellipse class="sc-tv-ambi" cx="247" cy="80" rx="64" ry="28" fill="url(#tvambi-${uid})"/>
+        <rect x="192" y="56" width="110" height="48" rx="4.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <rect x="195" y="59" width="104" height="42" rx="2.5" class="sc-tv-screen"/>
+        <polygon points="195,59 244,59 220,101 195,101" fill="url(#glare-${uid})" pointer-events="none"/>
+        <circle class="sc-tv-dot" cx="202" cy="68" r="2.4"/>
+        <text class="sc-tv-app" x="208" y="70.5"></text>
+        <text class="sc-tv-title" x="200" y="83"></text>
+        <text class="sc-tv-sub" x="200" y="93"></text>
+        <rect x="202" y="106" width="90" height="8" rx="2.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      </g>
+    `;
+  } else if (kind === "bath") {
+    body = `
+      <!-- Backlit Architectural Mirror with Glass Sheen + Floating Vanity -->
+      <rect x="116" y="24" width="88" height="52" rx="13" class="sc-zone-mirror" fill="url(#accentglow-${uid})"/>
+      <rect x="120" y="28" width="80" height="44" rx="10" fill="url(#glass-${uid})" class="sc-mirror"/>
+      <polygon points="124,30 162,30 142,70 124,70" fill="url(#glare-${uid})"/>
+      <ellipse cx="160" cy="114" rx="52" ry="5.5" fill="url(#ao-${uid})"/>
+      <rect x="114" y="80" width="92" height="29" rx="4.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <line x1="118" y1="81.5" x2="202" y2="81.5" class="sc-spec-line"/>
+      <g class="sc-steam">
+        <path class="st1" d="M244,96 Q238,80 246,64"/>
+        <path class="st2" d="M258,98 Q252,78 260,60"/>
+        <path class="st3" d="M272,94 Q266,80 274,66"/>
+      </g>
+    `;
+  } else if (kind === "utility") {
+    body = `
+      <!-- Live Miniature Studio Washer & Dryer (each animates independently when running!) -->
+      <ellipse cx="160" cy="118" rx="68" ry="6" fill="url(#ao-${uid})"/>
+      <g class="sc-mini-slot" data-ap-slot="washer" data-x="96" data-y="47" data-w="60" data-h="72" data-uid="${uid}-w"></g>
+      <g class="sc-mini-slot" data-ap-slot="dryer" data-x="164" data-y="47" data-w="60" data-h="72" data-uid="${uid}-d"></g>
+    `;
+  } else if (kind === "office") {
+    body = `
+      <!-- Architect Desk + Ultrawide Monitor -->
+      <ellipse cx="163" cy="118" rx="64" ry="5.5" fill="url(#ao-${uid})"/>
+      <rect x="104" y="84" width="118" height="7.5" rx="2.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <line x1="108" y1="85.2" x2="218" y2="85.2" class="sc-spec-line"/>
+      <line x1="112" y1="91.5" x2="112" y2="116" class="sc-furn-stroke"/>
+      <line x1="214" y1="91.5" x2="214" y2="116" class="sc-furn-stroke"/>
+      <rect x="130" y="46" width="64" height="34" rx="3.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+      <rect x="133" y="49" width="58" height="28" rx="2" class="sc-tv-screen"/>
+      <polygon points="133,49 162,49 148,77 133,77" fill="url(#glare-${uid})"/>
+      <line x1="162" y1="80" x2="162" y2="84" class="sc-furn-stroke"/>
+      <circle class="sc-zone-accent" cx="114" cy="70" r="20" fill="url(#accentglow-${uid})"/>
+      <path d="M108,72 Q114,64 120,72 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <line x1="114" y1="72" x2="114" y2="84" class="sc-furn-stroke"/>
+    `;
+  } else {
+    // WC
+    body = `
+      <rect x="132" y="30" width="56" height="44" rx="12" fill="url(#glass-${uid})" class="sc-mirror"/>
+      <polygon points="136,32 162,32 148,72 136,72" fill="url(#glare-${uid})"/>
+      <ellipse cx="160" cy="115" rx="28" ry="4.5" fill="url(#ao-${uid})"/>
+      <rect x="138" y="84" width="44" height="28" rx="6" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <line x1="143" y1="85.5" x2="177" y2="85.5" class="sc-spec-line"/>
+    `;
+  }
+
+  return roomFrame(uid, body, { hasAc, hasRad, hasWindow: kind !== "bath" && kind !== "wc", fit });
+}
+
+/**
+ * Animated Thermal Energy Flow Diagram for the Popup Climate Lab
+ * Shows live animated energy particles flowing from Heat Pump + Radiator into the Room.
+ */
+export function buildThermalFlowSvg(ev) {
+  const acW = ev.ac?.active && Number.isFinite(ev.ac.outputW) ? Math.round(ev.ac.outputW) : 0;
+  const acIn = ev.ac?.active && Number.isFinite(ev.ac.inputW) ? Math.round(ev.ac.inputW) : 0;
+  const radW = ev.opt?.outputW || 0;
+  const totalW = acW + radW;
+  const acActive = Boolean(ev.ac?.active);
+  const radActive = radW > 0 || (ev.opt?.valve != null && ev.opt.valve >= 5);
+
+  return `<svg class="tflow-svg" viewBox="0 0 560 116" aria-hidden="true">
+    <!-- Source 1: Heat Pump -->
+    <g class="tf-node ${acActive ? "on" : ""}">
+      <rect x="8" y="10" width="144" height="40" rx="12" class="tf-box"/>
+      <text x="22" y="27" class="tf-lbl">VARMEPUMPE</text>
+      <text x="22" y="43" class="tf-val">${esc(ev.ac ? (acActive ? `${formatWatts(acW)} (${formatWatts(acIn)} el)` : "Standby") : "Ikke monteret")}</text>
+    </g>
+    <!-- Source 2: Radiator -->
+    <g class="tf-node ${radActive ? "on" : ""}">
+      <rect x="8" y="66" width="144" height="40" rx="12" class="tf-box"/>
+      <text x="22" y="83" class="tf-lbl">RADIATOR</text>
+      <text x="22" y="99" class="tf-val">${esc(ev.opt ? `${ev.opt.valve ?? 0}% · ${formatWatts(radW)}` : "Ingen måler")}</text>
+    </g>
+
+    <!-- Animated Flow Conduits -->
+    <path class="tf-pipe ${acActive ? "active" : ""}" d="M152,30 C235,30 250,58 340,58"/>
+    <path class="tf-pipe ${radActive ? "active" : ""}" d="M152,86 C235,86 250,58 340,58"/>
+    ${acActive ? `<path class="tf-pulse ${ev.ac.tone === "cool" ? "cool" : "heat"}" d="M152,30 C235,30 250,58 340,58"/>` : ""}
+    ${radActive ? `<path class="tf-pulse heat" d="M152,86 C235,86 250,58 340,58"/>` : ""}
+
+    <!-- Destination: Room Climate Core -->
+    <g class="tf-node core ${totalW > 0 ? "on" : ""}">
+      <rect x="340" y="22" width="212" height="72" rx="16" class="tf-box"/>
+      <text x="358" y="42" class="tf-lbl">RUMKLIMA · ${esc(ev.name.toUpperCase())}</text>
+      <text x="358" y="66" class="tf-big">${esc(formatTemp(ev.temp))}°C</text>
+      <text x="448" y="64" class="tf-val">${esc(totalW > 0 ? `+${formatWatts(totalW)}` : "I balance")}</text>
+      <text x="358" y="83" class="tf-sub">${esc(Number.isFinite(ev.comfortTemp) ? `Føles ${formatTemp(ev.comfortTemp)}° · ` : "")}${esc(Number.isFinite(ev.humidity) ? `Fugt ${Math.round(ev.humidity)}%` : "")}</text>
+    </g>
+  </svg>`;
+}
+
+/**
+ * Over-engineered AC Wind-Tunnel Unit Visualization with multi-layer particle airflow.
+ */
+export function buildAcWindTunnelSvg(ac) {
+  const disp = ac.active && Number.isFinite(ac.target)
+    ? `${formatTemp(ac.target, 0)}°`
+    : (ac.online ? "OFF" : "—");
+  const speed = ac.fanMode === "Turbo" || ac.fanMode === "high"
+    ? "fast"
+    : (ac.fanMode === "Silent" || ac.fanMode === "low" ? "slow" : "med");
+
+  return `<div class="ac-tunnel ${ac.active ? "active" : "off"} tone-${esc(ac.tone)} ${speed}" aria-hidden="true">
+    <div class="ac-unit">
+      <div class="ac-unit-gloss"></div>
+      <div class="ac-unit-tag">VARMEPUMPE</div>
+      <div class="ac-unit-led">${esc(disp)}</div>
+      <div class="ac-unit-slats"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="ac-unit-flap"></div>
+    </div>
+    <div class="ac-jets">
+      <span class="j1"></span><span class="j2"></span><span class="j3"></span>
+      <span class="j4"></span><span class="j5"></span><span class="j6"></span><span class="j7"></span>
+    </div>
+  </div>`;
+}
+
+/**
+ * Precision Orbital Thermostat Dial with tick marks, target arc, current needle & comfort dot.
+ */
+export function buildOrbitalThermostatSvg(currentTemp, targetTemp, isHeating, { min = 14, max = 28 } = {}) {
+  const r = 68;
+  const cx = 86;
+  const cy = 86;
+  const circ = 2 * Math.PI * r;
+  const sweep = circ * 0.72;
+  const curRatio = Number.isFinite(currentTemp) ? clamp((currentTemp - min) / (max - min), 0, 1) : 0;
+  const tgtRatio = Number.isFinite(targetTemp) ? clamp((targetTemp - min) / (max - min), 0, 1) : curRatio;
+  const fillLen = sweep * tgtRatio;
+
+  const startDeg = 140;
+  const curDeg = startDeg + curRatio * 260;
+  const rad = (curDeg * Math.PI) / 180;
+  const mx = cx + r * Math.cos(rad);
+  const my = cy + r * Math.sin(rad);
+
+  const ticks = [];
+  for (let i = 0; i <= 28; i += 1) {
+    const a = ((startDeg + (i / 28) * 260) * Math.PI) / 180;
+    const maj = i % 7 === 0;
+    const r1 = maj ? 76 : 79;
+    const r2 = 83;
+    ticks.push(`<line class="dial-tick ${maj ? "maj" : ""}" x1="${(cx + r1 * Math.cos(a)).toFixed(1)}" y1="${(cy + r1 * Math.sin(a)).toFixed(1)}" x2="${(cx + r2 * Math.cos(a)).toFixed(1)}" y2="${(cy + r2 * Math.sin(a)).toFixed(1)}"/>`);
+  }
+
+  return `<svg class="dial-svg ${isHeating ? "heating" : ""}" viewBox="0 0 172 162" aria-hidden="true">
+    <defs>
+      <linearGradient id="dial-g" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#7cb8d9"/>
+        <stop offset="52%" stop-color="#d8b77a"/>
+        <stop offset="100%" stop-color="#e59555"/>
+      </linearGradient>
+    </defs>
+    ${ticks.join("")}
+    <circle class="dial-ring-inner" cx="${cx}" cy="${cy}" r="55"/>
+    <circle class="dial-track" cx="${cx}" cy="${cy}" r="${r}"
+      stroke-dasharray="${sweep.toFixed(1)} ${circ.toFixed(1)}"
+      transform="rotate(140 ${cx} ${cy})"/>
+    <circle class="dial-fill" cx="${cx}" cy="${cy}" r="${r}"
+      stroke="url(#dial-g)"
+      stroke-dasharray="${fillLen.toFixed(1)} ${circ.toFixed(1)}"
+      transform="rotate(140 ${cx} ${cy})"/>
+    ${Number.isFinite(currentTemp) ? `<circle class="dial-needle" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="4.8"/>` : ""}
+  </svg>`;
+}
+
+export function buildMiniGaugeSvg(value, maxVal, color) {
+  const r = 23;
+  const circ = 2 * Math.PI * r;
+  const ratio = Number.isFinite(value) ? clamp(value / maxVal, 0.04, 1) : 0;
+  return `<svg class="aq-ring" viewBox="0 0 56 56" aria-hidden="true">
+    <circle class="aq-track" cx="28" cy="28" r="${r}"/>
+    <circle class="aq-fill" cx="28" cy="28" r="${r}" style="stroke:${esc(color)}"
+      stroke-dasharray="${(circ * ratio).toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 28 28)"/>
+  </svg>`;
+}
+
+export function buildChartSvg(points, uid, { width = 620, height = 112, padY = 12 } = {}) {
+  if (!Array.isArray(points) || points.length < 2) return "";
+  const vals = points.map((p) => p.v);
+  let min = Math.min(...vals);
+  let max = Math.max(...vals);
+  if (max - min < 0.6) { const mid = (min + max) / 2; min = mid - 0.35; max = mid + 0.35; }
+  const t0 = points[0].t;
+  const spanT = Math.max(1, points[points.length - 1].t - t0);
+  const usableH = height - padY * 2;
+  const coords = points.map((p) => [
+    ((p.t - t0) / spanT) * width,
+    padY + usableH - ((p.v - min) / (max - min)) * usableH,
+  ]);
+  let d = `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+  for (let i = 1; i < coords.length; i += 1) {
+    const [x0, y0] = coords[i - 1];
+    const [x1, y1] = coords[i];
+    const mx = ((x0 + x1) / 2).toFixed(1);
+    d += ` C${mx},${y0.toFixed(1)} ${mx},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+  }
+  const last = coords[coords.length - 1];
+  const area = `${d} L${last[0].toFixed(1)},${height} L${coords[0][0].toFixed(1)},${height} Z`;
+  const minPt = coords[vals.indexOf(Math.min(...vals))];
+  const maxPt = coords[vals.indexOf(Math.max(...vals))];
+  return `<svg class="pop-chart-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="cg-${esc(uid)}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" class="s0"/><stop offset="100%" class="s1"/>
+      </linearGradient>
+    </defs>
+    <line class="gridline" x1="0" y1="${padY}" x2="${width}" y2="${padY}"/>
+    <line class="gridline" x1="0" y1="${(height / 2).toFixed(1)}" x2="${width}" y2="${(height / 2).toFixed(1)}"/>
+    <line class="gridline" x1="0" y1="${height - padY}" x2="${width}" y2="${height - padY}"/>
+    <path class="area" d="${area}" fill="url(#cg-${esc(uid)})"/>
+    <path class="stroke" d="${d}"/>
+    <circle class="dot-min" cx="${minPt[0].toFixed(1)}" cy="${minPt[1].toFixed(1)}" r="3.5"/>
+    <circle class="dot-max" cx="${maxPt[0].toFixed(1)}" cy="${maxPt[1].toFixed(1)}" r="3.5"/>
+    <circle class="tip" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4.5"/>
+  </svg>`;
+}
+
+export function co2Zone(ppm) {
+  if (!Number.isFinite(ppm)) return { key: "none", label: "Ukendt", color: "#94a3b8" };
+  if (ppm >= 1000) return { key: "high", label: "For højt", color: "#e06c75" };
+  if (ppm >= 800) return { key: "mod", label: "Moderat", color: "#e2a94b" };
+  return { key: "good", label: "Frisk", color: "#5ec299" };
+}
+
+export function summarizeCo2History(points) {
+  if (!Array.isArray(points) || points.length < 2) return null;
+  let min = Infinity;
+  let max = -Infinity;
+  let weightedSum = 0;
+  let totalMs = 0;
+  let modMs = 0;
+  let highMs = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const v = points[i].v;
+    if (v < min) min = v;
+    if (v > max) max = v;
+    if (i > 0) {
+      const dt = Math.max(0, points[i].t - points[i - 1].t);
+      const mid = (points[i - 1].v + v) / 2;
+      weightedSum += mid * dt;
+      totalMs += dt;
+      if (mid >= 1000) highMs += dt;
+      else if (mid >= 800) modMs += dt;
+    }
+  }
+  const avg = totalMs > 0 ? Math.round(weightedSum / totalMs) : Math.round(points.reduce((a, p) => a + p.v, 0) / points.length);
+  const highMin = Math.round(highMs / 60000);
+  const modMin = Math.round(modMs / 60000);
+  const fmtMin = (m) => (m >= 60 ? `${Math.floor(m / 60)}t ${m % 60 ? `${m % 60}m` : ""}`.trim() : `${m} min`);
+  let verdict = "God luftkvalitet hele døgnet";
+  let tone = "good";
+  if (highMin >= 30) { verdict = `${fmtMin(highMin)} for højt · Luft ud`; tone = "high"; }
+  else if (highMin > 0) { verdict = `${fmtMin(highMin)} kortvarigt højt`; tone = "mod"; }
+  else if (modMin >= 60) { verdict = `${fmtMin(modMin)} moderat · OK`; tone = "mod"; }
+  return {
+    min: Math.round(min),
+    max: Math.round(max),
+    avg,
+    highMin,
+    modMin,
+    highText: highMin > 0 ? fmtMin(highMin) : "0 min",
+    modText: modMin > 0 ? fmtMin(modMin) : "0 min",
+    verdict,
+    tone,
+  };
+}
+
+/**
+ * 24-hour color-zoned CO2 chart with exact threshold bands (<800 Frisk, 800-1000 Moderat, >1000 For højt).
+ */
+export function buildCo2ChartSvg(points, uid, { width = 620, height = 128, padY = 12 } = {}) {
+  if (!Array.isArray(points) || points.length < 2) return "";
+  const vals = points.map((p) => p.v);
+  const minVal = Math.min(...vals);
+  const maxVal = Math.max(...vals);
+  const min = Math.min(400, Math.floor(minVal / 50) * 50);
+  const max = Math.max(1200, Math.ceil((maxVal + 90) / 100) * 100);
+  const t0 = points[0].t;
+  const spanT = Math.max(1, points[points.length - 1].t - t0);
+  const usableH = height - padY * 2;
+  const yOf = (v) => padY + usableH - ((clamp(v, min, max) - min) / (max - min)) * usableH;
+
+  const y1000 = yOf(1000);
+  const y800 = yOf(800);
+  const p1000 = clamp(((y1000 - padY) / usableH) * 100, 0, 100);
+  const p800 = clamp(((y800 - padY) / usableH) * 100, 0, 100);
+
+  const coords = points.map((p) => [((p.t - t0) / spanT) * width, yOf(p.v)]);
+  let d = `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+  for (let i = 1; i < coords.length; i += 1) {
+    const [x0, y0] = coords[i - 1];
+    const [x1, y1] = coords[i];
+    const mx = ((x0 + x1) / 2).toFixed(1);
+    d += ` C${mx},${y0.toFixed(1)} ${mx},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+  }
+  const last = coords[coords.length - 1];
+  const area = `${d} L${last[0].toFixed(1)},${height} L${coords[0][0].toFixed(1)},${height} Z`;
+  const maxIdx = vals.indexOf(maxVal);
+  const maxPt = coords[maxIdx];
+  const maxZone = co2Zone(maxVal);
+  const lastZone = co2Zone(vals[vals.length - 1]);
+
+  return `<svg class="pop-chart-svg co2-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="co2s-${esc(uid)}" gradientUnits="userSpaceOnUse" x1="0" y1="${padY}" x2="0" y2="${height - padY}">
+        <stop offset="0%" stop-color="#e06c75"/>
+        <stop offset="${p1000.toFixed(1)}%" stop-color="#e06c75"/>
+        <stop offset="${Math.min(100, p1000 + 2).toFixed(1)}%" stop-color="#e2a94b"/>
+        <stop offset="${p800.toFixed(1)}%" stop-color="#e2a94b"/>
+        <stop offset="${Math.min(100, p800 + 2).toFixed(1)}%" stop-color="#5ec299"/>
+        <stop offset="100%" stop-color="#5ec299"/>
+      </linearGradient>
+      <linearGradient id="co2a-${esc(uid)}" gradientUnits="userSpaceOnUse" x1="0" y1="${padY}" x2="0" y2="${height}">
+        <stop offset="0%" stop-color="#e06c75" stop-opacity="0.34"/>
+        <stop offset="${p1000.toFixed(1)}%" stop-color="#e06c75" stop-opacity="0.22"/>
+        <stop offset="${p800.toFixed(1)}%" stop-color="#e2a94b" stop-opacity="0.18"/>
+        <stop offset="86%" stop-color="#5ec299" stop-opacity="0.10"/>
+        <stop offset="100%" stop-color="#5ec299" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <!-- Color-coded air-quality background zones -->
+    <rect x="0" y="0" width="${width}" height="${Math.max(0, y1000).toFixed(1)}" fill="rgba(224,108,117,0.10)"/>
+    <rect x="0" y="${y1000.toFixed(1)}" width="${width}" height="${Math.max(0, y800 - y1000).toFixed(1)}" fill="rgba(226,169,75,0.08)"/>
+    <rect x="0" y="${y800.toFixed(1)}" width="${width}" height="${Math.max(0, height - y800).toFixed(1)}" fill="rgba(94,194,153,0.04)"/>
+    <!-- Threshold guide lines -->
+    <line class="co2-thresh high" x1="0" y1="${y1000.toFixed(1)}" x2="${width}" y2="${y1000.toFixed(1)}"/>
+    <line class="co2-thresh mod" x1="0" y1="${y800.toFixed(1)}" x2="${width}" y2="${y800.toFixed(1)}"/>
+    <text class="co2-tlabel high" x="${width - 6}" y="${Math.max(10, y1000 - 3).toFixed(1)}" text-anchor="end">1000 ppm</text>
+    <text class="co2-tlabel mod" x="${width - 6}" y="${Math.max(10, y800 - 3).toFixed(1)}" text-anchor="end">800 ppm</text>
+    <!-- Multi-zone area & curve -->
+    <path d="${area}" fill="url(#co2a-${esc(uid)})"/>
+    <path class="co2-stroke" d="${d}" stroke="url(#co2s-${esc(uid)})"/>
+    <circle cx="${maxPt[0].toFixed(1)}" cy="${maxPt[1].toFixed(1)}" r="3.8" fill="${maxZone.color}"/>
+    <circle class="co2-tip" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4.8" stroke="${lastZone.color}"/>
+  </svg>`;
+}

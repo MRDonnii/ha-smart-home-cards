@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.498 */
+/* MRDonnii Smart Home Cards v0.5.499 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -638,15 +638,15 @@ window.shcMotion = Object.freeze({ wake, rest, get resting() {
   let frozen = false;
   let timer2 = null;
   const preview = () => new URLSearchParams(location.search).get("istapper") === "1";
-  const num13 = (v) => {
+  const num14 = (v) => {
     const n2 = parseFloat(v);
     return Number.isFinite(n2) ? n2 : NaN;
   };
   function outdoor(states) {
     const id = states[H6.sensor]?.state;
-    if (id && states[id]) return num13(states[id].state);
+    if (id && states[id]) return num14(states[id].state);
     const w = Object.keys(states).find((k) => k.startsWith("weather."));
-    return w ? num13(states[w].attributes?.temperature) : NaN;
+    return w ? num14(states[w].attributes?.temperature) : NaN;
   }
   function active2() {
     if (preview()) return true;
@@ -654,8 +654,8 @@ window.shcMotion = Object.freeze({ wake, rest, get resting() {
     if (!states || states[H6.on]?.state !== "on") return frozen = false;
     const t = outdoor(states);
     if (!Number.isFinite(t)) return frozen;
-    const below = Number.isFinite(num13(states[H6.below]?.state)) ? num13(states[H6.below].state) : 0;
-    let above = Number.isFinite(num13(states[H6.above]?.state)) ? num13(states[H6.above].state) : below + 1;
+    const below = Number.isFinite(num14(states[H6.below]?.state)) ? num14(states[H6.below].state) : 0;
+    let above = Number.isFinite(num14(states[H6.above]?.state)) ? num14(states[H6.above].state) : below + 1;
     if (above < below) above = below;
     if (!frozen && t < below) frozen = true;
     else if (frozen && t >= above) frozen = false;
@@ -1738,7 +1738,7 @@ var ROBOT_HERO_STYLE = `
 // src/cards/ha-pool-card/ha-pool-card.js
 init_entry_anim();
 (() => {
-  const VERSION71 = "0.5.0";
+  const VERSION72 = "0.5.0";
   const POOL_TAB_KEY = "ha-pool-card:last-tab";
   const TAB_TTL_MS = 5 * 60 * 1e3;
   const savePoolTab = (key2) => {
@@ -2364,13 +2364,13 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var
   if (!customElements.get("ha-pool-card")) customElements.define("ha-pool-card", HAPoolCard);
   window.customCards = window.customCards || [];
   window.customCards.push({ type: "ha-pool-card", name: "HA Pool Card", description: "Pooldrift, historik og vinterblokering", preview: true });
-  console.info(`HA POOL CARD v${VERSION71}`);
+  console.info(`HA POOL CARD v${VERSION72}`);
 })();
 
 // src/cards/ha-pool-settings-card/ha-pool-settings-card.js
 init_entry_anim();
 (() => {
-  const VERSION71 = "0.4.0";
+  const VERSION72 = "0.4.0";
   const POOL_TAB_KEY = "ha-pool-card:last-tab";
   const savePoolTab = (key2) => {
     try {
@@ -2646,7 +2646,7 @@ init_entry_anim();
   if (!customElements.get("ha-pool-settings-card")) customElements.define("ha-pool-settings-card", HAPoolSettingsCard);
   window.customCards = window.customCards || [];
   window.customCards.push({ type: "ha-pool-settings-card", name: "HA Pool Settings Card", description: "Poolindstillinger og vinterblokering", preview: true });
-  console.info(`HA POOL SETTINGS CARD v${VERSION71}`);
+  console.info(`HA POOL SETTINGS CARD v${VERSION72}`);
 })();
 
 // src/cards/shared/keep-scroll.js
@@ -3269,7 +3269,7 @@ var TANK_COLOR = {
   detergent_status: "var(--st-ok)",
   dust_bag_status: "var(--purple, var(--st-ac))"
 };
-function studioMethods({ TANKS: TANKS2, PARTS: PARTS3, STEPS: STEPS3, MORE: MORE2, STATION_ACTIONS: STATION_ACTIONS2, TILE_ICONS: TILE_ICONS2, OFF: OFF3, esc: esc39 }) {
+function studioMethods({ TANKS: TANKS2, PARTS: PARTS3, STEPS: STEPS3, MORE: MORE2, STATION_ACTIONS: STATION_ACTIONS2, TILE_ICONS: TILE_ICONS2, OFF: OFF3, esc: esc40 }) {
   const icon7 = (i) => `<ha-icon icon="${i}"></ha-icon>`;
   const can = (card, id) => {
     const v = card._v(id);
@@ -3353,7 +3353,7 @@ function studioMethods({ TANKS: TANKS2, PARTS: PARTS3, STEPS: STEPS3, MORE: MORE
         this._r.layer,
         rooms.map((r) => {
           const i = order.indexOf(r.id);
-          return `<button class="pin ${i >= 0 ? "on" : ""} ${cur === r.name ? "here" : ""}" data-room="${r.id}" style="${pos(pt(r.x, r.y))}" aria-label="${esc39(r.name)}"><span>${i >= 0 ? `<b>${i + 1}</b>` : ""}${esc39(r.name)}</span></button>`;
+          return `<button class="pin ${i >= 0 ? "on" : ""} ${cur === r.name ? "here" : ""}" data-room="${r.id}" style="${pos(pt(r.x, r.y))}" aria-label="${esc40(r.name)}"><span>${i >= 0 ? `<b>${i + 1}</b>` : ""}${esc40(r.name)}</span></button>`;
         }).join("") + (dock ? `<span class="charger" style="${pos(dock)}">${icon7("mdi:lightning-bolt")}</span>` : "") + (vp && Number.isFinite(vp.x) && running ? `<span class="bot run" style="${pos(pt(vp.x, vp.y))};--a:${Number(vp.a) || 0}deg"><i></i></span>` : "")
       );
       const stops = order.map((id) => rooms.find((r) => r.id === id)).filter(Boolean).map((r) => pt(r.x, r.y));
@@ -3388,8 +3388,8 @@ function studioMethods({ TANKS: TANKS2, PARTS: PARTS3, STEPS: STEPS3, MORE: MORE
         const w = this._num(c2.power), today2 = this._num(c2.energy_today);
         kpis.push([c2.power_label || "Stikket", `${Number.isFinite(w) ? Math.round(w) : "\u2014"} W${Number.isFinite(today2) ? ` \xB7 ${this._stNum(today2, 2)} kWh i dag` : ""}`]);
       }
-      return `<div class="st-id"><h2>${esc39(c2.title || vac?.attributes?.friendly_name || "Robot")}</h2><span class="st-pill ${tone3}"><i></i>${esc39(big)}${sub2 ? `<em>${esc39(sub2)}</em>` : ""}</span></div>
-        ${kpis.length ? `<div class="st-kpis">${kpis.map(([l, v, t]) => `<div class="${t || ""}"><small>${esc39(l)}</small><b>${esc39(v)}</b></div>`).join("")}</div>` : ""}`;
+      return `<div class="st-id"><h2>${esc40(c2.title || vac?.attributes?.friendly_name || "Robot")}</h2><span class="st-pill ${tone3}"><i></i>${esc40(big)}${sub2 ? `<em>${esc40(sub2)}</em>` : ""}</span></div>
+        ${kpis.length ? `<div class="st-kpis">${kpis.map(([l, v, t]) => `<div class="${t || ""}"><small>${esc40(l)}</small><b>${esc40(v)}</b></div>`).join("")}</div>` : ""}`;
     },
     _stWhen(d) {
       const today2 = /* @__PURE__ */ new Date();
@@ -3411,7 +3411,7 @@ function studioMethods({ TANKS: TANKS2, PARTS: PARTS3, STEPS: STEPS3, MORE: MORE
         const ids = presetRoomIds(p, rooms);
         if (!ids.length) return "";
         const on = now && ids.join(",") === now;
-        return `<button class="st-chip ${on ? "on" : ""}" data-preset="${i}">${icon7(p.icon || (p.all ? "mdi:home-outline" : "mdi:broom"))}<span>${esc39(p.name || "Rum")}</span></button>`;
+        return `<button class="st-chip ${on ? "on" : ""}" data-preset="${i}">${icon7(p.icon || (p.all ? "mdi:home-outline" : "mdi:broom"))}<span>${esc40(p.name || "Rum")}</span></button>`;
       }).join("");
     },
     _stRooms(rooms) {
@@ -3419,12 +3419,12 @@ function studioMethods({ TANKS: TANKS2, PARTS: PARTS3, STEPS: STEPS3, MORE: MORE
       const order = [...this._sel];
       return rooms.map((r) => {
         const i = order.indexOf(r.id);
-        return `<button class="st-room ${i >= 0 ? "on" : ""}" data-room="${r.id}">${i >= 0 ? `<b>${i + 1}</b>` : ""}${esc39(r.name)}</button>`;
+        return `<button class="st-room ${i >= 0 ? "on" : ""}" data-room="${r.id}">${i >= 0 ? `<b>${i + 1}</b>` : ""}${esc40(r.name)}</button>`;
       }).join("");
     },
     _stCta({ state: state2, running, paused: paused2 }, rooms) {
       const side = (act, ic2, text3) => `<button class="st-btn" data-act="${act}" aria-label="${text3}" title="${text3}">${icon7(ic2)}<span>${text3}</span></button>`;
-      const go = (act, ic2, text3, cls = "") => `<button class="st-go ${cls}" data-act="${act}">${icon7(ic2)}<span>${esc39(text3)}</span></button>`;
+      const go = (act, ic2, text3, cls = "") => `<button class="st-go ${cls}" data-act="${act}">${icon7(ic2)}<span>${esc40(text3)}</span></button>`;
       if (state2 === "cleaning") return go("pause", "mdi:pause", "Pause") + side("stop", "mdi:stop", "Stop") + side("home", "mdi:home-import-outline", "Hjem");
       if (paused2) return go("resume", "mdi:play", "Forts\xE6t") + side("stop", "mdi:stop", "Stop") + side("home", "mdi:home-import-outline", "Hjem");
       if (state2 === "returning") return go("stop", "mdi:stop", "Stop \u2013 k\xF8rer hjem", "ghost");
@@ -3440,12 +3440,12 @@ function studioMethods({ TANKS: TANKS2, PARTS: PARTS3, STEPS: STEPS3, MORE: MORE
       const cgOn = cgOk && cg.state !== "off";
       const mode = this._st(sel("cleaning_mode"));
       const modeOk = mode && !OFF3.has(mode.state);
-      const tiles = modeOk ? (mode.attributes.options || []).filter((o) => o !== "unavailable").map((o) => `<button class="st-mode ${o === mode.state ? "on" : ""}" data-opt="${esc39(o)}" data-sel="${esc39(sel("cleaning_mode"))}"><span class="mi">${icon7(TILE_ICONS2[o] || "mdi:circle-outline")}</span><span><b>${esc39(MODE_TEXT[o] || label(o))}</b><small>${esc39(o === mode.state ? "Valgt" : MODE_SUB[o] || "")}</small></span></button>`).join("") : "";
+      const tiles = modeOk ? (mode.attributes.options || []).filter((o) => o !== "unavailable").map((o) => `<button class="st-mode ${o === mode.state ? "on" : ""}" data-opt="${esc40(o)}" data-sel="${esc40(sel("cleaning_mode"))}"><span class="mi">${icon7(TILE_ICONS2[o] || "mdi:circle-outline")}</span><span><b>${esc40(MODE_TEXT[o] || label(o))}</b><small>${esc40(o === mode.state ? "Valgt" : MODE_SUB[o] || "")}</small></span></button>`).join("") : "";
       const steps2 = STEPS3.filter(([k]) => this._ok(sel(k))).slice(0, 3).map(([k, title, kind]) => {
         const st2 = this._st(sel(k));
         const opts = (st2.attributes.options || []).filter((o) => o !== "unavailable");
         const idx = opts.indexOf(st2.state);
-        return `<div class="step"><div class="sh"><span>${title}</span><b>${esc39(label(st2.state))}</b></div><div class="levels ${kind}">${opts.map((o, i) => `<button class="lvl ${i <= idx ? "fill" : ""} ${i === idx ? "cur" : ""}" style="--i:${i + 1};--n:${opts.length}" data-opt="${esc39(o)}" data-sel="${esc39(sel(k))}" title="${esc39(label(o))}"><i></i></button>`).join("")}</div></div>`;
+        return `<div class="step"><div class="sh"><span>${title}</span><b>${esc40(label(st2.state))}</b></div><div class="levels ${kind}">${opts.map((o, i) => `<button class="lvl ${i <= idx ? "fill" : ""} ${i === idx ? "cur" : ""}" style="--i:${i + 1};--n:${opts.length}" data-opt="${esc40(o)}" data-sel="${esc40(sel(k))}" title="${esc40(label(o))}"><i></i></button>`).join("")}</div></div>`;
       }).join("");
       const anyCtl = cgOk || modeOk || steps2;
       let body = "";
@@ -3453,12 +3453,12 @@ function studioMethods({ TANKS: TANKS2, PARTS: PARTS3, STEPS: STEPS3, MORE: MORE
       else if (!anyCtl) {
         const va = this._st(this._config.vacuum)?.attributes || {};
         const key2 = (x2) => String(x2).toLowerCase().replace(/\s+/g, "_");
-        const cur = [["cleaning_mode", "Tilstand", "mdi:robot-vacuum"], ["suction_level", "Sugestyrke", "mdi:fan"], ["mop_pad_humidity", "Fugtighed", "mdi:water-percent"], ["cleaning_route", "Rute", "mdi:map-marker-path"]].filter(([k]) => va[k] != null).map(([k, t, ic2]) => `<div class="now">${icon7(ic2)}<small>${t}</small><b>${esc39(label(key2(va[k])))}</b></div>`).join("");
+        const cur = [["cleaning_mode", "Tilstand", "mdi:robot-vacuum"], ["suction_level", "Sugestyrke", "mdi:fan"], ["mop_pad_humidity", "Fugtighed", "mdi:water-percent"], ["cleaning_route", "Rute", "mdi:map-marker-path"]].filter(([k]) => va[k] != null).map(([k, t, ic2]) => `<div class="now">${icon7(ic2)}<small>${t}</small><b>${esc40(label(key2(va[k])))}</b></div>`).join("");
         body = cur ? `<div class="nows">${cur}</div><p class="note">${icon7("mdi:cellphone-cog")}Skift valgene i Dreamehome-appen for denne model.</p>` : `<p class="muted">Ingen valg fra integrationen.</p>`;
       } else {
-        body = (cgOk ? `<button class="st-switch ${cgOn ? "on" : ""}" data-cg="${esc39(sel("cleangenius"))}"><span class="mi">${icon7("mdi:auto-fix")}</span><span><b>CleanGenius</b><small>${cgOn ? "Robotten v\xE6lger selv styrke og fugt" : "Fra \u2013 du v\xE6lger selv herunder"}</small></span><i></i></button>` : "") + (tiles && !cgOn ? `<div class="st-modes">${tiles}</div>` : "") + (steps2 && !cgOn ? `<div class="st-steps">${steps2}</div>` : "");
+        body = (cgOk ? `<button class="st-switch ${cgOn ? "on" : ""}" data-cg="${esc40(sel("cleangenius"))}"><span class="mi">${icon7("mdi:auto-fix")}</span><span><b>CleanGenius</b><small>${cgOn ? "Robotten v\xE6lger selv styrke og fugt" : "Fra \u2013 du v\xE6lger selv herunder"}</small></span><i></i></button>` : "") + (tiles && !cgOn ? `<div class="st-modes">${tiles}</div>` : "") + (steps2 && !cgOn ? `<div class="st-steps">${steps2}</div>` : "");
       }
-      return `<div class="st-bh"><h3>S\xE5dan g\xF8r den rent</h3>${modeOk ? `<span>${esc39(MODE_TEXT[mode.state] || label(mode.state))}</span>` : ""}</div>${body}`;
+      return `<div class="st-bh"><h3>S\xE5dan g\xF8r den rent</h3>${modeOk ? `<span>${esc40(MODE_TEXT[mode.state] || label(mode.state))}</span>` : ""}</div>${body}`;
     },
     _stStation() {
       const base = this._v(this._s("self_wash_base_status"));
@@ -3467,7 +3467,7 @@ function studioMethods({ TANKS: TANKS2, PARTS: PARTS3, STEPS: STEPS3, MORE: MORE
       const tanks = TANKS2.filter(([k]) => this._ok(this._s(k))).map(([k, t, ic2]) => {
         const v = this._v(this._s(k));
         const bad = this._isBad(v);
-        return `<div class="st-tank ${bad ? "bad" : ""}" style="--tc:${TANK_COLOR[k] || "var(--st-ac)"}"><div class="vessel"><i></i>${icon7(ic2)}</div><b>${esc39(TANK_SHORT[k] || t)}</b><small>${esc39(label(v))}</small></div>`;
+        return `<div class="st-tank ${bad ? "bad" : ""}" style="--tc:${TANK_COLOR[k] || "var(--st-ac)"}"><div class="vessel"><i></i>${icon7(ic2)}</div><b>${esc40(TANK_SHORT[k] || t)}</b><small>${esc40(label(v))}</small></div>`;
       }).join("");
       const c2 = this._config;
       let power2 = "";
@@ -3475,11 +3475,11 @@ function studioMethods({ TANKS: TANKS2, PARTS: PARTS3, STEPS: STEPS3, MORE: MORE
         const w = this._num(c2.power), today2 = this._num(c2.energy_today), month = this._num(c2.energy_month);
         const plug = c2.plug ? this._v(c2.plug) : "";
         const rest2 = [Number.isFinite(today2) ? `${this._stNum(today2, 2)} kWh i dag` : "", Number.isFinite(month) ? `${this._stNum(month, 1)} kWh denne m\xE5ned` : ""].filter(Boolean).join(" \xB7 ");
-        power2 = `<button class="st-power" data-more="${esc39(c2.power)}">${icon7("mdi:power-plug-outline")}<span><b>${esc39(c2.power_label || "Stikket")}${plug === "on" ? " \xB7 t\xE6ndt" : plug === "off" ? " \xB7 slukket" : ""} \xB7 ${Number.isFinite(w) ? Math.round(w) : "\u2014"} W</b>${rest2 ? `<small>${esc39(rest2)}</small>` : ""}</span></button>`;
+        power2 = `<button class="st-power" data-more="${esc40(c2.power)}">${icon7("mdi:power-plug-outline")}<span><b>${esc40(c2.power_label || "Stikket")}${plug === "on" ? " \xB7 t\xE6ndt" : plug === "off" ? " \xB7 slukket" : ""} \xB7 ${Number.isFinite(w) ? Math.round(w) : "\u2014"} W</b>${rest2 ? `<small>${esc40(rest2)}</small>` : ""}</span></button>`;
       }
-      const acts = STATION_ACTIONS2.filter(([k], i, a) => can(this, this._id("button", k)) && a.findIndex((x2) => x2[1] === a[i][1] && can(this, this._id("button", x2[0]))) === i).slice(0, 3).map(([k, t, ic2]) => `<button class="st-btn" data-press="${esc39(this._id("button", k))}">${icon7(ic2)}<span>${esc39(t)}</span></button>`).join("");
-      return `<div class="st-bh"><h3>Stationen</h3>${base && !OFF3.has(base) ? `<span>${esc39(label(base))}</span>` : ""}</div>
-        ${this._isBad(low) ? `<p class="note bad">${icon7("mdi:water-alert")}${esc39(label(low))}</p>` : ""}
+      const acts = STATION_ACTIONS2.filter(([k], i, a) => can(this, this._id("button", k)) && a.findIndex((x2) => x2[1] === a[i][1] && can(this, this._id("button", x2[0]))) === i).slice(0, 3).map(([k, t, ic2]) => `<button class="st-btn" data-press="${esc40(this._id("button", k))}">${icon7(ic2)}<span>${esc40(t)}</span></button>`).join("");
+      return `<div class="st-bh"><h3>Stationen</h3>${base && !OFF3.has(base) ? `<span>${esc40(label(base))}</span>` : ""}</div>
+        ${this._isBad(low) ? `<p class="note bad">${icon7("mdi:water-alert")}${esc40(label(low))}</p>` : ""}
         ${tanks ? `<div class="st-tanks">${tanks}</div>` : `<p class="muted">Ingen tank-data</p>`}
         ${Number.isFinite(dry) ? `<div class="st-dry"><span style="--p:${dry}">${dry} %</span>T\xF8rrer moppen</div>` : ""}
         ${power2}${acts ? `<div class="st-acts">${acts}</div>` : ""}`;
@@ -3499,8 +3499,8 @@ function studioMethods({ TANKS: TANKS2, PARTS: PARTS3, STEPS: STEPS3, MORE: MORE
         const elapsed = asking ? CONFIRM_MS - (this._confirmUntil - now) : 0;
         const sub2 = asking ? "Tryk igen for at nulstille" : done ? "Nulstillet \u2713" : Number.isFinite(hrs) ? `${Math.round(hrs)} t tilbage` : `${pct7} % tilbage`;
         const ring = `<span class="ring"><svg viewBox="0 0 36 36"><circle class="tr" cx="18" cy="18" r="15.5"/><circle class="fl" cx="18" cy="18" r="15.5" pathLength="100" stroke-dasharray="${p} 100"/>${asking ? `<circle class="cdr" cx="18" cy="18" r="15.5" pathLength="100" style="animation-delay:-${Math.max(0, elapsed)}ms"/>` : ""}</svg><b ${asking ? "data-cd" : ""}>${asking ? secondsLeft(this._confirmUntil, now) : `${Math.round(pct7)}%`}</b></span>`;
-        const inner = `${ring}<span class="wt"><b>${esc39(name)}</b><small>${esc39(sub2)}</small></span>`;
-        return has ? `<button class="st-wr ${tone3} ${asking ? "ask" : ""} ${done ? "done" : ""}" data-reset="${esc39(id)}" aria-label="${esc39(asking ? `Tryk igen for at nulstille ${name}` : `Nulstil ${name}`)}">${inner}</button>` : `<div class="st-wr ${tone3}">${inner}</div>`;
+        const inner = `${ring}<span class="wt"><b>${esc40(name)}</b><small>${esc40(sub2)}</small></span>`;
+        return has ? `<button class="st-wr ${tone3} ${asking ? "ask" : ""} ${done ? "done" : ""}" data-reset="${esc40(id)}" aria-label="${esc40(asking ? `Tryk igen for at nulstille ${name}` : `Nulstil ${name}`)}">${inner}</button>` : `<div class="st-wr ${tone3}">${inner}</div>`;
       }).filter(Boolean);
       if (!rows2.length) return "";
       return `<div class="st-bh"><h3>Slid og vedligehold</h3><span class="st-hint">Tryk p\xE5 en del \u2013 og igen inden 5 sek. \u2013 for at nulstille den</span></div><div class="st-wears">${rows2.join("")}</div>`;
@@ -3511,7 +3511,7 @@ function studioMethods({ TANKS: TANKS2, PARTS: PARTS3, STEPS: STEPS3, MORE: MORE
         const st2 = this._st(sel(k));
         if (!st2 || OFF3.has(st2.state)) return "";
         const opts = (st2.attributes.options || []).filter((o) => o !== "unavailable");
-        return `<label class="more"><span>${title}</span><select data-mode="${esc39(sel(k))}">${opts.map((o) => `<option value="${esc39(o)}" ${o === st2.state ? "selected" : ""}>${esc39(label(o))}</option>`).join("")}</select></label>`;
+        return `<label class="more"><span>${title}</span><select data-mode="${esc40(sel(k))}">${opts.map((o) => `<option value="${esc40(o)}" ${o === st2.state ? "selected" : ""}>${esc40(label(o))}</option>`).join("")}</select></label>`;
       };
       const extra = [...STEPS3.filter(([k]) => this._ok(sel(k))).slice(3), ...MORE2].map(([k, t]) => pick2(k, t)).join("");
       const count2 = this._num(this._s("cleaning_count")), area = this._num(this._s("total_cleaned_area")), time2 = this._num(this._s("total_cleaning_time"));
@@ -3523,10 +3523,10 @@ function studioMethods({ TANKS: TANKS2, PARTS: PARTS3, STEPS: STEPS3, MORE: MORE
         !OFF3.has(first) && [String(first).slice(0, 10), "f\xF8rste tur"]
       ].filter(Boolean);
       const sum2 = stats.map(([v, l]) => `${v} ${l}`).join(" \xB7 ");
-      return `<summary>${icon7("mdi:tune-variant")}<b>Flere indstillinger og historik</b><span>${esc39(sum2)}</span>${icon7("mdi:chevron-down")}</summary>
+      return `<summary>${icon7("mdi:tune-variant")}<b>Flere indstillinger og historik</b><span>${esc40(sum2)}</span>${icon7("mdi:chevron-down")}</summary>
         <div class="st-morebody">${extra ? `<div class="mores">${extra}</div>` : ""}
-        ${stats.length ? `<div class="st-stats">${stats.map(([v, l]) => `<div><b>${esc39(v)}</b><small>${esc39(l)}</small></div>`).join("")}</div>` : ""}
-        <p class="muted fw">Firmware ${esc39(OFF3.has(fw2) ? "\u2014" : fw2)}</p></div>`;
+        ${stats.length ? `<div class="st-stats">${stats.map(([v, l]) => `<div><b>${esc40(v)}</b><small>${esc40(l)}</small></div>`).join("")}</div>` : ""}
+        <p class="muted fw">Firmware ${esc40(OFF3.has(fw2) ? "\u2014" : fw2)}</p></div>`;
     },
     /** First tap on a wear ring: 5 s window with a countdown. Second tap inside it presses the reset button. */
     _stReset(id) {
@@ -10775,34 +10775,34 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     const car = this._hass?.states?.[this._loc()]?.attributes || {};
     const unit = String(reply?.currency || "DKK") === "DKK" ? "kr" : reply?.currency;
     const money2 = (value) => Number(value).toFixed(2).replace(".", ",");
-    const esc39 = (value) => String(value ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+    const esc40 = (value) => String(value ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
     const SOURCE2 = { place: "din pris for stedet", zone: "zonens pris", station: "operat\xF8rens egen pris nu", operator: "operat\xF8rens pris", default: "standardpris" };
     for (const station of (reply?.stations || []).slice(0, TTD_MAX_CHARGERS)) {
       const color = station.kind === "supercharger" ? "#e31937" : station.kind === "place" || station.kind === "zone" ? "#8b5cf6" : station.fast ? "#f97316" : "#16a34a";
       const known = station.price != null && station.price_source && station.price_source !== "default";
       const label2 = !known ? "?" : Number(station.price) === 0 ? "Gratis" : money2(station.price);
-      const pill = `<div style="display:flex;align-items:center;gap:3px;width:max-content;padding:2px 7px 2px 3px;border-radius:999px;background:${color};color:#fff;font:700 11px/1.2 system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.45);border:1.5px solid #fff;white-space:nowrap;cursor:pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M11 21h-1l1-7H7.5c-.88 0-.33-.75-.31-.78C8.48 10.94 10.42 7.54 13.01 3h1l-1 7h3.51c.4 0 .62.19.4.66C12.97 17.55 11 21 11 21z"/></svg>${esc39(label2)}</div>`;
+      const pill = `<div style="display:flex;align-items:center;gap:3px;width:max-content;padding:2px 7px 2px 3px;border-radius:999px;background:${color};color:#fff;font:700 11px/1.2 system-ui,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.45);border:1.5px solid #fff;white-space:nowrap;cursor:pointer"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M11 21h-1l1-7H7.5c-.88 0-.33-.75-.31-.78C8.48 10.94 10.42 7.54 13.01 3h1l-1 7h3.51c.4 0 .62.19.4.66C12.97 17.55 11 21 11 21z"/></svg>${esc40(label2)}</div>`;
       const far = Number.isFinite(car.latitude) && Number.isFinite(car.longitude) ? ttdDistanceKm(car.latitude, car.longitude, station.latitude, station.longitude) : null;
       const power2 = Number.isFinite(station.max_kw) ? `${Math.round(station.max_kw)} kW ${station.fast ? "lynlader" : "normallader"}` : null;
       const fallback = Number(reply?.default_price) > 0 ? `Lader du her, bruges din standardpris ${money2(reply.default_price)} ${unit}/kWh, til du retter den.` : "Lader du her, sp\xF8rger telefonen om prisen.";
-      const prices = !known ? `<b style="font-size:16px">Pris ukendt</b><div style="opacity:.75;margin-top:2px">${fallback.trim()} Ret pris \u2192 "Husk for stedet" s\xE6tter den her.</div>` : `<b style="font-size:16px">${Number(station.price) === 0 ? "Gratis" : `${money2(station.price)} ${unit}/kWh`}</b> <span style="opacity:.7">\xB7 ${esc39(SOURCE2[station.price_source] || "")}</span>` + (station.price_normal != null && station.price_fast != null ? `<div style="opacity:.75;margin-top:2px">${station.price_source === "station" ? "AC" : "Normal"} ${money2(station.price_normal)} \xB7 ${station.price_source === "station" ? "DC" : "lyn"} ${money2(station.price_fast)} ${unit}/kWh</div>` : "") + (station.price_source === "station" ? [
+      const prices = !known ? `<b style="font-size:16px">Pris ukendt</b><div style="opacity:.75;margin-top:2px">${fallback.trim()} Ret pris \u2192 "Husk for stedet" s\xE6tter den her.</div>` : `<b style="font-size:16px">${Number(station.price) === 0 ? "Gratis" : `${money2(station.price)} ${unit}/kWh`}</b> <span style="opacity:.7">\xB7 ${esc40(SOURCE2[station.price_source] || "")}</span>` + (station.price_normal != null && station.price_fast != null ? `<div style="opacity:.75;margin-top:2px">${station.price_source === "station" ? "AC" : "Normal"} ${money2(station.price_normal)} \xB7 ${station.price_source === "station" ? "DC" : "lyn"} ${money2(station.price_fast)} ${unit}/kWh</div>` : "") + (station.price_source === "station" ? [
         Array.isArray(station.day_range) ? `I dag ${money2(station.day_range[0])}\u2013${money2(station.day_range[1])} ${unit}/kWh` : null,
         Number(station.start_fee) > 0 ? `Startgebyr ${money2(station.start_fee)} ${unit}` : null,
         ...(station.minute_fees || []).map(([perMinute, from]) => `${money2(perMinute)} ${unit}/min${from > 0 ? ` efter ${from} min` : ""}`)
-      ].filter(Boolean).map((line) => `<div style="opacity:.75;margin-top:2px">${esc39(line)}</div>`).join("") : "");
+      ].filter(Boolean).map((line) => `<div style="opacity:.75;margin-top:2px">${esc40(line)}</div>`).join("") : "");
       const plugCount = /* @__PURE__ */ new Map();
       for (const c2 of (station.connectors || []).filter((x2) => x2.type || x2.kw)) {
-        const key2 = `${esc39(c2.type || "Stik")}${c2.kw ? ` ${Math.round(c2.kw)} kW` : ""}`;
+        const key2 = `${esc40(c2.type || "Stik")}${c2.kw ? ` ${Math.round(c2.kw)} kW` : ""}`;
         plugCount.set(key2, (plugCount.get(key2) || 0) + (Number(c2.count) || 1));
       }
       const plugs = [...plugCount].map(([key2, count2]) => `${count2 > 1 ? `${count2} \xD7 ` : ""}${key2}`);
       const popup = `<div style="font:13px/1.35 system-ui,sans-serif;min-width:210px;max-width:260px;color:var(--primary-text-color,#111)">${[
-        `<div style="font-weight:800;font-size:14px;margin-bottom:4px">${esc39(station.name || station.operator || "Ladested")}</div>`,
+        `<div style="font-weight:800;font-size:14px;margin-bottom:4px">${esc40(station.name || station.operator || "Ladested")}</div>`,
         `<div style="margin-bottom:6px">${prices}</div>`,
-        [station.operator && !String(station.name || "").includes(station.operator) ? esc39(station.operator) : station.operator ? null : "Operat\xF8r ukendt", power2, Number.isFinite(station.points) ? `${station.points} pladser` : null].filter(Boolean).join(" \xB7 "),
+        [station.operator && !String(station.name || "").includes(station.operator) ? esc40(station.operator) : station.operator ? null : "Operat\xF8r ukendt", power2, Number.isFinite(station.points) ? `${station.points} pladser` : null].filter(Boolean).join(" \xB7 "),
         plugs.length ? `<div style="opacity:.75;margin-top:2px">${plugs.slice(0, 4).join(", ")}</div>` : "",
-        station.usage_cost ? `<div style="opacity:.7;margin-top:2px">Opgivet pris: ${esc39(station.usage_cost)}</div>` : "",
-        station.feed ? `<div style="opacity:.55;margin-top:2px;font-size:11.5px">Data: ${esc39(station.feed)} (EU's AFIR-data)</div>` : "",
+        station.usage_cost ? `<div style="opacity:.7;margin-top:2px">Opgivet pris: ${esc40(station.usage_cost)}</div>` : "",
+        station.feed ? `<div style="opacity:.55;margin-top:2px;font-size:11.5px">Data: ${esc40(station.feed)} (EU's AFIR-data)</div>` : "",
         `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px">${far != null ? `<span style="opacity:.7">${far < 1 ? `${Math.round(far * 1e3)} m` : `${far.toFixed(1).replace(".", ",")} km`} fra bilen</span>` : "<span></span>"}<a href="https://www.google.com/maps/dir/?api=1&destination=${station.latitude},${station.longitude}" target="_blank" rel="noopener" style="padding:5px 12px;border-radius:999px;background:${color};color:#fff;font-weight:700;text-decoration:none">Rute</a></div>`
       ].filter(Boolean).join("")}</div>`;
       let marker;
@@ -11810,26 +11810,26 @@ function tpvFormat(n2, digits) {
   return new Intl.NumberFormat("da-DK", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n2);
 }
 function tpvSaving({ plan = {}, plannedCost, plannedEnergy, mode, nowMs = Date.now(), minSaving = 2 } = {}) {
-  const num13 = (v) => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
-  const blocks = (Array.isArray(plan.blocks) ? plan.blocks : []).map((b) => ({ s: Date.parse(b.start), e: Date.parse(b.end), kwh: num13(b.kwh), cost: num13(b.cost) })).filter((b) => Number.isFinite(b.s) && Number.isFinite(b.e) && b.e > b.s);
-  const prices = (Array.isArray(plan.prices) ? plan.prices : []).map((x2) => ({ t: Date.parse(x2.t ?? x2.start), p: num13(x2.p ?? x2.price) })).filter((x2) => Number.isFinite(x2.t) && x2.p != null).sort((a, b) => a.t - b.t);
-  const slotMs = (num13(plan.slot_minutes) || 15) * 6e4;
+  const num14 = (v) => v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
+  const blocks = (Array.isArray(plan.blocks) ? plan.blocks : []).map((b) => ({ s: Date.parse(b.start), e: Date.parse(b.end), kwh: num14(b.kwh), cost: num14(b.cost) })).filter((b) => Number.isFinite(b.s) && Number.isFinite(b.e) && b.e > b.s);
+  const prices = (Array.isArray(plan.prices) ? plan.prices : []).map((x2) => ({ t: Date.parse(x2.t ?? x2.start), p: num14(x2.p ?? x2.price) })).filter((x2) => Number.isFinite(x2.t) && x2.p != null).sort((a, b) => a.t - b.t);
+  const slotMs = (num14(plan.slot_minutes) || 15) * 6e4;
   const alt = plan.alternatives || {};
-  const need = num13(plannedEnergy) ?? (blocks.length && blocks.every((b) => b.kwh != null) ? blocks.reduce((a, b) => a + b.kwh, 0) : null);
+  const need = num14(plannedEnergy) ?? (blocks.length && blocks.every((b) => b.kwh != null) ? blocks.reduce((a, b) => a + b.kwh, 0) : null);
   const avg2 = (from, ms) => {
     const list = prices.filter((x2) => x2.t + slotMs > from && x2.t < from + ms);
     return list.length ? list.reduce((a, x2) => a + x2.p, 0) / list.length : null;
   };
   const charging = mode === "now";
   const planAlt = charging ? alt.smart || alt[plan.default_mode] : alt[mode];
-  let planCost = num13(planAlt?.cost) ?? (charging ? null : num13(plannedCost));
+  let planCost = num14(planAlt?.cost) ?? (charging ? null : num14(plannedCost));
   if (planCost == null && !charging && blocks.length && blocks.every((b) => b.cost != null)) planCost = blocks.reduce((a, b) => a + b.cost, 0);
   if (planCost == null && need != null && blocks.length) {
     const ms = blocks.reduce((a, b) => a + (b.e - b.s), 0);
     const parts = blocks.map((b) => [avg2(b.s, b.e - b.s), b.e - b.s]).filter(([p]) => p != null);
     if (parts.length) planCost = need * parts.reduce((a, [p, w]) => a + p * w, 0) / ms;
   }
-  let nowCost = num13(alt.now?.cost);
+  let nowCost = num14(alt.now?.cost);
   if (nowCost == null && need != null) {
     const ms = blocks.reduce((a, b) => a + (b.e - b.s), 0) || need / 11 * 36e5;
     const p = avg2(nowMs, ms);
@@ -11841,7 +11841,7 @@ function tpvSaving({ plan = {}, plannedCost, plannedEnergy, mode, nowMs = Date.n
     const start = blocks.map((b) => b.s).filter((s) => s > nowMs).sort((a, b) => a - b)[0];
     if (diff >= minSaving) out.more = { amount: diff, charging, at: charging ? null : start ?? null };
   }
-  const limitSaving = Math.round(num13(plan.limit_saving) ?? 0);
+  const limitSaving = Math.round(num14(plan.limit_saving) ?? 0);
   if (plan.limit_wait === false && limitSaving >= minSaving) {
     const cheaper = Array.isArray(plan.limit_cheaper) ? plan.limit_cheaper[0] : null;
     out.wait = { amount: limitSaving, at: cheaper ? Date.parse(cheaper.start) : null };
@@ -18888,9 +18888,9 @@ var VERDICT = { M\u00E5lt: "", "Bedre, beholdt": "pos" };
 function learnHtml(c2, hass) {
   const l = c2.learning;
   if (!l) return "";
-  const st2 = (id) => hass?.states?.[id], s = st2(l.status), num13 = (id) => parseFloat(st2(id)?.state), rows2 = (st2(l.result)?.attributes?.results || []).slice(0, 5);
+  const st2 = (id) => hass?.states?.[id], s = st2(l.status), num14 = (id) => parseFloat(st2(id)?.state), rows2 = (st2(l.result)?.attributes?.results || []).slice(0, 5);
   if (!s) return "";
-  const p = num13(l.progress), facts = [[l.strength, "Styrke nu", n1(num13(l.strength))], [l.best, "Bedste fundet", n1(num13(l.best))], [l.swing, "Svingning", Number.isFinite(num13(l.swing)) ? `\xB1${n1(num13(l.swing))}\xB0` : "\u2014"]];
+  const p = num14(l.progress), facts = [[l.strength, "Styrke nu", n1(num14(l.strength))], [l.best, "Bedste fundet", n1(num14(l.best))], [l.swing, "Svingning", Number.isFinite(num14(l.swing)) ? `\xB1${n1(num14(l.swing))}\xB0` : "\u2014"]];
   return `<div class="learn"><h4>L\xE6ring af bremsens styrke</h4><small>${esc11(s.state)}${s.attributes?.description ? `. ${esc11(s.attributes.description)}` : ""}</small>${Number.isFinite(p) ? `<div class="lpr" role="progressbar" aria-valuenow="${Math.round(p)}"><i style="width:${Math.max(2, p).toFixed(0)}%"></i></div>` : ""}
 <div class="lfacts">${facts.filter(([id]) => id).map(([id, t, v]) => `<button data-entity="${esc11(id)}"><small>${t}</small><b>${v}</b></button>`).join("")}</div>
 ${rows2.length ? `<div class="ltab">${rows2.map((r) => `<div><b>${n1(r.strength)}</b><span>svinger \xB1${n1(r.swing)}\xB0 \xB7 k\xF8ler ${n1(r.cooling)}\xB0</span><em class="${VERDICT[r.verdict] ?? "neg"}">${esc11(r.verdict)}</em></div>`).join("")}</div>` : ""}</div>`;
@@ -18899,14 +18899,14 @@ function limitHtml(state2, c2, hass) {
   const st2 = (id) => hass?.states?.[id], txt = (id) => {
     const s = st2(id)?.state;
     return s && !["unknown", "unavailable"].includes(s) ? s : "";
-  }, num13 = (id) => parseFloat(txt(id));
+  }, num14 = (id) => parseFloat(txt(id));
   const d = state2.data, tab = (k, l) => `<button data-limit="${k}" class="${state2.kind === k ? "on" : ""}">${l}</button>`;
   const on = txt(c2.switch) === "on", auto = c2.switch ? on ? "Automatikken er sl\xE5et til" : "Automatikken er sl\xE5et fra" : "";
   const note = st2(c2.status)?.attributes?.description;
   const head2 = `<div class="ph row"><div><h3>Returgr\xE6nse</h3><small>N\xE5r vandet fra radiatorerne n\xE5r op over gr\xE6nsen, skruer anl\xE6gget ned for varmen.</small></div><div class="seg">${tab("day", "24 timer")}${tab("week", "7 dage")}</div></div>`;
   const chip = (id, html, cls = "") => html ? `<button class="chip ${cls}" data-entity="${esc11(id)}">${html}</button>` : "";
-  const held = num13(c2.held_back), cool = num13(c2.cooling), want = num13(c2.wanted), last = txt(c2.last_change), when2 = Date.parse(st2(c2.last_change)?.attributes?.time), why = st2(c2.last_change)?.attributes?.reason;
-  const year = num13(c2.year), need = num13(c2.requirement), aim = num13(c2.target);
+  const held = num14(c2.held_back), cool = num14(c2.cooling), want = num14(c2.wanted), last = txt(c2.last_change), when2 = Date.parse(st2(c2.last_change)?.attributes?.time), why = st2(c2.last_change)?.attributes?.reason;
+  const year = num14(c2.year), need = num14(c2.requirement), aim = num14(c2.target);
   const chips = [
     chip(c2.switch, auto, on ? "pos" : ""),
     on && txt(c2.status) ? chip(c2.status, esc11(txt(c2.status))) : "",
@@ -18934,7 +18934,7 @@ function limitHtml(state2, c2, hass) {
     const now = (l) => n1(l[l.length - 1]?.v), share = overShare(d.ret, d.limit);
     body = `<div class="limbox"><svg viewBox="0 0 ${W} ${H2}" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="${uid}"><path d="${above}"/></clipPath></defs>${grid.map((v) => `<line class="lg0" x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/>`).join("")}<path class="lover" clip-path="url(#${uid})" d="${under}"/>${d.calc.length > 1 ? `<path class="lcalc" d="${path(d.calc)}"/>` : ""}<path class="lret" d="${path(d.ret)}"/><path class="llim" d="${step}"/></svg>${grid.map((v) => `<em style="top:${(s.y(v) * 100).toFixed(1)}%">${v}\xB0</em>`).join("")}</div>
 <div class="limx">${marks.join("")}</div>
-<div class="lg"><span data-entity="${esc11(c2.return)}"><i class="w"></i>Vand fra radiatorerne <b>${now(d.ret)}\xB0</b></span><span data-entity="${esc11(c2.limit)}"><i class="kl"></i>Gr\xE6nsen <b>${n1(num13(c2.limit))}\xB0</b></span>${c2.calculated ? `<span data-entity="${esc11(c2.calculated)}"><i class="kc"></i>Beregnet gr\xE6nse <b>${n1(num13(c2.calculated))}\xB0</b></span>` : ""}${Number.isFinite(share) ? `<span><i class="ko"></i>Over gr\xE6nsen <b>${n1(share, 0)} % af tiden</b></span>` : ""}</div>`;
+<div class="lg"><span data-entity="${esc11(c2.return)}"><i class="w"></i>Vand fra radiatorerne <b>${now(d.ret)}\xB0</b></span><span data-entity="${esc11(c2.limit)}"><i class="kl"></i>Gr\xE6nsen <b>${n1(num14(c2.limit))}\xB0</b></span>${c2.calculated ? `<span data-entity="${esc11(c2.calculated)}"><i class="kc"></i>Beregnet gr\xE6nse <b>${n1(num14(c2.calculated))}\xB0</b></span>` : ""}${Number.isFinite(share) ? `<span><i class="ko"></i>Over gr\xE6nsen <b>${n1(share, 0)} % af tiden</b></span>` : ""}</div>`;
   }
   const groups = (c2.controls || []).map((g) => [g.title, (g.items || []).map((i) => controlRow(hass, i)).join("")]).filter(([, h]) => h);
   const settings = groups.length ? `<button class="lopen" data-settings aria-expanded="${!!state2.open}">Indstillinger<i>${state2.open ? "\u25B4" : "\u25BE"}</i></button>${state2.open ? `<div class="lset">${state2.error ? `<p class="muted">${esc11(state2.error)}</p>` : ""}${groups.map(([t, h]) => `<h4>${esc11(t)}</h4>${h}`).join("")}</div>` : ""}` : "";
@@ -23268,7 +23268,7 @@ var HAACClimateCard = class extends HTMLElement {
     const climate = this._entity(unit.climate);
     const a = climate?.attributes || {};
     const mode = String(climate?.state || "unknown").toLowerCase();
-    const num13 = (v) => v !== null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : void 0;
+    const num14 = (v) => v !== null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : void 0;
     const status = this._entity(unit.status)?.state;
     const online = this._entity(unit.online);
     const offline = !!online && online.state === "off";
@@ -23285,8 +23285,8 @@ var HAACClimateCard = class extends HTMLElement {
       status,
       waiting: WAITING.includes(status),
       statusText,
-      current: num13(a.current_temperature),
-      target: num13(a.temperature),
+      current: num14(a.current_temperature),
+      target: num14(a.temperature),
       fan: a.fan_mode,
       fans: Array.isArray(a.fan_modes) ? a.fan_modes : [],
       power: this._num(unit.input),
@@ -23450,7 +23450,7 @@ var HAACClimateCard = class extends HTMLElement {
     const cool = l.mode === "cool";
     const past = cool ? "under" : "over", short2 = cool ? "over" : "under";
     const stop = Number(l.stop_level) || 1, start = Number(l.start_level) || 1;
-    const num13 = (v) => this._format(Number(v), 2).replace(/,?0+$/, "");
+    const num14 = (v) => this._format(Number(v), 2).replace(/,?0+$/, "");
     const check = {
       checking_stop: `Tjekker at anl\xE6gget stopper (det k\xF8rer stadig, selv om det har f\xE5et ${stop}\xB0 ${past} m\xE5let)`,
       checking_hold: "Anl\xE6gget slukkede, hvor det skulle k\xF8re roligt videre \u2013 tjekker",
@@ -23490,7 +23490,7 @@ var HAACClimateCard = class extends HTMLElement {
       const band = String(l.outdoor_band).replace("..", "\u2013");
       const tuned = Number(l.start_at) !== 0.2 || Number(l.stop_at) !== 0.3;
       const n2 = Number(l.bands_learned) || 0;
-      items.push(`Ved ${band} \xB0C ude starter den, n\xE5r rummet er ${num13(l.start_at)}\xB0 ${short2} m\xE5let, og stopper ${num13(l.stop_at)}\xB0 ${past}${tuned ? " \u2013 tilpasset vejret" : ""}` + (n2 ? ` \xB7 m\xE5lt i ${n2} temperaturinterval${n2 === 1 ? "" : "ler"}` : " \xB7 vejret er ikke m\xE5lt endnu"));
+      items.push(`Ved ${band} \xB0C ude starter den, n\xE5r rummet er ${num14(l.start_at)}\xB0 ${short2} m\xE5let, og stopper ${num14(l.stop_at)}\xB0 ${past}${tuned ? " \u2013 tilpasset vejret" : ""}` + (n2 ? ` \xB7 m\xE5lt i ${n2} temperaturinterval${n2 === 1 ? "" : "ler"}` : " \xB7 vejret er ikke m\xE5lt endnu"));
     }
     const WHY = { stop: "k\xF8rte videre efter stop", hold: "slukkede i hold", start: "startede ikke" };
     const WHAT = { stop_level: "stop-niveau", start_level: "start-niveau", park: "m\xE5l parkeres ved stop" };
@@ -27048,7 +27048,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
     const inCh = (p) => ch2 && ch2.blocks.some((b) => b.t < p.e && b.e > p.t);
     const meanP = this.n(C3.mean), thr = ch2?.limit ? ch2.limit.over ? ch2.limit.price : Infinity : this.levels().dear, dear = (p) => p.p >= thr;
     const LV = this.levels(), vd = LV.very_dear, veryDear = (p) => p.p >= vd && p.e > now;
-    const line = (arr2) => arr2.map((p, i) => `${i ? "L" : "M"}${X((p.t + p.e) / 2).toFixed(1)} ${Y(p.p).toFixed(1)}`).join("");
+    const line = (arr3) => arr3.map((p, i) => `${i ? "L" : "M"}${X((p.t + p.e) / 2).toFixed(1)} ${Y(p.p).toFixed(1)}`).join("");
     const mids = pts.map((p) => [(p.t + p.e) / 2, Y(p.p)]);
     const yAt = (t) => {
       if (t <= mids[0][0]) return mids[0][1];
@@ -27236,7 +27236,7 @@ var ThElectricityPriceCard = class extends HTMLElement {
         const dayW = (w) => {
           const h = new Date(w.s).getHours();
           return h >= 8 && h < 17;
-        }, best = (arr2) => arr2.reduce((m, c2) => !m || c2.avg < m.avg ? c2 : m, null);
+        }, best = (arr3) => arr3.reduce((m, c2) => !m || c2.avg < m.avg ? c2 : m, null);
         for (const w of [best(wins.filter(dayW)), best(wins.filter((w2) => !dayW(w2)))]) {
           if (!w) continue;
           const l = Math.max(0, X(w.s) / W3 * 100), r = Math.min(100, X(w.e) / W3 * 100);
@@ -39175,7 +39175,7 @@ window.customCards.some((t) => t.type === "ha-dantherm-live-card") || window.cus
 
 // src/cards/ha-heat-center-header-card/ha-heat-center-header-card.js
 (() => {
-  const VERSION71 = "0.3.5";
+  const VERSION72 = "0.3.5";
   const STORAGE_KEY = "ha-heat-center-header-card:tab";
   const TAB_TTL_MS = 5 * 60 * 1e3;
   const TABS5 = [
@@ -39300,7 +39300,7 @@ window.customCards.some((t) => t.type === "ha-dantherm-live-card") || window.cus
   if (!customElements.get("ha-heat-center-header-card")) customElements.define("ha-heat-center-header-card", withEntry(HAHeatCenterHeaderCard, { blocks: ".top > *, .stats > .stat" }));
   window.customCards = window.customCards || [];
   window.customCards.push({ type: "ha-heat-center-header-card", name: "HA Heat Center Header Card", description: "Varme Center header og faner", preview: true });
-  console.info(`HA HEAT CENTER HEADER CARD v${VERSION71}`);
+  console.info(`HA HEAT CENTER HEADER CARD v${VERSION72}`);
 })();
 
 // src/cards/ha-heat-economy-card/ha-heat-economy-card.js
@@ -44746,16 +44746,16 @@ var HAAirQualityCard = class extends HTMLElement {
   _open(id) {
     if (isId(id)) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: id } }));
   }
-  _tile(label2, id, value, unit, rank, sub2, num13, digits = 0) {
+  _tile(label2, id, value, unit, rank, sub2, num14, digits = 0) {
     const tone3 = rank === void 0 ? "" : AIR_TONES[rank];
     const disabled = !isId(id) ? " disabled" : "";
     const shown2 = value === void 0 ? DASH : this._escape(value);
-    return `<button class="tile ${tone3}" type="button" data-open="${this._escape(id || "")}"${disabled} aria-label="${this._escape(`${label2}: ${value ?? "ingen data"} ${unit}`)}"><span>${label2}</span><strong${this._countable(num13, digits, value) ? ` data-ct="${this._escape(label2)}" data-v="${num13}" data-d="${digits}"` : ""}>${shown2}${value !== void 0 && unit ? `<small>${unit}</small>` : ""}</strong><em>${this._escape(sub2)}</em></button>`;
+    return `<button class="tile ${tone3}" type="button" data-open="${this._escape(id || "")}"${disabled} aria-label="${this._escape(`${label2}: ${value ?? "ingen data"} ${unit}`)}"><span>${label2}</span><strong${this._countable(num14, digits, value) ? ` data-ct="${this._escape(label2)}" data-v="${num14}" data-d="${digits}"` : ""}>${shown2}${value !== void 0 && unit ? `<small>${unit}</small>` : ""}</strong><em>${this._escape(sub2)}</em></button>`;
   }
   // Count-up only where the shared da-DK format gives the exact same text as the card.
-  _countable(num13, digits, text2) {
-    if (!Number.isFinite(num13) || text2 === void 0) return false;
-    return new Intl.NumberFormat("da-DK", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(num13) === text2;
+  _countable(num14, digits, text2) {
+    if (!Number.isFinite(num14) || text2 === void 0) return false;
+    return new Intl.NumberFormat("da-DK", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(num14) === text2;
   }
   _render() {
     if (!this.shadowRoot || !this._config) return;
@@ -46959,8 +46959,8 @@ var PROFILES = [
 var DEFAULT = { kind: "living", temp: [20, 23], hum: [40, 60] };
 function comfortProfile(room = {}) {
   const found2 = PROFILES.find(([pattern]) => pattern.test(`${room.name || ""} ${room.comfort_profile || ""}`))?.[1] || DEFAULT;
-  const num13 = (v, d) => Number.isFinite(Number(v)) && v !== null && v !== "" ? Number(v) : d;
-  return { ...found2, temp: [num13(room.comfort_min, found2.temp[0]), num13(room.comfort_max, found2.temp[1])], hum: [num13(room.humidity_min, found2.hum[0]), num13(room.humidity_max, found2.hum[1])] };
+  const num14 = (v, d) => Number.isFinite(Number(v)) && v !== null && v !== "" ? Number(v) : d;
+  return { ...found2, temp: [num14(room.comfort_min, found2.temp[0]), num14(room.comfort_max, found2.temp[1])], hum: [num14(room.humidity_min, found2.hum[0]), num14(room.humidity_max, found2.hum[1])] };
 }
 var fmt5 = (v, d = 1) => Number(v).toLocaleString("da-DK", { maximumFractionDigits: d, minimumFractionDigits: 0 });
 function roomComfort(room, temp, humidity, co2) {
@@ -47433,9 +47433,9 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
   // the final text). Left unmarked when the text is not exactly the shared da-DK format + suffix (e.g. "—").
   _markNum(el, d, suffix = "", key2) {
     if (!el) return;
-    const text2 = el.textContent || "", num13 = suffix && text2.endsWith(suffix) ? text2.slice(0, -suffix.length) : text2;
-    const v = Number(num13.replace(/\./g, "").replace(",", "."));
-    if (num13 && Number.isFinite(v) && entryNf(d).format(v) + suffix === text2) {
+    const text2 = el.textContent || "", num14 = suffix && text2.endsWith(suffix) ? text2.slice(0, -suffix.length) : text2;
+    const v = Number(num14.replace(/\./g, "").replace(",", "."));
+    if (num14 && Number.isFinite(v) && entryNf(d).format(v) + suffix === text2) {
       el.dataset.ct = key2;
       el.dataset.v = String(v);
       if (el.dataset.d !== "int") el.dataset.d = String(d);
@@ -47584,15 +47584,15 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
     const isId2 = (id) => typeof id === "string" && id.includes(".");
     this._roomIds = rooms.map((room) => [room.climate, room.temperature, room.humidity, room.window, room.comfort, room.co2, room.ac?.climate, room.mould, room.sun, ...room.outdoor ? [room.weather, room.observed, room.rain_today, room.degree_days, "sun.sun"] : []].filter(isId2));
     this._summaryIds = [this._config.total_demand, this._config.data_problem, this._config.flow_advice, this._config.flow_advice_adjust, ...rooms.flatMap((room) => [room.mould, room.sun])].filter(isId2);
-    const esc39 = (v) => this._escape(v);
+    const esc40 = (v) => this._escape(v);
     const spark = (range = true) => `<div class="spark-wrap"><div class="spark-box"><svg class="spark" viewBox="0 0 ${SPARK_W2} ${SPARK_H2}" preserveAspectRatio="none" aria-hidden="true"><path class="area" d=""></path><line class="target" x1="0" x2="${SPARK_W2}" y1="-9" y2="-9"></line><path class="line" d=""></path></svg><i class="spark-dot"></i></div>${range ? `<div class="spark-range"><span>${this._config.history_hours || 24} t</span><span data-f="range">${DASH3}</span></div>` : ""}</div>`;
     const gauge = (key2, icon7, label2) => `<div class="g na" data-m="${key2}"><ha-icon icon="${icon7}"></ha-icon><span>${label2}</span><strong>${DASH3}</strong><i></i></div>`;
     const zoneMarkup = ({ room, index }) => `
       <div class="zone a-neutral" role="button" tabindex="0" data-room="${index}">
-        <i class="sheen"></i><ha-icon class="mark" icon="${esc39(room.icon || "mdi:radiator")}"></ha-icon>
+        <i class="sheen"></i><ha-icon class="mark" icon="${esc40(room.icon || "mdi:radiator")}"></ha-icon>
         <div class="z-head">
-          <span class="z-icon"><ha-icon icon="${esc39(room.icon || "mdi:radiator")}"></ha-icon></span>
-          <span class="z-title"><strong>${esc39(room.name)}</strong><span class="z-status"><b></b><em data-f="status">${DASH3}</em></span></span>
+          <span class="z-icon"><ha-icon icon="${esc40(room.icon || "mdi:radiator")}"></ha-icon></span>
+          <span class="z-title"><strong>${esc40(room.name)}</strong><span class="z-status"><b></b><em data-f="status">${DASH3}</em></span></span>
           <span class="badges">
             <span class="badge window" data-b="window" title="Vindue eller d\xF8r er \xE5ben"><ha-icon icon="mdi:window-open-variant"></ha-icon></span>
             <span class="badge sun" data-b="sun" title="Solen varmer rummet \u2013 m\xE5let er s\xE6nket midlertidigt"><ha-icon icon="mdi:weather-sunny"></ha-icon></span>
@@ -47616,10 +47616,10 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
       </div>`;
     const outdoorMarkup = ({ room, index }) => `
       <div class="zone outdoor" role="button" tabindex="0" data-room="${index}">
-        <ha-icon class="mark" icon="${esc39(room.icon || "mdi:weather-partly-cloudy")}"></ha-icon>
+        <ha-icon class="mark" icon="${esc40(room.icon || "mdi:weather-partly-cloudy")}"></ha-icon>
         <div class="z-head">
-          <span class="z-icon"><ha-icon icon="${esc39(room.icon || "mdi:weather-partly-cloudy")}"></ha-icon></span>
-          <span class="z-title"><strong>${esc39(room.name || "Udend\xF8rs")}</strong><span class="z-status"><b></b><em>Ude nu</em></span></span>
+          <span class="z-icon"><ha-icon icon="${esc40(room.icon || "mdi:weather-partly-cloudy")}"></ha-icon></span>
+          <span class="z-title"><strong>${esc40(room.name || "Udend\xF8rs")}</strong><span class="z-status"><b></b><em>Ude nu</em></span></span>
           <span class="wx-head" data-f="wxhead"></span>
         </div>
         <div class="z-body">
@@ -47635,19 +47635,19 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
       </div>`;
     const tileMarkup = ({ room, index }) => `
       <div class="tile a-neutral" role="button" tabindex="0" data-room="${index}">
-        <div class="t-top"><span class="t-ic"><ha-icon icon="${esc39(room.icon || "mdi:home-thermometer-outline")}"></ha-icon></span><strong>${esc39(room.name)}</strong><b title="Status"></b></div>
+        <div class="t-top"><span class="t-ic"><ha-icon icon="${esc40(room.icon || "mdi:home-thermometer-outline")}"></ha-icon></span><strong>${esc40(room.name)}</strong><b title="Status"></b></div>
         <div class="t-row"><div class="t-temp"><span data-f="temp">${DASH3}</span><small>\xB0C</small></div><div class="t-meta" data-f="meta">${DASH3}</div></div>
         <div class="cf" data-f="cf"><div class="cf-bar"><i class="cf-band"></i><i class="cf-dot"></i></div><span class="cf-range"></span><div class="cf-chips"></div></div>
         ${spark(false)}
       </div>`;
-    const dots = indexed.filter(({ room }) => !room.outdoor).map(({ room, index }) => `<i class="spread-dot" data-dot="${index}" title="${esc39(room.name)}" hidden></i>`).join("");
+    const dots = indexed.filter(({ room }) => !room.outdoor).map(({ room, index }) => `<i class="spread-dot" data-dot="${index}" title="${esc40(room.name)}" hidden></i>`).join("");
     const legend = [["var(--rc-cool)", "Under m\xE5l"], ["var(--rc-ok)", "P\xE5 m\xE5l"], ["var(--rc-warm)", "Over m\xE5l"], ["var(--rc-hot)", "Varmer"], ["var(--rc-open)", "\xC5ben"]].map(([c2, l]) => `<span><i style="--c:${c2}"></i>${l}</span>`).join("");
     this.shadowRoot.innerHTML = `
       <style>${STYLE7}${AC_UNIT_VISUAL_STYLE2}${PREMIUM_STYLE3}</style>
       <ha-card class="${this._config.animation === false ? "no-animation" : ""}">
         <div class="shell">
           <header class="head">
-            <div><div class="eyebrow"><i class="live"></i>Rumklima \xB7 live</div><h2>${esc39(this._config.title)}</h2><p class="sub">${zones.length} termostatzoner \xB7 ${sensors.length} m\xE5lepunkter</p></div>
+            <div><div class="eyebrow"><i class="live"></i>Rumklima \xB7 live</div><h2>${esc40(this._config.title)}</h2><p class="sub">${zones.length} termostatzoner \xB7 ${sensors.length} m\xE5lepunkter</p></div>
             <div class="head-side"><div class="flow" data-s="flow"><ha-icon icon="mdi:heat-wave"></ha-icon><div><span>Varmekreds</span><strong data-s="flowText">${DASH3}</strong></div><i class="flow-line"></i></div>
             <div class="flow curve" data-s="curve" ${isEnt(this._config.flow_advice) ? "" : "hidden"}><ha-icon icon="mdi:thermometer-auto"></ha-icon><div><span>Anbefalet freml\xF8b</span><strong data-s="curveText">${DASH3}</strong></div></div></div>
           </header>
@@ -47660,7 +47660,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
               <div class="spread" data-s="spread"><i class="spread-track"></i><i class="spread-band" data-s="band"></i>${dots}</div>
               <div class="spread-scale"><span data-s="coldest">${DASH3}</span><span data-s="warmest">${DASH3}</span></div></div>
             <div class="panel indoor humid avgp" data-s="humid" data-avgpop="hum" role="button" tabindex="0" title="Se alle rum"><span class="label">Luftfugtighed \u2013 gennemsnit</span><div class="big"><span data-s="havg">${DASH3}</span><small>%</small></div><div class="hverdict" data-s="hverdict"></div>
-              <div class="spread"><i class="spread-track"></i><i class="spread-band" data-s="hband"></i>${indexed.filter(({ room }) => !room.outdoor).map(({ room, index }) => `<i class="spread-dot" data-hdot="${index}" title="${esc39(room.name)}" hidden></i>`).join("")}</div>
+              <div class="spread"><i class="spread-track"></i><i class="spread-band" data-s="hband"></i>${indexed.filter(({ room }) => !room.outdoor).map(({ room, index }) => `<i class="spread-dot" data-hdot="${index}" title="${esc40(room.name)}" hidden></i>`).join("")}</div>
               <div class="spread-scale"><span data-s="hdry">${DASH3}</span><span data-s="hwet">${DASH3}</span></div></div>
             <dialog class="avgpop" data-s="avgpop" aria-label="Gennemsnit"></dialog>
             <div class="stats">
@@ -47928,11 +47928,11 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
   // Premium measuring points: is the climate comfortable for this kind of room (the bedroom by sleeping temperature,
   // the bathroom warmer and wetter), with the comfort band on a 14–28° bar and humidity/CO₂ marked when they are off.
   _renderComfortTile(room, refs, model) {
-    const esc39 = (v) => this._escape(v), co2 = model.air?.co2, c2 = roomComfort(room, model.current, model.humidity, co2);
+    const esc40 = (v) => this._escape(v), co2 = model.air?.co2, c2 = roomComfort(room, model.current, model.humidity, co2);
     const accent = { ok: "ok", cool: "cold", cold: "cold", humid: "cold", warm: "warm", dry: "warm", hot: "warn", air: "warn" }[c2.tone] || "neutral";
     refs.host.className = `tile a-${Number.isFinite(model.current) ? accent : "neutral"} cf-${c2.tone}`;
     this._setText(refs.temp, this._format(model.current));
-    const meta = `<span class="cf-pill"><i></i>${esc39(c2.label)}</span><small>${esc39(c2.detail)}</small>`;
+    const meta = `<span class="cf-pill"><i></i>${esc40(c2.label)}</span><small>${esc40(c2.detail)}</small>`;
     if (refs.meta && refs.meta._h !== meta) {
       refs.meta._h = meta;
       refs.meta.innerHTML = meta;
@@ -47953,7 +47953,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
       if (model.humidity !== void 0) chips.push([model.humidity < hlo || model.humidity > hhi ? "bad" : "", "mdi:water-percent", `${this._format(model.humidity, 0)} %`]);
       if (room.co2) chips.push([co2 !== void 0 && co2 >= 1e3 ? "bad" : "", "mdi:molecule-co2", co2 === void 0 ? DASH3 : `${this._format(co2, 0)} ppm`]);
       if (model.feels !== void 0) chips.push(["", "mdi:thermometer", `f\xF8les ${this._format(model.feels)}\xB0`]);
-      const html = chips.map(([cls, icon7, text2]) => `<span class="cf-chip ${cls}"><ha-icon icon="${icon7}"></ha-icon>${esc39(text2)}</span>`).join("");
+      const html = chips.map(([cls, icon7, text2]) => `<span class="cf-chip ${cls}"><ha-icon icon="${icon7}"></ha-icon>${esc40(text2)}</span>`).join("");
       const box = cf.querySelector(".cf-chips");
       if (box._h !== html) {
         box._h = html;
@@ -47980,7 +47980,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
   }
   // ---------- premium Udendørs: the weather through the day ----------
   _renderWeather(room, refs, model, points) {
-    const host = refs.host, esc39 = (v) => this._escape(v), st2 = (id) => this._entity(id), fmt20 = (v, digits = 1) => this._format(v, digits);
+    const host = refs.host, esc40 = (v) => this._escape(v), st2 = (id) => this._entity(id), fmt20 = (v, digits = 1) => this._format(v, digits);
     const f = (name) => host.querySelector(`[data-f="${name}"]`), p212 = (n2) => String(n2).padStart(2, "0"), clock6 = (t) => `${p212(t.getHours())}:${p212(t.getMinutes())}`;
     const lat = Number(this._hass.config?.latitude), lon = Number(this._hass.config?.longitude), now = /* @__PURE__ */ new Date();
     const days = /* @__PURE__ */ new Map();
@@ -48027,7 +48027,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
     if (dd !== void 0) chips.push(["mdi:home-thermometer-outline", "var(--rc-hot)", `Graddage ${fmt20(dd)}`]);
     const uv = this._number(a.uv_index);
     if (uv !== void 0 && uv >= 3) chips.push(["mdi:sun-wireless-outline", "#fbbf24", `UV ${fmt20(uv, 0)}`]);
-    const chipHtml = chips.map(([icon7, color, text2, sub2, rot]) => `<span class="wx-chip" style="--cc:${color}"${sub2 ? ` title="${esc39(sub2)}"` : ""}>${rot !== void 0 ? `<span class="arrow" style="transform:rotate(${Math.round(rot)}deg)"><ha-icon icon="${icon7}"></ha-icon></span>` : `<ha-icon icon="${icon7}"></ha-icon>`}${esc39(text2)}</span>`).join("");
+    const chipHtml = chips.map(([icon7, color, text2, sub2, rot]) => `<span class="wx-chip" style="--cc:${color}"${sub2 ? ` title="${esc40(sub2)}"` : ""}>${rot !== void 0 ? `<span class="arrow" style="transform:rotate(${Math.round(rot)}deg)"><ha-icon icon="${icon7}"></ha-icon></span>` : `<ha-icon icon="${icon7}"></ha-icon>`}${esc40(text2)}</span>`).join("");
     const chipsEl = f("wxhead");
     if (chipsEl && chipsEl._h !== chipHtml) {
       chipsEl._h = chipHtml;
@@ -48036,7 +48036,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
     const hoursHtml2 = hourly2.map((x2, i) => {
       const t = new Date(x2.datetime), hi2 = wxInfo(x2.condition, night(t)), pr = Math.max(0, Math.min(100, this._number(x2.precipitation_probability) ?? 0)), mm = this._number(x2.precipitation) ?? 0;
       const title = `${p212(t.getHours())}:00 \xB7 ${hi2.label} \xB7 ${fmt20(x2.temperature)}\xB0 \xB7 ${fmt20(pr, 0)} % regn${mm >= 0.1 ? ` \xB7 ${fmt20(mm)} mm` : ""}`;
-      return `<div class="hr${i === 0 ? " now" : ""}" style="--hc:${hi2.color}" title="${esc39(title)}"><span>${i === 0 ? "Nu" : p212(t.getHours())}</span><ha-icon icon="${hi2.icon}"></ha-icon><b>${Math.round(this._number(x2.temperature) ?? 0)}\xB0</b><i style="--p:${pr}%"></i></div>`;
+      return `<div class="hr${i === 0 ? " now" : ""}" style="--hc:${hi2.color}" title="${esc40(title)}"><span>${i === 0 ? "Nu" : p212(t.getHours())}</span><ha-icon icon="${hi2.icon}"></ha-icon><b>${Math.round(this._number(x2.temperature) ?? 0)}\xB0</b><i style="--p:${pr}%"></i></div>`;
     }).join("");
     const hoursEl = f("hours");
     if (hoursEl && hoursEl._h !== hoursHtml2) {
@@ -48404,12 +48404,12 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
   // Info lines that only appear when there is something to tell: mould risk from 70 % and rooms lowered for sun.
   _renderInfo(sm2) {
     if (!sm2?.info) return;
-    const rooms = this._config.rooms || [], esc39 = (v) => this._escape(v);
+    const rooms = this._config.rooms || [], esc40 = (v) => this._escape(v);
     const risky = rooms.map((room) => [room.name, this._mould(room)]).filter(([, v]) => v !== void 0 && v >= 70).sort((a, b) => b[1] - a[1]);
     const sunny = rooms.filter((room) => this._sunActive(room)).map((room) => room.name);
     const lines2 = [];
-    if (risky.length) lines2.push(`<div class="mould${risky[0][1] >= 80 ? " bad" : ""}"><ha-icon icon="mdi:wall"></ha-icon><span>Skimmelrisiko ved v\xE6ggen (3 d\xF8gn): ${risky.map(([n2, v]) => `${esc39(n2)} ${this._format(v, 0)} %`).join(", ")} \u2013 luft ud eller hold rummet varmere</span></div>`);
-    if (sunny.length) lines2.push(`<div class="sun"><ha-icon icon="mdi:weather-sunny"></ha-icon><span>Solen varmer ${esc39(sunny.join(" og "))} \u2013 m\xE5let er s\xE6nket midlertidigt</span></div>`);
+    if (risky.length) lines2.push(`<div class="mould${risky[0][1] >= 80 ? " bad" : ""}"><ha-icon icon="mdi:wall"></ha-icon><span>Skimmelrisiko ved v\xE6ggen (3 d\xF8gn): ${risky.map(([n2, v]) => `${esc40(n2)} ${this._format(v, 0)} %`).join(", ")} \u2013 luft ud eller hold rummet varmere</span></div>`);
+    if (sunny.length) lines2.push(`<div class="sun"><ha-icon icon="mdi:weather-sunny"></ha-icon><span>Solen varmer ${esc40(sunny.join(" og "))} \u2013 m\xE5let er s\xE6nket midlertidigt</span></div>`);
     const html = lines2.join("");
     if (sm2.info._h !== html) {
       sm2.info._h = html;
@@ -48497,7 +48497,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
     const rooms = this._config.rooms || [];
     const models = this._lastModels || [];
     const list = models.map((m, i) => ({ m, room: rooms[i] })).filter(({ m, room }) => room && !room.outdoor && m.kind !== "outdoor");
-    const esc39 = (v) => this._escape(v);
+    const esc40 = (v) => this._escape(v);
     const f = (v, d) => this._format(v, d);
     let head2 = "", body = "", rows2 = [];
     if (kind === "temp") {
@@ -48511,7 +48511,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
         const t = m.target;
         const d = Number.isFinite(t) ? m.current - t : NaN;
         const st2 = !Number.isFinite(d) ? ["none", "M\xE5les kun \u2013 intet m\xE5l"] : d < -0.5 ? ["cold", `${f(-d)}\xB0 under m\xE5l`] : d > 0.8 ? ["warm", `${f(d)}\xB0 over m\xE5l`] : ["ok", "P\xE5 m\xE5l"];
-        return `<div class="apr ${st2[0]}"><span class="apn">${esc39(room.name)}<small>${st2[1]}${Number.isFinite(t) ? ` \xB7 m\xE5l ${f(t)}\xB0` : ""}</small></span><span class="apb">${Number.isFinite(t) ? `<i class="tg" style="left:${pos(t).toFixed(1)}%"></i>` : ""}<i class="dt" style="left:${pos(m.current).toFixed(1)}%"></i></span><b>${f(m.current)}\xB0</b></div>`;
+        return `<div class="apr ${st2[0]}"><span class="apn">${esc40(room.name)}<small>${st2[1]}${Number.isFinite(t) ? ` \xB7 m\xE5l ${f(t)}\xB0` : ""}</small></span><span class="apb">${Number.isFinite(t) ? `<i class="tg" style="left:${pos(t).toFixed(1)}%"></i>` : ""}<i class="dt" style="left:${pos(m.current).toFixed(1)}%"></i></span><b>${f(m.current)}\xB0</b></div>`;
       }).join("");
     } else {
       rows2 = list.filter(({ m }) => Number.isFinite(m.humidity)).sort((a, b) => a.m.humidity - b.m.humidity);
@@ -48523,7 +48523,7 @@ var HARoomClimateCard = class extends HARadiatorOverviewCardV2 {
         <div class="apz"><span class="dry2">under 30 %<b>Meget t\xF8rt</b></span><span class="dry">30\u201340 %<b>T\xF8rt</b></span><span class="ok">40\u201360 %<b>Godt</b></span><span class="wet">60\u201365 %<b>Lidt fugtigt</b></span><span class="wet2">over 65 %<b>For fugtigt</b></span></div>`;
       body = rows2.map(({ m, room }) => {
         const z = zone(m.humidity);
-        return `<div class="apr h-${z[0]}"><span class="apn">${esc39(room.name)}<small>${z[1]}</small></span><span class="apb hum"><i class="gz" style="left:${pos(40).toFixed(1)}%;width:${(pos(60) - pos(40)).toFixed(1)}%"></i><i class="dt" style="left:${pos(m.humidity).toFixed(1)}%"></i></span><b>${f(m.humidity, 0)} %</b></div>`;
+        return `<div class="apr h-${z[0]}"><span class="apn">${esc40(room.name)}<small>${z[1]}</small></span><span class="apb hum"><i class="gz" style="left:${pos(40).toFixed(1)}%;width:${(pos(60) - pos(40)).toFixed(1)}%"></i><i class="dt" style="left:${pos(m.humidity).toFixed(1)}%"></i></span><b>${f(m.humidity, 0)} %</b></div>`;
       }).join("");
     }
     dlg.innerHTML = `${head2}<div class="apl">${body || '<p class="apt">Ingen m\xE5linger endnu.</p>'}</div>`;
@@ -49458,7 +49458,7 @@ function insightIds(cfg = {}) {
 var sameDay3 = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 function computeInsights(hass, cfg = {}, hourly2 = []) {
   const S = (id) => id ? hass?.states?.[id] : void 0, st2 = (id) => S(id)?.state;
-  const num13 = (id) => {
+  const num14 = (id) => {
     const v = parseFloat(st2(id));
     return Number.isFinite(v) ? v : NaN;
   };
@@ -49474,10 +49474,10 @@ function computeInsights(hass, cfg = {}, hourly2 = []) {
   else if (unlocked.length) add(1, { key: "sec", icon: "mdi:lock-open-variant-outline", tone: "warn", text: `Ul\xE5st: ${names(unlocked.map(fname))}`, entity: unlocked[0] });
   else if ((cfg.locks || []).length || (cfg.openings || []).length) add(8, { key: "sec", icon: "mdi:shield-lock-outline", tone: "ok", text: `Alt lukket og l\xE5st${armed && !away ? " \xB7 alarm til" : ""}`, entity: cfg.alarm });
   if (cfg.waste) {
-    const days = num13(cfg.waste), a = S(cfg.waste)?.attributes || {};
+    const days = num14(cfg.waste), a = S(cfg.waste)?.attributes || {};
     if (Number.isFinite(days) && days <= 1 && !a.kvitteret) add(2, { key: "waste", icon: "mdi:trash-can-outline", tone: "warn", text: `${a.typer || "Affald"} ${days === 0 ? "i dag" : "i morgen"} \u2013 s\xE6t ud`, path: cfg.waste_path });
   }
-  const coming = (cfg.travel || []).map((t) => ({ name: t.name, min: num13(t.travel), dir: st2(t.direction) })).filter((t) => t.dir === "towards" && Number.isFinite(t.min) && t.min >= 1).sort((a, b) => a.min - b.min);
+  const coming = (cfg.travel || []).map((t) => ({ name: t.name, min: num14(t.travel), dir: st2(t.direction) })).filter((t) => t.dir === "towards" && Number.isFinite(t.min) && t.min >= 1).sort((a, b) => a.min - b.min);
   if (coming.length) {
     const together = coming.every((t) => t.min - coming[0].min < 5);
     add(3, { key: "home", icon: "mdi:home-import-outline", tone: "accent", text: `${together && coming.length > 1 ? "" : `${coming[0].name} `}hjemme om ${dur(coming[0].min)}`.replace(/^h/, "H") });
@@ -49508,10 +49508,10 @@ function computeInsights(hass, cfg = {}, hourly2 = []) {
     if (start > now && start - now < 864e5 && (!soon || start < soon.start)) soon = { start, text: String(a.message).trim(), all: a.all_day, id };
   }
   if (soon) add(6, { key: "cal", icon: "mdi:calendar-clock", tone: "info", text: `${soon.all ? soon.start.getDate() === now.getDate() ? "I dag" : "I morgen" : when(soon.start).replace(/^kl\./, "Kl.")} \xB7 ${soon.text}`, entity: soon.id });
-  const pw3 = S(cfg.power), price = num13(cfg.price);
+  const pw3 = S(cfg.power), price = num14(cfg.price);
   if (pw3 && valid3(pw3.state) && Number.isFinite(price)) {
     const w = parseFloat(pw3.state) * (String(pw3.attributes?.unit_of_measurement || "W").toLowerCase() === "kw" ? 1e3 : 1);
-    const mean = num13(cfg.price_mean), min = num13(cfg.price_min), at2 = S(cfg.price_min)?.attributes?.at;
+    const mean = num14(cfg.price_mean), min = num14(cfg.price_min), at2 = S(cfg.price_min)?.attributes?.at;
     const tone3 = Number.isFinite(mean) ? price <= mean * 0.85 ? "ok" : price >= mean * 1.15 ? "warn" : "info" : "info";
     let cheap = "";
     if (Number.isFinite(min) && min < price * 0.85 && at2) {
@@ -49529,16 +49529,16 @@ function computeInsights(hass, cfg = {}, hourly2 = []) {
     add(6, { key: `robot-${r.entity}`, icon: String(r.entity).startsWith("lawn_mower.") ? "mdi:robot-mower" : "mdi:robot-vacuum", tone: "accent", text: s === "returning" ? `${r.name} k\xF8rer hjem i dock` : `${r.name} g\xF8r rent${valid3(room) ? ` i ${room}` : ""}`, entity: r.entity });
   }
   const car = cfg.car;
-  if (car?.battery && Number.isFinite(num13(car.battery))) {
-    const bat = Math.round(num13(car.battery)), plugged = car.plugged && st2(car.plugged) === "on";
+  if (car?.battery && Number.isFinite(num14(car.battery))) {
+    const bat = Math.round(num14(car.battery)), plugged = car.plugged && st2(car.plugged) === "on";
     const start = car.next_start && valid3(st2(car.next_start)) ? new Date(st2(car.next_start)) : null;
-    const range = num13(car.range);
+    const range = num14(car.range);
     const tail = plugged ? start && start > now ? `lader ${when(start)}` : "tilsluttet" : Number.isFinite(range) ? `${Math.round(range)} km` : "";
     add(9, { key: "car", icon: plugged ? "mdi:car-electric" : "mdi:car-side", tone: bat < 20 ? "warn" : "info", text: `${car.name || "Bil"} ${bat} %${tail ? ` \xB7 ${tail}` : ""}`, path: car.path, entity: car.path ? void 0 : car.battery });
   }
   return out.sort((a, b) => a.prio - b.prio);
 }
-function hoursHtml(hass, hourly2 = [], esc39 = (v) => v) {
+function hoursHtml(hass, hourly2 = [], esc40 = (v) => v) {
   const now = /* @__PURE__ */ new Date(), lat = Number(hass?.config?.latitude), lon = Number(hass?.config?.longitude);
   const next = hourly2.filter((h) => new Date(h.datetime).getTime() > now.getTime() - 59 * 6e4).slice(0, 6);
   const sunCache = /* @__PURE__ */ new Map();
@@ -49550,7 +49550,7 @@ function hoursHtml(hass, hourly2 = [], esc39 = (v) => v) {
   };
   return next.map((h, i) => {
     const t = new Date(h.datetime), w = wxInfo(h.condition, night(t)), pr = Math.max(0, Math.min(100, Number(h.precipitation_probability) || 0));
-    return `<span class="h6${i === 0 ? " now" : ""}" title="${esc39(`${p23(t.getHours())}:00 \xB7 ${w.label} \xB7 ${Math.round(Number(h.temperature))}\xB0 \xB7 ${pr} % regn`)}"><small>${i === 0 ? "Nu" : p23(t.getHours())}</small><ha-icon icon="${w.icon}" style="color:${w.color}"></ha-icon><b>${Math.round(Number(h.temperature))}\xB0</b><i style="--p:${pr}%"></i></span>`;
+    return `<span class="h6${i === 0 ? " now" : ""}" title="${esc40(`${p23(t.getHours())}:00 \xB7 ${w.label} \xB7 ${Math.round(Number(h.temperature))}\xB0 \xB7 ${pr} % regn`)}"><small>${i === 0 ? "Nu" : p23(t.getHours())}</small><ha-icon icon="${w.icon}" style="color:${w.color}"></ha-icon><b>${Math.round(Number(h.temperature))}\xB0</b><i style="--p:${pr}%"></i></span>`;
   }).join("");
 }
 var INSIGHT_CSS = `
@@ -52164,12 +52164,12 @@ HAHomeHeaderCard.prototype._skyCloudsOn = function() {
   return this._config?.weather_style_v3 === true && this._config.show_weather_fx !== false && this._config.weather_v3_clouds !== "css" && V3SkyClouds.supported();
 };
 HAHomeHeaderCard.prototype._skyParams = function() {
-  const clamp9 = (v) => Math.max(0, Math.min(1, v)), mix = (a2, b, t) => a2.map((x2, i) => x2 + (b[i] - x2) * t), hex = (h) => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
+  const clamp10 = (v) => Math.max(0, Math.min(1, v)), mix = (a2, b, t) => a2.map((x2, i) => x2 + (b[i] - x2) * t), hex = (h) => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
   const w = this._e(this._config.weather), a = w?.attributes || {}, cond2 = String(w?.state || "").toLowerCase();
   const condCloud = /pouring|rainy|snowy|hail|lightning|fog|cloudy$/.test(cond2) && !/partly/.test(cond2) ? 1 : /partly/.test(cond2) ? 0.45 : 0;
-  const cc = Number(a.cloud_coverage), cover = Number.isFinite(cc) ? clamp9(cc / 100) : condCloud;
+  const cc = Number(a.cloud_coverage), cover = Number.isFinite(cc) ? clamp10(cc / 100) : condCloud;
   const el0 = Number(this._e(this._config.sun_entity || "sun.sun")?.attributes?.elevation), el = Number.isFinite(el0) ? el0 : cond2 === "clear-night" ? -20 : 30;
-  const day2 = clamp9((el + 6) / 14), dusk = clamp9(1 - Math.abs(el - 2) / 10) * day2;
+  const day2 = clamp10((el + 6) / 14), dusk = clamp10(1 - Math.abs(el - 2) / 10) * day2;
   const night = Math.pow(1 - day2, 2);
   const lit = mix(mix(hex(16777215), hex(16757898), dusk * 0.85), hex(2765120), night);
   const dark = mix(mix(mix(hex(9279136), hex(5923440), Math.min(1, Math.max(0, cover - 0.5) * 1.6)), hex(12089990), dusk * 0.55), hex(856088), night);
@@ -53748,7 +53748,7 @@ var HaHomeStatusCard = class extends HTMLElement {
       }
       this._decorationType = item2.type;
     }
-    const esc39 = (v) => String(v ?? "").replace(/[&<>"]/g, (ch2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch2]);
+    const esc40 = (v) => String(v ?? "").replace(/[&<>"]/g, (ch2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch2]);
     const marquee = item2.type !== "security";
     const setText = (selector, html) => {
       const el = this.shadowRoot.querySelector(selector);
@@ -53762,14 +53762,14 @@ var HaHomeStatusCard = class extends HTMLElement {
     };
     const premium = isNewLook(this._hass, this.config) && this.config.premium === true;
     const unitMatch = premium ? /^([-+−]?\d[\d.,]*)\s?([a-zA-Zæøå°%³/]{1,5})$/.exec(String(item2.value ?? "")) : null;
-    setText(".value", unitMatch ? `${esc39(unitMatch[1])}<span class="u">${esc39(unitMatch[2])}</span>` : esc39(item2.value));
+    setText(".value", unitMatch ? `${esc40(unitMatch[1])}<span class="u">${esc40(unitMatch[2])}</span>` : esc40(item2.value));
     const meter = this.shadowRoot.querySelector(".meter");
     const segmentStates = item2.segmentStates || Array.from({ length: item2.segments || 5 }, (_, i) => i + 1 <= item2.meter ? "on" : "");
     if (meter.children.length !== segmentStates.length) meter.innerHTML = meterHtml;
     else segmentStates.forEach((state2, index) => {
       meter.children[index].className = `seg ${segClass(state2)}`;
     });
-    setText(".detail", esc39(item2.detail || " "));
+    setText(".detail", esc40(item2.detail || " "));
     this.shadowRoot.querySelector(".detail").classList.toggle("heat", !!item2.detailHeat);
     if (item2.type === "heating" || item2.type === "ventilation") {
       const l = this.shadowRoot.querySelector(".label");
@@ -53787,8 +53787,8 @@ var HaHomeStatusCard = class extends HTMLElement {
       const q = item2.secV2;
       const open = q.windows + q.doors;
       const det = q.triggered ? "Alarmen er udl\xF8st" : q.hasError ? "En l\xE5s svarer ikke" : q.awayOpen ? `${open} ${open > 1 ? "\xE5bne" : "\xE5ben"} \xB7 ingen hjemme` : `${q.locked} af ${q.total} l\xE5st${open ? ` \xB7 ${open} ${open > 1 ? "\xE5bne" : "\xE5ben"}` : ""}`;
-      const pill = (cls, c2, inner, title) => `<span class="sp ${cls}" style="--c:${c2}" title="${esc39(title)}">${inner}</span>`;
-      const rows2 = q.alarms.slice(0, this.config.show_secondary_alarm ? 2 : 1).map(([img, ic2, col, name, brand]) => pill("alarm", col, `<img src="${img}" alt=""><ha-icon icon="${ic2}"></ha-icon><b>${esc39(name)}</b>`, `${brand}: ${name}`)).join("") + pill(q.windows ? "on" : "shut", q.windowColor, `<ha-icon icon="${q.windows ? "mdi:window-open-variant" : "mdi:window-closed-variant"}"></ha-icon><b>${q.windows}</b>`, q.windows ? `${q.windows} vinduer \xE5bne` : "Alle vinduer lukket") + pill(q.doors ? "on" : "shut", q.doorColor, `<ha-icon icon="${q.doors ? "mdi:door-open" : "mdi:door-closed"}"></ha-icon><b>${q.doors}</b>`, q.doors ? `${q.doors} d\xF8re \xE5bne` : "Alle d\xF8re lukket");
+      const pill = (cls, c2, inner, title) => `<span class="sp ${cls}" style="--c:${c2}" title="${esc40(title)}">${inner}</span>`;
+      const rows2 = q.alarms.slice(0, this.config.show_secondary_alarm ? 2 : 1).map(([img, ic2, col, name, brand]) => pill("alarm", col, `<img src="${img}" alt=""><ha-icon icon="${ic2}"></ha-icon><b>${esc40(name)}</b>`, `${brand}: ${name}`)).join("") + pill(q.windows ? "on" : "shut", q.windowColor, `<ha-icon icon="${q.windows ? "mdi:window-open-variant" : "mdi:window-closed-variant"}"></ha-icon><b>${q.windows}</b>`, q.windows ? `${q.windows} vinduer \xE5bne` : "Alle vinduer lukket") + pill(q.doors ? "on" : "shut", q.doorColor, `<ha-icon icon="${q.doors ? "mdi:door-open" : "mdi:door-closed"}"></ha-icon><b>${q.doors}</b>`, q.doors ? `${q.doors} d\xF8re \xE5bne` : "Alle d\xF8re lukket");
       const d = this.shadowRoot.querySelector(".detail");
       d._marqueeHtml = void 0;
       d.classList.remove("marquee");
@@ -56078,8 +56078,8 @@ var HAPersonOverviewCard = class extends HTMLElement {
     const bActive = battery === null ? 0 : Math.max(1, Math.ceil(battery / 20));
     const dist = this._km(p), travel = Number(this._s(p.travel_time)?.state), tripMain = home ? "Hjemme" : Number.isFinite(travel) ? `${Math.round(travel)} min` : "Hjemtur", tripLabel = home ? "Ankommet" : Number.isFinite(dist) ? `${dist < 1 ? Math.round(dist * 1e3) + " m" : dist.toFixed(1) + " km"}` : "Afstand ukendt";
     const pic = p.image || person?.attributes?.entity_picture || "";
-    const esc39 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
-    return `<button class="person" data-path="${esc39(p.navigation_path || "")}" style="--person-color:${color}"><span class="portrait" style="${pic ? `background-image:url('${esc39(pic.replaceAll("'", "%27"))}')` : ""}"></span><span class="main"><b>${esc39(p.name || person?.attributes?.friendly_name || "Person")}</b><strong style="color:${color}">${esc39(status)}</strong><small>${esc39(place)}</small></span><span class="mini battery"><b>${battery === null ? "--" : Math.round(battery) + "%"}</b>${this._segments(bActive, bColor, `color-mix(in srgb,${bColor} 45%,transparent)`)}<small>${charging ? "Lader" : "Batteri"}</small></span><span class="mini trip"><b>${tripMain}</b>${this._segments(home ? 5 : Number.isFinite(dist) ? Math.max(1, 5 - Math.floor(dist / 5)) : 0, color, glow)}<small>${tripLabel}</small></span></button>`;
+    const esc40 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+    return `<button class="person" data-path="${esc40(p.navigation_path || "")}" style="--person-color:${color}"><span class="portrait" style="${pic ? `background-image:url('${esc40(pic.replaceAll("'", "%27"))}')` : ""}"></span><span class="main"><b>${esc40(p.name || person?.attributes?.friendly_name || "Person")}</b><strong style="color:${color}">${esc40(status)}</strong><small>${esc40(place)}</small></span><span class="mini battery"><b>${battery === null ? "--" : Math.round(battery) + "%"}</b>${this._segments(bActive, bColor, `color-mix(in srgb,${bColor} 45%,transparent)`)}<small>${charging ? "Lader" : "Batteri"}</small></span><span class="mini trip"><b>${tripMain}</b>${this._segments(home ? 5 : Number.isFinite(dist) ? Math.max(1, 5 - Math.floor(dist / 5)) : 0, color, glow)}<small>${tripLabel}</small></span></button>`;
   }
   // v2 (Claude AI, 2026-10-13; user: "byg noget helt nyt … med samme mulighed for at skifte tilbage"): a round portrait
   // in a presence-coloured ring, the name with a status chip, the place or the trip home, and a battery pill.
@@ -56087,14 +56087,14 @@ var HAPersonOverviewCard = class extends HTMLElement {
     return isNewLook(this._hass, this._config);
   }
   _personV2(p) {
-    const esc39 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+    const esc40 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
     const m = this._model(p);
     const { battery, charging } = m;
     const home = m.kind === "home", away = m.kind === "away";
     const trip = home ? "" : [m.travelText ? `${m.travelText}${m.onWay ? "" : " hjem"}` : "", m.kmText].filter(Boolean).join(" \xB7 ");
     const line = home ? m.sinceText || m.placeLine || p.home_label || "Hjemme" : trip || (m.kind === "zone" ? m.sinceText : m.placeLine || m.where) || "";
     const icon7 = home ? m.sinceText ? "mdi:home-clock-outline" : "" : trip ? m.onWay ? "mdi:home-import-outline" : "mdi:car-arrow-left" : "";
-    const initial = esc39((m.name || "?").trim()[0] || "?");
+    const initial = esc40((m.name || "?").trim()[0] || "?");
     const ring = this._config.battery_style === "ring";
     const C3 = 2 * Math.PI * 15;
     const bat = battery === null ? "" : ring ? `<span class="bring${charging ? " chg" : ""}" title="Batteri ${Math.round(battery)} %${charging ? " \xB7 lader" : ""}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="tr" cx="18" cy="18" r="15"></circle><circle class="pr" cx="18" cy="18" r="15" stroke-dasharray="${(battery / 100 * C3).toFixed(1)} ${C3.toFixed(1)}"></circle></svg><b>${Math.round(battery)}<small>%</small></b>${charging ? '<ha-icon icon="mdi:lightning-bolt"></ha-icon>' : ""}</span>` : `<span class="bat${charging ? " chg" : ""}"><span class="bb"><i style="width:${battery}%"></i></span><b>${Math.round(battery)}%</b>${charging ? '<ha-icon icon="mdi:lightning-bolt"></ha-icon>' : ""}</span>`;
@@ -56102,11 +56102,11 @@ var HAPersonOverviewCard = class extends HTMLElement {
     const key2 = m.entity || m.name;
     const prev = this._ringPrev?.[key2];
     (this._ringPrev ||= {})[key2] = m.ring;
-    return `<button class="pv2 ${home ? "home" : away ? "away" : m.kind === "zone" ? "zone" : "unknown"}${m.onWay ? " onway" : ""}${ring && bat ? " has-ring" : ""}" data-idx="${this._config.persons.indexOf(p)}" data-path="${esc39(p.navigation_path || "")}" style="--pc:${m.color};--bc:${m.bColor}" aria-label="${esc39(`${m.name}: ${m.status}`)}">
+    return `<button class="pv2 ${home ? "home" : away ? "away" : m.kind === "zone" ? "zone" : "unknown"}${m.onWay ? " onway" : ""}${ring && bat ? " has-ring" : ""}" data-idx="${this._config.persons.indexOf(p)}" data-path="${esc40(p.navigation_path || "")}" style="--pc:${m.color};--bc:${m.bColor}" aria-label="${esc40(`${m.name}: ${m.status}`)}">
       <span class="av"${m.pic ? ` style="background-image:url('${m.pic.replaceAll("'", "%27")}')"` : ""}><i class="rg" data-to="${m.ring}" style="--ppr:${prev ?? m.ring}"></i>${m.pic ? "" : initial}${low}</span>
-      <span class="tx"><b><span class="mq"><span>${esc39(m.name)}</span></span></b>
-        <span class="st"><i></i><span class="mq"><span>${esc39(m.status)}</span></span></span>
-        <small>${icon7 ? `<ha-icon icon="${icon7}"></ha-icon>` : ""}<span class="mq"><span>${esc39(line)}</span></span></small></span>
+      <span class="tx"><b><span class="mq"><span>${esc40(m.name)}</span></span></b>
+        <span class="st"><i></i><span class="mq"><span>${esc40(m.status)}</span></span></span>
+        <small>${icon7 ? `<ha-icon icon="${icon7}"></ha-icon>` : ""}<span class="mq"><span>${esc40(line)}</span></span></small></span>
       ${bat}
     </button>`;
   }
@@ -56121,7 +56121,7 @@ var HAPersonOverviewCard = class extends HTMLElement {
   // Phones (user, 2026-10-13: "Person kort skal laves helt om på mobilen"): one low line grouped by status – who is home as
   // overlapping portraits, who is out with their trip home or zone. Each portrait opens the person's page.
   _personLine() {
-    const esc39 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+    const esc40 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
     const info = this._config.persons.map((p) => {
       const person = this._s(p.entity);
       const tracker = this._s(p.tracker) || person;
@@ -56135,14 +56135,14 @@ var HAPersonOverviewCard = class extends HTMLElement {
       const spot = away ? this._place(p) : "";
       const where = home ? "" : away ? [spot, Number.isFinite(travel) ? `${Math.round(travel)} min hjem` : ""].filter(Boolean).join(" \xB7 ") || "Ude" : this._valid(state2) ? state2 : "Ukendt";
       const pic = p.image || person?.attributes?.entity_picture || "";
-      const av = `<span class="lav${low ? " low" : ""}" style="--pc:${color}${pic ? `;background-image:url('${pic.replaceAll("'", "%27")}')` : ""}">${pic ? "" : esc39((p.name || "?")[0])}</span>`;
+      const av = `<span class="lav${low ? " low" : ""}" style="--pc:${color}${pic ? `;background-image:url('${pic.replaceAll("'", "%27")}')` : ""}">${pic ? "" : esc40((p.name || "?")[0])}</span>`;
       return { p, home, where, av, color, name: p.name || person?.attributes?.friendly_name || "Person" };
     });
     const homes = info.filter((x2) => x2.home);
     const outs = info.filter((x2) => !x2.home);
-    const btn = (x2, inner, cls = "") => `<button class="lp ${cls}" data-path="${esc39(x2.p.navigation_path || "")}" title="${esc39(x2.name)}" style="--pc:${x2.color}">${inner}</button>`;
+    const btn = (x2, inner, cls = "") => `<button class="lp ${cls}" data-path="${esc40(x2.p.navigation_path || "")}" title="${esc40(x2.name)}" style="--pc:${x2.color}">${inner}</button>`;
     return `<div class="cline"><div class="lg home"><span class="ll"><i></i>Hjemme <b>${homes.length}</b></span><span class="lavs">${homes.map((x2) => btn(x2, x2.av)).join("") || '<span class="none">Ingen</span>'}</span></div>
-      <div class="lg out">${outs.length ? outs.map((x2) => btn(x2, `${x2.av}<span class="lt"><b>${esc39(x2.name)}</b><small>${esc39(x2.where)}</small></span>`, "wide")).join("") : '<span class="all">Alle er hjemme</span>'}</div></div>`;
+      <div class="lg out">${outs.length ? outs.map((x2) => btn(x2, `${x2.av}<span class="lt"><b>${esc40(x2.name)}</b><small>${esc40(x2.where)}</small></span>`, "wide")).join("") : '<span class="all">Alle er hjemme</span>'}</div></div>`;
   }
   _gridHtml() {
     if (this._combined()) return `<div class="combo">${this._config.persons.map((p) => this._personMini(p)).join("")}</div>${this._personLine()}`;
@@ -56486,7 +56486,7 @@ function heatModel(card) {
     soon: inHeat || !Number.isFinite(Number(a.dage_til_naeste)) || a.dage_til_naeste == null || a.dage_til_naeste > 14 || a.dage_til_naeste < -30 ? "" : a.dage_til_naeste > 1 ? `L\xF8betid om ca. ${a.dage_til_naeste} dage` : a.dage_til_naeste === 1 ? "L\xF8betid ca. i morgen" : "L\xF8betid ventes nu"
   };
 }
-function heatHtml(card, H6, esc39) {
+function heatHtml(card, H6, esc40) {
   if (!H6) return "";
   const cells = Array.from({ length: H6.duration }, (_, i) => {
     const d = i + 1;
@@ -56500,19 +56500,19 @@ function heatHtml(card, H6, esc39) {
   const days = (n2) => n2 === 0 ? "i dag" : n2 === 1 ? "i morgen" : `om ${n2} dage`;
   return `<section class="pp-panel pp-heat${H6.inHeat ? " active" : ""}" style="--d:3">
     <header class="pp-head"><span class="pp-hicon"><ha-icon icon="mdi:flower-tulip-outline"></ha-icon></span><div><h3>L\xF8betid</h3>
-      <p>${H6.inHeat ? `<b>${esc39(H6.phaseText[H6.phase])}</b> \xB7 dag ${H6.day} af ca. ${H6.duration} \xB7 hold hanner v\xE6k` : "Ikke i l\xF8betid lige nu"}</p></div>${ring}</header>
+      <p>${H6.inHeat ? `<b>${esc40(H6.phaseText[H6.phase])}</b> \xB7 dag ${H6.day} af ca. ${H6.duration} \xB7 hold hanner v\xE6k` : "Ikke i l\xF8betid lige nu"}</p></div>${ring}</header>
     ${H6.inHeat ? `<div class="pp-ribbon">${cells}${marker}</div>
     <div class="pp-legend"><span class="bleed"><i></i>Bl\xF8dning (dag 1\u20138)</span><span class="fertile"><i></i>Mest frugtbar (9\u201314)</span><span class="late"><i></i>Sidste del</span></div>` : ""}
     <div class="pp-facts">
-      ${H6.start ? `<div><small>${H6.inHeat ? "Startede" : "Sidst startet"}</small><b>${esc39(H6.start)}</b></div>` : ""}
-      ${H6.inHeat && H6.end ? `<div><small>Slutter ca.</small><b>${esc39(H6.end)}</b><em>${H6.left} ${H6.left === 1 ? "dag" : "dage"} tilbage</em></div>` : ""}
-      ${H6.nextPhase ? `<div><small>N\xE6ste fase</small><b>${esc39(H6.nextPhase.name)}</b><em>fra ${esc39(H6.nextPhase.date)} \xB7 ${days(H6.nextPhase.in)}</em></div>` : ""}
-      ${!H6.inHeat && H6.watch && H6.daysToNext > 14 ? `<div><small>Hold \xF8je fra</small><b>${esc39(H6.watch)}</b><em>${days(H6.daysToNext - 14)}</em></div>` : ""}
-      ${H6.next ? `<div><small>${H6.inHeat ? "N\xE6ste l\xF8betid ca." : "N\xE6ste ca."}</small><b>${esc39(H6.next)}</b>${Number.isFinite(H6.daysToNext) && H6.daysToNext >= 0 ? `<em>${days(H6.daysToNext)}</em>` : ""}</div>` : ""}
+      ${H6.start ? `<div><small>${H6.inHeat ? "Startede" : "Sidst startet"}</small><b>${esc40(H6.start)}</b></div>` : ""}
+      ${H6.inHeat && H6.end ? `<div><small>Slutter ca.</small><b>${esc40(H6.end)}</b><em>${H6.left} ${H6.left === 1 ? "dag" : "dage"} tilbage</em></div>` : ""}
+      ${H6.nextPhase ? `<div><small>N\xE6ste fase</small><b>${esc40(H6.nextPhase.name)}</b><em>fra ${esc40(H6.nextPhase.date)} \xB7 ${days(H6.nextPhase.in)}</em></div>` : ""}
+      ${!H6.inHeat && H6.watch && H6.daysToNext > 14 ? `<div><small>Hold \xF8je fra</small><b>${esc40(H6.watch)}</b><em>${days(H6.daysToNext - 14)}</em></div>` : ""}
+      ${H6.next ? `<div><small>${H6.inHeat ? "N\xE6ste l\xF8betid ca." : "N\xE6ste ca."}</small><b>${esc40(H6.next)}</b>${Number.isFinite(H6.daysToNext) && H6.daysToNext >= 0 ? `<em>${days(H6.daysToNext)}</em>` : ""}</div>` : ""}
     </div>
-    ${card._heatForm ? heatFormHtml(card, H6, esc39) : `<div class="pp-actions">
+    ${card._heatForm ? heatFormHtml(card, H6, esc40) : `<div class="pp-actions">
       ${H6.script ? H6.inHeat ? `<button class="pp-btn ghost" data-heatform><ha-icon icon="mdi:calendar-edit"></ha-icon>Ret startdato</button>` : `<button class="pp-btn heat" data-heatform><ha-icon icon="mdi:calendar-start"></ha-icon>Hun er g\xE5et i l\xF8betid</button>` : ""}
-      ${H6.calendar ? `<button class="pp-btn ghost" data-info="${esc39(H6.calendar)}"><ha-icon icon="mdi:calendar-heart"></ha-icon>Kalender</button>` : ""}
+      ${H6.calendar ? `<button class="pp-btn ghost" data-info="${esc40(H6.calendar)}"><ha-icon icon="mdi:calendar-heart"></ha-icon>Kalender</button>` : ""}
     </div>`}
     <p class="pp-note">Et sk\xF8n for en Labrador: ca. 3 uger hver ca. 6. m\xE5ned. Det bliver mere pr\xE6cist med hendes egne datoer.</p>
   </section>`;
@@ -56524,21 +56524,21 @@ var daysAgo = (n2) => {
   d.setDate(d.getDate() - n2);
   return isoDay3(d);
 };
-function heatFormHtml(card, H6, esc39) {
+function heatFormHtml(card, H6, esc40) {
   const f = card._heatForm;
   const today2 = daysAgo(0);
   const quick = [[0, "I dag"], [1, "I g\xE5r"], [2, "I forg\xE5rs"]].map(([n2, t]) => `<button class="pp-quick${f.value === daysAgo(n2) ? " on" : ""}" data-hday="${n2}">${t}</button>`).join("");
   const note = H6.inHeat ? "Den nuv\xE6rende l\xF8betid i kalenderen bliver erstattet af den nye dato, og sk\xF8nnet for den n\xE6ste bliver regnet om." : "Den sidste l\xF8betid bliver i kalenderen som historik. Den nye bliver lagt ind, og sk\xF8nnet for den n\xE6ste bliver regnet om.";
   return `<div class="pp-heatform">
     <h4>${H6.inHeat ? "Hvorn\xE5r startede l\xF8betiden?" : "Hvorn\xE5r gik hun i l\xF8betid?"}</h4>
-    <div class="pp-quicks">${quick}<input type="date" data-hdate value="${esc39(f.value)}" max="${today2}"></div>
-    <p>${note}</p>${f.error ? `<p class="err">${esc39(f.error)}</p>` : ""}
+    <div class="pp-quicks">${quick}<input type="date" data-hdate value="${esc40(f.value)}" max="${today2}"></div>
+    <p>${note}</p>${f.error ? `<p class="err">${esc40(f.error)}</p>` : ""}
     <div class="pp-actions"><button class="pp-btn heat" data-hsave${f.busy ? " disabled" : ""}><ha-icon icon="mdi:check"></ha-icon>${f.busy ? "Gemmer \u2026" : "Gem"}</button>
       <button class="pp-btn ghost" data-hcancel><ha-icon icon="mdi:close"></ha-icon>Annull\xE9r</button></div></div>`;
 }
 function premiumHtml(card) {
   const c2 = card._config;
-  const esc39 = (v) => card._escape(v);
+  const esc40 = (v) => card._escape(v);
   const meals = c2.meals || [];
   const info = meals.map((meal, i) => {
     const skipped = card._on(meal.skip);
@@ -56568,19 +56568,19 @@ function premiumHtml(card) {
   const arcs = info.map((m, i) => `<circle class="pp-arc ${m.tone}" cx="60" cy="60" r="52" style="stroke:${MEAL_COLORS[m.tone]};stroke-dasharray:${seg.toFixed(2)} ${(C3 - seg).toFixed(2)};stroke-dashoffset:${(-(i * (seg + gap) + gap / 2)).toFixed(2)};--i:${i}"/>`).join("");
   const chips = [
     `<span class="pp-chip food"><ha-icon icon="mdi:food-drumstick"></ha-icon>${done} af ${planned.length} m\xE5ltider</span>`,
-    next ? `<span class="pp-chip next"><ha-icon icon="mdi:clock-outline"></ha-icon>${esc39(next.meal.name)} ${esc39(next.meal.time)} \xB7 <b data-countdown="${next.i}">${premiumCountdown(next.meal)}</b></span>` : `<span class="pp-chip good"><ha-icon icon="mdi:check-circle"></ha-icon>Dagens m\xE5ltider er givet</span>`,
+    next ? `<span class="pp-chip next"><ha-icon icon="mdi:clock-outline"></ha-icon>${esc40(next.meal.name)} ${esc40(next.meal.time)} \xB7 <b data-countdown="${next.i}">${premiumCountdown(next.meal)}</b></span>` : `<span class="pp-chip good"><ha-icon icon="mdi:check-circle"></ha-icon>Dagens m\xE5ltider er givet</span>`,
     c2.water ? `<span class="pp-chip ${water ? "water" : "danger"}"><ha-icon icon="${water ? "mdi:water" : "mdi:water-off"}"></ha-icon>${water ? "Vand i sk\xE5len" : "Mangler vand"}</span>` : "",
     H6?.inHeat ? `<span class="pp-chip heat"><ha-icon icon="mdi:flower-tulip"></ha-icon>L\xF8betid dag ${H6.day}/${H6.duration}</span>` : H6?.soon ? `<span class="pp-chip heat"><ha-icon icon="mdi:flower-tulip-outline"></ha-icon>${H6.soon}</span>` : ""
   ].filter(Boolean).join("");
-  const nodes = info.filter((m) => m.t != null).map((m) => `<button class="pp-node ${m.tone}" style="left:${pct3(m.t)}%" data-info="${esc39(m.meal.status || "")}" title="${esc39(`${m.meal.name} ${m.meal.time}`)}"><ha-icon icon="${m.tone === "done" ? "mdi:check" : m.tone === "missed" ? "mdi:close" : m.tone === "skipped" ? "mdi:debug-step-over" : esc39(m.meal.icon || "mdi:bowl-mix")}"></ha-icon></button>`).join("");
+  const nodes = info.filter((m) => m.t != null).map((m) => `<button class="pp-node ${m.tone}" style="left:${pct3(m.t)}%" data-info="${esc40(m.meal.status || "")}" title="${esc40(`${m.meal.name} ${m.meal.time}`)}"><ha-icon icon="${m.tone === "done" ? "mdi:check" : m.tone === "missed" ? "mdi:close" : m.tone === "skipped" ? "mdi:debug-step-over" : esc40(m.meal.icon || "mdi:bowl-mix")}"></ha-icon></button>`).join("");
   const label2 = { done: "Givet", pending: "Afventer", missed: "Misset", skipped: "Springes over", disabled: "Sl\xE5et fra" };
   const mealCards = info.map((m) => `<article class="pp-meal ${m.tone}" style="--i:${m.i}">
-      <div class="pp-meal-top"><span class="pp-micon"><ha-icon icon="${esc39(m.meal.icon || "mdi:bowl-mix")}"></ha-icon></span>
-        <div><h4>${esc39(m.meal.name || `M\xE5ltid ${m.i + 1}`)}</h4><button class="pp-status" data-info="${esc39(m.meal.status || "")}">${esc39(m.meal.time || "\u2014")}<i></i>${label2[m.tone]}</button></div>
-        ${m.meal.enabled ? `<button class="pp-tog${m.enabled ? " on" : ""}" data-toggle="${esc39(m.meal.enabled)}" aria-label="${esc39(m.meal.name)} til/fra"><i></i></button>` : ""}</div>
+      <div class="pp-meal-top"><span class="pp-micon"><ha-icon icon="${esc40(m.meal.icon || "mdi:bowl-mix")}"></ha-icon></span>
+        <div><h4>${esc40(m.meal.name || `M\xE5ltid ${m.i + 1}`)}</h4><button class="pp-status" data-info="${esc40(m.meal.status || "")}">${esc40(m.meal.time || "\u2014")}<i></i>${label2[m.tone]}</button></div>
+        ${m.meal.enabled ? `<button class="pp-tog${m.enabled ? " on" : ""}" data-toggle="${esc40(m.meal.enabled)}" aria-label="${esc40(m.meal.name)} til/fra"><i></i></button>` : ""}</div>
       <div class="pp-meal-actions">
-        ${m.meal.feed_action ? `<button class="pp-btn" data-feed="${esc39(m.meal.feed_action)}" data-name="${esc39(m.meal.name)}"><ha-icon icon="mdi:food-drumstick-outline"></ha-icon>Giv nu</button>` : ""}
-        ${m.meal.skip ? `<button class="pp-btn ghost" data-skip="${esc39(m.meal.skip)}" data-name="${esc39(m.meal.name)}" data-skipped="${m.skipped}"><ha-icon icon="${m.skipped ? "mdi:undo-variant" : "mdi:skip-next"}"></ha-icon>${m.skipped ? "Fortryd" : "Spring over"}</button>` : ""}
+        ${m.meal.feed_action ? `<button class="pp-btn" data-feed="${esc40(m.meal.feed_action)}" data-name="${esc40(m.meal.name)}"><ha-icon icon="mdi:food-drumstick-outline"></ha-icon>Giv nu</button>` : ""}
+        ${m.meal.skip ? `<button class="pp-btn ghost" data-skip="${esc40(m.meal.skip)}" data-name="${esc40(m.meal.name)}" data-skipped="${m.skipped}"><ha-icon icon="${m.skipped ? "mdi:undo-variant" : "mdi:skip-next"}"></ha-icon>${m.skipped ? "Fortryd" : "Spring over"}</button>` : ""}
       </div></article>`).join("");
   const hours = [6, 9, 12, 15, 18, 21].map((h) => `<span style="left:${pct3(h * 60)}%">${String(h).padStart(2, "0")}</span>`).join("");
   return `<ha-card class="pp ${card._config.animation === false ? "still" : ""}">
@@ -56588,13 +56588,13 @@ function premiumHtml(card) {
     <div class="pp-aurora"></div>
     <div class="pp-paws">${[0, 1, 2, 3, 4, 5].map((i) => `<span style="--p:${i}">${pawSvg}</span>`).join("")}</div>
     <div class="pp-avatar"><svg class="pp-ring" viewBox="0 0 120 120"><circle class="pp-ring-bg" cx="60" cy="60" r="52"/>${arcs}</svg>
-      <div class="pp-face"><ha-icon icon="${esc39(c2.icon || "mdi:dog-side")}"></ha-icon></div><span class="pp-count">${done}/${planned.length}</span></div>
-    <div class="pp-id"><span class="pp-eyebrow">${esc39(c2.title || "K\xE6ledyrspleje")}</span><h2>${esc39(c2.pet_name || "K\xE6ledyr")}</h2>
-      <p class="pp-mood ${mood[1]}"><i></i>${esc39(mood[0])}</p><div class="pp-chips">${chips}</div></div>
+      <div class="pp-face"><ha-icon icon="${esc40(c2.icon || "mdi:dog-side")}"></ha-icon></div><span class="pp-count">${done}/${planned.length}</span></div>
+    <div class="pp-id"><span class="pp-eyebrow">${esc40(c2.title || "K\xE6ledyrspleje")}</span><h2>${esc40(c2.pet_name || "K\xE6ledyr")}</h2>
+      <p class="pp-mood ${mood[1]}"><i></i>${esc40(mood[0])}</p><div class="pp-chips">${chips}</div></div>
   </section>
   <div class="pp-grid">
     <section class="pp-panel pp-day" style="--d:1">
-      <header class="pp-head"><span class="pp-hicon"><ha-icon icon="mdi:calendar-clock"></ha-icon></span><div><h3>Dagens m\xE5ltider</h3><p>${done} af ${planned.length} givet${next ? ` \xB7 n\xE6ste ${esc39(next.meal.name.toLowerCase())} kl. ${esc39(next.meal.time)}` : ""}</p></div>
+      <header class="pp-head"><span class="pp-hicon"><ha-icon icon="mdi:calendar-clock"></ha-icon></span><div><h3>Dagens m\xE5ltider</h3><p>${done} af ${planned.length} givet${next ? ` \xB7 n\xE6ste ${esc40(next.meal.name.toLowerCase())} kl. ${esc40(next.meal.time)}` : ""}</p></div>
         ${c2.feeder_mode ? `<button class="pp-mode ${mode === "schedule" ? "on" : ""}" data-mode><ha-icon icon="${mode === "schedule" ? "mdi:calendar-check" : "mdi:hand-back-right"}"></ha-icon>${mode === "schedule" ? "Plan" : "Manuel"}</button>` : ""}</header>
       <div class="pp-timeline"><div class="pp-track"><span class="pp-progress" style="width:${pct3(now)}%"></span><span class="pp-now" style="left:${pct3(now)}%"><i></i></span>${nodes}</div><div class="pp-hours">${hours}</div></div>
       <div class="pp-meals">${mealCards}</div>
@@ -56602,7 +56602,7 @@ function premiumHtml(card) {
     <section class="pp-panel pp-supply${c2.water ? "" : " food"}" style="--d:2">
       <header class="pp-head"><span class="pp-hicon"><ha-icon icon="mdi:silo-outline"></ha-icon></span><div><h3>${c2.water ? "Foder og vand" : "Foder"}</h3><p>${error ? "Foderautomaten melder fejl" : `${card._format(percent2)} % i beholderen`}</p></div></header>
       <div class="pp-supply-row">
-        <button class="pp-silo ${level2}" data-info="${esc39(c2.container_percent || c2.container_grams || "")}" aria-label="Foderbeholder ${card._format(percent2)} %">
+        <button class="pp-silo ${level2}" data-info="${esc40(c2.container_percent || c2.container_grams || "")}" aria-label="Foderbeholder ${card._format(percent2)} %">
           <span class="pp-silo-fill" style="height:${percent2}%"><span class="pp-wave"></span></span><span class="pp-silo-glass"></span><b>${card._format(percent2)}<small>%</small></b></button>
         <div class="pp-stats">
           <div><small>I beholderen</small><b>${Number.isFinite(grams) ? `${card._format(grams)} g` : "\u2014"}</b></div>
@@ -56610,12 +56610,12 @@ function premiumHtml(card) {
           <div><small>Pr. dag</small><b>${Number.isFinite(daily) ? `${card._format(daily)} g` : "\u2014"}</b></div>
           ${c2.refill_action ? `<button class="pp-btn ghost" data-refill><ha-icon icon="mdi:refresh"></ha-icon>Fyldt op</button>` : ""}
         </div>
-        ${c2.water ? `<button class="pp-bowl ${water ? "ok" : "empty"}" data-info="${esc39(c2.water)}" aria-label="${water ? "Vand i sk\xE5len" : "Mangler vand"}">
+        ${c2.water ? `<button class="pp-bowl ${water ? "ok" : "empty"}" data-info="${esc40(c2.water)}" aria-label="${water ? "Vand i sk\xE5len" : "Mangler vand"}">
           <span class="pp-bowl-water"><i></i><i></i></span>
           <b>${water ? "Vand" : "Tom"}</b>${c2.water_battery ? `<small>${card._format(card._number(c2.water_battery))} % batteri</small>` : ""}</button>` : ""}
       </div>
     </section>
-    ${heatHtml(card, H6, esc39)}
+    ${heatHtml(card, H6, esc40)}
   </div>
 </ha-card>`;
 }
@@ -58851,7 +58851,7 @@ var ThWeatherCard = class extends HTMLElement {
     this.radarCells();
   }
   radarCells() {
-    const items = [...this.cfg.radar_details || [], { name: "N\xE6rmeste lyn", entity: this.PX + "lyn_naermeste_afstand", icon: "mdi:flash-alert" }, { name: "M\xE5lt sidste time", entity: this.PX + "nedbor_malt_sidste_time", icon: "mdi:cup-water" }, { name: "Nedb\xF8r i dag", entity: this.PX + "nedbor_i_dag", icon: "mdi:weather-rainy" }].filter((it, i, arr2) => arr2.findIndex((x2) => x2.entity === it.entity) === i);
+    const items = [...this.cfg.radar_details || [], { name: "N\xE6rmeste lyn", entity: this.PX + "lyn_naermeste_afstand", icon: "mdi:flash-alert" }, { name: "M\xE5lt sidste time", entity: this.PX + "nedbor_malt_sidste_time", icon: "mdi:cup-water" }, { name: "Nedb\xF8r i dag", entity: this.PX + "nedbor_i_dag", icon: "mdi:weather-rainy" }].filter((it, i, arr3) => arr3.findIndex((x2) => x2.entity === it.entity) === i);
     this.set("rcells", items.map((it, i) => {
       const x2 = this.val(it.entity);
       const near = /naermeste_regn/.test(it.entity);
@@ -58877,9 +58877,9 @@ var ThWeatherCard = class extends HTMLElement {
     if (!this.s(e)) return;
     try {
       const r = await this._h.callWS({ type: "history/history_during_period", start_time: new Date(Date.now() - 3 * 36e5).toISOString(), entity_ids: [e], minimal_response: true, no_attributes: true });
-      const arr2 = (r[e] || []).map((x2) => parseFloat(x2.s ?? x2.state)).filter(Number.isFinite);
-      if (arr2.length) {
-        this._ptr = this.n(e) - arr2[0];
+      const arr3 = (r[e] || []).map((x2) => parseFloat(x2.s ?? x2.state)).filter(Number.isFinite);
+      if (arr3.length) {
+        this._ptr = this.n(e) - arr3[0];
         this.set("s-pres", "");
         this.update();
       }
@@ -66399,20 +66399,20 @@ var ThCameraCard = class _ThCameraCard extends HTMLElement {
     if (!box) return;
     const n2 = this.cfg.nvr || {}, links = this.cfg.quick_links || [], st2 = this._h.states;
     const v = (id) => st2[id];
-    const num13 = (id) => {
+    const num14 = (id) => {
       const x2 = Number(v(id)?.state);
       return Number.isFinite(x2) ? x2 : null;
     };
     const chips = [];
     const pct7 = (id, label2, warn = 90, c2) => {
-      const x2 = num13(id);
+      const x2 = num14(id);
       if (x2 == null) return;
       chips.push([label2, `${Math.round(x2)} %`, c2 || (x2 >= warn ? "var(--coral)" : "var(--emer)")]);
     };
     pct7(n2.storage_entity, "Lager", 101, "var(--ice)");
     pct7(n2.cpu_entity, "CPU");
     pct7(n2.memory_entity, "Hukommelse");
-    const temp = num13(n2.temp_entity);
+    const temp = num14(n2.temp_entity);
     if (temp != null) chips.push(["Temperatur", `${Math.round(temp)} \xB0C`, temp >= 70 ? "var(--coral)" : "var(--emer)"]);
     const cap3 = v(n2.capacity_entity);
     if (cap3 && Number.isFinite(Number(cap3.state))) {
@@ -69484,10 +69484,10 @@ var HaSecurityCenterCard = class extends HTMLElement {
   // vigtige, resten er information … Ajax skal stadig være der, men behøver ikke så stor en plads").
   _render() {
     if (!this.shadowRoot || !this.config || !this._hass) return;
-    const C3 = this.config, esc39 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
+    const C3 = this.config, esc40 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
     const primary = this._s(C3.primary_alarm), secondary = this._s(C3.secondary_alarm);
     const info = this._alarmInfo(primary?.state), secInfo = this._alarmInfo(secondary?.state), mode = info[3];
-    const num13 = (id) => {
+    const num14 = (id) => {
       const n2 = Number(this._s(id)?.state);
       return Number.isFinite(n2) ? n2 : void 0;
     };
@@ -69499,12 +69499,12 @@ var HaSecurityCenterCard = class extends HTMLElement {
       const pp = pend[x2.entity];
       const moving = ["locking", "unlocking", "opening"].includes(state2) || pp && Date.now() - pp.t < 15e3 && state2 === pp.from;
       const cls = state2 === void 0 || ["unavailable", "unknown", "jammed"].includes(state2) || fault ? "err" : state2 === "locked" ? "locked" : "open";
-      return { ...x2, state: state2, cls, moving, fault, bat: num13(x2.battery_entity), since: this._ago(st2?.last_changed) };
+      return { ...x2, state: state2, cls, moving, fault, bat: num14(x2.battery_entity), since: this._ago(st2?.last_changed) };
     });
     const contacts = (C3.contacts || []).map((x2) => {
       const state2 = this._s(x2.entity)?.state;
       const ok = x2.inverted ? state2 === "on" : state2 === "off";
-      return { ...x2, state: state2, cls: state2 === void 0 || ["unavailable", "unknown"].includes(state2) ? "err" : ok ? "locked" : "open", bat: num13(x2.battery_entity) };
+      return { ...x2, state: state2, cls: state2 === void 0 || ["unavailable", "unknown"].includes(state2) ? "err" : ok ? "locked" : "open", bat: num14(x2.battery_entity) };
     });
     const opens = (C3.openings || []).map((x2) => ({ ...x2, state: this._s(x2.entity)?.state, since: this._ago(this._s(x2.entity)?.last_changed) })).filter((x2) => x2.state === "on");
     const offline = (C3.openings || []).filter((x2) => ["unavailable", "unknown", void 0].includes(this._s(x2.entity)?.state)).length;
@@ -69516,9 +69516,9 @@ var HaSecurityCenterCard = class extends HTMLElement {
     const lockCard = (x2, i) => {
       const act = x2.cls === "locked" ? "unlock" : "lock";
       const label2 = x2.cls === "err" ? x2.state === "jammed" ? "Blokeret" : x2.fault ? "Radiofejl" : "Ikke tilg\xE6ngelig" : x2.moving ? x2.state === "unlocking" || x2.state !== "locking" && x2.cls === "locked" ? "L\xE5ser op \u2026" : "L\xE5ser \u2026" : x2.cls === "locked" ? "L\xE5st" : "Ul\xE5st";
-      const slide = x2.cls === "err" ? `<button class="errbtn" data-more="${esc39(x2.entity)}"><ha-icon icon="mdi:alert-circle-outline"></ha-icon>Tjek l\xE5sen</button>` : `<div class="slide range-slider ${act}${x2.moving ? " busy" : ""}" data-slide="${esc39(x2.entity)}" data-act="${act}" style="--k:0"><i class="fill"></i><span class="txt">${x2.moving ? label2 : act === "unlock" ? "Skub for at l\xE5se op" : "Skub for at l\xE5se"}<b>\u203A\u203A\u203A</b></span><button class="thumb" aria-label="${act === "unlock" ? "L\xE5s op" : "L\xE5s"} ${esc39(x2.name)}"><ha-icon icon="${x2.moving ? "mdi:loading" : act === "unlock" ? "mdi:lock-open-variant" : "mdi:lock"}"></ha-icon></button></div>`;
+      const slide = x2.cls === "err" ? `<button class="errbtn" data-more="${esc40(x2.entity)}"><ha-icon icon="mdi:alert-circle-outline"></ha-icon>Tjek l\xE5sen</button>` : `<div class="slide range-slider ${act}${x2.moving ? " busy" : ""}" data-slide="${esc40(x2.entity)}" data-act="${act}" style="--k:0"><i class="fill"></i><span class="txt">${x2.moving ? label2 : act === "unlock" ? "Skub for at l\xE5se op" : "Skub for at l\xE5se"}<b>\u203A\u203A\u203A</b></span><button class="thumb" aria-label="${act === "unlock" ? "L\xE5s op" : "L\xE5s"} ${esc40(x2.name)}"><ha-icon icon="${x2.moving ? "mdi:loading" : act === "unlock" ? "mdi:lock-open-variant" : "mdi:lock"}"></ha-icon></button></div>`;
       return `<article class="lk ${x2.cls}${x2.moving ? " moving" : ""}" style="--i:${i}">
-        <div class="lkh" data-more="${esc39(x2.entity)}">${pad8(x2.cls)}<div class="lkt"><span>${esc39(x2.name)}</span><b>${label2}</b><small>${x2.since}</small></div>
+        <div class="lkh" data-more="${esc40(x2.entity)}">${pad8(x2.cls)}<div class="lkt"><span>${esc40(x2.name)}</span><b>${label2}</b><small>${x2.since}</small></div>
           <div class="lkm">${Number.isFinite(x2.bat) ? `<em class="${x2.bat <= 20 ? "low" : ""}"><ha-icon icon="${x2.bat <= 20 ? "mdi:battery-alert-variant-outline" : x2.bat <= 50 ? "mdi:battery-50" : "mdi:battery"}"></ha-icon>${x2.bat} %</em>` : ""}</div></div>
         ${slide}</article>`;
     };
@@ -69531,12 +69531,12 @@ var HaSecurityCenterCard = class extends HTMLElement {
     <div class="score" style="--p:${(secure / total).toFixed(3)}"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="${R3}"/><circle class="fg" cx="50" cy="50" r="${R3}" stroke-dasharray="${(secure / total * CC).toFixed(1)} ${CC.toFixed(1)}"/></svg><div><b>${secure}/${total}</b><span>sikret</span></div></div>
   </header>
   <div class="hero">
-    <div class="shield" data-more="${esc39(C3.primary_alarm)}"><i class="r r1"></i><i class="r r2"></i><i class="r r3"></i><i class="sweep"></i><div class="core"><ha-icon icon="${info[2]}"></ha-icon></div></div>
+    <div class="shield" data-more="${esc40(C3.primary_alarm)}"><i class="r r1"></i><i class="r r2"></i><i class="r r3"></i><i class="sweep"></i><div class="core"><ha-icon icon="${info[2]}"></ha-icon></div></div>
     <div class="hb">
-      <span class="brand">${esc39(C3.primary_alarm_name)}</span>
+      <span class="brand">${esc40(C3.primary_alarm_name)}</span>
       <h2>${info[0]}</h2>
       <p>${info[1]} \xB7 ${this._ago(primary?.last_changed)}</p>
-      <div class="modes">${modes.map(([st2, lbl2, ic2, script]) => `<button class="mode${primary?.state === st2 ? " on" : ""}${!script ? " dis" : ""}" ${script && primary?.state !== st2 ? `data-hold="${esc39(script)}"` : ""} data-label="${lbl2}" style="--mc:var(--c-${st2})"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/></svg><ha-icon icon="${ic2}"></ha-icon><span>${lbl2}</span></button>`).join("")}</div>
+      <div class="modes">${modes.map(([st2, lbl2, ic2, script]) => `<button class="mode${primary?.state === st2 ? " on" : ""}${!script ? " dis" : ""}" ${script && primary?.state !== st2 ? `data-hold="${esc40(script)}"` : ""} data-label="${lbl2}" style="--mc:var(--c-${st2})"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/></svg><ha-icon icon="${ic2}"></ha-icon><span>${lbl2}</span></button>`).join("")}</div>
       <div class="hint" data-hint>Hold en knap inde for at skifte</div>
     </div>
   </div>
@@ -69544,11 +69544,11 @@ var HaSecurityCenterCard = class extends HTMLElement {
   <div class="locks">${locks.map(lockCard).join("")}</div>
   <div class="sh"><h3>Overblik</h3><span>${offline ? `${offline} sensor${offline > 1 ? "er" : ""} offline` : "Alle sensorer online"}</span></div>
   <div class="info">
-    ${C3.secondary_alarm ? `<button class="ic ajax m2-${secInfo[3]}" data-more="${esc39(C3.secondary_alarm)}"><ha-icon icon="${secInfo[2]}"></ha-icon><div><span>${esc39(C3.secondary_alarm_name)}</span><b>${secInfo[0]}</b></div></button>` : ""}
-    ${contacts.map((x2) => `<button class="ic c-${x2.cls}" data-more="${esc39(x2.entity)}"><ha-icon icon="${esc39(x2.icon || "mdi:lock-check-outline")}"></ha-icon><div><span>${esc39(x2.name)}</span><b>${x2.cls === "locked" ? "L\xE5st" : stateTxt(x2.cls)}${Number.isFinite(x2.bat) ? ` \xB7 ${x2.bat} %` : ""}</b></div></button>`).join("")}
-    <button class="ic op ${opens.length ? "c-open" : "c-locked"}" ${C3.openings_path ? `data-nav="${esc39(C3.openings_path)}"` : ""}><ha-icon icon="${opens.length ? "mdi:window-open-variant" : "mdi:check-decagram"}"></ha-icon><div><span>Vinduer og d\xF8re</span><b>${opens.length ? `${opens.length} \xE5ben${opens.length > 1 ? "e" : ""}` : "Alt er lukket"}</b></div></button>
+    ${C3.secondary_alarm ? `<button class="ic ajax m2-${secInfo[3]}" data-more="${esc40(C3.secondary_alarm)}"><ha-icon icon="${secInfo[2]}"></ha-icon><div><span>${esc40(C3.secondary_alarm_name)}</span><b>${secInfo[0]}</b></div></button>` : ""}
+    ${contacts.map((x2) => `<button class="ic c-${x2.cls}" data-more="${esc40(x2.entity)}"><ha-icon icon="${esc40(x2.icon || "mdi:lock-check-outline")}"></ha-icon><div><span>${esc40(x2.name)}</span><b>${x2.cls === "locked" ? "L\xE5st" : stateTxt(x2.cls)}${Number.isFinite(x2.bat) ? ` \xB7 ${x2.bat} %` : ""}</b></div></button>`).join("")}
+    <button class="ic op ${opens.length ? "c-open" : "c-locked"}" ${C3.openings_path ? `data-nav="${esc40(C3.openings_path)}"` : ""}><ha-icon icon="${opens.length ? "mdi:window-open-variant" : "mdi:check-decagram"}"></ha-icon><div><span>Vinduer og d\xF8re</span><b>${opens.length ? `${opens.length} \xE5ben${opens.length > 1 ? "e" : ""}` : "Alt er lukket"}</b></div></button>
   </div>
-  ${opens.length ? `<div class="opens">${opens.map((x2, i) => `<button class="oc" style="--i:${i}" data-more="${esc39(x2.entity)}"><i></i>${esc39(x2.name)}<small>${x2.since}</small></button>`).join("")}</div>` : ""}
+  ${opens.length ? `<div class="opens">${opens.map((x2, i) => `<button class="oc" style="--i:${i}" data-more="${esc40(x2.entity)}"><i></i>${esc40(x2.name)}<small>${x2.since}</small></button>`).join("")}</div>` : ""}
 </section>`);
     this._entryRendered();
   }
@@ -83040,8 +83040,8 @@ var PowerDetail = class {
     if (token !== this.token) return;
     const n2 = Math.max(1, Math.ceil((now - t0) / HOUR_MS2));
     const nb = Math.max(1, Math.ceil((now - b0) / HOUR_MS2));
-    const arr2 = (id) => hourArray(power2?.[id], t0, n2);
-    const ent = new Map(ids.map((id) => [id, arr2(id)]));
+    const arr3 = (id) => hourArray(power2?.[id], t0, n2);
+    const ent = new Map(ids.map((id) => [id, arr3(id)]));
     const energy = hourArray(money2?.[c2.id("grid_energy")], b0, nb, "change");
     const cost = hourArray(money2?.[c2.id("grid_cost")], b0, nb, "change");
     const priceAll = hourPrices(energy, cost);
@@ -88125,11 +88125,11 @@ function trackRow(ctx, item2, index, opts = {}) {
   const key2 = ctx.reg(item2);
   const on = ctx.isCurrent(item2);
   const withArt = opts.art !== false;
-  const num13 = opts.number === false ? "" : `<div class="n">${on ? eq(ctx.playing) : `<span>${esc25(opts.label ?? index + 1)}</span>`}</div>`;
+  const num14 = opts.number === false ? "" : `<div class="n">${on ? eq(ctx.playing) : `<span>${esc25(opts.label ?? index + 1)}</span>`}</div>`;
   const playing = on && ctx.playing;
   const sub2 = opts.sub == null ? (item2.artists || []).map((artist) => artist.uri ? `<button type="button" data-goto="${esc25(artist.uri)}" data-name="${esc25(artist.name)}">${esc25(artist.name)}</button>` : esc25(artist.name)).join(", ") : opts.subHtml ? opts.sub : esc25(opts.sub);
   return `<div class="tr${opts.number === false ? " nohead" : ""}${on ? " on" : ""}${playing ? " playing" : ""}${opts.cls ? ` ${opts.cls}` : ""}" data-track="${key2}" data-idx="${index}" data-label="${esc25(opts.label ?? index + 1)}" data-uri="${esc25(item2.uri)}">
-    ${num13}<div class="main-c"><button type="button" class="track-play" aria-label="${playing ? "S\xE6t p\xE5 pause" : "Afspil"}: ${esc25(item2.name)}">${icon5("play", "track-play-icon")}${icon5("pause", "track-pause-icon")}</button>${withArt ? art(item2) : ""}<div style="min-width:0"><div class="tt">${esc25(item2.name)}${item2.version ? ` <span style="color:var(--mc-dim)">(${esc25(item2.version)})</span>` : ""}</div>${sub2 ? `<div class="ts">${sub2}</div>` : ""}</div></div>
+    ${num14}<div class="main-c"><button type="button" class="track-play" aria-label="${playing ? "S\xE6t p\xE5 pause" : "Afspil"}: ${esc25(item2.name)}">${icon5("play", "track-play-icon")}${icon5("pause", "track-pause-icon")}</button>${withArt ? art(item2) : ""}<div style="min-width:0"><div class="tt">${esc25(item2.name)}${item2.version ? ` <span style="color:var(--mc-dim)">(${esc25(item2.version)})</span>` : ""}</div>${sub2 ? `<div class="ts">${sub2}</div>` : ""}</div></div>
     <div class="al">${esc25(opts.col3 ?? item2.album?.name ?? "")}</div><div class="d">${item2.duration ? fmtTime(item2.duration) : ""}</div>
     <button class="dots" data-menu="${key2}" aria-label="Flere valg">${icon5("dotsHorizontal")}</button></div>`;
 }
@@ -90053,9 +90053,9 @@ function buildCostSeries({ bills = [], cost = {}, kwh: kwh3 = {}, ratio: ratio2 
   }
   return { years, avgPrice };
 }
-var sumYear = (arr2, upto = 12) => {
+var sumYear = (arr3, upto = 12) => {
   const out = { v: 0, bill: 0, measured: 0, estimate: 0, n: 0 };
-  (arr2 || []).slice(0, upto).forEach((c2) => {
+  (arr3 || []).slice(0, upto).forEach((c2) => {
     if (!c2) return;
     out.n++;
     for (const k of ["v", "bill", "measured", "estimate"]) out[k] += c2[k];
@@ -90549,9 +90549,9 @@ var HaElforbrugKrCard = class _HaElforbrugKrCard extends HTMLElement {
   // kWh for et år fra netselskabets historik, kun for de måneder der også har kroner.
   _kwhYear(y, cy) {
     const kw3 = this._stats?.kwh || {};
-    const arr2 = this._data.years[y] || [];
+    const arr3 = this._data.years[y] || [];
     let n2 = 0, cover = 0, kwh3 = 0, cost = 0;
-    arr2.forEach((c2, m) => {
+    arr3.forEach((c2, m) => {
       if (!c2) return;
       n2++;
       const k = kw3[key(y, m)];
@@ -93407,11 +93407,11 @@ var HAPowerSaveCard = class extends HTMLElement {
     const an = this._pa().del_matrix?.handling_navne || {}, acts = Array.isArray(r.handlinger) ? r.handlinger : [];
     const list = acts.filter((a) => r.forklaring?.[a.id]).map((a) => `<dt>${esc30(a.navn || an[a.id] || a.id)}</dt><dd>${esc30(r.forklaring[a.id])}</dd>`).join("");
     const V = r.vagt, msg = this._helpMsg?.id === r.id ? this._helpMsg.t : "";
-    const num13 = (id, v, lab, ph2) => `<label class="dmf"><span>${esc30(lab)}</span><input id="${id}" type="number" inputmode="decimal" min="0" step="any" value="${v ?? ""}" placeholder="${esc30(ph2 || "")}"></label>`;
+    const num14 = (id, v, lab, ph2) => `<label class="dmf"><span>${esc30(lab)}</span><input id="${id}" type="number" inputmode="decimal" min="0" step="any" value="${v ?? ""}" placeholder="${esc30(ph2 || "")}"></label>`;
     const edit = V ? `<div class="lbl">M\xE5ler og gr\xE6nser</div>
       <p class="lead">Med en m\xE5ler slukkes den f\xF8rst, n\xE5r den ikke bruges. \xABH\xF8jst slukket\xBB er til k\xF8leskab og fryser: s\xE5 t\xE6ndes den et stykke tid og slukkes igen. \xABIngen gr\xE6nse\xBB betyder, at den er slukket hele perioden og f\xF8rst t\xE6ndes, n\xE5r prisen er under gr\xE6nsen igen.</p>
       ${this._meterSelect("hvM", V.maaler || "", r.entity_id, false)}
-      <div class="dmfs">${num13("hvW", V.under_watt, "Under (W)", "5")}${num13("hvR", V.hvile_min, "Stille i (min)", "1")}${this._maxOffSelect(V.max_slukket_min)}${num13("hvO", V.taendt_min, "T\xE6ndt i (min)", "30")}</div>${"temp_maaler" in V ? this._tempEdit(V) : ""}
+      <div class="dmfs">${num14("hvW", V.under_watt, "Under (W)", "5")}${num14("hvR", V.hvile_min, "Stille i (min)", "1")}${this._maxOffSelect(V.max_slukket_min)}${num14("hvO", V.taendt_min, "T\xE6ndt i (min)", "30")}</div>${"temp_maaler" in V ? this._tempEdit(V) : ""}
       <div class="le-b"><button class="btn pri" data-act="dm-help-save" data-id="${esc30(r.id)}"><ha-icon icon="mdi:check"></ha-icon>Gem</button></div>` : "";
     return `<div class="dmadv dmhelp"><div class="lbl">Hvad valgene g\xF8r \u2013 ${esc30(r.navn || r.id)}</div><dl class="dml2">${list}</dl>
       ${r.info ? `<p class="lead">${esc30(r.info)}</p>` : ""}${edit}${this._prepEdit(r)}${msg ? `<p class="lead">${esc30(msg)}</p>` : ""}
@@ -94311,8 +94311,8 @@ function reportHtml(items0, o = {}) {
   const items = (items0 || []).slice().sort((a, b) => ym3(b.summary).localeCompare(ym3(a.summary)));
   const HOVED = head(o);
   if (!items.length) return `<style>${CSS12}</style><div class="fvr-root">${HOVED}${notice(o)}</div>`;
-  const esc39 = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const num13 = (v, d) => typeof v === "number" && isFinite(v) ? v.toLocaleString("da-DK", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }) : "\u2013";
+  const esc40 = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const num14 = (v, d) => typeof v === "number" && isFinite(v) ? v.toLocaleString("da-DK", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }) : "\u2013";
   const navne = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
   const FARVE = { "\u{1F534}": ["#dc3c3d", "H\xF8jt"], "\u{1F7E1}": ["#fbb315", "Lidt h\xF8jt"], "\u{1F535}": ["#338ced", "Lavt"], "\u{1F7E2}": ["#0aac23", "Normalt"], "\u2600\uFE0F": ["#9c9c9c", "Sommer"] };
   const rows2 = items.map((it) => {
@@ -94341,7 +94341,7 @@ function reportHtml(items0, o = {}) {
   });
   const soejler = (titel, note, liste, dec, enhed) => {
     const maks = Math.max(1, ...liste.map((x2) => x2.v || 0));
-    return `<div class="fvr-panel"><div class="fvr-ptitle">${titel}</div><div class="fvr-note">${note}</div><div class="fvr-cols">${liste.map((x2) => `<div class="fvr-col" title="${esc39(x2.navn)}: ${num13(x2.v, dec)} ${enhed}"><div class="fvr-cval">${num13(x2.v, dec)}</div><div class="fvr-cbox"><div class="fvr-cbar${x2.svag ? " svag" : ""}" style="height:${Math.max(2, (x2.v || 0) / maks * 100)}%"></div></div><div class="fvr-clab">${esc39(x2.navn.slice(0, 3))}</div></div>`).join("")}</div></div>`;
+    return `<div class="fvr-panel"><div class="fvr-ptitle">${titel}</div><div class="fvr-note">${note}</div><div class="fvr-cols">${liste.map((x2) => `<div class="fvr-col" title="${esc40(x2.navn)}: ${num14(x2.v, dec)} ${enhed}"><div class="fvr-cval">${num14(x2.v, dec)}</div><div class="fvr-cbox"><div class="fvr-cbar${x2.svag ? " svag" : ""}" style="height:${Math.max(2, (x2.v || 0) / maks * 100)}%"></div></div><div class="fvr-clab">${esc40(x2.navn.slice(0, 3))}</div></div>`).join("")}</div></div>`;
   };
   const gammel = rows2.slice().reverse().slice(-12);
   const prDag = gammel.filter((r) => r.d.kwh && r.d.dage).map((r) => ({ navn: r.navn, v: r.d.kwh / r.d.dage, svag: r.d.faerdig === false }));
@@ -94352,7 +94352,7 @@ function reportHtml(items0, o = {}) {
     let ud = "", liste = [];
     const luk = () => {
       if (liste.length) {
-        ud += `<ul>${liste.map((x2) => `<li>${esc39(x2)}</li>`).join("")}</ul>`;
+        ud += `<ul>${liste.map((x2) => `<li>${esc40(x2)}</li>`).join("")}</ul>`;
         liste = [];
       }
     };
@@ -94362,9 +94362,9 @@ function reportHtml(items0, o = {}) {
         return;
       }
       luk();
-      if (/^(Det viser målingerne|Hold øje med):$/.test(l)) ud += `<div class="fvr-h">${esc39(l.slice(0, -1))}</div>`;
-      else if (l.startsWith("Kan ikke afg\xF8res:")) ud += `<div class="fvr-ukendt"><b>Kan ikke afg\xF8res</b><br>${esc39(l.slice(17).trim())}</div>`;
-      else ud += `<p>${esc39(l)}</p>`;
+      if (/^(Det viser målingerne|Hold øje med):$/.test(l)) ud += `<div class="fvr-h">${esc40(l.slice(0, -1))}</div>`;
+      else if (l.startsWith("Kan ikke afg\xF8res:")) ud += `<div class="fvr-ukendt"><b>Kan ikke afg\xF8res</b><br>${esc40(l.slice(17).trim())}</div>`;
+      else ud += `<p>${esc40(l)}</p>`;
     });
     luk();
     return ud;
@@ -94374,12 +94374,12 @@ function reportHtml(items0, o = {}) {
     let ud = "";
     if (d.forv > 0) {
       const m = Math.max(d.kwh, d.forv) * 1.08;
-      ud += `<div class="fvr-sec"><div class="fvr-h">Forbrug mod forventet</div><div class="fvr-bullet" title="Faktisk ${num13(d.kwh)} kWh, forventet ${num13(d.forv)} kWh"><div class="fvr-bfill" style="width:${d.kwh / m * 100}%;background:${r.farve}"></div><div class="fvr-bmark" style="left:${d.forv / m * 100}%"></div></div><div class="fvr-leg"><span>Faktisk <b>${num13(d.kwh)} kWh</b></span><span>Streg = forventet <b>${num13(d.forv)} kWh</b></span><span><b>${d.afv > 0 ? "+" : ""}${num13(d.afv)} %</b></span></div></div>`;
+      ud += `<div class="fvr-sec"><div class="fvr-h">Forbrug mod forventet</div><div class="fvr-bullet" title="Faktisk ${num14(d.kwh)} kWh, forventet ${num14(d.forv)} kWh"><div class="fvr-bfill" style="width:${d.kwh / m * 100}%;background:${r.farve}"></div><div class="fvr-bmark" style="left:${d.forv / m * 100}%"></div></div><div class="fvr-leg"><span>Faktisk <b>${num14(d.kwh)} kWh</b></span><span>Streg = forventet <b>${num14(d.forv)} kWh</b></span><span><b>${d.afv > 0 ? "+" : ""}${num14(d.afv)} %</b></span></div></div>`;
     }
     if (d.kwh && typeof d.vv === "number") {
       const rest2 = d.kwh - d.vv - (d.ev || 0);
       const seg = [["Varmt vand (sk\xF8n)", d.vv, "#338ced"]].concat(typeof d.ev === "number" ? [["Eftervarme", d.ev, "#e76624"]] : []).concat([[typeof d.ev === "number" ? "Radiatorer, gulvvarme og tab" : "Radiatorer, gulvvarme, eftervarme og tab", rest2, "#00a888"]]);
-      ud += `<div class="fvr-sec"><div class="fvr-h">Hvor blev varmen brugt</div><div class="fvr-stack">${seg.map((s) => `<div title="${s[0]}: ${num13(s[1])} kWh" style="flex:${Math.max(s[1], d.kwh * 0.012)};background:${s[2]}"></div>`).join("")}</div><div class="fvr-leg">${seg.map((s) => `<span><i style="background:${s[2]}"></i>${s[0]} <b>${num13(s[1])} kWh</b> (${num13(s[1] / d.kwh * 100)} %)</span>`).join("")}</div></div>`;
+      ud += `<div class="fvr-sec"><div class="fvr-h">Hvor blev varmen brugt</div><div class="fvr-stack">${seg.map((s) => `<div title="${s[0]}: ${num14(s[1])} kWh" style="flex:${Math.max(s[1], d.kwh * 0.012)};background:${s[2]}"></div>`).join("")}</div><div class="fvr-leg">${seg.map((s) => `<span><i style="background:${s[2]}"></i>${s[0]} <b>${num14(s[1])} kWh</b> (${num14(s[1] / d.kwh * 100)} %)</span>`).join("")}</div></div>`;
     }
     if (d.rum && d.rum.length) {
       const alle = d.rum.map((x2) => x2[1]).concat(d.rum.map((x2) => x2[2]).filter((x2) => typeof x2 === "number"));
@@ -94387,26 +94387,26 @@ function reportHtml(items0, o = {}) {
       const pos = (v) => (v - lo) / (hi2 - lo) * 100;
       ud += `<div class="fvr-sec"><div class="fvr-h">Rumtemperatur</div><div class="fvr-note">Prik = snit i m\xE5neden. Streg = \xF8nsket temperatur i dag.</div>${d.rum.map((x2) => {
         const over = typeof x2[2] === "number" ? x2[1] - x2[2] : 0;
-        return `<div class="fvr-row"><span class="fvr-rn">${esc39(x2[0])}</span><span class="fvr-track" title="${esc39(x2[0])}: ${num13(x2[1], 1)} \xB0C${typeof x2[2] === "number" ? ", \xF8nsket " + num13(x2[2], 1) + " \xB0C" : ""}">${typeof x2[2] === "number" ? `<i class="fvr-maal" style="left:${pos(x2[2])}%"></i>` : ""}<i class="fvr-dotp" style="left:${pos(x2[1])}%;background:${over >= 0.8 ? "#f18a59" : "#338ced"}"></i></span><span class="fvr-rv">${num13(x2[1], 1)} \xB0C${over >= 0.8 ? ` <em>\u25B2 ${num13(over, 1)}</em>` : ""}</span></div>`;
-      }).join("")}<div class="fvr-row fvr-akse"><span class="fvr-rn"></span><span class="fvr-track tom"><b style="left:0">${lo}</b><b style="left:50%">${num13((lo + hi2) / 2, (lo + hi2) % 2 ? 1 : 0)}</b><b style="left:100%">${hi2} \xB0C</b></span><span class="fvr-rv"></span></div></div>`;
+        return `<div class="fvr-row"><span class="fvr-rn">${esc40(x2[0])}</span><span class="fvr-track" title="${esc40(x2[0])}: ${num14(x2[1], 1)} \xB0C${typeof x2[2] === "number" ? ", \xF8nsket " + num14(x2[2], 1) + " \xB0C" : ""}">${typeof x2[2] === "number" ? `<i class="fvr-maal" style="left:${pos(x2[2])}%"></i>` : ""}<i class="fvr-dotp" style="left:${pos(x2[1])}%;background:${over >= 0.8 ? "#f18a59" : "#338ced"}"></i></span><span class="fvr-rv">${num14(x2[1], 1)} \xB0C${over >= 0.8 ? ` <em>\u25B2 ${num14(over, 1)}</em>` : ""}</span></div>`;
+      }).join("")}<div class="fvr-row fvr-akse"><span class="fvr-rn"></span><span class="fvr-track tom"><b style="left:0">${lo}</b><b style="left:50%">${num14((lo + hi2) / 2, (lo + hi2) % 2 ? 1 : 0)}</b><b style="left:100%">${hi2} \xB0C</b></span><span class="fvr-rv"></span></div></div>`;
     }
     if (d.ventil && d.ventil.length) {
       const del2 = d.dage && d.ventil_dage < d.dage * 0.85 - 1;
       const and = Object.fromEntries(d.andel || []);
-      ud += `<div class="fvr-sec"><div class="fvr-h">Radiatorventiler, \xE5bne i snit</div><div class="fvr-note">${del2 ? `Kun m\xE5lt ${d.ventil_dage} af ${num13(d.dage)} dage. ` : ""}I parentes: radiatorens andel af radiatorvarmen (sk\xF8n).</div>${d.ventil.map((x2) => `<div class="fvr-row"><span class="fvr-rn">${esc39(x2[0])}</span><span class="fvr-bar" title="${esc39(x2[0])}: ${x2[1]} %"><i style="width:${x2[1]}%"></i></span><span class="fvr-rv">${x2[1]} %${and[x2[0]] !== void 0 ? ` <em class="graa">(${and[x2[0]]} %)</em>` : ""}</span></div>`).join("")}</div>`;
+      ud += `<div class="fvr-sec"><div class="fvr-h">Radiatorventiler, \xE5bne i snit</div><div class="fvr-note">${del2 ? `Kun m\xE5lt ${d.ventil_dage} af ${num14(d.dage)} dage. ` : ""}I parentes: radiatorens andel af radiatorvarmen (sk\xF8n).</div>${d.ventil.map((x2) => `<div class="fvr-row"><span class="fvr-rn">${esc40(x2[0])}</span><span class="fvr-bar" title="${esc40(x2[0])}: ${x2[1]} %"><i style="width:${x2[1]}%"></i></span><span class="fvr-rv">${x2[1]} %${and[x2[0]] !== void 0 ? ` <em class="graa">(${and[x2[0]]} %)</em>` : ""}</span></div>`).join("")}</div>`;
     }
     const hp = (d.hp || []).filter((x2) => x2[1] >= 0.1);
-    const fakta = [tal("pr. dag", d.kwh && d.dage ? num13(d.kwh / d.dage, 0) : "\u2013", " kWh"), tal("ude", num13(d.ude, 1), " \xB0C"), tal("afk\xF8ling", num13(d.afk, 1), " K"), tal("genvinding", num13(d.genv), " %")].concat(hp.length ? [tal("varmepumper", num13(hp.reduce((a, x2) => a + x2[1], 0), 0), " kWh el")] : []).join("");
-    const krop = `<div class="fvr-body">${d.kwh ? `<div class="fvr-tals">${fakta}</div>` : `<div class="fvr-note">${esc39(r.stats)}</div>`}${ud}<div class="fvr-text">${brod(r.tekst)}</div>${BUND}</div>`;
+    const fakta = [tal("pr. dag", d.kwh && d.dage ? num14(d.kwh / d.dage, 0) : "\u2013", " kWh"), tal("ude", num14(d.ude, 1), " \xB0C"), tal("afk\xF8ling", num14(d.afk, 1), " K"), tal("genvinding", num14(d.genv), " %")].concat(hp.length ? [tal("varmepumper", num14(hp.reduce((a, x2) => a + x2[1], 0), 0), " kWh el")] : []).join("");
+    const krop = `<div class="fvr-body">${d.kwh ? `<div class="fvr-tals">${fakta}</div>` : `<div class="fvr-note">${esc40(r.stats)}</div>`}${ud}<div class="fvr-text">${brod(r.tekst)}</div>${BUND}</div>`;
     const afv = d.forv > 0 && d.kwh ? Math.round((d.kwh - d.forv) / d.forv * 100) : null;
-    const mod = afv === null ? d.dage ? `${num13(d.kwh / d.dage)} kWh pr. dag` : "" : afv === 0 ? "som forventet" : `${Math.abs(afv)} % ${afv > 0 ? "over" : "under"} forventet`;
+    const mod = afv === null ? d.dage ? `${num14(d.kwh / d.dage)} kWh pr. dag` : "" : afv === 0 ? "som forventet" : `${Math.abs(afv)} % ${afv > 0 ? "over" : "under"} forventet`;
     const del = d.faerdig === false;
     const iMd = r.aar ? new Date(Number(r.aar), r.md + 1, 0).getDate() : 0;
     const naeste = r.aar ? `1. ${navne[(r.md + 1) % 12]} ${Number(r.aar) + (r.md === 11 ? 1 : 0)}` : "n\xE5r m\xE5neden er slut";
-    const delBar = del ? `<div class="fvr-del"><b>Delrapport</b><span>Ikke den endelige. D\xE6kker ${num13(d.dage, 1)} af ${iMd} dage. Den endelige rapport kommer ${naeste}.</span></div>` : "";
+    const delBar = del ? `<div class="fvr-del"><b>Delrapport</b><span>Ikke den endelige. D\xE6kker ${num14(d.dage, 1)} af ${iMd} dage. Den endelige rapport kommer ${naeste}.</span></div>` : "";
     const laes = del ? LAES.replace("L\xE6s rapporten", "L\xE6s delrapporten").replace("Luk rapporten", "Luk delrapporten") : LAES;
-    if (i === 0) return `<details class="fvr-kort${del ? " del" : ""}" style="--fvr-color:${r.farve}"><summary>${delBar}<div class="fvr-top"><div class="fvr-tl"><small>${del ? "Indtil nu" : "Nyeste rapport"}</small><span class="fvr-month">${esc39(r.navn)} ${r.aar}</span><br><span class="fvr-chip"><i></i>${del ? "Forel\xF8bigt: " : ""}${esc39(r.status)}</span></div><div class="fvr-tr"><b>${num13(d.kwh)}<span>kWh</span></b><small>${mod}</small></div></div><div class="fvr-uddrag">${esc39((r.tekst || "").split("\n")[0])}</div>${laes}</summary>${krop}</details>`;
-    return `<details class="fvr-rk" style="--fvr-color:${r.farve}"><summary><span class="fvr-bj"></span><span class="fvr-rt"><b>${esc39(r.navn)} ${r.aar}</b><small>${del ? "Delrapport \xB7 forel\xF8bigt: " : ""}${esc39(r.status)}</small></span><span class="fvr-rv">${num13(d.kwh)}<span>kWh</span></span><span class="fvr-pil">${PIL}</span></summary>${krop}</details>`;
+    if (i === 0) return `<details class="fvr-kort${del ? " del" : ""}" style="--fvr-color:${r.farve}"><summary>${delBar}<div class="fvr-top"><div class="fvr-tl"><small>${del ? "Indtil nu" : "Nyeste rapport"}</small><span class="fvr-month">${esc40(r.navn)} ${r.aar}</span><br><span class="fvr-chip"><i></i>${del ? "Forel\xF8bigt: " : ""}${esc40(r.status)}</span></div><div class="fvr-tr"><b>${num14(d.kwh)}<span>kWh</span></b><small>${mod}</small></div></div><div class="fvr-uddrag">${esc40((r.tekst || "").split("\n")[0])}</div>${laes}</summary>${krop}</details>`;
+    return `<details class="fvr-rk" style="--fvr-color:${r.farve}"><summary><span class="fvr-bj"></span><span class="fvr-rt"><b>${esc40(r.navn)} ${r.aar}</b><small>${del ? "Delrapport \xB7 forel\xF8bigt: " : ""}${esc40(r.status)}</small></span><span class="fvr-rv">${num14(d.kwh)}<span>kWh</span></span><span class="fvr-pil">${PIL}</span></summary>${krop}</details>`;
   });
   const maxKwh = Math.max(1, ...rows2.map((r) => r.d.kwh || 0));
   const mini = rows2.slice(1, 9).reverse().map((r) => `<i style="height:${Math.round((r.d.kwh || 0) / maxKwh * 100)}%;background:${r.farve}"></i>`).join("");
@@ -95284,7 +95284,7 @@ ${this._wide() ? this._wideHtml({ today: today2, now, months, mNow, pNow, spot, 
     const all = [...today2, ...tomorrow2];
     if (!all.length) return `<p class="muted">Ingen priser endnu.</p>`;
     const max = Math.max(...all.map((x2) => x2.p)) * 1.05;
-    const avgOf = (arr2) => arr2.reduce((s, x2) => s + x2.p, 0) / (arr2.length || 1);
+    const avgOf = (arr3) => arr3.reduce((s, x2) => s + x2.p, 0) / (arr3.length || 1);
     const tomAvg = tomorrow2.length ? avgOf(tomorrow2) : tAvg;
     const nowH = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours()).getTime();
     const inWin = (t) => win && t >= win.start && t < win.end;
@@ -96872,11 +96872,11 @@ var Scene3D = {
       c2.strokeRect(0, 0, w, h);
     });
     const A = SITE.array, rdx = A.x1 - A.x0, rdz = A.z1 - A.z0, rlen = Math.hypot(rdx, rdz), pitch = rlen / A.n;
-    const arr2 = new THREE.Group();
-    arr2.position.set(A.x0, 0, A.z0);
-    arr2.rotation.y = -Math.atan2(rdz, rdx);
-    scene2.add(arr2);
-    S.arr = arr2;
+    const arr3 = new THREE.Group();
+    arr3.position.set(A.x0, 0, A.z0);
+    arr3.rotation.y = -Math.atan2(rdz, rdx);
+    scene2.add(arr3);
+    S.arr = arr3;
     const legM = toon("#a7afb9"), pg = new THREE.BoxGeometry(pitch - 0.03, 0.035, 1.66), lift = 0.55, cy = lift + 0.83 * Math.sin(A.tilt);
     for (let c2 = 0; c2 < A.n; c2++) {
       const m = new THREE.MeshStandardMaterial({ map: cellTex, metalness: 0.5, roughness: 0.25, emissive: "#3b6cff", emissiveIntensity: 0 });
@@ -96884,7 +96884,7 @@ var Scene3D = {
       pnl.position.set(pitch * (c2 + 0.5), cy, 0);
       pnl.rotation.x = A.tilt;
       pnl.castShadow = pnl.receiveShadow = true;
-      arr2.add(pnl);
+      arr3.add(pnl);
       S.panels.push({ m, c: c2, r: 0, mesh: pnl });
     }
     const zf = 0.83 * Math.cos(A.tilt), hb2 = lift + 1.66 * Math.sin(A.tilt);
@@ -96892,16 +96892,16 @@ var Scene3D = {
       const f = new THREE.Mesh(new THREE.BoxGeometry(0.07, lift, 0.07), legM);
       f.position.set(x2, lift / 2, zf);
       f.castShadow = true;
-      arr2.add(f);
+      arr3.add(f);
       const bk = new THREE.Mesh(new THREE.BoxGeometry(0.07, hb2, 0.07), legM);
       bk.position.set(x2, hb2 / 2, -zf);
       bk.castShadow = true;
-      arr2.add(bk);
+      arr3.add(bk);
     }
     for (const [yy, zz] of [[lift, zf], [hb2, -zf]]) {
       const r = new THREE.Mesh(new THREE.BoxGeometry(rlen, 0.06, 0.06), legM);
       r.position.set(rlen / 2, yy, zz);
-      arr2.add(r);
+      arr3.add(r);
     }
     S.rowCenter = new THREE.Vector3(A.x0 + rdx / 2, 1.2, A.z0 + rdz / 2);
     const starTex = canvasTex(THREE, 64, 64, (c2) => {
@@ -97973,10 +97973,10 @@ var HuaweiSolarCard = class extends HTMLElement {
         minimal_response: true,
         no_attributes: true
       });
-      const bucket2 = (arr2) => {
+      const bucket2 = (arr3) => {
         const out = new Array(B).fill(null), cnt = new Array(B).fill(0);
         let last = null;
-        for (const p of arr2 || []) {
+        for (const p of arr3 || []) {
           const v = parseFloat(p.s);
           const ts = (p.lu || p.lc) * 1e3;
           const i = Math.floor((ts - t0) / step);
@@ -99193,10 +99193,10 @@ function smooth(pts) {
   }
   return d;
 }
-var segs = (arr2) => {
+var segs = (arr3) => {
   const out = [];
   let cur = [];
-  arr2.forEach((p, i) => {
+  arr3.forEach((p, i) => {
     if (p[1] == null) {
       if (cur.length) out.push(cur);
       cur = [];
@@ -99656,8 +99656,8 @@ var ThEnergyCard = class extends HTMLElement {
       const r = await this._h.callWS({ type: "recorder/statistics_during_period", start_time: t0.toISOString(), statistic_ids: [this.E.imp, this.E.exp, this.E.pvDay].filter(Boolean), period: "hour", types: ["change"], units: { energy: "kWh" } });
       const hourly2 = (id) => (r[id] || []).map((x2) => ({ t: typeof x2.start === "number" ? x2.start : Date.parse(x2.start), v: Math.max(0, x2.change || 0) }));
       const pr = (this.at("priceNow", "prices") || []).map((p) => ({ t: Date.parse(p.start), p: p.price })), sp = (this.at("spotNow", "prices") || []).map((p) => ({ t: Date.parse(p.start), p: p.price }));
-      const avg2 = (arr2, t) => {
-        const xs = arr2.filter((x2) => x2.t >= t && x2.t < t + 36e5).map((x2) => x2.p);
+      const avg2 = (arr3, t) => {
+        const xs = arr3.filter((x2) => x2.t >= t && x2.t < t + 36e5).map((x2) => x2.p);
         return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN;
       };
       const imp = hourly2(this.E.imp), exp = hourly2(this.E.exp), pv = hourly2(this.E.pvDay), fb2 = this.n("priceNow");
@@ -99807,10 +99807,10 @@ var ThEnergyCard = class extends HTMLElement {
     try {
       const t0 = Date.now() - 864e5, B = 144, step = 864e5 / B;
       const r = await this._h.callWS({ type: "history/history_during_period", start_time: new Date(t0).toISOString(), entity_ids: [this.E.pv, this.E.load, this.E.soc].filter(Boolean), minimal_response: true, no_attributes: true });
-      const bucket2 = (arr2) => {
+      const bucket2 = (arr3) => {
         const out = new Array(B).fill(null), n2 = new Array(B).fill(0);
         let last = null;
-        for (const p of arr2 || []) {
+        for (const p of arr3 || []) {
           const v = parseFloat(p.s), ts = (p.lu || p.lc) * 1e3, i = Math.floor((ts - t0) / step);
           if (!Number.isFinite(v)) {
             if (i < 0) last = null;
@@ -100416,7 +100416,7 @@ function computeModel(series, now = /* @__PURE__ */ new Date(), forecastMonth = 
       complete.push({ y, m, v: val(y, m) });
     }
   }
-  const sum2 = (arr2) => arr2.reduce((s, x2) => s + x2.v, 0);
+  const sum2 = (arr3) => arr3.reduce((s, x2) => s + x2.v, 0);
   const last12 = complete.slice(-12);
   const prev12 = complete.slice(-24, -12);
   const ytdNow = complete.filter((x2) => x2.y === cy);
@@ -100730,9 +100730,9 @@ var HaElforbrugHistorikCard = class extends HTMLElement {
     const sel = month ? [...this._sel].sort((a, b) => a - b) : years;
     const groups = month ? 12 : years.length;
     const values = month ? Array.from({ length: 12 }, (_, m) => sel.map((y2) => ({ y: y2, v: this._series.years[y2]?.[m] ?? null, partial: y2 === cy && m === cm }))) : years.map((y2) => {
-      const arr2 = this._series.years[y2] || [];
+      const arr3 = this._series.years[y2] || [];
       const upto = y2 === cy ? cm : 12;
-      return [{ y: y2, v: arr2.slice(0, upto).reduce((s2, x2) => s2 + (x2 ?? 0), 0) || null, partial: y2 === cy, n: arr2.slice(0, upto).filter((x2) => x2 != null).length }];
+      return [{ y: y2, v: arr3.slice(0, upto).reduce((s2, x2) => s2 + (x2 ?? 0), 0) || null, partial: y2 === cy, n: arr3.slice(0, upto).filter((x2) => x2 != null).length }];
     });
     const max = niceMax2(Math.max(1, ...values.flat().map((x2) => x2.v || 0)) * 1.08);
     const gw = pw3 / groups;
@@ -101471,10 +101471,10 @@ var ThHomeCard = class extends HTMLElement {
       set.setHours(18, 0, 0, 0);
     }
     const t0 = rise.getTime() - 54e5, t12 = set.getTime() + 54e5, W3 = 1e3, H6 = 100, X = (t) => (t - t0) / (t12 - t0) * W3;
-    const B = Math.ceil((t12 - t0) / 3e5), bin = (arr2) => {
+    const B = Math.ceil((t12 - t0) / 3e5), bin = (arr3) => {
       const o = new Array(B).fill(null), n2 = new Array(B).fill(0);
       let last = null;
-      for (const [t, v] of arr2 || []) {
+      for (const [t, v] of arr3 || []) {
         const i = Math.floor((t - t0) / 3e5);
         if (i < 0) {
           last = v;
@@ -101500,10 +101500,10 @@ var ThHomeCard = class extends HTMLElement {
     };
     const pv = bin(this._pvh), ld = bin(this._ldh), mx = Math.max(2500, ...pv.filter((v) => v != null), ...ld.filter((v) => v != null).map((v) => Math.min(v, 12e3))) * 1.12;
     const Y = (v) => H6 - v / mx * (H6 - 4), XB = (i) => X(t0 + (i + 0.5) * 3e5);
-    const seg = (arr2) => {
+    const seg = (arr3) => {
       const out = [];
       let c2 = [];
-      arr2.forEach((v, i) => {
+      arr3.forEach((v, i) => {
         if (v == null) {
           if (c2.length) out.push(c2);
           c2 = [];
@@ -101616,7 +101616,7 @@ var ThHomeCard = class extends HTMLElement {
     }
     const max = Math.max(...pts.map((p) => p.p)) * 1.06, min = Math.min(...pts.map((p) => p.p)) * 0.9, W3 = 1e3, H6 = 100, base = 100;
     const X = (t) => (t - t0) / (t12 - t0) * W3, Y = (v) => 8 + (1 - (v - min) / (max - min)) * (H6 - 14);
-    const line = (arr2) => arr2.map((p, i) => `${i ? "L" : "M"}${X((p.t + p.e) / 2).toFixed(1)} ${Y(p.p).toFixed(1)}`).join("");
+    const line = (arr3) => arr3.map((p, i) => `${i ? "L" : "M"}${X((p.t + p.e) / 2).toFixed(1)} ${Y(p.p).toFixed(1)}`).join("");
     const A1 = pts.filter((p) => !p.f), F1 = pts.filter((p) => p.f);
     if (A1.length && F1.length) F1.unshift(A1[A1.length - 1]);
     let g = `<defs><linearGradient id="pl" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H6}"><stop offset="0" stop-color="#ff9e7a"/><stop offset=".55" stop-color="#e8c37e"/><stop offset="1" stop-color="#6be3a8"/></linearGradient>
@@ -103551,9 +103551,9 @@ function onDashboardTick(fn2, { interval = 1500 } = {}) {
   return () => subscribers.delete(fn2);
 }
 function activatorHtml(title, lines2) {
-  const esc39 = (v) => String(v ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
+  const esc40 = (v) => String(v ?? "").replace(/[&<>"]/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c2]);
   return `<style>:host{display:block}.note{border:1px dashed var(--divider-color,#888);border-radius:12px;padding:10px 12px;font:13px/1.45 var(--ha-font-family-body,system-ui,sans-serif);color:var(--secondary-text-color,#999)}.note b{color:var(--primary-text-color,#ddd)}</style>
-<div class="note"><b>${esc39(title)}</b>${lines2.map((l) => `<br>${esc39(l)}`).join("")}</div>`;
+<div class="note"><b>${esc40(title)}</b>${lines2.map((l) => `<br>${esc40(l)}`).join("")}</div>`;
 }
 function activatorCardClass({ title, lines: lines2, stub }) {
   return class extends HTMLElement {
@@ -104154,8 +104154,8 @@ var HaHistoryChartCard = class extends HTMLElement {
   _getLiveNumeric() {
     const st2 = this._hass?.states?.[this._config.entity];
     if (!st2) return null;
-    const num13 = Number(st2.state);
-    return Number.isFinite(num13) ? num13 : null;
+    const num14 = Number(st2.state);
+    return Number.isFinite(num14) ? num14 : null;
   }
   _mergeLiveToday() {
     if (!this._points.length) return;
@@ -104719,10 +104719,10 @@ var HaHistoryChartCardEditor = class extends HTMLElement {
       </div>
     `;
     this._syncValues();
-    const bindText = (id, num13 = false) => {
+    const bindText = (id, num14 = false) => {
       const el = this.shadowRoot.getElementById(id);
       el.addEventListener("change", () => {
-        this._emit({ [id]: num13 ? Number(el.value) : el.value });
+        this._emit({ [id]: num14 ? Number(el.value) : el.value });
       });
     };
     bindText("entity");
@@ -107523,17 +107523,17 @@ var HaAppliancesCard = class extends HTMLElement {
   }
   _recordLocalTrace(idx, m) {
     if (m.mode !== "running") return [];
-    const arr2 = this._traces.get(idx) || [];
+    const arr3 = this._traces.get(idx) || [];
     const nowS = Math.floor(Date.now() / 1e3);
-    if (!arr2.length || nowS - arr2[arr2.length - 1][0] >= 10) {
-      const base = arr2.length ? arr2[0]._base : nowS;
+    if (!arr3.length || nowS - arr3[arr3.length - 1][0] >= 10) {
+      const base = arr3.length ? arr3[0]._base : nowS;
       const pt = [nowS - base, m.powerW];
       pt._base = base;
-      arr2.push(pt);
-      if (arr2.length > 180) arr2.shift();
-      this._traces.set(idx, arr2);
+      arr3.push(pt);
+      if (arr3.length > 180) arr3.shift();
+      this._traces.set(idx, arr3);
     }
-    return arr2;
+    return arr3;
   }
   _scheduleConfirmTick() {
     if (this._confirmTimer) return;
@@ -114791,6 +114791,5722 @@ console.info(
   "color:#1b1300;background:#ffc247;font-weight:800",
   "color:#ffc247;background:#102030"
 );
+
+// src/cards/ha-room-studio-card/ha-room-studio-card.js
+init_chart_hover();
+init_entry_anim();
+
+// src/cards/ha-room-studio-card/room-model.js
+var OPEN_STATES2 = /* @__PURE__ */ new Set(["on", "open", "opening"]);
+var PRESENT_STATES2 = /* @__PURE__ */ new Set(["on", "home", "detected"]);
+var MEDIA_ACTIVE = /* @__PURE__ */ new Set(["playing", "paused", "buffering", "on"]);
+var DEAD_STATES = /* @__PURE__ */ new Set(["unavailable", "unknown"]);
+var TONE_RANK2 = { critical: 0, danger: 1, warn: 2, active: 3, info: 4 };
+var WEATHER_MAP = {
+  "clear-night": ["Klar nat", "mdi:weather-night"],
+  cloudy: ["Overskyet", "mdi:weather-cloudy"],
+  exceptional: ["Us\xE6dvanligt", "mdi:alert-circle-outline"],
+  fog: ["T\xE5ge", "mdi:weather-fog"],
+  hail: ["Hagl", "mdi:weather-hail"],
+  lightning: ["Torden", "mdi:weather-lightning"],
+  "lightning-rainy": ["Torden & regn", "mdi:weather-lightning-rainy"],
+  partlycloudy: ["Let skyet", "mdi:weather-partly-cloudy"],
+  pouring: ["Skybrud", "mdi:weather-pouring"],
+  rainy: ["Regn", "mdi:weather-rainy"],
+  snowy: ["Sne", "mdi:weather-snowy"],
+  "snowy-rainy": ["Slud", "mdi:weather-snowy-rainy"],
+  sunny: ["Sol", "mdi:weather-sunny"],
+  windy: ["Bl\xE6sende", "mdi:weather-windy"],
+  "windy-variant": ["Bl\xE6sende", "mdi:weather-windy-variant"]
+};
+var AC_MODE_LABELS = {
+  off: "Slukket",
+  heat: "Varme",
+  cool: "K\xF8l",
+  heat_cool: "Auto",
+  auto: "Auto",
+  dry: "Affugt",
+  fan_only: "Bl\xE6ser"
+};
+var AC_MODE_ICONS = {
+  off: "mdi:power",
+  heat: "mdi:fire",
+  cool: "mdi:snowflake",
+  heat_cool: "mdi:autorenew",
+  auto: "mdi:autorenew",
+  dry: "mdi:water-percent",
+  fan_only: "mdi:fan"
+};
+var AC_FAN_LABELS = {
+  auto: "Auto",
+  low: "Lav",
+  medium: "Mellem",
+  high: "H\xF8j",
+  Silent: "Stille",
+  silent: "Stille",
+  Turbo: "Turbo",
+  turbo: "Turbo"
+};
+var DOMAIN_ICONS = {
+  light: "mdi:lightbulb-outline",
+  switch: "mdi:power-socket-eu",
+  fan: "mdi:fan",
+  media_player: "mdi:television",
+  lock: "mdi:lock",
+  valve: "mdi:valve",
+  cover: "mdi:blinds",
+  script: "mdi:script-text-play-outline",
+  scene: "mdi:palette-outline",
+  input_boolean: "mdi:toggle-switch-outline",
+  automation: "mdi:motion-sensor",
+  vacuum: "mdi:robot-vacuum",
+  climate: "mdi:thermostat",
+  binary_sensor: "mdi:radiobox-marked",
+  sensor: "mdi:gauge"
+};
+var PROFILE_ICONS = {
+  automatisk: "mdi:theme-light-dark",
+  normal: "mdi:theme-light-dark",
+  klar: "mdi:white-balance-sunny",
+  arbejde: "mdi:briefcase-outline",
+  energi: "mdi:lightning-bolt",
+  "d\xE6mpet": "mdi:brightness-4",
+  aften: "mdi:weather-sunset",
+  natlys: "mdi:weather-night",
+  nat: "mdi:weather-night",
+  bad: "mdi:shower-head",
+  ambient: "mdi:lightbulb-night-outline",
+  pc: "mdi:monitor",
+  gaming: "mdi:gamepad-variant-outline",
+  "reng\xF8ring": "mdi:broom"
+};
+var arr2 = (v) => Array.isArray(v) ? v : v == null || v === "" ? [] : [v];
+var clamp9 = (v, min, max) => Math.min(max, Math.max(min, v));
+var esc39 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;"
+})[c2]);
+function num13(stateObj2, attr = null) {
+  if (!stateObj2) return NaN;
+  const raw = attr ? stateObj2.attributes?.[attr] : stateObj2.state;
+  const n2 = Number(raw);
+  return Number.isFinite(n2) ? n2 : NaN;
+}
+function kelvinToRgb(kelvin) {
+  const t = clamp9(kelvin, 1800, 7500) / 100;
+  const r = t <= 66 ? 255 : 329.698727446 * Math.pow(t - 60, -0.1332047592);
+  const g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * Math.pow(t - 60, -0.0755148492);
+  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+  return [r, g, b].map((v) => clamp9(Math.round(v), 0, 255));
+}
+function hsToRgb(h, s) {
+  const f = (n2) => {
+    const k = (n2 + h / 60) % 6;
+    return 255 * (1 - s / 100 * Math.max(0, Math.min(k, 4 - k, 1)));
+  };
+  return [f(5), f(3), f(1)].map((v) => clamp9(Math.round(v), 0, 255));
+}
+function lightRgb(stateObj2) {
+  const a = stateObj2?.attributes || {};
+  if (Array.isArray(a.rgb_color) && a.rgb_color.length >= 3) {
+    return a.rgb_color.slice(0, 3).map((v) => clamp9(Math.round(Number(v) || 0), 0, 255));
+  }
+  if (Array.isArray(a.hs_color) && a.hs_color.length >= 2) {
+    return hsToRgb(Number(a.hs_color[0]) || 0, Number(a.hs_color[1]) || 0);
+  }
+  const k = Number(a.color_temp_kelvin) || (Number(a.color_temp) ? Math.round(1e6 / Number(a.color_temp)) : 0);
+  if (k > 0) return kelvinToRgb(k);
+  return [238, 198, 132];
+}
+function lightBrightnessPct(stateObj2) {
+  if (!stateObj2 || stateObj2.state !== "on") return 0;
+  const b = Number(stateObj2.attributes?.brightness);
+  if (Number.isFinite(b) && b > 0) return clamp9(Math.round(b / 255 * 100), 1, 100);
+  return 100;
+}
+function niceName(entityId2, hass, fallback = "") {
+  if (fallback) return fallback;
+  const fn2 = hass?.states?.[entityId2]?.attributes?.friendly_name;
+  if (fn2) return fn2;
+  return String(entityId2 || "").split(".").pop().replaceAll("_", " ");
+}
+function formatAgo(iso3, now = Date.now()) {
+  if (!iso3) return "";
+  const ts = new Date(iso3).getTime();
+  if (!Number.isFinite(ts)) return "";
+  const mins = Math.max(0, Math.floor((now - ts) / 6e4));
+  if (mins < 1) return "lige nu";
+  if (mins < 60) return `${mins} min`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h < 24) return m ? `${h} t ${m} m` : `${h} t`;
+  return `${Math.floor(h / 24)} d`;
+}
+function formatTemp(v, decimals = 1) {
+  if (!Number.isFinite(v)) return "\u2014";
+  return v.toFixed(decimals).replace(".", ",");
+}
+function formatNum(v, decimals = 0) {
+  if (!Number.isFinite(v)) return "\u2014";
+  return new Intl.NumberFormat("da-DK", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals
+  }).format(v);
+}
+function formatWatts(w) {
+  if (!Number.isFinite(w)) return "\u2014";
+  if (Math.abs(w) >= 1e3) return `${(w / 1e3).toFixed(1).replace(".", ",")} kW`;
+  return `${Math.round(w)} W`;
+}
+function normalizeItem(entry) {
+  if (!entry) return null;
+  if (typeof entry === "string") return { entity: entry };
+  const entity = entry.entity || entry.id;
+  return entity ? { ...entry, entity } : null;
+}
+function isEntityActive(st2) {
+  if (!st2) return false;
+  return ["on", "playing", "paused", "buffering", "heat", "heating", "cool", "cooling", "open", "opening", "cleaning"].includes(st2.state);
+}
+function weatherInfo(hass, entityId2 = "weather.dmi_vejr") {
+  const st2 = (entityId2 ? hass?.states?.[entityId2] : null) || hass?.states?.["weather.forecast_home"];
+  if (!st2 || DEAD_STATES.has(st2.state)) return null;
+  const [label2, icon7] = WEATHER_MAP[st2.state] || [st2.state, "mdi:weather-partly-cloudy"];
+  return {
+    state: st2.state,
+    label: label2,
+    icon: icon7,
+    temp: num13(st2, "temperature"),
+    humidity: num13(st2, "humidity"),
+    wind: num13(st2, "wind_speed")
+  };
+}
+function evaluateAc(acCfg, s) {
+  if (!acCfg || !acCfg.climate) return null;
+  const st2 = s(acCfg.climate);
+  const mode = st2?.state || "off";
+  const unavailable = !st2 || DEAD_STATES.has(mode);
+  const active2 = !unavailable && mode !== "off";
+  const attrs = st2?.attributes || {};
+  const target2 = num13(st2, "temperature");
+  const current2 = num13(st2, "current_temperature");
+  const fanMode = attrs.fan_mode || "";
+  const modes = arr2(attrs.hvac_modes);
+  const fanModes = arr2(attrs.fan_modes);
+  const minTemp = Number(attrs.min_temp) || 16;
+  const maxTemp = Number(attrs.max_temp) || 30;
+  const inputW = num13(s(acCfg.input));
+  const outputW = num13(s(acCfg.output));
+  const cop = num13(s(acCfg.cop));
+  const dailyEnergy = num13(s(acCfg.daily_energy));
+  const dailyCost = num13(s(acCfg.daily_cost));
+  const heatPrice = num13(s(acCfg.heat_price));
+  const hourCost = num13(s(acCfg.hour_cost));
+  const filterHours = num13(s(acCfg.filter_hours));
+  const filterAlarm = Number(acCfg.filter_alarm) || 500;
+  const filterPct = Number.isFinite(filterHours) ? clamp9(Math.round(filterHours / filterAlarm * 100), 0, 100) : null;
+  const progSt = s(acCfg.program);
+  const program = progSt && !DEAD_STATES.has(progSt.state) ? progSt.state : "";
+  const programOptions = arr2(progSt?.attributes?.options);
+  const statusRaw = s(acCfg.status)?.state || "";
+  const statusText = statusRaw && !DEAD_STATES.has(statusRaw) ? statusRaw : AC_MODE_LABELS[mode] || mode;
+  const priceLevelRaw = s(acCfg.price_level)?.state || "";
+  const priceLevel2 = priceLevelRaw && !DEAD_STATES.has(priceLevelRaw) && priceLevelRaw !== "off" ? priceLevelRaw : "";
+  const nextChangeRaw = s(acCfg.next_change)?.state || "";
+  const nextChange = nextChangeRaw && !DEAD_STATES.has(nextChangeRaw) && nextChangeRaw !== "none" ? nextChangeRaw : "";
+  const espRaw = s(acCfg.esp_status)?.state || "";
+  const onlineSt = s(acCfg.online);
+  const online = onlineSt ? onlineSt.state === "on" : espRaw ? espRaw === "online" : !unavailable;
+  return {
+    cfg: acCfg,
+    name: acCfg.name || "Varmepumpe",
+    climate: acCfg.climate,
+    mode,
+    modeLabel: AC_MODE_LABELS[mode] || mode,
+    active: active2,
+    unavailable,
+    tone: mode === "cool" ? "cool" : mode === "heat" || mode === "heat_cool" || mode === "auto" ? "heat" : active2 ? "neutral" : "off",
+    target: target2,
+    current: current2,
+    fanMode,
+    fanLabel: AC_FAN_LABELS[fanMode] || fanMode,
+    modes,
+    fanModes,
+    minTemp,
+    maxTemp,
+    inputW,
+    outputW,
+    cop,
+    dailyEnergy,
+    dailyCost,
+    heatPrice,
+    hourCost,
+    filterHours,
+    filterAlarm,
+    filterPct,
+    filterDue: filterPct != null && filterPct >= 90,
+    program,
+    programOptions,
+    statusText,
+    priceLevel: priceLevel2,
+    nextChange,
+    online,
+    espStatus: espRaw,
+    turboOn: Boolean(acCfg.turbo && s(acCfg.turbo)?.state === "on"),
+    priceControlOn: Boolean(acCfg.price_control && s(acCfg.price_control)?.state === "on"),
+    followMeOn: Boolean(acCfg.follow_me && s(acCfg.follow_me)?.state === "on"),
+    beepOn: Boolean(acCfg.beep && s(acCfg.beep)?.state === "on"),
+    supplyOn: !acCfg.supply || s(acCfg.supply)?.state !== "off",
+    openingsOn: Boolean(acCfg.openings && s(acCfg.openings)?.state === "on"),
+    autoWakeOn: Boolean(acCfg.auto_wake && s(acCfg.auto_wake)?.state === "on")
+  };
+}
+function evaluateOptimization(optCfg, s) {
+  if (!optCfg) return null;
+  const valve = num13(s(optCfg.valve));
+  const outputW = num13(s(optCfg.output));
+  const heatingRate = num13(s(optCfg.heating_power));
+  const heatLoss = num13(s(optCfg.loss));
+  const utilisation = num13(s(optCfg.utilisation));
+  const share = num13(s(optCfg.share));
+  const cost = num13(s(optCfg.cost));
+  const area = num13(s(optCfg.area));
+  const rated = num13(s(optCfg.rated));
+  const hours = num13(s(optCfg.hours));
+  const stressed = Boolean(optCfg.stressed && s(optCfg.stressed)?.state === "on");
+  const demandRaw = s(optCfg.demand_status)?.state || "";
+  const demandStatus = demandRaw && !DEAD_STATES.has(demandRaw) ? demandRaw : "";
+  if (!Number.isFinite(valve) && !Number.isFinite(outputW) && !Number.isFinite(cost)) return null;
+  return {
+    valve: Number.isFinite(valve) ? clamp9(Math.round(valve), 0, 100) : null,
+    outputW: Number.isFinite(outputW) ? Math.max(0, Math.round(outputW)) : null,
+    heatingRate: Number.isFinite(heatingRate) ? heatingRate : null,
+    heatLoss: Number.isFinite(heatLoss) ? heatLoss : null,
+    utilisation: Number.isFinite(utilisation) ? clamp9(Math.round(utilisation), 0, 100) : null,
+    share: Number.isFinite(share) ? share : null,
+    cost: Number.isFinite(cost) ? cost : null,
+    area: Number.isFinite(area) ? area : null,
+    rated: Number.isFinite(rated) ? Math.round(rated) : null,
+    hours: Number.isFinite(hours) ? hours : null,
+    stressed,
+    demandStatus,
+    loopNote: optCfg.loop_note || ""
+  };
+}
+function evaluateMould(entityId2, s) {
+  if (!entityId2) return null;
+  const st2 = s(entityId2);
+  if (!st2 || DEAD_STATES.has(st2.state)) return null;
+  const raw = String(st2.state).trim();
+  const n2 = Number(raw);
+  const lower = raw.toLowerCase();
+  if (Number.isFinite(n2)) {
+    const tone4 = n2 >= 70 ? "danger" : n2 >= 40 ? "warn" : "ok";
+    return { value: `${Math.round(n2)}%`, num: n2, tone: tone4, label: tone4 === "danger" ? "H\xF8j risiko" : tone4 === "warn" ? "Moderat" : "Lav" };
+  }
+  const tone3 = lower.includes("h\xF8j") || lower.includes("high") || lower.includes("krit") ? "danger" : lower.includes("moderat") || lower.includes("middel") || lower.includes("medium") ? "warn" : "ok";
+  return { value: raw, num: NaN, tone: tone3, label: raw };
+}
+function evaluateEnvironment(hass, now = Date.now(), weatherEntity = null) {
+  const states = hass?.states || {};
+  const sun = states["sun.sun"];
+  const elev = num13(sun, "elevation");
+  const azim = num13(sun, "azimuth");
+  const rising = sun?.attributes?.rising;
+  let phase = "day";
+  let daylight = 0.7;
+  let sunSkew = 6;
+  if (Number.isFinite(elev)) {
+    if (elev <= -4) {
+      phase = "night";
+      daylight = 0;
+    } else if (elev <= 11) {
+      phase = rising === false ? "golden" : "dawn";
+      daylight = clamp9((elev + 4) / 15, 0.15, 0.72);
+    } else {
+      phase = "day";
+      daylight = clamp9(0.55 + (elev - 11) / 45, 0.55, 1);
+    }
+    if (Number.isFinite(azim)) {
+      sunSkew = clamp9((azim - 180) / 180 * 18, -16, 16);
+    }
+  } else {
+    const h = new Date(now).getHours();
+    if (h < 6 || h >= 21) {
+      phase = "night";
+      daylight = 0;
+      sunSkew = 0;
+    } else if (h < 9) {
+      phase = "dawn";
+      daylight = 0.45;
+      sunSkew = -12;
+    } else if (h >= 18) {
+      phase = "golden";
+      daylight = 0.45;
+      sunSkew = 12;
+    } else {
+      phase = "day";
+      daylight = 0.85;
+      sunSkew = (h - 13) / 6 * 10;
+    }
+  }
+  const wObj = weatherEntity && states[weatherEntity] || states["weather.dmi_vejr"] || states["weather.forecast_home"] || Object.values(states).find((st2) => st2?.entity_id?.startsWith("weather."));
+  const wState = String(wObj?.state || "").toLowerCase();
+  const isRaining = ["rainy", "pouring", "lightning-rainy", "snowy-rainy"].includes(wState);
+  const outdoorTemp = num13(wObj, "temperature");
+  return { phase, daylight, sunSkew, isRaining, weatherState: wState, outdoorTemp };
+}
+function inferLightZone(entry, name) {
+  const hay = `${entry.entity || ""} ${name || ""} ${entry.icon || ""}`.toLowerCase();
+  if (/seng|bed/.test(hay)) return "underbed";
+  if (/spejl|mirror/.test(hay)) return "mirror";
+  if (/led|strip|badekar|tub|ambient/.test(hay)) return "strip";
+  if (/pantella|panthella|sofa|bord|desk|floor|hue_go|hue go|mr_p|mr\.?\s*p/.test(hay)) return "accent";
+  return "ceiling";
+}
+function thermalColorForTemp(temp, isHeating, isCooling) {
+  if (!Number.isFinite(temp)) return { rgb: [148, 163, 184], label: "Ukendt", tone: "neutral" };
+  if (isCooling || temp < 18.5) return { rgb: [104, 168, 214], label: "K\xF8ligt", tone: "cool" };
+  if (temp < 20.2) return { rgb: [122, 186, 198], label: "Friskt", tone: "cool" };
+  if (temp < 21.8) return { rgb: isHeating ? [224, 174, 108] : [132, 190, 164], label: isHeating ? "Varmer" : "Komfort", tone: isHeating ? "heat" : "ok" };
+  if (temp < 23.2) return { rgb: [226, 158, 96], label: "Lunt", tone: "heat" };
+  return { rgb: [228, 118, 82], label: "Varmt", tone: "hot" };
+}
+function evaluateRoom(room, hass, now = Date.now()) {
+  const states = hass?.states || {};
+  const s = (id) => id ? states[id] : void 0;
+  const isOn2 = (id) => s(id)?.state === "on";
+  const tempState = s(room.temperature);
+  const humState = s(room.humidity);
+  const climState = s(room.climate);
+  const temp = Number.isFinite(num13(tempState)) ? num13(tempState) : num13(climState, "current_temperature");
+  const humidity = Number.isFinite(num13(humState)) ? num13(humState) : num13(climState, "current_humidity");
+  const comfortTemp = num13(s(room.comfort));
+  const targetTemp = num13(climState, "temperature");
+  const hvacAction = climState?.attributes?.hvac_action || "";
+  const hvacMode = climState?.state || "";
+  const ac2 = evaluateAc(room.ac, s);
+  const opt = evaluateOptimization(room.optimization, s);
+  const mould = evaluateMould(room.mould, s);
+  const isHeating = hvacAction === "heating" || opt?.valve != null && opt.valve >= 10 || ac2?.active && ac2.tone === "heat" || hvacMode === "heat" && Number.isFinite(targetTemp) && Number.isFinite(temp) && targetTemp > temp + 0.3;
+  const isCooling = hvacAction === "cooling" || Boolean(ac2?.active && ac2.tone === "cool");
+  const primaryLightId = room.light || "";
+  const lightEntries = arr2(room.lights).map(normalizeItem).filter(Boolean);
+  const lightIds = lightEntries.length ? lightEntries.map((x2) => x2.entity) : primaryLightId ? [primaryLightId] : [];
+  const individualLights = lightEntries.map((entry) => {
+    const st2 = s(entry.entity);
+    const on = st2?.state === "on";
+    const pct7 = lightBrightnessPct(st2);
+    const rgb = lightRgb(st2);
+    const modes = st2?.attributes?.supported_color_modes || [];
+    const supportsBrightness = !modes.length || modes.some((m) => m !== "onoff");
+    const supportsTemp = modes.includes("color_temp") || Number.isFinite(Number(st2?.attributes?.color_temp_kelvin));
+    const supportsColor = modes.some((m) => ["rgb", "rgbw", "rgbww", "hs", "xy"].includes(m));
+    const displayName = niceName(entry.entity, hass, entry.name);
+    return {
+      entity: entry.entity,
+      name: displayName,
+      icon: entry.icon || st2?.attributes?.icon || "mdi:lightbulb-outline",
+      zone: inferLightZone(entry, displayName),
+      on,
+      pct: pct7,
+      rgb,
+      kelvin: Number(st2?.attributes?.color_temp_kelvin) || null,
+      minKelvin: Number(st2?.attributes?.min_color_temp_kelvin) || 2e3,
+      maxKelvin: Number(st2?.attributes?.max_color_temp_kelvin) || 6500,
+      supportsBrightness,
+      supportsTemp,
+      supportsColor,
+      unavailable: !st2 || DEAD_STATES.has(st2.state)
+    };
+  });
+  const primaryLightState = s(primaryLightId);
+  const litIndividual = individualLights.filter((l) => l.on);
+  const anyLightOn = primaryLightState?.state === "on" || litIndividual.length > 0;
+  const litCount = litIndividual.length || (primaryLightState?.state === "on" ? 1 : 0);
+  const totalLights = individualLights.length || (primaryLightId ? 1 : 0);
+  let masterBrightness = 0;
+  let masterRgb = [232, 195, 126];
+  if (primaryLightState?.state === "on") {
+    masterBrightness = lightBrightnessPct(primaryLightState);
+    masterRgb = lightRgb(primaryLightState);
+  } else if (litIndividual.length) {
+    masterBrightness = Math.round(litIndividual.reduce((sum2, l) => sum2 + l.pct, 0) / litIndividual.length);
+    const r = Math.round(litIndividual.reduce((sum2, l) => sum2 + l.rgb[0], 0) / litIndividual.length);
+    const g = Math.round(litIndividual.reduce((sum2, l) => sum2 + l.rgb[1], 0) / litIndividual.length);
+    const b = Math.round(litIndividual.reduce((sum2, l) => sum2 + l.rgb[2], 0) / litIndividual.length);
+    masterRgb = [r, g, b];
+  }
+  const zones = { ceiling: 0, accent: 0, underbed: 0, mirror: 0, strip: 0 };
+  if (individualLights.length) {
+    for (const l of individualLights) {
+      if (!l.on) continue;
+      const lvl = clamp9(l.pct / 100, 0.12, 1);
+      zones[l.zone] = Math.max(zones[l.zone] || 0, lvl);
+    }
+  } else if (anyLightOn) {
+    zones.ceiling = clamp9(masterBrightness / 100, 0.2, 1);
+  }
+  const valvePct = opt?.valve ?? (isHeating ? 40 : 0);
+  const radPower = clamp9((opt?.valve != null ? opt.valve : isHeating ? 35 : 0) / 100, 0, 1);
+  const heatW = Math.round((opt?.outputW || 0) + (ac2?.active && ac2.tone === "heat" ? ac2.outputW || ac2.inputW || 0 : 0));
+  const tempDelta = Number.isFinite(temp) && Number.isFinite(targetTemp) ? temp - targetTemp : null;
+  const tCol = thermalColorForTemp(temp, isHeating, isCooling);
+  const acSpeed = ac2?.fanMode === "Turbo" || ac2?.fanMode === "high" ? "fast" : ac2?.fanMode === "Silent" || ac2?.fanMode === "low" ? "slow" : "med";
+  const thermal = {
+    rgb: tCol.rgb,
+    label: tCol.label,
+    tone: tCol.tone,
+    valvePct,
+    radPower,
+    heatW,
+    delta: tempDelta,
+    acSpeed
+  };
+  const presState = s(room.presence);
+  const occupied = Boolean(presState && PRESENT_STATES2.has(presState.state));
+  const presenceAgo = presState ? formatAgo(presState.last_changed, now) : "";
+  const openingEntities = arr2(room.openings).map(normalizeItem).filter(Boolean);
+  const openItems = openingEntities.filter((o) => {
+    const st2 = s(o.entity);
+    return st2 && OPEN_STATES2.has(st2.state);
+  });
+  const groupOpen = room.opening ? OPEN_STATES2.has(s(room.opening)?.state) : false;
+  const isOpen = openItems.length > 0 || groupOpen;
+  const lockItems = arr2(room.locks).map(normalizeItem).filter(Boolean).map((l) => {
+    const st2 = s(l.entity);
+    return {
+      entity: l.entity,
+      name: niceName(l.entity, hass, l.label || l.name),
+      state: st2?.state || "unknown",
+      unlocked: st2?.state === "unlocked" || st2?.state === "jammed",
+      jammed: st2?.state === "jammed"
+    };
+  });
+  const unlockedLocks = lockItems.filter((l) => l.unlocked);
+  const criticalItems = arr2(room.criticals).map(normalizeItem).filter(Boolean).filter((c2) => isEntityActive(s(c2.entity)));
+  const aq = room.co2 || room.pm25 || room.air_quality ? airQuality(hass, { co2: room.co2, pm25: room.pm25, air_quality: room.air_quality }) : null;
+  const co2Val = num13(s(room.co2));
+  const pm25Val = num13(s(room.pm25));
+  const co2Level = Number.isFinite(co2Val) ? co2Rank(co2Val) : -1;
+  const pm25Level = Number.isFinite(pm25Val) ? pm25Rank(pm25Val) : -1;
+  const airWarn = Number.isFinite(humidity) && humidity > 75 || Number.isFinite(co2Val) && co2Val > 1e3 || aq && aq.rank >= 3 || mould?.tone === "danger";
+  const luxVal = num13(s(room.lux));
+  const luxThreshold = num13(s(room.lux_threshold));
+  const luxReqActive = room.lux_requirement ? isOn2(room.lux_requirement) : true;
+  let luxStatus = null;
+  if (Number.isFinite(luxVal)) {
+    if (!luxReqActive) {
+      luxStatus = { value: Math.round(luxVal), tone: "muted", note: "Intet lux-krav" };
+    } else if (Number.isFinite(luxThreshold) && luxVal < luxThreshold) {
+      luxStatus = { value: Math.round(luxVal), threshold: Math.round(luxThreshold), tone: "dark", note: "M\xF8rkt \u2013 t\xE6nder ved bev\xE6gelse" };
+    } else {
+      luxStatus = { value: Math.round(luxVal), threshold: Number.isFinite(luxThreshold) ? Math.round(luxThreshold) : null, tone: "bright", note: "Lyst nok \u2013 forbliver slukket" };
+    }
+  }
+  let offCountdownSec = null;
+  if (room.presence_timeout && room.presence && !occupied && anyLightOn && presState?.last_changed) {
+    const timeoutMin = num13(s(room.presence_timeout)) || 3;
+    const elapsed = (now - new Date(presState.last_changed).getTime()) / 1e3;
+    const rem = Math.max(0, Math.round(timeoutMin * 60 - elapsed));
+    if (rem > 0 && rem <= timeoutMin * 60) offCountdownSec = rem;
+  }
+  const alEntities = arr2(room.adaptive_lighting);
+  const activeAl = alEntities.map((id) => s(id)).find((st2) => st2?.state === "on");
+  const alBrightness = activeAl?.attributes?.brightness_pct != null ? Math.round(Number(activeAl.attributes.brightness_pct)) : null;
+  const profileState = s(room.profile);
+  const profileCurrent = profileState?.state || "";
+  const profileOptions = arr2(room.profile_options).length ? arr2(room.profile_options) : arr2(profileState?.attributes?.options);
+  const automationOff = Boolean(room.automation && s(room.automation)?.state === "off");
+  const overrideOn = Boolean(room.override && isOn2(room.override));
+  const timerState = s(room.timer);
+  const timerActive = timerState?.state === "active";
+  const ambientOn = Boolean(room.ambient && isOn2(room.ambient));
+  const appliances = arr2(room.appliances).map(normalizeItem).filter(Boolean).map((ap) => {
+    const labelStr = `${ap.kind || ""} ${ap.label || ""} ${ap.name || ""} ${ap.entity || ""}`.toLowerCase();
+    const kind = ap.kind || (labelStr.includes("opvask") || labelStr.includes("dish") ? "dishwasher" : labelStr.includes("t\xF8rre") || labelStr.includes("torre") || labelStr.includes("dryer") ? "dryer" : "washer");
+    const displayName = niceName(ap.entity, hass, ap.label || ap.name);
+    const studioCfg = {
+      ...ap,
+      kind,
+      name: displayName,
+      entity: ap.state_entity || ap.entity,
+      running_entity: ap.running_entity || (String(ap.entity || "").startsWith("binary_sensor.") ? ap.entity : void 0),
+      progress_entity: ap.progress_entity || ap.progress,
+      time_remaining_entity: ap.time_remaining_entity || ap.remaining
+    };
+    const studio = resolveApplianceState(hass, studioCfg);
+    const st2 = s(ap.entity);
+    const running = studio.mode === "running" || st2?.state === "on";
+    const done = studio.mode === "done";
+    const remSt = s(ap.remaining);
+    const progSt = s(ap.progress);
+    const progNum = Number.isFinite(studio.progress) && studio.progress > 0 ? studio.progress : num13(progSt);
+    const remText = studio.remainingText && studio.remainingText !== "\u2014" ? studio.remainingText : remSt && !DEAD_STATES.has(remSt.state) ? `${remSt.state}${remSt.attributes?.unit_of_measurement ? ` ${remSt.attributes.unit_of_measurement}` : ""}` : "";
+    return {
+      entity: ap.entity,
+      kind,
+      name: displayName,
+      subtitle: ap.subtitle || "",
+      running,
+      done,
+      progress: Number.isFinite(progNum) ? clamp9(Math.round(progNum), 0, 100) : null,
+      remaining: remText,
+      icon: ap.icon || (kind === "dishwasher" ? "mdi:dishwasher" : kind === "dryer" ? "mdi:tumble-dryer" : "mdi:washing-machine"),
+      studio,
+      cfg: studioCfg
+    };
+  });
+  const activeAppliances = appliances.filter((a) => a.running || a.done);
+  const mediaDevices = arr2(room.media).map(normalizeItem).filter(Boolean).map((m) => {
+    const st2 = s(m.entity);
+    const state2 = st2?.state || "off";
+    const active2 = MEDIA_ACTIVE.has(state2);
+    const playing = state2 === "playing";
+    const attrs = st2?.attributes || {};
+    const appName2 = attrs.app_name || attrs.source || "";
+    const mediaTitle = attrs.media_title || "";
+    const title = mediaTitle || appName2 || "";
+    const artist = attrs.media_artist || attrs.media_series_title || "";
+    const vol = Number.isFinite(Number(attrs.volume_level)) ? Math.round(Number(attrs.volume_level) * 100) : null;
+    const isTv = String(m.entity).includes("tv") || String(m.name || "").toLowerCase().includes("tv");
+    const appLower = `${appName2} ${mediaTitle}`.toLowerCase();
+    let appColor = "#38bdf8";
+    if (appLower.includes("youtube")) appColor = "#ef4444";
+    else if (appLower.includes("netflix")) appColor = "#e50914";
+    else if (appLower.includes("disney")) appColor = "#3b82f6";
+    else if (appLower.includes("plex")) appColor = "#f59e0b";
+    else if (appLower.includes("tv 2") || appLower.includes("tv2")) appColor = "#a855f7";
+    else if (appLower.includes("spotify")) appColor = "#22c55e";
+    else if (appLower.includes("drtv") || appLower.includes("dr ")) appColor = "#06b6d4";
+    return {
+      entity: m.entity,
+      name: niceName(m.entity, hass, m.label || m.name),
+      state: state2,
+      active: active2,
+      playing,
+      isTv,
+      appName: appName2,
+      mediaTitle,
+      title,
+      artist,
+      appColor,
+      volume: vol,
+      muted: Boolean(attrs.is_volume_muted),
+      icon: m.icon || (isTv ? "mdi:television" : "mdi:speaker"),
+      supportsVolume: vol != null
+    };
+  });
+  const activeMedia = mediaDevices.filter((m) => m.active);
+  const activeTv = activeMedia.find((m) => m.isTv) || activeMedia[0] || null;
+  const gaming = room.gaming && room.gaming.power ? {
+    power: room.gaming.power,
+    lock: room.gaming.lock || "",
+    countdown: room.gaming.countdown || "",
+    on: isOn2(room.gaming.power),
+    locked: Boolean(room.gaming.lock && isOn2(room.gaming.lock)),
+    countdownVal: room.gaming.countdown ? num13(s(room.gaming.countdown)) : NaN
+  } : null;
+  const specials = arr2(room.specials).map(normalizeItem).filter(Boolean).map((sp) => {
+    const st2 = s(sp.entity);
+    return {
+      entity: sp.entity,
+      label: niceName(sp.entity, hass, sp.label || sp.name),
+      active: isEntityActive(st2),
+      icon: sp.icon || DOMAIN_ICONS[sp.entity.split(".")[0]] || "mdi:star-four-points",
+      animation: sp.animation || ""
+    };
+  });
+  const activeSpecials = specials.filter((sp) => sp.active);
+  const hasFire = [...arr2(room.status), ...arr2(room.actions), ...arr2(room.controls), ...arr2(room.specials)].map(normalizeItem).filter(Boolean).some((x2) => x2.animation === "flame" && isEntityActive(s(x2.entity)));
+  const batteries = arr2(room.batteries).map((id) => {
+    const st2 = s(id);
+    const pct7 = num13(st2);
+    return { entity: id, name: niceName(id, hass), pct: Number.isFinite(pct7) ? Math.round(pct7) : null };
+  });
+  const lowBatteries = batteries.filter((b) => b.pct != null && b.pct <= 20);
+  const deadImportant = arr2(room.important).filter((id) => {
+    const st2 = s(id);
+    return !st2 || DEAD_STATES.has(st2.state);
+  });
+  const outdoorWeather = room.outdoor ? weatherInfo(hass, room.weather || "weather.dmi_vejr") : null;
+  const rainToday = room.rain_today ? num13(s(room.rain_today)) : NaN;
+  const observedWeather = room.observed ? s(room.observed)?.state || "" : "";
+  const telemetry = [];
+  if (ac2) {
+    if (ac2.active) {
+      const pwr = Number.isFinite(ac2.inputW) && ac2.inputW > 0 ? ` \xB7 ${formatWatts(ac2.inputW)}` : "";
+      const cop = Number.isFinite(ac2.cop) && ac2.cop > 0 ? ` \xB7 COP ${ac2.cop.toFixed(1).replace(".", ",")}` : "";
+      telemetry.push({
+        id: "ac",
+        label: `Varmepumpe \xB7 ${ac2.modeLabel}`,
+        value: `${Number.isFinite(ac2.target) ? `${formatTemp(ac2.target, 0)}\xB0` : ac2.modeLabel}${pwr}${cop}`,
+        icon: AC_MODE_ICONS[ac2.mode] || "mdi:air-conditioner",
+        tone: ac2.tone === "cool" ? "cool" : "gold",
+        anim: "ac"
+      });
+    } else {
+      telemetry.push({
+        id: "ac",
+        label: "Varmepumpe",
+        value: ac2.priceControlOn ? "Standby \xB7 Prisstyret" : ac2.online ? "Standby" : "Offline",
+        icon: "mdi:air-conditioner",
+        tone: ac2.online ? "muted" : "warn"
+      });
+    }
+  }
+  if (opt && (opt.valve != null || opt.outputW != null)) {
+    const activeRad = opt.valve != null && opt.valve > 0 || opt.outputW != null && opt.outputW > 0;
+    const parts = [];
+    if (opt.valve != null) parts.push(`${opt.valve}%`);
+    if (opt.outputW != null && opt.outputW > 0) parts.push(formatWatts(opt.outputW));
+    telemetry.push({
+      id: "rad",
+      label: "Radiator",
+      value: activeRad ? parts.join(" \xB7 ") : "Lukket",
+      icon: "mdi:radiator",
+      tone: opt.stressed ? "warn" : activeRad ? "heat" : "muted",
+      pct: opt.valve
+    });
+  }
+  if (Number.isFinite(co2Val)) {
+    const tone3 = co2Val >= 1200 ? "danger" : co2Val >= 950 ? "warn" : "ok";
+    telemetry.push({
+      id: "co2",
+      label: "CO\u2082",
+      value: `${Math.round(co2Val)} ppm`,
+      icon: "mdi:molecule-co2",
+      tone: tone3
+    });
+  } else if (mould && mould.tone !== "ok") {
+    telemetry.push({
+      id: "mould",
+      label: "Skimmel",
+      value: mould.label,
+      icon: "mdi:water-alert-outline",
+      tone: mould.tone
+    });
+  }
+  if (room.outdoor && Number.isFinite(rainToday)) {
+    telemetry.push({
+      id: "rain",
+      label: "Regn i dag",
+      value: `${formatTemp(rainToday)} mm`,
+      icon: "mdi:weather-rainy",
+      tone: rainToday > 0 ? "cool" : "muted"
+    });
+  }
+  const badges = [];
+  const seenEnt = /* @__PURE__ */ new Set();
+  const pushBadge = (id, text2, icon7, tone3, anim = "", entity = "") => {
+    if (badges.some((b) => b.id === id)) return;
+    if (entity && seenEnt.has(entity)) return;
+    if (entity) seenEnt.add(entity);
+    badges.push({ id, text: text2, icon: icon7, tone: tone3, anim, entity });
+  };
+  for (const c2 of criticalItems) {
+    pushBadge(`crit:${c2.entity}`, c2.label || niceName(c2.entity, hass), c2.icon || "mdi:alert-octagon", "critical", "pulse", c2.entity);
+  }
+  for (const l of unlockedLocks) {
+    pushBadge(`lock:${l.entity}`, `${l.name} ul\xE5st`, "mdi:lock-open-alert-outline", "danger", "pulse", l.entity);
+  }
+  if (isOpen) {
+    const label2 = openItems.length === 1 ? `${niceName(openItems[0].entity, hass, openItems[0].label || openItems[0].name)} \xE5ben` : openItems.length > 1 ? `${openItems.length} \xE5bninger` : "\xC5bning \xE5ben";
+    pushBadge("opening", label2, "mdi:window-open-variant", "warn", "pulse");
+  }
+  if (hasFire) pushBadge("fire", "Br\xE6ndeovn", "mdi:fire", "heat", "flame");
+  for (const ap of activeAppliances) {
+    const suffix = ap.remaining ? ` \xB7 ${ap.remaining}` : ap.progress != null ? ` \xB7 ${ap.progress}%` : "";
+    pushBadge(`ap:${ap.entity}`, `${ap.name}${suffix}`, ap.icon, "active", "spin", ap.entity);
+  }
+  if (gaming?.on) {
+    pushBadge("gaming", gaming.locked ? "PlayStation \xB7 l\xE5st" : "PlayStation", "mdi:sony-playstation", "active", "eq", gaming.power);
+  }
+  for (const m of activeMedia) {
+    pushBadge(`media:${m.entity}`, m.title ? `${m.name}: ${m.title}` : m.name, m.icon, "active", m.playing ? "eq" : "", m.entity);
+  }
+  for (const sp of activeSpecials) {
+    if (sp.entity === gaming?.power || activeAppliances.some((a) => a.entity === sp.entity)) continue;
+    pushBadge(`sp:${sp.entity}`, sp.label, sp.icon, "active", sp.animation || "", sp.entity);
+  }
+  if (deadImportant.length) {
+    pushBadge("dead", `${deadImportant.length} offline`, "mdi:wifi-alert", "danger");
+  }
+  if (lowBatteries.length) {
+    pushBadge("bat", `Batteri ${lowBatteries[0].pct}%`, "mdi:battery-alert-variant-outline", "warn");
+  }
+  badges.sort((a, b) => (TONE_RANK2[a.tone] ?? 9) - (TONE_RANK2[b.tone] ?? 9));
+  let insight = "Rummet er i balance og automatikken st\xE5r klar.";
+  let insightTone = "calm";
+  if (criticalItems.length) {
+    insight = `Kritisk advarsel: ${criticalItems.map((x2) => x2.label || niceName(x2.entity, hass)).join(", ")}.`;
+    insightTone = "critical";
+  } else if (unlockedLocks.length) {
+    insight = `${unlockedLocks.map((l) => l.name).join(" og ")} er ul\xE5st.`;
+    insightTone = "danger";
+  } else if (deadImportant.length) {
+    insight = `${deadImportant.length} vigtig${deadImportant.length > 1 ? "e" : ""} sensor${deadImportant.length > 1 ? "er" : ""} svarer ikke.`;
+    insightTone = "danger";
+  } else if (automationOff) {
+    insight = "Rummets automatiske lysstyring er sat p\xE5 pause.";
+    insightTone = "warn";
+  } else if (airWarn) {
+    insight = Number.isFinite(co2Val) && co2Val > 1e3 ? `CO\u2082 er p\xE5 ${Math.round(co2Val)} ppm \u2014 anbefaler kort udluftning.` : mould?.tone === "danger" ? "Forh\xF8jet skimmelrisiko registreret over de seneste 3 d\xF8gn." : `H\xF8j luftfugtighed (${Math.round(humidity)} %) \u2014 kr\xE6ver udluftning.`;
+    insightTone = "warn";
+  } else if (ac2?.active) {
+    const pwr = Number.isFinite(ac2.inputW) && ac2.inputW > 0 ? ` \xB7 bruger ${formatWatts(ac2.inputW)}` : "";
+    const cop = Number.isFinite(ac2.cop) && ac2.cop > 0 ? ` (COP ${ac2.cop.toFixed(1).replace(".", ",")})` : "";
+    insight = `Varmepumpen k\xF8rer ${ac2.modeLabel.toLowerCase()} mod ${formatTemp(ac2.target, 0)}\xB0${pwr}${cop}.`;
+    insightTone = ac2.tone === "cool" ? "cool" : "heat";
+  } else if (activeAppliances.length) {
+    const a = activeAppliances[0];
+    insight = `${a.name} k\xF8rer${a.progress != null ? ` (${a.progress} %)` : ""}${a.remaining ? ` \xB7 ${a.remaining} tilbage` : ""}.`;
+    insightTone = "active";
+  } else if (overrideOn || timerActive) {
+    const rem = timerState?.attributes?.remaining;
+    insight = rem ? `Manuel lysstyring aktiv (${rem} tilbage).` : "Manuel lysstyring er aktiv \u2014 automatikken afventer.";
+    insightTone = "info";
+  } else if (activeSpecials.length) {
+    insight = `${activeSpecials.map((x2) => x2.label).join(" og ")} er aktiv.`;
+    insightTone = "active";
+  } else if (gaming?.on) {
+    insight = `PlayStation er t\xE6ndt${gaming.locked ? " \xB7 b\xF8rnel\xE5s aktiv" : ""}.`;
+    insightTone = "active";
+  } else if (activeMedia.length) {
+    const m = activeMedia[0];
+    insight = m.title ? `${m.name} afspiller ${m.title}.` : `${m.name} er aktiv.`;
+    insightTone = "active";
+  } else if (occupied && activeAl) {
+    insight = `Tilstedev\xE6relse \xB7 Adaptive Lighting styrer lyset${alBrightness != null ? ` ved ${alBrightness} %` : ""}.`;
+    insightTone = "live";
+  } else if (occupied) {
+    insight = anyLightOn ? "Tilstedev\xE6relse i rummet og lyset er t\xE6ndt." : "Tilstedev\xE6relse i rummet \u2014 nok dagslys lige nu.";
+    insightTone = "live";
+  } else if (anyLightOn && offCountdownSec != null) {
+    const mm = Math.floor(offCountdownSec / 60);
+    const ss = offCountdownSec % 60;
+    insight = `Ingen bev\xE6gelse \u2014 lyset slukker automatisk om ${mm}m ${String(ss).padStart(2, "0")}s.`;
+    insightTone = "lit";
+  } else if (opt?.outputW > 0) {
+    insight = `Radiatoren varmer med ca. ${formatWatts(opt.outputW)} (${opt.valve ?? 0} % ventil\xE5bning).`;
+    insightTone = "heat";
+  } else if (outdoorWeather) {
+    insight = `${observedWeather && !DEAD_STATES.has(observedWeather) ? observedWeather : outdoorWeather.label}${Number.isFinite(outdoorWeather.wind) ? ` \xB7 vind ${Math.round(outdoorWeather.wind)} km/t` : ""}.`;
+    insightTone = "info";
+  } else if (presenceAgo) {
+    insight = `Stille i rummet \xB7 sidst aktivitet for ${presenceAgo} siden.`;
+    insightTone = "calm";
+  }
+  let subtitle2 = "Roligt";
+  let subtitleTone = "calm";
+  if (criticalItems.length) {
+    subtitle2 = criticalItems[0].label || "Alarm";
+    subtitleTone = "danger";
+  } else if (unlockedLocks.length) {
+    subtitle2 = `${unlockedLocks[0].name} ul\xE5st`;
+    subtitleTone = "danger";
+  } else if (isOpen) {
+    const oName = openItems.length === 1 ? niceName(openItems[0].entity, hass, openItems[0].label || openItems[0].name) : `${openItems.length} \xE5bninger`;
+    subtitle2 = openItems.length === 1 ? `${oName} \xE5ben` : oName;
+    subtitleTone = "warn";
+  } else if (activeAppliances.length) {
+    const a = activeAppliances[0];
+    subtitle2 = a.done ? `${a.name} \xB7 F\xE6rdig` : a.remaining ? `${a.name} \xB7 ${a.remaining}` : `${a.name} k\xF8rer`;
+    subtitleTone = "live";
+  } else if (hasFire) {
+    subtitle2 = "Br\xE6ndeovn t\xE6ndt";
+    subtitleTone = "heat";
+  } else if (occupied) {
+    subtitle2 = "I rummet";
+    subtitleTone = "live";
+  } else if (outdoorWeather) {
+    subtitle2 = observedWeather && !DEAD_STATES.has(observedWeather) ? observedWeather : outdoorWeather.label;
+    subtitleTone = "weather";
+  } else if (presenceAgo) {
+    subtitle2 = `Sidst for ${presenceAgo}`;
+    subtitleTone = "calm";
+  }
+  const hasAlarm = criticalItems.length > 0 || unlockedLocks.length > 0 || deadImportant.length > 0;
+  const isRunning = activeAppliances.length > 0 || activeMedia.length > 0 || Boolean(gaming?.on) || hasFire || activeSpecials.length > 0 || Boolean(ac2?.active);
+  return {
+    id: room.key || room.popup || room.name,
+    name: room.name || "Rum",
+    icon: room.icon || "mdi:home-outline",
+    popup: room.popup || "",
+    outdoor: Boolean(room.outdoor),
+    temp,
+    humidity,
+    comfortTemp,
+    targetTemp,
+    hvacAction,
+    hvacMode,
+    isHeating,
+    isCooling,
+    ac: ac2,
+    opt,
+    mould,
+    primaryLightId: primaryLightId || lightIds[0] || "",
+    individualLights,
+    anyLightOn,
+    litCount,
+    totalLights,
+    masterBrightness,
+    masterRgb,
+    zones,
+    thermal,
+    occupied,
+    presenceAgo,
+    isOpen,
+    openItems,
+    lockItems,
+    unlockedLocks,
+    aq,
+    co2Val,
+    pm25Val,
+    co2Level,
+    pm25Level,
+    airWarn,
+    luxStatus,
+    offCountdownSec,
+    alBrightness,
+    profileCurrent,
+    profileOptions,
+    automationOff,
+    overrideOn,
+    timerActive,
+    ambientOn,
+    appliances,
+    activeAppliances,
+    mediaDevices,
+    activeMedia,
+    activeTv,
+    gaming,
+    specials,
+    activeSpecials,
+    batteries,
+    lowBatteries,
+    deadImportant,
+    outdoorWeather,
+    rainToday,
+    telemetry,
+    badges,
+    chips: badges,
+    // alias for backward test compatibility
+    insight,
+    insightTone,
+    subtitle: subtitle2,
+    subtitleTone,
+    hasAlarm,
+    isRunning,
+    hasFire
+  };
+}
+function summarizeHouse(evaluatedRooms) {
+  const indoorTemps = evaluatedRooms.filter((r) => !r.outdoor && Number.isFinite(r.temp)).map((r) => r.temp);
+  const avgTemp = indoorTemps.length ? indoorTemps.reduce((a, b) => a + b, 0) / indoorTemps.length : NaN;
+  const occupiedCount = evaluatedRooms.filter((r) => r.occupied).length;
+  const litCount = evaluatedRooms.filter((r) => r.anyLightOn).length;
+  const openCount = evaluatedRooms.filter((r) => r.isOpen || r.unlockedLocks.length > 0).length;
+  const runningCount = evaluatedRooms.filter((r) => r.isRunning).length;
+  const alarmCount = evaluatedRooms.filter((r) => r.hasAlarm).length;
+  const seenAc = /* @__PURE__ */ new Set();
+  let acActiveCount = 0;
+  let acPowerW = 0;
+  let totalHeatW = 0;
+  for (const r of evaluatedRooms) {
+    if (r.opt?.outputW > 0) totalHeatW += r.opt.outputW;
+    if (r.ac && !seenAc.has(r.ac.climate)) {
+      seenAc.add(r.ac.climate);
+      if (r.ac.active) acActiveCount += 1;
+      if (Number.isFinite(r.ac.inputW) && r.ac.inputW > 0) acPowerW += r.ac.inputW;
+      if (r.ac.active && Number.isFinite(r.ac.outputW) && r.ac.outputW > 0) totalHeatW += r.ac.outputW;
+    }
+  }
+  return { avgTemp, occupiedCount, litCount, openCount, runningCount, alarmCount, acActiveCount, acPowerW, totalHeatW };
+}
+
+// src/cards/ha-room-studio-card/room-scenes.js
+function inferSceneKind(room) {
+  if (room.scene_type) return room.scene_type;
+  if (room.outdoor) return "outdoor";
+  const ic2 = String(room.icon || "").toLowerCase();
+  if (ic2.includes("sofa")) return "living";
+  if (ic2.includes("countertop") || ic2.includes("fridge") || ic2.includes("silverware")) return "kitchen";
+  if (ic2.includes("table-chair")) return "dining";
+  if (ic2.includes("garage")) return "garage";
+  if (ic2.includes("bed-king") || ic2.includes("bed-double")) return "bedroom";
+  if (ic2.includes("bed-single") || ic2.includes("gamepad")) return "kids";
+  if (ic2.includes("shower") || ic2.includes("bathtub")) return "bath";
+  if (ic2.includes("washing") || ic2.includes("tumble") || ic2.includes("boiler")) return "utility";
+  if (ic2.includes("desk") || ic2.includes("monitor") || ic2.includes("laptop")) return "office";
+  if (ic2.includes("toilet")) return "wc";
+  return "living";
+}
+function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasWindow = true, fit = "xMidYMid slice" } = {}) {
+  return `<svg class="diorama-svg" viewBox="0 0 320 148" preserveAspectRatio="${fit}" aria-hidden="true">
+    <defs>
+      <!-- Soft architectural ceiling wash & floor reflection (replaces harsh spotlight cone) -->
+      <radialGradient id="cone-${uid}" cx="50%" cy="6%" r="72%" fx="50%" fy="4%">
+        <stop offset="0%" stop-color="rgb(var(--lrgb))" stop-opacity="0.52"/>
+        <stop offset="38%" stop-color="rgb(var(--lrgb))" stop-opacity="0.20"/>
+        <stop offset="76%" stop-color="rgb(var(--lrgb))" stop-opacity="0.05"/>
+        <stop offset="100%" stop-color="rgb(var(--lrgb))" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="floorglow-${uid}" cx="50%" cy="50%" r="52%">
+        <stop offset="0%" stop-color="rgb(var(--lrgb))" stop-opacity="0.26"/>
+        <stop offset="60%" stop-color="rgb(var(--lrgb))" stop-opacity="0.07"/>
+        <stop offset="100%" stop-color="rgb(var(--lrgb))" stop-opacity="0"/>
+      </radialGradient>
+      <!-- Warm Nordic charcoal/slate architectural palette -->
+      <linearGradient id="wall-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#111319"/>
+        <stop offset="62%" stop-color="#191c25"/>
+        <stop offset="100%" stop-color="#141720"/>
+      </linearGradient>
+      <linearGradient id="sideL-${uid}" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#0a0c11" stop-opacity="0.86"/>
+        <stop offset="100%" stop-color="#151821" stop-opacity="0.06"/>
+      </linearGradient>
+      <linearGradient id="sideR-${uid}" x1="1" y1="0" x2="0" y2="0">
+        <stop offset="0%" stop-color="#0a0c11" stop-opacity="0.86"/>
+        <stop offset="100%" stop-color="#151821" stop-opacity="0.06"/>
+      </linearGradient>
+      <linearGradient id="floor-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1c202a"/>
+        <stop offset="48%" stop-color="#14171f"/>
+        <stop offset="100%" stop-color="#0e1017"/>
+      </linearGradient>
+      <linearGradient id="mat-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#2f3442"/>
+        <stop offset="100%" stop-color="#1c202b"/>
+      </linearGradient>
+      <linearGradient id="matHi-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#3e4455"/>
+        <stop offset="100%" stop-color="#252a37"/>
+      </linearGradient>
+      <linearGradient id="metal-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#272c38"/>
+        <stop offset="50%" stop-color="#181c25"/>
+        <stop offset="100%" stop-color="#0f1219"/>
+      </linearGradient>
+      <linearGradient id="glass-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="var(--win-sky-top, #1f2d44)" stop-opacity="0.88"/>
+        <stop offset="100%" stop-color="var(--win-sky-bot, #0b101b)" stop-opacity="0.94"/>
+      </linearGradient>
+      <linearGradient id="sunshaft-${uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="rgb(var(--sun-rgb, 245, 212, 148))" stop-opacity="0.28"/>
+        <stop offset="55%" stop-color="rgb(var(--sun-rgb, 245, 212, 148))" stop-opacity="0.08"/>
+        <stop offset="100%" stop-color="rgb(var(--sun-rgb, 245, 212, 148))" stop-opacity="0"/>
+      </linearGradient>
+      <radialGradient id="accentglow-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="rgb(var(--lrgb))" stop-opacity="0.62"/>
+        <stop offset="55%" stop-color="rgb(var(--lrgb))" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="rgb(var(--lrgb))" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="glare-${uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
+        <stop offset="45%" stop-color="#ffffff" stop-opacity="0.02"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+      </linearGradient>
+      <radialGradient id="ao-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#000000" stop-opacity="0.58"/>
+        <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="radglow-${uid}" cx="50%" cy="65%" r="55%">
+        <stop offset="0%" stop-color="#e59555" stop-opacity="0.38"/>
+        <stop offset="100%" stop-color="#e59555" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="tvambi-${uid}" cx="50%" cy="50%" r="54%">
+        <stop offset="0%" stop-color="var(--tv-color, #d8b77a)" stop-opacity="0.34"/>
+        <stop offset="55%" stop-color="var(--tv-color, #d8b77a)" stop-opacity="0.09"/>
+        <stop offset="100%" stop-color="var(--tv-color, #d8b77a)" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="fireglow-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#e59555" stop-opacity="0.48"/>
+        <stop offset="100%" stop-color="#e59555" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="heatg-${uid}" x1="0.5" y1="1" x2="0.5" y2="0">
+        <stop offset="0%" stop-color="#e59555" stop-opacity="0.68"/>
+        <stop offset="100%" stop-color="#e59555" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="acg-${uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="var(--ac-flow)" stop-opacity="0.72"/>
+        <stop offset="100%" stop-color="var(--ac-flow)" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="fadebot-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0f1219" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#0f1219" stop-opacity="0.72"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Recessed 3D Architectural Room Shell -->
+    <rect x="0" y="0" width="320" height="106" fill="url(#wall-${uid})"/>
+    <!-- Left & right architectural corner vignettes for room depth -->
+    <polygon points="0,0 24,14 24,106 0,126" fill="url(#sideL-${uid})"/>
+    <polygon points="320,0 296,14 296,106 320,126" fill="url(#sideR-${uid})"/>
+    <line x1="24" y1="14" x2="296" y2="14" class="sc-ceil-line"/>
+    <line x1="24" y1="14" x2="24" y2="106" class="sc-corner-line"/>
+    <line x1="296" y1="14" x2="296" y2="106" class="sc-corner-line"/>
+
+    <!-- Reflective Perspective Floor + Skirting Board -->
+    <polygon points="0,106 320,106 320,148 0,148" fill="url(#floor-${uid})"/>
+    <rect x="0" y="102" width="320" height="4" class="sc-skirt"/>
+    <line x1="0" y1="106" x2="320" y2="106" class="sc-line"/>
+    <line x1="84" y1="106" x2="34" y2="148" class="sc-grid"/>
+    <line x1="160" y1="106" x2="160" y2="148" class="sc-grid"/>
+    <line x1="236" y1="106" x2="286" y2="148" class="sc-grid"/>
+
+    ${hasWindow ? `
+    <!-- Recessed Glass Window with Live Circadian Sky, Diagonal Sunbeam & Rain Streaks -->
+    <g class="sc-win">
+      <polygon class="sc-sunshaft" points="23,25 69,25 148,136 62,136" fill="url(#sunshaft-${uid})"/>
+      <rect x="19" y="21" width="54" height="53" rx="3.5" fill="url(#metal-${uid})" class="sc-win-frame"/>
+      <rect x="23" y="25" width="21" height="45" rx="1.8" fill="url(#glass-${uid})" class="sc-win-glass"/>
+      <rect x="48" y="25" width="21" height="45" rx="1.8" fill="url(#glass-${uid})" class="sc-win-glass sc-win-pane"/>
+      <g class="sc-win-rain">
+        <line class="wr1" x1="29" y1="28" x2="26" y2="42"/>
+        <line class="wr2" x1="39" y1="36" x2="36" y2="54"/>
+        <line class="wr3" x1="54" y1="29" x2="51" y2="46"/>
+        <line class="wr4" x1="63" y1="40" x2="60" y2="58"/>
+      </g>
+      <polygon points="23,25 44,25 32,70 23,70" fill="url(#glare-${uid})"/>
+      <polygon points="48,25 69,25 57,70 48,70" fill="url(#glare-${uid})"/>
+      <line x1="23" y1="47" x2="69" y2="47" class="sc-win-bar"/>
+      <line x1="18" y1="74" x2="74" y2="74" class="sc-spec-line"/>
+      <path class="sc-draft d1" d="M52,36 Q70,32 86,39"/>
+      <path class="sc-draft d2" d="M54,54 Q74,50 92,58"/>
+    </g>` : ""}
+
+    ${hasRad ? `
+    <!-- Metallic Panel Radiator with Proportional Thermal Aura & Convection Shimmer -->
+    <g class="sc-rad">
+      <ellipse class="sc-rad-aura" cx="46" cy="88" rx="36" ry="22" fill="url(#radglow-${uid})"/>
+      <ellipse cx="46" cy="105" rx="25" ry="4" fill="url(#ao-${uid})"/>
+      <rect x="23" y="79" width="46" height="22" rx="2.5" fill="url(#metal-${uid})" class="sc-rad-body"/>
+      <line x1="25" y1="80" x2="67" y2="80" class="sc-spec-line"/>
+      <line x1="31" y1="83" x2="31" y2="98" class="sc-rad-fin"/>
+      <line x1="38.5" y1="83" x2="38.5" y2="98" class="sc-rad-fin"/>
+      <line x1="46" y1="83" x2="46" y2="98" class="sc-rad-fin"/>
+      <line x1="53.5" y1="83" x2="53.5" y2="98" class="sc-rad-fin"/>
+      <line x1="61" y1="83" x2="61" y2="98" class="sc-rad-fin"/>
+      <path class="sc-rad-wave w1" d="M29,77 Q26,68 30,58" stroke="url(#heatg-${uid})"/>
+      <path class="sc-rad-wave w2" d="M38,77 Q35,67 39,56" stroke="url(#heatg-${uid})"/>
+      <path class="sc-rad-wave w3" d="M46,77 Q43,66 47,54" stroke="url(#heatg-${uid})"/>
+      <path class="sc-rad-wave w4" d="M54,77 Q51,67 55,56" stroke="url(#heatg-${uid})"/>
+      <path class="sc-rad-wave w5" d="M62,77 Q59,68 63,58" stroke="url(#heatg-${uid})"/>
+    </g>` : ""}
+
+    ${hasAc ? `
+    <!-- Brushed Inverter Heat Pump Unit with Swinging Louver & Multi-Ribbon Laminar Airflow -->
+    <g class="sc-ac">
+      <ellipse cx="264" cy="40" rx="36" ry="5" fill="url(#ao-${uid})"/>
+      <rect x="228" y="16" width="72" height="21" rx="5" fill="url(#matHi-${uid})" class="sc-ac-body"/>
+      <line x1="232" y1="17" x2="296" y2="17" class="sc-spec-line"/>
+      <rect x="282" y="21" width="12" height="4.5" rx="2" class="sc-ac-led"/>
+      <line x1="234" y1="32.5" x2="294" y2="32.5" class="sc-ac-louver"/>
+      <path class="sc-ac-air a1" d="M238,38 Q228,53 212,66" stroke="url(#acg-${uid})"/>
+      <path class="sc-ac-air a2" d="M250,38 Q242,57 226,74" stroke="url(#acg-${uid})"/>
+      <path class="sc-ac-air a3" d="M264,38 Q256,59 242,78" stroke="url(#acg-${uid})"/>
+      <path class="sc-ac-air a4" d="M276,38 Q270,56 256,72" stroke="url(#acg-${uid})"/>
+      <path class="sc-ac-air a5" d="M288,38 Q282,53 272,66" stroke="url(#acg-${uid})"/>
+    </g>` : ""}
+
+    <!-- Room-Specific Furniture & Animated Appliances -->
+    ${bodySvg}
+
+    <!-- Soft Architectural Ceiling Wash & Floor Glow (refined, non-sci-fi) -->
+    <g class="sc-light-fx">
+      <rect class="sc-cone" x="0" y="0" width="320" height="148" fill="url(#cone-${uid})"/>
+      <ellipse class="sc-pool" cx="160" cy="126" rx="116" ry="20" fill="url(#floorglow-${uid})"/>
+      <line x1="160" y1="0" x2="160" y2="9" class="sc-cord"/>
+      <path d="M150,13 Q160,7.5 170,13 Z" fill="url(#metal-${uid})"/>
+      <ellipse class="sc-bulb" cx="160" cy="13.5" rx="5.5" ry="2"/>
+    </g>
+
+    <!-- Seamless Bottom Vignette into Card Surface -->
+    <rect x="0" y="120" width="320" height="28" fill="url(#fadebot-${uid})" pointer-events="none"/>
+  </svg>`;
+}
+function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
+  const kind = inferSceneKind(room);
+  const hasAc = Boolean(room.ac);
+  const hasRad = Boolean(room.climate || room.optimization);
+  if (kind === "outdoor") {
+    return `<svg class="diorama-svg outdoor-svg" viewBox="0 0 320 148" preserveAspectRatio="${fit}" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--out-sky-top, #050b18)"/>
+          <stop offset="60%" stop-color="var(--out-sky-mid, #0d1d38)"/>
+          <stop offset="100%" stop-color="var(--out-sky-bot, #13294b)"/>
+        </linearGradient>
+        <radialGradient id="moon-${uid}" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.95"/>
+          <stop offset="35%" stop-color="#fde68a" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="#fde68a" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="sunorb-${uid}" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff4cc" stop-opacity="0.95"/>
+          <stop offset="40%" stop-color="#f5c06b" stop-opacity="0.42"/>
+          <stop offset="100%" stop-color="#f5c06b" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="outglow-${uid}" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="rgb(var(--lrgb))" stop-opacity="0.72"/>
+          <stop offset="55%" stop-color="rgb(var(--lrgb))" stop-opacity="0.2"/>
+          <stop offset="100%" stop-color="rgb(var(--lrgb))" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="housew-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#22324d"/>
+          <stop offset="100%" stop-color="#111a2c"/>
+        </linearGradient>
+        <linearGradient id="winwarm-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fde68a" stop-opacity="0.88"/>
+          <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.52"/>
+        </linearGradient>
+        <linearGradient id="gnd-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0f1c2e"/>
+          <stop offset="100%" stop-color="#070c16"/>
+        </linearGradient>
+      </defs>
+      <rect width="320" height="148" fill="url(#sky-${uid})"/>
+      <circle class="sc-star s1" cx="46" cy="24" r="1.1"/>
+      <circle class="sc-star s2" cx="102" cy="16" r="1.4"/>
+      <circle class="sc-star s3" cx="196" cy="22" r="1.0"/>
+      <circle class="sc-star s4" cx="272" cy="30" r="1.3"/>
+      <g class="sc-moon-orb">
+        <circle cx="256" cy="34" r="32" fill="url(#moon-${uid})"/>
+        <circle cx="256" cy="34" r="8.5" fill="#fef3c7" opacity="0.92"/>
+      </g>
+      <g class="sc-sun-orb">
+        <circle cx="248" cy="36" r="40" fill="url(#sunorb-${uid})"/>
+        <circle cx="248" cy="36" r="11" fill="#fff3c4" opacity="0.95"/>
+      </g>
+      <g class="sc-cloud c1"><path d="M38,46 Q50,34 66,38 Q78,28 96,35 Q108,35 112,46 Z" class="sc-cloud-fill"/></g>
+      <g class="sc-cloud c2"><path d="M176,54 Q190,42 208,46 Q218,38 236,45 Q248,45 250,54 Z" class="sc-cloud-fill"/></g>
+      <g class="sc-rain">
+        <line class="r1" x1="60" y1="44" x2="54" y2="70"/>
+        <line class="r2" x1="120" y1="36" x2="114" y2="64"/>
+        <line class="r3" x1="184" y1="42" x2="178" y2="68"/>
+        <line class="r4" x1="238" y1="48" x2="232" y2="74"/>
+      </g>
+      <!-- Distant hills + modern Nordic house silhouette -->
+      <path d="M0,118 Q85,108 165,116 T320,113 L320,148 L0,148 Z" fill="url(#gnd-${uid})"/>
+      <g class="sc-house">
+        <polygon points="92,117 92,82 146,63 200,82 200,117" fill="url(#housew-${uid})" class="sc-arch-stroke"/>
+        <polyline points="88,83 146,62 204,83" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.6" stroke-linecap="round"/>
+        <rect x="108" y="88" width="24" height="16" rx="1.8" fill="url(#winwarm-${uid})" class="sc-out-win"/>
+        <rect x="160" y="88" width="24" height="16" rx="1.8" fill="url(#winwarm-${uid})" class="sc-out-win"/>
+        <rect x="140" y="94" width="12" height="23" rx="1.5" fill="#0b1220" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>
+      </g>
+      <g class="sc-tree">
+        <line x1="246" y1="118" x2="246" y2="93" class="sc-furn-stroke"/>
+        <circle cx="246" cy="85" r="14" fill="url(#housew-${uid})" class="sc-arch-stroke"/>
+        <circle class="sc-out-lamp" cx="246" cy="96" r="28" fill="url(#outglow-${uid})"/>
+      </g>
+    </svg>`;
+  }
+  let body = "";
+  if (kind === "living") {
+    body = `
+      <!-- Wall TV with Soft Ambilight Wall Halo & Glass Glare -->
+      <g class="sc-tv">
+        <ellipse class="sc-tv-ambi" cx="159" cy="56" rx="68" ry="30" fill="url(#tvambi-${uid})"/>
+        <rect x="108" y="34" width="102" height="44" rx="4.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <rect x="111" y="37" width="96" height="38" rx="2.5" class="sc-tv-screen"/>
+        <polygon points="111,37 156,37 132,75 111,75" fill="url(#glare-${uid})" pointer-events="none"/>
+        <circle class="sc-tv-dot" cx="119" cy="45" r="2.4"/>
+        <text class="sc-tv-app" x="125" y="47.5"></text>
+        <text class="sc-tv-title" x="116" y="59"></text>
+        <text class="sc-tv-sub" x="116" y="68.5"></text>
+      </g>
+      <!-- Sculptural Nordic Floor Lamp (Panthella Accent Zone) -->
+      <g class="sc-accent-lamp">
+        <circle class="sc-zone-accent" cx="84" cy="79" r="24" fill="url(#accentglow-${uid})"/>
+        <line x1="84" y1="84" x2="84" y2="114" class="sc-furn-stroke"/>
+        <ellipse cx="84" cy="114" rx="7" ry="2.2" fill="url(#metal-${uid})"/>
+        <path d="M75,83 Q84,71 93,83 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      </g>
+      <!-- Sculpted Modern Sofa with Floor Shadow & Cushion Highlights -->
+      <g class="sc-sofa">
+        <ellipse cx="156" cy="118" rx="64" ry="7" fill="url(#ao-${uid})"/>
+        <rect x="100" y="84" width="112" height="27" rx="7" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <rect x="95" y="93" width="12" height="23" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <rect x="205" y="93" width="12" height="23" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <rect x="108" y="97" width="46" height="15" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <rect x="158" y="97" width="46" height="15" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <line x1="112" y1="98.5" x2="150" y2="98.5" class="sc-spec-line"/>
+        <line x1="162" y1="98.5" x2="200" y2="98.5" class="sc-spec-line"/>
+      </g>
+      <!-- Cast-Iron Wood-Burning Stove with Warm Fire Halo & Hearth Floor Firelight -->
+      <g class="sc-stove">
+        <ellipse class="sc-hearth-wash" cx="234" cy="123" rx="74" ry="21" fill="url(#fireglow-${uid})"/>
+        <ellipse class="sc-fire-aura" cx="258" cy="86" rx="28" ry="24" fill="url(#fireglow-${uid})"/>
+        <ellipse cx="258" cy="115" rx="20" ry="4.5" fill="url(#ao-${uid})"/>
+        <rect x="255.5" y="0" width="5" height="67" fill="url(#metal-${uid})"/>
+        <rect x="242" y="66" width="32" height="47" rx="5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <line x1="246" y1="67.5" x2="270" y2="67.5" class="sc-spec-line"/>
+        <rect x="248" y="74" width="20" height="21" rx="3" class="sc-firebox"/>
+        <path class="sc-flame f1" d="M258,92 C253,88 254,81 258,77 C262,81 263,88 258,92 Z"/>
+        <path class="sc-flame f2" d="M254,92 C251,89 252,84 254,82 C257,84 257,89 254,92 Z"/>
+        <path class="sc-flame f3" d="M262,92 C259,89 260,84 262,82 C265,84 265,89 262,92 Z"/>
+      </g>
+    `;
+  } else if (kind === "kitchen") {
+    body = `
+      <!-- Recessed Upper Cabinets + Warm Under-Cabinet LED -->
+      <rect x="104" y="28" width="110" height="24" rx="3" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <line x1="106" y1="29.5" x2="212" y2="29.5" class="sc-spec-line"/>
+      <line x1="106" y1="53" x2="212" y2="53" class="sc-ledstrip sc-zone-strip"/>
+      <!-- Kitchen Island with Stone Countertop & Live Miniature Studio Dishwasher -->
+      <ellipse cx="162" cy="116" rx="74" ry="6" fill="url(#ao-${uid})"/>
+      <rect x="94" y="72" width="136" height="42" rx="3.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <rect x="92" y="70" width="140" height="4.5" rx="2" fill="url(#matHi-${uid})"/>
+      <line x1="94" y1="71" x2="230" y2="71" class="sc-spec-line"/>
+      <rect x="102" y="80" width="36" height="28" rx="2.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+      <line x1="108" y1="86" x2="132" y2="86" class="sc-spec-line"/>
+      <rect x="188" y="80" width="34" height="28" rx="2.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+      <line x1="194" y1="93" x2="216" y2="93" class="sc-spec-line"/>
+      <g class="sc-mini-slot" data-ap-slot="dishwasher" data-x="144" data-y="72" data-w="38" data-h="45" data-uid="${uid}-dw"></g>
+    `;
+  } else if (kind === "dining") {
+    body = `
+      <!-- Sculpted Pendant + Dining Table & Chairs -->
+      <path d="M142,32 Q160,20 178,32 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <ellipse cx="160" cy="118" rx="68" ry="6.5" fill="url(#ao-${uid})"/>
+      <rect x="102" y="86" width="116" height="7" rx="3" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <line x1="106" y1="87.2" x2="214" y2="87.2" class="sc-spec-line"/>
+      <line x1="114" y1="93" x2="114" y2="116" class="sc-furn-stroke"/>
+      <line x1="206" y1="93" x2="206" y2="116" class="sc-furn-stroke"/>
+      <rect x="118" y="96" width="18" height="18" rx="3.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <rect x="151" y="96" width="18" height="18" rx="3.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <rect x="184" y="96" width="18" height="18" rx="3.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <g class="sc-sound">
+        <rect x="248" y="81" width="16" height="30" rx="4" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <circle cx="256" cy="91" r="3" fill="rgba(255,255,255,0.12)"/>
+        <circle cx="256" cy="102" r="4" fill="rgba(255,255,255,0.10)"/>
+        <path class="sw1" d="M270,90 Q276,96 270,102"/>
+        <path class="sw2" d="M276,85 Q285,96 276,107"/>
+      </g>
+    `;
+  } else if (kind === "garage") {
+    body = `
+      <!-- Recessed Sectional Garage Door -->
+      <g class="sc-gdoor">
+        <rect x="88" y="34" width="114" height="72" rx="4" fill="#070b14" class="sc-arch-stroke"/>
+        <g class="sc-gdoor-slats">
+          <rect x="92" y="38" width="106" height="14" rx="2" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+          <rect x="92" y="55" width="106" height="14" rx="2" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+          <rect x="92" y="72" width="106" height="14" rx="2" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+          <rect x="92" y="89" width="106" height="14" rx="2" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        </g>
+      </g>
+      <!-- Enclosed 3D Printer Chamber with Glass Front & Moving Toolhead -->
+      <g class="sc-printer">
+        <ellipse cx="242" cy="113" rx="26" ry="4.5" fill="url(#ao-${uid})"/>
+        <rect x="220" y="66" width="44" height="44" rx="4.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <line x1="224" y1="67.5" x2="260" y2="67.5" class="sc-spec-line"/>
+        <rect x="225" y="73" width="34" height="28" rx="2.5" class="sc-firebox"/>
+        <polygon points="225,73 245,73 234,101 225,101" fill="url(#glare-${uid})"/>
+        <line x1="227" y1="84" x2="257" y2="84" class="sc-line"/>
+        <rect class="sc-printhead" x="234" y="80.5" width="8" height="7" rx="1.5"/>
+      </g>
+    `;
+  } else if (kind === "bedroom") {
+    body = `
+      <!-- Sculpted Ceiling Fan -->
+      <g class="sc-cfan">
+        <line x1="160" y1="0" x2="160" y2="20" class="sc-furn-stroke"/>
+        <g class="sc-cfan-blades" transform="translate(160 22)">
+          <ellipse cx="-24" cy="0" rx="22" ry="3" fill="url(#matHi-${uid})"/>
+          <ellipse cx="24" cy="0" rx="22" ry="3" fill="url(#matHi-${uid})"/>
+          <circle cx="0" cy="0" r="4" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        </g>
+      </g>
+      <!-- Bedroom Wall TV with Ambilight Halo (cleanly below card temp-chip) -->
+      <g class="sc-tv">
+        <ellipse class="sc-tv-ambi" cx="250" cy="80" rx="64" ry="28" fill="url(#tvambi-${uid})"/>
+        <rect x="196" y="56" width="108" height="48" rx="4.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <rect x="199" y="59" width="102" height="42" rx="2.5" class="sc-tv-screen"/>
+        <polygon points="199,59 246,59 224,101 199,101" fill="url(#glare-${uid})" pointer-events="none"/>
+        <circle class="sc-tv-dot" cx="206" cy="68" r="2.4"/>
+        <text class="sc-tv-app" x="212" y="70.5"></text>
+        <text class="sc-tv-title" x="204" y="83"></text>
+        <text class="sc-tv-sub" x="204" y="93"></text>
+      </g>
+      <!-- Upholstered King Bed with Soft Pillows & Under-Bed LED -->
+      <ellipse cx="122" cy="118" rx="68" ry="6.5" fill="url(#ao-${uid})"/>
+      <rect x="64" y="70" width="116" height="30" rx="6" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <rect x="73" y="76" width="44" height="13" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <rect x="127" y="76" width="44" height="13" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <rect x="60" y="88" width="124" height="24" rx="5.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <line x1="66" y1="90" x2="178" y2="90" class="sc-spec-line"/>
+      <line x1="66" y1="114" x2="178" y2="114" class="sc-ledstrip sc-zone-underbed"/>
+      <circle class="sc-zone-accent" cx="56" cy="96" r="18" fill="url(#accentglow-${uid})"/>
+    `;
+  } else if (kind === "kids") {
+    body = `
+      <!-- Accent RGB Wall Strip + Single Bed + Gaming/TV Display (zero overlap!) -->
+      <line x1="88" y1="26" x2="196" y2="26" class="sc-ledstrip sc-zone-strip"/>
+      <circle class="sc-zone-accent" cx="182" cy="96" r="18" fill="url(#accentglow-${uid})"/>
+      <ellipse cx="127" cy="115" rx="50" ry="5.5" fill="url(#ao-${uid})"/>
+      <rect x="82" y="86" width="90" height="26" rx="5.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <rect x="86" y="78" width="26" height="12" rx="4" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <line x1="88" y1="88" x2="166" y2="88" class="sc-spec-line"/>
+      <g class="sc-tv">
+        <ellipse class="sc-tv-ambi" cx="247" cy="80" rx="64" ry="28" fill="url(#tvambi-${uid})"/>
+        <rect x="192" y="56" width="110" height="48" rx="4.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <rect x="195" y="59" width="104" height="42" rx="2.5" class="sc-tv-screen"/>
+        <polygon points="195,59 244,59 220,101 195,101" fill="url(#glare-${uid})" pointer-events="none"/>
+        <circle class="sc-tv-dot" cx="202" cy="68" r="2.4"/>
+        <text class="sc-tv-app" x="208" y="70.5"></text>
+        <text class="sc-tv-title" x="200" y="83"></text>
+        <text class="sc-tv-sub" x="200" y="93"></text>
+        <rect x="202" y="106" width="90" height="8" rx="2.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      </g>
+    `;
+  } else if (kind === "bath") {
+    body = `
+      <!-- Backlit Architectural Mirror with Glass Sheen + Floating Vanity -->
+      <rect x="116" y="24" width="88" height="52" rx="13" class="sc-zone-mirror" fill="url(#accentglow-${uid})"/>
+      <rect x="120" y="28" width="80" height="44" rx="10" fill="url(#glass-${uid})" class="sc-mirror"/>
+      <polygon points="124,30 162,30 142,70 124,70" fill="url(#glare-${uid})"/>
+      <ellipse cx="160" cy="114" rx="52" ry="5.5" fill="url(#ao-${uid})"/>
+      <rect x="114" y="80" width="92" height="29" rx="4.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <line x1="118" y1="81.5" x2="202" y2="81.5" class="sc-spec-line"/>
+      <g class="sc-steam">
+        <path class="st1" d="M244,96 Q238,80 246,64"/>
+        <path class="st2" d="M258,98 Q252,78 260,60"/>
+        <path class="st3" d="M272,94 Q266,80 274,66"/>
+      </g>
+    `;
+  } else if (kind === "utility") {
+    body = `
+      <!-- Live Miniature Studio Washer & Dryer (each animates independently when running!) -->
+      <ellipse cx="160" cy="118" rx="68" ry="6" fill="url(#ao-${uid})"/>
+      <g class="sc-mini-slot" data-ap-slot="washer" data-x="96" data-y="47" data-w="60" data-h="72" data-uid="${uid}-w"></g>
+      <g class="sc-mini-slot" data-ap-slot="dryer" data-x="164" data-y="47" data-w="60" data-h="72" data-uid="${uid}-d"></g>
+    `;
+  } else if (kind === "office") {
+    body = `
+      <!-- Architect Desk + Ultrawide Monitor -->
+      <ellipse cx="163" cy="118" rx="64" ry="5.5" fill="url(#ao-${uid})"/>
+      <rect x="104" y="84" width="118" height="7.5" rx="2.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <line x1="108" y1="85.2" x2="218" y2="85.2" class="sc-spec-line"/>
+      <line x1="112" y1="91.5" x2="112" y2="116" class="sc-furn-stroke"/>
+      <line x1="214" y1="91.5" x2="214" y2="116" class="sc-furn-stroke"/>
+      <rect x="130" y="46" width="64" height="34" rx="3.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+      <rect x="133" y="49" width="58" height="28" rx="2" class="sc-tv-screen"/>
+      <polygon points="133,49 162,49 148,77 133,77" fill="url(#glare-${uid})"/>
+      <line x1="162" y1="80" x2="162" y2="84" class="sc-furn-stroke"/>
+      <circle class="sc-zone-accent" cx="114" cy="70" r="20" fill="url(#accentglow-${uid})"/>
+      <path d="M108,72 Q114,64 120,72 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <line x1="114" y1="72" x2="114" y2="84" class="sc-furn-stroke"/>
+    `;
+  } else {
+    body = `
+      <rect x="132" y="30" width="56" height="44" rx="12" fill="url(#glass-${uid})" class="sc-mirror"/>
+      <polygon points="136,32 162,32 148,72 136,72" fill="url(#glare-${uid})"/>
+      <ellipse cx="160" cy="115" rx="28" ry="4.5" fill="url(#ao-${uid})"/>
+      <rect x="138" y="84" width="44" height="28" rx="6" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <line x1="143" y1="85.5" x2="177" y2="85.5" class="sc-spec-line"/>
+    `;
+  }
+  return roomFrame(uid, body, { hasAc, hasRad, hasWindow: kind !== "bath" && kind !== "wc", fit });
+}
+function buildThermalFlowSvg(ev) {
+  const acW = ev.ac?.active && Number.isFinite(ev.ac.outputW) ? Math.round(ev.ac.outputW) : 0;
+  const acIn = ev.ac?.active && Number.isFinite(ev.ac.inputW) ? Math.round(ev.ac.inputW) : 0;
+  const radW = ev.opt?.outputW || 0;
+  const totalW = acW + radW;
+  const acActive = Boolean(ev.ac?.active);
+  const radActive = radW > 0 || ev.opt?.valve != null && ev.opt.valve >= 5;
+  return `<svg class="tflow-svg" viewBox="0 0 560 116" aria-hidden="true">
+    <!-- Source 1: Heat Pump -->
+    <g class="tf-node ${acActive ? "on" : ""}">
+      <rect x="8" y="10" width="144" height="40" rx="12" class="tf-box"/>
+      <text x="22" y="27" class="tf-lbl">VARMEPUMPE</text>
+      <text x="22" y="43" class="tf-val">${esc39(ev.ac ? acActive ? `${formatWatts(acW)} (${formatWatts(acIn)} el)` : "Standby" : "Ikke monteret")}</text>
+    </g>
+    <!-- Source 2: Radiator -->
+    <g class="tf-node ${radActive ? "on" : ""}">
+      <rect x="8" y="66" width="144" height="40" rx="12" class="tf-box"/>
+      <text x="22" y="83" class="tf-lbl">RADIATOR</text>
+      <text x="22" y="99" class="tf-val">${esc39(ev.opt ? `${ev.opt.valve ?? 0}% \xB7 ${formatWatts(radW)}` : "Ingen m\xE5ler")}</text>
+    </g>
+
+    <!-- Animated Flow Conduits -->
+    <path class="tf-pipe ${acActive ? "active" : ""}" d="M152,30 C235,30 250,58 340,58"/>
+    <path class="tf-pipe ${radActive ? "active" : ""}" d="M152,86 C235,86 250,58 340,58"/>
+    ${acActive ? `<path class="tf-pulse ${ev.ac.tone === "cool" ? "cool" : "heat"}" d="M152,30 C235,30 250,58 340,58"/>` : ""}
+    ${radActive ? `<path class="tf-pulse heat" d="M152,86 C235,86 250,58 340,58"/>` : ""}
+
+    <!-- Destination: Room Climate Core -->
+    <g class="tf-node core ${totalW > 0 ? "on" : ""}">
+      <rect x="340" y="22" width="212" height="72" rx="16" class="tf-box"/>
+      <text x="358" y="42" class="tf-lbl">RUMKLIMA \xB7 ${esc39(ev.name.toUpperCase())}</text>
+      <text x="358" y="66" class="tf-big">${esc39(formatTemp(ev.temp))}\xB0C</text>
+      <text x="448" y="64" class="tf-val">${esc39(totalW > 0 ? `+${formatWatts(totalW)}` : "I balance")}</text>
+      <text x="358" y="83" class="tf-sub">${esc39(Number.isFinite(ev.comfortTemp) ? `F\xF8les ${formatTemp(ev.comfortTemp)}\xB0 \xB7 ` : "")}${esc39(Number.isFinite(ev.humidity) ? `Fugt ${Math.round(ev.humidity)}%` : "")}</text>
+    </g>
+  </svg>`;
+}
+function buildAcWindTunnelSvg(ac2) {
+  const disp = ac2.active && Number.isFinite(ac2.target) ? `${formatTemp(ac2.target, 0)}\xB0` : ac2.online ? "OFF" : "\u2014";
+  const speed = ac2.fanMode === "Turbo" || ac2.fanMode === "high" ? "fast" : ac2.fanMode === "Silent" || ac2.fanMode === "low" ? "slow" : "med";
+  return `<div class="ac-tunnel ${ac2.active ? "active" : "off"} tone-${esc39(ac2.tone)} ${speed}" aria-hidden="true">
+    <div class="ac-unit">
+      <div class="ac-unit-gloss"></div>
+      <div class="ac-unit-tag">VARMEPUMPE</div>
+      <div class="ac-unit-led">${esc39(disp)}</div>
+      <div class="ac-unit-slats"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="ac-unit-flap"></div>
+    </div>
+    <div class="ac-jets">
+      <span class="j1"></span><span class="j2"></span><span class="j3"></span>
+      <span class="j4"></span><span class="j5"></span><span class="j6"></span><span class="j7"></span>
+    </div>
+  </div>`;
+}
+function buildOrbitalThermostatSvg(currentTemp, targetTemp, isHeating, { min = 14, max = 28 } = {}) {
+  const r = 68;
+  const cx = 86;
+  const cy = 86;
+  const circ = 2 * Math.PI * r;
+  const sweep = circ * 0.72;
+  const curRatio = Number.isFinite(currentTemp) ? clamp9((currentTemp - min) / (max - min), 0, 1) : 0;
+  const tgtRatio = Number.isFinite(targetTemp) ? clamp9((targetTemp - min) / (max - min), 0, 1) : curRatio;
+  const fillLen = sweep * tgtRatio;
+  const startDeg = 140;
+  const curDeg = startDeg + curRatio * 260;
+  const rad = curDeg * Math.PI / 180;
+  const mx = cx + r * Math.cos(rad);
+  const my = cy + r * Math.sin(rad);
+  const ticks2 = [];
+  for (let i = 0; i <= 28; i += 1) {
+    const a = (startDeg + i / 28 * 260) * Math.PI / 180;
+    const maj = i % 7 === 0;
+    const r12 = maj ? 76 : 79;
+    const r2 = 83;
+    ticks2.push(`<line class="dial-tick ${maj ? "maj" : ""}" x1="${(cx + r12 * Math.cos(a)).toFixed(1)}" y1="${(cy + r12 * Math.sin(a)).toFixed(1)}" x2="${(cx + r2 * Math.cos(a)).toFixed(1)}" y2="${(cy + r2 * Math.sin(a)).toFixed(1)}"/>`);
+  }
+  return `<svg class="dial-svg ${isHeating ? "heating" : ""}" viewBox="0 0 172 162" aria-hidden="true">
+    <defs>
+      <linearGradient id="dial-g" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#7cb8d9"/>
+        <stop offset="52%" stop-color="#d8b77a"/>
+        <stop offset="100%" stop-color="#e59555"/>
+      </linearGradient>
+    </defs>
+    ${ticks2.join("")}
+    <circle class="dial-ring-inner" cx="${cx}" cy="${cy}" r="55"/>
+    <circle class="dial-track" cx="${cx}" cy="${cy}" r="${r}"
+      stroke-dasharray="${sweep.toFixed(1)} ${circ.toFixed(1)}"
+      transform="rotate(140 ${cx} ${cy})"/>
+    <circle class="dial-fill" cx="${cx}" cy="${cy}" r="${r}"
+      stroke="url(#dial-g)"
+      stroke-dasharray="${fillLen.toFixed(1)} ${circ.toFixed(1)}"
+      transform="rotate(140 ${cx} ${cy})"/>
+    ${Number.isFinite(currentTemp) ? `<circle class="dial-needle" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="4.8"/>` : ""}
+  </svg>`;
+}
+function buildMiniGaugeSvg(value, maxVal, color) {
+  const r = 23;
+  const circ = 2 * Math.PI * r;
+  const ratio2 = Number.isFinite(value) ? clamp9(value / maxVal, 0.04, 1) : 0;
+  return `<svg class="aq-ring" viewBox="0 0 56 56" aria-hidden="true">
+    <circle class="aq-track" cx="28" cy="28" r="${r}"/>
+    <circle class="aq-fill" cx="28" cy="28" r="${r}" style="stroke:${esc39(color)}"
+      stroke-dasharray="${(circ * ratio2).toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 28 28)"/>
+  </svg>`;
+}
+function buildChartSvg(points, uid, { width = 620, height = 112, padY = 12 } = {}) {
+  if (!Array.isArray(points) || points.length < 2) return "";
+  const vals = points.map((p) => p.v);
+  let min = Math.min(...vals);
+  let max = Math.max(...vals);
+  if (max - min < 0.6) {
+    const mid = (min + max) / 2;
+    min = mid - 0.35;
+    max = mid + 0.35;
+  }
+  const t0 = points[0].t;
+  const spanT = Math.max(1, points[points.length - 1].t - t0);
+  const usableH = height - padY * 2;
+  const coords = points.map((p) => [
+    (p.t - t0) / spanT * width,
+    padY + usableH - (p.v - min) / (max - min) * usableH
+  ]);
+  let d = `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+  for (let i = 1; i < coords.length; i += 1) {
+    const [x0, y0] = coords[i - 1];
+    const [x1, y1] = coords[i];
+    const mx = ((x0 + x1) / 2).toFixed(1);
+    d += ` C${mx},${y0.toFixed(1)} ${mx},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+  }
+  const last = coords[coords.length - 1];
+  const area = `${d} L${last[0].toFixed(1)},${height} L${coords[0][0].toFixed(1)},${height} Z`;
+  const minPt = coords[vals.indexOf(Math.min(...vals))];
+  const maxPt = coords[vals.indexOf(Math.max(...vals))];
+  return `<svg class="pop-chart-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="cg-${esc39(uid)}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" class="s0"/><stop offset="100%" class="s1"/>
+      </linearGradient>
+    </defs>
+    <line class="gridline" x1="0" y1="${padY}" x2="${width}" y2="${padY}"/>
+    <line class="gridline" x1="0" y1="${(height / 2).toFixed(1)}" x2="${width}" y2="${(height / 2).toFixed(1)}"/>
+    <line class="gridline" x1="0" y1="${height - padY}" x2="${width}" y2="${height - padY}"/>
+    <path class="area" d="${area}" fill="url(#cg-${esc39(uid)})"/>
+    <path class="stroke" d="${d}"/>
+    <circle class="dot-min" cx="${minPt[0].toFixed(1)}" cy="${minPt[1].toFixed(1)}" r="3.5"/>
+    <circle class="dot-max" cx="${maxPt[0].toFixed(1)}" cy="${maxPt[1].toFixed(1)}" r="3.5"/>
+    <circle class="tip" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4.5"/>
+  </svg>`;
+}
+function co2Zone(ppm) {
+  if (!Number.isFinite(ppm)) return { key: "none", label: "Ukendt", color: "#94a3b8" };
+  if (ppm >= 1e3) return { key: "high", label: "For h\xF8jt", color: "#e06c75" };
+  if (ppm >= 800) return { key: "mod", label: "Moderat", color: "#e2a94b" };
+  return { key: "good", label: "Frisk", color: "#5ec299" };
+}
+function summarizeCo2History(points) {
+  if (!Array.isArray(points) || points.length < 2) return null;
+  let min = Infinity;
+  let max = -Infinity;
+  let weightedSum = 0;
+  let totalMs = 0;
+  let modMs = 0;
+  let highMs = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const v = points[i].v;
+    if (v < min) min = v;
+    if (v > max) max = v;
+    if (i > 0) {
+      const dt = Math.max(0, points[i].t - points[i - 1].t);
+      const mid = (points[i - 1].v + v) / 2;
+      weightedSum += mid * dt;
+      totalMs += dt;
+      if (mid >= 1e3) highMs += dt;
+      else if (mid >= 800) modMs += dt;
+    }
+  }
+  const avg2 = totalMs > 0 ? Math.round(weightedSum / totalMs) : Math.round(points.reduce((a, p) => a + p.v, 0) / points.length);
+  const highMin = Math.round(highMs / 6e4);
+  const modMin = Math.round(modMs / 6e4);
+  const fmtMin2 = (m) => m >= 60 ? `${Math.floor(m / 60)}t ${m % 60 ? `${m % 60}m` : ""}`.trim() : `${m} min`;
+  let verdict = "God luftkvalitet hele d\xF8gnet";
+  let tone3 = "good";
+  if (highMin >= 30) {
+    verdict = `${fmtMin2(highMin)} for h\xF8jt \xB7 Luft ud`;
+    tone3 = "high";
+  } else if (highMin > 0) {
+    verdict = `${fmtMin2(highMin)} kortvarigt h\xF8jt`;
+    tone3 = "mod";
+  } else if (modMin >= 60) {
+    verdict = `${fmtMin2(modMin)} moderat \xB7 OK`;
+    tone3 = "mod";
+  }
+  return {
+    min: Math.round(min),
+    max: Math.round(max),
+    avg: avg2,
+    highMin,
+    modMin,
+    highText: highMin > 0 ? fmtMin2(highMin) : "0 min",
+    modText: modMin > 0 ? fmtMin2(modMin) : "0 min",
+    verdict,
+    tone: tone3
+  };
+}
+function buildCo2ChartSvg(points, uid, { width = 620, height = 128, padY = 12 } = {}) {
+  if (!Array.isArray(points) || points.length < 2) return "";
+  const vals = points.map((p) => p.v);
+  const minVal = Math.min(...vals);
+  const maxVal = Math.max(...vals);
+  const min = Math.min(400, Math.floor(minVal / 50) * 50);
+  const max = Math.max(1200, Math.ceil((maxVal + 90) / 100) * 100);
+  const t0 = points[0].t;
+  const spanT = Math.max(1, points[points.length - 1].t - t0);
+  const usableH = height - padY * 2;
+  const yOf = (v) => padY + usableH - (clamp9(v, min, max) - min) / (max - min) * usableH;
+  const y1000 = yOf(1e3);
+  const y800 = yOf(800);
+  const p1000 = clamp9((y1000 - padY) / usableH * 100, 0, 100);
+  const p800 = clamp9((y800 - padY) / usableH * 100, 0, 100);
+  const coords = points.map((p) => [(p.t - t0) / spanT * width, yOf(p.v)]);
+  let d = `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+  for (let i = 1; i < coords.length; i += 1) {
+    const [x0, y0] = coords[i - 1];
+    const [x1, y1] = coords[i];
+    const mx = ((x0 + x1) / 2).toFixed(1);
+    d += ` C${mx},${y0.toFixed(1)} ${mx},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+  }
+  const last = coords[coords.length - 1];
+  const area = `${d} L${last[0].toFixed(1)},${height} L${coords[0][0].toFixed(1)},${height} Z`;
+  const maxIdx = vals.indexOf(maxVal);
+  const maxPt = coords[maxIdx];
+  const maxZone = co2Zone(maxVal);
+  const lastZone = co2Zone(vals[vals.length - 1]);
+  return `<svg class="pop-chart-svg co2-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="co2s-${esc39(uid)}" gradientUnits="userSpaceOnUse" x1="0" y1="${padY}" x2="0" y2="${height - padY}">
+        <stop offset="0%" stop-color="#e06c75"/>
+        <stop offset="${p1000.toFixed(1)}%" stop-color="#e06c75"/>
+        <stop offset="${Math.min(100, p1000 + 2).toFixed(1)}%" stop-color="#e2a94b"/>
+        <stop offset="${p800.toFixed(1)}%" stop-color="#e2a94b"/>
+        <stop offset="${Math.min(100, p800 + 2).toFixed(1)}%" stop-color="#5ec299"/>
+        <stop offset="100%" stop-color="#5ec299"/>
+      </linearGradient>
+      <linearGradient id="co2a-${esc39(uid)}" gradientUnits="userSpaceOnUse" x1="0" y1="${padY}" x2="0" y2="${height}">
+        <stop offset="0%" stop-color="#e06c75" stop-opacity="0.34"/>
+        <stop offset="${p1000.toFixed(1)}%" stop-color="#e06c75" stop-opacity="0.22"/>
+        <stop offset="${p800.toFixed(1)}%" stop-color="#e2a94b" stop-opacity="0.18"/>
+        <stop offset="86%" stop-color="#5ec299" stop-opacity="0.10"/>
+        <stop offset="100%" stop-color="#5ec299" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <!-- Color-coded air-quality background zones -->
+    <rect x="0" y="0" width="${width}" height="${Math.max(0, y1000).toFixed(1)}" fill="rgba(224,108,117,0.10)"/>
+    <rect x="0" y="${y1000.toFixed(1)}" width="${width}" height="${Math.max(0, y800 - y1000).toFixed(1)}" fill="rgba(226,169,75,0.08)"/>
+    <rect x="0" y="${y800.toFixed(1)}" width="${width}" height="${Math.max(0, height - y800).toFixed(1)}" fill="rgba(94,194,153,0.04)"/>
+    <!-- Threshold guide lines -->
+    <line class="co2-thresh high" x1="0" y1="${y1000.toFixed(1)}" x2="${width}" y2="${y1000.toFixed(1)}"/>
+    <line class="co2-thresh mod" x1="0" y1="${y800.toFixed(1)}" x2="${width}" y2="${y800.toFixed(1)}"/>
+    <text class="co2-tlabel high" x="${width - 6}" y="${Math.max(10, y1000 - 3).toFixed(1)}" text-anchor="end">1000 ppm</text>
+    <text class="co2-tlabel mod" x="${width - 6}" y="${Math.max(10, y800 - 3).toFixed(1)}" text-anchor="end">800 ppm</text>
+    <!-- Multi-zone area & curve -->
+    <path d="${area}" fill="url(#co2a-${esc39(uid)})"/>
+    <path class="co2-stroke" d="${d}" stroke="url(#co2s-${esc39(uid)})"/>
+    <circle cx="${maxPt[0].toFixed(1)}" cy="${maxPt[1].toFixed(1)}" r="3.8" fill="${maxZone.color}"/>
+    <circle class="co2-tip" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="4.8" stroke="${lastZone.color}"/>
+  </svg>`;
+}
+
+// src/cards/ha-room-studio-card/room-styles.js
+var SHARED_SCENE_CSS = `
+/* Shared Live Diorama SVG Styles & Physics Animations */
+.diorama-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  --sc-wall-top: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  --sc-wall-bot: color-mix(in srgb, var(--ink) 8%, var(--surface));
+  --sc-floor-top: color-mix(in srgb, var(--ink) 11%, var(--surface));
+  --sc-floor-bot: color-mix(in srgb, var(--ink) 5%, var(--surface));
+  --out-sky-top: #070d1e;
+  --out-sky-bot: #122342;
+  --ac-flow: #f59e0b;
+}
+.sc-line { stroke: rgba(255, 255, 255, 0.08); stroke-width: 0.8; }
+.sc-grid { stroke: rgba(255, 255, 255, 0.045); stroke-width: 0.7; }
+.sc-ceil-line { stroke: rgba(255, 255, 255, 0.06); stroke-width: 0.7; }
+.sc-corner-line { stroke: rgba(255, 255, 255, 0.05); stroke-width: 0.7; }
+.sc-skirt { fill: rgba(255, 255, 255, 0.04); }
+.sc-spec-line { stroke: rgba(255, 255, 255, 0.22); stroke-width: 0.7; stroke-linecap: round; }
+.sc-arch-stroke { stroke: rgba(255, 255, 255, 0.13); stroke-width: 0.75; }
+.sc-furn { fill: color-mix(in srgb, var(--ink) 13%, var(--surface)); stroke: rgba(255, 255, 255, 0.12); stroke-width: 0.75; }
+.sc-furn-hi { fill: color-mix(in srgb, var(--ink) 19%, var(--surface)); stroke: rgba(255, 255, 255, 0.15); stroke-width: 0.75; }
+.sc-furn-dark { fill: color-mix(in srgb, var(--ink) 7%, var(--surface)); stroke: rgba(255, 255, 255, 0.14); stroke-width: 0.75; }
+.sc-furn-stroke { stroke: rgba(203, 213, 225, 0.26); stroke-width: 1.8; stroke-linecap: round; }
+.sc-pipe { stroke: rgba(203, 213, 225, 0.22); stroke-width: 4.5; }
+.sc-firebox { fill: #050810; stroke: rgba(255, 255, 255, 0.11); stroke-width: 0.75; }
+.sc-rad-aura, .sc-tv-ambi, .sc-fire-aura { opacity: 0; transition: opacity .6s ease; }
+.is-heating .sc-rad-aura { opacity: 1; }
+.is-media .sc-tv-ambi { opacity: 1; }
+.is-fire .sc-fire-aura { opacity: 1; }
+
+/* Volumetric Light Cone (driven by --level & --lrgb!) */
+.sc-cord { stroke: color-mix(in srgb, var(--ink) 26%, transparent); stroke-width: 1.5; }
+.sc-bulb { fill: color-mix(in srgb, var(--ink) 28%, transparent); transition: fill .4s, filter .4s; }
+.sc-cone, .sc-pool { opacity: 0; transition: opacity .65s cubic-bezier(.16, 1, .3, 1); mix-blend-mode: screen; }
+.is-lit .sc-bulb { fill: rgb(var(--lrgb)); filter: drop-shadow(0 0 8px rgb(var(--lrgb))); }
+.is-lit .sc-cone { opacity: calc(0.25 + var(--level) * 0.75); animation: scConeBreathe 6.5s ease-in-out infinite; }
+.is-lit .sc-pool { opacity: calc(0.22 + var(--level) * 0.75); }
+.sc-ledstrip { stroke: color-mix(in srgb, var(--ink) 18%, transparent); stroke-width: 2.5; stroke-linecap: round; transition: stroke .4s, filter .4s; }
+.is-lit .sc-ledstrip { stroke: rgb(var(--lrgb)); filter: drop-shadow(0 0 7px rgb(var(--lrgb))); }
+.sc-mirror { stroke: rgba(255, 255, 255, 0.20); stroke-width: 1.3; transition: stroke .4s, filter .4s; }
+.is-lit .sc-mirror { stroke: rgb(var(--lrgb)); filter: drop-shadow(0 0 10px rgba(var(--lrgb), .75)); }
+
+/* Window Open Draft Animation (visible warm amber pane + flowing draft curves) */
+.sc-win-frame { stroke: rgba(255, 255, 255, 0.14); stroke-width: 0.85; transition: stroke .4s; }
+.sc-win-glass { transition: fill .4s, transform .6s cubic-bezier(.22, 1.2, .36, 1); transform-origin: 48px 48px; }
+.sc-win-bar { stroke: rgba(255, 255, 255, 0.16); stroke-width: 0.8; }
+.sc-draft { fill: none; stroke: #f2bd6b; stroke-width: 1.85; stroke-linecap: round; stroke-dasharray: 7 9; opacity: 0; }
+.is-open .sc-win-frame { stroke: #f2a94b; filter: drop-shadow(0 0 6px rgba(242, 169, 75, 0.55)); }
+.is-open .sc-win-pane { fill: rgba(242, 169, 75, 0.34); stroke: rgba(242, 185, 92, 0.85); stroke-width: 1.1; transform: scaleX(0.48) skewY(-12deg); }
+.is-open .sc-draft { opacity: 0.96; animation: scDashFlow 1.25s linear infinite; }
+.is-open .sc-draft.d2 { animation-delay: -0.6s; }
+
+/* Garage Door Opens Upward */
+.sc-gdoor-slats { transition: transform .9s cubic-bezier(.16, 1, .3, 1); }
+.is-open .sc-gdoor-slats { transform: translateY(-48px); }
+
+/* Circadian Daylight Window Shafts, Rain Streaks & Outdoor Sky Phases */
+.env-night { --win-sky-top: #070d1d; --win-sky-bot: #111b30; --sun-rgb: 148, 176, 224; --out-sky-top: #050b18; --out-sky-mid: #0d1d38; --out-sky-bot: #13294b; }
+.env-dawn { --win-sky-top: #35476e; --win-sky-bot: #c28760; --sun-rgb: 245, 198, 138; --out-sky-top: #1c2c4a; --out-sky-mid: #536687; --out-sky-bot: #ba8564; }
+.env-golden { --win-sky-top: #394168; --win-sky-bot: #cc8050; --sun-rgb: 244, 178, 112; --out-sky-top: #1a223e; --out-sky-mid: #5e4c68; --out-sky-bot: #c67d50; }
+.env-day { --win-sky-top: #4b73a3; --win-sky-bot: #8fb4d6; --sun-rgb: 246, 232, 200; --out-sky-top: #264973; --out-sky-mid: #4e7cab; --out-sky-bot: #8ab0d4; }
+.sc-sunshaft {
+  opacity: calc(var(--daylight, 0) * 0.72);
+  transform-origin: 46px 25px;
+  transform: skewX(var(--sun-skew, 6deg));
+  transition: opacity 1.2s ease, transform 1.2s ease;
+  pointer-events: none;
+}
+.is-env-rain .sc-sunshaft { opacity: calc(var(--daylight, 0) * 0.16); }
+.sc-win-rain line { stroke: rgba(186, 220, 248, 0.72); stroke-width: 1; stroke-linecap: round; opacity: 0; }
+.is-env-rain .sc-win-rain line { opacity: 0.78; animation: scWinRain 1.25s linear infinite; }
+.is-env-rain .sc-win-rain .wr2 { animation-delay: -0.35s; }
+.is-env-rain .sc-win-rain .wr3 { animation-delay: -0.7s; }
+.is-env-rain .sc-win-rain .wr4 { animation-delay: -1.0s; }
+
+/* Zone-Reactive Architectural Lamps */
+.sc-zone-accent { opacity: calc(var(--z-accent, 0) * 0.92); transition: opacity .45s ease; pointer-events: none; }
+.sc-zone-mirror { opacity: calc(var(--z-mirror, 0) * 0.85); transition: opacity .45s ease; pointer-events: none; }
+.sc-zone-underbed { opacity: calc(var(--z-underbed, 0) * 0.95); transition: opacity .45s ease; }
+.sc-zone-strip { opacity: calc(var(--z-strip, 0) * 0.95); transition: opacity .45s ease; }
+
+/* Radiator Thermal Plumes (Proportional to Valve %) */
+.sc-rad-aura { opacity: calc(var(--rad-power, 0) * 0.95); transition: opacity .5s ease; }
+.sc-rad-body { stroke: rgba(255, 255, 255, 0.14); stroke-width: 0.85; transition: stroke .4s; }
+.sc-rad-fin { stroke: rgba(203, 213, 225, 0.22); stroke-width: 1.4; stroke-linecap: round; transition: stroke .4s; }
+.sc-rad-wave { fill: none; stroke-width: 1.85; stroke-linecap: round; opacity: 0; }
+.is-heating .sc-rad-body { stroke: color-mix(in srgb, #e59555 calc(40% + var(--rad-power, 0.4) * 60%), rgba(255,255,255,0.16)); }
+.is-heating .sc-rad-fin { stroke: #f0a76b; filter: drop-shadow(0 0 3px rgba(229, 149, 85, 0.7)); }
+.is-heating .sc-rad-wave { opacity: calc(0.28 + var(--rad-power, 0.4) * 0.72); animation: scWaveRise 2.2s ease-in-out infinite; }
+.is-heating .sc-rad-wave.w2 { animation-delay: -0.45s; }
+.is-heating .sc-rad-wave.w3 { animation-delay: -0.9s; }
+.is-heating .sc-rad-wave.w4 { animation-delay: -1.35s; }
+.is-heating .sc-rad-wave.w5 { animation-delay: -1.8s; }
+
+/* Wall Heat Pump / AC Louver + Speed-Responsive Laminar Airflow */
+.sc-ac-body { stroke: rgba(255, 255, 255, 0.16); stroke-width: 0.85; }
+.sc-ac-led { fill: rgba(255, 255, 255, 0.15); }
+.sc-ac-louver { stroke: color-mix(in srgb, var(--ink) 32%, transparent); stroke-width: 2.2; stroke-linecap: round; }
+.sc-ac-air { fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-dasharray: 9 13; opacity: 0; }
+.is-ac-heat { --ac-flow: #e59555; }
+.is-ac-cool { --ac-flow: #7cb8d9; }
+.ac-slow { --ac-dur: 1.75s; }
+.ac-med { --ac-dur: 1.15s; }
+.ac-fast { --ac-dur: 0.68s; }
+.is-ac-heat .sc-ac-body, .is-ac-cool .sc-ac-body { stroke: var(--ac-flow); }
+.is-ac-heat .sc-ac-led, .is-ac-cool .sc-ac-led { fill: var(--ac-flow); filter: drop-shadow(0 0 6px var(--ac-flow)); }
+.is-ac-heat .sc-ac-louver, .is-ac-cool .sc-ac-louver { stroke: var(--ac-flow); animation: scLouverPulse 2.4s ease-in-out infinite; }
+.is-ac-heat .sc-ac-air, .is-ac-cool .sc-ac-air { opacity: 0.92; animation: scDashFlow var(--ac-dur, 1.15s) linear infinite; }
+.is-ac-heat .sc-ac-air.a2, .is-ac-cool .sc-ac-air.a2 { animation-delay: -0.25s; }
+.is-ac-heat .sc-ac-air.a3, .is-ac-cool .sc-ac-air.a3 { animation-delay: -0.5s; }
+.is-ac-heat .sc-ac-air.a4, .is-ac-cool .sc-ac-air.a4 { animation-delay: -0.75s; }
+.is-ac-heat .sc-ac-air.a5, .is-ac-cool .sc-ac-air.a5 { animation-delay: -1.0s; }
+
+/* TV / Gaming Screen Glow + Cinema Ambilight Wall Halo */
+.sc-tv-ambi { opacity: 0; transition: opacity .6s ease; }
+.is-media .sc-tv-ambi { opacity: 0.55; }
+.is-tv-playing .sc-tv-ambi { opacity: 0.92; animation: scAmbiBreathe 3.8s ease-in-out infinite; }
+.sc-tv-screen { fill: color-mix(in srgb, #000 56%, var(--surface)); transition: fill .4s, filter .4s; }
+.sc-tv-dot { fill: var(--tv-color, #38bdf8); opacity: 0; }
+.sc-tv-app { font-size: 6.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; fill: var(--tv-color, #7dd3fc); opacity: 0; }
+.sc-tv-title { font-size: 7.4px; font-weight: 700; fill: #f8fafc; opacity: 0; }
+.sc-tv-sub { font-size: 6.2px; font-weight: 500; fill: rgba(226, 232, 240, 0.78); opacity: 0; }
+.is-media .sc-tv-screen {
+  fill: color-mix(in srgb, var(--tv-color, #38bdf8) 22%, #070c18);
+  stroke: color-mix(in srgb, var(--tv-color, #38bdf8) 65%, transparent);
+  stroke-width: 1;
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--tv-color, #38bdf8) 55%, transparent));
+}
+.is-tv-playing .sc-tv-screen { animation: scTvFlicker 3.6s ease-in-out infinite; }
+.is-media .sc-tv-dot { opacity: 1; animation: scTwinkle 1.6s ease-in-out infinite; }
+.is-media .sc-tv-app, .is-media .sc-tv-title, .is-media .sc-tv-sub { opacity: 1; }
+
+/* Wood-Burning Stove Flames & Living Hearth Floor Firelight */
+.sc-fire-aura, .sc-hearth-wash { opacity: 0; transition: opacity .6s ease; pointer-events: none; }
+.is-fire .sc-fire-aura { opacity: 0.9; animation: scHearthPulse 2.1s ease-in-out infinite; }
+.is-fire .sc-hearth-wash { opacity: 0.62; animation: scHearthPulse 2.6s ease-in-out infinite reverse; }
+.sc-flame { fill: #fb923c; opacity: 0; transform-origin: 258px 92px; }
+.is-fire .sc-firebox { fill: rgba(249, 115, 22, 0.25); filter: drop-shadow(0 0 12px rgba(249, 115, 22, 0.8)); }
+.is-fire .sc-flame { opacity: 0.95; animation: scFlameDance 0.9s ease-in-out infinite; }
+.is-fire .sc-flame.f2 { fill: #fde047; animation-delay: -0.3s; }
+.is-fire .sc-flame.f3 { fill: #ef4444; animation-delay: -0.6s; }
+
+/* Appliances Rotating Drum (Washer / Dryer / Dishwasher) */
+.sc-drum { fill: color-mix(in srgb, #000 35%, var(--surface)); stroke: color-mix(in srgb, var(--ink) 24%, transparent); stroke-width: 1.5; }
+.sc-drum-spin { fill: none; stroke: #34d399; stroke-width: 2.2; stroke-linecap: round; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.is-appliance .sc-drum { stroke: #34d399; }
+.is-appliance .sc-drum-spin { opacity: 1; animation: scSpin 1.1s linear infinite; }
+.is-appliance .sc-drum-spin.rev { animation-direction: reverse; animation-duration: 1.5s; }
+
+/* 3D Printer Printhead */
+.sc-printhead { fill: #38bdf8; opacity: 0.35; }
+.is-printer .sc-printhead { opacity: 1; filter: drop-shadow(0 0 6px #38bdf8); animation: scPrintMove 2.2s ease-in-out infinite; }
+
+/* Ceiling Fan Rotation */
+.sc-cfan-blades { transform-origin: 0 0; }
+.is-fan .sc-cfan-blades { animation: scFanSpin 0.85s linear infinite; }
+
+/* Sound Waves */
+.sc-sound path { fill: none; stroke: #38bdf8; stroke-width: 1.8; stroke-linecap: round; opacity: 0; }
+.is-media .sc-sound path { opacity: 0.9; animation: scSoundPulse 1.4s ease-out infinite; }
+.is-media .sc-sound .sw2 { animation-delay: -0.5s; }
+
+/* Bathroom Steam */
+.sc-steam path { fill: none; stroke: rgba(148, 163, 184, 0.55); stroke-width: 2; stroke-linecap: round; opacity: 0; }
+.is-humid .sc-steam path { opacity: 0.7; animation: scWaveRise 2.8s ease-in-out infinite; }
+.is-humid .sc-steam .st2 { animation-delay: -0.9s; }
+.is-humid .sc-steam .st3 { animation-delay: -1.8s; }
+
+/* Presence Floor Radar */
+.sc-radar { fill: none; stroke: #34d399; stroke-width: 1.3; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.sc-radar-core { fill: #34d399; opacity: 0; }
+.is-occupied .sc-radar-core { opacity: 0.9; filter: drop-shadow(0 0 6px #34d399); }
+.is-occupied .sc-radar { animation: scRadarPulse 2.8s cubic-bezier(.16, 1, .3, 1) infinite; }
+.is-occupied .sc-radar.r2 { animation-delay: 1.4s; }
+
+/* Outdoor Sky, Sun/Moon & Rain */
+.sc-star { fill: #fef3c7; opacity: 0; transition: opacity .8s; }
+.env-night .sc-star { opacity: 1; animation: scTwinkle 3.5s ease-in-out infinite; }
+.sc-star.s2 { animation-delay: -1.1s; }
+.sc-star.s3 { animation-delay: -2.2s; }
+.sc-moon-orb { opacity: 0; transition: opacity .8s; }
+.env-night .sc-moon-orb { opacity: 1; }
+.sc-sun-orb { opacity: 0; transition: opacity .8s; }
+.env-day .sc-sun-orb, .env-dawn .sc-sun-orb, .env-golden .sc-sun-orb { opacity: 0.92; }
+.sc-cloud-fill { fill: rgba(226, 232, 240, 0.22); }
+.sc-cloud.c1 { animation: scDrift 16s ease-in-out infinite; }
+.sc-cloud.c2 { animation: scDrift 22s ease-in-out infinite reverse; }
+.sc-ground { fill: #0d1726; }
+.sc-out-win { fill: rgba(251, 191, 36, 0.55); filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.5)); }
+.sc-out-lamp { opacity: 0; transition: opacity .6s; }
+.is-lit .sc-out-lamp { opacity: calc(0.35 + var(--level) * 0.65); }
+.sc-rain line { stroke: #7dd3fc; stroke-width: 1.3; stroke-linecap: round; opacity: 0; }
+.is-rain .sc-rain line, .is-env-rain .sc-rain line { opacity: 0.7; animation: scRainFall 1.1s linear infinite; }
+.is-rain .sc-rain .r2, .is-env-rain .sc-rain .r2 { animation-delay: -0.3s; }
+.is-rain .sc-rain .r3, .is-env-rain .sc-rain .r3 { animation-delay: -0.6s; }
+.is-rain .sc-rain .r4, .is-env-rain .sc-rain .r4 { animation-delay: -0.85s; }
+
+@keyframes scConeBreathe { 0%, 100% { filter: brightness(0.95); } 50% { filter: brightness(1.08); } }
+@keyframes scDashFlow { to { stroke-dashoffset: -44; } }
+@keyframes scWaveRise { 0% { transform: translateY(6px); opacity: 0; } 35% { opacity: 0.9; } 100% { transform: translateY(-15px); opacity: 0; } }
+@keyframes scLouverPulse { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+@keyframes scTvFlicker { 0%, 100% { opacity: 0.86; } 50% { opacity: 1; } }
+@keyframes scAmbiBreathe { 0%, 100% { opacity: 0.68; transform: scale(0.97); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes scHearthPulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.88; } }
+@keyframes scWinRain { 0% { transform: translate(2px, -6px); opacity: 0; } 25% { opacity: 0.78; } 100% { transform: translate(-4px, 14px); opacity: 0; } }
+@keyframes scTvBars { 0%, 100% { transform: scaleX(0.75); } 50% { transform: scaleX(1.1); } }
+@keyframes scFlameDance { 0%, 100% { transform: scaleY(0.9) skewX(-3deg); } 50% { transform: scaleY(1.16) skewX(3deg); } }
+@keyframes scSpin { to { transform: rotate(360deg); } }
+@keyframes scPrintMove { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(14px); } }
+@keyframes scFanSpin { 0% { transform: translate(160px, 28px) scaleX(1); } 50% { transform: translate(160px, 28px) scaleX(0.18); } 100% { transform: translate(160px, 28px) scaleX(1); } }
+@keyframes scSoundPulse { 0% { transform: scale(0.85); opacity: 0.9; } 100% { transform: scale(1.22); opacity: 0; } }
+@keyframes scRadarPulse { 0% { transform: scale(0.35); opacity: 0.85; } 100% { transform: scale(1.7); opacity: 0; } }
+@keyframes scTwinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }
+@keyframes scDrift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(16px); } }
+@keyframes scRainFall { 0% { transform: translate(0, -8px); opacity: 0; } 20% { opacity: 0.75; } 100% { transform: translate(-8px, 26px); opacity: 0; } }
+
+/* Shared Scoped SVG Machine Animations (miniature dioramas + Hvidevarer Studio tab) */
+:is(.sc-mini-slot, .ap-studio-visual) .drum-group { transform-origin: 76px 108px; }
+:is(.sc-mini-slot, .ap-studio-visual) .drum-spin { animation: apSpin 3.0s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .drum-spin-fast { animation: apSpin 0.45s linear infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .drum-spin-slow { animation: apSpin 7.0s ease-in-out infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .cabinet-vibe { transform-origin: 76px 95px; animation: apVibe 0.22s linear infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .wave-front { animation: apWave 2.1s linear infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .wave-back { animation: apWaveRev 3.0s linear infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .b1 { animation: apBubble 1.9s ease-in infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .b2 { animation: apBubble 2.4s ease-in 0.5s infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .b3 { animation: apBubble 2.1s ease-in 1.0s infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .b4 { animation: apBubble 2.7s ease-in 0.25s infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .air1 { stroke-dasharray: 28 22; animation: apFlow 1.35s linear infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .air2 { stroke-dasharray: 32 22; animation: apFlow 1.15s linear 0.3s infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .air3 { stroke-dasharray: 28 22; animation: apFlow 1.5s linear 0.6s infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .spray-arm { transform-origin: 76px 141.5px; animation: apSprayRock 0.95s ease-in-out infinite alternate; }
+:is(.sc-mini-slot, .ap-studio-visual) .jet1 { animation: apJet 0.7s linear infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .jet2 { animation: apJet 0.85s linear 0.2s infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .jet3 { animation: apJet 0.75s linear 0.4s infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .st1 { stroke-dasharray: 36 28; animation: apFlow 2.5s linear infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .st2 { stroke-dasharray: 42 28; animation: apFlow 2.1s linear 0.4s infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .st3 { stroke-dasharray: 34 28; animation: apFlow 2.7s linear 0.8s infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .heat-pulse { animation: apPulse 2.2s ease-in-out infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .pulse-dot { animation: apPulse 1.6s ease-in-out infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .sp1 { transform-origin: 24px 26px; animation: apTwinkle 2.2s ease-in-out infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .sp2 { transform-origin: 128px 32px; animation: apTwinkle 2.6s ease-in-out 0.7s infinite; }
+:is(.sc-mini-slot, .ap-studio-visual) .sp3 { transform-origin: 123px 147px; animation: apTwinkle 2.4s ease-in-out 1.3s infinite; }
+
+@keyframes apSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes apVibe { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(0.7px, -0.4px); } 50% { transform: translate(-0.7px, 0.4px); } 75% { transform: translate(0.5px, 0.4px); } }
+@keyframes apWave { from { transform: translateX(0); } to { transform: translateX(-40px); } }
+@keyframes apWaveRev { from { transform: translateX(-36px); } to { transform: translateX(0); } }
+@keyframes apBubble { 0% { transform: translateY(0) scale(0.7); opacity: 0; } 22% { opacity: 0.85; } 80% { opacity: 0.55; } 100% { transform: translateY(-34px) scale(1.18); opacity: 0; } }
+@keyframes apFlow { from { stroke-dashoffset: 56; opacity: 0.35; } 50% { opacity: 0.95; } to { stroke-dashoffset: 0; opacity: 0.35; } }
+@keyframes apSprayRock { from { transform: scaleX(0.78); } to { transform: scaleX(1.06); } }
+@keyframes apJet { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 26; } }
+@keyframes apPulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes apTwinkle { 0%, 100% { opacity: 0.25; transform: scale(0.72); } 50% { opacity: 1; transform: scale(1.16); } }
+`;
+var CARD_STYLE = `
+:host {
+  display: block;
+  container: roomstudio / inline-size;
+  contain: layout style;
+  overflow-anchor: none;
+  overflow-x: clip;
+  color: var(--primary-text-color, #f4f2ed);
+  font-family: var(--paper-font-body1_-_font-family, Inter, -apple-system, BlinkMacSystemFont, sans-serif);
+  --cyan: var(--lux-accent, #d8b77a);
+  --gold: #e6c88e;
+  --ok: #5ec299;
+  --heat: #e59555;
+  --cool: #7cb8d9;
+  --warn: #e2a94b;
+  --bad: #d97373;
+  --ink: var(--primary-text-color, #f4f2ed);
+  --muted: var(--secondary-text-color, rgba(226, 224, 218, 0.62));
+  --surface: var(--dashboard-card-bg, var(--ha-card-background, var(--card-background-color, #0f1117)));
+  --hair: color-mix(in srgb, var(--ink) 10%, transparent);
+  --glass: color-mix(in srgb, var(--ink) 3.5%, var(--surface));
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --spring: cubic-bezier(.22, 1.15, .36, 1);
+}
+* { box-sizing: border-box; }
+${SHARED_SCENE_CSS}
+
+.shell {
+  position: relative;
+  overflow: hidden;
+  overflow-anchor: none;
+  padding: 26px 26px 24px;
+  border-radius: 26px;
+  border: 1px solid var(--hair);
+  background:
+    radial-gradient(65% 42% at 8% -12%, color-mix(in srgb, var(--cyan) 9%, transparent), transparent 62%),
+    radial-gradient(50% 36% at 94% -8%, color-mix(in srgb, var(--cool) 6%, transparent), transparent 58%),
+    var(--surface);
+  box-shadow: 0 28px 64px -32px rgba(0, 0, 0, 0.56), inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+/* Refined Executive Top Bar */
+.top {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--hair);
+}
+.head-left { min-width: 0; }
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--cyan);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.pulse-dot {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.pulse-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: rsPing 3.2s ease-out infinite;
+}
+h1 {
+  margin: 6px 0 4px;
+  font-size: clamp(25px, 2.5vw, 33px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
+}
+.sub { color: var(--muted); font-size: 13px; font-weight: 450; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Unified Instrument Bar (replaces scattered bubble buttons) */
+.hud-strip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0;
+  padding: 4px;
+  border-radius: 16px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+}
+.hud-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 44px;
+  padding: 0 13px 0 10px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: default;
+  transition: background .22s var(--ease), border-color .22s var(--ease), color .22s var(--ease);
+}
+.hud-pill + .hud-pill::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 1px;
+  background: var(--hair);
+}
+.hud-pill.sel::before, .hud-pill.sel + .hud-pill::before { opacity: 0; }
+.hud-pill[data-filter] { cursor: pointer; }
+.hud-pill[data-filter]:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.hud-pill .hi {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--cyan) 12%, transparent);
+  color: var(--cyan);
+}
+.hud-pill .hi ha-icon { --mdc-icon-size: 15px; }
+.hud-pill b { display: block; font-size: 14.5px; font-weight: 650; line-height: 1.08; font-variant-numeric: tabular-nums; letter-spacing: -0.015em; }
+.hud-pill small { display: block; font-size: 8.5px; font-weight: 700; letter-spacing: 0.11em; text-transform: uppercase; color: var(--muted); }
+.hud-pill.zero { opacity: 0.45; }
+.hud-pill.hot .hi { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.hud-pill.hot b { color: var(--warn); }
+.hud-pill.sel {
+  border-color: color-mix(in srgb, var(--cyan) 55%, transparent);
+  background: color-mix(in srgb, var(--cyan) 13%, transparent);
+}
+.hud-pill.sel .hi { background: var(--cyan); color: #111318; }
+
+@keyframes rsDrain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+.alloff-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  margin-left: 6px;
+  padding: 0 13px;
+  border-radius: 12px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .22s var(--ease);
+}
+.alloff-btn:hover { border-color: color-mix(in srgb, var(--cyan) 45%, var(--hair)); }
+.alloff-btn.armed { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 15%, transparent); color: var(--bad); }
+.alloff-btn.armed::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--bad);
+  opacity: 0.9;
+  transform-origin: left;
+  animation: rsDrain 4000ms linear forwards;
+  pointer-events: none;
+}
+.alloff-btn.hidden { display: none; }
+
+/* Living Diorama Room Grid */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  gap: 16px;
+  overflow-anchor: none;
+}
+
+.dcard {
+  --lrgb: 255, 206, 134;
+  --level: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 20px;
+  border: 1px solid var(--hair);
+  background: var(--glass);
+  box-shadow: 0 16px 38px -26px rgba(0, 0, 0, 0.52), inset 0 1px 0 color-mix(in srgb, var(--ink) 7%, transparent);
+  overflow: hidden;
+  overflow-anchor: none;
+  contain: layout style paint;
+  cursor: pointer;
+  outline: none;
+  transition: transform .3s var(--ease), border-color .3s, box-shadow .3s, opacity .3s, filter .3s;
+  -webkit-tap-highlight-color: transparent;
+}
+.dcard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--ink) 7%, transparent), transparent 62%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .35s;
+}
+@media (hover: hover) {
+  .dcard:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, var(--cyan) 42%, var(--hair));
+    box-shadow: 0 24px 48px -26px rgba(0, 0, 0, 0.65);
+  }
+  .dcard:hover::after { opacity: 1; }
+}
+.dcard.is-lit {
+  border-color: color-mix(in srgb, rgb(var(--lrgb)) calc(18% + var(--level) * 20%), var(--hair));
+}
+/* Subtle Nordic Champagne Perimeter Presence Glow (calm, non-sci-fi) */
+.dcard.is-occupied:not(.is-alarm):not(.is-open) {
+  border-color: color-mix(in srgb, var(--cyan) 44%, var(--hair));
+  box-shadow:
+    0 16px 38px -24px rgba(0, 0, 0, 0.56),
+    0 0 0 1px color-mix(in srgb, var(--cyan) 16%, transparent),
+    0 0 26px -14px color-mix(in srgb, var(--cyan) 48%, transparent);
+}
+.dcard.is-open:not(.is-alarm) { border-color: color-mix(in srgb, var(--warn) 46%, var(--hair)); }
+.dcard.is-alarm { border-color: color-mix(in srgb, var(--bad) 52%, var(--hair)); }
+.grid[data-filter] .dcard:not(.match) { opacity: 0.2; filter: saturate(0.2); transform: scale(0.98); }
+
+/* Stage Viewport (Architectural Room Scene) */
+.stage {
+  position: relative;
+  flex: 0 0 142px;
+  height: 142px;
+  width: 100%;
+  overflow: hidden;
+  contain: strict;
+  background: #10131a;
+}
+.stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(58% 64% at 96% 6%, rgba(8, 10, 15, 0.62), transparent 68%);
+  pointer-events: none;
+}
+.stage .diorama-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* Unobstructed Gallery Diorama \u2014 Only Floating Temperature Readout in Top-Right */
+.stage-overlay-top {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+/* Clean Floating Temperature Readout (no heavy dark box!) */
+.stage-temp {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: #f6f4ef;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+}
+.stage-temp b {
+  font-size: 24px;
+  font-weight: 450;
+  line-height: 0.96;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.stage-temp small {
+  margin-top: 3px;
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(244, 242, 237, 0.72);
+  white-space: nowrap;
+}
+
+/* Clean Card Footer (Airy Hierarchy, No Nested Boxes) */
+.foot {
+  padding: 13px 15px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+}
+.foot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.foot-ident { min-width: 0; }
+.fname {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.fname-txt {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-dot {
+  display: none;
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: rsLiveDot 2.8s ease-out infinite;
+}
+.dcard.is-occupied .live-dot { display: inline-block; background: var(--ok); }
+.dcard.is-open .live-dot { display: inline-block; background: var(--warn); }
+.dcard.is-alarm .live-dot { display: inline-block; background: var(--bad); animation-duration: 1.4s; }
+@keyframes rsLiveDot {
+  0% { box-shadow: 0 0 0 0 currentColor; opacity: 1; }
+  65% { box-shadow: 0 0 0 5px transparent; opacity: 0.9; }
+  100% { box-shadow: 0 0 0 0 transparent; opacity: 1; }
+}
+.fsub {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 450;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fsub.live { color: var(--ok); }
+.fsub.warn { color: var(--warn); }
+.fsub.danger { color: var(--bad); }
+.fsub.heat { color: var(--heat); }
+.fsub.cool { color: var(--cool); }
+
+.foot-icons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+.micro-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 23px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.micro-tag ha-icon { --mdc-icon-size: 12px; }
+.micro-tag.heat { color: var(--heat); border-color: color-mix(in srgb, var(--heat) 34%, transparent); }
+.micro-tag.cool { color: var(--cool); border-color: color-mix(in srgb, var(--cool) 34%, transparent); }
+.micro-tag.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 38%, transparent); }
+.micro-tag.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.ncell.ok b { color: var(--ok); }
+.ncell.danger b { color: var(--bad); }
+
+/* Refined Now Playing Line + Clean Borderless Telemetry Strip */
+.tv-now {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tv-color, var(--cyan)) 9%, transparent);
+  border-left: 2px solid var(--tv-color, var(--cyan));
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--ink);
+  min-width: 0;
+}
+.tv-now.hide { display: none; }
+.tv-now .tvdot { width: 5px; height: 5px; border-radius: 50%; flex: 0 0 5px; background: var(--tv-color, var(--cyan)); }
+.tv-now .tvtxt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.nerd-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 0;
+  padding-top: 9px;
+  border-top: 1px solid var(--hair);
+}
+.nerd-row:empty { display: none; }
+.ncell {
+  position: relative;
+  min-width: 0;
+  padding: 0 8px 6px 0;
+}
+.ncell + .ncell {
+  padding-left: 10px;
+  padding-right: 0;
+  border-left: 1px solid var(--hair);
+}
+.ncell small { display: block; font-size: 8.5px; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.ncell b { display: block; margin-top: 2px; font-size: 12px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.ncell.heat b { color: var(--heat); }
+.ncell.cool b { color: var(--cool); }
+.ncell.warn b { color: var(--warn); }
+.ncell .nbar { display: block; margin-top: 5px; height: 2px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 9%, transparent); overflow: hidden; }
+.ncell .nbar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cyan), var(--heat)); transition: width .5s var(--ease); }
+
+/* Refined Tactile Dimmer + AC Button */
+.bar-row { display: flex; align-items: center; gap: 7px; margin-top: auto; }
+.dimmer {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+  color: var(--ink);
+  overflow: hidden;
+  user-select: none;
+  touch-action: pan-y;
+  cursor: pointer;
+  transition: border-color .25s, transform .18s var(--ease);
+}
+.dimmer.on { border-color: rgba(var(--lrgb), 0.45); background: rgba(var(--lrgb), 0.08); }
+.dimmer.dragging { transform: scale(1.015); border-color: rgba(var(--lrgb), 0.8); }
+.dimmer.armed {
+  border-color: color-mix(in srgb, var(--warn) 78%, transparent);
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 24%, transparent);
+}
+.dimmer.armed::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--warn);
+  transform-origin: left;
+  animation: rsDrain 4000ms linear forwards;
+  pointer-events: none;
+  z-index: 2;
+}
+.dimmer-fill {
+  position: absolute;
+  inset: 0;
+  width: calc(var(--level) * 100%);
+  background: linear-gradient(90deg, rgba(var(--lrgb), 0.14), rgba(var(--lrgb), 0.36));
+  opacity: 0;
+  transition: width .3s var(--ease), opacity .25s;
+  pointer-events: none;
+}
+.dimmer.dragging .dimmer-fill { transition: none; }
+.dimmer.on .dimmer-fill { opacity: 1; }
+.dimmer.armed .dimmer-fill { opacity: 0.12; }
+.dimmer ha-icon, .dimmer .dl, .dimmer .dv { position: relative; z-index: 1; }
+.dimmer ha-icon { --mdc-icon-size: 15px; flex: 0 0 auto; color: var(--muted); }
+.dimmer.on ha-icon { color: rgb(var(--lrgb)); }
+.dimmer.armed ha-icon { color: var(--warn); }
+.dimmer .dl { font-size: 11.5px; font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dimmer.armed .dl { color: var(--ink); font-weight: 700; }
+.dimmer .dv { margin-left: auto; flex: 0 0 auto; font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--muted); }
+.dimmer.on .dv { color: var(--ink); }
+.dimmer.armed .dv { color: var(--warn); font-weight: 750; }
+
+.qbtn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+  color: var(--muted);
+  cursor: pointer;
+  transition: all .2s var(--ease);
+}
+.qbtn ha-icon { --mdc-icon-size: 17px; }
+.qbtn:hover { color: var(--ink); border-color: color-mix(in srgb, var(--cyan) 50%, var(--hair)); }
+.qbtn:active { transform: scale(0.9); }
+.qbtn.on { border-color: color-mix(in srgb, var(--cyan) 55%, transparent); background: color-mix(in srgb, var(--cyan) 15%, transparent); color: var(--cyan); }
+.qbtn.on.heat { border-color: color-mix(in srgb, var(--heat) 60%, transparent); background: color-mix(in srgb, var(--heat) 16%, transparent); color: var(--heat); }
+
+/* Responsive */
+@container roomstudio (max-width: 1260px) { .grid { grid-template-columns: repeat(min(var(--cols, 4), 3), minmax(0, 1fr)); } }
+@container roomstudio (max-width: 900px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container roomstudio (max-width: 620px) {
+  .shell { padding: 14px; border-radius: 22px; }
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stage { flex: 0 0 116px; height: 116px; }
+  .stage-temp b { font-size: 18px; }
+  .foot { padding: 10px; gap: 8px; }
+  .fname { font-size: 14.5px; }
+  .micro-tag { display: none; }
+  .dimmer .dl { display: none; }
+  .hud-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 4px; }
+  .hud-pill { padding: 0 8px; height: 42px; }
+  .hud-pill + .hud-pill::before { display: none; }
+  .alloff-btn { margin-left: 0; grid-column: 1 / -1; justify-content: center; }
+}
+@container roomstudio (max-width: 320px) { .grid { grid-template-columns: 1fr; } }
+@keyframes rsPing { 0% { transform: scale(1); opacity: .75; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+:host([data-paused]) *, :host([data-paused]) *::before, :host([data-paused]) *::after,
+:host([data-edit-mode]) *, :host([data-edit-mode]) *::before, :host([data-edit-mode]) *::after { animation-play-state: paused !important; transition: none !important; }
+`;
+var MODAL_STYLE = `
+:host {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  contain: strict;
+  z-index: 9999;
+  display: none;
+  font-family: var(--paper-font-body1_-_font-family, Inter, -apple-system, BlinkMacSystemFont, sans-serif);
+  color: var(--primary-text-color, #f4f2ed);
+  --cyan: var(--lux-accent, #d8b77a);
+  --gold: #e6c88e;
+  --ok: #5ec299;
+  --heat: #e59555;
+  --cool: #7cb8d9;
+  --warn: #e2a94b;
+  --bad: #d97373;
+  --ink: var(--primary-text-color, #f4f2ed);
+  --muted: var(--secondary-text-color, rgba(226, 224, 218, 0.62));
+  --surface: var(--card-background-color, #101218);
+  --hair: color-mix(in srgb, var(--ink) 10%, transparent);
+  --tile: color-mix(in srgb, var(--ink) 3.8%, transparent);
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --spring: cubic-bezier(.22, 1.15, .36, 1);
+}
+:host([open]) { display: block; }
+* { box-sizing: border-box; }
+${SHARED_SCENE_CSS}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  overscroll-behavior: none;
+  touch-action: none;
+  background: rgba(6, 7, 11, 0.72);
+  backdrop-filter: blur(22px) saturate(1.2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
+  opacity: 0;
+  transition: opacity .28s var(--ease);
+}
+:host([visible]) .backdrop { opacity: 1; }
+
+.deck {
+  --lrgb: 255, 206, 134;
+  --level: 0;
+  position: relative;
+  width: min(960px, 100%);
+  height: min(760px, 86dvh);
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 26px;
+  border: 1px solid var(--hair);
+  background: var(--surface);
+  box-shadow: 0 42px 110px rgba(0, 0, 0, 0.72), inset 0 1px 0 color-mix(in srgb, var(--ink) 9%, transparent);
+  overflow: hidden;
+  overflow-anchor: none;
+  transform: translateY(20px) scale(0.97);
+  opacity: 0;
+  transition: transform .36s var(--ease), opacity .26s var(--ease);
+}
+:host([visible]) .deck { transform: translateY(0) scale(1); opacity: 1; }
+.deck.switching .deck-body { animation: rsSlide .28s var(--ease); }
+
+.drag-handle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 28px;
+  padding: 10px 0 6px;
+  flex: 0 0 auto;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.drag-handle::before {
+  content: "";
+  width: 44px;
+  height: 4px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ink) 32%, transparent);
+  transition: width .18s var(--ease), background .18s;
+}
+.drag-handle.dragging { cursor: grabbing; }
+.drag-handle.dragging::before { width: 58px; background: var(--cyan); }
+
+/* Top Room Switcher + Close */
+.deck-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--hair);
+  flex: 0 0 auto;
+}
+.ribbon { display: flex; gap: 6px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+.ribbon::-webkit-scrollbar { display: none; }
+.rpill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 31px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 1px solid var(--hair);
+  background: var(--tile);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .22s var(--ease);
+}
+.rpill ha-icon { --mdc-icon-size: 14px; }
+.rpill .rdot { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); display: none; }
+.rpill.occ .rdot { display: inline-block; }
+.rpill.active {
+  border-color: color-mix(in srgb, var(--cyan) 58%, transparent);
+  background: color-mix(in srgb, var(--cyan) 14%, transparent);
+  color: var(--ink);
+}
+.close-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 11px;
+  border: 1px solid var(--hair);
+  background: var(--tile);
+  color: var(--ink);
+  cursor: pointer;
+}
+.close-btn:hover { border-color: var(--cyan); }
+
+/* Live Interactive Architectural Showcase at Top of Modal */
+.hero-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 368px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  padding: 16px 20px;
+  flex: 0 0 auto;
+  contain: layout style;
+  border-bottom: 1px solid var(--hair);
+  background:
+    radial-gradient(48% 120% at 18% 50%, rgba(var(--lrgb), calc(0.10 * var(--level, 0.25))), transparent 70%),
+    radial-gradient(50% 90% at 92% 0%, color-mix(in srgb, var(--cyan) 7%, transparent), transparent 65%),
+    var(--surface);
+}
+.hero-scene {
+  position: relative;
+  width: 100%;
+  height: 170px;
+  border-radius: 16px;
+  overflow: hidden;
+  contain: strict;
+  border: 1px solid var(--hair);
+  background: #10131a;
+  box-shadow: 0 16px 36px -18px rgba(0, 0, 0, 0.65);
+}
+.hero-scene .diorama-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.hero-hud {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  color: var(--ink);
+}
+.hero-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.hero-title { min-width: 0; flex: 1; }
+.hero-title h2 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.06; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-insight {
+  margin-top: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--ink) 86%, transparent);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hero-sub {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.3;
+  min-height: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-right { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.hero-metric {
+  text-align: right;
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: var(--tile);
+  border: 1px solid var(--hair);
+}
+.hero-metric b { display: block; font-size: 30px; font-weight: 350; letter-spacing: -0.05em; line-height: 0.95; font-variant-numeric: tabular-nums; }
+.hero-metric small { display: block; margin-top: 3px; font-size: 10.5px; color: var(--muted); }
+@keyframes rsDrain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.master-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--hair);
+  background: var(--tile);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all .22s var(--ease);
+}
+.master-btn.on { border-color: rgba(var(--lrgb), 0.85); background: rgba(var(--lrgb), 0.24); box-shadow: 0 0 24px -4px rgba(var(--lrgb), 0.6); }
+.master-btn.armed {
+  border-color: color-mix(in srgb, var(--warn) 82%, transparent);
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  color: var(--ink);
+  box-shadow: 0 0 18px -4px color-mix(in srgb, var(--warn) 55%, transparent);
+}
+.master-btn.armed ha-icon { color: var(--warn); }
+.master-btn.armed::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--warn);
+  transform-origin: left;
+  animation: rsDrain 4000ms linear forwards;
+  pointer-events: none;
+}
+
+.hero-pills {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  contain: layout style;
+}
+.hero-pills::-webkit-scrollbar { display: none; }
+.hpill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 99px;
+  background: var(--tile);
+  border: 1px solid var(--hair);
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.hpill ha-icon { --mdc-icon-size: 13px; color: var(--cyan); }
+.hpill.heat ha-icon { color: var(--heat); }
+.hpill.ok ha-icon { color: var(--ok); }
+.hpill.warn { border-color: color-mix(in srgb, var(--warn) 55%, transparent); color: var(--warn); }
+.hpill.tv { border-color: color-mix(in srgb, var(--tv-color, var(--cyan)) 55%, transparent); color: var(--ink); }
+
+/* Animated Command Tabs */
+.tabs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--hair);
+  flex: 0 0 auto;
+}
+.tabs { display: flex; gap: 18px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 13px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color .2s;
+}
+.tab ha-icon { --mdc-icon-size: 16px; }
+.tab:hover { color: var(--ink); }
+.tab.active { color: var(--cyan); }
+.tab.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--cyan);
+}
+.tbadge { padding: 1px 6px; border-radius: 99px; font-size: 10px; font-weight: 700; background: color-mix(in srgb, var(--cyan) 20%, transparent); color: var(--cyan); }
+.tbadge.warn { background: color-mix(in srgb, var(--warn) 24%, transparent); color: var(--warn); }
+
+.nav-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 99px;
+  border: 1px solid var(--hair);
+  background: var(--tile);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.nav-chip:hover { border-color: var(--cyan); color: var(--cyan); }
+.nav-chip ha-icon { --mdc-icon-size: 14px; }
+
+/* Scrollable Nerdy Engineering Workspace */
+.deck-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+  padding: 20px 22px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overscroll-behavior: contain;
+}
+.sec-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 10px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sec-title span:last-child { color: var(--cyan); }
+
+/* Animated Thermal Flow Conduit Diagram */
+.panel {
+  padding: 16px;
+  border-radius: 20px;
+  border: 1px solid var(--hair);
+  background: var(--tile);
+}
+.tflow-svg { width: 100%; height: 116px; display: block; }
+.tf-box { fill: color-mix(in srgb, var(--ink) 4%, var(--surface)); stroke: var(--hair); stroke-width: 1.2; }
+.tf-node.on .tf-box { stroke: color-mix(in srgb, var(--heat) 55%, transparent); }
+.tf-node.core.on .tf-box { stroke: color-mix(in srgb, var(--cyan) 55%, transparent); }
+.tf-lbl { font-size: 9px; font-weight: 750; letter-spacing: 0.14em; fill: var(--muted); }
+.tf-val { font-size: 12px; font-weight: 700; fill: var(--ink); }
+.tf-big { font-size: 23px; font-weight: 350; fill: var(--ink); }
+.tf-sub { font-size: 10px; fill: var(--muted); }
+.tf-pipe { fill: none; stroke: var(--hair); stroke-width: 2.5; }
+.tf-pipe.active { stroke: color-mix(in srgb, var(--ink) 16%, transparent); }
+.tf-pulse { fill: none; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 10 18; animation: scDashFlow 1.1s linear infinite; }
+.tf-pulse.heat { stroke: var(--heat); filter: drop-shadow(0 0 6px var(--heat)); }
+.tf-pulse.cool { stroke: var(--cool); filter: drop-shadow(0 0 6px var(--cool)); }
+
+/* AC Wind-Tunnel Stage */
+.ac-stage {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  padding: 18px;
+  border-radius: 22px;
+  border: 1px solid color-mix(in srgb, var(--cyan) 24%, var(--hair));
+  background: radial-gradient(65% 80% at 18% 30%, rgba(56, 189, 248, 0.10), transparent 72%), var(--tile);
+}
+.ac-stage.tone-heat { border-color: color-mix(in srgb, var(--heat) 44%, var(--hair)); background: radial-gradient(65% 80% at 18% 30%, rgba(251, 146, 60, 0.15), transparent 72%), var(--tile); }
+.ac-tunnel { --ac-c: var(--cyan); position: relative; width: 210px; height: 132px; margin: 0 auto; }
+.ac-tunnel.tone-heat { --ac-c: var(--heat); }
+.ac-tunnel.off { --ac-c: var(--muted); }
+.ac-unit {
+  position: relative;
+  width: 210px;
+  height: 70px;
+  border-radius: 14px 14px 20px 20px;
+  border: 1.5px solid color-mix(in srgb, var(--ac-c) 45%, var(--hair));
+  background: linear-gradient(168deg, color-mix(in srgb, var(--ink) 13%, var(--surface)), color-mix(in srgb, #000 28%, var(--surface)));
+  box-shadow: 0 18px 34px -14px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+.ac-unit-gloss { position: absolute; inset: 0; background: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.1) 46%, transparent 64%); }
+.ac-unit-tag { position: absolute; left: 14px; top: 12px; font-size: 7.5px; font-weight: 800; letter-spacing: 0.2em; color: var(--muted); }
+.ac-unit-led { position: absolute; right: 14px; top: 10px; font-size: 14px; font-weight: 800; color: var(--ac-c); text-shadow: 0 0 12px var(--ac-c); font-variant-numeric: tabular-nums; }
+.ac-unit-slats { position: absolute; left: 14px; right: 14px; bottom: 16px; display: flex; gap: 4px; }
+.ac-unit-slats i { flex: 1; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--ac-c) 45%, transparent); }
+.ac-unit-flap { position: absolute; left: 16px; right: 16px; bottom: 6px; height: 4px; border-radius: 4px; background: var(--ac-c); opacity: 0.25; }
+.ac-tunnel.active .ac-unit-flap { opacity: 0.95; box-shadow: 0 2px 12px var(--ac-c); animation: acFlap 3s ease-in-out infinite; }
+.ac-jets { position: relative; height: 58px; width: 196px; margin: 2px auto 0; overflow: hidden; }
+.ac-jets span {
+  display: none;
+  position: absolute;
+  top: 0;
+  width: 2.2px;
+  height: 30px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, var(--ac-c), transparent);
+  animation: acJet 1.6s ease-out infinite;
+}
+.ac-tunnel.active .ac-jets span { display: block; }
+.ac-tunnel.fast .ac-jets span { animation-duration: 0.95s; }
+.ac-tunnel.slow .ac-jets span { animation-duration: 2.4s; }
+.ac-jets .j1 { left: 10%; } .ac-jets .j2 { left: 23%; animation-delay: -0.3s; height: 36px; }
+.ac-jets .j3 { left: 37%; animation-delay: -0.6s; height: 40px; } .ac-jets .j4 { left: 50%; animation-delay: -0.9s; height: 42px; }
+.ac-jets .j5 { left: 63%; animation-delay: -1.2s; height: 38px; } .ac-jets .j6 { left: 77%; animation-delay: -0.45s; height: 34px; }
+.ac-jets .j7 { left: 90%; animation-delay: -0.75s; }
+
+/* Controls, Modes, KPIs, Lights, Dial, Charts */
+.ac-sp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ac-sp-val { font-size: 38px; font-weight: 350; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.ac-sp-meta { font-size: 11.5px; color: var(--muted); }
+.ac-modes, .profiles { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 35px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid var(--hair);
+  background: var(--tile);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .2s var(--ease);
+}
+.pill-btn ha-icon { --mdc-icon-size: 15px; color: var(--muted); }
+.pill-btn:hover { border-color: color-mix(in srgb, var(--cyan) 50%, var(--hair)); }
+.pill-btn.active { border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 18%, transparent); color: var(--ink); }
+.pill-btn.active ha-icon { color: var(--cyan); }
+.pill-btn.active.heat { border-color: var(--heat); background: color-mix(in srgb, var(--heat) 18%, transparent); color: var(--heat); }
+.pill-btn.active.heat ha-icon { color: var(--heat); }
+
+.kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); gap: 9px; }
+.kpi-card { padding: 11px 12px; border-radius: 15px; border: 1px solid var(--hair); background: var(--tile); }
+.kpi-card small { display: block; font-size: 9.5px; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.kpi-card b { display: block; margin-top: 4px; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi-card .ksub { margin-top: 2px; font-size: 10.5px; color: var(--muted); }
+
+.bar-track { height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; margin-top: 8px; }
+.bar-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cyan), var(--heat)); transition: width .5s var(--ease); }
+.bar-fill.ok { background: linear-gradient(90deg, var(--ok), var(--cyan)); }
+.bar-fill.danger { background: var(--bad); }
+
+.lights-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; align-items: start; }
+.lrow {
+  --rgb: 255, 206, 134;
+  --pct: 0;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 58px;
+  padding: 9px 11px;
+  border-radius: 16px;
+  border: 1px solid var(--hair);
+  background: var(--tile);
+  overflow: hidden;
+  user-select: none;
+  touch-action: pan-y;
+}
+.lrow.on { border-color: rgba(var(--rgb), 0.62); background: rgba(var(--rgb), 0.10); }
+.lrow-fill { position: absolute; inset: 0; width: calc(var(--pct) * 1%); background: linear-gradient(90deg, rgba(var(--rgb), 0.18), rgba(var(--rgb), 0.46)); opacity: 0; pointer-events: none; transition: width .22s var(--ease), opacity .25s; }
+.lrow.dragging .lrow-fill { transition: none; }
+.lrow.on .lrow-fill { opacity: 1; }
+.lrow-toggle { position: relative; z-index: 2; display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; border-radius: 11px; border: 1px solid var(--hair); background: color-mix(in srgb, var(--surface) 78%, transparent); color: var(--muted); cursor: pointer; }
+.lrow.on .lrow-toggle { border-color: rgba(var(--rgb), 0.78); color: rgb(var(--rgb)); box-shadow: 0 0 14px rgba(var(--rgb), 0.5); }
+.lrow-info { position: relative; z-index: 2; min-width: 0; flex: 1; pointer-events: none; }
+.lrow-name { font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lrow-state { margin-top: 2px; font-size: 11px; color: var(--muted); font-weight: 600; }
+.lrow.on .lrow-state { color: color-mix(in srgb, rgb(var(--rgb)) 65%, var(--ink)); }
+.lrow-more { position: relative; z-index: 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; border: 0; background: transparent; color: var(--muted); cursor: pointer; transition: all .2s; }
+.lrow-more:hover, .lrow-more.open { background: color-mix(in srgb, var(--cyan) 16%, transparent); color: var(--cyan); }
+
+/* Inline Color Temperature & Nordic Mood Studio Drawer inside Popup */
+.lrow-wrap { display: flex; flex-direction: column; gap: 6px; }
+.lrow-studio {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--ink) 2.5%, var(--surface));
+}
+.lrow-studio.open { display: flex; }
+.ls-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.ls-lbl { font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.ls-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.ls-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--hair);
+  background: var(--tile);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .18s var(--ease);
+}
+.ls-chip:hover { border-color: color-mix(in srgb, var(--cyan) 55%, var(--hair)); }
+.ls-chip.active { border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 18%, transparent); }
+.ls-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  background: rgb(var(--sw));
+  cursor: pointer;
+  transition: transform .18s var(--ease), border-color .18s;
+}
+.ls-swatch:hover { transform: scale(1.12); border-color: #fff; }
+.ls-ext {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--hair);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ls-ext:hover { color: var(--ink); border-color: var(--cyan); }
+.ls-ext ha-icon { --mdc-icon-size: 13px; }
+
+.ctrl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(162px, 1fr)); gap: 9px; }
+.ctrl-tile {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--hair);
+  background: var(--tile);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: all .2s var(--ease);
+}
+.ctrl-tile.armed::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--warn);
+  transform-origin: left;
+  animation: rsDrain 4000ms linear forwards;
+  pointer-events: none;
+}
+.ctrl-tile:hover { border-color: color-mix(in srgb, var(--cyan) 50%, var(--hair)); transform: translateY(-1px); }
+.ctrl-tile .ci { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--muted); }
+.ctrl-tile.on { border-color: color-mix(in srgb, var(--cyan) 54%, transparent); background: color-mix(in srgb, var(--cyan) 12%, transparent); }
+.ctrl-tile.on .ci { background: color-mix(in srgb, var(--cyan) 22%, transparent); color: var(--cyan); }
+.ctrl-tile.warn { border-color: color-mix(in srgb, var(--warn) 60%, transparent); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.ctrl-tile.danger { border-color: color-mix(in srgb, var(--bad) 62%, transparent); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.ctrl-meta { min-width: 0; }
+.ctrl-name { font-size: 12px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctrl-val { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+/* Orbital Thermostat Dial & Indeklima */
+.climate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.dial-wrap { position: relative; display: grid; place-items: center; width: 176px; height: 164px; margin: 0 auto 8px; }
+.dial-svg { width: 176px; height: 164px; overflow: visible; }
+.dial-tick { stroke: color-mix(in srgb, var(--ink) 16%, transparent); stroke-width: 1; }
+.dial-tick.maj { stroke: color-mix(in srgb, var(--cyan) 58%, transparent); stroke-width: 1.5; }
+.dial-ring-inner { fill: none; stroke: color-mix(in srgb, var(--ink) 8%, transparent); stroke-width: 1; }
+.dial-track { fill: none; stroke: color-mix(in srgb, var(--ink) 10%, transparent); stroke-width: 8; stroke-linecap: round; }
+.dial-fill { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dasharray .5s var(--ease); }
+.dial-svg.heating .dial-fill { filter: drop-shadow(0 0 6px rgba(229, 149, 85, 0.45)); }
+.dial-needle { fill: #fff; stroke: var(--surface); stroke-width: 2; }
+.dial-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-top: 4px; }
+.dial-cur { font-size: 32px; font-weight: 350; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
+.dial-lbl { font-size: 10.5px; font-weight: 650; color: var(--muted); margin-top: 2px; }
+.dial-lbl.heat { color: var(--heat); }
+.thermo-ctrls { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.step-btn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--hair); background: var(--tile); color: var(--ink); cursor: pointer; }
+.step-btn:hover { border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 15%, transparent); }
+.tgt-readout { text-align: center; min-width: 72px; }
+.tgt-readout b { display: block; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tgt-readout small { font-size: 9px; font-weight: 750; color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; }
+
+.aq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(154px, 1fr)); gap: 9px; }
+.aq-item { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 3%, transparent); border: 1px solid var(--hair); min-width: 0; }
+.aq-ring-box { position: relative; width: 48px; height: 48px; flex: 0 0 48px; display: grid; place-items: center; }
+.aq-ring { width: 48px; height: 48px; }
+.aq-track { fill: none; stroke: color-mix(in srgb, var(--ink) 10%, transparent); stroke-width: 4.5; }
+.aq-fill { fill: none; stroke-width: 4.5; stroke-linecap: round; }
+.aq-ring-val { position: absolute; font-size: 10.5px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.aq-meta { min-width: 0; }
+.aq-meta b { display: block; font-size: 12px; font-weight: 650; }
+.aq-meta small { display: block; font-size: 10.5px; color: var(--muted); line-height: 1.25; }
+
+.pop-chart-box { position: relative; height: 112px; margin-top: 6px; }
+.co2-chart-box { position: relative; height: 128px; margin-top: 8px; border-radius: 10px; overflow: hidden; border: 1px solid var(--hair); }
+.pop-chart-svg { width: 100%; height: 100%; overflow: visible; }
+.co2-svg { overflow: hidden; display: block; }
+.co2-svg .co2-stroke { fill: none; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.co2-svg .co2-tip { fill: var(--surface); stroke-width: 2.4; }
+.co2-svg .co2-thresh { stroke-width: 1; stroke-dasharray: 4 4; }
+.co2-svg .co2-thresh.high { stroke: rgba(224, 108, 117, 0.55); }
+.co2-svg .co2-thresh.mod { stroke: rgba(226, 169, 75, 0.48); }
+.co2-svg .co2-tlabel { font-size: 9px; font-weight: 700; letter-spacing: 0.04em; }
+.co2-svg .co2-tlabel.high { fill: rgba(224, 108, 117, 0.85); }
+.co2-svg .co2-tlabel.mod { fill: rgba(226, 169, 75, 0.82); }
+.co2-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+.co2-verdict.good { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 36%, transparent); }
+.co2-verdict.mod { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); }
+.co2-verdict.high { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent); }
+.co2-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.co2-stat {
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--hair);
+  background: var(--tile);
+}
+.co2-stat small { display: block; font-size: 8.5px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+.co2-stat b { display: block; margin-top: 2px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.co2-stat.good b { color: var(--ok); }
+.co2-stat.mod b { color: var(--warn); }
+.co2-stat.high b { color: var(--bad); }
+.co2-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.co2-dots { display: inline-flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+.co2-dot-item { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.co2-dot-item i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.pop-chart-svg .gridline { stroke: color-mix(in srgb, var(--ink) 8%, transparent); stroke-dasharray: 3 4; }
+.pop-chart-svg .stroke { fill: none; stroke: var(--cyan); stroke-width: 2; stroke-linecap: round; }
+.pop-chart-svg .s0 { stop-color: var(--cyan); stop-opacity: 0.24; }
+.pop-chart-svg .s1 { stop-color: var(--cyan); stop-opacity: 0; }
+.pop-chart-svg .dot-min { fill: var(--cool); }
+.pop-chart-svg .dot-max { fill: var(--heat); }
+.pop-chart-svg .tip { fill: var(--surface); stroke: var(--cyan); stroke-width: 2; }
+.chart-legend { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 6px; }
+
+/* Compact Animated Hvidevarer Studio Cards inside Room Popup */
+.ap-studio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 12px;
+}
+.ap-studio-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 20px;
+  border: 1px solid var(--hair);
+  background:
+    radial-gradient(65% 95% at 14% 50%, color-mix(in srgb, var(--ap-accent, var(--cyan)) 10%, transparent), transparent 68%),
+    var(--tile);
+  transition: border-color .3s var(--ease), box-shadow .3s var(--ease);
+}
+.ap-studio-card.mode-running {
+  border-color: color-mix(in srgb, var(--ap-accent, var(--cyan)) 55%, var(--hair));
+  box-shadow: 0 18px 36px -24px color-mix(in srgb, var(--ap-accent, var(--cyan)) 55%, transparent);
+}
+.ap-studio-card.mode-done {
+  border-color: color-mix(in srgb, var(--ok) 58%, var(--hair));
+  box-shadow: 0 18px 36px -24px color-mix(in srgb, var(--ok) 48%, transparent);
+}
+.ap-studio-card.mode-paused, .ap-studio-card.mode-delay {
+  border-color: color-mix(in srgb, var(--warn) 52%, var(--hair));
+}
+.ap-studio-visual {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 132px;
+  contain: strict;
+  border-radius: 15px;
+  background: radial-gradient(65% 65% at 50% 52%, rgba(255, 255, 255, 0.04), rgba(6, 8, 13, 0.45));
+  border: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+  overflow: hidden;
+}
+.ap-studio-visual .machine-svg { width: 102px; height: 122px; display: block; }
+.ap-studio-info { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.ap-st-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.ap-st-title { min-width: 0; }
+.ap-st-title b { display: block; font-size: 15px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.15; }
+.ap-st-title small { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-st-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 99px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ap-st-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.ap-st-pill.running { color: var(--ap-accent, var(--cyan)); border-color: color-mix(in srgb, var(--ap-accent, var(--cyan)) 48%, transparent); background: color-mix(in srgb, var(--ap-accent, var(--cyan)) 14%, transparent); }
+.ap-st-pill.done { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 48%, transparent); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.ap-st-pill.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 48%, transparent); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.ap-st-prog-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ap-st-prog-name { font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-st-eta { font-size: 13.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.ap-st-eta.done { color: var(--ok); }
+.ap-st-bar { height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 10%, transparent); overflow: hidden; }
+.ap-st-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--ap-accent, var(--cyan)), var(--gold)); transition: width .5s var(--ease); }
+.ap-studio-card.mode-done .ap-st-bar i { background: var(--ok); }
+.ap-st-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--hair);
+}
+.ap-st-m { min-width: 0; padding-right: 6px; }
+.ap-st-m + .ap-st-m { padding-left: 8px; border-left: 1px solid var(--hair); }
+.ap-st-m small { display: block; font-size: 8.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.ap-st-m b { display: block; margin-top: 2px; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-st-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.ap-st-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all .18s var(--ease);
+}
+.ap-st-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+.ap-st-btn.ok { border-color: color-mix(in srgb, var(--ok) 55%, transparent); background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+.ap-st-btn ha-icon { --mdc-icon-size: 14px; }
+
+/* Media & Batteries */
+.ap-card { padding: 13px 14px; border-radius: 15px; border: 1px solid var(--hair); background: var(--tile); }
+.ap-card.running { border-color: color-mix(in srgb, var(--ok) 48%, transparent); }
+.ap-top { display: flex; align-items: center; gap: 10px; }
+.media-card { padding: 15px; border-radius: 18px; border: 1px solid var(--hair); background: var(--tile); display: flex; flex-direction: column; gap: 12px; }
+.media-card.active { border-color: color-mix(in srgb, var(--cyan) 50%, transparent); }
+.media-head { display: flex; align-items: center; gap: 12px; }
+.media-ic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: color-mix(in srgb, var(--cyan) 15%, transparent); color: var(--cyan); }
+.media-meta { min-width: 0; flex: 1; }
+.media-meta b { display: block; font-size: 14px; font-weight: 650; }
+.media-meta small { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.media-btns { display: flex; align-items: center; gap: 8px; }
+.mbtn { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; border: 1px solid var(--hair); background: var(--tile); color: var(--ink); cursor: pointer; }
+.mbtn.primary { width: 42px; height: 42px; background: var(--cyan); color: #051320; border-color: transparent; }
+.vol-row { display: flex; align-items: center; gap: 10px; }
+.vol-slider { flex: 1; accent-color: var(--cyan); height: 5px; cursor: pointer; }
+.bat-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.bat-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 99px; border: 1px solid var(--hair); background: var(--tile); font-size: 11px; font-weight: 600; }
+.bat-pill.low { border-color: color-mix(in srgb, var(--bad) 55%, transparent); color: var(--bad); }
+
+@media (max-width: 720px) {
+  .backdrop { padding: 0; align-items: end; }
+  .deck { width: 100%; height: 88dvh; max-height: 88dvh; border-radius: 26px 26px 0 0; border-bottom: 0; transform: translateY(100%); }
+  .ap-studio-grid { grid-template-columns: 1fr; }
+  .ap-studio-card { grid-template-columns: 94px minmax(0, 1fr); padding: 12px; gap: 11px; }
+  .ap-studio-visual { width: 94px; height: 112px; }
+  .ap-studio-visual .machine-svg { width: 86px; height: 104px; }
+  :host([visible]) .deck { transform: translateY(0); }
+  .drag-handle { display: flex; }
+  .deck-top { padding: 2px 14px 10px; }
+  .hero-stage { grid-template-columns: 1fr; gap: 10px; padding: 10px 14px 12px; touch-action: none; }
+  .hero-scene { width: 100%; max-width: 340px; height: 150px; margin: 0 auto; border-radius: 14px; }
+  .hero-hud { gap: 8px; }
+  .hero-title h2 { font-size: 20px; }
+  .hero-insight { font-size: 11.5px; }
+  .hero-metric { padding: 5px 10px; }
+  .hero-metric b { font-size: 24px; }
+  .master-btn span { display: none; }
+  .master-btn { height: 38px; padding: 0 10px; }
+  .tabs-bar { padding: 0 14px; }
+  .nav-chip { display: none; }
+  .deck-body { padding: 16px 14px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .ac-stage { grid-template-columns: 1fr; text-align: center; }
+  .ac-sp-row, .ac-modes { justify-content: center; }
+  .lights-list { grid-template-columns: 1fr; }
+  .co2-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ctrl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@keyframes acFlap { 0%, 100% { transform: scaleY(0.75); } 50% { transform: scaleY(1.5) translateY(1px); } }
+@keyframes acJet { 0% { transform: translateY(-6px); opacity: 0; } 25% { opacity: 0.9; } 100% { transform: translateY(48px); opacity: 0; } }
+@keyframes rsSlide { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+`;
+
+// src/cards/ha-room-studio-card/ha-room-studio-card.js
+var VERSION71 = "3.0.0";
+var HUD_PILLS = [
+  { key: "temp", icon: "mdi:home-thermometer-outline", label: "Inde" },
+  { key: "occupied", icon: "mdi:account-outline", label: "Aktivitet", filter: true },
+  { key: "lit", icon: "mdi:lightbulb-outline", label: "Lys", filter: true },
+  { key: "ac", icon: "mdi:air-conditioner", label: "Varmepumper", filter: true },
+  { key: "heat", icon: "mdi:fire", label: "Varme", filter: true },
+  { key: "open", icon: "mdi:window-open-variant", label: "\xC5bninger", filter: true }
+];
+var HISTORY_TTL_MS = 5 * 60 * 1e3;
+var CONFIRM_MS4 = 4e3;
+function confirmSecLeft(until2) {
+  return Math.max(1, Math.ceil((until2 - Date.now()) / 1e3));
+}
+function haptic(type = "light") {
+  try {
+    window.dispatchEvent(new CustomEvent("haptic", { detail: type }));
+  } catch (_) {
+  }
+}
+function trunc(str3, max) {
+  const s = String(str3 || "").trim();
+  return s.length > max ? `${s.slice(0, max - 1)}\u2026` : s;
+}
+var KELVIN_PRESETS = [
+  { label: "Hygge", k: 2200 },
+  { label: "Varm", k: 2700 },
+  { label: "Neutral", k: 3300 },
+  { label: "Klar", k: 4e3 }
+];
+var RGB_SWATCHES = [
+  { name: "Rav", rgb: [255, 168, 76] },
+  { name: "Solnedgang", rgb: [255, 112, 88] },
+  { name: "Nordlys", rgb: [74, 212, 174] },
+  { name: "Fjord", rgb: [92, 168, 242] },
+  { name: "Aftenlilla", rgb: [168, 128, 246] }
+];
+function applySceneClasses(el, ev, hass, env = null) {
+  el.style.setProperty("--lrgb", ev.masterRgb.join(","));
+  el.style.setProperty("--level", (ev.masterBrightness / 100).toFixed(2));
+  const tv = ev.activeTv;
+  const tvColor = tv?.appColor || (ev.gaming?.on ? "#6366f1" : "#38bdf8");
+  el.style.setProperty("--tv-color", tvColor);
+  if (ev.thermal) {
+    el.style.setProperty("--rad-power", ev.thermal.radPower.toFixed(2));
+    el.style.setProperty("--heat-rgb", ev.thermal.rgb.join(","));
+    el.classList.toggle("ac-slow", ev.thermal.acSpeed === "slow");
+    el.classList.toggle("ac-med", ev.thermal.acSpeed === "med");
+    el.classList.toggle("ac-fast", ev.thermal.acSpeed === "fast");
+  }
+  if (ev.zones) {
+    el.style.setProperty("--z-accent", (ev.zones.accent || 0).toFixed(2));
+    el.style.setProperty("--z-underbed", (ev.zones.underbed || 0).toFixed(2));
+    el.style.setProperty("--z-strip", (ev.zones.strip || 0).toFixed(2));
+    el.style.setProperty("--z-mirror", (ev.zones.mirror || 0).toFixed(2));
+  }
+  if (env) {
+    el.classList.toggle("env-night", env.phase === "night");
+    el.classList.toggle("env-dawn", env.phase === "dawn");
+    el.classList.toggle("env-golden", env.phase === "golden");
+    el.classList.toggle("env-day", env.phase === "day");
+    el.classList.toggle("is-env-rain", Boolean(env.isRaining));
+    el.style.setProperty("--daylight", env.daylight.toFixed(2));
+    el.style.setProperty("--sun-skew", `${env.sunSkew.toFixed(1)}deg`);
+  }
+  el.classList.toggle("is-lit", ev.anyLightOn);
+  el.classList.toggle("is-occupied", ev.occupied);
+  el.classList.toggle("is-open", ev.isOpen);
+  el.classList.toggle("is-alarm", ev.hasAlarm);
+  el.classList.toggle("is-heating", ev.isHeating);
+  el.classList.toggle("is-ac-heat", Boolean(ev.ac?.active && ev.ac.tone === "heat"));
+  el.classList.toggle("is-ac-cool", Boolean(ev.ac?.active && ev.ac.tone === "cool"));
+  el.classList.toggle("is-fire", ev.hasFire);
+  el.classList.toggle("is-media", ev.activeMedia.length > 0 || Boolean(ev.gaming?.on));
+  el.classList.toggle("is-tv-playing", Boolean(tv?.playing || ev.gaming?.on));
+  el.classList.toggle("is-appliance", ev.activeAppliances.length > 0);
+  el.classList.toggle("is-humid", Number.isFinite(ev.humidity) && ev.humidity >= 62);
+  el.classList.toggle("is-rain", Boolean(ev.outdoorWeather && ["rainy", "pouring", "lightning-rainy", "snowy-rainy"].includes(ev.outdoorWeather.state)) || Number.isFinite(ev.rainToday) && ev.rainToday > 0.2);
+  const hasActivePrinter = ev.activeSpecials.some((sp) => sp.entity.includes("printer"));
+  el.classList.toggle("is-printer", hasActivePrinter);
+  const fanOn = [...arr2(ev.room?.controls), ...arr2(ev.room?.devices), ...arr2(ev.room?.actions)].map(normalizeItem).some((it) => it && it.entity.startsWith("fan.") && !it.entity.includes("braendeovn") && hass?.states?.[it.entity]?.state === "on");
+  el.classList.toggle("is-fan", fanOn);
+  const appEl = el.querySelector(".sc-tv-app");
+  const titleEl = el.querySelector(".sc-tv-title");
+  const subEl = el.querySelector(".sc-tv-sub");
+  if (appEl && titleEl) {
+    if (tv) {
+      appEl.textContent = trunc(tv.appName || tv.name || "TV", 13);
+      titleEl.textContent = trunc(tv.mediaTitle || (tv.playing ? "Afspiller" : "Pause"), 18);
+      if (subEl) subEl.textContent = trunc(tv.artist || (tv.playing ? "Spiller nu" : "Sat p\xE5 pause"), 18);
+    } else if (ev.gaming?.on) {
+      appEl.textContent = "PLAYSTATION";
+      titleEl.textContent = ev.gaming.locked ? "For\xE6ldrel\xE5s" : "Gaming aktiv";
+      if (subEl) subEl.textContent = "";
+    } else {
+      appEl.textContent = "";
+      titleEl.textContent = "";
+      if (subEl) subEl.textContent = "";
+    }
+  }
+  const miniSlots = el.querySelectorAll(".sc-mini-slot[data-ap-slot]");
+  if (miniSlots.length) {
+    const defaultAccent = { washer: "#4ea1ff", dryer: "#f5a553", dishwasher: "#34d399" };
+    miniSlots.forEach((slot) => {
+      const kind = slot.dataset.apSlot;
+      const ap = (ev.appliances || []).find((a) => a.kind === kind);
+      const m = ap?.studio || {
+        kind,
+        mode: "idle",
+        animPhase: "idle",
+        accent: defaultAccent[kind] || "#d8b77a",
+        powerW: 0,
+        progress: 0,
+        endTime: ""
+      };
+      const sig = `${m.kind}|${m.mode}|${m.animPhase}|${m.endTime || ""}|${Math.round((m.progress || 0) / 10)}`;
+      if (slot.dataset.apSig !== sig) {
+        slot.dataset.apSig = sig;
+        const rawSvg = renderApplianceMachineSvg(m, slot.dataset.uid || `m-${kind}`);
+        slot.innerHTML = rawSvg.replace(
+          "<svg ",
+          `<svg x="${slot.dataset.x}" y="${slot.dataset.y}" width="${slot.dataset.w}" height="${slot.dataset.h}" `
+        );
+      }
+    });
+  }
+}
+var HaRoomStudioModal = class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._host = null;
+    this._roomIndex = -1;
+    this._tab = "lights";
+    this._closingTimer = null;
+    this._armedEntity = null;
+    this._armedUntil = 0;
+    this._armedTick = null;
+    this._expandedLight = null;
+    this._draggingEntity = null;
+    this._volDragging = null;
+    this._prevDocOverscroll = null;
+    this._prevBodyOverscroll = null;
+    this._sheetDrag = null;
+    this._stageRoomIdx = -1;
+    this._lastPillKeys = "";
+    this._lastTabKeys = "";
+    this._mountedBodyKey = "";
+    this._mountedHasHist = false;
+    this._onKeyDown = (e) => this._handleKeyDown(e);
+    this._buildShell();
+  }
+  _buildShell() {
+    this.shadowRoot.innerHTML = `
+      <style>${MODAL_STYLE}</style>
+      <div class="backdrop" data-close="backdrop">
+        <div class="deck" role="dialog" aria-modal="true" aria-label="Rum Command Deck">
+          <div class="drag-handle" data-drag-sheet></div>
+          <div class="deck-top">
+            <div class="ribbon"></div>
+            <button class="close-btn" type="button" data-close="btn" aria-label="Luk">
+              <ha-icon icon="mdi:close"></ha-icon>
+            </button>
+          </div>
+          <div class="hero-stage">
+            <div class="hero-scene"></div>
+            <div class="hero-hud">
+              <div class="hero-row">
+                <div class="hero-title">
+                  <h2></h2>
+                  <div class="hero-insight"></div>
+                  <div class="hero-sub"></div>
+                </div>
+                <div class="hero-right">
+                  <div class="hero-metric">
+                    <b class="hm-temp">\u2014</b>
+                    <small class="hm-meta"></small>
+                  </div>
+                  <button class="master-btn" type="button" data-action="master-light">
+                    <ha-icon icon="mdi:power"></ha-icon><span>Lys</span>
+                  </button>
+                </div>
+              </div>
+              <div class="hero-pills"></div>
+            </div>
+          </div>
+          <div class="tabs-bar">
+            <div class="tabs" role="tablist"></div>
+            <div class="nav-slot"></div>
+          </div>
+          <div class="deck-body"></div>
+        </div>
+      </div>
+    `;
+    this._el = {
+      backdrop: this.shadowRoot.querySelector(".backdrop"),
+      deck: this.shadowRoot.querySelector(".deck"),
+      ribbon: this.shadowRoot.querySelector(".ribbon"),
+      heroStage: this.shadowRoot.querySelector(".hero-stage"),
+      heroScene: this.shadowRoot.querySelector(".hero-scene"),
+      heroTitle: this.shadowRoot.querySelector(".hero-title h2"),
+      heroInsight: this.shadowRoot.querySelector(".hero-insight"),
+      heroSub: this.shadowRoot.querySelector(".hero-sub"),
+      hmTemp: this.shadowRoot.querySelector(".hm-temp"),
+      hmMeta: this.shadowRoot.querySelector(".hm-meta"),
+      masterBtn: this.shadowRoot.querySelector('[data-action="master-light"]'),
+      heroPills: this.shadowRoot.querySelector(".hero-pills"),
+      tabs: this.shadowRoot.querySelector(".tabs"),
+      navSlot: this.shadowRoot.querySelector(".nav-slot"),
+      body: this.shadowRoot.querySelector(".deck-body")
+    };
+    this.shadowRoot.addEventListener("click", (e) => this._handleClick(e));
+    this.shadowRoot.addEventListener("pointerdown", (e) => this._handlePointerDown(e));
+    this.shadowRoot.addEventListener("touchstart", (e) => this._handleTouchStart(e), { passive: false });
+    this.shadowRoot.addEventListener("touchmove", (e) => this._handleTouchMove(e), { passive: false });
+    this.shadowRoot.addEventListener("touchend", (e) => this._handleTouchEnd(e));
+    this.shadowRoot.addEventListener("touchcancel", (e) => this._handleTouchEnd(e, true));
+    this.shadowRoot.addEventListener("input", (e) => this._handleInput(e));
+    this.shadowRoot.addEventListener("change", (e) => this._handleChange(e));
+    chartHover(this.shadowRoot, ".pop-chart-box", (box, frac) => {
+      const room = this._host?._rooms?.[this._roomIndex];
+      const pts = room ? this._host?._history?.get(room.temperature) : null;
+      if (!pts || pts.length < 2) return null;
+      const t0 = pts[0].t;
+      const spanT = Math.max(1, pts[pts.length - 1].t - t0);
+      const pt = nearestPoint(pts, t0, pts[pts.length - 1].t, frac);
+      if (!pt) return null;
+      const vals = pts.map((p) => p.v);
+      let min = Math.min(...vals);
+      let max = Math.max(...vals);
+      if (max - min < 0.6) {
+        const mid = (min + max) / 2;
+        min = mid - 0.35;
+        max = mid + 0.35;
+      }
+      const x2 = clamp9((pt.t - t0) / spanT, 0, 1);
+      const y = clamp9(1 - (pt.v - min) / (max - min), 0.08, 0.92);
+      return {
+        x: x2,
+        y,
+        color: "var(--cyan)",
+        text: `${formatTemp(pt.v)}\xB0 \xB7 ${hoverTime(pt.t, this._host?._hass, { now: frac > 0.96 })}`
+      };
+    });
+    chartHover(this.shadowRoot, ".co2-chart-box", (box, frac) => {
+      const room = this._host?._rooms?.[this._roomIndex];
+      const pts = room ? this._host?._history?.get(room.co2) : null;
+      if (!pts || pts.length < 2) return null;
+      const t0 = pts[0].t;
+      const spanT = Math.max(1, pts[pts.length - 1].t - t0);
+      const pt = nearestPoint(pts, t0, pts[pts.length - 1].t, frac);
+      if (!pt) return null;
+      const vals = pts.map((p) => p.v);
+      const min = Math.min(400, Math.floor(Math.min(...vals) / 50) * 50);
+      const max = Math.max(1200, Math.ceil((Math.max(...vals) + 90) / 100) * 100);
+      const x2 = clamp9((pt.t - t0) / spanT, 0, 1);
+      const y = clamp9(1 - (pt.v - min) / (max - min), 0.08, 0.92);
+      const z = co2Zone(pt.v);
+      return {
+        x: x2,
+        y,
+        color: z.color,
+        text: `${Math.round(pt.v)} ppm (${z.label}) \xB7 ${hoverTime(pt.t, this._host?._hass, { now: frac > 0.96 })}`
+      };
+    });
+  }
+  _lockPullToRefresh() {
+    if (this._prevDocOverscroll === null) {
+      this._prevDocOverscroll = document.documentElement.style.overscrollBehaviorY;
+      this._prevBodyOverscroll = document.body.style.overscrollBehaviorY;
+      document.documentElement.style.overscrollBehaviorY = "none";
+      document.body.style.overscrollBehaviorY = "none";
+    }
+  }
+  _unlockPullToRefresh() {
+    if (this._prevDocOverscroll !== null) {
+      document.documentElement.style.overscrollBehaviorY = this._prevDocOverscroll;
+      document.body.style.overscrollBehaviorY = this._prevBodyOverscroll;
+      this._prevDocOverscroll = null;
+      this._prevBodyOverscroll = null;
+    }
+  }
+  open(host, roomIndex, preferredTab = null) {
+    this._host = host;
+    this._roomIndex = roomIndex;
+    this._syncThemeVars();
+    this._lockPullToRefresh();
+    if (this._closingTimer) {
+      clearTimeout(this._closingTimer);
+      this._closingTimer = null;
+    }
+    const tabs = this._availableTabs();
+    this._tab = preferredTab && tabs.some((t) => t.id === preferredTab) ? preferredTab : tabs[0]?.id || "lights";
+    this.setAttribute("open", "");
+    this.update();
+    requestAnimationFrame(() => {
+      this.setAttribute("visible", "");
+      this._scrollActivePillIntoView();
+    });
+    window.addEventListener("keydown", this._onKeyDown);
+  }
+  close() {
+    if (!this.hasAttribute("open")) return;
+    this.removeAttribute("visible");
+    window.removeEventListener("keydown", this._onKeyDown);
+    this._unlockPullToRefresh();
+    this._sheetDrag = null;
+    if (this._el?.deck) {
+      this._el.deck.style.transition = "";
+      this._el.deck.style.transform = "";
+    }
+    if (this._el?.backdrop) {
+      this._el.backdrop.style.transition = "";
+      this._el.backdrop.style.opacity = "";
+    }
+    this._clearArmed();
+    this._expandedLight = null;
+    this._closingTimer = setTimeout(() => {
+      this.removeAttribute("open");
+      this._roomIndex = -1;
+      this._stageRoomIdx = -1;
+      this._lastPillKeys = "";
+      this._lastTabKeys = "";
+      this._mountedBodyKey = "";
+      this._mountedHasHist = false;
+      this._closingTimer = null;
+    }, 300);
+    if (this._host) this._host._onModalClosed();
+  }
+  switchRoom(newIndex) {
+    if (!this._host || newIndex < 0 || newIndex >= this._host._rooms.length || newIndex === this._roomIndex) return;
+    this._roomIndex = newIndex;
+    this._clearArmed();
+    this._expandedLight = null;
+    const tabs = this._availableTabs();
+    if (!tabs.some((t) => t.id === this._tab)) this._tab = tabs[0]?.id || "lights";
+    this._el.deck.classList.remove("switching");
+    void this._el.deck.offsetWidth;
+    this._el.deck.classList.add("switching");
+    this.update();
+    this._scrollActivePillIntoView();
+    haptic("selection");
+  }
+  _syncThemeVars() {
+    if (!this._host) return;
+    const cs = getComputedStyle(this._host);
+    for (const v of [
+      "--primary-text-color",
+      "--secondary-text-color",
+      "--card-background-color",
+      "--ha-card-background",
+      "--primary-color",
+      "--dashboard-accent",
+      "--dashboard-success",
+      "--dashboard-warning",
+      "--dashboard-error",
+      "--success-color",
+      "--warning-color",
+      "--error-color",
+      "--divider-color",
+      "--paper-font-body1_-_font-family"
+    ]) {
+      const val = cs.getPropertyValue(v).trim();
+      if (val) this.style.setProperty(v, val);
+    }
+  }
+  disconnectedCallback() {
+    window.removeEventListener("keydown", this._onKeyDown);
+    this._unlockPullToRefresh();
+    if (this._closingTimer) {
+      clearTimeout(this._closingTimer);
+      this._closingTimer = null;
+    }
+    this._clearArmed();
+  }
+  _scrollActivePillIntoView() {
+    const ribbon = this._el?.ribbon;
+    const active2 = ribbon?.querySelector(".rpill.active");
+    if (!ribbon || !active2) return;
+    const targetLeft = Math.max(0, active2.offsetLeft - (ribbon.clientWidth - active2.offsetWidth) / 2);
+    if (typeof ribbon.scrollTo === "function") ribbon.scrollTo({ left: targetLeft, behavior: "smooth" });
+    else ribbon.scrollLeft = targetLeft;
+  }
+  _handleKeyDown(e) {
+    if (!this.hasAttribute("open")) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      this.close();
+    } else if (e.key === "ArrowRight" && this._host) this.switchRoom((this._roomIndex + 1) % this._host._rooms.length);
+    else if (e.key === "ArrowLeft" && this._host) this.switchRoom((this._roomIndex - 1 + this._host._rooms.length) % this._host._rooms.length);
+  }
+  _availableTabs() {
+    const room = this._host?._rooms?.[this._roomIndex];
+    const ev = this._host?._evaluated?.[this._roomIndex];
+    if (!room || !ev) return [];
+    const tabs = [];
+    if (ev.appliances.length > 0) {
+      const runningCnt = ev.appliances.filter((a) => a.running).length;
+      const doneCnt = ev.appliances.filter((a) => a.done).length;
+      const badge = runningCnt > 0 ? `${runningCnt} k\xF8rer` : doneCnt > 0 ? "F\xE6rdig" : "";
+      const apIcon = ev.appliances.length === 1 ? ev.appliances[0].icon : "mdi:washing-machine";
+      tabs.push({ id: "appliances", label: "Hvidevarer", icon: apIcon, badge });
+    }
+    if (ev.totalLights > 0 || ev.profileOptions.length > 0 || arr2(room.controls).length > 0 || ev.gaming) {
+      tabs.push({ id: "lights", label: "Lys & Styring", icon: "mdi:lightbulb-group-outline", badge: ev.litCount > 0 ? String(ev.litCount) : "" });
+    }
+    if (ev.ac) {
+      tabs.push({ id: "heatpump", label: "Varmepumpe", icon: "mdi:air-conditioner", badge: ev.ac.active ? ev.ac.modeLabel : "" });
+    }
+    if (room.climate || Number.isFinite(ev.temp) || ev.aq || ev.opt || ev.luxStatus) {
+      tabs.push({ id: "climate", label: "Varme & Klima", icon: "mdi:thermometer", badge: ev.airWarn || ev.opt?.stressed ? "!" : "", warn: ev.airWarn || ev.opt?.stressed });
+    }
+    if (arr2(room.devices).length > 0 || arr2(room.openings).length > 0 || ev.lockItems.length > 0 || ev.batteries.length > 0) {
+      const a = ev.openItems.length + ev.unlockedLocks.length + ev.lowBatteries.length;
+      tabs.push({ id: "devices", label: "Enheder", icon: "mdi:door-open", badge: a > 0 ? String(a) : "", warn: a > 0 });
+    }
+    if (ev.mediaDevices.length > 0) {
+      tabs.push({ id: "media", label: "Medier", icon: "mdi:television-speaker", badge: ev.activeMedia.length > 0 ? String(ev.activeMedia.length) : "" });
+    }
+    return tabs;
+  }
+  update() {
+    if (!this.hasAttribute("open") || !this._host) return;
+    const room = this._host._rooms[this._roomIndex];
+    const ev = this._host._evaluated[this._roomIndex];
+    if (!room || !ev) return;
+    this._renderRibbon();
+    if (this._stageRoomIdx !== this._roomIndex) {
+      this._stageRoomIdx = this._roomIndex;
+      this._el.heroScene.innerHTML = buildRoomDioramaSvg(room, `modal-${this._roomIndex}`, "xMidYMid meet");
+    }
+    applySceneClasses(this._el.heroStage, ev, this._host._hass, this._host._env);
+    this._el.deck.style.setProperty("--lrgb", ev.masterRgb.join(","));
+    this._el.deck.style.setProperty("--level", (ev.masterBrightness / 100).toFixed(2));
+    this._el.heroTitle.textContent = ev.name;
+    this._el.heroInsight.textContent = ev.insight;
+    const subBits = [];
+    if (ev.luxStatus) subBits.push(`Lys: ${ev.luxStatus.value} lx (${ev.luxStatus.note})`);
+    if (ev.alBrightness != null) subBits.push(`Adaptive Lighting ${ev.alBrightness}%`);
+    if (ev.presenceAgo && !ev.occupied) subBits.push(`Sidst aktivitet for ${ev.presenceAgo}`);
+    this._el.heroSub.textContent = subBits.join(" \xB7 ");
+    this._el.hmTemp.textContent = Number.isFinite(ev.temp) ? `${formatTemp(ev.temp)}\xB0` : "\u2014";
+    const metaParts = [];
+    if (Number.isFinite(ev.comfortTemp)) metaParts.push(`F\xF8les ${formatTemp(ev.comfortTemp)}\xB0`);
+    if (Number.isFinite(ev.humidity)) metaParts.push(`${Math.round(ev.humidity)}% fugt`);
+    this._el.hmMeta.textContent = metaParts.join(" \xB7 ");
+    if (ev.primaryLightId) {
+      const armed = this._isArmed("master-light");
+      this._el.masterBtn.style.display = "";
+      this._el.masterBtn.classList.toggle("armed", armed);
+      this._el.masterBtn.classList.toggle("on", ev.anyLightOn && !armed);
+      const ic2 = this._el.masterBtn.querySelector("ha-icon");
+      const wantedIc = armed ? "mdi:check-circle-outline" : "mdi:power";
+      if (ic2 && ic2.getAttribute("icon") !== wantedIc) ic2.setAttribute("icon", wantedIc);
+      const lbl2 = armed ? `Bekr\xE6ft ${ev.anyLightOn ? "sluk" : "t\xE6nd"} \xB7 ${confirmSecLeft(this._armedUntil)}s` : ev.anyLightOn ? `Sluk (${ev.masterBrightness}%)` : "T\xE6nd lys";
+      const sp = this._el.masterBtn.querySelector("span");
+      if (sp && sp.textContent !== lbl2) sp.textContent = lbl2;
+    } else {
+      this._el.masterBtn.style.display = "none";
+    }
+    const hp = [];
+    if (ev.occupied) hp.push({ k: "occ", cls: "hpill ok", icon: "mdi:motion-sensor", text: "Tilstedev\xE6relse" });
+    if (ev.activeTv) {
+      const tvLbl = ev.activeTv.appName && ev.activeTv.mediaTitle ? `${ev.activeTv.appName}: ${trunc(ev.activeTv.mediaTitle, 28)}` : ev.activeTv.title || ev.activeTv.name;
+      hp.push({ k: "tv", cls: "hpill tv", icon: "mdi:television-play", text: tvLbl, tvColor: ev.activeTv.appColor });
+    }
+    if (ev.ac) hp.push({ k: "ac", cls: `hpill ${ev.ac.active ? "heat" : ""}`, icon: "mdi:air-conditioner", text: `VP: ${ev.ac.active ? `${ev.ac.modeLabel} ${formatTemp(ev.ac.target, 0)}\xB0` : "Standby"}` });
+    if (ev.opt) hp.push({ k: "opt", cls: `hpill ${ev.opt.outputW > 0 || ev.opt.valve > 0 ? "heat" : ""}`, icon: "mdi:radiator", text: `Ventil ${ev.opt.valve ?? 0}% \xB7 ${formatWatts(ev.opt.outputW || 0)}` });
+    if (Number.isFinite(ev.co2Val)) hp.push({ k: "co2", cls: `hpill ${ev.co2Val > 1e3 ? "warn" : ""}`, icon: "mdi:molecule-co2", text: `CO\u2082 ${Math.round(ev.co2Val)} ppm` });
+    if (ev.mould) hp.push({ k: "mould", cls: `hpill ${ev.mould.tone !== "ok" ? "warn" : ""}`, icon: "mdi:water-check-outline", text: `Skimmel: ${ev.mould.label}` });
+    const pillKeys = hp.map((p) => p.k).join("|");
+    if (this._lastPillKeys !== pillKeys) {
+      this._lastPillKeys = pillKeys;
+      this._el.heroPills.innerHTML = hp.map(
+        (p) => `<span class="${p.cls}" data-pk="${p.k}"${p.tvColor ? ` style="--tv-color:${esc39(p.tvColor)}"` : ""}><ha-icon icon="${p.icon}"></ha-icon><span class="hptxt">${esc39(p.text)}</span></span>`
+      ).join("");
+    } else {
+      hp.forEach((p) => {
+        const el = this._el.heroPills.querySelector(`[data-pk="${p.k}"]`);
+        if (!el) return;
+        if (el.className !== p.cls) el.className = p.cls;
+        if (p.tvColor) el.style.setProperty("--tv-color", p.tvColor);
+        const tx = el.querySelector(".hptxt");
+        if (tx && tx.textContent !== p.text) tx.textContent = p.text;
+      });
+    }
+    const tabs = this._availableTabs();
+    if (!tabs.some((t) => t.id === this._tab)) this._tab = tabs[0]?.id || "lights";
+    const tabKeys = tabs.map((t) => t.id).join("|");
+    if (this._lastTabKeys !== tabKeys) {
+      this._lastTabKeys = tabKeys;
+      this._el.tabs.innerHTML = tabs.map((t) => `
+        <button class="tab ${t.id === this._tab ? "active" : ""}" type="button" role="tab" data-tab="${t.id}">
+          <ha-icon icon="${t.icon}"></ha-icon><span>${esc39(t.label)}</span>
+          <span class="tbadge ${t.warn ? "warn" : ""}" ${t.badge ? "" : 'style="display:none"'}>${esc39(t.badge || "")}</span>
+        </button>
+      `).join("");
+    } else {
+      tabs.forEach((t) => {
+        const btn = this._el.tabs.querySelector(`[data-tab="${t.id}"]`);
+        if (!btn) return;
+        btn.classList.toggle("active", t.id === this._tab);
+        const b = btn.querySelector(".tbadge");
+        if (b) {
+          b.style.display = t.badge ? "" : "none";
+          b.classList.toggle("warn", Boolean(t.warn));
+          if (b.textContent !== (t.badge || "")) b.textContent = t.badge || "";
+        }
+      });
+    }
+    const heatNav = room.heat_nav || this._host._config.heat_nav;
+    const navHtml = heatNav ? `<button class="nav-chip" type="button" data-nav-path="${esc39(heatNav)}"><ha-icon icon="mdi:thermostat-auto"></ha-icon>Varme Center</button>` : "";
+    if (this._el.navSlot.dataset.sig !== navHtml) {
+      this._el.navSlot.dataset.sig = navHtml;
+      this._el.navSlot.innerHTML = navHtml;
+    }
+    if (this._draggingEntity || this._volDragging) return;
+    this._renderBody(room, ev);
+  }
+  _renderRibbon() {
+    const rooms = this._host._evaluated;
+    if (this._el.ribbon.querySelectorAll(".rpill").length !== rooms.length) {
+      this._el.ribbon.innerHTML = rooms.map((r, idx) => `
+        <button class="rpill" type="button" data-switch-room="${idx}">
+          <span class="rdot"></span><ha-icon icon="${esc39(r.icon)}"></ha-icon><span>${esc39(r.name)}</span>
+        </button>
+      `).join("");
+    }
+    this._el.ribbon.querySelectorAll(".rpill").forEach((btn, idx) => {
+      const r = rooms[idx];
+      if (!r) return;
+      btn.classList.toggle("active", idx === this._roomIndex);
+      btn.classList.toggle("occ", r.occupied);
+    });
+  }
+  _renderBody(room, ev) {
+    const key2 = `${this._roomIndex}:${this._tab}`;
+    const hasTempHist = Boolean(this._tab === "climate" && this._host._history.get(room.temperature)?.length >= 2);
+    const hasCo2Hist = Boolean(this._tab === "climate" && room.co2 && this._host._history.get(room.co2)?.length >= 2);
+    const hasHist = `${hasTempHist ? 1 : 0}:${hasCo2Hist ? 1 : 0}`;
+    if (this._mountedBodyKey === key2 && this._mountedHasHist === hasHist) {
+      if (this._patchBody(room, ev)) return;
+    }
+    let html = "";
+    if (this._tab === "lights") html = this._buildLightsTab(room, ev);
+    else if (this._tab === "heatpump") html = this._buildHeatPumpTab(ev.ac);
+    else if (this._tab === "appliances") html = this._buildAppliancesTab(ev);
+    else if (this._tab === "climate") html = this._buildClimateTab(room, ev);
+    else if (this._tab === "devices") html = this._buildDevicesTab(room, ev);
+    else if (this._tab === "media") html = this._buildMediaTab(ev);
+    const samePane = this._mountedBodyKey === key2;
+    const top = samePane ? this._el.body.scrollTop : 0;
+    this._mountedBodyKey = key2;
+    this._mountedHasHist = hasHist;
+    this._el.body.innerHTML = html;
+    this._el.body.scrollTop = top;
+  }
+  /**
+   * In-place DOM patcher for an already-mounted popup tab.
+   * Updates only text, classes and inline progress values — never destroys <button> or <ha-icon>!
+   */
+  _patchBody(room, ev) {
+    const root = this._el.body;
+    const setTxt = (sel, txt) => {
+      const n2 = root.querySelector(sel);
+      if (n2 && n2.textContent !== txt) n2.textContent = txt;
+    };
+    if (this._tab === "lights") {
+      setTxt('[data-bind="prof-cur"]', ev.profileCurrent || "");
+      root.querySelectorAll("[data-profile-option]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.profileOption === ev.profileCurrent);
+      });
+      const lights = ev.individualLights.length ? ev.individualLights : ev.primaryLightId ? [{
+        entity: ev.primaryLightId,
+        on: ev.anyLightOn,
+        pct: ev.masterBrightness,
+        rgb: ev.masterRgb,
+        unavailable: false,
+        kelvin: null
+      }] : [];
+      setTxt('[data-bind="lit-count"]', `${ev.litCount} / ${lights.length} t\xE6ndt`);
+      lights.forEach((l) => {
+        const row = root.querySelector(`[data-light-row="${CSS.escape(l.entity)}"]`);
+        if (!row) return;
+        row.classList.toggle("on", l.on);
+        row.style.setProperty("--rgb", l.rgb.join(","));
+        row.style.setProperty("--pct", String(l.on ? l.pct : 0));
+        const st2 = row.querySelector(".lrow-state");
+        const txt = l.unavailable ? "Utilg\xE6ngelig" : l.on ? `${l.pct} %${l.kelvin ? ` \xB7 ${l.kelvin} K` : ""}` : "Slukket";
+        if (st2 && st2.textContent !== txt) st2.textContent = txt;
+      });
+      this._patchControlTiles(root);
+      return true;
+    }
+    if (this._tab === "heatpump" && ev.ac) {
+      const ac2 = ev.ac;
+      const stage = root.querySelector(".ac-stage");
+      if (stage) stage.className = `ac-stage tone-${ac2.tone}`;
+      const tun = root.querySelector(".ac-tunnel");
+      if (tun) {
+        const spd = ac2.fanMode === "Turbo" || ac2.fanMode === "high" ? "fast" : ac2.fanMode === "Silent" || ac2.fanMode === "low" ? "slow" : "med";
+        tun.className = `ac-tunnel ${ac2.active ? "active" : "off"} tone-${ac2.tone} ${spd}`;
+      }
+      setTxt(".ac-unit-led", ac2.active && Number.isFinite(ac2.target) ? `${formatTemp(ac2.target, 0)}\xB0` : ac2.online ? "OFF" : "\u2014");
+      setTxt('[data-bind="ac-status"]', ac2.online ? ac2.statusText : "Offline");
+      setTxt(".ac-sp-val", Number.isFinite(ac2.target) ? `${formatTemp(ac2.target, 0)}\xB0` : "\u2014");
+      setTxt(".ac-sp-meta", `${ac2.modeLabel}${ac2.fanLabel ? ` \xB7 Bl\xE6ser ${ac2.fanLabel}` : ""}${ac2.priceLevel ? ` \xB7 ${ac2.priceLevel}` : ""}`);
+      root.querySelectorAll("[data-ac-mode]").forEach((btn) => {
+        const m = btn.dataset.acMode;
+        btn.classList.toggle("active", ac2.mode === m);
+        btn.classList.toggle("heat", ac2.mode === m && m === "heat");
+      });
+      setTxt('[data-bind="ac-in"]', Number.isFinite(ac2.inputW) ? formatWatts(ac2.inputW) : "0 W");
+      setTxt('[data-bind="ac-in-sub"]', Number.isFinite(ac2.hourCost) ? `${formatNum(ac2.hourCost, 2)} kr/t` : "Aktuel effekt");
+      setTxt('[data-bind="ac-out"]', Number.isFinite(ac2.outputW) ? formatWatts(ac2.outputW) : "\u2014");
+      setTxt('[data-bind="ac-out-sub"]', Number.isFinite(ac2.cop) && ac2.cop > 0 ? `COP ${formatNum(ac2.cop, 1)}` : "Estimeret");
+      setTxt('[data-bind="ac-day"]', Number.isFinite(ac2.dailyEnergy) ? `${formatNum(ac2.dailyEnergy, 1)} kWh` : "\u2014");
+      setTxt('[data-bind="ac-day-sub"]', Number.isFinite(ac2.dailyCost) ? `${formatNum(ac2.dailyCost, 2)} kr i dag` : "Dagsforbrug");
+      setTxt('[data-bind="ac-price"]', Number.isFinite(ac2.heatPrice) ? `${formatNum(ac2.heatPrice, 2)} kr` : "\u2014");
+      setTxt('[data-bind="ac-fan-lbl"]', ac2.fanLabel || "\u2014");
+      root.querySelectorAll("[data-ac-fan]").forEach((btn) => btn.classList.toggle("active", ac2.fanMode === btn.dataset.acFan));
+      setTxt('[data-bind="ac-prog-lbl"]', ac2.program || "");
+      root.querySelectorAll("[data-select-option]").forEach((btn) => btn.classList.toggle("active", ac2.program === btn.dataset.selectOption));
+      this._patchControlTiles(root);
+      if (ac2.filterPct != null) {
+        setTxt('[data-bind="ac-filt-lbl"]', `${Math.round(ac2.filterHours)} / ${ac2.filterAlarm} timer (${ac2.filterPct}%)`);
+        const bf = root.querySelector('[data-bind="ac-filt-bar"]');
+        if (bf) {
+          bf.style.width = `${ac2.filterPct}%`;
+          bf.className = `bar-fill ${ac2.filterDue ? "danger" : "ok"}`;
+        }
+        const rst = root.querySelector("[data-armed-press]");
+        if (rst) {
+          const armed = this._isArmed(rst.dataset.armedPress);
+          rst.classList.toggle("active", armed);
+          const sp = rst.querySelector("span");
+          const txt = armed ? `Bekr\xE6ft nulstil (${confirmSecLeft(this._armedUntil)}s)` : "Nulstil t\xE6ller";
+          if (sp && sp.textContent !== txt) sp.textContent = txt;
+        }
+      }
+      return true;
+    }
+    if (this._tab === "appliances") {
+      ev.appliances.forEach((ap, i) => {
+        const card = root.querySelector(`[data-ap-idx="${i}"]`);
+        if (!card || !ap.studio) return;
+        const m = ap.studio;
+        card.className = `ap-studio-card mode-${m.mode}`;
+        card.style.setProperty("--ap-accent", m.accent);
+        const vis = card.querySelector(".ap-studio-visual");
+        const svgSig = `${m.kind}|${m.mode}|${m.animPhase}|${m.endTime || ""}|${Math.round((m.progress || 0) / 5)}`;
+        if (vis && vis.dataset.svgSig !== svgSig) {
+          vis.dataset.svgSig = svgSig;
+          vis.innerHTML = renderApplianceMachineSvg(m, `rsap-${this._roomIndex}-${i}`);
+        }
+        const pill = card.querySelector(".ap-st-pill");
+        if (pill) {
+          const pCls = m.mode === "done" ? "done" : m.mode === "running" ? "running" : m.mode === "paused" || m.mode === "delay" ? "warn" : "";
+          pill.className = `ap-st-pill ${pCls}`;
+          const sp = pill.querySelector("span:last-child");
+          const stLbl = m.modeLabel || "Standby";
+          if (sp && sp.textContent !== stLbl) sp.textContent = stLbl;
+        }
+        const progEl = card.querySelector(".ap-st-prog-name");
+        const phaseTxt = m.phase && m.phase !== "\u2014" ? m.phase : "";
+        const progTxt = m.program && m.program !== "\u2014" ? `${m.program}${phaseTxt && m.mode === "running" ? ` \xB7 ${phaseTxt}` : ""}` : m.mode === "running" ? phaseTxt || "K\xF8rer" : "Klar til n\xE6ste k\xF8rsel";
+        if (progEl && progEl.textContent !== progTxt) progEl.textContent = progTxt;
+        const etaEl = card.querySelector(".ap-st-eta");
+        const etaTxt = m.mode === "done" ? "F\xE6rdig" : m.mode === "running" ? m.remainingText && m.remainingText !== "\u2014" ? m.remainingText : m.endTime ? `Kl. ${m.endTime}` : `${Math.round(m.progress)}%` : m.mode === "paused" ? "Pause" : m.mode === "delay" ? "Planlagt" : "Standby";
+        if (etaEl) {
+          etaEl.classList.toggle("done", m.mode === "done");
+          if (etaEl.textContent !== etaTxt) etaEl.textContent = etaTxt;
+        }
+        const bar = card.querySelector(".ap-st-bar i");
+        if (bar) bar.style.width = `${m.mode === "done" ? 100 : m.mode === "running" || m.mode === "paused" ? Math.max(4, Math.round(m.progress || 0)) : 0}%`;
+        const wEl = card.querySelector('[data-ap-bind="power"]');
+        if (wEl) {
+          const t = formatPower(m.powerW);
+          if (wEl.textContent !== t) wEl.textContent = t;
+        }
+        const cEl = card.querySelector('[data-ap-bind="cost"]');
+        if (cEl) {
+          const t = m.estimatedCost != null ? formatKr(m.estimatedCost) : m.liveCost != null ? formatKr(m.liveCost) : m.lastEnergyKwh != null ? `${formatNum(m.lastEnergyKwh, 2)} kWh` : "\u2014";
+          if (cEl.textContent !== t) cEl.textContent = t;
+        }
+        const eEl = card.querySelector('[data-ap-bind="end"]');
+        if (eEl) {
+          const t = m.endTime ? `Kl. ${m.endTime}` : m.mode === "running" ? `${Math.round(m.progress || 0)} %` : m.lastDuration || "Klar";
+          if (eEl.textContent !== t) eEl.textContent = t;
+        }
+      });
+      return true;
+    }
+    if (this._tab === "climate") {
+      setTxt('[data-bind="tf-state"]', ev.isHeating ? "Tilf\xF8rer varme" : "I termisk balance");
+      setTxt('[data-bind="dial-cur"]', `${formatTemp(ev.temp)}\xB0`);
+      setTxt('[data-bind="dial-tgt"]', Number.isFinite(ev.targetTemp) ? `${formatTemp(ev.targetTemp)}\xB0` : "\u2014");
+      if (ev.opt) {
+        const o = ev.opt;
+        setTxt('[data-bind="opt-valve"]', `${o.valve ?? 0} %`);
+        const vb2 = root.querySelector('[data-bind="opt-vbar"]');
+        if (vb2) vb2.style.width = `${o.valve ?? 0}%`;
+        setTxt('[data-bind="opt-w"]', o.outputW != null ? formatWatts(o.outputW) : "0 W");
+        setTxt('[data-bind="opt-util"]', o.utilisation != null ? `${o.utilisation} %` : "\u2014");
+        setTxt('[data-bind="opt-share"]', o.share != null ? `${formatNum(o.share, 1)} %` : "\u2014");
+        setTxt('[data-bind="opt-cost"]', o.cost != null ? `${formatNum(o.cost, 0)} kr` : "\u2014");
+        if (o.heatLoss != null) setTxt('[data-bind="opt-loss"]', formatNum(o.heatLoss, 4));
+        if (o.heatingRate != null) setTxt('[data-bind="opt-rate"]', formatNum(o.heatingRate, 4));
+      }
+      setTxt('[data-bind="chart-now"]', `Nu (${formatTemp(ev.temp)}\xB0)`);
+      if (Number.isFinite(ev.co2Val)) setTxt('[data-bind="co2-now"]', `Nu (${Math.round(ev.co2Val)} ppm)`);
+      return true;
+    }
+    if (this._tab === "devices") {
+      const states = this._host._hass?.states || {};
+      ev.lockItems.forEach((l) => {
+        const btn = root.querySelector(`[data-lock-entity="${CSS.escape(l.entity)}"]`);
+        if (!btn) return;
+        const armed = this._isArmed(l.entity);
+        btn.className = `ctrl-tile ${l.unlocked ? "danger" : "on"} ${armed ? "warn armed" : ""}`;
+        const v = btn.querySelector(".ctrl-val");
+        const txt = armed ? `Tryk igen (${confirmSecLeft(this._armedUntil)}s)` : l.unlocked ? "Ul\xE5st" : "L\xE5st";
+        if (v && v.textContent !== txt) v.textContent = txt;
+      });
+      root.querySelectorAll("[data-dev-entity]").forEach((btn) => {
+        const ent = btn.dataset.devEntity;
+        const st2 = states[ent];
+        const domain = ent.split(".")[0];
+        const active2 = Boolean(st2 && ["on", "open", "opening", "detected", "home"].includes(st2.state));
+        const isOpening = btn.dataset.devOpening === "1";
+        btn.className = `ctrl-tile ${isOpening && active2 ? "warn" : active2 ? "on" : ""}`;
+        let valText = st2 ? st2.state : "Ukendt";
+        if (isOpening) valText = active2 ? "\xC5ben" : "Lukket";
+        else if (btn.dataset.devMotion === "1") valText = active2 ? "Aktiv nu" : "Rolig";
+        else if (domain === "sensor" && st2) valText = `${st2.state}${st2.attributes?.unit_of_measurement ? ` ${st2.attributes.unit_of_measurement}` : ""}`;
+        else if (domain === "switch" || domain === "fan") valText = active2 ? "T\xE6ndt" : "Slukket";
+        const v = btn.querySelector(".ctrl-val");
+        if (v && v.textContent !== valText) v.textContent = valText;
+      });
+      return true;
+    }
+    if (this._tab === "media") {
+      ev.mediaDevices.forEach((m) => {
+        const card = root.querySelector(`[data-media-card="${CSS.escape(m.entity)}"]`);
+        if (!card) return;
+        card.classList.toggle("active", m.active);
+        const sub2 = card.querySelector(".media-meta small");
+        const txt = m.title ? m.artist ? `${m.title} \xB7 ${m.artist}` : m.title : m.active ? "Aktiv" : "Standby";
+        if (sub2 && sub2.textContent !== txt) sub2.textContent = txt;
+        const ppIcon = card.querySelector('[data-media-cmd="media_play_pause"] ha-icon');
+        const wantedIc = m.playing ? "mdi:pause" : "mdi:play";
+        if (ppIcon && ppIcon.getAttribute("icon") !== wantedIc) ppIcon.setAttribute("icon", wantedIc);
+        const sl = card.querySelector(".vol-slider");
+        if (sl && this._volDragging !== m.entity && Number(sl.value) !== m.volume) {
+          sl.value = String(m.volume);
+          if (sl.nextElementSibling) sl.nextElementSibling.textContent = `${m.volume}%`;
+        }
+      });
+      return true;
+    }
+    return false;
+  }
+  _patchControlTiles(root) {
+    const states = this._host._hass?.states || {};
+    root.querySelectorAll("[data-ctrl-entity]").forEach((btn) => {
+      const ent = btn.dataset.ctrlEntity;
+      const st2 = states[ent];
+      const domain = ent.split(".")[0];
+      const on = Boolean(st2 && ["on", "open", "cleaning", "playing", "unlocked"].includes(st2.state));
+      btn.classList.toggle("on", on);
+      const valText = !st2 ? "Ukendt" : on ? domain === "valve" ? "\xC5ben" : "Aktiv" : domain === "automation" ? "Pauset" : "Fra";
+      const v = btn.querySelector(".ctrl-val");
+      if (v && v.textContent !== valText) v.textContent = valText;
+    });
+  }
+  _buildHeatPumpTab(ac2) {
+    if (!ac2) return "";
+    const c2 = ac2.cfg;
+    const modes = ac2.modes.length ? ac2.modes : ["off", "heat", "cool", "dry", "fan_only"];
+    const fans = ac2.fanModes.length ? ac2.fanModes : ["auto", "Silent", "low", "medium", "high", "Turbo"];
+    const toggles = [
+      c2.turbo && { entity: c2.turbo, name: "Turbo 30 min", icon: "mdi:fan-chevron-up", on: ac2.turboOn, kind: "switch" },
+      c2.price_control && { entity: c2.price_control, name: "Prisstyring", icon: "mdi:currency-usd", on: ac2.priceControlOn, kind: "switch" },
+      c2.follow_me && { entity: c2.follow_me, name: "Follow Me", icon: "mdi:thermometer-check", on: ac2.followMeOn, kind: "switch" },
+      c2.swing_toggle && { entity: c2.swing_toggle, name: "Swing til/fra", icon: "mdi:swap-vertical", on: false, kind: "button" },
+      c2.swing_step && { entity: c2.swing_step, name: "Lamel \xE9t trin", icon: "mdi:angle-acute", on: false, kind: "button" },
+      c2.display && { entity: c2.display, name: "Enhed-display", icon: "mdi:led-on", on: false, kind: "button" },
+      c2.beep && { entity: c2.beep, name: "Lydsignal", icon: "mdi:volume-medium", on: ac2.beepOn, kind: "switch" },
+      c2.openings && { entity: c2.openings, name: "Vinduesvagt", icon: "mdi:window-open-variant", on: ac2.openingsOn, kind: "switch" },
+      c2.auto_wake && { entity: c2.auto_wake, name: "Auto-v\xE5gn", icon: "mdi:weather-sunset-up", on: ac2.autoWakeOn, kind: "switch" },
+      c2.supply && { entity: c2.supply, name: "Str\xF8mforsyning", icon: "mdi:power-plug-outline", on: ac2.supplyOn, kind: "switch" }
+    ].filter(Boolean);
+    return `
+      <div class="ac-stage tone-${esc39(ac2.tone)}">
+        <div>${buildAcWindTunnelSvg(ac2)}</div>
+        <div>
+          <div class="sec-title"><span>Varmepumpe \xB7 ${esc39(ac2.name)}</span><span data-bind="ac-status">${esc39(ac2.online ? ac2.statusText : "Offline")}</span></div>
+          <div class="ac-sp-row">
+            <div>
+              <div class="ac-sp-val">${Number.isFinite(ac2.target) ? `${formatTemp(ac2.target, 0)}\xB0` : "\u2014"}</div>
+              <div class="ac-sp-meta">${esc39(ac2.modeLabel)}${ac2.fanLabel ? ` \xB7 Bl\xE6ser ${esc39(ac2.fanLabel)}` : ""}${ac2.priceLevel ? ` \xB7 ${esc39(ac2.priceLevel)}` : ""}</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="step-btn" type="button" data-climate-step="-1" data-climate-entity="${esc39(ac2.climate)}" aria-label="S\xE6nk 1 grad"><ha-icon icon="mdi:minus"></ha-icon></button>
+              <button class="step-btn" type="button" data-climate-step="1" data-climate-entity="${esc39(ac2.climate)}" aria-label="H\xE6v 1 grad"><ha-icon icon="mdi:plus"></ha-icon></button>
+            </div>
+          </div>
+          <div class="ac-modes">
+            ${modes.map((m) => `
+              <button class="pill-btn ${ac2.mode === m ? `active ${m === "heat" ? "heat" : ""}` : ""}" type="button"
+                data-ac-mode="${esc39(m)}" data-ac-entity="${esc39(ac2.climate)}">
+                <ha-icon icon="${esc39(AC_MODE_ICONS[m] || "mdi:thermostat")}"></ha-icon><span>${esc39(AC_MODE_LABELS[m] || m)}</span>
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title"><span>Live drift & \xF8konomi</span><span>${ac2.nextChange ? `N\xE6ste: ${esc39(ac2.nextChange)}` : ""}</span></div>
+        <div class="kpi-strip">
+          <div class="kpi-card"><small>Elforbrug</small><b data-bind="ac-in">${Number.isFinite(ac2.inputW) ? formatWatts(ac2.inputW) : "0 W"}</b><div class="ksub" data-bind="ac-in-sub">${Number.isFinite(ac2.hourCost) ? `${formatNum(ac2.hourCost, 2)} kr/t` : "Aktuel effekt"}</div></div>
+          <div class="kpi-card"><small>Varmeeffekt</small><b data-bind="ac-out">${Number.isFinite(ac2.outputW) ? formatWatts(ac2.outputW) : "\u2014"}</b><div class="ksub" data-bind="ac-out-sub">${Number.isFinite(ac2.cop) && ac2.cop > 0 ? `COP ${formatNum(ac2.cop, 1)}` : "Estimeret"}</div></div>
+          <div class="kpi-card"><small>I dag</small><b data-bind="ac-day">${Number.isFinite(ac2.dailyEnergy) ? `${formatNum(ac2.dailyEnergy, 1)} kWh` : "\u2014"}</b><div class="ksub" data-bind="ac-day-sub">${Number.isFinite(ac2.dailyCost) ? `${formatNum(ac2.dailyCost, 2)} kr i dag` : "Dagsforbrug"}</div></div>
+          <div class="kpi-card"><small>Varmepris</small><b data-bind="ac-price">${Number.isFinite(ac2.heatPrice) ? `${formatNum(ac2.heatPrice, 2)} kr` : "\u2014"}</b><div class="ksub">pr. kWh varme</div></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-title"><span>Bl\xE6serhastighed</span><span data-bind="ac-fan-lbl">${esc39(ac2.fanLabel || "\u2014")}</span></div>
+        <div class="profiles">
+          ${fans.map((f) => `<button class="pill-btn ${ac2.fanMode === f ? "active" : ""}" type="button" data-ac-fan="${esc39(f)}" data-ac-entity="${esc39(ac2.climate)}"><ha-icon icon="mdi:fan"></ha-icon><span>${esc39(AC_FAN_LABELS[f] || f)}</span></button>`).join("")}
+        </div>
+      </div>
+
+      ${ac2.programOptions.length && c2.program ? `
+        <div>
+          <div class="sec-title"><span>Program</span><span data-bind="ac-prog-lbl">${esc39(ac2.program)}</span></div>
+          <div class="profiles">
+            ${ac2.programOptions.map((opt) => `<button class="pill-btn ${ac2.program === opt ? "active" : ""}" type="button" data-select-entity="${esc39(c2.program)}" data-select-option="${esc39(opt)}"><ha-icon icon="mdi:tune-variant"></ha-icon><span>${esc39(opt)}</span></button>`).join("")}
+          </div>
+        </div>
+      ` : ""}
+
+      <div>
+        <div class="sec-title"><span>Funktioner & Avanceret styring</span></div>
+        <div class="ctrl-grid">
+          ${toggles.map((t) => `
+            <button class="ctrl-tile ${t.on ? "on" : ""}" type="button" ${t.kind === "button" ? `data-press-entity="${esc39(t.entity)}"` : `data-ctrl-entity="${esc39(t.entity)}"`}>
+              <span class="ci"><ha-icon icon="${esc39(t.icon)}"></ha-icon></span>
+              <span class="ctrl-meta"><div class="ctrl-name">${esc39(t.name)}</div><div class="ctrl-val">${t.kind === "button" ? "Tryk" : t.on ? "Aktiv" : "Fra"}</div></span>
+            </button>
+          `).join("")}
+        </div>
+      </div>
+
+      ${ac2.filterPct != null ? `
+        <div class="panel">
+          <div class="sec-title"><span>Filtervedligehold</span><span data-bind="ac-filt-lbl">${Math.round(ac2.filterHours)} / ${ac2.filterAlarm} timer (${ac2.filterPct}%)</span></div>
+          <div class="bar-track"><div class="bar-fill ${ac2.filterDue ? "danger" : "ok"}" data-bind="ac-filt-bar" style="width:${ac2.filterPct}%"></div></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:10px">
+            <span style="font-size:11.5px;color:var(--muted)">${ac2.filterDue ? "Tid til filterrens." : "Filteret har god driftstid tilbage."}</span>
+            ${c2.filter_reset ? `<button class="pill-btn ${this._isArmed(c2.filter_reset) ? "active" : ""}" type="button" data-armed-press="${esc39(c2.filter_reset)}"><ha-icon icon="mdi:restore"></ha-icon><span>${this._isArmed(c2.filter_reset) ? `Bekr\xE6ft nulstil (${confirmSecLeft(this._armedUntil)}s)` : "Nulstil t\xE6ller"}</span></button>` : ""}
+          </div>
+        </div>
+      ` : ""}
+    `;
+  }
+  _buildLightsTab(room, ev) {
+    const sections = [];
+    if (room.profile && ev.profileOptions.length) {
+      sections.push(`<div>
+        <div class="sec-title"><span>Lysprofil</span><span data-bind="prof-cur">${esc39(ev.profileCurrent)}</span></div>
+        <div class="profiles">
+          ${ev.profileOptions.map((opt) => `<button class="pill-btn ${ev.profileCurrent === opt ? "active" : ""}" type="button" data-profile-entity="${esc39(room.profile)}" data-profile-option="${esc39(opt)}"><ha-icon icon="${esc39(PROFILE_ICONS[String(opt).toLowerCase()] || "mdi:palette-outline")}"></ha-icon><span>${esc39(opt)}</span></button>`).join("")}
+        </div>
+      </div>`);
+    }
+    const lights = ev.individualLights.length ? ev.individualLights : ev.primaryLightId ? [{
+      entity: ev.primaryLightId,
+      name: `${ev.name} lys`,
+      icon: "mdi:lightbulb-group-outline",
+      on: ev.anyLightOn,
+      pct: ev.masterBrightness,
+      rgb: ev.masterRgb,
+      supportsBrightness: true
+    }] : [];
+    if (lights.length) {
+      sections.push(`<div>
+        <div class="sec-title"><span>Lamper \xB7 tr\xE6k vandret for at d\xE6mpe</span><span data-bind="lit-count">${ev.litCount} / ${lights.length} t\xE6ndt</span></div>
+        <div class="lights-list">
+          ${lights.map((l) => {
+        const isOpen = this._expandedLight === l.entity;
+        const kMin = l.minKelvin || 2e3;
+        const kMax = l.maxKelvin || 6500;
+        const kOpts = KELVIN_PRESETS.filter((p) => p.k >= kMin - 150 && p.k <= kMax + 150);
+        return `<div class="lrow-wrap">
+              <div class="lrow ${l.on ? "on" : ""}" data-light-row="${esc39(l.entity)}" data-light-zone="${esc39(l.zone || "ceiling")}" data-dimmable="${l.supportsBrightness ? "1" : "0"}" style="--rgb:${l.rgb.join(",")};--pct:${l.on ? l.pct : 0}">
+                <div class="lrow-fill"></div>
+                <button class="lrow-toggle" type="button" data-toggle-entity="${esc39(l.entity)}" aria-label="Skift ${esc39(l.name)}"><ha-icon icon="${esc39(l.icon)}"></ha-icon></button>
+                <div class="lrow-info">
+                  <div class="lrow-name">${esc39(l.name)}</div>
+                  <div class="lrow-state">${l.unavailable ? "Utilg\xE6ngelig" : l.on ? `${l.pct} %${l.kelvin ? ` \xB7 ${l.kelvin} K` : ""}` : "Slukket"}</div>
+                </div>
+                <button class="lrow-more ${isOpen ? "open" : ""}" type="button" data-toggle-studio="${esc39(l.entity)}" aria-label="Farve og lysstyrke"><ha-icon icon="mdi:tune-variant"></ha-icon></button>
+              </div>
+              <div class="lrow-studio ${isOpen ? "open" : ""}" data-light-studio="${esc39(l.entity)}">
+                ${l.supportsBrightness ? `<div class="ls-row"><span class="ls-lbl">Styrke</span><div class="ls-chips">${[15, 40, 75, 100].map((v) => `<button class="ls-chip" type="button" data-light-bright="${esc39(l.entity)}" data-val="${v}">${v}%</button>`).join("")}</div></div>` : ""}
+                ${l.supportsTemp && kOpts.length ? `<div class="ls-row"><span class="ls-lbl">Hvidtone</span><div class="ls-chips">${kOpts.map((p) => `<button class="ls-chip ${l.kelvin && Math.abs(l.kelvin - p.k) < 250 ? "active" : ""}" type="button" data-light-kelvin="${esc39(l.entity)}" data-val="${p.k}">${esc39(p.label)} ${p.k}K</button>`).join("")}</div></div>` : ""}
+                ${l.supportsColor ? `<div class="ls-row"><span class="ls-lbl">Stemning</span><div class="ls-chips">${RGB_SWATCHES.map((sw2) => `<button class="ls-swatch" type="button" style="--sw:${sw2.rgb.join(",")}" title="${esc39(sw2.name)}" aria-label="${esc39(sw2.name)}" data-light-rgb="${esc39(l.entity)}" data-val="${sw2.rgb.join(",")}"></button>`).join("")}</div></div>` : ""}
+                <div class="ls-row"><span class="ls-lbl">Flere valg</span><button class="ls-ext" type="button" data-more-info="${esc39(l.entity)}"><ha-icon icon="mdi:open-in-new"></ha-icon>HA detaljer</button></div>
+              </div>
+            </div>`;
+      }).join("")}
+        </div>
+      </div>`);
+    }
+    const controls = arr2(room.controls).map(normalizeItem).filter(Boolean);
+    if (ev.gaming?.lock && !controls.some((c2) => c2.entity === ev.gaming.lock)) {
+      controls.push({ entity: ev.gaming.lock, name: "For\xE6ldrel\xE5s", icon: "mdi:shield-lock-outline" });
+    }
+    if (controls.length) {
+      const states = this._host._hass?.states || {};
+      sections.push(`<div>
+        <div class="sec-title"><span>Styring & Tilstande</span></div>
+        <div class="ctrl-grid">
+          ${controls.map((c2) => {
+        const st2 = states[c2.entity];
+        const domain = c2.entity.split(".")[0];
+        const on = st2 && ["on", "open", "cleaning", "playing", "unlocked"].includes(st2.state);
+        const name = niceName(c2.entity, this._host._hass, c2.name || c2.label);
+        const ic2 = c2.icon || st2?.attributes?.icon || DOMAIN_ICONS[domain] || "mdi:toggle-switch-outline";
+        const valText = !st2 ? "Ukendt" : on ? domain === "valve" ? "\xC5ben" : "Aktiv" : domain === "automation" ? "Pauset" : "Fra";
+        return `<button class="ctrl-tile ${on ? "on" : ""}" type="button" data-ctrl-entity="${esc39(c2.entity)}">
+              <span class="ci"><ha-icon icon="${esc39(ic2)}"></ha-icon></span>
+              <span class="ctrl-meta"><div class="ctrl-name">${esc39(name)}</div><div class="ctrl-val">${esc39(valText)}</div></span>
+            </button>`;
+      }).join("")}
+        </div>
+      </div>`);
+    }
+    return sections.join("");
+  }
+  _buildClimateTab(room, ev) {
+    const blocks = [];
+    if (ev.ac || ev.opt) {
+      blocks.push(`<div class="panel">
+        <div class="sec-title"><span>Varmefordeling \xB7 Live</span><span data-bind="tf-state">${ev.isHeating ? "Tilf\xF8rer varme" : "I balance"}</span></div>
+        ${buildThermalFlowSvg(ev)}
+      </div>`);
+    }
+    const topPanels = [];
+    if (room.climate || Number.isFinite(ev.temp)) {
+      const hasTarget = Boolean(room.climate && Number.isFinite(ev.targetTemp));
+      const hvacLabel = ev.isHeating ? "Varmer nu" : { heat: "Varme", cool: "K\xF8l", auto: "Auto", off: "Fra" }[ev.hvacMode] || "Passiv";
+      topPanels.push(`<div class="panel">
+        <div class="sec-title"><span>Termostat</span><span>${esc39(hvacLabel)}</span></div>
+        <div class="dial-wrap">
+          ${buildOrbitalThermostatSvg(ev.temp, hasTarget ? ev.targetTemp : ev.temp, ev.isHeating)}
+          <div class="dial-center">
+            <div class="dial-cur" data-bind="dial-cur">${formatTemp(ev.temp)}\xB0</div>
+            <div class="dial-lbl ${ev.isHeating ? "heat" : ""}">${ev.isHeating ? "Varmer op" : Number.isFinite(ev.comfortTemp) ? `F\xF8les ${formatTemp(ev.comfortTemp)}\xB0` : "Aktuel"}</div>
+          </div>
+        </div>
+        ${hasTarget ? `
+          <div class="thermo-ctrls">
+            <button class="step-btn" type="button" data-climate-step="-0.5" data-climate-entity="${esc39(room.climate)}" aria-label="S\xE6nk 0,5 grad"><ha-icon icon="mdi:minus"></ha-icon></button>
+            <div class="tgt-readout"><b data-bind="dial-tgt">${formatTemp(ev.targetTemp)}\xB0</b><small>M\xE5ltemperatur</small></div>
+            <button class="step-btn" type="button" data-climate-step="0.5" data-climate-entity="${esc39(room.climate)}" aria-label="H\xE6v 0,5 grad"><ha-icon icon="mdi:plus"></ha-icon></button>
+          </div>
+        ` : ""}
+      </div>`);
+    }
+    if (ev.aq || ev.luxStatus || ev.mould) {
+      const aqRows = [];
+      if (Number.isFinite(ev.co2Val)) {
+        const col = AIR_COLORS[ev.co2Level >= 4 ? "bad" : ev.co2Level >= 2 ? "moderate" : "good"] || "#34d399";
+        aqRows.push(`<div class="aq-item"><div class="aq-ring-box">${buildMiniGaugeSvg(ev.co2Val, 1600, col)}<span class="aq-ring-val">${Math.round(ev.co2Val)}</span></div><div class="aq-meta"><b>CO\u2082</b><small>${ev.co2Val > 1e3 ? "Luft ud snart" : "Frisk luft"}</small></div></div>`);
+      }
+      if (Number.isFinite(ev.pm25Val)) {
+        const col = AIR_COLORS[ev.pm25Level >= 3 ? "bad" : ev.pm25Level >= 2 ? "moderate" : "good"] || "#34d399";
+        aqRows.push(`<div class="aq-item"><div class="aq-ring-box">${buildMiniGaugeSvg(ev.pm25Val, 60, col)}<span class="aq-ring-val">${Math.round(ev.pm25Val)}</span></div><div class="aq-meta"><b>PM2.5</b><small>\xB5g/m\xB3 partikler</small></div></div>`);
+      }
+      if (ev.luxStatus) {
+        const col = ev.luxStatus.tone === "dark" ? "#fb923c" : "#34d399";
+        aqRows.push(`<div class="aq-item"><div class="aq-ring-box">${buildMiniGaugeSvg(ev.luxStatus.value, Math.max(ev.luxStatus.threshold || 40, ev.luxStatus.value || 10, 50), col)}<span class="aq-ring-val">${ev.luxStatus.value}</span></div><div class="aq-meta"><b>Lys (lx)</b><small>${esc39(ev.luxStatus.note)}</small></div></div>`);
+      }
+      if (ev.mould) {
+        const col = ev.mould.tone === "danger" ? "#f87171" : ev.mould.tone === "warn" ? "#f59e0b" : "#34d399";
+        aqRows.push(`<div class="aq-item"><div class="aq-ring-box">${buildMiniGaugeSvg(Number.isFinite(ev.mould.num) ? ev.mould.num : 15, 100, col)}<span class="aq-ring-val">${esc39(Number.isFinite(ev.mould.num) ? `${Math.round(ev.mould.num)}%` : "OK")}</span></div><div class="aq-meta"><b>Skimmel 3d</b><small>${esc39(ev.mould.label)}</small></div></div>`);
+      }
+      topPanels.push(`<div class="panel"><div class="sec-title"><span>Indeklima</span><span>${ev.aq ? esc39(ev.aq.label) : ""}</span></div><div class="aq-grid">${aqRows.join("")}</div></div>`);
+    }
+    if (topPanels.length) blocks.push(`<div class="climate-grid">${topPanels.join("")}</div>`);
+    if (ev.opt) {
+      const o = ev.opt;
+      blocks.push(`<div class="panel">
+        <div class="sec-title"><span>Radiator & Rumenergi</span><span>${esc39(o.stressed ? "Radiator presset" : o.demandStatus || o.loopNote || "")}</span></div>
+        ${o.valve != null ? `<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:650"><span>Ventil\xE5bning</span><span data-bind="opt-valve">${o.valve} %</span></div><div class="bar-track" style="margin-bottom:13px"><div class="bar-fill ${o.stressed ? "danger" : ""}" data-bind="opt-vbar" style="width:${o.valve}%"></div></div>` : ""}
+        <div class="kpi-strip">
+          <div class="kpi-card"><small>Varmeeffekt</small><b data-bind="opt-w">${o.outputW != null ? formatWatts(o.outputW) : "0 W"}</b><div class="ksub">${o.rated ? `af ${o.rated} W nom.` : "Aktuel"}</div></div>
+          <div class="kpi-card"><small>Udnyttelse</small><b data-bind="opt-util">${o.utilisation != null ? `${o.utilisation} %` : "\u2014"}</b><div class="ksub">${o.area ? `${formatNum(o.area, 1)} m\xB2` : "Kapacitet"}</div></div>
+          <div class="kpi-card"><small>M\xE5nedsandel</small><b data-bind="opt-share">${o.share != null ? `${formatNum(o.share, 1)} %` : "\u2014"}</b><div class="ksub">${o.hours != null ? `${formatNum(o.hours, 0)} ventiltimer` : "af husets varme"}</div></div>
+          <div class="kpi-card"><small>Est. pris / mdr</small><b data-bind="opt-cost">${o.cost != null ? `${formatNum(o.cost, 0)} kr` : "\u2014"}</b><div class="ksub">${esc39(o.loopNote || "Denne m\xE5ned")}</div></div>
+          ${o.heatLoss != null ? `<div class="kpi-card"><small>Varmetab</small><b data-bind="opt-loss">${formatNum(o.heatLoss, 4)}</b><div class="ksub">\xB0C / min indl\xE6rt</div></div>` : ""}
+          ${o.heatingRate != null ? `<div class="kpi-card"><small>Opvarmning</small><b data-bind="opt-rate">${formatNum(o.heatingRate, 4)}</b><div class="ksub">K / min rate</div></div>` : ""}
+        </div>
+      </div>`);
+    }
+    const co2Pts = room.co2 ? this._host._history.get(room.co2) : null;
+    if (co2Pts && co2Pts.length >= 2) {
+      const cs = summarizeCo2History(co2Pts);
+      const curZ = co2Zone(ev.co2Val);
+      const maxZ = co2Zone(cs.max);
+      const avgZ = co2Zone(cs.avg);
+      blocks.push(`<div class="panel">
+        <div class="sec-title">
+          <span>CO\u2082-historik \xB7 24 timer</span>
+          <span class="co2-verdict ${cs.tone}">${esc39(cs.verdict)}</span>
+        </div>
+        <div class="co2-chart-box">${buildCo2ChartSvg(co2Pts, `co2-${this._roomIndex}`)}</div>
+        <div class="co2-stats">
+          <div class="co2-stat ${curZ.key}"><small>Aktuel</small><b>${Number.isFinite(ev.co2Val) ? `${Math.round(ev.co2Val)} ppm` : "\u2014"}</b></div>
+          <div class="co2-stat ${maxZ.key}"><small>Maks 24t</small><b>${cs.max} ppm</b></div>
+          <div class="co2-stat ${avgZ.key}"><small>Gns 24t</small><b>${cs.avg} ppm</b></div>
+          <div class="co2-stat ${cs.highMin > 0 ? "high" : cs.modMin > 0 ? "mod" : "good"}"><small>Over 1000</small><b>${esc39(cs.highText)}</b></div>
+        </div>
+        <div class="co2-legend">
+          <span class="co2-dots">
+            <span class="co2-dot-item"><i style="background:#5ec299"></i>Frisk (&lt;800)</span>
+            <span class="co2-dot-item"><i style="background:#e2a94b"></i>Moderat (800\u20131000)</span>
+            <span class="co2-dot-item"><i style="background:#e06c75"></i>For h\xF8jt (&gt;1000)</span>
+          </span>
+          <span data-bind="co2-now">${Number.isFinite(ev.co2Val) ? `Nu (${Math.round(ev.co2Val)} ppm)` : ""}</span>
+        </div>
+      </div>`);
+    }
+    const pts = this._host._history.get(room.temperature);
+    if (pts && pts.length >= 2) {
+      const vals = pts.map((p) => p.v);
+      blocks.push(`<div class="panel">
+        <div class="sec-title"><span>Temperaturhistorik \xB7 24 timer</span><span>Min ${formatTemp(Math.min(...vals))}\xB0 \xB7 Maks ${formatTemp(Math.max(...vals))}\xB0</span></div>
+        <div class="pop-chart-box">${buildChartSvg(pts, `pop-${this._roomIndex}`)}</div>
+        <div class="chart-legend"><span>For 24 timer siden</span><span>Hover/tr\xE6k for n\xF8jagtig afl\xE6sning</span><span data-bind="chart-now">Nu (${formatTemp(ev.temp)}\xB0)</span></div>
+      </div>`);
+    }
+    return blocks.join("");
+  }
+  _buildAppliancesTab(ev) {
+    const cards = ev.appliances.map((ap, i) => {
+      const m = ap.studio;
+      const svgSig = `${m.kind}|${m.mode}|${m.animPhase}|${m.endTime || ""}|${Math.round((m.progress || 0) / 5)}`;
+      const pCls = m.mode === "done" ? "done" : m.mode === "running" ? "running" : m.mode === "paused" || m.mode === "delay" ? "warn" : "";
+      const phaseTxt = m.phase && m.phase !== "\u2014" ? m.phase : "";
+      const progTxt = m.program && m.program !== "\u2014" ? `${m.program}${phaseTxt && m.mode === "running" ? ` \xB7 ${phaseTxt}` : ""}` : m.mode === "running" ? phaseTxt || "K\xF8rer" : "Klar til n\xE6ste k\xF8rsel";
+      const etaTxt = m.mode === "done" ? "F\xE6rdig" : m.mode === "running" ? m.remainingText && m.remainingText !== "\u2014" ? m.remainingText : m.endTime ? `Kl. ${m.endTime}` : `${Math.round(m.progress)}%` : m.mode === "paused" ? "Pause" : m.mode === "delay" ? "Planlagt" : "Standby";
+      const pct7 = m.mode === "done" ? 100 : m.mode === "running" || m.mode === "paused" ? Math.max(4, Math.round(m.progress || 0)) : 0;
+      const costTxt = m.estimatedCost != null ? formatKr(m.estimatedCost) : m.liveCost != null ? formatKr(m.liveCost) : m.lastEnergyKwh != null ? `${formatNum(m.lastEnergyKwh, 2)} kWh` : "\u2014";
+      const endTxt = m.endTime ? `Kl. ${m.endTime}` : m.mode === "running" ? `${Math.round(m.progress || 0)} %` : m.lastDuration || "Klar";
+      const actions = [];
+      if (m.mode === "done" && ap.cfg?.mark_unloaded_entity) {
+        actions.push(`<button class="ap-st-btn ok" type="button" data-press-entity="${esc39(ap.cfg.mark_unloaded_entity)}"><ha-icon icon="mdi:check"></ha-icon>Mark\xE9r t\xF8mt</button>`);
+      }
+      if (m.mode === "running" && ap.cfg?.pause_entity) {
+        actions.push(`<button class="ap-st-btn" type="button" data-press-entity="${esc39(ap.cfg.pause_entity)}"><ha-icon icon="mdi:pause"></ha-icon>Pause</button>`);
+      }
+      if (m.mode === "paused" && ap.cfg?.resume_entity) {
+        actions.push(`<button class="ap-st-btn" type="button" data-press-entity="${esc39(ap.cfg.resume_entity)}"><ha-icon icon="mdi:play"></ha-icon>Genoptag</button>`);
+      }
+      if (ap.cfg?.entity) {
+        actions.push(`<button class="ap-st-btn" type="button" data-more-info="${esc39(ap.cfg.entity)}"><ha-icon icon="mdi:information-outline"></ha-icon>Detaljer</button>`);
+      }
+      return `<div class="ap-studio-card mode-${esc39(m.mode)}" data-ap-idx="${i}" style="--ap-accent:${esc39(m.accent)}">
+        <div class="ap-studio-visual" data-svg-sig="${esc39(svgSig)}">${renderApplianceMachineSvg(m, `rsap-${this._roomIndex}-${i}`)}</div>
+        <div class="ap-studio-info">
+          <div class="ap-st-head">
+            <div class="ap-st-title">
+              <b>${esc39(m.name)}</b>
+              ${ap.subtitle ? `<small>${esc39(ap.subtitle)}</small>` : ""}
+            </div>
+            <span class="ap-st-pill ${pCls}"><span class="dot"></span><span>${esc39(m.modeLabel || "Standby")}</span></span>
+          </div>
+          <div>
+            <div class="ap-st-prog-row">
+              <span class="ap-st-prog-name">${esc39(progTxt)}</span>
+              <span class="ap-st-eta ${m.mode === "done" ? "done" : ""}">${esc39(etaTxt)}</span>
+            </div>
+            <div class="ap-st-bar" style="margin-top:6px"><i style="width:${pct7}%"></i></div>
+          </div>
+          <div class="ap-st-metrics">
+            <div class="ap-st-m"><small>Effekt</small><b data-ap-bind="power">${esc39(formatPower(m.powerW))}</b></div>
+            <div class="ap-st-m"><small>${m.estimatedCost != null || m.liveCost != null ? "Pris" : "Seneste"}</small><b data-ap-bind="cost">${esc39(costTxt)}</b></div>
+            <div class="ap-st-m"><small>${m.endTime ? "F\xE6rdig" : "Varighed"}</small><b data-ap-bind="end">${esc39(endTxt)}</b></div>
+          </div>
+          ${actions.length ? `<div class="ap-st-actions">${actions.join("")}</div>` : ""}
+        </div>
+      </div>`;
+    }).join("");
+    return `<div>
+      <div class="sec-title"><span>Hvidevarer \xB7 Live Studio</span><span>${ev.activeAppliances.length ? `${ev.activeAppliances.length} aktiv` : "Alle klar"}</span></div>
+      <div class="ap-studio-grid">${cards}</div>
+    </div>`;
+  }
+  _buildDevicesTab(room, ev) {
+    const sections = [];
+    const states = this._host._hass?.states || {};
+    if (ev.lockItems.length) {
+      sections.push(`<div><div class="sec-title"><span>L\xE5se \xB7 2-trins sikkerhed</span></div><div class="ctrl-grid">
+        ${ev.lockItems.map((l) => {
+        const armed = this._isArmed(l.entity);
+        return `<button class="ctrl-tile ${l.unlocked ? "danger" : "on"} ${armed ? "warn armed" : ""}" type="button" data-lock-entity="${esc39(l.entity)}">
+            <span class="ci"><ha-icon icon="${l.unlocked ? "mdi:lock-open-variant" : "mdi:lock"}"></ha-icon></span>
+            <span class="ctrl-meta"><div class="ctrl-name">${esc39(l.name)}</div><div class="ctrl-val">${armed ? `Tryk igen (${confirmSecLeft(this._armedUntil)}s)` : l.unlocked ? "Ul\xE5st" : "L\xE5st"}</div></span>
+          </button>`;
+      }).join("")}
+      </div></div>`);
+    }
+    const seen = /* @__PURE__ */ new Set();
+    const allDevs = [...arr2(room.openings), ...arr2(room.devices)].map(normalizeItem).filter((d) => {
+      if (!d || seen.has(d.entity)) return false;
+      seen.add(d.entity);
+      return true;
+    });
+    if (allDevs.length) {
+      sections.push(`<div><div class="sec-title"><span>D\xF8re, Vinduer & Sensorer</span></div><div class="ctrl-grid">
+        ${allDevs.map((d) => {
+        const st2 = states[d.entity];
+        const domain = d.entity.split(".")[0];
+        const isSwitchable = ["switch", "fan", "valve", "cover"].includes(domain);
+        const active2 = st2 && ["on", "open", "opening", "detected", "home"].includes(st2.state);
+        const dc = st2?.attributes?.device_class || "";
+        const isOpening = ["door", "window", "garage_door", "opening"].includes(dc) || d.entity.includes("vindue") || d.entity.includes("dor") || d.entity.includes("port");
+        const name = niceName(d.entity, this._host._hass, d.name || d.label);
+        const ic2 = d.icon || st2?.attributes?.icon || (isOpening ? active2 ? "mdi:window-open-variant" : "mdi:window-closed-variant" : DOMAIN_ICONS[domain] || "mdi:radiobox-marked");
+        const isMotion = dc === "motion" || dc === "occupancy" || dc === "presence" || d.entity.includes("presence");
+        let valText = st2 ? st2.state : "Ukendt";
+        if (isOpening) valText = active2 ? "\xC5ben" : "Lukket";
+        else if (isMotion) valText = active2 ? "Aktiv nu" : "Rolig";
+        else if (domain === "sensor" && st2) valText = `${st2.state}${st2.attributes?.unit_of_measurement ? ` ${st2.attributes.unit_of_measurement}` : ""}`;
+        else if (domain === "switch" || domain === "fan") valText = active2 ? "T\xE6ndt" : "Slukket";
+        return `<button class="ctrl-tile ${isOpening && active2 ? "warn" : active2 ? "on" : ""}" type="button" data-dev-entity="${esc39(d.entity)}" data-dev-opening="${isOpening ? "1" : "0"}" data-dev-motion="${isMotion ? "1" : "0"}" ${isSwitchable ? `data-ctrl-entity="${esc39(d.entity)}"` : `data-more-info="${esc39(d.entity)}"`}>
+            <span class="ci"><ha-icon icon="${esc39(ic2)}"></ha-icon></span>
+            <span class="ctrl-meta"><div class="ctrl-name">${esc39(name)}</div><div class="ctrl-val">${esc39(valText)}</div></span>
+          </button>`;
+      }).join("")}
+      </div></div>`);
+    }
+    if (ev.batteries.length) {
+      sections.push(`<div><div class="sec-title"><span>Batterier</span><span>${ev.lowBatteries.length ? `${ev.lowBatteries.length} lav` : "Alle OK"}</span></div><div class="bat-list">
+        ${ev.batteries.map((b) => {
+        const low = b.pct != null && b.pct <= 20;
+        return `<span class="bat-pill ${low ? "low" : ""}"><ha-icon icon="${low ? "mdi:battery-alert-variant-outline" : "mdi:battery-high"}" style="--mdc-icon-size:13px"></ha-icon>${esc39(b.name.replace(/\s*battery$/i, ""))}: ${b.pct != null ? `${b.pct}%` : "\u2014"}</span>`;
+      }).join("")}
+      </div></div>`);
+    }
+    return sections.join("");
+  }
+  _buildMediaTab(ev) {
+    return ev.mediaDevices.map((m) => `
+      <div class="media-card ${m.active ? "active" : ""}" data-media-card="${esc39(m.entity)}">
+        <div class="media-head">
+          <div class="media-ic"><ha-icon icon="${esc39(m.icon)}"></ha-icon></div>
+          <div class="media-meta"><b>${esc39(m.name)}</b><small>${esc39(m.title ? m.artist ? `${m.title} \xB7 ${m.artist}` : m.title : m.active ? "Aktiv" : "Standby")}</small></div>
+          <button class="mbtn" type="button" data-more-info="${esc39(m.entity)}" aria-label="Fjernbetjening"><ha-icon icon="mdi:remote"></ha-icon></button>
+        </div>
+        <div class="media-btns">
+          <button class="mbtn" type="button" data-media-cmd="toggle" data-media-entity="${esc39(m.entity)}" aria-label="T\xE6nd/sluk"><ha-icon icon="mdi:power"></ha-icon></button>
+          <button class="mbtn" type="button" data-media-cmd="media_previous_track" data-media-entity="${esc39(m.entity)}" aria-label="Forrige"><ha-icon icon="mdi:skip-previous"></ha-icon></button>
+          <button class="mbtn primary" type="button" data-media-cmd="media_play_pause" data-media-entity="${esc39(m.entity)}" aria-label="Afspil/Pause"><ha-icon icon="${m.playing ? "mdi:pause" : "mdi:play"}"></ha-icon></button>
+          <button class="mbtn" type="button" data-media-cmd="media_next_track" data-media-entity="${esc39(m.entity)}" aria-label="N\xE6ste"><ha-icon icon="mdi:skip-next"></ha-icon></button>
+        </div>
+        ${m.supportsVolume ? `<div class="vol-row"><ha-icon icon="${m.muted ? "mdi:volume-off" : "mdi:volume-high"}"></ha-icon><input class="vol-slider" type="range" min="0" max="100" value="${m.volume}" data-vol-entity="${esc39(m.entity)}"><span style="min-width:34px;text-align:right;font-size:11.5px;font-weight:700">${m.volume}%</span></div>` : ""}
+      </div>
+    `).join("");
+  }
+  _clearArmed() {
+    this._armedEntity = null;
+    this._armedUntil = 0;
+    if (this._armedTick) {
+      clearInterval(this._armedTick);
+      this._armedTick = null;
+    }
+  }
+  _isArmed(key2) {
+    return Boolean(this._armedEntity === key2 && this._armedUntil > Date.now());
+  }
+  _startArmedTick() {
+    if (this._armedTick) clearInterval(this._armedTick);
+    this._armedTick = setInterval(() => {
+      if (!this._armedEntity || this._armedUntil <= Date.now()) {
+        this._clearArmed();
+      }
+      this.update();
+    }, 250);
+  }
+  _armOrRun(entity, fn2) {
+    if (this._isArmed(entity)) {
+      this._clearArmed();
+      fn2();
+      haptic("success");
+    } else {
+      this._clearArmed();
+      this._armedEntity = entity;
+      this._armedUntil = Date.now() + CONFIRM_MS4;
+      this._startArmedTick();
+      haptic("warning");
+    }
+    this.update();
+  }
+  _handleClick(e) {
+    const target2 = e.composedPath().find((n2) => n2 instanceof HTMLElement && (n2.dataset?.close || n2.dataset?.tab || n2.dataset?.switchRoom != null || n2.dataset?.action || n2.dataset?.profileEntity || n2.dataset?.selectEntity || n2.dataset?.toggleEntity || n2.dataset?.toggleStudio || n2.dataset?.lightBright || n2.dataset?.lightKelvin || n2.dataset?.lightRgb || n2.dataset?.moreInfo || n2.dataset?.ctrlEntity || n2.dataset?.pressEntity || n2.dataset?.armedPress || n2.dataset?.climateStep || n2.dataset?.acMode || n2.dataset?.acFan || n2.dataset?.navPath || n2.dataset?.lockEntity || n2.dataset?.mediaCmd));
+    if (!target2) {
+      if (this._armedEntity) {
+        this._clearArmed();
+        this.update();
+      }
+      return;
+    }
+    if (target2.dataset.close === "backdrop") {
+      if (e.composedPath()[0] === this._el.backdrop) this.close();
+      return;
+    }
+    if (target2.dataset.close === "btn") {
+      this.close();
+      return;
+    }
+    if (target2.dataset.switchRoom != null) {
+      this.switchRoom(Number(target2.dataset.switchRoom));
+      return;
+    }
+    if (target2.dataset.tab) {
+      this._clearArmed();
+      this._tab = target2.dataset.tab;
+      this.update();
+      haptic("selection");
+      return;
+    }
+    if (target2.dataset.action === "master-light") {
+      const ev = this._host?._evaluated?.[this._roomIndex];
+      if (ev?.primaryLightId) {
+        this._armOrRun("master-light", () => {
+          const latest = this._host?._evaluated?.[this._roomIndex] || ev;
+          this._host._callService("light", latest.anyLightOn ? "turn_off" : "turn_on", { entity_id: latest.primaryLightId });
+        });
+      }
+      return;
+    }
+    if (target2.dataset.profileEntity) {
+      this._host._callService("input_select", "select_option", { entity_id: target2.dataset.profileEntity, option: target2.dataset.profileOption });
+      haptic("selection");
+      return;
+    }
+    if (target2.dataset.selectEntity) {
+      this._host._callService("select", "select_option", { entity_id: target2.dataset.selectEntity, option: target2.dataset.selectOption });
+      haptic("selection");
+      return;
+    }
+    if (target2.dataset.acMode) {
+      this._host._callService("climate", "set_hvac_mode", { entity_id: target2.dataset.acEntity, hvac_mode: target2.dataset.acMode });
+      haptic("selection");
+      return;
+    }
+    if (target2.dataset.acFan) {
+      this._host._callService("climate", "set_fan_mode", { entity_id: target2.dataset.acEntity, fan_mode: target2.dataset.acFan });
+      haptic("selection");
+      return;
+    }
+    if (target2.dataset.pressEntity) {
+      this._host._callService("button", "press", { entity_id: target2.dataset.pressEntity });
+      haptic("light");
+      return;
+    }
+    if (target2.dataset.armedPress) {
+      const ent = target2.dataset.armedPress;
+      this._armOrRun(ent, () => this._host._callService("button", "press", { entity_id: ent }));
+      return;
+    }
+    if (target2.dataset.toggleEntity) {
+      this._host._toggleEntity(target2.dataset.toggleEntity);
+      haptic("light");
+      return;
+    }
+    if (target2.dataset.toggleStudio) {
+      const ent = target2.dataset.toggleStudio;
+      this._expandedLight = this._expandedLight === ent ? null : ent;
+      this._el.body.querySelectorAll("[data-light-studio]").forEach((el) => {
+        el.classList.toggle("open", el.dataset.lightStudio === this._expandedLight);
+      });
+      this._el.body.querySelectorAll("[data-toggle-studio]").forEach((el) => {
+        el.classList.toggle("open", el.dataset.toggleStudio === this._expandedLight);
+      });
+      haptic("selection");
+      return;
+    }
+    if (target2.dataset.lightBright) {
+      this._host._callService("light", "turn_on", { entity_id: target2.dataset.lightBright, brightness_pct: Number(target2.dataset.val) });
+      haptic("selection");
+      return;
+    }
+    if (target2.dataset.lightKelvin) {
+      this._host._callService("light", "turn_on", { entity_id: target2.dataset.lightKelvin, color_temp_kelvin: Number(target2.dataset.val) });
+      haptic("selection");
+      return;
+    }
+    if (target2.dataset.lightRgb) {
+      const rgb = target2.dataset.val.split(",").map(Number);
+      this._host._callService("light", "turn_on", { entity_id: target2.dataset.lightRgb, rgb_color: rgb });
+      haptic("selection");
+      return;
+    }
+    if (target2.dataset.moreInfo) {
+      const ent = target2.dataset.moreInfo;
+      this.close();
+      this._host._openMoreInfo(ent);
+      return;
+    }
+    if (target2.dataset.ctrlEntity) {
+      this._host._toggleEntity(target2.dataset.ctrlEntity);
+      haptic("light");
+      return;
+    }
+    if (target2.dataset.lockEntity) {
+      const ent = target2.dataset.lockEntity;
+      this._armOrRun(ent, () => {
+        const st2 = this._host._hass?.states?.[ent]?.state;
+        this._host._callService("lock", st2 === "unlocked" ? "lock" : "unlock", { entity_id: ent });
+      });
+      return;
+    }
+    if (target2.dataset.climateStep) {
+      const ent = target2.dataset.climateEntity;
+      const cur = Number(this._host._hass?.states?.[ent]?.attributes?.temperature);
+      if (Number.isFinite(cur)) {
+        this._host._callService("climate", "set_temperature", { entity_id: ent, temperature: Math.round((cur + Number(target2.dataset.climateStep)) * 2) / 2 });
+        haptic("selection");
+      }
+      return;
+    }
+    if (target2.dataset.navPath) {
+      const p = target2.dataset.navPath;
+      this.close();
+      window.history.pushState(null, "", p);
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      return;
+    }
+    if (target2.dataset.mediaCmd) {
+      this._host._callService("media_player", target2.dataset.mediaCmd, { entity_id: target2.dataset.mediaEntity });
+      haptic("light");
+    }
+  }
+  _handleTouchStart(e) {
+    if (e.touches.length !== 1) return;
+    const path = e.composedPath();
+    const isHandle = path.some((n2) => n2 instanceof HTMLElement && n2.dataset?.dragSheet !== void 0);
+    const isInteractiveBtn = path.some((n2) => n2 instanceof HTMLElement && (n2.tagName === "BUTTON" || n2.tagName === "INPUT" || n2.dataset?.lightRow));
+    const isHero = !isInteractiveBtn && path.some((n2) => n2 instanceof HTMLElement && (n2.classList?.contains("hero-stage") || n2.classList?.contains("deck-top")));
+    const isBodyAtTop = !isInteractiveBtn && path.some((n2) => n2 === this._el.body) && this._el.body.scrollTop <= 0;
+    if (!isHandle && !isHero && !isBodyAtTop) return;
+    const t = e.touches[0];
+    this._sheetDrag = {
+      startX: t.clientX,
+      startY: t.clientY,
+      lastY: t.clientY,
+      startAt: Date.now(),
+      isHandle,
+      fromBody: isBodyAtTop && !isHandle && !isHero,
+      active: isHandle,
+      dy: 0
+    };
+    if (isHandle) {
+      e.preventDefault();
+      this.shadowRoot.querySelector("[data-drag-sheet]")?.classList.add("dragging");
+    }
+  }
+  _handleTouchMove(e) {
+    const d = this._sheetDrag;
+    if (!d || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    const dx = t.clientX - d.startX;
+    const dy = t.clientY - d.startY;
+    if (!d.active) {
+      if (d.fromBody && (dy < 0 || this._el.body.scrollTop > 0)) {
+        this._sheetDrag = null;
+        return;
+      }
+      if (Math.abs(dx) > 10 && Math.abs(dx) >= Math.abs(dy)) {
+        this._sheetDrag = null;
+        return;
+      }
+      if (dy > 8 && dy > Math.abs(dx) * 1.2) {
+        d.active = true;
+        this.shadowRoot.querySelector("[data-drag-sheet]")?.classList.add("dragging");
+      } else {
+        return;
+      }
+    }
+    e.preventDefault();
+    d.lastY = t.clientY;
+    d.dy = Math.max(0, dy);
+    this._el.deck.style.transition = "none";
+    this._el.deck.style.transform = `translateY(${d.dy}px)`;
+    this._el.backdrop.style.transition = "none";
+    this._el.backdrop.style.opacity = String(clamp9(1 - d.dy / 460, 0.25, 1));
+  }
+  _handleTouchEnd(_e, cancelled = false) {
+    const d = this._sheetDrag;
+    if (!d) return;
+    this._sheetDrag = null;
+    this.shadowRoot.querySelector("[data-drag-sheet]")?.classList.remove("dragging");
+    if (!d.active) return;
+    const dt = Math.max(1, Date.now() - d.startAt);
+    const vel = d.dy / dt;
+    this._el.deck.style.transition = "";
+    this._el.backdrop.style.transition = "";
+    if (!cancelled && (d.dy > 75 || d.dy > 32 && vel > 0.42)) {
+      this._el.deck.style.transform = "";
+      this._el.backdrop.style.opacity = "";
+      this.close();
+      haptic("light");
+    } else {
+      this._el.deck.style.transform = "";
+      this._el.backdrop.style.opacity = "";
+    }
+  }
+  _handlePointerDown(e) {
+    const handle = e.composedPath().find((n2) => n2 instanceof HTMLElement && n2.dataset?.dragSheet !== void 0);
+    if (handle) {
+      if (e.pointerType === "touch") return;
+      const startY2 = e.clientY;
+      const startAt = Date.now();
+      const deck = this._el.deck;
+      const backdrop = this._el.backdrop;
+      handle.classList.add("dragging");
+      let dy = 0;
+      const onMove2 = (ev) => {
+        dy = Math.max(0, ev.clientY - startY2);
+        deck.style.transition = "none";
+        deck.style.transform = `translateY(${dy}px)`;
+        backdrop.style.transition = "none";
+        backdrop.style.opacity = String(clamp9(1 - dy / 460, 0.25, 1));
+      };
+      const onUp2 = () => {
+        window.removeEventListener("pointermove", onMove2);
+        window.removeEventListener("pointerup", onUp2);
+        window.removeEventListener("pointercancel", onUp2);
+        handle.classList.remove("dragging");
+        deck.style.transition = "";
+        deck.style.transform = "";
+        backdrop.style.transition = "";
+        backdrop.style.opacity = "";
+        const vel = dy / Math.max(1, Date.now() - startAt);
+        if (dy > 75 || dy > 32 && vel > 0.42) {
+          this.close();
+          haptic("light");
+        }
+      };
+      window.addEventListener("pointermove", onMove2);
+      window.addEventListener("pointerup", onUp2);
+      window.addEventListener("pointercancel", onUp2);
+      return;
+    }
+    const row = e.composedPath().find((n2) => n2 instanceof HTMLElement && n2.dataset?.lightRow);
+    if (!row || row.dataset.dimmable !== "1") return;
+    if (e.composedPath().some((n2) => n2 instanceof HTMLElement && (n2.dataset?.toggleEntity || n2.dataset?.toggleStudio || n2.dataset?.moreInfo))) return;
+    const entity = row.dataset.lightRow;
+    const zone = row.dataset.lightZone || "ceiling";
+    const rect = row.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const wasOn = row.classList.contains("on");
+    let moved = false;
+    let cancelled = false;
+    let pct7 = clamp9(Math.round((e.clientX - rect.left) / rect.width * 100), 1, 100);
+    const cleanup = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+    };
+    const onCancel = () => {
+      cancelled = true;
+      cleanup();
+      row.classList.remove("dragging");
+      if (this._draggingEntity === entity) {
+        this._draggingEntity = null;
+        this.update();
+      }
+    };
+    const onMove = (ev) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!moved) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+          onCancel();
+          return;
+        }
+        if (!wasOn) {
+          if (Math.abs(dx) > 18) onCancel();
+          return;
+        }
+        if (Math.abs(dx) < 14 || Math.abs(dx) <= Math.abs(dy) * 1.6) return;
+      }
+      moved = true;
+      pct7 = clamp9(Math.round((ev.clientX - rect.left) / rect.width * 100), 1, 100);
+      this._draggingEntity = entity;
+      row.classList.add("dragging", "on");
+      row.style.setProperty("--pct", String(pct7));
+      const stateEl = row.querySelector(".lrow-state");
+      if (stateEl) stateEl.textContent = `${pct7} %`;
+      this._el.heroStage.classList.add("is-lit");
+      if (zone === "ceiling") this._el.heroStage.style.setProperty("--level", (pct7 / 100).toFixed(2));
+      else this._el.heroStage.style.setProperty(`--z-${zone}`, (pct7 / 100).toFixed(2));
+    };
+    const onUp = (ev) => {
+      cleanup();
+      row.classList.remove("dragging");
+      if (cancelled) return;
+      if (!moved && (Math.abs(ev.clientY - startY) > 10 || Math.abs(ev.clientX - startX) > 14)) return;
+      if (moved) {
+        this._host._callService("light", "turn_on", { entity_id: entity, brightness_pct: pct7 });
+        haptic("selection");
+      } else {
+        this._host._toggleEntity(entity);
+        haptic("light");
+      }
+      setTimeout(() => {
+        this._draggingEntity = null;
+        this.update();
+      }, 280);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+  }
+  _handleInput(e) {
+    const slider = e.composedPath().find((n2) => n2 instanceof HTMLInputElement && n2.dataset?.volEntity);
+    if (!slider) return;
+    this._volDragging = slider.dataset.volEntity;
+    if (slider.nextElementSibling) slider.nextElementSibling.textContent = `${slider.value}%`;
+  }
+  _handleChange(e) {
+    const slider = e.composedPath().find((n2) => n2 instanceof HTMLInputElement && n2.dataset?.volEntity);
+    if (!slider) return;
+    this._host._callService("media_player", "volume_set", { entity_id: slider.dataset.volEntity, volume_level: clamp9(Number(slider.value) / 100, 0, 1) });
+    setTimeout(() => {
+      this._volDragging = null;
+      this.update();
+    }, 260);
+  }
+};
+if (!customElements.get("ha-room-studio-modal")) customElements.define("ha-room-studio-modal", HaRoomStudioModal);
+var HaRoomStudioCard = class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = {};
+    this._rooms = [];
+    this._evaluated = [];
+    this._hass = null;
+    this._env = null;
+    this._filter = null;
+    this._allOffUntil = 0;
+    this._armedDimmer = null;
+    this._confirmTimer = null;
+    this._history = /* @__PURE__ */ new Map();
+    this._historyFetchedAt = 0;
+    this._historyLoading = false;
+    this._draggingCardIdx = -1;
+    this._modal = null;
+    this._entered = false;
+    this._enterCtrl = null;
+    this._rootClickBound = false;
+    this._watchIds = [];
+    this._lastStates = null;
+    this._editMode = false;
+    this._refreshTimer = null;
+    this._lastRefreshAt = 0;
+    this._onVisibility = () => this.toggleAttribute("data-paused", document.hidden || this._config.animations === false);
+  }
+  static getConfigElement() {
+    return document.createElement("ha-room-studio-card-editor");
+  }
+  static getStubConfig() {
+    return {
+      title: "Hjemmets rum",
+      desktop_columns: 4,
+      rooms: [
+        { name: "Stue", icon: "mdi:sofa-outline", temperature: "sensor.living_room_temperature", humidity: "sensor.living_room_humidity", light: "light.living_room", presence: "binary_sensor.living_room_presence" },
+        { name: "K\xF8kken", icon: "mdi:countertop-outline", temperature: "sensor.kitchen_temperature", humidity: "sensor.kitchen_humidity", light: "light.kitchen", presence: "binary_sensor.kitchen_presence" }
+      ]
+    };
+  }
+  setConfig(config) {
+    if (!config || !Array.isArray(config.rooms)) throw new Error("ha-room-studio-card kr\xE6ver en 'rooms'-liste");
+    const prevKey = JSON.stringify(this._rooms.map((r) => [r.name, r.icon, r.light, Boolean(r.ac), Boolean(r.outdoor)]));
+    this._config = { ...config };
+    this._rooms = config.rooms.map((r, i) => ({ ...r, key: r.key || r.popup || `room-${i}` }));
+    this._watchIds = this._collectWatchIds(this._rooms);
+    this._lastStates = null;
+    const nextKey = JSON.stringify(this._rooms.map((r) => [r.name, r.icon, r.light, Boolean(r.ac), Boolean(r.outdoor)]));
+    if (!this._built || prevKey !== nextKey) this._buildDom();
+    this._applyConfigMeta();
+    if (this._hass) this._refresh();
+  }
+  _collectWatchIds(rooms) {
+    const found2 = /* @__PURE__ */ new Set(["sun.sun", "weather.dmi_vejr", "weather.forecast_home"]);
+    const walk = (v) => {
+      if (typeof v === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(v)) found2.add(v);
+      else if (Array.isArray(v)) v.forEach(walk);
+      else if (v && typeof v === "object") Object.values(v).forEach(walk);
+    };
+    walk(rooms);
+    return [...found2];
+  }
+  _hasRelevantChange(states) {
+    if (!this._lastStates || !states) return true;
+    const prev = this._lastStates;
+    for (let i = 0; i < this._watchIds.length; i += 1) {
+      const id = this._watchIds[i];
+      if (states[id] !== prev[id]) return true;
+    }
+    return false;
+  }
+  set editMode(val) {
+    const next = Boolean(val);
+    if (this._editMode === next) return;
+    this._editMode = next;
+    this.toggleAttribute("data-edit-mode", next);
+  }
+  get editMode() {
+    return this._editMode;
+  }
+  getGridOptions() {
+    return { columns: "full", rows: "auto" };
+  }
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._built) return;
+    const states = hass?.states;
+    if (this._hasRelevantChange(states)) {
+      this._lastStates = states || null;
+      const minGap = this._editMode ? 1500 : 500;
+      const elapsed = Date.now() - this._lastRefreshAt;
+      if (this._lastRefreshAt === 0 || elapsed >= minGap) {
+        if (this._refreshTimer) {
+          clearTimeout(this._refreshTimer);
+          this._refreshTimer = null;
+        }
+        this._lastRefreshAt = Date.now();
+        this._refresh();
+      } else if (!this._refreshTimer) {
+        this._refreshTimer = setTimeout(() => {
+          this._refreshTimer = null;
+          this._lastRefreshAt = Date.now();
+          this._refresh();
+        }, minGap - elapsed);
+      }
+    }
+    if (!this._editMode) this._maybeFetchHistory();
+  }
+  getCardSize() {
+    return Math.max(4, Math.ceil(this._rooms.length / 2) * 3);
+  }
+  connectedCallback() {
+    document.addEventListener("visibilitychange", this._onVisibility);
+    this._onVisibility();
+    if (this._built && !this._entered && !this._editMode && animOn() && this._config.animations !== false) {
+      this._entered = true;
+    }
+  }
+  disconnectedCallback() {
+    document.removeEventListener("visibilitychange", this._onVisibility);
+    if (this._enterCtrl) {
+      this._enterCtrl.dispose();
+      this._enterCtrl = null;
+    }
+    if (this._refreshTimer) {
+      clearTimeout(this._refreshTimer);
+      this._refreshTimer = null;
+    }
+    if (this._confirmTimer) {
+      clearInterval(this._confirmTimer);
+      this._confirmTimer = null;
+    }
+    this._armedDimmer = null;
+    this._allOffUntil = 0;
+    if (this._modal) {
+      this._modal.remove();
+      this._modal = null;
+    }
+  }
+  _ensureModal() {
+    if (!this._modal || !this._modal.isConnected) {
+      this._modal = document.createElement("ha-room-studio-modal");
+      document.body.appendChild(this._modal);
+    }
+    return this._modal;
+  }
+  _openRoomModal(idx, preferredTab = null) {
+    this._ensureModal().open(this, idx, preferredTab);
+    haptic("light");
+  }
+  _onModalClosed() {
+  }
+  _buildDom() {
+    this._built = true;
+    const cols = clamp9(Number(this._config.desktop_columns) || 4, 1, 6);
+    this.shadowRoot.innerHTML = `
+      <style>${CARD_STYLE}</style>
+      <div class="shell">
+        <div class="top">
+          <div class="head-left">
+            <div class="eyebrow"><span class="pulse-dot"></span><span>${esc39(this._config.eyebrow || "Hjemmet \xB7 Live Overblik")}</span></div>
+            <h1 class="title">${esc39(this._config.title || "Alle rum")}</h1>
+            <div class="sub">Tryk p\xE5 et rum for fuld n\xF8rdet styring \xB7 tr\xE6k p\xE5 lysbj\xE6lken for at d\xE6mpe</div>
+          </div>
+          <div class="hud-strip">
+            ${HUD_PILLS.map((p) => `
+              <button class="hud-pill" type="button" ${p.filter ? `data-filter="${p.key}"` : ""} data-pill="${p.key}">
+                <span class="hi"><ha-icon icon="${p.icon}"></ha-icon></span>
+                <span><b class="pv">\u2014</b><small>${p.label}</small></span>
+              </button>
+            `).join("")}
+            <button class="alloff-btn hidden" type="button" data-action="all-off">
+              <ha-icon icon="mdi:lightbulb-off-outline"></ha-icon><span>Sluk alt</span>
+            </button>
+          </div>
+        </div>
+        <div class="grid" style="--cols:${cols}">
+          ${this._rooms.map((room, idx) => this._cardHtml(room, idx)).join("")}
+        </div>
+      </div>
+    `;
+    this._grid = this.shadowRoot.querySelector(".grid");
+    this._subEl = this.shadowRoot.querySelector(".sub");
+    this._allOffBtn = this.shadowRoot.querySelector('[data-action="all-off"]');
+    this._cardEls = [...this.shadowRoot.querySelectorAll(".dcard")];
+    this._bindEvents();
+  }
+  _cardHtml(room, idx) {
+    const hasLight = Boolean(room.light || arr2(room.lights).length);
+    return `<article class="dcard" tabindex="0" role="button" data-room-idx="${idx}">
+      <div class="stage">
+        ${buildRoomDioramaSvg(room, `card-${idx}`)}
+        <div class="stage-overlay-top">
+          <div class="stage-temp">
+            <b class="tv">\u2014\xB0</b>
+            <small class="hm">\u2014</small>
+          </div>
+        </div>
+      </div>
+      <div class="foot">
+        <div class="foot-head">
+          <div class="foot-ident">
+            <div class="fname"><span class="live-dot"></span><span class="fname-txt">${esc39(room.name || "Rum")}</span></div>
+            <div class="fsub" data-fsub="${idx}">Indl\xE6ser\u2026</div>
+          </div>
+          <div class="foot-icons" data-mtags="${idx}"></div>
+        </div>
+        <div class="tv-now hide" data-tvnow="${idx}"><span class="tvdot"></span><span class="tvtxt"></span></div>
+        <div class="nerd-row" data-nerd="${idx}"></div>
+        <div class="bar-row">
+          ${hasLight ? `
+            <div class="dimmer" data-dimmer="${idx}" role="slider" aria-label="Lys i ${esc39(room.name)}">
+              <div class="dimmer-fill"></div>
+              <ha-icon icon="mdi:lightbulb-outline"></ha-icon>
+              <span class="dl">Lys</span>
+              <span class="dv">Fra</span>
+            </div>
+          ` : `<div style="flex:1"></div>`}
+          ${room.ac ? `<button class="qbtn" type="button" data-open-ac="${idx}" title="\xC5bn varmepumpe"><ha-icon icon="mdi:air-conditioner"></ha-icon></button>` : ""}
+          ${arr2(room.appliances).length ? `<button class="qbtn" type="button" data-open-ap="${idx}" title="\xC5bn hvidevarer"><ha-icon icon="${arr2(room.appliances).length === 1 && String(room.appliances[0]?.kind || room.appliances[0]?.label || room.appliances[0]?.name || "").toLowerCase().includes("opvask") ? "mdi:dishwasher" : "mdi:washing-machine"}"></ha-icon></button>` : ""}
+        </div>
+      </div>
+    </article>`;
+  }
+  _applyConfigMeta() {
+    if (!this._built) return;
+    this._grid.style.setProperty("--cols", String(clamp9(Number(this._config.desktop_columns) || 4, 1, 6)));
+    const titleEl = this.shadowRoot.querySelector(".title");
+    if (titleEl) titleEl.textContent = this._config.title || "Alle rum";
+    this._onVisibility();
+  }
+  _bindEvents() {
+    this._grid.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const card = e.composedPath().find((n2) => n2 instanceof HTMLElement && n2.classList?.contains("dcard"));
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      const px = (e.clientX - r.left) / Math.max(1, r.width);
+      const py = (e.clientY - r.top) / Math.max(1, r.height);
+      card.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
+      card.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+    });
+    this._grid.addEventListener("pointerdown", (e) => {
+      const pill = e.composedPath().find((n2) => n2 instanceof HTMLElement && n2.dataset?.dimmer != null);
+      if (!pill) return;
+      e.stopPropagation();
+      const idx = Number(pill.dataset.dimmer);
+      const ev = this._evaluated[idx];
+      if (!ev?.primaryLightId) return;
+      const card = this._cardEls[idx];
+      const rect = pill.getBoundingClientRect();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const wasOn = Boolean(ev.anyLightOn);
+      let moved = false;
+      let cancelled = false;
+      let pct7 = clamp9(Math.round((e.clientX - rect.left) / rect.width * 100), 1, 100);
+      const cleanup = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onCancel);
+      };
+      const onCancel = () => {
+        cancelled = true;
+        cleanup();
+        pill.classList.remove("dragging");
+        if (this._draggingCardIdx === idx) {
+          this._draggingCardIdx = -1;
+          if (this._evaluated[idx]) this._updateCard(idx, this._evaluated[idx]);
+        }
+      };
+      const onMove = (me) => {
+        const dx = me.clientX - startX;
+        const dy = me.clientY - startY;
+        if (!moved) {
+          if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+            onCancel();
+            return;
+          }
+          if (!wasOn) {
+            if (Math.abs(dx) > 18) onCancel();
+            return;
+          }
+          if (Math.abs(dx) < 14 || Math.abs(dx) <= Math.abs(dy) * 1.6) return;
+          if (this._armedDimmer?.idx === idx) this._clearArmedDimmer(false);
+        }
+        moved = true;
+        this._draggingCardIdx = idx;
+        pct7 = clamp9(Math.round((me.clientX - rect.left) / rect.width * 100), 1, 100);
+        pill.classList.remove("armed");
+        pill.classList.add("dragging", "on");
+        card.classList.add("is-lit");
+        card.style.setProperty("--level", (pct7 / 100).toFixed(2));
+        pill.querySelector(".dl").textContent = ev.totalLights > 1 ? `${ev.litCount}/${ev.totalLights}` : "T\xE6ndt";
+        pill.querySelector(".dv").textContent = `${pct7}%`;
+      };
+      const onUp = (ue) => {
+        cleanup();
+        pill.classList.remove("dragging");
+        if (cancelled) return;
+        if (!moved && (Math.abs(ue.clientY - startY) > 10 || Math.abs(ue.clientX - startX) > 14)) return;
+        if (moved) {
+          this._callService("light", "turn_on", { entity_id: ev.primaryLightId, brightness_pct: pct7 });
+          haptic("selection");
+          setTimeout(() => {
+            this._draggingCardIdx = -1;
+            this._refresh();
+          }, 280);
+          return;
+        }
+        const latest = this._evaluated[idx] || ev;
+        const armed = this._armedDimmer && this._armedDimmer.idx === idx && this._armedDimmer.until > Date.now();
+        if (armed) {
+          const action = this._armedDimmer.action;
+          this._armedDimmer = null;
+          this._callService("light", action, { entity_id: latest.primaryLightId });
+          haptic("success");
+          this._updateDimmer(idx, latest);
+        } else {
+          const prevIdx = this._armedDimmer?.idx;
+          this._armedDimmer = { idx, action: latest.anyLightOn ? "turn_off" : "turn_on", until: Date.now() + CONFIRM_MS4 };
+          haptic("warning");
+          if (prevIdx != null && prevIdx !== idx && this._evaluated[prevIdx]) this._updateDimmer(prevIdx, this._evaluated[prevIdx]);
+          this._updateDimmer(idx, latest);
+          this._ensureConfirmTimer();
+        }
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
+    });
+    if (!this._rootClickBound) {
+      this._rootClickBound = true;
+      this.shadowRoot.addEventListener("click", (e) => {
+        const path = e.composedPath();
+        if (!path.some((n2) => n2 instanceof HTMLElement && n2.dataset?.dimmer != null) && this._armedDimmer) {
+          this._clearArmedDimmer();
+        }
+        const fpill = path.find((n2) => n2 instanceof HTMLElement && n2.dataset?.filter);
+        if (fpill) {
+          const key2 = fpill.dataset.filter;
+          this._filter = this._filter === key2 ? null : key2;
+          this._applyFilter();
+          haptic("selection");
+          return;
+        }
+        const allOff = path.find((n2) => n2 instanceof HTMLElement && n2.dataset?.action === "all-off");
+        if (allOff) {
+          if (this._allOffUntil > Date.now()) {
+            this._allOffUntil = 0;
+            const litIds = this._evaluated.filter((r) => r.anyLightOn && r.primaryLightId).map((r) => r.primaryLightId);
+            if (litIds.length) this._callService("light", "turn_off", { entity_id: litIds });
+            haptic("success");
+          } else {
+            this._allOffUntil = Date.now() + CONFIRM_MS4;
+            this._ensureConfirmTimer();
+            haptic("warning");
+          }
+          this._updateAllOffBtn(summarizeHouse(this._evaluated).litCount);
+          return;
+        }
+        const acBtn = path.find((n2) => n2 instanceof HTMLElement && n2.dataset?.openAc != null);
+        if (acBtn) {
+          e.stopPropagation();
+          this._openRoomModal(Number(acBtn.dataset.openAc), "heatpump");
+          return;
+        }
+        const apBtn = path.find((n2) => n2 instanceof HTMLElement && n2.dataset?.openAp != null);
+        if (apBtn) {
+          e.stopPropagation();
+          this._openRoomModal(Number(apBtn.dataset.openAp), "appliances");
+          return;
+        }
+        if (path.some((n2) => n2 instanceof HTMLElement && n2.dataset?.dimmer != null)) return;
+        const card = path.find((n2) => n2 instanceof HTMLElement && n2.dataset?.roomIdx != null);
+        if (card) this._openRoomModal(Number(card.dataset.roomIdx));
+      });
+    }
+    this._grid.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const card = e.composedPath().find((n2) => n2 instanceof HTMLElement && n2.dataset?.roomIdx != null);
+      if (card) {
+        e.preventDefault();
+        this._openRoomModal(Number(card.dataset.roomIdx));
+      }
+    });
+  }
+  _refresh() {
+    if (!this._hass || !this._built) return;
+    const now = Date.now();
+    this._env = evaluateEnvironment(this._hass, now, this._config.weather_entity || null);
+    this._evaluated = this._rooms.map((r) => evaluateRoom(r, this._hass, now));
+    const summary = summarizeHouse(this._evaluated);
+    this._updateHud(summary);
+    this._evaluated.forEach((ev, idx) => this._updateCard(idx, ev));
+    this._applyFilter();
+    if (this._modal && this._modal.hasAttribute("open")) this._modal.update();
+  }
+  _updateHud(summary) {
+    const vals = {
+      temp: Number.isFinite(summary.avgTemp) ? `${formatTemp(summary.avgTemp)}\xB0` : "\u2014",
+      occupied: String(summary.occupiedCount),
+      lit: String(summary.litCount),
+      ac: summary.acActiveCount > 0 ? `${summary.acActiveCount} aktiv` : "Standby",
+      heat: summary.totalHeatW > 0 ? formatWatts(summary.totalHeatW) : "0 W",
+      open: String(summary.openCount)
+    };
+    const zeroes = {
+      temp: false,
+      occupied: summary.occupiedCount === 0,
+      lit: summary.litCount === 0,
+      ac: summary.acActiveCount === 0,
+      heat: summary.totalHeatW === 0,
+      open: summary.openCount === 0
+    };
+    for (const p of HUD_PILLS) {
+      const el = this.shadowRoot.querySelector(`[data-pill="${p.key}"]`);
+      if (!el) continue;
+      el.querySelector(".pv").textContent = vals[p.key];
+      el.classList.toggle("zero", Boolean(zeroes[p.key]));
+      el.classList.toggle("hot", p.key === "open" && summary.openCount > 0);
+      el.classList.toggle("sel", this._filter === p.key);
+    }
+    if (!this._config.subtitle) {
+      const bits = [];
+      if (summary.occupiedCount) bits.push(`${summary.occupiedCount} rum med aktivitet`);
+      if (summary.litCount) bits.push(`${summary.litCount} rum med lys`);
+      if (summary.acActiveCount) bits.push(`${summary.acActiveCount} varmepumpe aktiv`);
+      if (summary.openCount) bits.push(`${summary.openCount} \xE5bning${summary.openCount > 1 ? "er" : ""}`);
+      this._subEl.textContent = bits.length ? `${bits.join(" \xB7 ")} \u2014 tryk p\xE5 et rum for alle detaljer` : "Huset er roligt \u2014 tryk p\xE5 et rum for alle detaljer";
+    }
+    this._updateAllOffBtn(summary.litCount);
+  }
+  _clearArmedDimmer(refresh = true) {
+    const prevIdx = this._armedDimmer?.idx;
+    this._armedDimmer = null;
+    if (refresh && prevIdx != null && this._evaluated[prevIdx]) {
+      this._updateDimmer(prevIdx, this._evaluated[prevIdx]);
+    }
+  }
+  _ensureConfirmTimer() {
+    if (this._confirmTimer) return;
+    this._confirmTimer = setInterval(() => {
+      const now = Date.now();
+      let active2 = false;
+      if (this._armedDimmer) {
+        const { idx, until: until2 } = this._armedDimmer;
+        if (until2 <= now) {
+          this._armedDimmer = null;
+        } else {
+          active2 = true;
+        }
+        if (this._evaluated[idx]) this._updateDimmer(idx, this._evaluated[idx]);
+      }
+      if (this._allOffUntil) {
+        if (this._allOffUntil <= now) {
+          this._allOffUntil = 0;
+        } else {
+          active2 = true;
+        }
+        this._updateAllOffBtn(summarizeHouse(this._evaluated).litCount);
+      }
+      if (!active2) {
+        clearInterval(this._confirmTimer);
+        this._confirmTimer = null;
+      }
+    }, 250);
+  }
+  _updateAllOffBtn(litCount) {
+    if (!this._allOffBtn) return;
+    const armed = this._allOffUntil > Date.now();
+    this._allOffBtn.classList.toggle("hidden", litCount === 0);
+    this._allOffBtn.classList.toggle("armed", armed);
+    const sp = this._allOffBtn.querySelector("span");
+    const txt = armed ? `Bekr\xE6ft (${litCount}) \xB7 ${confirmSecLeft(this._allOffUntil)}s` : `Sluk alt (${litCount})`;
+    if (sp && sp.textContent !== txt) sp.textContent = txt;
+  }
+  _updateDimmer(idx, ev) {
+    const card = this._cardEls[idx];
+    if (!card || !ev) return;
+    const dimmer = card.querySelector(`[data-dimmer="${idx}"]`);
+    if (!dimmer || this._draggingCardIdx === idx) return;
+    const armed = Boolean(this._armedDimmer && this._armedDimmer.idx === idx && this._armedDimmer.until > Date.now());
+    dimmer.classList.toggle("armed", armed);
+    dimmer.classList.toggle("on", ev.anyLightOn);
+    const ic2 = dimmer.querySelector("ha-icon");
+    const dl = dimmer.querySelector(".dl");
+    const dv = dimmer.querySelector(".dv");
+    if (armed) {
+      const wantedIc = "mdi:check-circle-outline";
+      if (ic2 && ic2.getAttribute("icon") !== wantedIc) ic2.setAttribute("icon", wantedIc);
+      const lbl2 = this._armedDimmer.action === "turn_off" ? "Bekr\xE6ft sluk" : "Bekr\xE6ft t\xE6nd";
+      if (dl && dl.textContent !== lbl2) dl.textContent = lbl2;
+      const cd = `${confirmSecLeft(this._armedDimmer.until)}s`;
+      if (dv && dv.textContent !== cd) dv.textContent = cd;
+    } else {
+      const wantedIc = ev.anyLightOn ? "mdi:lightbulb-on" : "mdi:lightbulb-outline";
+      if (ic2 && ic2.getAttribute("icon") !== wantedIc) ic2.setAttribute("icon", wantedIc);
+      const lbl2 = ev.anyLightOn ? ev.totalLights > 1 ? `${ev.litCount}/${ev.totalLights}` : "T\xE6ndt" : "Lys";
+      if (dl && dl.textContent !== lbl2) dl.textContent = lbl2;
+      const val = ev.anyLightOn ? `${ev.masterBrightness}%` : "Fra";
+      if (dv && dv.textContent !== val) dv.textContent = val;
+    }
+  }
+  _updateCard(idx, ev) {
+    const card = this._cardEls[idx];
+    if (!card) return;
+    if (this._draggingCardIdx !== idx) applySceneClasses(card, ev, this._hass, this._env);
+    const tvEl = card.querySelector(".tv");
+    const tvTxt = Number.isFinite(ev.temp) ? `${formatTemp(ev.temp)}\xB0` : "\u2014";
+    if (tvEl && tvEl.textContent !== tvTxt) tvEl.textContent = tvTxt;
+    const hmEl = card.querySelector(".hm");
+    const hmTxt = Number.isFinite(ev.humidity) ? `${Math.round(ev.humidity)}% fugt` : ev.outdoorWeather ? ev.outdoorWeather.label : "";
+    if (hmEl && hmEl.textContent !== hmTxt) hmEl.textContent = hmTxt;
+    const fsub = card.querySelector(`[data-fsub="${idx}"]`);
+    const fsubCls = `fsub ${ev.subtitleTone}`;
+    if (fsub.className !== fsubCls) fsub.className = fsubCls;
+    if (fsub.textContent !== ev.subtitle) fsub.textContent = ev.subtitle;
+    const mtags = [];
+    if (Number.isFinite(ev.targetTemp)) {
+      mtags.push({ k: "t", cls: `micro-tag ${ev.isHeating ? "heat" : ""}`, icon: ev.isHeating ? "mdi:fire" : "mdi:thermostat", text: `${formatTemp(ev.targetTemp)}\xB0` });
+    }
+    if (ev.ac && Number.isFinite(ev.co2Val) && ev.co2Val >= 800) {
+      mtags.push({ k: "c", cls: `micro-tag ${ev.co2Val >= 1e3 ? "danger" : "warn"}`, icon: "mdi:molecule-co2", text: String(Math.round(ev.co2Val)) });
+    }
+    const mtTop = mtags.slice(0, 2);
+    const mtBox = card.querySelector(`[data-mtags="${idx}"]`);
+    const mtStruct = mtTop.map((m) => m.k).join("|");
+    if (mtBox.dataset.struct !== mtStruct) {
+      mtBox.dataset.struct = mtStruct;
+      mtBox.innerHTML = mtTop.map((m) => `<span class="${m.cls}"><ha-icon icon="${m.icon}"></ha-icon><span class="mtxt">${esc39(m.text)}</span></span>`).join("");
+    } else {
+      const nodes = mtBox.children;
+      mtTop.forEach((m, i) => {
+        const el = nodes[i];
+        if (!el) return;
+        if (el.className !== m.cls) el.className = m.cls;
+        const ic2 = el.querySelector("ha-icon");
+        if (ic2 && ic2.getAttribute("icon") !== m.icon) ic2.setAttribute("icon", m.icon);
+        const tx = el.querySelector(".mtxt");
+        if (tx && tx.textContent !== m.text) tx.textContent = m.text;
+      });
+    }
+    const tvNow = card.querySelector(`[data-tvnow="${idx}"]`);
+    if (tvNow) {
+      if (ev.activeTv) {
+        const tvText = ev.activeTv.appName && ev.activeTv.mediaTitle ? `${ev.activeTv.appName} \xB7 ${ev.activeTv.mediaTitle}` : ev.activeTv.title || `${ev.activeTv.name} aktiv`;
+        tvNow.classList.remove("hide");
+        tvNow.style.setProperty("--tv-color", ev.activeTv.appColor);
+        tvNow.querySelector(".tvtxt").textContent = tvText;
+      } else if (ev.gaming?.on) {
+        tvNow.classList.remove("hide");
+        tvNow.style.setProperty("--tv-color", "#6366f1");
+        tvNow.querySelector(".tvtxt").textContent = ev.gaming.locked ? "PlayStation \xB7 For\xE6ldrel\xE5s" : "PlayStation t\xE6ndt";
+      } else {
+        tvNow.classList.add("hide");
+      }
+    }
+    const nerdCells = [];
+    const tFeel = ev.thermal && ev.thermal.label !== "Ukendt" ? ev.thermal : null;
+    const feelCls = tFeel ? tFeel.tone === "cool" ? "cool" : tFeel.tone === "hot" ? "danger" : tFeel.tone === "heat" ? "heat" : "ok" : "";
+    if (ev.opt) {
+      const v = ev.opt.valve ?? 0;
+      const wStr = ev.opt.outputW > 0 ? ` \xB7 ${formatWatts(ev.opt.outputW)}` : "";
+      nerdCells.push({
+        label: tFeel ? `Ventil \xB7 ${tFeel.label}` : "Radiator ventil",
+        val: `${v}%${wStr}`,
+        cls: ev.opt.stressed ? "warn" : v > 0 ? "heat" : feelCls,
+        bar: v
+      });
+    } else if (!ev.outdoor && tFeel) {
+      nerdCells.push({
+        label: "Rumklima",
+        val: tFeel.label,
+        cls: feelCls
+      });
+    }
+    if (ev.ac) {
+      const acVal = ev.ac.active ? `${formatTemp(ev.ac.target, 0)}\xB0${Number.isFinite(ev.ac.inputW) && ev.ac.inputW > 0 ? ` \xB7 ${formatWatts(ev.ac.inputW)}` : ""}` : "Standby";
+      nerdCells.push({
+        label: ev.ac.active ? `VP \xB7 ${ev.ac.modeLabel}` : "Varmepumpe",
+        val: acVal,
+        cls: ev.ac.active ? ev.ac.tone === "cool" ? "cool" : "heat" : ""
+      });
+    }
+    if (!ev.ac && Number.isFinite(ev.co2Val)) {
+      nerdCells.push({
+        label: "CO\u2082",
+        val: `${Math.round(ev.co2Val)} ppm`,
+        cls: ev.co2Val >= 1e3 ? "danger" : ev.co2Val >= 800 ? "warn" : "ok"
+      });
+    }
+    const nerdBox = card.querySelector(`[data-nerd="${idx}"]`);
+    const nTop = nerdCells.slice(0, 2);
+    const nerdStruct = nTop.map((n2) => `${n2.bar != null ? "1" : "0"}`).join("|");
+    if (nerdBox) {
+      if (nerdBox.dataset.struct !== nerdStruct) {
+        nerdBox.dataset.struct = nerdStruct;
+        nerdBox.innerHTML = nTop.map((n2) => `
+          <div class="ncell ${n2.cls}">
+            <small>${esc39(n2.label)}</small>
+            <b>${esc39(n2.val)}</b>
+            ${n2.bar != null ? `<span class="nbar"><i style="width:${n2.bar}%"></i></span>` : ""}
+          </div>
+        `).join("");
+      } else {
+        const nodes = nerdBox.children;
+        nTop.forEach((n2, i) => {
+          const el = nodes[i];
+          if (!el) return;
+          const cls = `ncell ${n2.cls}`;
+          if (el.className !== cls) el.className = cls;
+          const sm2 = el.querySelector("small");
+          if (sm2 && sm2.textContent !== n2.label) sm2.textContent = n2.label;
+          const b = el.querySelector("b");
+          if (b && b.textContent !== n2.val) b.textContent = n2.val;
+          if (n2.bar != null) {
+            const bar = el.querySelector(".nbar i");
+            const w = `${n2.bar}%`;
+            if (bar && bar.style.width !== w) bar.style.width = w;
+          }
+        });
+      }
+    }
+    this._updateDimmer(idx, ev);
+    const acBtn = card.querySelector(`[data-open-ac="${idx}"]`);
+    if (acBtn && ev.ac) {
+      acBtn.classList.toggle("on", ev.ac.active);
+      acBtn.classList.toggle("heat", ev.ac.active && ev.ac.tone === "heat");
+    }
+    const apBtn = card.querySelector(`[data-open-ap="${idx}"]`);
+    if (apBtn && ev.appliances.length) {
+      apBtn.classList.toggle("on", ev.activeAppliances.length > 0);
+    }
+  }
+  _applyFilter() {
+    if (!this._grid) return;
+    if (!this._filter) {
+      this._grid.removeAttribute("data-filter");
+      this._cardEls.forEach((c2) => c2.classList.remove("match"));
+      return;
+    }
+    this._grid.setAttribute("data-filter", this._filter);
+    this._evaluated.forEach((ev, idx) => {
+      const match = this._filter === "occupied" && ev.occupied || this._filter === "lit" && ev.anyLightOn || this._filter === "ac" && Boolean(ev.ac) || this._filter === "heat" && (ev.isHeating || ev.opt?.outputW > 0) || this._filter === "open" && (ev.isOpen || ev.unlockedLocks.length > 0);
+      this._cardEls[idx]?.classList.toggle("match", Boolean(match));
+    });
+  }
+  async _maybeFetchHistory() {
+    if (!this._hass || this._historyLoading) return;
+    const ttl = this._history.size > 0 ? HISTORY_TTL_MS : 60 * 1e3;
+    if (this._historyFetchedAt > 0 && Date.now() - this._historyFetchedAt < ttl) return;
+    const histIds = [...new Set([
+      ...this._rooms.map((r) => r.temperature),
+      ...this._rooms.map((r) => r.co2)
+    ].filter(Boolean))];
+    if (!histIds.length || typeof this._hass.callApi !== "function") return;
+    this._historyLoading = true;
+    this._historyFetchedAt = Date.now();
+    try {
+      const start = new Date(Date.now() - 24 * 3600 * 1e3).toISOString();
+      const url = `history/period/${encodeURIComponent(start)}?filter_entity_id=${encodeURIComponent(histIds.join(","))}&minimal_response&no_attributes&significant_changes_only`;
+      const data = await this._hass.callApi("GET", url);
+      if (Array.isArray(data)) {
+        for (const series of data) {
+          if (!Array.isArray(series) || !series.length) continue;
+          const pts = [];
+          for (const it of series) {
+            const v = Number(it.state);
+            const t = new Date(it.last_changed || it.last_updated).getTime();
+            if (Number.isFinite(v) && Number.isFinite(t)) pts.push({ t, v });
+          }
+          if (pts.length >= 2) {
+            let maxIdx = 0;
+            for (let i = 1; i < pts.length; i += 1) if (pts[i].v > pts[maxIdx].v) maxIdx = i;
+            const step = Math.max(1, Math.floor(pts.length / 64));
+            this._history.set(series[0].entity_id, pts.filter((_, i) => i % step === 0 || i === pts.length - 1 || i === maxIdx));
+          }
+        }
+        if (this._modal?.hasAttribute("open")) this._modal.update();
+      }
+    } catch (_) {
+    } finally {
+      this._historyFetchedAt = Date.now();
+      this._historyLoading = false;
+    }
+  }
+  _callService(domain, service, data) {
+    if (this._hass) this._hass.callService(domain, service, data);
+  }
+  _toggleEntity(entityId2) {
+    if (!this._hass || !entityId2) return;
+    const domain = entityId2.split(".")[0];
+    if (domain === "valve") this._callService("valve", this._hass.states?.[entityId2]?.state === "open" ? "close_valve" : "open_valve", { entity_id: entityId2 });
+    else if (domain === "vacuum") this._callService("vacuum", this._hass.states?.[entityId2]?.state === "cleaning" ? "return_to_base" : "start", { entity_id: entityId2 });
+    else if (domain === "media_player") this._callService("media_player", !["off", "standby"].includes(this._hass.states?.[entityId2]?.state) ? "turn_off" : "turn_on", { entity_id: entityId2 });
+    else if (domain === "scene" || domain === "script") this._callService(domain, "turn_on", { entity_id: entityId2 });
+    else this._callService("homeassistant", "toggle", { entity_id: entityId2 });
+  }
+  _openMoreInfo(entityId2) {
+    this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: entityId2 } }));
+  }
+};
+var HaRoomStudioCardEditor = class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = {};
+    this._rendered = false;
+  }
+  set hass(hass) {
+    this._hass = hass;
+  }
+  setConfig(config) {
+    const next = structuredClone(config || {});
+    if (!editorConfigChanged(this, next, (next.rooms || []).length)) {
+      this._config = next;
+      this._syncValues();
+      return;
+    }
+    this._config = next;
+    this._render();
+  }
+  _emit() {
+    this.dispatchEvent(new CustomEvent("config-changed", { bubbles: true, composed: true, detail: { config: structuredClone(this._config) } }));
+  }
+  _render() {
+    this._rendered = true;
+    const c2 = this._config;
+    this.shadowRoot.innerHTML = `
+      <style>
+        :host { display: block; font-family: inherit; color: var(--primary-text-color); }
+        .wrap { display: grid; gap: 12px; }
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--secondary-text-color); }
+        input[type="text"], input[type="number"] { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--divider-color, rgba(255,255,255,.16)); background: var(--card-background-color, transparent); color: var(--primary-text-color); font: inherit; }
+        .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--primary-text-color); cursor: pointer; }
+        .note { font-size: 12px; color: var(--secondary-text-color); padding: 10px; border-radius: 10px; background: rgba(127,127,127,.08); }
+      </style>
+      <div class="wrap">
+        <div class="row">
+          <label>Titel<input type="text" data-key="title" value="${esc39(c2.title || "")}" placeholder="Alle rum"></label>
+          <label>Kolonner p\xE5 desktop<input type="number" min="1" max="6" data-key="desktop_columns" value="${esc39(c2.desktop_columns ?? 4)}"></label>
+        </div>
+        <label>Undertekst (valgfri)<input type="text" data-key="subtitle" value="${esc39(c2.subtitle || "")}" placeholder="Tom = automatisk overblik"></label>
+        <label>Genvej til varmecenter<input type="text" data-key="heat_nav" value="${esc39(c2.heat_nav || "")}" placeholder="/energi-overblik/varme-center"></label>
+        <label class="chk"><input type="checkbox" data-key="animations" ${c2.animations !== false ? "checked" : ""}><span>Animerede rum-dioramaer aktiveret</span></label>
+        <div class="note">Konfigureret med ${(c2.rooms || []).length} levende rum-dioramaer.</div>
+      </div>
+    `;
+    this.shadowRoot.querySelectorAll("[data-key]").forEach((el) => el.addEventListener("change", () => {
+      const k = el.dataset.key;
+      if (el.type === "checkbox") this._config[k] = el.checked;
+      else if (el.type === "number") {
+        const n2 = Number(el.value);
+        if (Number.isFinite(n2)) this._config[k] = n2;
+      } else {
+        const v = el.value.trim();
+        if (v) this._config[k] = v;
+        else delete this._config[k];
+      }
+      this._emit();
+    }));
+  }
+  _syncValues() {
+    if (!this._rendered) return;
+    this.shadowRoot.querySelectorAll("[data-key]").forEach((el) => {
+      const k = el.dataset.key;
+      if (el.type === "checkbox") el.checked = k === "animations" ? this._config[k] !== false : Boolean(this._config[k]);
+      else if (document.activeElement !== el) el.value = this._config[k] ?? "";
+    });
+  }
+};
+if (!customElements.get("ha-room-studio-card-editor")) customElements.define("ha-room-studio-card-editor", HaRoomStudioCardEditor);
+if (!customElements.get("ha-room-studio-card")) customElements.define("ha-room-studio-card", HaRoomStudioCard);
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c2) => c2.type === "ha-room-studio-card")) {
+  window.customCards.push({
+    type: "ha-room-studio-card",
+    name: "Room Studio Card",
+    description: `Levende animerede rum-dioramaer og Command Deck popup (v${VERSION71})`,
+    preview: true
+  });
+}
 
 // src/cards/shared/motion-rest-end.js
 motionRestEnd();

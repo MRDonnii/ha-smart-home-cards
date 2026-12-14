@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import { evaluateEnvironment, evaluateRoom, kelvinToRgb, lightRgb, summarizeHouse } from "../src/cards/ha-room-studio-card/room-model.js";
+import {
+  buildAcWindTunnelSvg,
+  buildChartSvg,
+  buildCo2ChartSvg,
+  buildMiniGaugeSvg,
+  buildOrbitalThermostatSvg,
+  buildRoomDioramaSvg,
+  buildThermalFlowSvg,
+  co2Zone,
+  inferSceneKind,
+  summarizeCo2History,
+} from "../src/cards/ha-room-studio-card/room-scenes.js";
+
+const now = Date.parse("2026-12-13T20:00:00Z");
+
+const mockHass = {
+  states: {
+    "sensor.living_temp": { state: "21.4", attributes: { unit_of_measurement: "°C" } },
+    "sensor.living_hum": { state: "48", attributes: { unit_of_measurement: "%" } },
+    "sensor.living_comfort": { state: "21.8" },
+    "sensor.living_mould": { state: "12" },
+    "climate.living": { state: "heat", attributes: { current_temperature: 21.4, temperature: 22.0, hvac_action: "heating" } },
+    "climate.living_ac": {
+      state: "heat",
+      attributes: {
+        current_temperature: 21.6, temperature: 23, fan_mode: "Turbo",
+        hvac_modes: ["off", "heat", "cool", "dry", "fan_only"],
+        fan_modes: ["auto", "Silent", "low", "medium", "high", "Turbo"],
+      },
+    },
+    "sensor.living_ac_power": { state: "640" },
+    "sensor.living_ac_heat": { state: "2420" },
+    "sensor.living_ac_cop": { state: "3.8" },
+    "sensor.living_ac_filter": { state: "460" },
+    "switch.living_ac_turbo": { state: "on" },
+    "sensor.living_valve": { state: "45" },
+    "sensor.living_rad_power": { state: "520" },
+    "sensor.living_rad_cost": { state: "312" },
+    "light.living_all": { state: "on", attributes: { brightness: 179, color_temp_kelvin: 2700, supported_color_modes: ["color_temp"] } },
+    "light.living_lamp_1": { state: "on", attributes: { brightness: 204, rgb_color: [255, 160, 80], supported_color_modes: ["rgb"] } },
+    "light.living_lamp_2": { state: "off", attributes: { supported_color_modes: ["brightness"] } },
+    "binary_sensor.living_presence": { state: "on", last_changed: "2026-12-13T19:58:00Z" },
+    "binary_sensor.living_window": { state: "on", attributes: { friendly_name: "Terrassedør", device_class: "door" } },
+    "sensor.living_co2": { state: "820", attributes: { unit_of_measurement: "ppm" } },
+    "sensor.living_lux": { state: "8", attributes: { unit_of_measurement: "lx" } },
+    "input_number.living_lux_thresh": { state: "25" },
+    "input_select.living_profile": { state: "Automatisk", attributes: { options: ["Automatisk", "Klar", "Dæmpet", "Natlys"] } },
+    "media_player.living_tv": { state: "playing", attributes: { media_title: "Film", volume_level: 0.45, friendly_name: "TV" } },
+    "sensor.living_bat": { state: "15", attributes: { friendly_name: "Vindue battery" } },
+    "sensor.kitchen_temp": { state: "20.2" },
+    "light.kitchen_all": { state: "off" },
+    "binary_sensor.kitchen_presence": { state: "off", last_changed: "2026-12-13T19:45:00Z" },
+    "lock.back_door": { state: "unlocked", attributes: { friendly_name: "Bagdør" } },
+  },
+};
+
+const livingCfg = {
+  name: "Stue",
+  icon: "mdi:sofa-outline",
+  temperature: "sensor.living_temp",
+  humidity: "sensor.living_hum",
+  comfort: "sensor.living_comfort",
+  mould: "sensor.living_mould",
+  climate: "climate.living",
+  ac: {
+    name: "Stue",
+    climate: "climate.living_ac",
+    input: "sensor.living_ac_power",
+    output: "sensor.living_ac_heat",
+    cop: "sensor.living_ac_cop",
+    filter_hours: "sensor.living_ac_filter",
+    filter_alarm: 500,
+    turbo: "switch.living_ac_turbo",
+  },
+  optimization: { valve: "sensor.living_valve", output: "sensor.living_rad_power", cost: "sensor.living_rad_cost" },
+  light: "light.living_all",
+  lights: ["light.living_lamp_1", "light.living_lamp_2"],
+  presence: "binary_sensor.living_presence",
+  openings: ["binary_sensor.living_window"],
+  co2: "sensor.living_co2",
+  lux: "sensor.living_lux",
+  lux_threshold: "input_number.living_lux_thresh",
+  profile: "input_select.living_profile",
+  media: [{ entity: "media_player.living_tv", name: "TV" }],
+  batteries: ["sensor.living_bat"],
+};
+
+const living = evaluateRoom(livingCfg, mockHass, now);
+assert.equal(living.anyLightOn, true);
+assert.equal(living.ac.active, true);
+assert.equal(living.ac.cop, 3.8);
+assert.equal(living.opt.valve, 45);
+assert.equal(living.comfortTemp, 21.8);
+
+const kitchen = evaluateRoom({
+  name: "Køkken",
+  icon: "mdi:countertop-outline",
+  temperature: "sensor.kitchen_temp",
+  light: "light.kitchen_all",
+  presence: "binary_sensor.kitchen_presence",
+  locks: [{ entity: "lock.back_door", label: "Bagdør" }],
+}, mockHass, now);
+
+const summary = summarizeHouse([living, kitchen]);
+assert.equal(summary.acActiveCount, 1);
+assert.equal(summary.totalHeatW, 520 + 2420);
+
+assert.equal(inferSceneKind(livingCfg), "living");
+assert.equal(inferSceneKind({ icon: "mdi:garage-variant" }), "garage");
+assert.equal(inferSceneKind({ outdoor: true }), "outdoor");
+assert.ok(buildRoomDioramaSvg(livingCfg, "t1").includes("sc-stove"));
+assert.ok(buildRoomDioramaSvg({ outdoor: true }, "t2").includes("outdoor-svg"));
+assert.ok(buildThermalFlowSvg(living).includes("tf-pulse heat"));
+assert.ok(buildAcWindTunnelSvg(living.ac).includes("ac-tunnel active tone-heat fast"));
+assert.ok(buildOrbitalThermostatSvg(21.4, 22.0, true).includes("dial-svg heating"));
+assert.ok(buildMiniGaugeSvg(850, 1600, "#34d399").includes("aq-ring"));
+assert.ok(buildChartSvg([{ t: now - 3600_000, v: 20.5 }, { t: now, v: 21.4 }], "c1").includes("<path"));
+assert.ok(kelvinToRgb(2700)[0] > kelvinToRgb(2700)[2]);
+assert.deepEqual(lightRgb({ attributes: { rgb_color: [10, 20, 30] } }), [10, 20, 30]);
+
+// Circadian environment, zone-reactive lighting & thermal heatmap profile
+const goldenEnv = evaluateEnvironment({
+  states: {
+    "sun.sun": { state: "above_horizon", attributes: { elevation: 6, azimuth: 255, rising: false } },
+    "weather.forecast_home": { entity_id: "weather.forecast_home", state: "rainy", attributes: { temperature: 7.4 } },
+  },
+}, now);
+assert.equal(goldenEnv.phase, "golden");
+assert.equal(goldenEnv.isRaining, true);
+assert.ok(goldenEnv.daylight > 0.3 && goldenEnv.daylight < 0.9);
+assert.equal(living.thermal.valvePct, 45);
+assert.ok(living.thermal.heatW > 0);
+assert.ok(living.zones.ceiling > 0);
+assert.ok(buildRoomDioramaSvg(livingCfg, "t3").includes("sc-sunshaft"));
+assert.ok(buildRoomDioramaSvg(livingCfg, "t4").includes("sc-hearth-wash"));
+
+// 24h color-zoned CO2 history chart & summary
+const co2Pts = [
+  { t: now - 6 * 3600_000, v: 520 },
+  { t: now - 4 * 3600_000, v: 880 },
+  { t: now - 2 * 3600_000, v: 1240 },
+  { t: now - 1 * 3600_000, v: 1120 },
+  { t: now, v: 640 },
+];
+const cs = summarizeCo2History(co2Pts);
+assert.equal(cs.max, 1240);
+assert.equal(cs.tone, "high");
+assert.ok(cs.highMin >= 60);
+assert.equal(co2Zone(550).key, "good");
+assert.equal(co2Zone(880).key, "mod");
+assert.equal(co2Zone(1150).key, "high");
+assert.ok(buildCo2ChartSvg(co2Pts, "c2").includes("co2-thresh high"));
+
+console.log("ha-room-studio-card v4 architectural studio tests passed");

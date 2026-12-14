@@ -1,0 +1,1034 @@
+import { AIR_COLORS, airQuality, co2Rank, pm25Rank } from "../shared/air-quality.js";
+import { resolveApplianceState } from "../ha-appliances-card/appliances-model.js";
+
+export const OPEN_STATES = new Set(["on", "open", "opening"]);
+export const PRESENT_STATES = new Set(["on", "home", "detected"]);
+export const MEDIA_ACTIVE = new Set(["playing", "paused", "buffering", "on"]);
+export const DEAD_STATES = new Set(["unavailable", "unknown"]);
+
+const TONE_RANK = { critical: 0, danger: 1, warn: 2, active: 3, info: 4 };
+
+const WEATHER_MAP = {
+  "clear-night": ["Klar nat", "mdi:weather-night"],
+  cloudy: ["Overskyet", "mdi:weather-cloudy"],
+  exceptional: ["Usædvanligt", "mdi:alert-circle-outline"],
+  fog: ["Tåge", "mdi:weather-fog"],
+  hail: ["Hagl", "mdi:weather-hail"],
+  lightning: ["Torden", "mdi:weather-lightning"],
+  "lightning-rainy": ["Torden & regn", "mdi:weather-lightning-rainy"],
+  partlycloudy: ["Let skyet", "mdi:weather-partly-cloudy"],
+  pouring: ["Skybrud", "mdi:weather-pouring"],
+  rainy: ["Regn", "mdi:weather-rainy"],
+  snowy: ["Sne", "mdi:weather-snowy"],
+  "snowy-rainy": ["Slud", "mdi:weather-snowy-rainy"],
+  sunny: ["Sol", "mdi:weather-sunny"],
+  windy: ["Blæsende", "mdi:weather-windy"],
+  "windy-variant": ["Blæsende", "mdi:weather-windy-variant"],
+};
+
+export const AC_MODE_LABELS = {
+  off: "Slukket",
+  heat: "Varme",
+  cool: "Køl",
+  heat_cool: "Auto",
+  auto: "Auto",
+  dry: "Affugt",
+  fan_only: "Blæser",
+};
+
+export const AC_MODE_ICONS = {
+  off: "mdi:power",
+  heat: "mdi:fire",
+  cool: "mdi:snowflake",
+  heat_cool: "mdi:autorenew",
+  auto: "mdi:autorenew",
+  dry: "mdi:water-percent",
+  fan_only: "mdi:fan",
+};
+
+export const AC_FAN_LABELS = {
+  auto: "Auto",
+  low: "Lav",
+  medium: "Mellem",
+  high: "Høj",
+  Silent: "Stille",
+  silent: "Stille",
+  Turbo: "Turbo",
+  turbo: "Turbo",
+};
+
+export const DOMAIN_ICONS = {
+  light: "mdi:lightbulb-outline",
+  switch: "mdi:power-socket-eu",
+  fan: "mdi:fan",
+  media_player: "mdi:television",
+  lock: "mdi:lock",
+  valve: "mdi:valve",
+  cover: "mdi:blinds",
+  script: "mdi:script-text-play-outline",
+  scene: "mdi:palette-outline",
+  input_boolean: "mdi:toggle-switch-outline",
+  automation: "mdi:motion-sensor",
+  vacuum: "mdi:robot-vacuum",
+  climate: "mdi:thermostat",
+  binary_sensor: "mdi:radiobox-marked",
+  sensor: "mdi:gauge",
+};
+
+export const PROFILE_ICONS = {
+  automatisk: "mdi:theme-light-dark",
+  normal: "mdi:theme-light-dark",
+  klar: "mdi:white-balance-sunny",
+  arbejde: "mdi:briefcase-outline",
+  energi: "mdi:lightning-bolt",
+  "dæmpet": "mdi:brightness-4",
+  aften: "mdi:weather-sunset",
+  natlys: "mdi:weather-night",
+  nat: "mdi:weather-night",
+  bad: "mdi:shower-head",
+  ambient: "mdi:lightbulb-night-outline",
+  pc: "mdi:monitor",
+  gaming: "mdi:gamepad-variant-outline",
+  "rengøring": "mdi:broom",
+};
+
+export const arr = (v) => (Array.isArray(v) ? v : v == null || v === "" ? [] : [v]);
+export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+})[c]);
+
+export function num(stateObj, attr = null) {
+  if (!stateObj) return NaN;
+  const raw = attr ? stateObj.attributes?.[attr] : stateObj.state;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+export function kelvinToRgb(kelvin) {
+  const t = clamp(kelvin, 1800, 7500) / 100;
+  const r = t <= 66 ? 255 : 329.698727446 * Math.pow(t - 60, -0.1332047592);
+  const g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * Math.pow(t - 60, -0.0755148492);
+  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+  return [r, g, b].map((v) => clamp(Math.round(v), 0, 255));
+}
+
+export function hsToRgb(h, s) {
+  const f = (n) => {
+    const k = (n + h / 60) % 6;
+    return 255 * (1 - (s / 100) * Math.max(0, Math.min(k, 4 - k, 1)));
+  };
+  return [f(5), f(3), f(1)].map((v) => clamp(Math.round(v), 0, 255));
+}
+
+export function lightRgb(stateObj) {
+  const a = stateObj?.attributes || {};
+  if (Array.isArray(a.rgb_color) && a.rgb_color.length >= 3) {
+    return a.rgb_color.slice(0, 3).map((v) => clamp(Math.round(Number(v) || 0), 0, 255));
+  }
+  if (Array.isArray(a.hs_color) && a.hs_color.length >= 2) {
+    return hsToRgb(Number(a.hs_color[0]) || 0, Number(a.hs_color[1]) || 0);
+  }
+  const k = Number(a.color_temp_kelvin) || (Number(a.color_temp) ? Math.round(1000000 / Number(a.color_temp)) : 0);
+  if (k > 0) return kelvinToRgb(k);
+  return [238, 198, 132];
+}
+
+export function lightBrightnessPct(stateObj) {
+  if (!stateObj || stateObj.state !== "on") return 0;
+  const b = Number(stateObj.attributes?.brightness);
+  if (Number.isFinite(b) && b > 0) return clamp(Math.round((b / 255) * 100), 1, 100);
+  return 100;
+}
+
+export function niceName(entityId, hass, fallback = "") {
+  if (fallback) return fallback;
+  const fn = hass?.states?.[entityId]?.attributes?.friendly_name;
+  if (fn) return fn;
+  return String(entityId || "").split(".").pop().replaceAll("_", " ");
+}
+
+export function formatAgo(iso, now = Date.now()) {
+  if (!iso) return "";
+  const ts = new Date(iso).getTime();
+  if (!Number.isFinite(ts)) return "";
+  const mins = Math.max(0, Math.floor((now - ts) / 60000));
+  if (mins < 1) return "lige nu";
+  if (mins < 60) return `${mins} min`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  if (h < 24) return m ? `${h} t ${m} m` : `${h} t`;
+  return `${Math.floor(h / 24)} d`;
+}
+
+export function formatTemp(v, decimals = 1) {
+  if (!Number.isFinite(v)) return "—";
+  return v.toFixed(decimals).replace(".", ",");
+}
+
+export function formatNum(v, decimals = 0) {
+  if (!Number.isFinite(v)) return "—";
+  return new Intl.NumberFormat("da-DK", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(v);
+}
+
+export function formatWatts(w) {
+  if (!Number.isFinite(w)) return "—";
+  if (Math.abs(w) >= 1000) return `${(w / 1000).toFixed(1).replace(".", ",")} kW`;
+  return `${Math.round(w)} W`;
+}
+
+export function normalizeItem(entry) {
+  if (!entry) return null;
+  if (typeof entry === "string") return { entity: entry };
+  const entity = entry.entity || entry.id;
+  return entity ? { ...entry, entity } : null;
+}
+
+function isEntityActive(st) {
+  if (!st) return false;
+  return ["on", "playing", "paused", "buffering", "heat", "heating", "cool", "cooling", "open", "opening", "cleaning"].includes(st.state);
+}
+
+export function weatherInfo(hass, entityId = "weather.dmi_vejr") {
+  const st = (entityId ? hass?.states?.[entityId] : null) || hass?.states?.["weather.forecast_home"];
+  if (!st || DEAD_STATES.has(st.state)) return null;
+  const [label, icon] = WEATHER_MAP[st.state] || [st.state, "mdi:weather-partly-cloudy"];
+  return {
+    state: st.state,
+    label,
+    icon,
+    temp: num(st, "temperature"),
+    humidity: num(st, "humidity"),
+    wind: num(st, "wind_speed"),
+  };
+}
+
+function evaluateAc(acCfg, s) {
+  if (!acCfg || !acCfg.climate) return null;
+  const st = s(acCfg.climate);
+  const mode = st?.state || "off";
+  const unavailable = !st || DEAD_STATES.has(mode);
+  const active = !unavailable && mode !== "off";
+  const attrs = st?.attributes || {};
+  const target = num(st, "temperature");
+  const current = num(st, "current_temperature");
+  const fanMode = attrs.fan_mode || "";
+  const modes = arr(attrs.hvac_modes);
+  const fanModes = arr(attrs.fan_modes);
+  const minTemp = Number(attrs.min_temp) || 16;
+  const maxTemp = Number(attrs.max_temp) || 30;
+  const inputW = num(s(acCfg.input));
+  const outputW = num(s(acCfg.output));
+  const cop = num(s(acCfg.cop));
+  const dailyEnergy = num(s(acCfg.daily_energy));
+  const dailyCost = num(s(acCfg.daily_cost));
+  const heatPrice = num(s(acCfg.heat_price));
+  const hourCost = num(s(acCfg.hour_cost));
+  const filterHours = num(s(acCfg.filter_hours));
+  const filterAlarm = Number(acCfg.filter_alarm) || 500;
+  const filterPct = Number.isFinite(filterHours) ? clamp(Math.round((filterHours / filterAlarm) * 100), 0, 100) : null;
+  const progSt = s(acCfg.program);
+  const program = progSt && !DEAD_STATES.has(progSt.state) ? progSt.state : "";
+  const programOptions = arr(progSt?.attributes?.options);
+  const statusRaw = s(acCfg.status)?.state || "";
+  const statusText = statusRaw && !DEAD_STATES.has(statusRaw) ? statusRaw : (AC_MODE_LABELS[mode] || mode);
+  const priceLevelRaw = s(acCfg.price_level)?.state || "";
+  const priceLevel = priceLevelRaw && !DEAD_STATES.has(priceLevelRaw) && priceLevelRaw !== "off" ? priceLevelRaw : "";
+  const nextChangeRaw = s(acCfg.next_change)?.state || "";
+  const nextChange = nextChangeRaw && !DEAD_STATES.has(nextChangeRaw) && nextChangeRaw !== "none" ? nextChangeRaw : "";
+  const espRaw = s(acCfg.esp_status)?.state || "";
+  const onlineSt = s(acCfg.online);
+  const online = onlineSt ? onlineSt.state === "on" : (espRaw ? espRaw === "online" : !unavailable);
+
+  return {
+    cfg: acCfg,
+    name: acCfg.name || "Varmepumpe",
+    climate: acCfg.climate,
+    mode,
+    modeLabel: AC_MODE_LABELS[mode] || mode,
+    active,
+    unavailable,
+    tone: mode === "cool" ? "cool" : (mode === "heat" || mode === "heat_cool" || mode === "auto" ? "heat" : (active ? "neutral" : "off")),
+    target,
+    current,
+    fanMode,
+    fanLabel: AC_FAN_LABELS[fanMode] || fanMode,
+    modes,
+    fanModes,
+    minTemp,
+    maxTemp,
+    inputW,
+    outputW,
+    cop,
+    dailyEnergy,
+    dailyCost,
+    heatPrice,
+    hourCost,
+    filterHours,
+    filterAlarm,
+    filterPct,
+    filterDue: filterPct != null && filterPct >= 90,
+    program,
+    programOptions,
+    statusText,
+    priceLevel,
+    nextChange,
+    online,
+    espStatus: espRaw,
+    turboOn: Boolean(acCfg.turbo && s(acCfg.turbo)?.state === "on"),
+    priceControlOn: Boolean(acCfg.price_control && s(acCfg.price_control)?.state === "on"),
+    followMeOn: Boolean(acCfg.follow_me && s(acCfg.follow_me)?.state === "on"),
+    beepOn: Boolean(acCfg.beep && s(acCfg.beep)?.state === "on"),
+    supplyOn: !acCfg.supply || s(acCfg.supply)?.state !== "off",
+    openingsOn: Boolean(acCfg.openings && s(acCfg.openings)?.state === "on"),
+    autoWakeOn: Boolean(acCfg.auto_wake && s(acCfg.auto_wake)?.state === "on"),
+  };
+}
+
+function evaluateOptimization(optCfg, s) {
+  if (!optCfg) return null;
+  const valve = num(s(optCfg.valve));
+  const outputW = num(s(optCfg.output));
+  const heatingRate = num(s(optCfg.heating_power));
+  const heatLoss = num(s(optCfg.loss));
+  const utilisation = num(s(optCfg.utilisation));
+  const share = num(s(optCfg.share));
+  const cost = num(s(optCfg.cost));
+  const area = num(s(optCfg.area));
+  const rated = num(s(optCfg.rated));
+  const hours = num(s(optCfg.hours));
+  const stressed = Boolean(optCfg.stressed && s(optCfg.stressed)?.state === "on");
+  const demandRaw = s(optCfg.demand_status)?.state || "";
+  const demandStatus = demandRaw && !DEAD_STATES.has(demandRaw) ? demandRaw : "";
+
+  if (!Number.isFinite(valve) && !Number.isFinite(outputW) && !Number.isFinite(cost)) return null;
+  return {
+    valve: Number.isFinite(valve) ? clamp(Math.round(valve), 0, 100) : null,
+    outputW: Number.isFinite(outputW) ? Math.max(0, Math.round(outputW)) : null,
+    heatingRate: Number.isFinite(heatingRate) ? heatingRate : null,
+    heatLoss: Number.isFinite(heatLoss) ? heatLoss : null,
+    utilisation: Number.isFinite(utilisation) ? clamp(Math.round(utilisation), 0, 100) : null,
+    share: Number.isFinite(share) ? share : null,
+    cost: Number.isFinite(cost) ? cost : null,
+    area: Number.isFinite(area) ? area : null,
+    rated: Number.isFinite(rated) ? Math.round(rated) : null,
+    hours: Number.isFinite(hours) ? hours : null,
+    stressed,
+    demandStatus,
+    loopNote: optCfg.loop_note || "",
+  };
+}
+
+function evaluateMould(entityId, s) {
+  if (!entityId) return null;
+  const st = s(entityId);
+  if (!st || DEAD_STATES.has(st.state)) return null;
+  const raw = String(st.state).trim();
+  const n = Number(raw);
+  const lower = raw.toLowerCase();
+  if (Number.isFinite(n)) {
+    const tone = n >= 70 ? "danger" : n >= 40 ? "warn" : "ok";
+    return { value: `${Math.round(n)}%`, num: n, tone, label: tone === "danger" ? "Høj risiko" : tone === "warn" ? "Moderat" : "Lav" };
+  }
+  const tone = lower.includes("høj") || lower.includes("high") || lower.includes("krit")
+    ? "danger"
+    : (lower.includes("moderat") || lower.includes("middel") || lower.includes("medium") ? "warn" : "ok");
+  return { value: raw, num: NaN, tone, label: raw };
+}
+
+export function evaluateEnvironment(hass, now = Date.now(), weatherEntity = null) {
+  const states = hass?.states || {};
+  const sun = states["sun.sun"];
+  const elev = num(sun, "elevation");
+  const azim = num(sun, "azimuth");
+  const rising = sun?.attributes?.rising;
+
+  let phase = "day";
+  let daylight = 0.7;
+  let sunSkew = 6;
+  if (Number.isFinite(elev)) {
+    if (elev <= -4) {
+      phase = "night";
+      daylight = 0;
+    } else if (elev <= 11) {
+      phase = rising === false ? "golden" : "dawn";
+      daylight = clamp((elev + 4) / 15, 0.15, 0.72);
+    } else {
+      phase = "day";
+      daylight = clamp(0.55 + (elev - 11) / 45, 0.55, 1);
+    }
+    if (Number.isFinite(azim)) {
+      sunSkew = clamp(((azim - 180) / 180) * 18, -16, 16);
+    }
+  } else {
+    const h = new Date(now).getHours();
+    if (h < 6 || h >= 21) { phase = "night"; daylight = 0; sunSkew = 0; }
+    else if (h < 9) { phase = "dawn"; daylight = 0.45; sunSkew = -12; }
+    else if (h >= 18) { phase = "golden"; daylight = 0.45; sunSkew = 12; }
+    else { phase = "day"; daylight = 0.85; sunSkew = ((h - 13) / 6) * 10; }
+  }
+
+  const wObj = (weatherEntity && states[weatherEntity])
+    || states["weather.dmi_vejr"]
+    || states["weather.forecast_home"]
+    || Object.values(states).find((st) => st?.entity_id?.startsWith("weather."));
+  const wState = String(wObj?.state || "").toLowerCase();
+  const isRaining = ["rainy", "pouring", "lightning-rainy", "snowy-rainy"].includes(wState);
+  const outdoorTemp = num(wObj, "temperature");
+
+  return { phase, daylight, sunSkew, isRaining, weatherState: wState, outdoorTemp };
+}
+
+function inferLightZone(entry, name) {
+  const hay = `${entry.entity || ""} ${name || ""} ${entry.icon || ""}`.toLowerCase();
+  if (/seng|bed/.test(hay)) return "underbed";
+  if (/spejl|mirror/.test(hay)) return "mirror";
+  if (/led|strip|badekar|tub|ambient/.test(hay)) return "strip";
+  if (/pantella|panthella|sofa|bord|desk|floor|hue_go|hue go|mr_p|mr\.?\s*p/.test(hay)) return "accent";
+  return "ceiling";
+}
+
+function thermalColorForTemp(temp, isHeating, isCooling) {
+  if (!Number.isFinite(temp)) return { rgb: [148, 163, 184], label: "Ukendt", tone: "neutral" };
+  if (isCooling || temp < 18.5) return { rgb: [104, 168, 214], label: "Køligt", tone: "cool" };
+  if (temp < 20.2) return { rgb: [122, 186, 198], label: "Friskt", tone: "cool" };
+  if (temp < 21.8) return { rgb: isHeating ? [224, 174, 108] : [132, 190, 164], label: isHeating ? "Varmer" : "Komfort", tone: isHeating ? "heat" : "ok" };
+  if (temp < 23.2) return { rgb: [226, 158, 96], label: "Lunt", tone: "heat" };
+  return { rgb: [228, 118, 82], label: "Varmt", tone: "hot" };
+}
+
+export function evaluateRoom(room, hass, now = Date.now()) {
+  const states = hass?.states || {};
+  const s = (id) => (id ? states[id] : undefined);
+  const isOn = (id) => s(id)?.state === "on";
+
+  // Climate & Temperature
+  const tempState = s(room.temperature);
+  const humState = s(room.humidity);
+  const climState = s(room.climate);
+  const temp = Number.isFinite(num(tempState)) ? num(tempState) : num(climState, "current_temperature");
+  const humidity = Number.isFinite(num(humState)) ? num(humState) : num(climState, "current_humidity");
+  const comfortTemp = num(s(room.comfort));
+  const targetTemp = num(climState, "temperature");
+  const hvacAction = climState?.attributes?.hvac_action || "";
+  const hvacMode = climState?.state || "";
+
+  // Heat pump & Radiator optimization
+  const ac = evaluateAc(room.ac, s);
+  const opt = evaluateOptimization(room.optimization, s);
+  const mould = evaluateMould(room.mould, s);
+
+  const isHeating = hvacAction === "heating"
+    || (opt?.valve != null && opt.valve >= 10)
+    || (ac?.active && ac.tone === "heat")
+    || (hvacMode === "heat" && Number.isFinite(targetTemp) && Number.isFinite(temp) && targetTemp > temp + 0.3);
+  const isCooling = hvacAction === "cooling" || Boolean(ac?.active && ac.tone === "cool");
+
+  // Lights
+  const primaryLightId = room.light || "";
+  const lightEntries = arr(room.lights).map(normalizeItem).filter(Boolean);
+  const lightIds = lightEntries.length ? lightEntries.map((x) => x.entity) : (primaryLightId ? [primaryLightId] : []);
+  const individualLights = lightEntries.map((entry) => {
+    const st = s(entry.entity);
+    const on = st?.state === "on";
+    const pct = lightBrightnessPct(st);
+    const rgb = lightRgb(st);
+    const modes = st?.attributes?.supported_color_modes || [];
+    const supportsBrightness = !modes.length || modes.some((m) => m !== "onoff");
+    const supportsTemp = modes.includes("color_temp") || Number.isFinite(Number(st?.attributes?.color_temp_kelvin));
+    const supportsColor = modes.some((m) => ["rgb", "rgbw", "rgbww", "hs", "xy"].includes(m));
+    const displayName = niceName(entry.entity, hass, entry.name);
+    return {
+      entity: entry.entity,
+      name: displayName,
+      icon: entry.icon || st?.attributes?.icon || "mdi:lightbulb-outline",
+      zone: inferLightZone(entry, displayName),
+      on,
+      pct,
+      rgb,
+      kelvin: Number(st?.attributes?.color_temp_kelvin) || null,
+      minKelvin: Number(st?.attributes?.min_color_temp_kelvin) || 2000,
+      maxKelvin: Number(st?.attributes?.max_color_temp_kelvin) || 6500,
+      supportsBrightness,
+      supportsTemp,
+      supportsColor,
+      unavailable: !st || DEAD_STATES.has(st.state),
+    };
+  });
+
+  const primaryLightState = s(primaryLightId);
+  const litIndividual = individualLights.filter((l) => l.on);
+  const anyLightOn = primaryLightState?.state === "on" || litIndividual.length > 0;
+  const litCount = litIndividual.length || (primaryLightState?.state === "on" ? 1 : 0);
+  const totalLights = individualLights.length || (primaryLightId ? 1 : 0);
+
+  let masterBrightness = 0;
+  let masterRgb = [232, 195, 126];
+  if (primaryLightState?.state === "on") {
+    masterBrightness = lightBrightnessPct(primaryLightState);
+    masterRgb = lightRgb(primaryLightState);
+  } else if (litIndividual.length) {
+    masterBrightness = Math.round(litIndividual.reduce((sum, l) => sum + l.pct, 0) / litIndividual.length);
+    const r = Math.round(litIndividual.reduce((sum, l) => sum + l.rgb[0], 0) / litIndividual.length);
+    const g = Math.round(litIndividual.reduce((sum, l) => sum + l.rgb[1], 0) / litIndividual.length);
+    const b = Math.round(litIndividual.reduce((sum, l) => sum + l.rgb[2], 0) / litIndividual.length);
+    masterRgb = [r, g, b];
+  }
+
+  // Per-zone brightness for zone-reactive diorama lighting
+  const zones = { ceiling: 0, accent: 0, underbed: 0, mirror: 0, strip: 0 };
+  if (individualLights.length) {
+    for (const l of individualLights) {
+      if (!l.on) continue;
+      const lvl = clamp(l.pct / 100, 0.12, 1);
+      zones[l.zone] = Math.max(zones[l.zone] || 0, lvl);
+    }
+  } else if (anyLightOn) {
+    zones.ceiling = clamp(masterBrightness / 100, 0.2, 1);
+  }
+
+  // Thermal profile for live radiator waves, AC flow speed & Varmekort overlay
+  const valvePct = opt?.valve ?? (isHeating ? 40 : 0);
+  const radPower = clamp((opt?.valve != null ? opt.valve : (isHeating ? 35 : 0)) / 100, 0, 1);
+  const heatW = Math.round((opt?.outputW || 0) + (ac?.active && ac.tone === "heat" ? (ac.outputW || ac.inputW || 0) : 0));
+  const tempDelta = Number.isFinite(temp) && Number.isFinite(targetTemp) ? temp - targetTemp : null;
+  const tCol = thermalColorForTemp(temp, isHeating, isCooling);
+  const acSpeed = ac?.fanMode === "Turbo" || ac?.fanMode === "high" ? "fast" : (ac?.fanMode === "Silent" || ac?.fanMode === "low" ? "slow" : "med");
+  const thermal = {
+    rgb: tCol.rgb,
+    label: tCol.label,
+    tone: tCol.tone,
+    valvePct,
+    radPower,
+    heatW,
+    delta: tempDelta,
+    acSpeed,
+  };
+
+  // Presence
+  const presState = s(room.presence);
+  const occupied = Boolean(presState && PRESENT_STATES.has(presState.state));
+  const presenceAgo = presState ? formatAgo(presState.last_changed, now) : "";
+
+  // Openings & Locks
+  const openingEntities = arr(room.openings).map(normalizeItem).filter(Boolean);
+  const openItems = openingEntities.filter((o) => {
+    const st = s(o.entity);
+    return st && OPEN_STATES.has(st.state);
+  });
+  const groupOpen = room.opening ? OPEN_STATES.has(s(room.opening)?.state) : false;
+  const isOpen = openItems.length > 0 || groupOpen;
+
+  const lockItems = arr(room.locks).map(normalizeItem).filter(Boolean).map((l) => {
+    const st = s(l.entity);
+    return {
+      entity: l.entity,
+      name: niceName(l.entity, hass, l.label || l.name),
+      state: st?.state || "unknown",
+      unlocked: st?.state === "unlocked" || st?.state === "jammed",
+      jammed: st?.state === "jammed",
+    };
+  });
+  const unlockedLocks = lockItems.filter((l) => l.unlocked);
+  const criticalItems = arr(room.criticals).map(normalizeItem).filter(Boolean).filter((c) => isEntityActive(s(c.entity)));
+
+  // Air quality
+  const aq = (room.co2 || room.pm25 || room.air_quality)
+    ? airQuality(hass, { co2: room.co2, pm25: room.pm25, air_quality: room.air_quality })
+    : null;
+  const co2Val = num(s(room.co2));
+  const pm25Val = num(s(room.pm25));
+  const co2Level = Number.isFinite(co2Val) ? co2Rank(co2Val) : -1;
+  const pm25Level = Number.isFinite(pm25Val) ? pm25Rank(pm25Val) : -1;
+  const airWarn = (Number.isFinite(humidity) && humidity > 75)
+    || (Number.isFinite(co2Val) && co2Val > 1000)
+    || (aq && aq.rank >= 3)
+    || mould?.tone === "danger";
+
+  // Lux & automation
+  const luxVal = num(s(room.lux));
+  const luxThreshold = num(s(room.lux_threshold));
+  const luxReqActive = room.lux_requirement ? isOn(room.lux_requirement) : true;
+  let luxStatus = null;
+  if (Number.isFinite(luxVal)) {
+    if (!luxReqActive) {
+      luxStatus = { value: Math.round(luxVal), tone: "muted", note: "Intet lux-krav" };
+    } else if (Number.isFinite(luxThreshold) && luxVal < luxThreshold) {
+      luxStatus = { value: Math.round(luxVal), threshold: Math.round(luxThreshold), tone: "dark", note: "Mørkt – tænder ved bevægelse" };
+    } else {
+      luxStatus = { value: Math.round(luxVal), threshold: Number.isFinite(luxThreshold) ? Math.round(luxThreshold) : null, tone: "bright", note: "Lyst nok – forbliver slukket" };
+    }
+  }
+
+  let offCountdownSec = null;
+  if (room.presence_timeout && room.presence && !occupied && anyLightOn && presState?.last_changed) {
+    const timeoutMin = num(s(room.presence_timeout)) || 3;
+    const elapsed = (now - new Date(presState.last_changed).getTime()) / 1000;
+    const rem = Math.max(0, Math.round(timeoutMin * 60 - elapsed));
+    if (rem > 0 && rem <= timeoutMin * 60) offCountdownSec = rem;
+  }
+
+  const alEntities = arr(room.adaptive_lighting);
+  const activeAl = alEntities.map((id) => s(id)).find((st) => st?.state === "on");
+  const alBrightness = activeAl?.attributes?.brightness_pct != null ? Math.round(Number(activeAl.attributes.brightness_pct)) : null;
+  const profileState = s(room.profile);
+  const profileCurrent = profileState?.state || "";
+  const profileOptions = arr(room.profile_options).length ? arr(room.profile_options) : arr(profileState?.attributes?.options);
+  const automationOff = Boolean(room.automation && s(room.automation)?.state === "off");
+  const overrideOn = Boolean(room.override && isOn(room.override));
+  const timerState = s(room.timer);
+  const timerActive = timerState?.state === "active";
+  const ambientOn = Boolean(room.ambient && isOn(room.ambient));
+
+  // Appliances (full Hvidevarer Studio model + backward-compatible summary)
+  const appliances = arr(room.appliances).map(normalizeItem).filter(Boolean).map((ap) => {
+    const labelStr = `${ap.kind || ""} ${ap.label || ""} ${ap.name || ""} ${ap.entity || ""}`.toLowerCase();
+    const kind = ap.kind || (labelStr.includes("opvask") || labelStr.includes("dish")
+      ? "dishwasher"
+      : labelStr.includes("tørre") || labelStr.includes("torre") || labelStr.includes("dryer")
+        ? "dryer"
+        : "washer");
+    const displayName = niceName(ap.entity, hass, ap.label || ap.name);
+    const studioCfg = {
+      ...ap,
+      kind,
+      name: displayName,
+      entity: ap.state_entity || ap.entity,
+      running_entity: ap.running_entity || (String(ap.entity || "").startsWith("binary_sensor.") ? ap.entity : undefined),
+      progress_entity: ap.progress_entity || ap.progress,
+      time_remaining_entity: ap.time_remaining_entity || ap.remaining,
+    };
+    const studio = resolveApplianceState(hass, studioCfg);
+    const st = s(ap.entity);
+    const running = studio.mode === "running" || st?.state === "on";
+    const done = studio.mode === "done";
+    const remSt = s(ap.remaining);
+    const progSt = s(ap.progress);
+    const progNum = Number.isFinite(studio.progress) && studio.progress > 0 ? studio.progress : num(progSt);
+    const remText = studio.remainingText && studio.remainingText !== "—"
+      ? studio.remainingText
+      : (remSt && !DEAD_STATES.has(remSt.state)
+        ? `${remSt.state}${remSt.attributes?.unit_of_measurement ? ` ${remSt.attributes.unit_of_measurement}` : ""}`
+        : "");
+    return {
+      entity: ap.entity,
+      kind,
+      name: displayName,
+      subtitle: ap.subtitle || "",
+      running,
+      done,
+      progress: Number.isFinite(progNum) ? clamp(Math.round(progNum), 0, 100) : null,
+      remaining: remText,
+      icon: ap.icon || (kind === "dishwasher" ? "mdi:dishwasher" : kind === "dryer" ? "mdi:tumble-dryer" : "mdi:washing-machine"),
+      studio,
+      cfg: studioCfg,
+    };
+  });
+  const activeAppliances = appliances.filter((a) => a.running || a.done);
+
+  // Media
+  const mediaDevices = arr(room.media).map(normalizeItem).filter(Boolean).map((m) => {
+    const st = s(m.entity);
+    const state = st?.state || "off";
+    const active = MEDIA_ACTIVE.has(state);
+    const playing = state === "playing";
+    const attrs = st?.attributes || {};
+    const appName = attrs.app_name || attrs.source || "";
+    const mediaTitle = attrs.media_title || "";
+    const title = mediaTitle || appName || "";
+    const artist = attrs.media_artist || attrs.media_series_title || "";
+    const vol = Number.isFinite(Number(attrs.volume_level)) ? Math.round(Number(attrs.volume_level) * 100) : null;
+    const isTv = String(m.entity).includes("tv") || String(m.name || "").toLowerCase().includes("tv");
+    const appLower = `${appName} ${mediaTitle}`.toLowerCase();
+    let appColor = "#38bdf8";
+    if (appLower.includes("youtube")) appColor = "#ef4444";
+    else if (appLower.includes("netflix")) appColor = "#e50914";
+    else if (appLower.includes("disney")) appColor = "#3b82f6";
+    else if (appLower.includes("plex")) appColor = "#f59e0b";
+    else if (appLower.includes("tv 2") || appLower.includes("tv2")) appColor = "#a855f7";
+    else if (appLower.includes("spotify")) appColor = "#22c55e";
+    else if (appLower.includes("drtv") || appLower.includes("dr ")) appColor = "#06b6d4";
+    return {
+      entity: m.entity,
+      name: niceName(m.entity, hass, m.label || m.name),
+      state,
+      active,
+      playing,
+      isTv,
+      appName,
+      mediaTitle,
+      title,
+      artist,
+      appColor,
+      volume: vol,
+      muted: Boolean(attrs.is_volume_muted),
+      icon: m.icon || (isTv ? "mdi:television" : "mdi:speaker"),
+      supportsVolume: vol != null,
+    };
+  });
+  const activeMedia = mediaDevices.filter((m) => m.active);
+  const activeTv = activeMedia.find((m) => m.isTv) || activeMedia[0] || null;
+
+  // Gaming
+  const gaming = room.gaming && room.gaming.power ? {
+    power: room.gaming.power,
+    lock: room.gaming.lock || "",
+    countdown: room.gaming.countdown || "",
+    on: isOn(room.gaming.power),
+    locked: Boolean(room.gaming.lock && isOn(room.gaming.lock)),
+    countdownVal: room.gaming.countdown ? num(s(room.gaming.countdown)) : NaN,
+  } : null;
+
+  // Specials & Fireplace
+  const specials = arr(room.specials).map(normalizeItem).filter(Boolean).map((sp) => {
+    const st = s(sp.entity);
+    return {
+      entity: sp.entity,
+      label: niceName(sp.entity, hass, sp.label || sp.name),
+      active: isEntityActive(st),
+      icon: sp.icon || DOMAIN_ICONS[sp.entity.split(".")[0]] || "mdi:star-four-points",
+      animation: sp.animation || "",
+    };
+  });
+  const activeSpecials = specials.filter((sp) => sp.active);
+
+  const hasFire = [...arr(room.status), ...arr(room.actions), ...arr(room.controls), ...arr(room.specials)]
+    .map(normalizeItem)
+    .filter(Boolean)
+    .some((x) => x.animation === "flame" && isEntityActive(s(x.entity)));
+
+  // Batteries & unavailable
+  const batteries = arr(room.batteries).map((id) => {
+    const st = s(id);
+    const pct = num(st);
+    return { entity: id, name: niceName(id, hass), pct: Number.isFinite(pct) ? Math.round(pct) : null };
+  });
+  const lowBatteries = batteries.filter((b) => b.pct != null && b.pct <= 20);
+  const deadImportant = arr(room.important).filter((id) => {
+    const st = s(id);
+    return !st || DEAD_STATES.has(st.state);
+  });
+
+  // Outdoor weather + rain
+  const outdoorWeather = room.outdoor ? weatherInfo(hass, room.weather || "weather.dmi_vejr") : null;
+  const rainToday = room.rain_today ? num(s(room.rain_today)) : NaN;
+  const observedWeather = room.observed ? (s(room.observed)?.state || "") : "";
+
+  // Compact, curated telemetry items for the architectural Room Card (no visual clutter!)
+  const telemetry = [];
+  if (ac) {
+    if (ac.active) {
+      const pwr = Number.isFinite(ac.inputW) && ac.inputW > 0 ? ` · ${formatWatts(ac.inputW)}` : "";
+      const cop = Number.isFinite(ac.cop) && ac.cop > 0 ? ` · COP ${ac.cop.toFixed(1).replace(".", ",")}` : "";
+      telemetry.push({
+        id: "ac",
+        label: `Varmepumpe · ${ac.modeLabel}`,
+        value: `${Number.isFinite(ac.target) ? `${formatTemp(ac.target, 0)}°` : ac.modeLabel}${pwr}${cop}`,
+        icon: AC_MODE_ICONS[ac.mode] || "mdi:air-conditioner",
+        tone: ac.tone === "cool" ? "cool" : "gold",
+        anim: "ac",
+      });
+    } else {
+      telemetry.push({
+        id: "ac",
+        label: "Varmepumpe",
+        value: ac.priceControlOn ? "Standby · Prisstyret" : (ac.online ? "Standby" : "Offline"),
+        icon: "mdi:air-conditioner",
+        tone: ac.online ? "muted" : "warn",
+      });
+    }
+  }
+  if (opt && (opt.valve != null || opt.outputW != null)) {
+    const activeRad = (opt.valve != null && opt.valve > 0) || (opt.outputW != null && opt.outputW > 0);
+    const parts = [];
+    if (opt.valve != null) parts.push(`${opt.valve}%`);
+    if (opt.outputW != null && opt.outputW > 0) parts.push(formatWatts(opt.outputW));
+    telemetry.push({
+      id: "rad",
+      label: "Radiator",
+      value: activeRad ? parts.join(" · ") : "Lukket",
+      icon: "mdi:radiator",
+      tone: opt.stressed ? "warn" : (activeRad ? "heat" : "muted"),
+      pct: opt.valve,
+    });
+  }
+  if (Number.isFinite(co2Val)) {
+    const tone = co2Val >= 1200 ? "danger" : co2Val >= 950 ? "warn" : "ok";
+    telemetry.push({
+      id: "co2",
+      label: "CO₂",
+      value: `${Math.round(co2Val)} ppm`,
+      icon: "mdi:molecule-co2",
+      tone,
+    });
+  } else if (mould && mould.tone !== "ok") {
+    telemetry.push({
+      id: "mould",
+      label: "Skimmel",
+      value: mould.label,
+      icon: "mdi:water-alert-outline",
+      tone: mould.tone,
+    });
+  }
+  if (room.outdoor && Number.isFinite(rainToday)) {
+    telemetry.push({
+      id: "rain",
+      label: "Regn i dag",
+      value: `${formatTemp(rainToday)} mm`,
+      icon: "mdi:weather-rainy",
+      tone: rainToday > 0 ? "cool" : "muted",
+    });
+  }
+
+  // Curated live activity/alert badges (max 2-3 high-signal pills on the card)
+  const badges = [];
+  const seenEnt = new Set();
+  const pushBadge = (id, text, icon, tone, anim = "", entity = "") => {
+    if (badges.some((b) => b.id === id)) return;
+    if (entity && seenEnt.has(entity)) return;
+    if (entity) seenEnt.add(entity);
+    badges.push({ id, text, icon, tone, anim, entity });
+  };
+
+  for (const c of criticalItems) {
+    pushBadge(`crit:${c.entity}`, c.label || niceName(c.entity, hass), c.icon || "mdi:alert-octagon", "critical", "pulse", c.entity);
+  }
+  for (const l of unlockedLocks) {
+    pushBadge(`lock:${l.entity}`, `${l.name} ulåst`, "mdi:lock-open-alert-outline", "danger", "pulse", l.entity);
+  }
+  if (isOpen) {
+    const label = openItems.length === 1
+      ? `${niceName(openItems[0].entity, hass, openItems[0].label || openItems[0].name)} åben`
+      : openItems.length > 1 ? `${openItems.length} åbninger` : "Åbning åben";
+    pushBadge("opening", label, "mdi:window-open-variant", "warn", "pulse");
+  }
+  if (hasFire) pushBadge("fire", "Brændeovn", "mdi:fire", "heat", "flame");
+  for (const ap of activeAppliances) {
+    const suffix = ap.remaining ? ` · ${ap.remaining}` : (ap.progress != null ? ` · ${ap.progress}%` : "");
+    pushBadge(`ap:${ap.entity}`, `${ap.name}${suffix}`, ap.icon, "active", "spin", ap.entity);
+  }
+  if (gaming?.on) {
+    pushBadge("gaming", gaming.locked ? "PlayStation · låst" : "PlayStation", "mdi:sony-playstation", "active", "eq", gaming.power);
+  }
+  for (const m of activeMedia) {
+    pushBadge(`media:${m.entity}`, m.title ? `${m.name}: ${m.title}` : m.name, m.icon, "active", m.playing ? "eq" : "", m.entity);
+  }
+  for (const sp of activeSpecials) {
+    if (sp.entity === gaming?.power || activeAppliances.some((a) => a.entity === sp.entity)) continue;
+    pushBadge(`sp:${sp.entity}`, sp.label, sp.icon, "active", sp.animation || "", sp.entity);
+  }
+  if (deadImportant.length) {
+    pushBadge("dead", `${deadImportant.length} offline`, "mdi:wifi-alert", "danger");
+  }
+  if (lowBatteries.length) {
+    pushBadge("bat", `Batteri ${lowBatteries[0].pct}%`, "mdi:battery-alert-variant-outline", "warn");
+  }
+  badges.sort((a, b) => (TONE_RANK[a.tone] ?? 9) - (TONE_RANK[b.tone] ?? 9));
+
+  // Smart Danish room insight
+  let insight = "Rummet er i balance og automatikken står klar.";
+  let insightTone = "calm";
+  if (criticalItems.length) {
+    insight = `Kritisk advarsel: ${criticalItems.map((x) => x.label || niceName(x.entity, hass)).join(", ")}.`;
+    insightTone = "critical";
+  } else if (unlockedLocks.length) {
+    insight = `${unlockedLocks.map((l) => l.name).join(" og ")} er ulåst.`;
+    insightTone = "danger";
+  } else if (deadImportant.length) {
+    insight = `${deadImportant.length} vigtig${deadImportant.length > 1 ? "e" : ""} sensor${deadImportant.length > 1 ? "er" : ""} svarer ikke.`;
+    insightTone = "danger";
+  } else if (automationOff) {
+    insight = "Rummets automatiske lysstyring er sat på pause.";
+    insightTone = "warn";
+  } else if (airWarn) {
+    insight = Number.isFinite(co2Val) && co2Val > 1000
+      ? `CO₂ er på ${Math.round(co2Val)} ppm — anbefaler kort udluftning.`
+      : mould?.tone === "danger"
+        ? "Forhøjet skimmelrisiko registreret over de seneste 3 døgn."
+        : `Høj luftfugtighed (${Math.round(humidity)} %) — kræver udluftning.`;
+    insightTone = "warn";
+  } else if (ac?.active) {
+    const pwr = Number.isFinite(ac.inputW) && ac.inputW > 0 ? ` · bruger ${formatWatts(ac.inputW)}` : "";
+    const cop = Number.isFinite(ac.cop) && ac.cop > 0 ? ` (COP ${ac.cop.toFixed(1).replace(".", ",")})` : "";
+    insight = `Varmepumpen kører ${ac.modeLabel.toLowerCase()} mod ${formatTemp(ac.target, 0)}°${pwr}${cop}.`;
+    insightTone = ac.tone === "cool" ? "cool" : "heat";
+  } else if (activeAppliances.length) {
+    const a = activeAppliances[0];
+    insight = `${a.name} kører${a.progress != null ? ` (${a.progress} %)` : ""}${a.remaining ? ` · ${a.remaining} tilbage` : ""}.`;
+    insightTone = "active";
+  } else if (overrideOn || timerActive) {
+    const rem = timerState?.attributes?.remaining;
+    insight = rem ? `Manuel lysstyring aktiv (${rem} tilbage).` : "Manuel lysstyring er aktiv — automatikken afventer.";
+    insightTone = "info";
+  } else if (activeSpecials.length) {
+    insight = `${activeSpecials.map((x) => x.label).join(" og ")} er aktiv.`;
+    insightTone = "active";
+  } else if (gaming?.on) {
+    insight = `PlayStation er tændt${gaming.locked ? " · børnelås aktiv" : ""}.`;
+    insightTone = "active";
+  } else if (activeMedia.length) {
+    const m = activeMedia[0];
+    insight = m.title ? `${m.name} afspiller ${m.title}.` : `${m.name} er aktiv.`;
+    insightTone = "active";
+  } else if (occupied && activeAl) {
+    insight = `Tilstedeværelse · Adaptive Lighting styrer lyset${alBrightness != null ? ` ved ${alBrightness} %` : ""}.`;
+    insightTone = "live";
+  } else if (occupied) {
+    insight = anyLightOn ? "Tilstedeværelse i rummet og lyset er tændt." : "Tilstedeværelse i rummet — nok dagslys lige nu.";
+    insightTone = "live";
+  } else if (anyLightOn && offCountdownSec != null) {
+    const mm = Math.floor(offCountdownSec / 60);
+    const ss = offCountdownSec % 60;
+    insight = `Ingen bevægelse — lyset slukker automatisk om ${mm}m ${String(ss).padStart(2, "0")}s.`;
+    insightTone = "lit";
+  } else if (opt?.outputW > 0) {
+    insight = `Radiatoren varmer med ca. ${formatWatts(opt.outputW)} (${opt.valve ?? 0} % ventilåbning).`;
+    insightTone = "heat";
+  } else if (outdoorWeather) {
+    insight = `${observedWeather && !DEAD_STATES.has(observedWeather) ? observedWeather : outdoorWeather.label}${Number.isFinite(outdoorWeather.wind) ? ` · vind ${Math.round(outdoorWeather.wind)} km/t` : ""}.`;
+    insightTone = "info";
+  } else if (presenceAgo) {
+    insight = `Stille i rummet · sidst aktivitet for ${presenceAgo} siden.`;
+    insightTone = "calm";
+  }
+
+  // Concise, non-redundant subtitle on card (never duplicates dimmer % or VP nerd-row!)
+  let subtitle = "Roligt";
+  let subtitleTone = "calm";
+  if (criticalItems.length) {
+    subtitle = criticalItems[0].label || "Alarm";
+    subtitleTone = "danger";
+  } else if (unlockedLocks.length) {
+    subtitle = `${unlockedLocks[0].name} ulåst`;
+    subtitleTone = "danger";
+  } else if (isOpen) {
+    const oName = openItems.length === 1
+      ? niceName(openItems[0].entity, hass, openItems[0].label || openItems[0].name)
+      : `${openItems.length} åbninger`;
+    subtitle = openItems.length === 1 ? `${oName} åben` : oName;
+    subtitleTone = "warn";
+  } else if (activeAppliances.length) {
+    const a = activeAppliances[0];
+    subtitle = a.done ? `${a.name} · Færdig` : (a.remaining ? `${a.name} · ${a.remaining}` : `${a.name} kører`);
+    subtitleTone = "live";
+  } else if (hasFire) {
+    subtitle = "Brændeovn tændt";
+    subtitleTone = "heat";
+  } else if (occupied) {
+    subtitle = "I rummet";
+    subtitleTone = "live";
+  } else if (outdoorWeather) {
+    subtitle = observedWeather && !DEAD_STATES.has(observedWeather) ? observedWeather : outdoorWeather.label;
+    subtitleTone = "weather";
+  } else if (presenceAgo) {
+    subtitle = `Sidst for ${presenceAgo}`;
+    subtitleTone = "calm";
+  }
+
+  const hasAlarm = criticalItems.length > 0 || unlockedLocks.length > 0 || deadImportant.length > 0;
+  const isRunning = activeAppliances.length > 0 || activeMedia.length > 0 || Boolean(gaming?.on) || hasFire || activeSpecials.length > 0 || Boolean(ac?.active);
+
+  return {
+    id: room.key || room.popup || room.name,
+    name: room.name || "Rum",
+    icon: room.icon || "mdi:home-outline",
+    popup: room.popup || "",
+    outdoor: Boolean(room.outdoor),
+    temp,
+    humidity,
+    comfortTemp,
+    targetTemp,
+    hvacAction,
+    hvacMode,
+    isHeating,
+    isCooling,
+    ac,
+    opt,
+    mould,
+    primaryLightId: primaryLightId || lightIds[0] || "",
+    individualLights,
+    anyLightOn,
+    litCount,
+    totalLights,
+    masterBrightness,
+    masterRgb,
+    zones,
+    thermal,
+    occupied,
+    presenceAgo,
+    isOpen,
+    openItems,
+    lockItems,
+    unlockedLocks,
+    aq,
+    co2Val,
+    pm25Val,
+    co2Level,
+    pm25Level,
+    airWarn,
+    luxStatus,
+    offCountdownSec,
+    alBrightness,
+    profileCurrent,
+    profileOptions,
+    automationOff,
+    overrideOn,
+    timerActive,
+    ambientOn,
+    appliances,
+    activeAppliances,
+    mediaDevices,
+    activeMedia,
+    activeTv,
+    gaming,
+    specials,
+    activeSpecials,
+    batteries,
+    lowBatteries,
+    deadImportant,
+    outdoorWeather,
+    rainToday,
+    telemetry,
+    badges,
+    chips: badges, // alias for backward test compatibility
+    insight,
+    insightTone,
+    subtitle,
+    subtitleTone,
+    hasAlarm,
+    isRunning,
+    hasFire,
+  };
+}
+
+export function summarizeHouse(evaluatedRooms) {
+  const indoorTemps = evaluatedRooms.filter((r) => !r.outdoor && Number.isFinite(r.temp)).map((r) => r.temp);
+  const avgTemp = indoorTemps.length ? indoorTemps.reduce((a, b) => a + b, 0) / indoorTemps.length : NaN;
+  const occupiedCount = evaluatedRooms.filter((r) => r.occupied).length;
+  const litCount = evaluatedRooms.filter((r) => r.anyLightOn).length;
+  const openCount = evaluatedRooms.filter((r) => r.isOpen || r.unlockedLocks.length > 0).length;
+  const runningCount = evaluatedRooms.filter((r) => r.isRunning).length;
+  const alarmCount = evaluatedRooms.filter((r) => r.hasAlarm).length;
+
+  // Deduplicate shared heat pumps (e.g. Stuen + Spisestuen share climate.varmepumpe_stuen)
+  const seenAc = new Set();
+  let acActiveCount = 0;
+  let acPowerW = 0;
+  let totalHeatW = 0;
+  for (const r of evaluatedRooms) {
+    if (r.opt?.outputW > 0) totalHeatW += r.opt.outputW;
+    if (r.ac && !seenAc.has(r.ac.climate)) {
+      seenAc.add(r.ac.climate);
+      if (r.ac.active) acActiveCount += 1;
+      if (Number.isFinite(r.ac.inputW) && r.ac.inputW > 0) acPowerW += r.ac.inputW;
+      if (r.ac.active && Number.isFinite(r.ac.outputW) && r.ac.outputW > 0) totalHeatW += r.ac.outputW;
+    }
+  }
+
+  return { avgTemp, occupiedCount, litCount, openCount, runningCount, alarmCount, acActiveCount, acPowerW, totalHeatW };
+}
+
+export { AIR_COLORS };

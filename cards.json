@@ -803,5 +803,12 @@
     "filename": "ha-light-fade-card.js",
     "category": "Devices and controls",
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
+    "slug": "ha-room-studio-card",
+    "name": "HA Room Studio Card",
+    "filename": "ha-room-studio-card.js",
+    "category": "Home overview",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   }
 ]
