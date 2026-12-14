@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.486 */
+/* MRDonnii Smart Home Cards v0.5.487 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -108723,69 +108723,67 @@ function buildSnapshot(hass, config) {
 }
 
 // src/cards/ha-dantherm-studio-card/dantherm-studio-svg.js
-var ROUTE_SUPPLY = "M906,122 H792 Q756,122 722,138 Q670,152 622,166 L530,204 L438,242 Q394,262 368,288 H16";
-var ROUTE_EXTRACT_CORE = "M16,122 H388 Q420,122 448,154 L530,204 L612,254 Q656,274 722,276 Q764,276 792,288 H906";
-var ROUTE_EXTRACT_BYPASS = "M16,122 H346 Q368,122 368,148 V314 Q368,338 394,338 H694 Q722,338 722,312 V276 Q764,276 792,288 H906";
-function cartoonTurbine(cx, cy, uid, role, entitySlot) {
+var ROUTE_SUPPLY = "M908,122 H794 Q756,122 722,138 Q670,152 622,166 L530,204 L438,242 Q394,262 368,288 H12";
+var ROUTE_EXTRACT_CORE = "M12,122 H388 Q420,122 448,154 L530,204 L612,254 Q656,274 722,276 Q764,276 794,288 H908";
+var ROUTE_EXTRACT_BYPASS = "M12,122 H348 Q368,122 368,146 V316 Q368,338 392,338 H694 Q722,338 722,312 V276 Q764,276 794,288 H908";
+function precisionTurbine(cx, cy, uid, role, entitySlot) {
   const r = 38;
   const blades = [];
-  for (let i = 0; i < 6; i += 1) {
-    const a = i * 60;
+  for (let i = 0; i < 7; i += 1) {
+    const a = i * 360 / 7;
     blades.push(
-      `<path d="M-3,-9 C4,-20 14,-28 28,-28 C33,-20 26,-9 11,-4 Z" transform="rotate(${a})" fill="url(#${uid}-blade-${role})" stroke="var(--dt-ink)" stroke-width="2" stroke-linejoin="round"/>`
+      `<path d="M-2.5,-8 C3,-18 12,-27 27,-29 C30,-22 22,-11 9,-4.5 Z" transform="rotate(${a.toFixed(1)})" fill="url(#${uid}-blade-${role})" opacity="0.95"/>`
     );
   }
   return `
     <g class="dt-fan-wrap dt-fan-${role}" data-entity-slot="${entitySlot}" transform="translate(${cx},${cy})" style="cursor:pointer">
-      <circle cx="0" cy="4" r="${r + 7}" fill="rgba(2,6,23,0.32)"/>
-      <circle cx="0" cy="0" r="${r + 6}" fill="url(#${uid}-ring-${role})" stroke="var(--dt-ink)" stroke-width="3"/>
-      <circle cx="0" cy="0" r="${r}" fill="var(--dt-chamber-deep)" stroke="var(--dt-ink)" stroke-width="2.2"/>
-      <circle class="dt-fan-blur dt-fan-blur-${role}" cx="0" cy="0" r="${r - 3}" fill="url(#${uid}-blur-${role})"/>
+      <circle cx="0" cy="4" r="${r + 7}" fill="rgba(2,6,23,0.38)"/>
+      <circle cx="0" cy="0" r="${r + 6}" fill="url(#${uid}-ring-${role})" stroke="var(--dt-hairline-hi)" stroke-width="1.2"/>
+      <circle cx="0" cy="0" r="${r}" fill="var(--dt-chamber-deep)" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+      <circle class="dt-fan-blur dt-fan-blur-${role}" cx="0" cy="0" r="${r - 2}" fill="url(#${uid}-blur-${role})"/>
       <g class="dt-rotor dt-rotor-${role}">
         ${blades.join("")}
       </g>
-      <circle cx="0" cy="0" r="12" fill="url(#${uid}-hub)" stroke="var(--dt-ink)" stroke-width="2.4"/>
-      <circle cx="-3" cy="-3" r="3.5" fill="rgba(255,255,255,0.82)"/>
-      <path d="M-${r * 0.65},-${r * 0.85} A${r + 4},${r + 4} 0 0,1 ${r * 0.65},-${r * 0.85}" fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="0" cy="0" r="11" fill="url(#${uid}-hub)" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+      <circle cx="-2.5" cy="-2.5" r="2.6" fill="rgba(255,255,255,0.72)"/>
     </g>`;
 }
-function cartoonFilter(cx, cy, slot) {
+function precisionFilter(cx, cy, slot) {
   return `
     <g class="dt-filter dt-filter-${slot}" data-entity-slot="filter_life" transform="translate(${cx},${cy})" style="cursor:pointer">
-      <rect x="-17" y="-34" width="34" height="68" rx="12" fill="var(--dt-filter-bg)" stroke="var(--dt-ink)" stroke-width="2.6"/>
-      <path d="M-9,-22 L9,-14 L-9,-6 L9,2 L-9,10 L9,18 L-9,24" fill="none" stroke="var(--dt-filter-stroke)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <line x1="-10" y1="-28" x2="10" y2="-28" stroke="rgba(255,255,255,0.65)" stroke-width="2.6" stroke-linecap="round"/>
-      <circle class="dt-filter-led" cx="0" cy="34" r="5" fill="#22c55e" stroke="var(--dt-ink)" stroke-width="1.8"/>
+      <rect x="-14" y="-32" width="28" height="64" rx="8" fill="var(--dt-filter-bg)" stroke="var(--dt-hairline-hi)" stroke-width="1.2"/>
+      <path d="M-7,-21 L7,-14 L-7,-7 L7,0 L-7,7 L7,14 L-7,21" fill="none" stroke="var(--dt-filter-stroke)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle class="dt-filter-led" cx="0" cy="32" r="3.8" fill="#22c55e" stroke="var(--dt-chamber-bg)" stroke-width="1.5"/>
     </g>`;
 }
 function buildUnitCutawaySvg(uid, { showAfterheat = true, showWater = true } = {}) {
-  const crystal = "460,126 600,126 654,204 600,282 460,282 406,204";
-  const coilPath = "M98,326 V260 Q98,252 107,252 Q116,252 116,260 V316 Q116,324 125,324 Q134,324 134,316 V260 Q134,252 143,252 Q152,252 152,260 V326";
+  const corePoly = "460,126 600,126 654,204 600,282 460,282 406,204";
+  const coilPath = "M98,324 V260 Q98,253 107,253 Q116,253 116,260 V316 Q116,323 125,323 Q134,323 134,316 V260 Q134,253 143,253 Q152,253 152,260 V324";
   return `
-<svg class="dt-unit-svg" viewBox="0 0 920 430" role="img" aria-label="Dantherm HCH5 Air-Lab animeret tv\xE6rsnit">
+<svg class="dt-unit-svg" viewBox="0 0 920 430" role="img" aria-label="Dantherm HCH5 pr\xE6cisions-tv\xE6rsnit">
   <defs>
-    <!-- Soft Capsule Shell -->
-    <linearGradient id="${uid}-cap-body" x1="0" y1="0" x2="0" y2="1">
+    <!-- Brushed Titanium / Satin Chassis -->
+    <linearGradient id="${uid}-chassis" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="var(--dt-cap-top)"/>
-      <stop offset="55%" stop-color="var(--dt-cap-mid)"/>
+      <stop offset="52%" stop-color="var(--dt-cap-mid)"/>
       <stop offset="100%" stop-color="var(--dt-cap-bot)"/>
     </linearGradient>
     <linearGradient id="${uid}-glass" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="rgba(255,255,255,0.14)"/>
-      <stop offset="45%" stop-color="rgba(255,255,255,0.02)"/>
-      <stop offset="100%" stop-color="rgba(56,189,248,0.06)"/>
+      <stop offset="0%" stop-color="rgba(255,255,255,0.09)"/>
+      <stop offset="42%" stop-color="rgba(255,255,255,0.01)"/>
+      <stop offset="100%" stop-color="rgba(56,189,248,0.04)"/>
     </linearGradient>
     <linearGradient id="${uid}-pipe" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="var(--dt-pipe-hi)"/>
-      <stop offset="50%" stop-color="var(--dt-pipe-mid)"/>
+      <stop offset="48%" stop-color="var(--dt-pipe-mid)"/>
       <stop offset="100%" stop-color="var(--dt-pipe-lo)"/>
     </linearGradient>
 
-    <!-- Dynamic Thermal Airflow Gradients (live-updated via stop-color!) -->
+    <!-- Dynamic Thermal Airflow Gradients (stops live-patched smoothly!) -->
     <linearGradient id="${uid}-air-supply" gradientUnits="userSpaceOnUse" x1="900" y1="0" x2="20" y2="0">
       <stop data-grad-stop="sup-0" offset="0%" stop-color="#38bdf8"/>
       <stop data-grad-stop="sup-1" offset="34%" stop-color="#0ea5e9"/>
-      <stop data-grad-stop="sup-2" offset="64%" stop-color="#22c55e"/>
+      <stop data-grad-stop="sup-2" offset="64%" stop-color="#10b981"/>
       <stop data-grad-stop="sup-3" offset="84%" stop-color="#f59e0b"/>
       <stop data-grad-stop="sup-4" offset="100%" stop-color="#f97316"/>
     </linearGradient>
@@ -108801,22 +108799,22 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true, showWater = true } = {
       <stop data-grad-stop="byp-2" offset="100%" stop-color="#f97316"/>
     </linearGradient>
 
-    <!-- Crystal Exchanger Core -->
-    <linearGradient id="${uid}-hx-core" x1="1" y1="0.1" x2="0" y2="0.9">
+    <!-- Satin Heat Exchanger Core -->
+    <linearGradient id="${uid}-hx-core" x1="1" y1="0.15" x2="0" y2="0.85">
       <stop data-grad-stop="hx-0" offset="0%" stop-color="#38bdf8"/>
-      <stop data-grad-stop="hx-1" offset="42%" stop-color="#2dd4bf"/>
-      <stop data-grad-stop="hx-2" offset="75%" stop-color="#fbbf24"/>
-      <stop data-grad-stop="hx-3" offset="100%" stop-color="#fb7185"/>
+      <stop data-grad-stop="hx-1" offset="45%" stop-color="#14b8a6"/>
+      <stop data-grad-stop="hx-2" offset="78%" stop-color="#f59e0b"/>
+      <stop data-grad-stop="hx-3" offset="100%" stop-color="#f97316"/>
     </linearGradient>
 
-    <!-- Turbine Rings & Blades -->
+    <!-- Brushed Metal Turbine Rings & Blades -->
     <linearGradient id="${uid}-ring-supply" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="100%" stop-color="#0369a1"/>
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0f172a"/>
     </linearGradient>
     <linearGradient id="${uid}-ring-extract" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#e879f9"/>
-      <stop offset="100%" stop-color="#7e22ce"/>
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0f172a"/>
     </linearGradient>
     <linearGradient id="${uid}-blade-supply" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#bae6fd"/>
@@ -108827,311 +108825,312 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true, showWater = true } = {
       <stop offset="100%" stop-color="#9333ea"/>
     </linearGradient>
     <radialGradient id="${uid}-blur-supply" cx="50%" cy="50%" r="50%">
-      <stop offset="30%" stop-color="#38bdf8" stop-opacity="0"/>
-      <stop offset="82%" stop-color="#38bdf8" stop-opacity="0.32"/>
-      <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0.06"/>
+      <stop offset="32%" stop-color="#38bdf8" stop-opacity="0"/>
+      <stop offset="84%" stop-color="#38bdf8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0.04"/>
     </radialGradient>
     <radialGradient id="${uid}-blur-extract" cx="50%" cy="50%" r="50%">
-      <stop offset="30%" stop-color="#e879f9" stop-opacity="0"/>
-      <stop offset="82%" stop-color="#c084fc" stop-opacity="0.32"/>
-      <stop offset="100%" stop-color="#fae8ff" stop-opacity="0.06"/>
+      <stop offset="32%" stop-color="#d946ef" stop-opacity="0"/>
+      <stop offset="84%" stop-color="#c084fc" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#fae8ff" stop-opacity="0.04"/>
     </radialGradient>
     <radialGradient id="${uid}-hub" cx="35%" cy="30%" r="70%">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="100%" stop-color="#64748b"/>
+      <stop offset="0%" stop-color="#e2e8f0"/>
+      <stop offset="100%" stop-color="#475569"/>
     </radialGradient>
 
-    <!-- Water Coil Gradient & Radiant Heat Aura -->
+    <!-- Polished Copper Water Coil Gradient & Soft Thermal Glow -->
     <linearGradient id="${uid}-water-coil" x1="0" y1="0" x2="1" y2="0">
       <stop data-grad-stop="w-flow" offset="0%" stop-color="#ef4444"/>
       <stop data-grad-stop="w-mid" offset="50%" stop-color="#f97316"/>
       <stop data-grad-stop="w-ret" offset="100%" stop-color="#3b82f6"/>
     </linearGradient>
     <radialGradient id="${uid}-heat-glow" cx="50%" cy="50%" r="54%">
-      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.9"/>
-      <stop offset="58%" stop-color="#ef4444" stop-opacity="0.35"/>
+      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.72"/>
+      <stop offset="60%" stop-color="#ef4444" stop-opacity="0.22"/>
       <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
     </radialGradient>
 
     <clipPath id="${uid}-hx-clip">
-      <polygon points="${crystal}"/>
+      <polygon points="${corePoly}"/>
     </clipPath>
     <clipPath id="${uid}-win-clip">
-      <rect x="272" y="48" width="568" height="328" rx="42"/>
+      <rect x="268" y="44" width="576" height="336" rx="34"/>
     </clipPath>
 
     <filter id="${uid}-shadow" x="-10%" y="-10%" width="120%" height="128%">
-      <feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#020617" flood-opacity="0.32"/>
+      <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#020617" flood-opacity="0.34"/>
     </filter>
     <filter id="${uid}-fog" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="8"/>
+      <feGaussianBlur stdDeviation="9"/>
     </filter>
   </defs>
 
-  <!-- Soft Floor Shadow under Capsule + Afterheat Pod -->
-  <ellipse cx="556" cy="404" rx="292" ry="16" fill="rgba(2,6,23,0.24)"/>
-  ${showAfterheat ? `<ellipse cx="125" cy="404" rx="72" ry="11" fill="rgba(2,6,23,0.20)"/>` : ""}
+  <!-- Subtle Ambient Ground Shadow -->
+  <ellipse cx="556" cy="406" rx="296" ry="15" fill="rgba(2,6,23,0.22)"/>
+  ${showAfterheat ? `<ellipse cx="125" cy="406" rx="68" ry="10" fill="rgba(2,6,23,0.18)"/>` : ""}
 
-  <!-- ==================== 1. FOUR EXTERNAL AIR DUCT TUBES ==================== -->
-  <g stroke="var(--dt-ink)" stroke-width="2.8" stroke-linejoin="round">
-    <!-- Top-left Extract duct (from House T3) -->
-    <rect x="14" y="96" width="248" height="52" rx="14" fill="url(#${uid}-pipe)"/>
-    <!-- Bottom-left Supply duct (to House T2AH via Afterheat Pod) -->
-    <rect x="14" y="262" width="248" height="52" rx="14" fill="url(#${uid}-pipe)"/>
-    <!-- Top-right Outdoor Intake duct (from Outside T1) -->
-    <rect x="844" y="96" width="64" height="52" rx="14" fill="url(#${uid}-pipe)"/>
-    <!-- Bottom-right Exhaust duct (to Outside T4) -->
-    <rect x="844" y="262" width="64" height="52" rx="14" fill="url(#${uid}-pipe)"/>
+  <!-- ==================== 1. SLEEK BRUSHED-METAL DUCT PIPES ==================== -->
+  <g stroke="var(--dt-hairline)" stroke-width="1.2">
+    <rect x="10" y="98" width="252" height="48" rx="12" fill="url(#${uid}-pipe)"/>
+    <rect x="10" y="264" width="252" height="48" rx="12" fill="url(#${uid}-pipe)"/>
+    <rect x="844" y="98" width="66" height="48" rx="12" fill="url(#${uid}-pipe)"/>
+    <rect x="844" y="264" width="66" height="48" rx="12" fill="url(#${uid}-pipe)"/>
   </g>
-  <!-- Crisp Cartoon Pipe Gloss -->
-  <g fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="3.6" stroke-linecap="round">
-    <line x1="26" y1="106" x2="246" y2="106"/>
-    <line x1="26" y1="272" x2="246" y2="272"/>
-    <line x1="854" y1="106" x2="896" y2="106"/>
-    <line x1="854" y1="272" x2="896" y2="272"/>
+  <g fill="none" stroke="rgba(255,255,255,0.24)" stroke-width="1.8" stroke-linecap="round">
+    <line x1="20" y1="104" x2="250" y2="104"/>
+    <line x1="20" y1="270" x2="250" y2="270"/>
+    <line x1="852" y1="104" x2="900" y2="104"/>
+    <line x1="852" y1="270" x2="900" y2="270"/>
   </g>
 
-  <!-- Cute Cartoon House Flame Badge on Top-Left Extract Duct (visible in Fireplace mode!) -->
+  <!-- Fireplace Subtle Flame Emblem (visible only when fireplace active) -->
   <g class="dt-house-flame" transform="translate(125, 62)">
     <g class="dt-house-flame-inner">
-      <circle cx="0" cy="0" r="26" fill="rgba(249,115,22,0.24)" stroke="#f97316" stroke-width="2.4"/>
-      <path d="M0,-18 C10,-6 14,2 10,12 C6,19 -6,19 -10,12 C-14,2 -10,-6 0,-18 Z" fill="#f97316" stroke="var(--dt-ink)" stroke-width="2"/>
-      <path d="M0,-8 C5,-1 6,5 4,10 C2,14 -2,14 -4,10 C-6,5 -5,-1 0,-8 Z" fill="#fde047"/>
+      <circle cx="0" cy="0" r="22" fill="rgba(249,115,22,0.18)" stroke="rgba(251,146,60,0.65)" stroke-width="1.4"/>
+      <path d="M0,-14 C8,-5 11,2 8,10 C5,15 -5,15 -8,10 C-11,2 -8,-5 0,-14 Z" fill="#f97316"/>
+      <path d="M0,-6 C4,0 5,4 3,8 C1.5,11 -1.5,11 -3,8 C-5,4 -4,0 0,-6 Z" fill="#fde047"/>
     </g>
   </g>
 
-  <!-- ==================== 2. MAIN AIR-LAB CAPSULE MACHINE ==================== -->
+  <!-- ==================== 2. PRECISION GLASS & TITANIUM UNIT CHASSIS ==================== -->
   <g filter="url(#${uid}-shadow)">
-    <!-- Softly sculpted 2.5D Capsule Body -->
-    <rect x="250" y="26" width="612" height="372" rx="58" fill="url(#${uid}-cap-body)" stroke="var(--dt-ink)" stroke-width="3.6"/>
-    <!-- Top glossy rim highlight -->
-    <path d="M308,34 H804" stroke="rgba(255,255,255,0.58)" stroke-width="5" stroke-linecap="round"/>
-    <!-- Panoramic Dark Observation Window -->
-    <rect x="272" y="48" width="568" height="328" rx="42" fill="var(--dt-chamber-bg)" stroke="var(--dt-ink)" stroke-width="3"/>
+    <!-- Outer Satin Frame -->
+    <rect x="250" y="26" width="612" height="372" rx="44" fill="url(#${uid}-chassis)" stroke="var(--dt-hairline-hi)" stroke-width="1.6"/>
+    <!-- Delicate Top Rim Specular Highlight -->
+    <path d="M298,28 H814" stroke="rgba(255,255,255,0.42)" stroke-width="2" stroke-linecap="round"/>
+    <!-- Deep Glass Observation Chamber -->
+    <rect x="268" y="44" width="576" height="336" rx="34" fill="var(--dt-chamber-bg)" stroke="var(--dt-hairline)" stroke-width="1.2"/>
 
-    <!-- Inside the Panoramic Observation Window -->
     <g clip-path="url(#${uid}-win-clip)">
-      <!-- Subtle Blueprint Grid inside Observation Chamber -->
-      <g stroke="rgba(148,163,184,0.07)" stroke-width="1.2">
-        <line x1="350" y1="48" x2="350" y2="376"/><line x1="440" y1="48" x2="440" y2="376"/>
-        <line x1="530" y1="48" x2="530" y2="376"/><line x1="620" y1="48" x2="620" y2="376"/>
-        <line x1="710" y1="48" x2="710" y2="376"/><line x1="800" y1="48" x2="800" y2="376"/>
-        <line x1="272" y1="128" x2="840" y2="128"/><line x1="272" y1="204" x2="840" y2="204"/>
-        <line x1="272" y1="280" x2="840" y2="280"/>
+      <!-- Subtle Architectural Hairline Grid -->
+      <g stroke="rgba(148,163,184,0.055)" stroke-width="1">
+        <line x1="350" y1="44" x2="350" y2="380"/><line x1="440" y1="44" x2="440" y2="380"/>
+        <line x1="530" y1="44" x2="530" y2="380"/><line x1="620" y1="44" x2="620" y2="380"/>
+        <line x1="710" y1="44" x2="710" y2="380"/><line x1="800" y1="44" x2="800" y2="380"/>
+        <line x1="268" y1="128" x2="844" y2="128"/><line x1="268" y1="204" x2="844" y2="204"/>
+        <line x1="268" y1="280" x2="844" y2="280"/>
       </g>
 
-      <!-- ===== TRANSPARENT LOWER BYPASS GLASS TUNNEL (underneath the crystal core!) ===== -->
+      <!-- ===== INTEGRATED LOWER BYPASS GLASS CHANNEL (AUTHENTIC HCH5) ===== -->
       <g class="dt-bypass-channel-wrap" data-entity-slot="bypass" style="cursor:pointer">
-        <rect x="352" y="318" width="386" height="40" rx="20" fill="var(--dt-chamber-deep)" stroke="var(--dt-ink)" stroke-width="2.8"/>
-        <rect class="dt-bypass-channel-glow" x="355" y="321" width="380" height="34" rx="17" fill="url(#${uid}-air-bypass)"/>
-        <line x1="376" y1="326" x2="684" y2="326" stroke="rgba(255,255,255,0.28)" stroke-width="3" stroke-linecap="round"/>
+        <rect x="352" y="320" width="386" height="36" rx="18" fill="var(--dt-chamber-deep)" stroke="rgba(255,255,255,0.09)" stroke-width="1.2"/>
+        <rect class="dt-bypass-channel-glow" x="354" y="322" width="382" height="32" rx="16" fill="url(#${uid}-air-bypass)"/>
       </g>
 
-      <!-- ===== CONTINUOUS THERMAL AIRFLOW STREAMS (WITH TRUE BYPASS CROSS-FADE!) ===== -->
+      <!-- ===== SILKY 3-LAYER LAMINAR FLUID AIRFLOW (EXACT 180px SEAMLESS LOOP!) ===== -->
       <g class="dt-air-under-core">
-        <!-- Soft glowing thermal aura -->
-        <g filter="url(#${uid}-fog)" opacity="0.56">
-          <path class="dt-fog dt-fog-supply" d="${ROUTE_SUPPLY}" fill="none" stroke="url(#${uid}-air-supply)" stroke-width="28" stroke-linecap="round"/>
-          <path class="dt-fog dt-fog-extract dt-route-core" d="${ROUTE_EXTRACT_CORE}" fill="none" stroke="url(#${uid}-air-extract)" stroke-width="28" stroke-linecap="round"/>
-          <path class="dt-fog dt-fog-bypass dt-route-bypass" d="${ROUTE_EXTRACT_BYPASS}" fill="none" stroke="url(#${uid}-air-bypass)" stroke-width="28" stroke-linecap="round"/>
+        <!-- Layer A: Soft Volumetric Thermal Glow -->
+        <g filter="url(#${uid}-fog)" opacity="0.54">
+          <path class="dt-fog dt-fog-supply" d="${ROUTE_SUPPLY}" fill="none" stroke="url(#${uid}-air-supply)" stroke-width="26" stroke-linecap="round"/>
+          <path class="dt-fog dt-fog-extract dt-route-core" d="${ROUTE_EXTRACT_CORE}" fill="none" stroke="url(#${uid}-air-extract)" stroke-width="26" stroke-linecap="round"/>
+          <path class="dt-fog dt-fog-bypass dt-route-bypass" d="${ROUTE_EXTRACT_BYPASS}" fill="none" stroke="url(#${uid}-air-bypass)" stroke-width="26" stroke-linecap="round"/>
         </g>
 
-        <!-- Bold animated cartoon ribbons + white wind wisps -->
+        <!-- Layer B + C: Long Silky Laminar Streams + Floating Luminous Pearls -->
         <g fill="none" stroke-linecap="round">
-          <path class="dt-flow dt-flow-supply" d="${ROUTE_SUPPLY}" stroke="url(#${uid}-air-supply)" stroke-width="14"/>
-          <path class="dt-flow dt-flow-supply dt-flow-wisp" d="${ROUTE_SUPPLY}" stroke="#ffffff" stroke-width="4.4"/>
+          <path d="${ROUTE_SUPPLY}" stroke="url(#${uid}-air-supply)" stroke-width="10" opacity="0.28"/>
+          <path class="dt-flow dt-flow-supply" d="${ROUTE_SUPPLY}" stroke="url(#${uid}-air-supply)" stroke-width="9.5"/>
+          <path class="dt-flow dt-flow-supply dt-flow-pearl" d="${ROUTE_SUPPLY}" stroke="#ffffff" stroke-width="3.6"/>
 
           <g class="dt-route-core">
-            <path class="dt-flow dt-flow-extract" d="${ROUTE_EXTRACT_CORE}" stroke="url(#${uid}-air-extract)" stroke-width="14"/>
-            <path class="dt-flow dt-flow-extract dt-flow-wisp" d="${ROUTE_EXTRACT_CORE}" stroke="#ffffff" stroke-width="4.4"/>
+            <path d="${ROUTE_EXTRACT_CORE}" stroke="url(#${uid}-air-extract)" stroke-width="10" opacity="0.28"/>
+            <path class="dt-flow dt-flow-extract" d="${ROUTE_EXTRACT_CORE}" stroke="url(#${uid}-air-extract)" stroke-width="9.5"/>
+            <path class="dt-flow dt-flow-extract dt-flow-pearl" d="${ROUTE_EXTRACT_CORE}" stroke="#ffffff" stroke-width="3.6"/>
           </g>
 
           <g class="dt-route-bypass">
-            <path class="dt-flow dt-flow-extract" d="${ROUTE_EXTRACT_BYPASS}" stroke="url(#${uid}-air-bypass)" stroke-width="14"/>
-            <path class="dt-flow dt-flow-extract dt-flow-wisp" d="${ROUTE_EXTRACT_BYPASS}" stroke="#fef3c7" stroke-width="4.6"/>
+            <path d="${ROUTE_EXTRACT_BYPASS}" stroke="url(#${uid}-air-bypass)" stroke-width="10" opacity="0.32"/>
+            <path class="dt-flow dt-flow-extract" d="${ROUTE_EXTRACT_BYPASS}" stroke="url(#${uid}-air-bypass)" stroke-width="9.5"/>
+            <path class="dt-flow dt-flow-extract dt-flow-pearl" d="${ROUTE_EXTRACT_BYPASS}" stroke="#fef3c7" stroke-width="3.8"/>
           </g>
         </g>
       </g>
 
-      <!-- ===== TWO COLORFUL CARTRIDGE FILTERS ===== -->
-      ${cartoonFilter(318, 122, "extract")}
-      ${cartoonFilter(796, 122, "intake")}
+      <!-- ===== TWO REFINED FROSTED-GLASS FILTER CASSETTES ===== -->
+      ${precisionFilter(318, 122, "extract")}
+      ${precisionFilter(796, 122, "intake")}
 
-      <!-- ===== SCULPTED GLOWING CRYSTAL COUNTER-FLOW CORE (CLICK FOR X-RAY!) ===== -->
+      <!-- ===== PRECISION SATIN HEXAGONAL COUNTER-FLOW HEAT EXCHANGER (CLICK FOR X-RAY) ===== -->
       <g class="dt-hx" data-act="toggle-xray" style="cursor:pointer">
         <title>Tryk p\xE5 varmeveksleren for R\xF8ntgen-visning</title>
         <g class="dt-hx-shell">
-          <!-- Outer soft glow -->
-          <polygon points="${crystal}" fill="url(#${uid}-hx-core)" opacity="0.24" transform="translate(530,204) scale(1.07) translate(-530,-204)"/>
-          <!-- Main faceted crystal body -->
-          <polygon class="dt-hx-face" points="${crystal}" fill="url(#${uid}-hx-core)" stroke="var(--dt-ink)" stroke-width="3.4" stroke-linejoin="round"/>
-          <!-- Sculpted inner thermal ribs & glass shine -->
+          <!-- Soft ambient thermal halo behind core -->
+          <polygon points="${corePoly}" fill="url(#${uid}-hx-core)" opacity="0.18" transform="translate(530,204) scale(1.06) translate(-530,-204)"/>
+          <!-- Main satin metallic-glass face -->
+          <polygon class="dt-hx-face" points="${corePoly}" fill="url(#${uid}-hx-core)" stroke="rgba(255,255,255,0.28)" stroke-width="1.6" stroke-linejoin="round"/>
+          <!-- Precision etched counter-flow micro-plates -->
           <g clip-path="url(#${uid}-hx-clip)">
-            <g stroke="rgba(255,255,255,0.36)" stroke-width="2.4">
-              <line x1="406" y1="150" x2="654" y2="150"/><line x1="406" y1="168" x2="654" y2="168"/>
-              <line x1="406" y1="186" x2="654" y2="186"/><line x1="406" y1="204" x2="654" y2="204"/>
-              <line x1="406" y1="222" x2="654" y2="222"/><line x1="406" y1="240" x2="654" y2="240"/>
-              <line x1="406" y1="258" x2="654" y2="258"/>
+            <g stroke="rgba(255,255,255,0.24)" stroke-width="1.2">
+              <line x1="406" y1="142" x2="654" y2="142"/><line x1="406" y1="156" x2="654" y2="156"/>
+              <line x1="406" y1="170" x2="654" y2="170"/><line x1="406" y1="184" x2="654" y2="184"/>
+              <line x1="406" y1="198" x2="654" y2="198"/><line x1="406" y1="212" x2="654" y2="212"/>
+              <line x1="406" y1="226" x2="654" y2="226"/><line x1="406" y1="240" x2="654" y2="240"/>
+              <line x1="406" y1="254" x2="654" y2="254"/><line x1="406" y1="268" x2="654" y2="268"/>
             </g>
-            <polygon points="460,126 556,126 472,282 406,204" fill="rgba(255,255,255,0.16)"/>
+            <!-- Soft architectural glass sheen -->
+            <polygon points="460,126 550,126 470,282 406,204" fill="rgba(255,255,255,0.11)"/>
           </g>
-          <polygon points="${crystal}" fill="none" stroke="rgba(255,255,255,0.44)" stroke-width="2.2"/>
         </g>
 
-        <!-- Clean round port markers (P3, P1, P2, P4) -->
+        <!-- Minimal Etched Port Markers (P3, P1, P2, P4) -->
         <g class="dt-port-badges">
-          <circle cx="464" cy="144" r="12" fill="rgba(15,23,42,0.82)" stroke="var(--dt-ink)" stroke-width="1.8"/><text class="dt-port-txt" x="464" y="148" text-anchor="middle">P3</text>
-          <circle cx="596" cy="144" r="12" fill="rgba(15,23,42,0.82)" stroke="var(--dt-ink)" stroke-width="1.8"/><text class="dt-port-txt" x="596" y="148" text-anchor="middle">P1</text>
-          <circle cx="464" cy="264" r="12" fill="rgba(15,23,42,0.82)" stroke="var(--dt-ink)" stroke-width="1.8"/><text class="dt-port-txt" x="464" y="268" text-anchor="middle">P2</text>
-          <circle cx="596" cy="264" r="12" fill="rgba(15,23,42,0.82)" stroke="var(--dt-ink)" stroke-width="1.8"/><text class="dt-port-txt" x="596" y="268" text-anchor="middle">P4</text>
+          <circle cx="464" cy="144" r="11" fill="rgba(9,15,29,0.72)" stroke="rgba(255,255,255,0.2)" stroke-width="1"/><text class="dt-port-txt" x="464" y="147.8" text-anchor="middle">P3</text>
+          <circle cx="596" cy="144" r="11" fill="rgba(9,15,29,0.72)" stroke="rgba(255,255,255,0.2)" stroke-width="1"/><text class="dt-port-txt" x="596" y="147.8" text-anchor="middle">P1</text>
+          <circle cx="464" cy="264" r="11" fill="rgba(9,15,29,0.72)" stroke="rgba(255,255,255,0.2)" stroke-width="1"/><text class="dt-port-txt" x="464" y="267.8" text-anchor="middle">P2</text>
+          <circle cx="596" cy="264" r="11" fill="rgba(9,15,29,0.72)" stroke="rgba(255,255,255,0.2)" stroke-width="1"/><text class="dt-port-txt" x="596" y="267.8" text-anchor="middle">P4</text>
         </g>
 
         <!-- X-Ray Thermal Exchange Halo -->
         <g class="dt-xray-sparks" transform="translate(530, 204)">
-          <circle cx="0" cy="0" r="72" fill="rgba(253,224,71,0.14)"/>
-          <circle class="dt-spark-ring" cx="0" cy="0" r="66" fill="none" stroke="#fde047" stroke-width="3.2" stroke-dasharray="10 10"/>
+          <circle cx="0" cy="0" r="70" fill="rgba(253,224,71,0.08)"/>
+          <circle class="dt-spark-ring" cx="0" cy="0" r="64" fill="none" stroke="rgba(253,224,71,0.75)" stroke-width="1.8" stroke-dasharray="14 14"/>
         </g>
 
-        <!-- Frost crystal warning on cold P4 corner -->
+        <!-- Frost Warning Emblem on Cold P4 Corner -->
         <g class="dt-hx-frost" transform="translate(626, 232)">
           <g class="dt-hx-frost-inner">
-            <circle cx="0" cy="0" r="18" fill="rgba(56,189,248,0.4)" stroke="#38bdf8" stroke-width="2.4"/>
-            <path d="M0,-11 V11 M-11,0 H11 M-8,-8 L8,8 M8,-8 L-8,8" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="0" cy="0" r="16" fill="rgba(14,165,233,0.28)" stroke="rgba(125,211,252,0.85)" stroke-width="1.4"/>
+            <path d="M0,-9 V9 M-9,0 H9 M-6.5,-6.5 L6.5,6.5 M6.5,-6.5 L-6.5,6.5" stroke="#e0f2fe" stroke-width="1.8" stroke-linecap="round"/>
           </g>
         </g>
 
-        <!-- Big, Crisp Center Medallion -->
+        <!-- Refined Minimal Glass Medallion -->
         <g class="dt-core-medallion" transform="translate(530, 204)">
-          <circle cx="0" cy="4" r="56" fill="rgba(2,6,23,0.4)"/>
-          <circle cx="0" cy="0" r="56" fill="var(--dt-medallion-bg)" stroke="var(--dt-ink)" stroke-width="3"/>
-          <circle cx="0" cy="0" r="47" fill="none" stroke="var(--dt-hx-ring-bg)" stroke-width="6.5"/>
-          <circle class="dt-hx-ring" cx="0" cy="0" r="47" fill="none" stroke="#22c55e" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="220 300" transform="rotate(-90)"/>
+          <circle cx="0" cy="4" r="54" fill="rgba(2,6,23,0.42)"/>
+          <circle cx="0" cy="0" r="54" fill="var(--dt-medallion-bg)" stroke="var(--dt-hairline-hi)" stroke-width="1.5"/>
+          <circle cx="0" cy="0" r="46" fill="none" stroke="var(--dt-hx-ring-bg)" stroke-width="4.5"/>
+          <circle class="dt-hx-ring" cx="0" cy="0" r="46" fill="none" stroke="#22c55e" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="216 300" transform="rotate(-90)"/>
           <text class="dt-hx-pct" data-svg-text="hx_eff" x="0" y="-4" text-anchor="middle">\u2014%</text>
           <text class="dt-hx-sub" data-svg-text="hx_watts" x="0" y="13" text-anchor="middle">GENVINDING</text>
           <text class="dt-hx-micro" data-svg-text="hx_micro" x="0" y="27" text-anchor="middle">R\xD8NTGEN</text>
         </g>
       </g>
 
-      <!-- ===== TWO CHUNKY CARTOON TURBINE FANS (RIGHT SIDE) ===== -->
-      ${cartoonTurbine(722, 138, uid, "supply", "supply_fan_rpm")}
-      ${cartoonTurbine(722, 268, uid, "extract", "extract_fan_rpm")}
+      <!-- ===== TWO PRECISION BRUSHED-METAL TURBINE FANS (RIGHT SIDE) ===== -->
+      ${precisionTurbine(722, 138, uid, "supply", "supply_fan_rpm")}
+      ${precisionTurbine(722, 268, uid, "extract", "extract_fan_rpm")}
 
-      <!-- ===== MECHANICAL BYPASS FLAP VALVE + ORANGE MOTOR UNDER EXTRACT FAN ===== -->
+      <!-- ===== PRECISION MOTORIZED BYPASS DAMPER UNDER EXTRACT TURBINE ===== -->
       <g class="dt-bypass-unit" data-entity-slot="bypass" transform="translate(722, 338)" style="cursor:pointer">
-        <!-- Valve housing collar -->
-        <rect x="-26" y="-18" width="52" height="32" rx="10" fill="var(--dt-plate-bg)" stroke="var(--dt-ink)" stroke-width="2.8"/>
-        <!-- Rotating flap blade: 90\xB0 vertical = CLOSED, 0\xB0 horizontal = OPEN! -->
+        <rect x="-25" y="-16" width="50" height="28" rx="8" fill="var(--dt-plate-bg)" stroke="var(--dt-hairline-hi)" stroke-width="1.4"/>
+        <!-- Smoothly rotating brushed-aluminum damper blade (90\xB0 = closed, 0\xB0 = open) -->
         <g class="dt-damper-blade">
-          <rect x="-20" y="-5" width="40" height="10" rx="5" fill="#38bdf8" stroke="var(--dt-ink)" stroke-width="2.2"/>
-          <line x1="-12" y1="-1.5" x2="12" y2="-1.5" stroke="rgba(255,255,255,0.75)" stroke-width="1.8" stroke-linecap="round"/>
+          <rect x="-19" y="-3.8" width="38" height="7.6" rx="3.8" fill="#38bdf8" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
         </g>
-        <circle cx="0" cy="0" r="5.5" fill="#ffffff" stroke="var(--dt-ink)" stroke-width="2"/>
-        <!-- Iconic Dantherm Orange Actuator Motor -->
-        <rect x="-20" y="15" width="40" height="15" rx="5" fill="#f97316" stroke="var(--dt-ink)" stroke-width="2.2"/>
-        <line x1="-11" y1="20" x2="11" y2="20" stroke="rgba(255,255,255,0.6)" stroke-width="2" stroke-linecap="round"/>
-        <!-- Spinning yellow travel gear -->
-        <g class="dt-bypass-gear" transform="translate(38, -2)">
+        <circle cx="0" cy="0" r="4.2" fill="#e2e8f0" stroke="var(--dt-chamber-deep)" stroke-width="1.4"/>
+        <!-- Sleek Copper-Orange Actuator Housing -->
+        <rect x="-18" y="14" width="36" height="12" rx="4" fill="#ea580c" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+        <!-- Subtle travel indicator ring -->
+        <g class="dt-bypass-gear" transform="translate(36, -2)">
           <g class="dt-bypass-gear-inner">
-            <circle cx="0" cy="0" r="11" fill="#fbbf24" stroke="var(--dt-ink)" stroke-width="2" stroke-dasharray="5 3"/>
-            <circle cx="0" cy="0" r="4" fill="var(--dt-plate-bg)" stroke="var(--dt-ink)" stroke-width="1.6"/>
+            <circle cx="0" cy="0" r="9.5" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-dasharray="5 3"/>
+            <circle cx="0" cy="0" r="3" fill="#fbbf24"/>
           </g>
         </g>
       </g>
 
-      <!-- Bold Readable Bypass Tunnel Pill ABOVE the airflow -->
-      <g class="dt-bypass-ch-pill" data-entity-slot="bypass" transform="translate(414, 326)" style="cursor:pointer">
-        <rect width="232" height="24" rx="12" fill="rgba(9,15,29,0.88)" stroke="var(--dt-ink)" stroke-width="2"/>
-        <text class="dt-bypass-ch-lbl" x="116" y="16" text-anchor="middle" data-svg-text="bypass_channel_lbl">BYPASS \xB7 LUKKET</text>
+      <!-- Crisp Translucent Glass Bypass Status Pill ABOVE airflow -->
+      <g class="dt-bypass-ch-pill" data-entity-slot="bypass" transform="translate(410, 326)" style="cursor:pointer">
+        <rect width="240" height="24" rx="12" fill="rgba(9,15,29,0.82)" stroke="rgba(255,255,255,0.16)" stroke-width="1.1"/>
+        <text class="dt-bypass-ch-lbl" x="120" y="15.5" text-anchor="middle" data-svg-text="bypass_channel_lbl">BYPASS \xB7 LUKKET</text>
       </g>
 
-      <!-- Subtle Glass Dome Reflection Overlay -->
-      <path d="M294,66 Q430,52 570,66" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="4" stroke-linecap="round"/>
-      <rect x="272" y="48" width="568" height="328" rx="42" fill="url(#${uid}-glass)" pointer-events="none"/>
+      <!-- Subtle Observation Glass Sheen -->
+      <rect x="268" y="44" width="576" height="336" rx="34" fill="url(#${uid}-glass)" pointer-events="none"/>
     </g>
   </g>
 
-  <!-- ==================== 3. EXTERNAL AIRFLOW OVERLAY OUTSIDE CAPSULE ==================== -->
+  <!-- ==================== 3. EXTERNAL SILKY AIRFLOW OVERLAY ==================== -->
   <g class="dt-air-outside" fill="none" stroke-linecap="round">
-    <path class="dt-flow dt-flow-extract" d="M18,122 H260" stroke="url(#${uid}-air-extract)" stroke-width="13"/>
-    <path class="dt-flow dt-flow-extract dt-flow-wisp" d="M18,122 H260" stroke="#ffffff" stroke-width="4"/>
+    <path d="M12,122 H260" stroke="url(#${uid}-air-extract)" stroke-width="10" opacity="0.25"/>
+    <path class="dt-flow dt-flow-extract" d="M12,122 H260" stroke="url(#${uid}-air-extract)" stroke-width="9"/>
+    <path class="dt-flow dt-flow-extract dt-flow-pearl" d="M12,122 H260" stroke="#ffffff" stroke-width="3.4"/>
 
-    <path class="dt-flow dt-flow-supply" d="M260,288 H18" stroke="url(#${uid}-air-supply)" stroke-width="13"/>
-    <path class="dt-flow dt-flow-supply dt-flow-wisp" d="M260,288 H18" stroke="#ffffff" stroke-width="4"/>
+    <path d="M260,288 H12" stroke="url(#${uid}-air-supply)" stroke-width="10" opacity="0.25"/>
+    <path class="dt-flow dt-flow-supply" d="M260,288 H12" stroke="url(#${uid}-air-supply)" stroke-width="9"/>
+    <path class="dt-flow dt-flow-supply dt-flow-pearl" d="M260,288 H12" stroke="#ffffff" stroke-width="3.4"/>
 
-    <path class="dt-flow dt-flow-supply" d="M904,122 H844" stroke="url(#${uid}-air-supply)" stroke-width="13"/>
-    <path class="dt-flow dt-flow-supply dt-flow-wisp" d="M904,122 H844" stroke="#ffffff" stroke-width="4"/>
+    <path d="M908,122 H844" stroke="url(#${uid}-air-supply)" stroke-width="10" opacity="0.25"/>
+    <path class="dt-flow dt-flow-supply" d="M908,122 H844" stroke="url(#${uid}-air-supply)" stroke-width="9"/>
+    <path class="dt-flow dt-flow-supply dt-flow-pearl" d="M908,122 H844" stroke="#ffffff" stroke-width="3.4"/>
 
-    <path class="dt-flow dt-flow-extract dt-route-core" d="M844,288 H904" stroke="url(#${uid}-air-extract)" stroke-width="13"/>
-    <path class="dt-flow dt-flow-extract dt-flow-wisp dt-route-core" d="M844,288 H904" stroke="#ffffff" stroke-width="4"/>
-    <path class="dt-flow dt-flow-extract dt-route-bypass" d="M844,288 H904" stroke="url(#${uid}-air-bypass)" stroke-width="13"/>
-    <path class="dt-flow dt-flow-extract dt-flow-wisp dt-route-bypass" d="M844,288 H904" stroke="#fef3c7" stroke-width="4"/>
+    <g class="dt-route-core">
+      <path d="M844,288 H908" stroke="url(#${uid}-air-extract)" stroke-width="10" opacity="0.25"/>
+      <path class="dt-flow dt-flow-extract" d="M844,288 H908" stroke="url(#${uid}-air-extract)" stroke-width="9"/>
+      <path class="dt-flow dt-flow-extract dt-flow-pearl" d="M844,288 H908" stroke="#ffffff" stroke-width="3.4"/>
+    </g>
+    <g class="dt-route-bypass">
+      <path d="M844,288 H908" stroke="url(#${uid}-air-bypass)" stroke-width="10" opacity="0.3"/>
+      <path class="dt-flow dt-flow-extract" d="M844,288 H908" stroke="url(#${uid}-air-bypass)" stroke-width="9"/>
+      <path class="dt-flow dt-flow-extract dt-flow-pearl" d="M844,288 H908" stroke="#fef3c7" stroke-width="3.4"/>
+    </g>
   </g>
 
-  <!-- ==================== 4. GLOWING ROUND COPPER WATER-COIL POD (LEFT SUPPLY DUCT) ==================== -->
+  <!-- ==================== 4. REFINED GLASS & COPPER WATER-COIL MODULE ==================== -->
   ${showAfterheat ? `
   <g class="dt-afterheat-unit">
-    <!-- Radiant Heat Aura -->
-    <circle class="dt-heat-aura" cx="125" cy="288" r="78" fill="url(#${uid}-heat-glow)"/>
+    <circle class="dt-heat-aura" cx="125" cy="288" r="76" fill="url(#${uid}-heat-glow)"/>
 
     ${showWater ? `
-    <!-- Copper Flow (left) & Return (right) Pipes dropping below pod -->
-    <g stroke="var(--dt-ink)" stroke-width="2.6">
-      <rect x="91" y="330" width="16" height="72" rx="6" fill="#ef4444"/>
-      <rect x="143" y="330" width="16" height="72" rx="6" fill="#3b82f6"/>
+    <g stroke="var(--dt-hairline)" stroke-width="1.2">
+      <rect x="92" y="330" width="14" height="72" rx="5" fill="#ef4444"/>
+      <rect x="144" y="330" width="14" height="72" rx="5" fill="#3b82f6"/>
     </g>
-    <path class="dt-water-flow dt-water-up" d="M99,396 V336" fill="none" stroke="#fef2f2" stroke-width="3.8" stroke-linecap="round"/>
-    <path class="dt-water-flow dt-water-down" d="M151,336 V396" fill="none" stroke="#dbeafe" stroke-width="3.8" stroke-linecap="round"/>
+    <path class="dt-water-flow dt-water-up" d="M99,396 V336" fill="none" stroke="#fef2f2" stroke-width="2.8" stroke-linecap="round"/>
+    <path class="dt-water-flow dt-water-down" d="M151,336 V396" fill="none" stroke="#dbeafe" stroke-width="2.8" stroke-linecap="round"/>
 
-    <!-- Motorized Valve + Shelly Pulse Ring -->
+    <!-- Motorized Valve + Breathing Shelly Pulse Ring -->
     <g class="dt-valve-actuator" data-entity-slot="afterheat_valve" transform="translate(99, 370)" style="cursor:pointer">
-      <circle cx="0" cy="0" r="19" fill="#1e293b" stroke="var(--dt-ink)" stroke-width="2.6"/>
-      <circle class="dt-valve-pulse-ring" cx="0" cy="0" r="24" fill="none" stroke="#fb923c" stroke-width="3"/>
-      <circle cx="0" cy="0" r="13" fill="#f97316" stroke="var(--dt-ink)" stroke-width="1.8"/>
-      <text class="dt-valve-pct-mini" data-svg-text="valve_mini" x="0" y="3.8" text-anchor="middle">\u2014%</text>
+      <circle cx="0" cy="0" r="18" fill="#0f172a" stroke="var(--dt-hairline-hi)" stroke-width="1.4"/>
+      <circle class="dt-valve-pulse-ring" cx="0" cy="0" r="23" fill="none" stroke="#fb923c" stroke-width="2.2"/>
+      <circle cx="0" cy="0" r="12.5" fill="#ea580c"/>
+      <text class="dt-valve-pct-mini" data-svg-text="valve_mini" x="0" y="3.5" text-anchor="middle">\u2014%</text>
     </g>
     ` : ""}
 
-    <!-- Round Glass & Metal Thermal Pod -->
+    <!-- Precision Round Glass & Titanium Coil Pod -->
     <g data-entity-slot="afterheat_climate" style="cursor:pointer">
-      <circle cx="125" cy="292" r="56" fill="rgba(2,6,23,0.3)"/>
-      <circle cx="125" cy="288" r="56" fill="url(#${uid}-cap-body)" stroke="var(--dt-ink)" stroke-width="3.4"/>
-      <circle cx="125" cy="288" r="46" fill="var(--dt-chamber-deep)" stroke="var(--dt-ink)" stroke-width="2.4"/>
-      <!-- Serpentine Copper Heating Coil -->
-      <path d="${coilPath}" fill="none" stroke="var(--dt-ink)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-      <path class="dt-coil-tube" d="${coilPath}" fill="none" stroke="url(#${uid}-water-coil)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <path class="dt-water-flow dt-water-up" d="${coilPath}" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
-      <!-- Gloss arc on pod glass -->
-      <path d="M96,258 A42,42 0 0,1 154,258" fill="none" stroke="rgba(255,255,255,0.42)" stroke-width="3.2" stroke-linecap="round"/>
+      <circle cx="125" cy="292" r="54" fill="rgba(2,6,23,0.34)"/>
+      <circle cx="125" cy="288" r="54" fill="url(#${uid}-chassis)" stroke="var(--dt-hairline-hi)" stroke-width="1.6"/>
+      <circle cx="125" cy="288" r="45" fill="var(--dt-chamber-deep)" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+      <path class="dt-coil-tube" d="${coilPath}" fill="none" stroke="url(#${uid}-water-coil)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="dt-water-flow dt-water-up" d="${coilPath}" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="2" stroke-linecap="round"/>
+      <path d="M97,258 A40,40 0 0,1 153,258" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-linecap="round"/>
     </g>
 
-    <!-- Crisp Frost-Lock Shield Badge perched on top of the Thermal Pod -->
+    <!-- Frosted Frost-Lock Shield Badge -->
     <g class="dt-frost-shield" data-entity-slot="afterheat_frost" transform="translate(125, 212)" style="cursor:pointer">
-      <rect x="-46" y="0" width="92" height="26" rx="13" fill="#0ea5e9" stroke="var(--dt-ink)" stroke-width="2.2"/>
-      <text class="dt-shield-txt" x="0" y="16.5" text-anchor="middle" data-svg-text="frost_pin">\u2744 17,6\xB0</text>
+      <rect x="-46" y="0" width="92" height="24" rx="12" fill="rgba(14,165,233,0.9)" stroke="rgba(255,255,255,0.32)" stroke-width="1.1"/>
+      <text class="dt-shield-txt" x="0" y="15.5" text-anchor="middle" data-svg-text="frost_pin">\u2744 17,6\xB0</text>
     </g>
 
-    <!-- Crisp Measured T2 Bubble sitting cleanly between Capsule and Thermal Pod -->
-    <g class="dt-t2-pin" data-entity-slot="afterheat_before" transform="translate(216, 262)" style="cursor:pointer">
-      <line x1="0" y1="0" x2="0" y2="-22" stroke="var(--dt-ink)" stroke-width="2.6"/>
-      <circle cx="0" cy="0" r="5.5" fill="#14b8a6" stroke="var(--dt-ink)" stroke-width="2"/>
-      <rect x="-44" y="-58" width="88" height="36" rx="14" fill="#0d9488" stroke="var(--dt-ink)" stroke-width="2.4"/>
-      <text class="dt-t2-val" data-svg-text="t_before" x="0" y="-34" text-anchor="middle">T2 \u2014</text>
+    <!-- Sleek Measured T2 Sensor Badge -->
+    <g class="dt-t2-pin" data-entity-slot="afterheat_before" transform="translate(216, 264)" style="cursor:pointer">
+      <line x1="0" y1="0" x2="0" y2="-22" stroke="rgba(255,255,255,0.35)" stroke-width="1.6"/>
+      <circle cx="0" cy="0" r="4.5" fill="#14b8a6" stroke="var(--dt-chamber-bg)" stroke-width="1.6"/>
+      <rect x="-43" y="-54" width="86" height="32" rx="12" fill="rgba(13,148,136,0.92)" stroke="rgba(255,255,255,0.28)" stroke-width="1.2"/>
+      <text class="dt-t2-val" data-svg-text="t_before" x="0" y="-33" text-anchor="middle">T2 \u2014</text>
     </g>
   </g>
   ` : ""}
 </svg>`;
 }
 var CARTOON_ICONS = {
-  boost: `<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M22 5L9 20h9l-4 11 13-15h-9l4-11z" fill="#fbbf24" stroke="var(--dt-ink)" stroke-width="2.2" stroke-linejoin="round"/></svg>`,
-  bypass: `<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M5 24h9c4 0 6-4 9-8s5-4 8-4" fill="none" stroke="#38bdf8" stroke-width="3.6" stroke-linecap="round"/><path d="M26 7l5 5-5 5" fill="none" stroke="var(--dt-ink)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="24" r="4" fill="#2dd4bf" stroke="var(--dt-ink)" stroke-width="2"/></svg>`,
-  fireplace: `<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 4c6 7 11 12 11 19a11 11 0 11-22 0c0-5 3-9 6-12 0 3 2 5 4 5-1-4 0-8 1-12z" fill="#f97316" stroke="var(--dt-ink)" stroke-width="2.2" stroke-linejoin="round"/><path d="M18 16c3 4 5 6 5 10a5 5 0 11-10 0c0-4 2-6 5-10z" fill="#fde047"/></svg>`,
-  bonfire: `<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M8 29l20-6M8 23l20 6" stroke="#b45309" stroke-width="3.5" stroke-linecap="round"/><path d="M18 6c5 6 8 10 8 15a8 8 0 11-16 0c0-5 3-9 8-15z" fill="#fb923c" stroke="var(--dt-ink)" stroke-width="2" stroke-linejoin="round"/><path d="M18 14c2 3 4 5 4 8a4 4 0 11-8 0c0-3 2-5 4-8z" fill="#fef08a"/></svg>`,
-  cool: `<svg viewBox="0 0 36 36" aria-hidden="true"><g stroke="#38bdf8" stroke-width="3" stroke-linecap="round"><line x1="18" y1="5" x2="18" y2="31"/><line x1="5" y1="18" x2="31" y2="18"/><line x1="9" y1="9" x2="27" y2="27"/><line x1="27" y1="9" x2="9" y2="27"/></g><circle cx="18" cy="18" r="4.5" fill="#e0f2fe" stroke="var(--dt-ink)" stroke-width="2"/></svg>`,
-  filter: `<svg viewBox="0 0 36 36" aria-hidden="true"><rect x="6" y="6" width="24" height="24" rx="6" fill="#e0f2fe" stroke="var(--dt-ink)" stroke-width="2.2"/><path d="M10 12l4 12 4-12 4 12 4-12" fill="none" stroke="#0284c7" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  co2: `<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M10 26h17a6 6 0 001-12 8 8 0 00-15-2 6 6 0 00-3 14z" fill="#86efac" stroke="var(--dt-ink)" stroke-width="2.2" stroke-linejoin="round"/><circle cx="14" cy="20" r="2" fill="var(--dt-ink)"/><circle cx="22" cy="20" r="2" fill="var(--dt-ink)"/></svg>`,
-  drop: `<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 5c6 8 10 13 10 18a10 10 0 11-20 0c0-5 4-10 10-18z" fill="#38bdf8" stroke="var(--dt-ink)" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 22a4 4 0 004 4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>`,
-  frost: `<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 4l11 5v9c0 7-4.5 11.5-11 14-6.5-2.5-11-7-11-14V9l11-5z" fill="#38bdf8" stroke="var(--dt-ink)" stroke-width="2.2" stroke-linejoin="round"/><path d="M18 11v12M12 17h12M14 13l8 8M22 13l-8 8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>`,
-  leaf: `<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M7 29C7 15 16 7 29 7c0 13-8 22-22 22z" fill="#4ade80" stroke="var(--dt-ink)" stroke-width="2.2" stroke-linejoin="round"/><path d="M7 29c5-6 11-11 18-16" fill="none" stroke="var(--dt-ink)" stroke-width="2" stroke-linecap="round"/></svg>`
+  unit: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14" cy="14" r="10"/><path d="M14 14c0-4 3-6 6-4s1 6-6 4zm0 0c4 0 6 3 4 6s-6 1-4-6zm0 0c0 4-3 6-6 4s-1-6 6-4zm0 0c-4 0-6-3-4-6s6-1 4 6z"/></svg>`,
+  heat: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4c4 5 7 8 7 13a7 7 0 11-14 0c0-3 2-6 4-8 0 2 1.5 3.5 3 3.5-.5-2.5 0-5.5 0-8.5z"/></svg>`,
+  air: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h13a3 3 0 10-3-3"/><path d="M4 16h17a3 3 0 11-3 3"/><path d="M4 21h9a2.5 2.5 0 11-2.5 2.5"/></svg>`,
+  energy: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3L6 16h7l-2 9 11-13h-7l2-9z"/></svg>`,
+  boost: `<svg viewBox="0 0 28 28" fill="none" stroke="#fbbf24" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3L6 16h8l-2 9 10-13h-8l2-9z"/></svg>`,
+  bypass: `<svg viewBox="0 0 28 28" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h7c3 0 5-3 7-6s4-4 6-4"/><path d="M20 5l4 4-4 4"/><circle cx="11" cy="19" r="2.6"/></svg>`,
+  fireplace: `<svg viewBox="0 0 28 28" fill="none" stroke="#fb923c" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4c4 5 7 8 7 13a7 7 0 11-14 0c0-3 2-6 4-8 0 2 1.5 3.5 3 3.5-.5-2.5 0-5.5 0-8.5z"/></svg>`,
+  bonfire: `<svg viewBox="0 0 28 28" fill="none" stroke="#f59e0b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 23l16-4M6 19l16 4"/><path d="M14 5c3.5 4.5 5.5 7 5.5 10.5a5.5 5.5 0 11-11 0C8.5 12 10.5 9.5 14 5z"/></svg>`,
+  cool: `<svg viewBox="0 0 28 28" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4v20M4 14h20M7 7l14 14M21 7L7 21"/></svg>`,
+  filter: `<svg viewBox="0 0 28 28" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="18" height="18" rx="4"/><path d="M8 10l3 8 3-8 3 8 3-8"/></svg>`,
+  co2: `<svg viewBox="0 0 28 28" fill="none" stroke="#4ade80" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20h13a4.5 4.5 0 00.5-9 6 6 0 00-11.5-1.5A4.5 4.5 0 008 20z"/></svg>`,
+  drop: `<svg viewBox="0 0 28 28" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4c4.5 6 7.5 10 7.5 13.5a7.5 7.5 0 11-15 0C6.5 14 9.5 10 14 4z"/></svg>`,
+  frost: `<svg viewBox="0 0 28 28" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3l8 3.5V13c0 5.5-3.5 9-8 11-4.5-2-8-5.5-8-11V6.5L14 3z"/></svg>`,
+  leaf: `<svg viewBox="0 0 28 28" fill="none" stroke="#4ade80" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22C6 12 13 6 22 6c0 10-6 16-16 16z"/><path d="M6 22c4-4.5 8.5-8.5 13.5-12"/></svg>`
 };
 
 // src/cards/ha-dantherm-studio-card/dantherm-studio-charts.js
@@ -109205,7 +109204,7 @@ function renderUsagePanel(stats, snap2, ui) {
       return `
           <g class="dt-ubar${isLast ? " is-cur" : ""}">
             <title>${esc38(tip)}</title>
-            <rect x="${x2.toFixed(1)}" y="${y.toFixed(1)}" width="${bw2.toFixed(1)}" height="${bh.toFixed(1)}" rx="${rx.toFixed(1)}" fill="${cur.color}" stroke="var(--dt-ink)" stroke-width="${bw2 > 16 ? 2 : 1.2}"/>
+            <rect x="${x2.toFixed(1)}" y="${y.toFixed(1)}" width="${bw2.toFixed(1)}" height="${bh.toFixed(1)}" rx="${rx.toFixed(1)}" fill="${cur.color}" opacity="${isLast ? "1" : "0.86"}"/>
             ${bw2 > 14 ? `<line x1="${(x2 + 4).toFixed(1)}" y1="${(y + 4).toFixed(1)}" x2="${(x2 + bw2 - 4).toFixed(1)}" y2="${(y + 4).toFixed(1)}" stroke="rgba(255,255,255,0.45)" stroke-width="2.4" stroke-linecap="round"/>` : ""}
             ${showTopVal && v > 0 ? `<text class="dt-ubar-val" x="${(x2 + bw2 / 2).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle">${fmt19(v, range === "year" ? 0 : digits)}</text>` : ""}
             ${xLabel ? `<text class="dt-ubar-lbl" x="${(x2 + bw2 / 2).toFixed(1)}" y="${(H6 - 8).toFixed(1)}" text-anchor="middle">${esc38(xLabel)}</text>` : ""}
@@ -109259,7 +109258,7 @@ function renderAirSparkline(rows2, key2, limit, color, unit) {
         <path d="${d} L${W3},${H6} L0,${H6} Z" fill="${color}" opacity="0.18"/>
         <line x1="0" x2="${W3}" y1="${ly}" y2="${ly}" class="dt-limit-line"/>
         <path d="${d}" fill="none" stroke="${color}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-        <circle cx="${x2(top.start).toFixed(1)}" cy="${y(top[key2]).toFixed(1)}" r="4.5" fill="${color}" stroke="var(--dt-ink)" stroke-width="1.8"/>
+        <circle cx="${x2(top.start).toFixed(1)}" cy="${y(top[key2]).toFixed(1)}" r="4" fill="${color}" stroke="#ffffff" stroke-width="1.5"/>
       </svg>
     </div>
     <div class="dt-spark-cap">Seneste 48 timer \xB7 h\xF8jest <strong>${fmt19(top[key2])} ${unit}</strong> (${topDate.toLocaleDateString("da-DK", { weekday: "short" })} kl. ${topDate.getHours()})</div>`;
@@ -109386,47 +109385,36 @@ var DANTHERM_STUDIO_CSS = `
 :host {
   display: block;
   font-family: var(--primary-font-family, "Plus Jakarta Sans", system-ui, -apple-system, sans-serif);
-  --dt-ink: #09101d;
   --dt-text: var(--primary-text-color, #f1f5f9);
   --dt-muted: var(--secondary-text-color, #94a3b8);
-  --dt-bg: color-mix(in srgb, var(--ha-card-background, var(--card-background-color, #111827)) 92%, #0b1220);
-  --dt-panel: color-mix(in srgb, var(--ha-card-background, var(--card-background-color, #161f32)) 94%, #0f172a);
-  --dt-panel-soft: rgba(255, 255, 255, 0.045);
-  --dt-border: color-mix(in srgb, var(--primary-text-color, #fff) 14%, transparent);
-  --dt-shadow: 0 12px 30px -14px rgba(2, 6, 23, 0.65), 0 3px 0 rgba(2, 6, 23, 0.55);
-  --dt-btn-bg: rgba(255, 255, 255, 0.07);
-  --dt-btn-hover: rgba(255, 255, 255, 0.13);
-  --dt-cap-top: #475569;
-  --dt-cap-mid: #334155;
-  --dt-cap-bot: #1e293b;
-  --dt-pipe-hi: #64748b;
-  --dt-pipe-mid: #334155;
-  --dt-pipe-lo: #1e293b;
-  --dt-chamber-bg: #0c1425;
-  --dt-chamber-deep: #070d19;
-  --dt-plate-bg: #1e293b;
-  --dt-medallion-bg: #0f172a;
-  --dt-hx-ring-bg: rgba(148, 163, 184, 0.22);
-  --dt-chip-bg: #131e33;
-  --dt-zone-stroke: rgba(148, 163, 184, 0.22);
-  --dt-out-top: rgba(14, 165, 233, 0.18);
-  --dt-out-bot: rgba(30, 58, 138, 0.14);
-  --dt-in-top: rgba(249, 115, 22, 0.16);
-  --dt-in-bot: rgba(168, 85, 247, 0.12);
-  --dt-house-fill: #1e293b;
-  --dt-filter-bg: #e0f2fe;
-  --dt-filter-top: #bae6fd;
-  --dt-filter-side: #7dd3fc;
-  --dt-filter-stroke: #0284c7;
+  --dt-panel: color-mix(in srgb, var(--ha-card-background, var(--card-background-color, #131b2c)) 96%, #0b1120);
+  --dt-panel-soft: rgba(255, 255, 255, 0.038);
+  --dt-panel-hover: rgba(255, 255, 255, 0.065);
+  --dt-border: rgba(255, 255, 255, 0.09);
+  --dt-border-hi: rgba(255, 255, 255, 0.16);
+  --dt-hairline: rgba(255, 255, 255, 0.1);
+  --dt-hairline-hi: rgba(255, 255, 255, 0.2);
+  --dt-shadow: 0 18px 40px -22px rgba(2, 6, 23, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --dt-btn-bg: rgba(255, 255, 255, 0.055);
+  --dt-btn-hover: rgba(255, 255, 255, 0.11);
+  --dt-cap-top: #323f54;
+  --dt-cap-mid: #1f293c;
+  --dt-cap-bot: #141c2c;
+  --dt-pipe-hi: #475569;
+  --dt-pipe-mid: #273347;
+  --dt-pipe-lo: #161f30;
+  --dt-chamber-bg: #0a101d;
+  --dt-chamber-deep: #060a14;
+  --dt-plate-bg: #182235;
+  --dt-medallion-bg: rgba(11, 17, 31, 0.94);
+  --dt-hx-ring-bg: rgba(148, 163, 184, 0.18);
+  --dt-filter-bg: rgba(56, 189, 248, 0.14);
+  --dt-filter-stroke: #7dd3fc;
   --dt-good: #22c55e;
   --dt-warn: #f59e0b;
   --dt-bad: #ef4444;
   --dt-cold: #38bdf8;
   --dt-hot: #f97316;
-  --dt-fan-s-dur: 1.5s;
-  --dt-fan-e-dur: 1.5s;
-  --dt-supply-dur: 1.4s;
-  --dt-extract-dur: 1.4s;
   --dt-bypass-deg: 90deg;
   --dt-bypass-open: 0;
   --dt-core-share: 1;
@@ -109435,14 +109423,16 @@ var DANTHERM_STUDIO_CSS = `
 }
 
 :host([data-theme="light"]) {
-  --dt-ink: #1e293b;
   --dt-text: var(--primary-text-color, #0f172a);
-  --dt-muted: var(--secondary-text-color, #475569);
-  --dt-bg: #f8fafc;
+  --dt-muted: var(--secondary-text-color, #64748b);
   --dt-panel: #ffffff;
-  --dt-panel-soft: rgba(15, 23, 42, 0.04);
-  --dt-border: rgba(30, 41, 59, 0.16);
-  --dt-shadow: 0 10px 24px -14px rgba(15, 23, 42, 0.24), 0 3px 0 rgba(30, 41, 59, 0.14);
+  --dt-panel-soft: #f8fafc;
+  --dt-panel-hover: #f1f5f9;
+  --dt-border: rgba(15, 23, 42, 0.09);
+  --dt-border-hi: rgba(15, 23, 42, 0.16);
+  --dt-hairline: rgba(15, 23, 42, 0.12);
+  --dt-hairline-hi: rgba(15, 23, 42, 0.22);
+  --dt-shadow: 0 12px 32px -18px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
   --dt-btn-bg: #f1f5f9;
   --dt-btn-hover: #e2e8f0;
   --dt-cap-top: #f1f5f9;
@@ -109451,18 +109441,13 @@ var DANTHERM_STUDIO_CSS = `
   --dt-pipe-hi: #cbd5e1;
   --dt-pipe-mid: #94a3b8;
   --dt-pipe-lo: #64748b;
-  --dt-chamber-bg: #172236;
-  --dt-chamber-deep: #0c1322;
-  --dt-plate-bg: #ffffff;
-  --dt-medallion-bg: #ffffff;
+  --dt-chamber-bg: #131d31;
+  --dt-chamber-deep: #0b1120;
+  --dt-plate-bg: #1e293b;
+  --dt-medallion-bg: rgba(255, 255, 255, 0.96);
   --dt-hx-ring-bg: rgba(15, 23, 42, 0.12);
-  --dt-chip-bg: #ffffff;
-  --dt-zone-stroke: rgba(30, 41, 59, 0.18);
-  --dt-out-top: rgba(56, 189, 248, 0.22);
-  --dt-out-bot: rgba(186, 230, 253, 0.35);
-  --dt-in-top: rgba(254, 215, 170, 0.42);
-  --dt-in-bot: rgba(243, 232, 255, 0.38);
-  --dt-house-fill: #fff7ed;
+  --dt-filter-bg: rgba(186, 230, 253, 0.26);
+  --dt-filter-stroke: #38bdf8;
 }
 
 * { box-sizing: border-box; }
@@ -109473,24 +109458,16 @@ var DANTHERM_STUDIO_CSS = `
   position: relative;
 }
 
-/* ==================== SHARED CARTOON STUDIO PANELS ==================== */
+/* ==================== EXCLUSIVE GLASS PANELS (ZERO LEFT ACCENT) ==================== */
 .dt-panel {
   background: var(--dt-panel);
-  border: 2.2px solid var(--dt-ink);
-  border-radius: 26px;
+  border: 1px solid var(--dt-border);
+  border-radius: 24px;
   padding: 20px;
   box-shadow: var(--dt-shadow);
   position: relative;
   overflow: hidden;
-}
-
-.dt-panel::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 3px;
-  background: linear-gradient(90deg, rgba(255,255,255,0.08), rgba(255,255,255,0.34), rgba(255,255,255,0.08));
-  pointer-events: none;
+  --dashboard-card-accent-width: 0px;
 }
 
 .dt-panel-head {
@@ -109499,59 +109476,43 @@ var DANTHERM_STUDIO_CSS = `
   justify-content: space-between;
   gap: 12px 16px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .dt-panel-head h3 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 850;
+  font-size: 17.5px;
+  font-weight: 800;
   letter-spacing: -0.02em;
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .dt-panel-sub {
   margin: 4px 0 0;
   font-size: 13px;
   color: var(--dt-muted);
-  line-height: 1.4;
+  line-height: 1.42;
 }
 
-/* ==================== 1. HERO STAGE ==================== */
+/* ==================== 1. COMPACT LUXURY HERO BAR ==================== */
 .dt-hero {
   background:
-    radial-gradient(600px 260px at 12% 0%, rgba(56, 189, 248, 0.22), transparent 72%),
-    radial-gradient(540px 260px at 90% 10%, rgba(249, 115, 22, 0.18), transparent 70%),
+    radial-gradient(520px 240px at 8% 0%, rgba(56, 189, 248, 0.14), transparent 72%),
+    radial-gradient(480px 240px at 92% 0%, rgba(249, 115, 22, 0.12), transparent 72%),
     var(--dt-panel);
+  padding: 18px 22px;
 }
 
 .dt-hero[data-mood="frost"] {
   background:
-    radial-gradient(620px 280px at 10% 0%, rgba(56, 189, 248, 0.30), transparent 72%),
-    radial-gradient(540px 260px at 88% 15%, rgba(249, 115, 22, 0.20), transparent 70%),
-    var(--dt-panel);
-}
-
-.dt-hero[data-mood="fireplace"] {
-  background:
-    radial-gradient(620px 280px at 14% 0%, rgba(249, 115, 22, 0.30), transparent 72%),
-    radial-gradient(540px 260px at 88% 15%, rgba(234, 179, 8, 0.22), transparent 70%),
-    var(--dt-panel);
-}
-
-.dt-hero[data-mood="cooling"] {
-  background:
-    radial-gradient(620px 280px at 14% 0%, rgba(45, 212, 191, 0.28), transparent 72%),
-    radial-gradient(540px 260px at 88% 15%, rgba(56, 189, 248, 0.24), transparent 70%),
+    radial-gradient(560px 260px at 8% 0%, rgba(56, 189, 248, 0.18), transparent 72%),
+    radial-gradient(480px 240px at 92% 10%, rgba(249, 115, 22, 0.12), transparent 72%),
     var(--dt-panel);
 }
 
 .dt-hero-top {
   display: grid;
   grid-template-columns: minmax(220px, 1.15fr) minmax(180px, 1fr) auto;
-  gap: 18px 22px;
+  gap: 16px 24px;
   align-items: center;
 }
 
@@ -109560,222 +109521,254 @@ var DANTHERM_STUDIO_CSS = `
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 13px;
-  font-weight: 800;
+  font-size: 12px;
+  font-weight: 750;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: var(--dt-muted);
-}
-
-.dt-v2-tag {
-  background: linear-gradient(135deg, #38bdf8, #22c55e);
-  color: #09101d;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 900;
-  border: 1.6px solid var(--dt-ink);
-  box-shadow: 0 2px 0 var(--dt-ink);
 }
 
 .dt-status-pill {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 4px 12px;
+  padding: 4px 11px;
   border-radius: 999px;
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 650;
   text-transform: none;
   letter-spacing: 0;
   color: var(--dt-text);
-  background: var(--dt-btn-bg);
-  border: 1.8px solid var(--dt-ink);
+  background: var(--dt-panel-soft);
+  border: 1px solid var(--dt-border);
+  cursor: pointer;
 }
 
 .dt-status-dot {
-  width: 9px;
-  height: 9px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--dt-good);
-  border: 1.5px solid var(--dt-ink);
-  box-shadow: 0 0 10px var(--dt-good);
-  animation: dtPulse 2.2s ease-in-out infinite;
+  box-shadow: 0 0 8px var(--dt-good);
+  animation: dtPulse 2.6s ease-in-out infinite;
 }
-
 .dt-hero.is-standby .dt-status-dot { background: var(--dt-muted); box-shadow: none; animation: none; }
 
 .dt-mega {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 6px;
   cursor: pointer;
 }
 
 .dt-mega b {
-  font-size: clamp(42px, 5vw, 56px);
-  line-height: 0.96;
-  font-weight: 900;
+  font-size: clamp(38px, 4.4vw, 50px);
+  line-height: 0.98;
+  font-weight: 850;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
 
-.dt-mega span {
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--dt-muted);
-}
-
-.dt-mega-sub {
-  margin-top: 4px;
-  font-size: 13px;
-  color: var(--dt-muted);
-  font-weight: 600;
-}
+.dt-mega span { font-size: 16px; font-weight: 700; color: var(--dt-muted); }
+.dt-mega-sub { margin-top: 4px; font-size: 12.5px; color: var(--dt-muted); }
 
 .dt-hero-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 7px;
+  margin-top: 10px;
 }
 
 .dt-meta-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 11px;
-  border-radius: 12px;
+  padding: 4px 10px;
+  border-radius: 10px;
   background: var(--dt-panel-soft);
-  border: 1.6px solid var(--dt-border);
+  border: 1px solid var(--dt-border);
   font-size: 12px;
   cursor: pointer;
 }
+.dt-meta-chip small { color: var(--dt-muted); }
+.dt-meta-chip b { font-weight: 750; font-variant-numeric: tabular-nums; }
 
-.dt-meta-chip small { color: var(--dt-muted); font-weight: 650; }
-.dt-meta-chip b { font-weight: 850; font-variant-numeric: tabular-nums; }
-
-/* 30-day hero skyline */
-.dt-skyline-box {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-width: 0;
-}
-
-.dt-skyline {
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 76px;
-  padding: 6px 4px 0;
-}
-
+/* Subtle 30-day skyline */
+.dt-skyline-box { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+.dt-skyline { display: flex; align-items: flex-end; gap: 3px; height: 66px; padding: 6px 2px 0; }
 .dt-sky-bar {
   flex: 1 1 0;
   min-width: 3px;
-  border-radius: 5px 5px 2px 2px;
-  background: linear-gradient(180deg, #4ade80, #16a34a);
-  border: 1.2px solid var(--dt-ink);
-  position: relative;
-  transition: transform 0.2s ease, filter 0.2s ease;
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(180deg, rgba(52, 211, 153, 0.9), rgba(16, 185, 129, 0.45));
+  transition: transform 0.2s ease, opacity 0.2s ease;
 }
+.dt-sky-bar.is-today { background: linear-gradient(180deg, #38bdf8, #0284c7); }
+.dt-sky-bar:hover { transform: scaleY(1.08); }
+.dt-sky-cap, .dt-skyline-empty { margin-top: 6px; font-size: 11px; color: var(--dt-muted); text-align: center; }
 
-.dt-sky-bar.is-today {
-  background: linear-gradient(180deg, #38bdf8, #0284c7);
-}
-
-.dt-sky-bar:hover { transform: scaleY(1.08); filter: brightness(1.12); }
-
-.dt-sky-cap, .dt-skyline-empty {
-  margin-top: 6px;
-  font-size: 11.5px;
-  color: var(--dt-muted);
-  text-align: center;
-  font-weight: 650;
-}
-
-/* Hero efficiency gauge */
+/* Hero recovery ring */
 .dt-hero-gauge {
   position: relative;
-  width: 136px;
-  height: 136px;
+  width: 120px;
+  height: 120px;
   display: grid;
   place-items: center;
   cursor: pointer;
   flex: none;
 }
-
-.dt-hero-gauge svg { width: 136px; height: 136px; transform: rotate(-90deg); }
-.dt-gauge-track { fill: none; stroke: var(--dt-border); stroke-width: 12; }
+.dt-hero-gauge svg { width: 120px; height: 120px; transform: rotate(-90deg); }
+.dt-gauge-track { fill: none; stroke: var(--dt-border); stroke-width: 8; }
 .dt-gauge-arc {
   fill: none;
   stroke: #22c55e;
-  stroke-width: 12;
+  stroke-width: 8;
   stroke-linecap: round;
   transition: stroke-dasharray 0.7s cubic-bezier(0.22, 1, 0.36, 1);
-  filter: drop-shadow(0 0 6px rgba(34, 197, 94, 0.45));
+  filter: drop-shadow(0 0 8px rgba(34, 197, 94, 0.35));
 }
+.dt-gauge-inner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.dt-gauge-inner > b { font-size: 28px; line-height: 1; font-weight: 850; font-variant-numeric: tabular-nums; }
+.dt-gauge-inner > b small { font-size: 14px; font-weight: 700; margin-left: 1px; }
+.dt-gauge-inner > span { font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dt-muted); margin-top: 3px; }
+.dt-gauge-inner > em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--dt-good); margin-top: 1px; }
 
-.dt-gauge-inner {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
-
-.dt-gauge-inner > b {
-  font-size: 32px;
-  line-height: 1;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-}
-
-.dt-gauge-inner > b small { font-size: 16px; font-weight: 850; margin-left: 1px; }
-.dt-gauge-inner > span { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dt-muted); margin-top: 4px; }
-.dt-gauge-inner > em { font-style: normal; font-size: 11.5px; font-weight: 800; color: var(--dt-good); margin-top: 2px; }
-
-/* 4 hero tactile KPI tiles */
-.dt-hero-kpis {
+/* ==================== 2. LARGE INTERACTIVE LIVE SECTION DECK BUTTONS ==================== */
+.dt-nav-deck {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 18px;
 }
 
-.dt-kpi {
+.dt-nav-card {
+  appearance: none;
+  text-align: left;
+  font: inherit;
+  color: var(--dt-text);
+  background: var(--dt-panel);
+  border: 1px solid var(--dt-border);
+  border-radius: 22px;
+  padding: 15px 16px;
+  cursor: pointer;
+  box-shadow: var(--dt-shadow);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  position: relative;
+}
+
+.dt-nav-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--dt-border-hi);
+  background: color-mix(in srgb, var(--dt-panel) 94%, var(--nav-c, #38bdf8));
+}
+
+.dt-nav-card.is-active {
+  border-color: color-mix(in srgb, var(--nav-c, #38bdf8) 68%, transparent);
+  background:
+    radial-gradient(240px 120px at 100% 0%, color-mix(in srgb, var(--nav-c, #38bdf8) 18%, transparent), transparent 72%),
+    var(--dt-panel);
+  box-shadow:
+    0 14px 32px -16px color-mix(in srgb, var(--nav-c, #38bdf8) 45%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--nav-c, #38bdf8) 38%, transparent);
+}
+
+.dt-nav-top {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: var(--dt-panel-soft);
-  border: 2px solid var(--dt-ink);
-  box-shadow: 0 3px 0 rgba(9, 16, 29, 0.35);
-  cursor: pointer;
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dt-nav-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   min-width: 0;
 }
 
-.dt-kpi:hover { transform: translateY(-2px); }
-.dt-kpi:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(9, 16, 29, 0.35); }
-
-.dt-kpi-ico { width: 34px; height: 34px; flex: none; display: grid; place-items: center; }
-.dt-kpi-ico svg { width: 34px; height: 34px; }
-.dt-kpi-body { min-width: 0; }
-.dt-kpi-body small { display: block; font-size: 11.5px; color: var(--dt-muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dt-kpi-body strong { display: block; font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 1px; }
-.dt-kpi-body strong u { text-decoration: none; color: var(--dt-good); font-size: 13.5px; margin-left: 4px; white-space: nowrap; }
-.dt-kpi-body em { display: block; font-style: normal; font-size: 11.5px; color: var(--dt-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-/* ==================== 2. CUTAWAY MACHINE PANEL ==================== */
-.dt-unit-panel {
-  padding: 16px 16px 16px;
+.dt-nav-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--nav-c, #38bdf8);
+  background: color-mix(in srgb, var(--nav-c, #38bdf8) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nav-c, #38bdf8) 28%, transparent);
 }
+.dt-nav-ico svg { width: 19px; height: 19px; }
+
+.dt-nav-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dt-nav-badge {
+  font-size: 10.5px;
+  font-weight: 750;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--dt-panel-soft);
+  border: 1px solid var(--dt-border);
+  color: var(--dt-muted);
+  white-space: nowrap;
+  flex: none;
+}
+.dt-nav-badge.is-hot { background: rgba(249, 115, 22, 0.16); color: #fb923c; border-color: rgba(249, 115, 22, 0.35); }
+.dt-nav-badge.is-cold { background: rgba(56, 189, 248, 0.16); color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); }
+.dt-nav-badge.is-good { background: rgba(34, 197, 94, 0.16); color: #4ade80; border-color: rgba(34, 197, 94, 0.35); }
+.dt-nav-badge.is-warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border-color: rgba(245, 158, 11, 0.35); }
+
+.dt-nav-val {
+  font-size: 22px;
+  line-height: 1.08;
+  font-weight: 850;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.dt-nav-val small { font-size: 13px; font-weight: 700; color: var(--dt-muted); }
+
+.dt-nav-mini-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--dt-border);
+  overflow: hidden;
+}
+.dt-nav-mini-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--nav-c, #f97316), #ef4444);
+  transition: width 0.5s ease;
+}
+
+.dt-nav-sub {
+  font-size: 12px;
+  color: var(--dt-muted);
+  font-weight: 550;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Section pane switching (preserves DOM of cutaway SVG so animations NEVER reset!) */
+.dt-view-pane { display: grid; gap: 16px; }
+.dt-view-pane[hidden] { display: none; }
+
+/* ==================== 3. PRECISION CUTAWAY UNIT PANEL ==================== */
+.dt-unit-panel { padding: 18px 20px 20px; }
 
 .dt-stage-toolbar {
   display: flex;
@@ -109783,73 +109776,78 @@ var DANTHERM_STUDIO_CSS = `
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 12px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .dt-stage-title {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 850;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 750;
   color: var(--dt-muted);
 }
 
 .dt-sim-badge {
-  padding: 2px 9px;
+  padding: 3px 10px;
   border-radius: 999px;
   font-size: 11px;
-  font-weight: 900;
-  background: #fbbf24;
-  color: #451a03;
-  border: 1.5px solid var(--dt-ink);
+  font-weight: 800;
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.4);
 }
 .dt-sim-badge[hidden] { display: none; }
 
-.dt-stage-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
+.dt-stage-tools { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .dt-tool-btn {
   appearance: none;
   font: inherit;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--dt-text);
-  background: var(--dt-btn-bg);
-  border: 1.8px solid var(--dt-ink);
-  border-radius: 11px;
-  padding: 5px 10px;
+  background: var(--dt-panel-soft);
+  border: 1px solid var(--dt-border);
+  border-radius: 999px;
+  padding: 6px 12px;
   cursor: pointer;
-  box-shadow: 0 2px 0 var(--dt-ink);
-  transition: transform 0.1s ease, background-color 0.15s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
-.dt-tool-btn:hover { background: var(--dt-btn-hover); transform: translateY(-1px); }
-.dt-tool-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--dt-ink); }
-.dt-tool-btn.is-on { background: #38bdf8; color: #082f49; }
-.dt-tool-btn.is-sim { background: #fbbf24; color: #451a03; }
+.dt-tool-btn:hover { background: var(--dt-btn-hover); border-color: var(--dt-border-hi); }
+.dt-tool-btn.is-on { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border-color: rgba(56, 189, 248, 0.48); }
+.dt-tool-btn.is-sim { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border-color: rgba(245, 158, 11, 0.5); }
 
-/* 3-column Air-Lab Arena: Big Readable HTML Temp Ports | Pure Cartoon Capsule | Big Readable HTML Temp Ports */
+.dt-alert-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  margin-bottom: 14px;
+  border: 1px solid var(--dt-border);
+  font-size: 13px;
+  font-weight: 650;
+}
+.dt-alert-strip.is-frost { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.32); }
+.dt-alert-strip.is-warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.35); }
+.dt-alert-strip.is-bad { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.4); }
+.dt-alert-strip[hidden] { display: none; }
+
+/* 3-column Precision Arena \u2014 ZERO left accent bars on temperature cards! */
 .dt-arena {
   display: grid;
-  grid-template-columns: 208px minmax(0, 1fr) 208px;
-  gap: 14px;
+  grid-template-columns: 204px minmax(0, 1fr) 204px;
+  gap: 16px;
   align-items: center;
 }
 
-.dt-port-col {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
+.dt-port-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
 .dt-col-head {
-  font-size: 11.5px;
-  font-weight: 900;
-  letter-spacing: 0.12em;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--dt-muted);
   display: flex;
@@ -109859,25 +109857,14 @@ var DANTHERM_STUDIO_CSS = `
 }
 
 .dt-tcard {
-  padding: 13px 14px;
-  border-radius: 20px;
+  padding: 14px 15px;
+  border-radius: 18px;
   background: var(--dt-panel-soft);
-  border: 2.2px solid var(--dt-ink);
-  box-shadow: 0 3px 0 rgba(9, 16, 29, 0.38);
+  border: 1px solid var(--dt-border);
   cursor: pointer;
-  position: relative;
-  overflow: hidden;
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  transition: transform 0.16s ease, border-color 0.18s ease, background-color 0.18s ease;
 }
-.dt-tcard:hover { transform: translateY(-2px); }
-.dt-tcard:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(9, 16, 29, 0.38); }
-.dt-tcard::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 6px;
-  background: var(--tc-accent, #38bdf8);
-}
+.dt-tcard:hover { transform: translateY(-2px); border-color: var(--dt-border-hi); background: var(--dt-panel-hover); }
 
 .dt-tcard-top {
   display: flex;
@@ -109885,56 +109872,56 @@ var DANTHERM_STUDIO_CSS = `
   justify-content: space-between;
   gap: 6px;
   font-size: 11.5px;
-  font-weight: 850;
+  font-weight: 750;
   color: var(--dt-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
+
+.dt-tcard-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.dt-tcard-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tc-accent, #38bdf8);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--tc-accent, #38bdf8) 65%, transparent);
+  flex: none;
+}
+
 .dt-tcard-dir {
   font-size: 10.5px;
-  font-weight: 900;
+  font-weight: 750;
   padding: 2px 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--tc-accent, #38bdf8) 20%, transparent);
+  background: color-mix(in srgb, var(--tc-accent, #38bdf8) 14%, transparent);
   color: var(--dt-text);
-  border: 1.4px solid var(--dt-ink);
-  text-transform: none;
-  letter-spacing: 0;
   white-space: nowrap;
   flex: none;
 }
 
 .dt-tcard-val {
-  font-size: 28px;
-  line-height: 1.05;
-  font-weight: 900;
+  font-size: 27px;
+  line-height: 1.08;
+  font-weight: 850;
   font-variant-numeric: tabular-nums;
-  margin-top: 6px;
-  letter-spacing: -0.02em;
-}
-
-.dt-tcard-sub {
-  margin-top: 5px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--dt-muted);
-  line-height: 1.3;
-}
-.dt-tcard-sub b { color: var(--dt-text); font-weight: 850; }
-
-.dt-tcard-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
   margin-top: 7px;
+  letter-spacing: -0.025em;
 }
+
+.dt-tcard-sub { margin-top: 4px; font-size: 12px; color: var(--dt-muted); line-height: 1.32; }
+.dt-tcard-sub b { color: var(--dt-text); font-weight: 750; }
+
+.dt-tcard-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
 .dt-tcard-pill {
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 650;
   padding: 3px 8px;
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--dt-btn-bg);
-  border: 1.4px solid var(--dt-border);
+  border: 1px solid var(--dt-border);
   font-variant-numeric: tabular-nums;
 }
 
@@ -109942,254 +109929,166 @@ var DANTHERM_STUDIO_CSS = `
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .dt-rb {
-  padding: 11px 13px;
-  border-radius: 17px;
+  padding: 12px 14px;
+  border-radius: 16px;
   background: var(--dt-panel-soft);
-  border: 2px solid var(--dt-ink);
-  box-shadow: 0 3px 0 rgba(9, 16, 29, 0.32);
+  border: 1px solid var(--dt-border);
   cursor: pointer;
-  transition: transform 0.12s ease;
+  transition: transform 0.14s ease, border-color 0.18s ease, background-color 0.18s ease;
   min-width: 0;
 }
-.dt-rb:hover { transform: translateY(-1px); }
-.dt-rb small { display: block; font-size: 11px; font-weight: 800; color: var(--dt-muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.dt-rb strong { display: block; font-size: 15.5px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 3px; }
-.dt-rb em { display: block; font-style: normal; font-size: 11.5px; font-weight: 650; color: var(--dt-muted); margin-top: 2px; line-height: 1.3; }
-.dt-rb.is-hot { border-color: #f97316; }
-.dt-rb.is-cool { border-color: #38bdf8; }
-.dt-rb.is-good { border-color: #22c55e; }
-.dt-rb.is-warn { border-color: #f59e0b; }
+.dt-rb:hover { transform: translateY(-1px); border-color: var(--dt-border-hi); background: var(--dt-panel-hover); }
+.dt-rb small { display: block; font-size: 11px; font-weight: 700; color: var(--dt-muted); }
+.dt-rb strong { display: block; font-size: 15.5px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 3px; }
+.dt-rb em { display: block; font-style: normal; font-size: 11.5px; color: var(--dt-muted); margin-top: 2px; line-height: 1.3; }
+.dt-rb.is-hot { border-color: rgba(249, 115, 22, 0.36); }
+.dt-rb.is-cool { border-color: rgba(56, 189, 248, 0.4); }
+.dt-rb.is-good { border-color: rgba(34, 197, 94, 0.32); }
+.dt-rb.is-warn { border-color: rgba(245, 158, 11, 0.4); }
 
-.dt-alert-strip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 16px;
-  margin-bottom: 12px;
-  border: 2px solid var(--dt-ink);
-  font-size: 13px;
-  font-weight: 750;
-}
+.dt-stage { position: relative; width: 100%; border-radius: 20px; overflow: hidden; }
+.dt-unit-svg { width: 100%; height: auto; display: block; user-select: none; }
 
-.dt-alert-strip.is-frost { background: rgba(56, 189, 248, 0.18); color: var(--dt-text); }
-.dt-alert-strip.is-warn { background: rgba(245, 158, 11, 0.22); color: var(--dt-text); }
-.dt-alert-strip.is-bad { background: rgba(239, 68, 68, 0.24); color: var(--dt-text); }
-.dt-alert-strip[hidden] { display: none; }
+/* SVG Typography */
+.dt-port-txt { font-size: 9.5px; font-weight: 800; fill: #e2e8f0; letter-spacing: 0.04em; }
+.dt-bypass-ch-lbl { font-size: 9.8px; font-weight: 800; letter-spacing: 0.12em; fill: rgba(241, 245, 249, 0.84); }
+.dt-t2-val { font-size: 13.5px; font-weight: 800; fill: #ffffff; font-variant-numeric: tabular-nums; }
+.dt-shield-txt { font-size: 10.5px; font-weight: 800; fill: #ffffff; }
+.dt-valve-pct-mini { font-size: 8.8px; font-weight: 850; fill: #ffffff; font-variant-numeric: tabular-nums; }
 
-.dt-stage {
-  position: relative;
-  width: 100%;
-  border-radius: 20px;
-  overflow: hidden;
-}
-
-.dt-unit-svg {
-  width: 100%;
-  height: auto;
-  display: block;
-  user-select: none;
-}
-
-/* SVG typography */
-.dt-zone-title { font-size: 12.5px; font-weight: 900; letter-spacing: 0.12em; fill: var(--dt-muted); }
-.dt-brand-plate { font-size: 11px; font-weight: 900; letter-spacing: 0.1em; fill: var(--dt-text); }
-.dt-part-lbl { font-size: 10.5px; font-weight: 850; fill: #cbd5e1; }
-.dt-micro-lbl { font-size: 10px; font-weight: 900; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
-.dt-port-txt { font-size: 10.5px; font-weight: 900; fill: #f8fafc; letter-spacing: 0.04em; }
-.dt-bypass-ch-lbl { font-size: 10.5px; font-weight: 900; letter-spacing: 0.12em; fill: rgba(248,250,252,0.82); }
-.dt-t2-val { font-size: 15px; font-weight: 900; fill: #ffffff; font-variant-numeric: tabular-nums; }
-.dt-chip-txt { font-size: 11px; font-weight: 800; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
-.dt-shield-txt { font-size: 10.5px; font-weight: 900; fill: #ffffff; }
-.dt-bus-title { font-size: 12.5px; font-weight: 850; fill: var(--dt-text); }
-.dt-bus-sub { font-size: 11px; font-weight: 700; fill: var(--dt-muted); }
-.dt-valve-pct-mini { font-size: 8.5px; font-weight: 900; fill: #ffffff; font-variant-numeric: tabular-nums; }
-
-.dt-hx-pct { font-size: 22px; font-weight: 900; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
-.dt-stage.is-bypass-open .dt-hx-pct { font-size: 17px; letter-spacing: 0.04em; fill: #38bdf8; }
-.dt-hx-sub { font-size: 9.5px; font-weight: 850; fill: var(--dt-good); font-variant-numeric: tabular-nums; }
+.dt-hx-pct { font-size: 23px; font-weight: 850; fill: var(--dt-text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.dt-stage.is-bypass-open .dt-hx-pct { font-size: 16.5px; letter-spacing: 0.05em; fill: #38bdf8; }
+.dt-hx-sub { font-size: 9.5px; font-weight: 750; fill: var(--dt-good); font-variant-numeric: tabular-nums; }
 .dt-stage.is-bypass-open .dt-hx-sub { fill: #7dd3fc; }
-.dt-hx-micro { font-size: 7.5px; font-weight: 850; letter-spacing: 0.08em; fill: var(--dt-muted); }
+.dt-hx-micro { font-size: 7.5px; font-weight: 750; letter-spacing: 0.1em; fill: var(--dt-muted); }
 
-/* SVG sensor pills */
-.dt-pill-lbl { font-size: 9px; font-weight: 900; letter-spacing: 0.07em; fill: rgba(255,255,255,0.88); }
-.dt-pill-val { font-size: 18px; font-weight: 900; fill: #ffffff; font-variant-numeric: tabular-nums; }
-.dt-pill-sub { font-size: 9.5px; font-weight: 800; fill: rgba(255,255,255,0.92); }
-.dt-pill-cold .dt-pill-bg { fill: #0284c7; }
-.dt-pill-teal .dt-pill-bg { fill: #0d9488; }
-.dt-pill-warm .dt-pill-bg { fill: #ea580c; }
-.dt-pill-extract .dt-pill-bg { fill: #9333ea; }
-.dt-pill-exhaust .dt-pill-bg { fill: #4f46e5; }
-.dt-pill:hover .dt-pill-bg { filter: brightness(1.12); }
-
-/* SVG Continuous 60 FPS Animations */
-.dt-rotor-supply { animation: dtSpin 1.4s linear infinite; }
-.dt-rotor-extract { animation: dtSpin 1.4s linear infinite reverse; }
+/* ==================== SILKY 60 FPS SEAMLESS LAMINAR ANIMATIONS ==================== */
+.dt-rotor-supply { animation: dtSpin 1.6s linear infinite; }
+.dt-rotor-extract { animation: dtSpin 1.6s linear infinite reverse; }
 .dt-stage.is-stopped .dt-rotor { animation-play-state: paused; }
 .dt-stage.is-stopped .dt-fan-blur { opacity: 0; }
 
-.dt-flow {
-  stroke-dasharray: 20 26;
-  opacity: 0.94;
-}
-.dt-flow-wisp { stroke-dasharray: 10 36; opacity: 0.85; }
-.dt-flow-supply { animation: dtFlow 1.5s linear infinite; }
-.dt-flow-extract { animation: dtFlow 1.5s linear infinite; }
-.dt-stage.is-stopped .dt-flow { animation-play-state: paused; opacity: 0.22; }
+/* Exact 180px period (56+124 = 180 and 3+177 = 180) => ZERO visible jump or stutter! */
+.dt-flow { stroke-dasharray: 56 124; opacity: 0.88; }
+.dt-flow-pearl { stroke-dasharray: 3 177; opacity: 0.92; }
+.dt-flow-supply { animation: dtLaminar 2.6s linear infinite; }
+.dt-flow-extract { animation: dtLaminar 2.6s linear infinite; }
+.dt-stage.is-stopped .dt-flow { animation-play-state: paused; opacity: 0.18; }
 
-/* Authentic HCH5 lower-channel extract bypass cross-fade! */
-.dt-route-core { opacity: var(--dt-core-share); transition: opacity 0.65s ease; }
-.dt-route-bypass { opacity: var(--dt-bypass-open); transition: opacity 0.65s ease; }
-.dt-bypass-channel-glow { opacity: calc(var(--dt-bypass-open) * 0.42); transition: opacity 0.65s ease; }
+.dt-route-core { opacity: var(--dt-core-share); transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.dt-route-bypass { opacity: var(--dt-bypass-open); transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.dt-bypass-channel-glow { opacity: calc(var(--dt-bypass-open) * 0.36); transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
 
-/* X-Ray Core View (click exchanger or X-Ray button) */
-.dt-hx-shell { transition: opacity 0.45s ease, filter 0.45s ease; }
+/* Smooth X-Ray Core View */
+.dt-hx-shell { transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.55s ease; }
 .dt-stage.is-xray .dt-hx-shell { opacity: 0.16; }
-.dt-stage.is-xray .dt-core-medallion { opacity: 0.88; }
-.dt-stage.is-bypass-open:not(.is-xray) .dt-hx-face { filter: saturate(0.28) brightness(0.85); }
-.dt-xray-sparks { opacity: 0; transition: opacity 0.4s ease; }
+.dt-stage.is-xray .dt-core-medallion { opacity: 0.9; }
+.dt-stage.is-bypass-open:not(.is-xray) .dt-hx-face { filter: saturate(0.22) brightness(0.84); }
+.dt-xray-sparks { opacity: 0; transition: opacity 0.5s ease; }
 .dt-stage.is-xray:not(.is-bypass-open) .dt-xray-sparks { opacity: 1; }
-.dt-spark-ring { animation: dtSpin 8s linear infinite; }
+.dt-spark-ring { animation: dtSpin 12s linear infinite; }
 
 .dt-damper-blade {
   transform: rotate(var(--dt-bypass-deg));
-  transition: transform 0.75s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .dt-bypass-gear { display: none; }
 .dt-stage.is-bypass-moving .dt-bypass-gear { display: block; }
-.dt-stage.is-bypass-moving .dt-bypass-gear-inner { animation: dtSpin 2.2s linear infinite; }
+.dt-stage.is-bypass-moving .dt-bypass-gear-inner { animation: dtSpin 2.6s linear infinite; }
 
-/* Plumes entering house (left-ward from supply duct!) */
-.dt-plume-1 { animation: dtPlumeLeft 2.1s ease-in-out infinite; }
-.dt-plume-2 { animation: dtPlumeLeft 2.1s ease-in-out 0.35s infinite; }
-.dt-plume-3 { animation: dtPlumeLeft 2.1s ease-in-out 0.7s infinite; }
-.dt-stage.is-stopped .dt-plumes { opacity: 0.15; }
-.dt-stage.is-stopped .dt-plumes path { animation-play-state: paused; }
-
-/* Weather scene toggles */
-.dt-weather-frost, .dt-weather-sun, .dt-weather-mild { display: none; }
-.dt-stage[data-weather="frost"] .dt-weather-frost { display: block; }
-.dt-stage[data-weather="summer"] .dt-weather-sun { display: block; }
-.dt-stage[data-weather="mild"] .dt-weather-mild { display: block; }
-
-.dt-snow-1 { animation: dtSnow 3.2s ease-in-out infinite; }
-.dt-snow-2 { animation: dtSnow 3.8s ease-in-out 0.8s infinite; }
-.dt-snow-3 { animation: dtSnow 2.9s ease-in-out 1.4s infinite; }
-.dt-sun-rays { transform-box: fill-box; transform-origin: center; animation: dtSpin 18s linear infinite; }
-.dt-breeze-1 { animation: dtBreeze 3s ease-in-out infinite; }
-.dt-breeze-2 { animation: dtBreeze 3.4s ease-in-out 0.6s infinite; }
-
-/* Fireplace flame inside house */
 .dt-house-flame { display: none; }
 .dt-stage.is-fireplace .dt-house-flame { display: block; }
-.dt-stage.is-fireplace .dt-house-flame-inner { transform-origin: 0 14px; animation: dtFlame 1.1s ease-in-out infinite alternate; }
+.dt-stage.is-fireplace .dt-house-flame-inner { transform-origin: 0 12px; animation: dtFlame 1.4s ease-in-out infinite alternate; }
 
-/* Exchanger frost overlay */
 .dt-hx-frost { display: none; }
 .dt-stage.is-hx-frost .dt-hx-frost { display: block; }
-.dt-stage.is-hx-frost .dt-hx-frost-inner { animation: dtPulse 2.2s ease-in-out infinite; }
+.dt-stage.is-hx-frost .dt-hx-frost-inner { animation: dtPulse 2.8s ease-in-out infinite; }
 
-/* Afterheat coil & water flow */
-.dt-heat-aura { opacity: var(--dt-heat-glow); transition: opacity 0.6s ease; }
-.dt-water-flow { stroke-dasharray: 8 14; opacity: 0; transition: opacity 0.4s ease; }
-.dt-stage.is-heating .dt-water-up { opacity: 0.92; animation: dtFlow 1.1s linear infinite; }
-.dt-stage.is-heating .dt-water-down { opacity: 0.82; animation: dtFlow 1.3s linear infinite; }
-.dt-stage:not(.is-heating) .dt-coil-tube { opacity: 0.45; }
+.dt-heat-aura { opacity: var(--dt-heat-glow); transition: opacity 0.7s ease; }
+.dt-water-flow { stroke-dasharray: 14 34; opacity: 0; transition: opacity 0.5s ease; }
+.dt-stage.is-heating .dt-water-up { opacity: 0.85; animation: dtWater 1.8s linear infinite; }
+.dt-stage.is-heating .dt-water-down { opacity: 0.75; animation: dtWater 2.1s linear infinite; }
+.dt-stage:not(.is-heating) .dt-coil-tube { opacity: 0.42; }
 
 .dt-valve-pulse-ring { opacity: 0; transform-box: fill-box; transform-origin: center; }
-.dt-stage.is-pulse .dt-valve-pulse-ring { animation: dtRipple 1.8s ease-out infinite; }
+.dt-stage.is-pulse .dt-valve-pulse-ring { animation: dtRipple 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.dt-stage:not(.is-frost-lock) .dt-frost-shield rect { fill: rgba(51, 65, 85, 0.86); }
 
-.dt-frost-shield { opacity: 0.92; }
-.dt-stage:not(.is-frost-lock) .dt-frost-shield rect { fill: #334155; }
-
-/* RS485 bus animation */
-.dt-rs485-pulse { stroke-dasharray: 10 38; animation: dtFlow 1.8s linear infinite; }
-.dt-stage.is-bus-warn .dt-rs485-wire { stroke: #f59e0b; }
-.dt-stage.is-bus-warn .dt-rs485-dot { fill: #f59e0b; }
-.dt-stage.is-bus-warn .dt-rs485-pulse { animation-play-state: paused; opacity: 0; }
-.dt-pi-led { animation: dtBlink 2.4s steps(2, end) infinite; }
-
-/* Filter visual wear */
-.dt-stage.is-filter-warn { --dt-filter-bg: #fef3c7; --dt-filter-stroke: #d97706; }
+.dt-stage.is-filter-warn { --dt-filter-bg: rgba(245, 158, 11, 0.18); --dt-filter-stroke: #fbbf24; }
 .dt-stage.is-filter-warn .dt-filter-led { fill: #fbbf24; }
-.dt-stage.is-filter-bad { --dt-filter-bg: #fee2e2; --dt-filter-stroke: #dc2626; }
+.dt-stage.is-filter-bad { --dt-filter-bg: rgba(239, 68, 68, 0.18); --dt-filter-stroke: #f87171; }
 .dt-stage.is-filter-bad .dt-filter-led { fill: #ef4444; }
 
-/* ==================== 3. CONTROLS + AFTERHEAT THERMOSTAT GRID ==================== */
-.dt-ctrl-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
+/* ==================== 4. COMMAND BRIDGE & AFTERHEAT THERMOSTAT ==================== */
 .dt-decision-box {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 13px 15px;
-  border-radius: 18px;
+  padding: 14px 16px;
+  border-radius: 16px;
   background: var(--dt-panel-soft);
-  border: 2px solid var(--dt-ink);
+  border: 1px solid var(--dt-border);
   margin-bottom: 16px;
 }
+.dt-decision-box[data-tone="boost"] { background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.28); }
+.dt-decision-box[data-tone="fireplace"] { background: rgba(249, 115, 22, 0.12); border-color: rgba(249, 115, 22, 0.3); }
+.dt-decision-box[data-tone="cool"] { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.3); }
 
-.dt-decision-box[data-tone="boost"] { background: rgba(251, 191, 36, 0.14); }
-.dt-decision-box[data-tone="fireplace"] { background: rgba(249, 115, 22, 0.16); }
-.dt-decision-box[data-tone="cool"] { background: rgba(56, 189, 248, 0.16); }
-.dt-decision-box[data-tone="paused"] { background: rgba(148, 163, 184, 0.15); }
-
-.dt-decision-title { font-size: 15px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
-.dt-decision-reason { font-size: 12.5px; color: var(--dt-muted); margin-top: 3px; line-height: 1.38; }
+.dt-decision-title { font-size: 15px; font-weight: 800; }
+.dt-decision-reason { font-size: 12.5px; color: var(--dt-muted); margin-top: 3px; line-height: 1.4; }
 .dt-decision-pill {
   flex: none;
-  padding: 5px 11px;
+  padding: 5px 12px;
   border-radius: 999px;
   font-size: 12px;
-  font-weight: 850;
+  font-weight: 750;
   background: var(--dt-btn-bg);
-  border: 1.8px solid var(--dt-ink);
+  border: 1px solid var(--dt-border);
   white-space: nowrap;
 }
 
-.dt-ctrl-block { margin-bottom: 14px; }
-.dt-ctrl-block:last-child { margin-bottom: 0; }
+.dt-ctrl-top-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
 .dt-ctrl-lbl {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 8px;
-  font-size: 12.5px;
-  font-weight: 800;
+  font-size: 12px;
+  font-weight: 750;
   color: var(--dt-muted);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
 }
-.dt-ctrl-lbl em { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--dt-text); font-weight: 800; }
+.dt-ctrl-lbl em { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--dt-text); font-weight: 750; }
 
-/* 2.5D Tactile Buttons */
+/* Sleek Luxury Buttons */
 .dt-btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.dt-btn-row.is-stretch > button { flex: 1 1 0; min-width: 42px; }
+.dt-btn-row.is-stretch > button { flex: 1 1 0; min-width: 40px; }
 
 .dt-btn {
   appearance: none;
   font: inherit;
-  font-size: 13.5px;
-  font-weight: 800;
+  font-size: 13px;
+  font-weight: 700;
   color: var(--dt-text);
   background: var(--dt-btn-bg);
-  border: 2px solid var(--dt-ink);
-  border-radius: 14px;
+  border: 1px solid var(--dt-border);
+  border-radius: 12px;
   padding: 9px 12px;
   cursor: pointer;
-  box-shadow: 0 3px 0 var(--dt-ink);
-  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -110197,181 +110096,126 @@ var DANTHERM_STUDIO_CSS = `
   line-height: 1.1;
   position: relative;
 }
-
-.dt-btn:hover:not(:disabled) { background: var(--dt-btn-hover); transform: translateY(-1px); box-shadow: 0 4px 0 var(--dt-ink); }
-.dt-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--dt-ink); }
-.dt-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; transform: none; }
+.dt-btn:hover:not(:disabled) { background: var(--dt-btn-hover); border-color: var(--dt-border-hi); }
+.dt-btn:active:not(:disabled) { transform: scale(0.98); }
+.dt-btn:disabled { opacity: 0.42; cursor: not-allowed; }
 
 .dt-btn.is-active {
-  background: linear-gradient(180deg, #38bdf8, #0284c7);
-  color: #ffffff;
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: var(--dt-text);
+  box-shadow: 0 0 18px -8px rgba(56, 189, 248, 0.75);
 }
-.dt-btn.is-warm.is-active { background: linear-gradient(180deg, #fb923c, #ea580c); color: #ffffff; }
-.dt-btn.is-green.is-active { background: linear-gradient(180deg, #4ade80, #16a34a); color: #052e16; }
-.dt-btn.is-danger { background: rgba(239, 68, 68, 0.22); }
-.dt-btn.is-danger.is-active { background: linear-gradient(180deg, #f87171, #dc2626); color: #ffffff; }
+.dt-btn.is-warm.is-active {
+  background: rgba(249, 115, 22, 0.22);
+  border-color: rgba(249, 115, 22, 0.55);
+  box-shadow: 0 0 18px -8px rgba(249, 115, 22, 0.75);
+}
+.dt-btn.is-green.is-active {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: rgba(34, 197, 94, 0.55);
+}
+.dt-btn.is-danger { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.28); }
+.dt-btn.is-danger.is-active { background: rgba(239, 68, 68, 0.28); border-color: rgba(239, 68, 68, 0.65); }
 .dt-btn.is-normal::after {
   content: "";
   position: absolute;
   bottom: 4px;
   left: 50%;
-  width: 6px;
-  height: 6px;
-  margin-left: -3px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
   border-radius: 50%;
   background: #22c55e;
 }
 
-/* Special modes mini-cards */
 .dt-specials {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 10px;
-  margin-top: 14px;
 }
 
 .dt-special {
-  padding: 12px;
-  border-radius: 18px;
+  padding: 13px 14px;
+  border-radius: 16px;
   background: var(--dt-panel-soft);
-  border: 2px solid var(--dt-ink);
+  border: 1px solid var(--dt-border);
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
+.dt-special.is-lit { border-color: rgba(249, 115, 22, 0.48); background: rgba(249, 115, 22, 0.06); }
+.dt-special.is-lit-cool { border-color: rgba(56, 189, 248, 0.48); background: rgba(56, 189, 248, 0.06); }
 
-.dt-special.is-lit { border-color: #f97316; box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.4); }
-.dt-special.is-lit-cool { border-color: #38bdf8; box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.4); }
-
-.dt-special-head {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.dt-special-head .dt-sp-ico { width: 28px; height: 28px; flex: none; }
-.dt-special-head .dt-sp-ico svg { width: 28px; height: 28px; }
-.dt-special-head strong { display: block; font-size: 13.5px; font-weight: 850; }
-.dt-special-head small { display: block; font-size: 11.5px; color: var(--dt-muted); }
-
-.dt-special .dt-btn { padding: 7px 8px; font-size: 12px; border-radius: 11px; }
-
-/* ==================== AFTERHEAT THERMOSTAT PANEL ==================== */
-.dt-thermo-stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
-.dt-dial-wrap {
-  position: relative;
-  width: 214px;
-  height: 214px;
+.dt-special-head { display: flex; align-items: center; gap: 10px; }
+.dt-special-head .dt-sp-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--dt-btn-bg);
+  border: 1px solid var(--dt-border);
   display: grid;
   place-items: center;
-  user-select: none;
-  touch-action: none;
+  flex: none;
+}
+.dt-special-head .dt-sp-ico svg { width: 18px; height: 18px; }
+.dt-special-head strong { display: block; font-size: 13.5px; font-weight: 750; }
+.dt-special-head small { display: block; font-size: 11.5px; color: var(--dt-muted); }
+.dt-special .dt-btn { padding: 7px 8px; font-size: 12px; border-radius: 10px; }
+
+/* Afterheat Dedicated Split View */
+.dt-heat-split {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.25fr);
+  gap: 20px;
+  align-items: start;
 }
 
-.dt-dial-svg { width: 214px; height: 214px; cursor: pointer; }
-.dt-dial-center {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  text-align: center;
-}
+.dt-thermo-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.dt-dial-wrap { position: relative; width: 224px; height: 224px; display: grid; place-items: center; user-select: none; touch-action: none; }
+.dt-dial-svg { width: 224px; height: 224px; cursor: pointer; }
+.dt-dial-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; text-align: center; }
+.dt-dial-mode { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dt-muted); }
+.dt-dial-temp { font-size: 42px; line-height: 1; font-weight: 850; font-variant-numeric: tabular-nums; margin-top: 4px; letter-spacing: -0.03em; }
+.dt-dial-actual { font-size: 12.5px; font-weight: 650; color: var(--dt-muted); margin-top: 6px; }
 
-.dt-dial-mode {
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--dt-muted);
-}
-
-.dt-dial-temp {
-  font-size: 40px;
-  line-height: 1;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  margin-top: 4px;
-}
-
-.dt-dial-actual {
-  font-size: 12px;
-  font-weight: 750;
-  color: var(--dt-muted);
-  margin-top: 5px;
-}
-
-.dt-thermo-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.dt-thermo-actions .dt-btn {
-  min-width: 48px;
-  height: 44px;
-  font-size: 17px;
-  border-radius: 14px;
-}
-
-.dt-confirm-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  justify-content: center;
-}
+.dt-thermo-actions { display: flex; align-items: center; gap: 10px; }
+.dt-thermo-actions .dt-btn { min-width: 52px; height: 44px; font-size: 16px; border-radius: 13px; }
+.dt-confirm-bar { display: flex; align-items: center; gap: 8px; width: 100%; justify-content: center; }
 
 .dt-frost-note {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 12px;
+  padding: 10px 13px;
   border-radius: 14px;
-  background: rgba(56, 189, 248, 0.16);
-  border: 1.8px solid #0284c7;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.32);
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 650;
   width: 100%;
-  line-height: 1.35;
+  line-height: 1.38;
 }
 
-/* Valve & Learning telemetry */
 .dt-valve-box {
   width: 100%;
-  padding: 12px 14px;
-  border-radius: 16px;
+  padding: 15px 16px;
+  border-radius: 18px;
   background: var(--dt-panel-soft);
-  border: 2px solid var(--dt-ink);
-  margin-top: 12px;
+  border: 1px solid var(--dt-border);
 }
-
-.dt-valve-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-.dt-valve-top strong { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; }
-.dt-valve-top span { font-size: 12px; color: var(--dt-muted); font-weight: 700; }
+.dt-valve-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dt-valve-top strong { font-size: 18px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.dt-valve-top span { font-size: 12px; color: var(--dt-muted); font-weight: 650; }
 
 .dt-bar-track {
-  height: 12px;
+  height: 10px;
   border-radius: 999px;
   background: var(--dt-border);
-  border: 1.8px solid var(--dt-ink);
   overflow: hidden;
   position: relative;
-  margin: 8px 0 6px;
+  margin: 10px 0 8px;
 }
-
 .dt-bar-fill {
   height: 100%;
   border-radius: 999px;
@@ -110379,21 +110223,8 @@ var DANTHERM_STUDIO_CSS = `
   transition: width 0.5s ease;
 }
 
-.dt-valve-reason { font-size: 12px; color: var(--dt-muted); line-height: 1.38; }
-
-.dt-hac1-steps {
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 4px;
-  margin-top: 8px;
-}
-.dt-hac1-steps i {
-  height: 7px;
-  border-radius: 4px;
-  background: var(--dt-border);
-  border: 1.2px solid var(--dt-ink);
-  display: block;
-}
+.dt-hac1-steps { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+.dt-hac1-steps i { height: 6px; border-radius: 3px; background: var(--dt-border); display: block; }
 .dt-hac1-steps i.is-on { background: #fb923c; }
 .dt-hac1-steps i.is-want { box-shadow: 0 0 0 1.5px #38bdf8; }
 
@@ -110403,62 +110234,59 @@ var DANTHERM_STUDIO_CSS = `
   height: 8px;
   border-radius: 50%;
   background: #fb923c;
-  margin-right: 5px;
+  box-shadow: 0 0 8px #fb923c;
+  margin-right: 6px;
   vertical-align: middle;
-  animation: dtPulse 1.4s ease-in-out infinite;
+  animation: dtPulse 1.8s ease-in-out infinite;
 }
+
+.dt-valve-reason { font-size: 12.5px; color: var(--dt-muted); line-height: 1.4; margin-top: 8px; }
 
 .dt-learn-line {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--dt-border);
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--dt-border);
   font-size: 12px;
 }
 .dt-learn-badge {
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
-  font-weight: 850;
+  font-weight: 750;
   font-size: 11px;
-  border: 1.5px solid var(--dt-ink);
-  background: #22c55e;
-  color: #052e16;
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.35);
   flex: none;
 }
-.dt-learn-badge.is-learning { background: #38bdf8; color: #082f49; }
-.dt-learn-badge.is-uncertain { background: #fbbf24; color: #451a03; }
+.dt-learn-badge.is-learning { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); }
+.dt-learn-badge.is-uncertain { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border-color: rgba(245, 158, 11, 0.35); }
 
-/* Telemetry mini-grid (T2 / water / today's energy) */
-.dt-tele-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 12px;
-  width: 100%;
-}
-
+.dt-tele-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; width: 100%; }
 .dt-tele {
-  padding: 9px 11px;
-  border-radius: 14px;
+  padding: 12px 14px;
+  border-radius: 16px;
   background: var(--dt-panel-soft);
-  border: 1.6px solid var(--dt-border);
+  border: 1px solid var(--dt-border);
   cursor: pointer;
+  transition: border-color 0.15s ease;
 }
-.dt-tele small { display: block; font-size: 11px; color: var(--dt-muted); font-weight: 700; }
-.dt-tele strong { display: block; font-size: 14.5px; font-weight: 850; font-variant-numeric: tabular-nums; margin-top: 2px; }
-.dt-tele em { display: block; font-style: normal; font-size: 11px; color: var(--dt-muted); margin-top: 1px; }
+.dt-tele:hover { border-color: var(--dt-border-hi); }
+.dt-tele small { display: block; font-size: 11.5px; color: var(--dt-muted); font-weight: 650; }
+.dt-tele strong { display: block; font-size: 15.5px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 3px; }
+.dt-tele em { display: block; font-style: normal; font-size: 11.5px; color: var(--dt-muted); margin-top: 2px; }
 
-/* ==================== 4. USAGE CHART ==================== */
+/* ==================== 5. CHARTS, AIR QUALITY, HEALTH & MONTHS ==================== */
 .dt-chart-controls { display: flex; flex-wrap: wrap; gap: 8px; }
 .dt-seg {
   display: inline-flex;
   gap: 3px;
   padding: 3px;
-  border-radius: 13px;
+  border-radius: 12px;
   background: var(--dt-panel-soft);
-  border: 1.8px solid var(--dt-ink);
+  border: 1px solid var(--dt-border);
 }
 .dt-seg-btn {
   appearance: none;
@@ -110467,160 +110295,114 @@ var DANTHERM_STUDIO_CSS = `
   color: var(--dt-muted);
   font: inherit;
   font-size: 12px;
-  font-weight: 800;
-  padding: 5px 10px;
+  font-weight: 700;
+  padding: 6px 11px;
   border-radius: 9px;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 .dt-seg-btn.is-on {
-  background: var(--seg-c, #38bdf8);
-  color: #09101d;
-  box-shadow: inset 0 0 0 1.4px var(--dt-ink);
+  background: color-mix(in srgb, var(--seg-c, #38bdf8) 22%, transparent);
+  color: var(--dt-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--seg-c, #38bdf8) 50%, transparent);
 }
 
-.dt-usage-svg { width: 100%; height: auto; display: block; max-height: 220px; }
-.dt-grid-line { stroke: var(--dt-border); stroke-dasharray: 4 4; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
-.dt-ubar-val { font-size: 10.5px; font-weight: 850; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
-.dt-ubar-lbl { font-size: 11px; font-weight: 750; fill: var(--dt-muted); text-transform: capitalize; }
+.dt-usage-svg { width: 100%; height: auto; display: block; max-height: 224px; }
+.dt-grid-line { stroke: var(--dt-border); stroke-dasharray: 4 4; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.dt-ubar rect { stroke: none; }
+.dt-ubar-val { font-size: 10.5px; font-weight: 750; fill: var(--dt-text); font-variant-numeric: tabular-nums; }
+.dt-ubar-lbl { font-size: 11px; font-weight: 650; fill: var(--dt-muted); text-transform: capitalize; }
 .dt-chart-empty, .dt-spark-empty { padding: 24px 0; text-align: center; color: var(--dt-muted); font-size: 13px; }
 
-/* ==================== 5. AIR QUALITY & 7-DAY TEMPS ==================== */
-.dt-dual-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: 16px;
-}
+.dt-dual-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; }
 
-.dt-air-list { display: grid; gap: 16px; }
+.dt-air-list { display: grid; gap: 14px; }
 .dt-air-item {
-  padding: 13px 14px;
+  padding: 14px 16px;
   border-radius: 18px;
   background: var(--dt-panel-soft);
-  border: 2px solid var(--dt-ink);
+  border: 1px solid var(--dt-border);
   cursor: pointer;
 }
 .dt-air-head { display: flex; align-items: center; gap: 10px; }
-.dt-air-ico { width: 30px; height: 30px; flex: none; }
-.dt-air-ico svg { width: 30px; height: 30px; }
-.dt-air-title { font-size: 14.5px; font-weight: 850; }
-.dt-air-room { font-size: 12px; color: var(--dt-muted); margin-left: 6px; font-weight: 700; }
-.dt-air-val { margin-left: auto; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.dt-air-ico { width: 28px; height: 28px; display: grid; place-items: center; flex: none; }
+.dt-air-ico svg { width: 22px; height: 22px; }
+.dt-air-title { font-size: 14.5px; font-weight: 750; }
+.dt-air-room { font-size: 12px; color: var(--dt-muted); margin-left: 6px; font-weight: 600; }
+.dt-air-val { margin-left: auto; font-size: 20px; font-weight: 850; font-variant-numeric: tabular-nums; }
 
-.dt-scale {
-  position: relative;
-  height: 12px;
-  border-radius: 999px;
-  background: var(--dt-border);
-  border: 1.6px solid var(--dt-ink);
-  margin: 10px 0 6px;
-}
-.dt-scale-fill {
-  position: absolute;
-  left: 0; top: 0; bottom: 0;
-  border-radius: 999px;
-  background: var(--dt-good);
-  transition: width 0.6s ease;
-}
+.dt-scale { position: relative; height: 9px; border-radius: 999px; background: var(--dt-border); margin: 10px 0 6px; }
+.dt-scale-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--dt-good); transition: width 0.6s ease; }
 .dt-air-item.is-warn .dt-scale-fill { background: var(--dt-warn); }
 .dt-air-item.is-bad .dt-scale-fill { background: var(--dt-bad); }
-.dt-scale-mark {
-  position: absolute;
-  top: -4px; bottom: -4px;
-  width: 3.5px;
-  margin-left: -1.75px;
-  border-radius: 2px;
-  background: var(--dt-text);
-  border: 1px solid var(--dt-ink);
-}
-.dt-air-hint { font-size: 12px; color: var(--dt-muted); font-weight: 650; }
+.dt-scale-mark { position: absolute; top: -4px; bottom: -4px; width: 2.5px; margin-left: -1.25px; border-radius: 2px; background: var(--dt-text); opacity: 0.75; }
+.dt-air-hint { font-size: 12px; color: var(--dt-muted); }
 
 .dt-spark { height: 74px; margin-top: 10px; }
 .dt-spark svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.dt-limit-line { stroke: var(--dt-text); opacity: 0.5; stroke-dasharray: 5 5; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.dt-limit-line { stroke: var(--dt-text); opacity: 0.4; stroke-dasharray: 5 5; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .dt-spark-cap { margin-top: 5px; font-size: 11.5px; color: var(--dt-muted); }
 
-/* 7-day temps chart */
 .dt-tlegend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px; font-size: 12.5px; color: var(--dt-muted); }
-.dt-tleg-item { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
-.dt-tleg-item i { width: 11px; height: 11px; border-radius: 4px; border: 1.4px solid var(--dt-ink); display: inline-block; }
-.dt-tleg-item strong { color: var(--dt-text); font-weight: 850; font-variant-numeric: tabular-nums; }
+.dt-tleg-item { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
+.dt-tleg-item i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dt-tleg-item strong { color: var(--dt-text); font-weight: 800; font-variant-numeric: tabular-nums; }
 
-.dt-tplot { position: relative; height: 220px; margin-left: 32px; }
+.dt-tplot { position: relative; height: 224px; margin-left: 32px; }
 .dt-tplot svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.dt-gl { position: absolute; left: -32px; transform: translateY(-50%); font-size: 11px; color: var(--dt-muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.dt-gl { position: absolute; left: -32px; transform: translateY(-50%); font-size: 11px; color: var(--dt-muted); font-variant-numeric: tabular-nums; }
 .dt-tax { position: relative; height: 18px; margin: 8px 0 0 32px; }
-.dt-tax span { position: absolute; font-size: 11.5px; color: var(--dt-muted); font-weight: 750; text-transform: capitalize; }
+.dt-tax span { position: absolute; font-size: 11.5px; color: var(--dt-muted); text-transform: capitalize; }
 
-/* ==================== 6. HEALTH TILES & MONTH-BY-MONTH LEDGER ==================== */
-.dt-cond-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
-  gap: 10px;
-}
-
+.dt-cond-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); gap: 10px; }
 .dt-cond-tile {
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 11px 13px;
+  padding: 12px 14px;
   border-radius: 16px;
   background: var(--dt-panel-soft);
-  border: 2px solid var(--dt-ink);
+  border: 1px solid var(--dt-border);
   cursor: pointer;
-  transition: transform 0.14s ease;
+  transition: transform 0.14s ease, border-color 0.16s ease;
 }
-.dt-cond-tile:hover { transform: translateY(-2px); }
-
+.dt-cond-tile:hover { transform: translateY(-1px); border-color: var(--dt-border-hi); }
 .dt-cond-dot {
-  width: 30px;
-  height: 30px;
-  border-radius: 11px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 14px;
-  font-weight: 900;
-  border: 1.8px solid var(--dt-ink);
+  font-size: 13px;
+  font-weight: 800;
   flex: none;
-  background: #22c55e;
-  color: #052e16;
+  background: rgba(34, 197, 94, 0.18);
+  color: #4ade80;
 }
-.dt-cond-tile.is-warn .dt-cond-dot { background: #fbbf24; color: #451a03; }
-.dt-cond-tile.is-bad .dt-cond-dot { background: #ef4444; color: #ffffff; }
-.dt-cond-tile small { display: block; font-size: 11.5px; color: var(--dt-muted); font-weight: 700; }
-.dt-cond-tile strong { display: block; font-size: 14px; font-weight: 850; margin-top: 1px; }
+.dt-cond-tile.is-warn .dt-cond-dot { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+.dt-cond-tile.is-bad .dt-cond-dot { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+.dt-cond-tile small { display: block; font-size: 11.5px; color: var(--dt-muted); }
+.dt-cond-tile strong { display: block; font-size: 14px; font-weight: 750; margin-top: 1px; }
 
-/* Month ledger */
-.dt-months { display: grid; gap: 9px; }
+.dt-months { display: grid; gap: 8px; }
 .dt-mrow {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr) minmax(130px, auto) 82px;
   gap: 12px;
   align-items: center;
-  padding: 8px 10px;
+  padding: 9px 12px;
   border-radius: 14px;
   background: var(--dt-panel-soft);
-  border: 1.6px solid var(--dt-border);
+  border: 1px solid var(--dt-border);
 }
-.dt-mrow.is-cur { border-color: #38bdf8; }
-.dt-mdate strong { font-size: 14px; font-weight: 850; text-transform: capitalize; }
+.dt-mrow.is-cur { border-color: rgba(56, 189, 248, 0.45); }
+.dt-mdate strong { font-size: 14px; font-weight: 750; text-transform: capitalize; }
 .dt-mdate span { display: block; font-size: 11px; color: var(--dt-muted); }
-.dt-mbar {
-  height: 14px;
-  border-radius: 999px;
-  background: var(--dt-border);
-  border: 1.5px solid var(--dt-ink);
-  overflow: hidden;
-}
-.dt-mbar i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #4ade80, #16a34a);
-}
-.dt-mkwh strong { display: block; font-size: 13.5px; font-weight: 850; font-variant-numeric: tabular-nums; }
+.dt-mbar { height: 10px; border-radius: 999px; background: var(--dt-border); overflow: hidden; }
+.dt-mbar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #34d399, #10b981); }
+.dt-mkwh strong { display: block; font-size: 13.5px; font-weight: 750; font-variant-numeric: tabular-nums; }
 .dt-mkwh span { display: block; font-size: 11px; color: var(--dt-muted); font-variant-numeric: tabular-nums; }
-.dt-mnet { text-align: right; font-size: 14px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.dt-mnet { text-align: right; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .dt-mnet.is-pos { color: var(--dt-good); }
 .dt-mnet.is-neg { color: var(--dt-bad); }
 
@@ -110630,45 +110412,39 @@ var DANTHERM_STUDIO_CSS = `
   justify-content: space-between;
   gap: 12px;
   margin-top: 14px;
-  padding: 13px 16px;
+  padding: 14px 16px;
   border-radius: 16px;
-  background: linear-gradient(135deg, rgba(34, 197, 94, 0.16), rgba(56, 189, 248, 0.14));
-  border: 2px solid var(--dt-ink);
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.12), rgba(56, 189, 248, 0.1));
+  border: 1px solid var(--dt-border);
 }
-.dt-mtot-item span { display: block; font-size: 11.5px; color: var(--dt-muted); font-weight: 750; }
-.dt-mtot-item strong { display: block; font-size: 16px; font-weight: 900; margin-top: 2px; }
+.dt-mtot-item span { display: block; font-size: 11.5px; color: var(--dt-muted); }
+.dt-mtot-item strong { display: block; font-size: 16px; font-weight: 800; margin-top: 2px; }
 
 /* ==================== DIALOGS & TOAST ==================== */
 .dt-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.64);
-  backdrop-filter: blur(4px);
+  background: rgba(2, 6, 23, 0.65);
+  backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
   z-index: 9999;
   padding: 16px;
 }
 .dt-modal-backdrop[hidden] { display: none; }
-
 .dt-modal {
   width: min(420px, 100%);
   background: var(--dt-panel);
-  border: 2.5px solid var(--dt-ink);
-  border-radius: 24px;
+  border: 1px solid var(--dt-border-hi);
+  border-radius: 22px;
   padding: 20px;
-  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
 }
-.dt-modal h4 { margin: 0 0 6px; font-size: 18px; font-weight: 900; }
-.dt-modal p { margin: 0 0 14px; font-size: 13px; color: var(--dt-muted); line-height: 1.4; }
+.dt-modal h4 { margin: 0 0 6px; font-size: 18px; font-weight: 800; }
+.dt-modal p { margin: 0 0 14px; font-size: 13px; color: var(--dt-muted); line-height: 1.42; }
 .dt-modal-list { display: grid; gap: 8px; }
-.dt-modal-opt {
-  text-align: left;
-  padding: 11px 14px;
-  justify-content: space-between;
-  width: 100%;
-}
-.dt-modal-opt small { font-weight: 600; color: var(--dt-muted); font-size: 11.5px; }
+.dt-modal-opt { text-align: left; padding: 11px 14px; justify-content: space-between; width: 100%; }
+.dt-modal-opt small { font-weight: 550; color: var(--dt-muted); font-size: 11.5px; }
 .dt-modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
 .dt-toast {
@@ -110678,12 +110454,12 @@ var DANTHERM_STUDIO_CSS = `
   transform: translateX(-50%) translateY(16px);
   background: #0f172a;
   color: #f8fafc;
-  border: 2px solid #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.45);
   border-radius: 999px;
   padding: 10px 18px;
   font-size: 13px;
-  font-weight: 800;
-  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.5);
+  font-weight: 700;
+  box-shadow: 0 14px 36px rgba(2, 6, 23, 0.55);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s ease, transform 0.2s ease;
@@ -110691,19 +110467,14 @@ var DANTHERM_STUDIO_CSS = `
 }
 .dt-toast.is-show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-/* ==================== KEYFRAMES ==================== */
+/* ==================== SILKY KEYFRAMES ==================== */
 @keyframes dtSpin { to { transform: rotate(360deg); } }
-@keyframes dtFlow { to { stroke-dashoffset: -92; } }
-@keyframes dtPlumeLeft { 0%, 100% { transform: translateX(0); opacity: 0.35; } 50% { transform: translateX(-8px); opacity: 0.95; } }
-@keyframes dtPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.65; transform: scale(0.92); } }
-@keyframes dtSnow { 0% { transform: translateY(-6px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(28px); opacity: 0; } }
-@keyframes dtBreeze { 0%, 100% { transform: translateX(-4px); opacity: 0.6; } 50% { transform: translateX(6px); opacity: 1; } }
-@keyframes dtPlume { 0%, 100% { transform: translateX(0); opacity: 0.35; } 50% { transform: translateX(7px); opacity: 0.95; } }
-@keyframes dtFlame { 0% { transform: scaleY(0.92) rotate(-2deg); } 100% { transform: scaleY(1.08) rotate(2deg); } }
-@keyframes dtRipple { 0% { transform: scale(0.85); opacity: 0.9; } 100% { transform: scale(1.42); opacity: 0; } }
-@keyframes dtBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+@keyframes dtLaminar { to { stroke-dashoffset: -180; } }
+@keyframes dtWater { to { stroke-dashoffset: -48; } }
+@keyframes dtPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.62; transform: scale(0.92); } }
+@keyframes dtFlame { 0% { transform: scaleY(0.94) rotate(-1.5deg); } 100% { transform: scaleY(1.06) rotate(1.5deg); } }
+@keyframes dtRipple { 0% { transform: scale(0.86); opacity: 0.85; } 100% { transform: scale(1.42); opacity: 0; } }
 
-/* Respect motion-rest and reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
@@ -110716,25 +110487,28 @@ var DANTHERM_STUDIO_CSS = `
   .dt-port-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .dt-col-head { grid-column: 1 / -1; }
   .dt-readbacks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dt-nav-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 980px) {
+@media (max-width: 900px) {
   .dt-hero-top { grid-template-columns: 1fr auto; }
   .dt-skyline-box { grid-column: 1 / -1; order: 3; }
-  .dt-hero-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dt-ctrl-grid, .dt-dual-grid { grid-template-columns: 1fr; }
+  .dt-ctrl-top-grid, .dt-heat-split, .dt-dual-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 640px) {
-  .dt-panel { padding: 14px; border-radius: 20px; }
+  .dt-panel { padding: 15px; border-radius: 20px; }
   .dt-hero-top { grid-template-columns: 1fr; }
   .dt-hero-gauge { margin: 0 auto; }
-  .dt-hero-kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dt-nav-deck { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .dt-nav-card { padding: 12px; border-radius: 17px; gap: 6px; }
+  .dt-nav-top { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .dt-nav-ico { width: 28px; height: 28px; border-radius: 9px; }
+  .dt-nav-ico svg { width: 16px; height: 16px; }
+  .dt-nav-title { font-size: 13px; white-space: normal; }
+  .dt-nav-val { font-size: 17px; flex-wrap: wrap; gap: 4px; }
   .dt-readbacks { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .dt-tcard-val { font-size: 23px; }
-  .dt-kpi { padding: 10px; gap: 8px; }
-  .dt-kpi-ico, .dt-kpi-ico svg { width: 26px; height: 26px; }
-  .dt-kpi-body strong { font-size: 14.5px; }
+  .dt-tcard-val { font-size: 22px; }
   .dt-specials { grid-template-columns: 1fr; }
   .dt-mrow { grid-template-columns: 74px minmax(0, 1fr) 74px; }
   .dt-mbar { display: none; }
@@ -110742,7 +110516,7 @@ var DANTHERM_STUDIO_CSS = `
 `;
 
 // src/cards/ha-dantherm-studio-card/ha-dantherm-studio-card.js
-var VERSION69 = "2.2.0";
+var VERSION69 = "2.3.0";
 var CARD_TAG9 = "ha-dantherm-studio-card";
 var STATS_CACHE = /* @__PURE__ */ new Map();
 var EAQI_DA = {
@@ -110826,6 +110600,8 @@ var HaDanthermStudioCard = class extends HTMLElement {
     this._statsBusy = false;
     this._shellBuilt = false;
     this._ui = {
+      activeTab: "unit",
+      // "unit" | "heat" | "air" | "energy"
       usageMetric: "rec",
       usageRange: "week",
       thermoDraft: null,
@@ -110928,7 +110704,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
     this._statsBusy = false;
     this._renderCharts();
     this._renderAirPanel();
-    this._patchHeroStats();
+    this._renderNavDeck();
   }
   /** Build the persistent shadow DOM shell ONCE so SVG animations never reset on HA state ticks. */
   _renderShell() {
@@ -110944,7 +110720,6 @@ var HaDanthermStudioCard = class extends HTMLElement {
           <div class="dt-hero-main">
             <div class="dt-eyebrow">
               <span>${esc38(c2.title)}</span>
-              <span class="dt-v2-tag">STUDIO V2</span>
               <span class="dt-status-pill" data-entity-slot="effective_reason">
                 <i class="dt-status-dot"></i>
                 <span data-live="hero_status">\u2014</span>
@@ -110968,9 +110743,9 @@ var HaDanthermStudioCard = class extends HTMLElement {
           </div>
 
           <div class="dt-hero-gauge" data-entity-slot="supply_recovery" title="Varmegenvinding p\xE5 indbl\xE6sningssiden">
-            <svg viewBox="0 0 140 140" aria-hidden="true">
-              <circle class="dt-gauge-track" cx="70" cy="70" r="56"/>
-              <circle class="dt-gauge-arc" data-el="hero_arc" cx="70" cy="70" r="56" stroke-dasharray="0 400"/>
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="dt-gauge-track" cx="60" cy="60" r="50"/>
+              <circle class="dt-gauge-arc" data-el="hero_arc" cx="60" cy="60" r="50" stroke-dasharray="0 340"/>
             </svg>
             <div class="dt-gauge-inner">
               <b><span data-live="hero_eff">\u2014</span><small>%</small></b>
@@ -110979,91 +110754,57 @@ var HaDanthermStudioCard = class extends HTMLElement {
             </div>
           </div>
         </div>
-
-        <div class="dt-hero-kpis">
-          <div class="dt-kpi" data-entity-slot="recovered_energy">
-            <span class="dt-kpi-ico">${CARTOON_ICONS.leaf}</span>
-            <div class="dt-kpi-body">
-              <small>Genvundet i dag</small>
-              <strong data-live="kpi_today">\u2014</strong>
-              <em data-live="kpi_today_sub">\u2014</em>
-            </div>
-          </div>
-          <div class="dt-kpi" data-entity-slot="recovered_energy">
-            <span class="dt-kpi-ico">${CARTOON_ICONS.boost}</span>
-            <div class="dt-kpi-body">
-              <small data-live="kpi_month_lbl">Denne m\xE5ned</small>
-              <strong data-live="kpi_month">\u2014</strong>
-              <em data-live="kpi_month_sub">\u2014</em>
-            </div>
-          </div>
-          <div class="dt-kpi" data-entity-slot="highest_co2">
-            <span class="dt-kpi-ico">${CARTOON_ICONS.co2}</span>
-            <div class="dt-kpi-body">
-              <small>Luften i huset</small>
-              <strong data-live="kpi_co2">\u2014</strong>
-              <em data-live="kpi_co2_sub">\u2014</em>
-            </div>
-          </div>
-          <div class="dt-kpi" data-entity-slot="filter_life">
-            <span class="dt-kpi-ico">${CARTOON_ICONS.filter}</span>
-            <div class="dt-kpi-body">
-              <small>Filter-helbred</small>
-              <strong data-live="kpi_filter">\u2014</strong>
-              <em data-live="kpi_filter_sub">\u2014</em>
-            </div>
-          </div>
-        </div>
       </section>`);
     }
-    if (this._hasSection("unit")) {
-      sections.push(`
-      <section class="dt-panel dt-unit-panel">
-        <div class="dt-stage-toolbar">
-          <div class="dt-stage-title">
-            <span>${esc38(c2.unit_name || "DANTHERM \xB7 HCH5")} \xB7 Air-Lab Live Cutaway</span>
-            <span class="dt-sim-badge" data-el="sim_badge" hidden>FORH\xC5NDSVISNING \xB7 R\xD8RER IKKE ANL\xC6GGET</span>
+    sections.push(`<nav class="dt-nav-deck" data-slot="nav_deck" aria-label="Dantherm sektioner"></nav>`);
+    sections.push(`
+      <div class="dt-view-pane" data-pane="unit">
+        ${this._hasSection("unit") ? `
+        <section class="dt-panel dt-unit-panel">
+          <div class="dt-stage-toolbar">
+            <div class="dt-stage-title">
+              <span>${esc38(c2.unit_name || "DANTHERM \xB7 HCH5")} \xB7 Varmeveksler &amp; Luftveje</span>
+              <span class="dt-sim-badge" data-el="sim_badge" hidden>Forh\xE5ndsvisning \xB7 r\xF8rer ikke anl\xE6gget</span>
+            </div>
+            <div class="dt-stage-tools">
+              <button type="button" class="dt-tool-btn" data-act="toggle-xray" data-el="btn_xray">R\xF8ntgen</button>
+              <button type="button" class="dt-tool-btn" data-act="sim-mode" data-val="bypass" data-el="btn_sim_bypass">Pr\xF8v Bypass</button>
+              <button type="button" class="dt-tool-btn" data-act="sim-mode" data-val="fireplace" data-el="btn_sim_fire">Pr\xF8v Pejs</button>
+            </div>
           </div>
-          <div class="dt-stage-tools">
-            <button type="button" class="dt-tool-btn" data-act="toggle-xray" data-el="btn_xray">\u{1F441} R\xF8ntgen</button>
-            <button type="button" class="dt-tool-btn" data-act="sim-mode" data-val="bypass" data-el="btn_sim_bypass">\u{1F9EA} Pr\xF8v Bypass</button>
-            <button type="button" class="dt-tool-btn" data-act="sim-mode" data-val="fireplace" data-el="btn_sim_fire">\u{1F525} Pr\xF8v Pejs</button>
+          <div class="dt-alert-strip" data-el="alert_strip" hidden></div>
+          <div class="dt-arena">
+            <div class="dt-port-col" data-slot="ports_house"></div>
+            <div class="dt-stage" data-el="stage" data-weather="mild">
+              ${buildUnitCutawaySvg(this._uid, { showAfterheat, showWater })}
+            </div>
+            <div class="dt-port-col" data-slot="ports_outside"></div>
           </div>
-        </div>
-        <div class="dt-alert-strip" data-el="alert_strip" hidden></div>
-        <div class="dt-arena">
-          <div class="dt-port-col" data-slot="ports_house"></div>
-          <div class="dt-stage" data-el="stage" data-weather="mild">
-            ${buildUnitCutawaySvg(this._uid, { showAfterheat, showWater })}
-          </div>
-          <div class="dt-port-col" data-slot="ports_outside"></div>
-        </div>
-        <div class="dt-readbacks" data-slot="unit_readbacks"></div>
-      </section>`);
-    }
-    if (this._hasSection("controls")) {
-      sections.push(`
-      <div class="dt-ctrl-grid">
-        <section class="dt-panel" data-slot="command_bridge"></section>
-        ${showAfterheat ? `<section class="dt-panel" data-slot="thermostat"></section>` : ""}
+          <div class="dt-readbacks" data-slot="unit_readbacks"></div>
+        </section>` : ""}
+        ${this._hasSection("controls") ? `<section class="dt-panel" data-slot="command_bridge"></section>` : ""}
       </div>`);
-    }
-    if (this._hasSection("usage")) {
-      sections.push(`<section class="dt-panel" data-slot="usage"></section>`);
+    if (showAfterheat && this._hasSection("controls")) {
+      sections.push(`
+      <div class="dt-view-pane" data-pane="heat" hidden>
+        <section class="dt-panel" data-slot="thermostat"></section>
+      </div>`);
     }
     if (this._hasSection("air_temps")) {
       sections.push(`
-      <div class="dt-dual-grid">
-        <section class="dt-panel" data-slot="air_panel"></section>
-        <section class="dt-panel" data-slot="temps_panel"></section>
+      <div class="dt-view-pane" data-pane="air" hidden>
+        <div class="dt-dual-grid">
+          <section class="dt-panel" data-slot="air_panel"></section>
+          <section class="dt-panel" data-slot="temps_panel"></section>
+        </div>
       </div>`);
     }
-    if (this._hasSection("condition")) {
-      sections.push(`<section class="dt-panel" data-slot="condition_panel"></section>`);
-    }
-    if (this._hasSection("months")) {
-      sections.push(`<section class="dt-panel" data-slot="months_panel"></section>`);
-    }
+    sections.push(`
+      <div class="dt-view-pane" data-pane="energy" hidden>
+        ${this._hasSection("usage") ? `<section class="dt-panel" data-slot="usage"></section>` : ""}
+        ${this._hasSection("condition") ? `<section class="dt-panel" data-slot="condition_panel"></section>` : ""}
+        ${this._hasSection("months") ? `<section class="dt-panel" data-slot="months_panel"></section>` : ""}
+      </div>`);
     this.shadowRoot.innerHTML = `
       <style>${DANTHERM_STUDIO_CSS}</style>
       <div class="dt-root">${sections.join("")}</div>
@@ -111078,7 +110819,8 @@ var HaDanthermStudioCard = class extends HTMLElement {
     if (!this._hass || !this._config) return;
     this._snap = buildSnapshot(this._hass, this._config);
     this._patchHero();
-    this._patchHeroStats();
+    this._renderNavDeck();
+    this._syncActivePane();
     this._patchUnitSvg();
     this._renderControls();
     this._renderThermostat();
@@ -111086,6 +110828,89 @@ var HaDanthermStudioCard = class extends HTMLElement {
     this._renderConditionPanel();
     this._renderCharts();
     if (this._ui.modal) this._renderModal();
+  }
+  _syncActivePane() {
+    const active2 = this._ui.activeTab || "unit";
+    for (const pane of this.shadowRoot.querySelectorAll("[data-pane]")) {
+      pane.hidden = pane.dataset.pane !== active2;
+    }
+  }
+  /** Render the 4 large, live-data interactive section buttons right beneath the hero. */
+  _renderNavDeck() {
+    const slot = this.shadowRoot.querySelector('[data-slot="nav_deck"]');
+    if (!slot || !this._snap) return;
+    const s = this._snap;
+    const ah2 = s.afterheat;
+    const active2 = this._ui.activeTab || "unit";
+    const showAfterheat = this._config?.afterheat !== false;
+    const now = /* @__PURE__ */ new Date();
+    const days = this._stats?.days || [];
+    const months = this._stats?.months || [];
+    const todayRow = days.find((r) => dayKey5(r.start) === dayKey5(now));
+    const recToday = Number.isFinite(s.recovery.recoveredToday) ? s.recovery.recoveredToday : todayRow?.rec;
+    const lastM = months.length ? months[months.length - 1] : null;
+    const curM = lastM && new Date(lastM.start).getMonth() === now.getMonth() ? lastM : null;
+    const mv = ventilationValue2(curM, s.recovery.heatPrice, s.recovery.elPrice);
+    const todayKr = Number.isFinite(recToday) && Number.isFinite(s.recovery.heatPrice) ? fmtKr3(recToday * s.recovery.heatPrice) : "";
+    const unitBadge = s.controls.standbyActive ? { txt: "Slukket", cls: "is-warn" } : s.controls.fireplaceActive ? { txt: "Pejs", cls: "is-hot" } : s.bypass.open ? { txt: "Bypass \xE5ben", cls: "is-cold" } : { txt: "Genvinder", cls: "is-good" };
+    const vPct = ah2.valvePercent;
+    const heatBadge = ah2.lock.locked ? { txt: `\u2744 L\xE5s ${fmt19(ah2.lock.floor, 0)}\xB0`, cls: "is-cold" } : ah2.active ? { txt: ah2.pulseActive ? "Shelly puls" : "Varmer", cls: "is-hot" } : { txt: "Standby", cls: "" };
+    const airBadge = s.air.co2Level === "bad" || s.air.rhLevel === "bad" ? { txt: "Tung luft", cls: "is-warn" } : s.air.co2Level === "warn" || s.air.rhLevel === "warn" ? { txt: "Lidt tung", cls: "is-warn" } : { txt: "Frisk luft", cls: "is-good" };
+    const healthBadge = s.health.diagStatus === "alarm" || s.health.diagStatus === "error" ? { txt: "Alarm", cls: "is-warn" } : Number.isFinite(s.health.filter) ? { txt: `Filter ${fmt19(s.health.filter)}%`, cls: s.health.filter > 20 ? "is-good" : "is-warn" } : { txt: "Status", cls: "" };
+    const cards = [
+      {
+        key: "unit",
+        color: "#38bdf8",
+        icon: CARTOON_ICONS.unit,
+        title: "Anl\xE6g & Drift",
+        badge: unitBadge,
+        val: `${s.controls.standbyActive ? "OFF" : Number.isFinite(s.controls.effectiveLevel) ? `Trin ${fmt19(s.controls.effectiveLevel)}` : "Aktiv"} <small>${Number.isFinite(s.fans.airflow) ? `${fmt19(s.fans.airflow)} m\xB3/h` : ""}</small>`,
+        sub: `Ind ${fmt19(s.fans.supplyPct)}% \xB7 Ud ${fmt19(s.fans.extractPct)}% \xB7 ${s.bypass.open ? "Bypass \xE5ben" : "Bypass lukket"}`
+      },
+      showAfterheat ? {
+        key: "heat",
+        color: "#f97316",
+        icon: CARTOON_ICONS.heat,
+        title: "Eftervarme & Vand",
+        badge: heatBadge,
+        val: `${ah2.pulseActive ? `<i class="dt-pulse-dot"></i>` : ""}${Number.isFinite(vPct) ? `Ventil ${fmt19(vPct, 1)}%` : ah2.active ? "Aktiv" : "Fra"} <small>${ah2.target ? `m\xE5l ${fmt19(ah2.target, 1)}\xB0` : ""}</small>`,
+        bar: Number.isFinite(vPct) ? clamp8(vPct, 0, 100) : null,
+        sub: `Luft ${fmtDegShort(Number.isFinite(ah2.after) ? ah2.after : s.temps.supply, 1)} \xB7 Frem ${fmtDegShort(ah2.waterFlow, 1)} / Retur ${fmtDegShort(ah2.waterReturn, 1)}`
+      } : null,
+      {
+        key: "air",
+        color: "#22c55e",
+        icon: CARTOON_ICONS.air,
+        title: "Luft & Historik",
+        badge: airBadge,
+        val: `${Number.isFinite(s.air.co2) ? `${fmt19(s.air.co2)} <small>ppm</small>` : "\u2014"}`,
+        sub: `${[s.air.co2Room, Number.isFinite(s.air.rh) ? `Fugt ${fmt19(s.air.rh, 0)}%` : "", `Ude ${fmtDegShort(s.temps.outdoor, 1)}`].filter(Boolean).join(" \xB7 ")}`
+      },
+      {
+        key: "energy",
+        color: "#a855f7",
+        icon: CARTOON_ICONS.energy,
+        title: "Energi & Tilstand",
+        badge: healthBadge,
+        val: `${fmt19(recToday, 1)} <small>kWh${todayKr ? ` \xB7 ${todayKr}` : ""}</small>`,
+        sub: `${Number.isFinite(mv.net) ? `M\xE5ned ${mv.net >= 0 ? "+" : ""}${fmtKr3(mv.net)}` : "M\xE5nedlig gevinst"} \xB7 ${s.controls.rs485Healthy ? "RS485 Sund" : "Afventer bus"}`
+      }
+    ].filter(Boolean);
+    slot.innerHTML = cards.map(
+      (c2) => `
+      <button type="button" class="dt-nav-card${active2 === c2.key ? " is-active" : ""}" data-act="switch-tab" data-val="${c2.key}" style="--nav-c:${c2.color}" aria-pressed="${active2 === c2.key}">
+        <div class="dt-nav-top">
+          <span class="dt-nav-label">
+            <span class="dt-nav-ico">${c2.icon}</span>
+            <span class="dt-nav-title">${esc38(c2.title)}</span>
+          </span>
+          <span class="dt-nav-badge ${c2.badge.cls}">${esc38(c2.badge.txt)}</span>
+        </div>
+        <div class="dt-nav-val">${c2.val}</div>
+        ${c2.bar !== void 0 && c2.bar !== null ? `<div class="dt-nav-mini-bar"><i style="width:${c2.bar.toFixed(1)}%"></i></div>` : ""}
+        <div class="dt-nav-sub">${esc38(c2.sub)}</div>
+      </button>`
+    ).join("");
   }
   _setLive(key2, text2) {
     for (const el of this.shadowRoot.querySelectorAll(`[data-live="${key2}"]`)) {
@@ -111121,19 +110946,10 @@ var HaDanthermStudioCard = class extends HTMLElement {
     this._setLive("hero_rec_w", Number.isFinite(s.recovery.recoveredW) ? `${fmt19(s.recovery.recoveredW)} W gratis` : "af varmen");
     const arc = this.shadowRoot.querySelector('[data-el="hero_arc"]');
     if (arc) {
-      const circ = 2 * Math.PI * 56;
+      const circ = 2 * Math.PI * 50;
       const len = circ * clamp8((eff || 0) / 100, 0, 1);
-      arc.setAttribute("stroke-dasharray", `${len.toFixed(1)} 400`);
+      arc.setAttribute("stroke-dasharray", `${len.toFixed(1)} 340`);
     }
-    const co2Txt = Number.isFinite(s.air.co2) ? `${fmt19(s.air.co2)} ppm` : "\u2014";
-    const co2Desc = { good: "Frisk luft", warn: "Lidt tung luft", bad: "Tung luft", "": "\u2014" }[s.air.co2Level];
-    this._setLive("kpi_co2", co2Txt);
-    this._setLive("kpi_co2_sub", [co2Desc, s.air.co2Room].filter(Boolean).join(" \xB7 "));
-    this._setLive("kpi_filter", Number.isFinite(s.health.filter) ? `${fmt19(s.health.filter)} %` : "\u2014");
-    this._setLive(
-      "kpi_filter_sub",
-      Number.isFinite(s.health.filterHours) ? `${fmt19(s.health.filterHours)} timer siden skift` : "tilbage"
-    );
   }
   _patchHeroStats() {
     const s = this._snap;
@@ -111309,9 +111125,9 @@ var HaDanthermStudioCard = class extends HTMLElement {
     if (houseSlot) {
       const liftLine = !simBypass && Number.isFinite(s.afterheat.lift) ? `<b>+${fmt19(s.afterheat.lift, 1)} \xB0C</b> eftervarme${Number.isFinite(s.afterheat.powerW) ? ` (${fmt19(s.afterheat.powerW)} W)` : ""}` : simBypass ? "Bypass \xE5ben \xB7 ingen varmegenvinding" : `Efter veksler: <b>${fmtDeg(tBef, 1)}</b>`;
       houseSlot.innerHTML = `
-        <div class="dt-col-head"><span>Indenfor</span><span>${effFireplace ? "\u{1F525} Pejs" : "\u{1F3E0} Huset"}</span></div>
+        <div class="dt-col-head"><span>Indenfor</span><span>${effFireplace ? "Pejs aktiv" : "Huset"}</span></div>
         <div class="dt-tcard" style="--tc-accent:#c084fc" data-entity-slot="extract_temperature">
-          <div class="dt-tcard-top"><span>Udsugning \xB7 T3</span><span class="dt-tcard-dir">Ind \u2192</span></div>
+          <div class="dt-tcard-top"><span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Udsugning \xB7 T3</span><span class="dt-tcard-dir">Ind \u2192</span></div>
           <div class="dt-tcard-val">${fmtDeg(tExt, 1)}</div>
           <div class="dt-tcard-sub">${effBypassOpen ? "Ledes gennem bund-bypass" : "Afgiver varme i kernen"}</div>
           <div class="dt-tcard-pills">
@@ -111320,7 +111136,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
           </div>
         </div>
         <div class="dt-tcard" style="--tc-accent:${simBypass ? "#38bdf8" : "#f97316"}" data-entity-slot="supply_temperature">
-          <div class="dt-tcard-top"><span>Indbl\xE6s. \xB7 T2AH</span><span class="dt-tcard-dir">\u2190 Hus</span></div>
+          <div class="dt-tcard-top"><span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Indbl\xE6s. \xB7 T2AH</span><span class="dt-tcard-dir">\u2190 Hus</span></div>
           <div class="dt-tcard-val">${fmtDeg(tSup, 1)}</div>
           <div class="dt-tcard-sub">${liftLine}</div>
           <div class="dt-tcard-pills">
@@ -111331,12 +111147,12 @@ var HaDanthermStudioCard = class extends HTMLElement {
     }
     const outSlot = this.shadowRoot.querySelector('[data-slot="ports_outside"]');
     if (outSlot) {
-      const weatherTag = weather === "frost" ? "\u2744 Frost" : weather === "summer" ? "\u2600 Varmt" : "\u{1F32C} Frisk";
+      const weatherTag = weather === "frost" ? "Frost" : weather === "summer" ? "Varmt" : "Frisk";
       const eaqiTxt = EAQI_DA[s.air.eaqi] || s.air.eaqi || "";
       outSlot.innerHTML = `
         <div class="dt-col-head"><span>Udenfor</span><span>${weatherTag}</span></div>
         <div class="dt-tcard" style="--tc-accent:#38bdf8" data-entity-slot="outdoor_temperature">
-          <div class="dt-tcard-top"><span>Udeluft \xB7 T1</span><span class="dt-tcard-dir">\u2190 Ind</span></div>
+          <div class="dt-tcard-top"><span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Udeluft \xB7 T1</span><span class="dt-tcard-dir">\u2190 Ind</span></div>
           <div class="dt-tcard-val">${fmtDeg(tOut, 1)}</div>
           <div class="dt-tcard-sub">Altid gennem kernen (P1 \u2192 P2)</div>
           <div class="dt-tcard-pills">
@@ -111345,7 +111161,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
           </div>
         </div>
         <div class="dt-tcard" style="--tc-accent:#6366f1" data-entity-slot="exhaust_temperature">
-          <div class="dt-tcard-top"><span>Afkast \xB7 T4</span><span class="dt-tcard-dir">Ud \u2192</span></div>
+          <div class="dt-tcard-top"><span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Afkast \xB7 T4</span><span class="dt-tcard-dir">Ud \u2192</span></div>
           <div class="dt-tcard-val">${fmtDeg(tExh, 1)}</div>
           <div class="dt-tcard-sub">${Number.isFinite(tExt) && Number.isFinite(tExh) ? `K\xF8let <b>${fmt19(Math.max(0, tExt - tExh), 1)} \xB0C</b> f\xF8r afkast` : "Brugt luft ud i det fri"}</div>
           <div class="dt-tcard-pills">
@@ -111424,6 +111240,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
         <span class="dt-decision-pill">${c2.summary.level !== null ? `Trin ${c2.summary.level}` : esc38(c2.summary.footer)}</span>
       </div>
 
+      <div class="dt-ctrl-top-grid">
       ${hasEntity(this._hass, e.mode_control) ? `
       <div class="dt-ctrl-block">
         <div class="dt-ctrl-lbl"><span>Driftstilstand</span><em>${esc38(MODE_LABELS2[c2.modeSelected] || c2.modeSelected || "\u2014")}</em></div>
@@ -111450,6 +111267,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
           ${hasEntity(this._hass, e.standby_control) ? `<button type="button" class="dt-btn is-danger${c2.standbyActive ? " is-active" : ""}" data-act="open-standby" ${busy ? "disabled" : ""}>OFF</button>` : ""}
         </div>
       </div>` : ""}
+      </div>
 
       <div class="dt-specials">
         ${boosts.length ? `
@@ -111575,15 +111393,15 @@ var HaDanthermStudioCard = class extends HTMLElement {
         </div>
       </div>
 
+      <div class="dt-heat-split">
       ${ah2.climateEntity ? `
       <div class="dt-thermo-stage">
         <div class="dt-dial-wrap" data-el="dial_wrap">
           <svg class="dt-dial-svg" viewBox="0 0 214 214" aria-label="Eftervarme termostat">
-            <path d="${arcPath(startDeg, startDeg + sweepDeg)}" fill="none" stroke="var(--dt-border)" stroke-width="18" stroke-linecap="round"/>
-            ${lock.locked && floorFrac > 0.01 ? `<path d="${arcPath(startDeg, floorDeg)}" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="round" opacity="0.45"/>` : ""}
-            ${shown2 !== "off" && frac > 0.01 ? `<path d="${arcPath(startDeg, valDeg)}" fill="none" stroke="${ah2.active ? "#f97316" : "#38bdf8"}" stroke-width="18" stroke-linecap="round"/>` : ""}
-            <path d="${arcPath(startDeg, startDeg + sweepDeg)}" fill="none" stroke="var(--dt-ink)" stroke-width="2" stroke-linecap="round" opacity="0.35"/>
-            ${shown2 !== "off" ? `<circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="12.5" fill="#ffffff" stroke="var(--dt-ink)" stroke-width="3"/>` : ""}
+            <path d="${arcPath(startDeg, startDeg + sweepDeg)}" fill="none" stroke="var(--dt-border)" stroke-width="14" stroke-linecap="round"/>
+            ${lock.locked && floorFrac > 0.01 ? `<path d="${arcPath(startDeg, floorDeg)}" fill="none" stroke="#38bdf8" stroke-width="14" stroke-linecap="round" opacity="0.42"/>` : ""}
+            ${shown2 !== "off" && frac > 0.01 ? `<path d="${arcPath(startDeg, valDeg)}" fill="none" stroke="${ah2.active ? "#f97316" : "#38bdf8"}" stroke-width="14" stroke-linecap="round"/>` : ""}
+            ${shown2 !== "off" ? `<circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="10.5" fill="#ffffff" stroke="${ah2.active ? "#f97316" : "#38bdf8"}" stroke-width="3"/>` : ""}
           </svg>
           <div class="dt-dial-center">
             <span class="dt-dial-mode">${shown2 === "off" ? "SLUKKET" : lock.locked ? "\u2744 FROSTL\xC5S" : ah2.active ? "VARMER" : "SETPUNKT"}</span>
@@ -111607,6 +111425,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
         ${refusal ? `<div class="dt-frost-note">\u2744 ${esc38(refusal)}</div>` : lock.locked ? `<div class="dt-frost-note">\u2744 ${esc38(FROST_LOCK_NOTE)} (min. ${fmt19(lock.floor, 0)} \xB0C)</div>` : ""}
       </div>` : ""}
 
+      <div>
       <div class="dt-valve-box" data-entity-slot="${ah2.valveEntity ? "afterheat_valve" : "afterheat_active"}" style="cursor:pointer">
         <div class="dt-valve-top">
           <strong>${ah2.pulseActive ? `<i class="dt-pulse-dot"></i>` : ""}${Number.isFinite(valvePct) ? `Ventil ${fmt19(valvePct, 1)} %` : ah2.active ? "Eftervarme aktiv" : "Eftervarme i hvile"}</strong>
@@ -111620,7 +111439,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
         <div class="dt-hac1-steps" title="HAC1 0\u201310 V trin (${ah2.hac1Level}/10)">
           ${Array.from({ length: 10 }, (_, i) => `<i class="${i < ah2.hac1Level ? "is-on" : ""}${ah2.levelWanted === i + 1 ? " is-want" : ""}"></i>`).join("")}
         </div>` : ""}
-        ${ah2.valveReason || ah2.controlReason ? `<div class="dt-valve-reason" style="margin-top:6px">${esc38(ah2.valveReason || ah2.controlReason)}</div>` : ""}
+        ${ah2.valveReason || ah2.controlReason ? `<div class="dt-valve-reason">${esc38(ah2.valveReason || ah2.controlReason)}</div>` : ""}
         ${ah2.model ? `
         <div class="dt-learn-line">
           <span class="dt-learn-badge is-${ah2.model.state}">${esc38(ah2.model.word)}${ah2.model.progress !== null ? ` ${ah2.model.progress}%` : ""}</span>
@@ -111649,6 +111468,8 @@ var HaDanthermStudioCard = class extends HTMLElement {
           <strong>${fmt19(aftToday, 1)} kWh</strong>
           <em>${Number.isFinite(aftToday) && Number.isFinite(hp) ? `ca. ${fmtKr3(aftToday * hp)} ved dagens varmepris` : "Tilf\xF8rt luftvarme"}</em>
         </div>
+      </div>
+      </div>
       </div>
     `;
   }
@@ -111908,6 +111729,12 @@ var HaDanthermStudioCard = class extends HTMLElement {
       const s = this._snap;
       const e = s?.entities || {};
       if (!s) return;
+      if (act === "switch-tab") {
+        this._ui.activeTab = val || "unit";
+        this._renderNavDeck();
+        this._syncActivePane();
+        return;
+      }
       if (act === "toggle-xray") {
         this._ui.xray = !this._ui.xray;
         clearTimeout(this._xrayTimer);

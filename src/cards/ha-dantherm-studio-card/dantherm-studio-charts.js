@@ -97,7 +97,7 @@ export function renderUsagePanel(stats, snap, ui) {
         return `
           <g class="dt-ubar${isLast ? " is-cur" : ""}">
             <title>${esc(tip)}</title>
-            <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${rx.toFixed(1)}" fill="${cur.color}" stroke="var(--dt-ink)" stroke-width="${bw > 16 ? 2 : 1.2}"/>
+            <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${rx.toFixed(1)}" fill="${cur.color}" opacity="${isLast ? "1" : "0.86"}"/>
             ${bw > 14 ? `<line x1="${(x + 4).toFixed(1)}" y1="${(y + 4).toFixed(1)}" x2="${(x + bw - 4).toFixed(1)}" y2="${(y + 4).toFixed(1)}" stroke="rgba(255,255,255,0.45)" stroke-width="2.4" stroke-linecap="round"/>` : ""}
             ${showTopVal && v > 0 ? `<text class="dt-ubar-val" x="${(x + bw / 2).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle">${fmt(v, range === "year" ? 0 : digits)}</text>` : ""}
             ${xLabel ? `<text class="dt-ubar-lbl" x="${(x + bw / 2).toFixed(1)}" y="${(H - 8).toFixed(1)}" text-anchor="middle">${esc(xLabel)}</text>` : ""}
@@ -162,7 +162,7 @@ export function renderAirSparkline(rows, key, limit, color, unit) {
         <path d="${d} L${W},${H} L0,${H} Z" fill="${color}" opacity="0.18"/>
         <line x1="0" x2="${W}" y1="${ly}" y2="${ly}" class="dt-limit-line"/>
         <path d="${d}" fill="none" stroke="${color}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-        <circle cx="${x(top.start).toFixed(1)}" cy="${y(top[key]).toFixed(1)}" r="4.5" fill="${color}" stroke="var(--dt-ink)" stroke-width="1.8"/>
+        <circle cx="${x(top.start).toFixed(1)}" cy="${y(top[key]).toFixed(1)}" r="4" fill="${color}" stroke="#ffffff" stroke-width="1.5"/>
       </svg>
     </div>
     <div class="dt-spark-cap">Seneste 48 timer · højest <strong>${fmt(top[key])} ${unit}</strong> (${topDate.toLocaleDateString("da-DK", { weekday: "short" })} kl. ${topDate.getHours()})</div>`;

@@ -46,7 +46,7 @@ import {
 } from "./dantherm-studio-charts.js";
 import { DANTHERM_STUDIO_CSS } from "./dantherm-studio-style.js";
 
-const VERSION = "2.2.0";
+const VERSION = "2.3.0";
 const CARD_TAG = "ha-dantherm-studio-card";
 const STATS_CACHE = new Map();
 
@@ -148,6 +148,7 @@ class HaDanthermStudioCard extends HTMLElement {
     this._statsBusy = false;
     this._shellBuilt = false;
     this._ui = {
+      activeTab: "unit", // "unit" | "heat" | "air" | "energy"
       usageMetric: "rec",
       usageRange: "week",
       thermoDraft: null, // number | "off" | null
@@ -259,7 +260,7 @@ class HaDanthermStudioCard extends HTMLElement {
     this._statsBusy = false;
     this._renderCharts();
     this._renderAirPanel();
-    this._patchHeroStats();
+    this._renderNavDeck();
   }
 
   /** Build the persistent shadow DOM shell ONCE so SVG animations never reset on HA state ticks. */
@@ -278,7 +279,6 @@ class HaDanthermStudioCard extends HTMLElement {
           <div class="dt-hero-main">
             <div class="dt-eyebrow">
               <span>${esc(c.title)}</span>
-              <span class="dt-v2-tag">STUDIO V2</span>
               <span class="dt-status-pill" data-entity-slot="effective_reason">
                 <i class="dt-status-dot"></i>
                 <span data-live="hero_status">—</span>
@@ -302,9 +302,9 @@ class HaDanthermStudioCard extends HTMLElement {
           </div>
 
           <div class="dt-hero-gauge" data-entity-slot="supply_recovery" title="Varmegenvinding på indblæsningssiden">
-            <svg viewBox="0 0 140 140" aria-hidden="true">
-              <circle class="dt-gauge-track" cx="70" cy="70" r="56"/>
-              <circle class="dt-gauge-arc" data-el="hero_arc" cx="70" cy="70" r="56" stroke-dasharray="0 400"/>
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="dt-gauge-track" cx="60" cy="60" r="50"/>
+              <circle class="dt-gauge-arc" data-el="hero_arc" cx="60" cy="60" r="50" stroke-dasharray="0 340"/>
             </svg>
             <div class="dt-gauge-inner">
               <b><span data-live="hero_eff">—</span><small>%</small></b>
@@ -313,97 +313,67 @@ class HaDanthermStudioCard extends HTMLElement {
             </div>
           </div>
         </div>
-
-        <div class="dt-hero-kpis">
-          <div class="dt-kpi" data-entity-slot="recovered_energy">
-            <span class="dt-kpi-ico">${CARTOON_ICONS.leaf}</span>
-            <div class="dt-kpi-body">
-              <small>Genvundet i dag</small>
-              <strong data-live="kpi_today">—</strong>
-              <em data-live="kpi_today_sub">—</em>
-            </div>
-          </div>
-          <div class="dt-kpi" data-entity-slot="recovered_energy">
-            <span class="dt-kpi-ico">${CARTOON_ICONS.boost}</span>
-            <div class="dt-kpi-body">
-              <small data-live="kpi_month_lbl">Denne måned</small>
-              <strong data-live="kpi_month">—</strong>
-              <em data-live="kpi_month_sub">—</em>
-            </div>
-          </div>
-          <div class="dt-kpi" data-entity-slot="highest_co2">
-            <span class="dt-kpi-ico">${CARTOON_ICONS.co2}</span>
-            <div class="dt-kpi-body">
-              <small>Luften i huset</small>
-              <strong data-live="kpi_co2">—</strong>
-              <em data-live="kpi_co2_sub">—</em>
-            </div>
-          </div>
-          <div class="dt-kpi" data-entity-slot="filter_life">
-            <span class="dt-kpi-ico">${CARTOON_ICONS.filter}</span>
-            <div class="dt-kpi-body">
-              <small>Filter-helbred</small>
-              <strong data-live="kpi_filter">—</strong>
-              <em data-live="kpi_filter_sub">—</em>
-            </div>
-          </div>
-        </div>
       </section>`);
     }
 
-    if (this._hasSection("unit")) {
-      sections.push(`
-      <section class="dt-panel dt-unit-panel">
-        <div class="dt-stage-toolbar">
-          <div class="dt-stage-title">
-            <span>${esc(c.unit_name || "DANTHERM · HCH5")} · Air-Lab Live Cutaway</span>
-            <span class="dt-sim-badge" data-el="sim_badge" hidden>FORHÅNDSVISNING · RØRER IKKE ANLÆGGET</span>
-          </div>
-          <div class="dt-stage-tools">
-            <button type="button" class="dt-tool-btn" data-act="toggle-xray" data-el="btn_xray">👁 Røntgen</button>
-            <button type="button" class="dt-tool-btn" data-act="sim-mode" data-val="bypass" data-el="btn_sim_bypass">🧪 Prøv Bypass</button>
-            <button type="button" class="dt-tool-btn" data-act="sim-mode" data-val="fireplace" data-el="btn_sim_fire">🔥 Prøv Pejs</button>
-          </div>
-        </div>
-        <div class="dt-alert-strip" data-el="alert_strip" hidden></div>
-        <div class="dt-arena">
-          <div class="dt-port-col" data-slot="ports_house"></div>
-          <div class="dt-stage" data-el="stage" data-weather="mild">
-            ${buildUnitCutawaySvg(this._uid, { showAfterheat, showWater })}
-          </div>
-          <div class="dt-port-col" data-slot="ports_outside"></div>
-        </div>
-        <div class="dt-readbacks" data-slot="unit_readbacks"></div>
-      </section>`);
-    }
+    // 4 Large Live-Data Interactive Section Deck Buttons
+    sections.push(`<nav class="dt-nav-deck" data-slot="nav_deck" aria-label="Dantherm sektioner"></nav>`);
 
-    if (this._hasSection("controls")) {
+    // Pane 1: Anlæg & Drift (Precision Exchanger Cutaway + Full-Width Command Bridge)
+    sections.push(`
+      <div class="dt-view-pane" data-pane="unit">
+        ${this._hasSection("unit") ? `
+        <section class="dt-panel dt-unit-panel">
+          <div class="dt-stage-toolbar">
+            <div class="dt-stage-title">
+              <span>${esc(c.unit_name || "DANTHERM · HCH5")} · Varmeveksler &amp; Luftveje</span>
+              <span class="dt-sim-badge" data-el="sim_badge" hidden>Forhåndsvisning · rører ikke anlægget</span>
+            </div>
+            <div class="dt-stage-tools">
+              <button type="button" class="dt-tool-btn" data-act="toggle-xray" data-el="btn_xray">Røntgen</button>
+              <button type="button" class="dt-tool-btn" data-act="sim-mode" data-val="bypass" data-el="btn_sim_bypass">Prøv Bypass</button>
+              <button type="button" class="dt-tool-btn" data-act="sim-mode" data-val="fireplace" data-el="btn_sim_fire">Prøv Pejs</button>
+            </div>
+          </div>
+          <div class="dt-alert-strip" data-el="alert_strip" hidden></div>
+          <div class="dt-arena">
+            <div class="dt-port-col" data-slot="ports_house"></div>
+            <div class="dt-stage" data-el="stage" data-weather="mild">
+              ${buildUnitCutawaySvg(this._uid, { showAfterheat, showWater })}
+            </div>
+            <div class="dt-port-col" data-slot="ports_outside"></div>
+          </div>
+          <div class="dt-readbacks" data-slot="unit_readbacks"></div>
+        </section>` : ""}
+        ${this._hasSection("controls") ? `<section class="dt-panel" data-slot="command_bridge"></section>` : ""}
+      </div>`);
+
+    // Pane 2: Eftervarme & Vand (Dedicated Thermostat + Valve + HAC1 + Water Telemetry)
+    if (showAfterheat && this._hasSection("controls")) {
       sections.push(`
-      <div class="dt-ctrl-grid">
-        <section class="dt-panel" data-slot="command_bridge"></section>
-        ${showAfterheat ? `<section class="dt-panel" data-slot="thermostat"></section>` : ""}
+      <div class="dt-view-pane" data-pane="heat" hidden>
+        <section class="dt-panel" data-slot="thermostat"></section>
       </div>`);
     }
 
-    if (this._hasSection("usage")) {
-      sections.push(`<section class="dt-panel" data-slot="usage"></section>`);
-    }
-
+    // Pane 3: Luft & Historik (CO2/Humidity/PM2.5 + 7-Day Thermal Ribbon)
     if (this._hasSection("air_temps")) {
       sections.push(`
-      <div class="dt-dual-grid">
-        <section class="dt-panel" data-slot="air_panel"></section>
-        <section class="dt-panel" data-slot="temps_panel"></section>
+      <div class="dt-view-pane" data-pane="air" hidden>
+        <div class="dt-dual-grid">
+          <section class="dt-panel" data-slot="air_panel"></section>
+          <section class="dt-panel" data-slot="temps_panel"></section>
+        </div>
       </div>`);
     }
 
-    if (this._hasSection("condition")) {
-      sections.push(`<section class="dt-panel" data-slot="condition_panel"></section>`);
-    }
-
-    if (this._hasSection("months")) {
-      sections.push(`<section class="dt-panel" data-slot="months_panel"></section>`);
-    }
+    // Pane 4: Energi & Tilstand (Usage Chart + Health Tiles + Month-by-Month Ledger)
+    sections.push(`
+      <div class="dt-view-pane" data-pane="energy" hidden>
+        ${this._hasSection("usage") ? `<section class="dt-panel" data-slot="usage"></section>` : ""}
+        ${this._hasSection("condition") ? `<section class="dt-panel" data-slot="condition_panel"></section>` : ""}
+        ${this._hasSection("months") ? `<section class="dt-panel" data-slot="months_panel"></section>` : ""}
+      </div>`);
 
     this.shadowRoot.innerHTML = `
       <style>${DANTHERM_STUDIO_CSS}</style>
@@ -421,7 +391,8 @@ class HaDanthermStudioCard extends HTMLElement {
     if (!this._hass || !this._config) return;
     this._snap = buildSnapshot(this._hass, this._config);
     this._patchHero();
-    this._patchHeroStats();
+    this._renderNavDeck();
+    this._syncActivePane();
     this._patchUnitSvg();
     this._renderControls();
     this._renderThermostat();
@@ -429,6 +400,120 @@ class HaDanthermStudioCard extends HTMLElement {
     this._renderConditionPanel();
     this._renderCharts();
     if (this._ui.modal) this._renderModal();
+  }
+
+  _syncActivePane() {
+    const active = this._ui.activeTab || "unit";
+    for (const pane of this.shadowRoot.querySelectorAll("[data-pane]")) {
+      pane.hidden = pane.dataset.pane !== active;
+    }
+  }
+
+  /** Render the 4 large, live-data interactive section buttons right beneath the hero. */
+  _renderNavDeck() {
+    const slot = this.shadowRoot.querySelector('[data-slot="nav_deck"]');
+    if (!slot || !this._snap) return;
+    const s = this._snap;
+    const ah = s.afterheat;
+    const active = this._ui.activeTab || "unit";
+    const showAfterheat = this._config?.afterheat !== false;
+
+    const now = new Date();
+    const days = this._stats?.days || [];
+    const months = this._stats?.months || [];
+    const todayRow = days.find((r) => dayKey(r.start) === dayKey(now));
+    const recToday = Number.isFinite(s.recovery.recoveredToday) ? s.recovery.recoveredToday : todayRow?.rec;
+    const lastM = months.length ? months[months.length - 1] : null;
+    const curM = lastM && new Date(lastM.start).getMonth() === now.getMonth() ? lastM : null;
+    const mv = ventilationValue(curM, s.recovery.heatPrice, s.recovery.elPrice);
+    const todayKr = Number.isFinite(recToday) && Number.isFinite(s.recovery.heatPrice) ? fmtKr(recToday * s.recovery.heatPrice) : "";
+
+    const unitBadge = s.controls.standbyActive
+      ? { txt: "Slukket", cls: "is-warn" }
+      : s.controls.fireplaceActive
+        ? { txt: "Pejs", cls: "is-hot" }
+        : s.bypass.open
+          ? { txt: "Bypass åben", cls: "is-cold" }
+          : { txt: "Genvinder", cls: "is-good" };
+
+    const vPct = ah.valvePercent;
+    const heatBadge = ah.lock.locked
+      ? { txt: `❄ Lås ${fmt(ah.lock.floor, 0)}°`, cls: "is-cold" }
+      : ah.active
+        ? { txt: ah.pulseActive ? "Shelly puls" : "Varmer", cls: "is-hot" }
+        : { txt: "Standby", cls: "" };
+
+    const airBadge = s.air.co2Level === "bad" || s.air.rhLevel === "bad"
+      ? { txt: "Tung luft", cls: "is-warn" }
+      : s.air.co2Level === "warn" || s.air.rhLevel === "warn"
+        ? { txt: "Lidt tung", cls: "is-warn" }
+        : { txt: "Frisk luft", cls: "is-good" };
+
+    const healthBadge = s.health.diagStatus === "alarm" || s.health.diagStatus === "error"
+      ? { txt: "Alarm", cls: "is-warn" }
+      : Number.isFinite(s.health.filter)
+        ? { txt: `Filter ${fmt(s.health.filter)}%`, cls: s.health.filter > 20 ? "is-good" : "is-warn" }
+        : { txt: "Status", cls: "" };
+
+    const cards = [
+      {
+        key: "unit",
+        color: "#38bdf8",
+        icon: CARTOON_ICONS.unit,
+        title: "Anlæg & Drift",
+        badge: unitBadge,
+        val: `${s.controls.standbyActive ? "OFF" : Number.isFinite(s.controls.effectiveLevel) ? `Trin ${fmt(s.controls.effectiveLevel)}` : "Aktiv"} <small>${Number.isFinite(s.fans.airflow) ? `${fmt(s.fans.airflow)} m³/h` : ""}</small>`,
+        sub: `Ind ${fmt(s.fans.supplyPct)}% · Ud ${fmt(s.fans.extractPct)}% · ${s.bypass.open ? "Bypass åben" : "Bypass lukket"}`,
+      },
+      showAfterheat
+        ? {
+            key: "heat",
+            color: "#f97316",
+            icon: CARTOON_ICONS.heat,
+            title: "Eftervarme & Vand",
+            badge: heatBadge,
+            val: `${ah.pulseActive ? `<i class="dt-pulse-dot"></i>` : ""}${Number.isFinite(vPct) ? `Ventil ${fmt(vPct, 1)}%` : ah.active ? "Aktiv" : "Fra"} <small>${ah.target ? `mål ${fmt(ah.target, 1)}°` : ""}</small>`,
+            bar: Number.isFinite(vPct) ? clamp(vPct, 0, 100) : null,
+            sub: `Luft ${fmtDegShort(Number.isFinite(ah.after) ? ah.after : s.temps.supply, 1)} · Frem ${fmtDegShort(ah.waterFlow, 1)} / Retur ${fmtDegShort(ah.waterReturn, 1)}`,
+          }
+        : null,
+      {
+        key: "air",
+        color: "#22c55e",
+        icon: CARTOON_ICONS.air,
+        title: "Luft & Historik",
+        badge: airBadge,
+        val: `${Number.isFinite(s.air.co2) ? `${fmt(s.air.co2)} <small>ppm</small>` : "—"}`,
+        sub: `${[s.air.co2Room, Number.isFinite(s.air.rh) ? `Fugt ${fmt(s.air.rh, 0)}%` : "", `Ude ${fmtDegShort(s.temps.outdoor, 1)}`].filter(Boolean).join(" · ")}`,
+      },
+      {
+        key: "energy",
+        color: "#a855f7",
+        icon: CARTOON_ICONS.energy,
+        title: "Energi & Tilstand",
+        badge: healthBadge,
+        val: `${fmt(recToday, 1)} <small>kWh${todayKr ? ` · ${todayKr}` : ""}</small>`,
+        sub: `${Number.isFinite(mv.net) ? `Måned ${mv.net >= 0 ? "+" : ""}${fmtKr(mv.net)}` : "Månedlig gevinst"} · ${s.controls.rs485Healthy ? "RS485 Sund" : "Afventer bus"}`,
+      },
+    ].filter(Boolean);
+
+    slot.innerHTML = cards
+      .map(
+        (c) => `
+      <button type="button" class="dt-nav-card${active === c.key ? " is-active" : ""}" data-act="switch-tab" data-val="${c.key}" style="--nav-c:${c.color}" aria-pressed="${active === c.key}">
+        <div class="dt-nav-top">
+          <span class="dt-nav-label">
+            <span class="dt-nav-ico">${c.icon}</span>
+            <span class="dt-nav-title">${esc(c.title)}</span>
+          </span>
+          <span class="dt-nav-badge ${c.badge.cls}">${esc(c.badge.txt)}</span>
+        </div>
+        <div class="dt-nav-val">${c.val}</div>
+        ${c.bar !== undefined && c.bar !== null ? `<div class="dt-nav-mini-bar"><i style="width:${c.bar.toFixed(1)}%"></i></div>` : ""}
+        <div class="dt-nav-sub">${esc(c.sub)}</div>
+      </button>`
+      )
+      .join("");
   }
 
   _setLive(key, text) {
@@ -472,22 +557,10 @@ class HaDanthermStudioCard extends HTMLElement {
     this._setLive("hero_rec_w", Number.isFinite(s.recovery.recoveredW) ? `${fmt(s.recovery.recoveredW)} W gratis` : "af varmen");
     const arc = this.shadowRoot.querySelector('[data-el="hero_arc"]');
     if (arc) {
-      const circ = 2 * Math.PI * 56;
+      const circ = 2 * Math.PI * 50;
       const len = circ * clamp((eff || 0) / 100, 0, 1);
-      arc.setAttribute("stroke-dasharray", `${len.toFixed(1)} 400`);
+      arc.setAttribute("stroke-dasharray", `${len.toFixed(1)} 340`);
     }
-
-    // Air & Filter KPIs
-    const co2Txt = Number.isFinite(s.air.co2) ? `${fmt(s.air.co2)} ppm` : "—";
-    const co2Desc = { good: "Frisk luft", warn: "Lidt tung luft", bad: "Tung luft", "": "—" }[s.air.co2Level];
-    this._setLive("kpi_co2", co2Txt);
-    this._setLive("kpi_co2_sub", [co2Desc, s.air.co2Room].filter(Boolean).join(" · "));
-
-    this._setLive("kpi_filter", Number.isFinite(s.health.filter) ? `${fmt(s.health.filter)} %` : "—");
-    this._setLive(
-      "kpi_filter_sub",
-      Number.isFinite(s.health.filterHours) ? `${fmt(s.health.filterHours)} timer siden skift` : "tilbage"
-    );
   }
 
   _patchHeroStats() {
@@ -718,9 +791,9 @@ class HaDanthermStudioCard extends HTMLElement {
           ? "Bypass åben · ingen varmegenvinding"
           : `Efter veksler: <b>${fmtDeg(tBef, 1)}</b>`;
       houseSlot.innerHTML = `
-        <div class="dt-col-head"><span>Indenfor</span><span>${effFireplace ? "🔥 Pejs" : "🏠 Huset"}</span></div>
+        <div class="dt-col-head"><span>Indenfor</span><span>${effFireplace ? "Pejs aktiv" : "Huset"}</span></div>
         <div class="dt-tcard" style="--tc-accent:#c084fc" data-entity-slot="extract_temperature">
-          <div class="dt-tcard-top"><span>Udsugning · T3</span><span class="dt-tcard-dir">Ind →</span></div>
+          <div class="dt-tcard-top"><span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Udsugning · T3</span><span class="dt-tcard-dir">Ind →</span></div>
           <div class="dt-tcard-val">${fmtDeg(tExt, 1)}</div>
           <div class="dt-tcard-sub">${effBypassOpen ? "Ledes gennem bund-bypass" : "Afgiver varme i kernen"}</div>
           <div class="dt-tcard-pills">
@@ -729,7 +802,7 @@ class HaDanthermStudioCard extends HTMLElement {
           </div>
         </div>
         <div class="dt-tcard" style="--tc-accent:${simBypass ? "#38bdf8" : "#f97316"}" data-entity-slot="supply_temperature">
-          <div class="dt-tcard-top"><span>Indblæs. · T2AH</span><span class="dt-tcard-dir">← Hus</span></div>
+          <div class="dt-tcard-top"><span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Indblæs. · T2AH</span><span class="dt-tcard-dir">← Hus</span></div>
           <div class="dt-tcard-val">${fmtDeg(tSup, 1)}</div>
           <div class="dt-tcard-sub">${liftLine}</div>
           <div class="dt-tcard-pills">
@@ -741,12 +814,12 @@ class HaDanthermStudioCard extends HTMLElement {
 
     const outSlot = this.shadowRoot.querySelector('[data-slot="ports_outside"]');
     if (outSlot) {
-      const weatherTag = weather === "frost" ? "❄ Frost" : weather === "summer" ? "☀ Varmt" : "🌬 Frisk";
+      const weatherTag = weather === "frost" ? "Frost" : weather === "summer" ? "Varmt" : "Frisk";
       const eaqiTxt = EAQI_DA[s.air.eaqi] || s.air.eaqi || "";
       outSlot.innerHTML = `
         <div class="dt-col-head"><span>Udenfor</span><span>${weatherTag}</span></div>
         <div class="dt-tcard" style="--tc-accent:#38bdf8" data-entity-slot="outdoor_temperature">
-          <div class="dt-tcard-top"><span>Udeluft · T1</span><span class="dt-tcard-dir">← Ind</span></div>
+          <div class="dt-tcard-top"><span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Udeluft · T1</span><span class="dt-tcard-dir">← Ind</span></div>
           <div class="dt-tcard-val">${fmtDeg(tOut, 1)}</div>
           <div class="dt-tcard-sub">Altid gennem kernen (P1 → P2)</div>
           <div class="dt-tcard-pills">
@@ -755,7 +828,7 @@ class HaDanthermStudioCard extends HTMLElement {
           </div>
         </div>
         <div class="dt-tcard" style="--tc-accent:#6366f1" data-entity-slot="exhaust_temperature">
-          <div class="dt-tcard-top"><span>Afkast · T4</span><span class="dt-tcard-dir">Ud →</span></div>
+          <div class="dt-tcard-top"><span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Afkast · T4</span><span class="dt-tcard-dir">Ud →</span></div>
           <div class="dt-tcard-val">${fmtDeg(tExh, 1)}</div>
           <div class="dt-tcard-sub">${Number.isFinite(tExt) && Number.isFinite(tExh) ? `Kølet <b>${fmt(Math.max(0, tExt - tExh), 1)} °C</b> før afkast` : "Brugt luft ud i det fri"}</div>
           <div class="dt-tcard-pills">
@@ -852,6 +925,7 @@ class HaDanthermStudioCard extends HTMLElement {
         <span class="dt-decision-pill">${c.summary.level !== null ? `Trin ${c.summary.level}` : esc(c.summary.footer)}</span>
       </div>
 
+      <div class="dt-ctrl-top-grid">
       ${hasEntity(this._hass, e.mode_control) ? `
       <div class="dt-ctrl-block">
         <div class="dt-ctrl-lbl"><span>Driftstilstand</span><em>${esc(MODE_LABELS[c.modeSelected] || c.modeSelected || "—")}</em></div>
@@ -884,6 +958,7 @@ class HaDanthermStudioCard extends HTMLElement {
             : ""}
         </div>
       </div>` : ""}
+      </div>
 
       <div class="dt-specials">
         ${boosts.length ? `
@@ -1030,15 +1105,15 @@ class HaDanthermStudioCard extends HTMLElement {
         </div>
       </div>
 
+      <div class="dt-heat-split">
       ${ah.climateEntity ? `
       <div class="dt-thermo-stage">
         <div class="dt-dial-wrap" data-el="dial_wrap">
           <svg class="dt-dial-svg" viewBox="0 0 214 214" aria-label="Eftervarme termostat">
-            <path d="${arcPath(startDeg, startDeg + sweepDeg)}" fill="none" stroke="var(--dt-border)" stroke-width="18" stroke-linecap="round"/>
-            ${lock.locked && floorFrac > 0.01 ? `<path d="${arcPath(startDeg, floorDeg)}" fill="none" stroke="#38bdf8" stroke-width="18" stroke-linecap="round" opacity="0.45"/>` : ""}
-            ${shown !== "off" && frac > 0.01 ? `<path d="${arcPath(startDeg, valDeg)}" fill="none" stroke="${ah.active ? "#f97316" : "#38bdf8"}" stroke-width="18" stroke-linecap="round"/>` : ""}
-            <path d="${arcPath(startDeg, startDeg + sweepDeg)}" fill="none" stroke="var(--dt-ink)" stroke-width="2" stroke-linecap="round" opacity="0.35"/>
-            ${shown !== "off" ? `<circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="12.5" fill="#ffffff" stroke="var(--dt-ink)" stroke-width="3"/>` : ""}
+            <path d="${arcPath(startDeg, startDeg + sweepDeg)}" fill="none" stroke="var(--dt-border)" stroke-width="14" stroke-linecap="round"/>
+            ${lock.locked && floorFrac > 0.01 ? `<path d="${arcPath(startDeg, floorDeg)}" fill="none" stroke="#38bdf8" stroke-width="14" stroke-linecap="round" opacity="0.42"/>` : ""}
+            ${shown !== "off" && frac > 0.01 ? `<path d="${arcPath(startDeg, valDeg)}" fill="none" stroke="${ah.active ? "#f97316" : "#38bdf8"}" stroke-width="14" stroke-linecap="round"/>` : ""}
+            ${shown !== "off" ? `<circle cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="10.5" fill="#ffffff" stroke="${ah.active ? "#f97316" : "#38bdf8"}" stroke-width="3"/>` : ""}
           </svg>
           <div class="dt-dial-center">
             <span class="dt-dial-mode">${shown === "off" ? "SLUKKET" : lock.locked ? "❄ FROSTLÅS" : ah.active ? "VARMER" : "SETPUNKT"}</span>
@@ -1062,6 +1137,7 @@ class HaDanthermStudioCard extends HTMLElement {
         ${refusal ? `<div class="dt-frost-note">❄ ${esc(refusal)}</div>` : lock.locked ? `<div class="dt-frost-note">❄ ${esc(FROST_LOCK_NOTE)} (min. ${fmt(lock.floor, 0)} °C)</div>` : ""}
       </div>` : ""}
 
+      <div>
       <div class="dt-valve-box" data-entity-slot="${ah.valveEntity ? "afterheat_valve" : "afterheat_active"}" style="cursor:pointer">
         <div class="dt-valve-top">
           <strong>${ah.pulseActive ? `<i class="dt-pulse-dot"></i>` : ""}${Number.isFinite(valvePct) ? `Ventil ${fmt(valvePct, 1)} %` : ah.active ? "Eftervarme aktiv" : "Eftervarme i hvile"}</strong>
@@ -1075,7 +1151,7 @@ class HaDanthermStudioCard extends HTMLElement {
         <div class="dt-hac1-steps" title="HAC1 0–10 V trin (${ah.hac1Level}/10)">
           ${Array.from({ length: 10 }, (_, i) => `<i class="${i < ah.hac1Level ? "is-on" : ""}${ah.levelWanted === i + 1 ? " is-want" : ""}"></i>`).join("")}
         </div>` : ""}
-        ${(ah.valveReason || ah.controlReason) ? `<div class="dt-valve-reason" style="margin-top:6px">${esc(ah.valveReason || ah.controlReason)}</div>` : ""}
+        ${(ah.valveReason || ah.controlReason) ? `<div class="dt-valve-reason">${esc(ah.valveReason || ah.controlReason)}</div>` : ""}
         ${ah.model ? `
         <div class="dt-learn-line">
           <span class="dt-learn-badge is-${ah.model.state}">${esc(ah.model.word)}${ah.model.progress !== null ? ` ${ah.model.progress}%` : ""}</span>
@@ -1104,6 +1180,8 @@ class HaDanthermStudioCard extends HTMLElement {
           <strong>${fmt(aftToday, 1)} kWh</strong>
           <em>${Number.isFinite(aftToday) && Number.isFinite(hp) ? `ca. ${fmtKr(aftToday * hp)} ved dagens varmepris` : "Tilført luftvarme"}</em>
         </div>
+      </div>
+      </div>
       </div>
     `;
   }
@@ -1400,6 +1478,12 @@ class HaDanthermStudioCard extends HTMLElement {
       const e = s?.entities || {};
       if (!s) return;
 
+      if (act === "switch-tab") {
+        this._ui.activeTab = val || "unit";
+        this._renderNavDeck();
+        this._syncActivePane();
+        return;
+      }
       if (act === "toggle-xray") {
         this._ui.xray = !this._ui.xray;
         clearTimeout(this._xrayTimer);
