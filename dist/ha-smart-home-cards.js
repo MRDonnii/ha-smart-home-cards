@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.495 */
+/* MRDonnii Smart Home Cards v0.5.496 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -109152,14 +109152,20 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
     <path class="hch-fog-route dt-route-bypass" d="${ROUTE_EXTRACT_BYPASS}" stroke="url(#${uid}-air-bypass)" stroke-width="24" opacity="0.18"/>
   </g>
 
-  <!-- ==================== 5. FIVE SYMMETRIC ARCHITECTURAL LEADER LINES TO COMPACT TOP & BOTTOM ROWS ==================== -->
+  <!-- ==================== 5. SIX SYMMETRIC ARCHITECTURAL LEADER LINES TO TOP (3) & BOTTOM (3) CARDS ==================== -->
   <g class="dt-leaders" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Top Left: Extract T3 (top edge y=80) -> Probe on upper-left extract duct (24,205) -->
+    <!-- Top Left (1/3): Extract T3 (top edge y=80) -> Probe on upper-left extract duct (24,205) -->
     <path d="M24,82 V205" stroke="#c084fc" stroke-width="2.6" stroke-dasharray="5 4" opacity="0.92"/>
     <circle cx="24" cy="84" r="4.2" fill="#c084fc"/>
     ${probeDot(24, 205, "#c084fc", "T3", 28, -32)}
 
-    <!-- Top Right: Outdoor T1 (top edge y=80) -> Probe on upper-right rear duct (986,194) -->
+    <!-- Top Center (2/3): Fans card (top edge y=80, x=630) -> Clean architectural elbow directly down to Supply/Extract fans (770,170) -->
+    <path d="M630,82 V106 L646,120 H756 L770,134 V170" stroke="#38bdf8" stroke-width="2.6" stroke-dasharray="5 4" opacity="0.92"/>
+    <circle cx="630" cy="84" r="4.2" fill="#38bdf8"/>
+    <circle cx="770" cy="170" r="8.5" fill="#38bdf8" opacity="0.24"/>
+    <circle cx="770" cy="170" r="4.2" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5"/>
+
+    <!-- Top Right (3/3): Outdoor T1 (top edge y=80) -> Probe on upper-right rear duct (986,194) -->
     <path d="M986,82 V194" stroke="#38bdf8" stroke-width="2.6" stroke-dasharray="5 4" opacity="0.92"/>
     <circle cx="986" cy="84" r="4.2" fill="#38bdf8"/>
     ${probeDot(986, 194, "#38bdf8", "T1", -30, -30)}
@@ -110287,40 +110293,12 @@ var DANTHERM_STUDIO_CSS = `
   width: 100%;
 }
 
+/* Symmetric 3-column top card row (T3 | Animated Fans | T1) matching the 3-column bottom row 1:1! */
 .dt-callouts-top {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
   align-items: stretch;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.dt-callout-slot.is-top-left { flex: 0 0 32.5%; min-width: 0; }
-.dt-callout-slot.is-top-right { flex: 0 0 32.5%; min-width: 0; }
-
-.dt-geo-divider {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 0 6px;
-}
-.dt-geo-side {
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.dt-geo-side.is-warm { color: #fb923c; }
-.dt-geo-side.is-cold { color: #38bdf8; }
-.dt-geo-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--dt-border-hi);
-  opacity: 0.65;
-  flex: none;
 }
 
 /* Pixel-locked 1:1 SVG + Canvas stage matching tighter classic HCH5 viewBox "-150 80 1210 422" */
@@ -110519,30 +110497,73 @@ var DANTHERM_STUDIO_CSS = `
   max-width: 100%;
 }
 
-.dt-readbacks {
+/* Animated Fans Card in Top Center (Supply & Extract RPM + % with spinning impellers) */
+.dt-fans-card { cursor: default; }
+.dt-fans-card:hover { transform: none; background: var(--dt-panel-soft); }
+
+.dt-fans-pair {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
 }
 
-.dt-rb {
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: var(--dt-panel-soft);
-  border: 1px solid var(--dt-border);
+.dt-fan-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 11px;
+  background: var(--dt-btn-bg);
+  border: 1px solid color-mix(in srgb, var(--fc, #38bdf8) 28%, var(--dt-border));
   cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.18s ease, background-color 0.18s ease;
   min-width: 0;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
-.dt-rb:hover { transform: translateY(-1px); border-color: var(--dt-border-hi); background: var(--dt-panel-hover); }
-.dt-rb small { display: block; font-size: 11px; font-weight: 700; color: var(--dt-muted); }
-.dt-rb strong { display: block; font-size: 15.5px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 3px; }
-.dt-rb em { display: block; font-style: normal; font-size: 11.5px; color: var(--dt-muted); margin-top: 2px; line-height: 1.3; }
-.dt-rb.is-hot { border-color: rgba(249, 115, 22, 0.36); }
-.dt-rb.is-cool { border-color: rgba(56, 189, 248, 0.4); }
-.dt-rb.is-good { border-color: rgba(34, 197, 94, 0.32); }
-.dt-rb.is-warn { border-color: rgba(245, 158, 11, 0.4); }
+.dt-fan-chip:hover {
+  background: var(--dt-btn-hover);
+  border-color: color-mix(in srgb, var(--fc, #38bdf8) 60%, transparent);
+}
+
+.dt-fan-spin-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--fc, #38bdf8);
+  background: color-mix(in srgb, var(--fc, #38bdf8) 14%, transparent);
+}
+.dt-fan-spin-ico svg { width: 17px; height: 17px; will-change: transform; }
+.dt-fan-spin-ico.is-cw svg { animation: dtSpin var(--fan-dur, 1.8s) linear infinite; }
+.dt-fan-spin-ico.is-ccw svg { animation: dtSpin var(--fan-dur, 1.8s) linear infinite reverse; }
+.dt-fans-card.is-stopped .dt-fan-spin-ico svg { animation-play-state: paused; opacity: 0.45; }
+
+.dt-fan-chip-txt { min-width: 0; flex: 1 1 auto; }
+.dt-fan-chip-txt small { display: block; font-size: 10px; font-weight: 700; color: var(--dt-muted); line-height: 1.1; }
+.dt-fan-chip-txt strong {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: clamp(13px, 1.25vw, 15.5px);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.dt-fan-chip-txt strong em { font-style: normal; font-size: 9.5px; font-weight: 700; color: var(--dt-muted); }
+
+.dt-fan-pct {
+  font-size: 11px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 6px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--fc, #38bdf8) 16%, transparent);
+  color: var(--fc, #38bdf8);
+  flex: none;
+}
 
 /* ==================== AUTHENTIC CLASSIC HCH5 2.5D SVG STYLING ==================== */
 .hch-floor-shadow { fill: rgba(0, 0, 0, 0.34); }
@@ -111192,11 +111213,8 @@ var DANTHERM_STUDIO_CSS = `
 
 /* ==================== RESPONSIVE BREAKPOINTS ==================== */
 @media (max-width: 1120px) {
-  .dt-geo-divider { display: none; }
-  .dt-callout-slot.is-top-left { flex: 0 0 42%; }
-  .dt-callout-slot.is-top-right { flex: 0 0 42%; }
-  .dt-callouts-bot { gap: 10px; }
-  .dt-readbacks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dt-callouts-top, .dt-callouts-bot { gap: 10px; }
+  .dt-fans-pair { grid-template-columns: 1fr; gap: 5px; }
   .dt-nav-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -111209,12 +111227,9 @@ var DANTHERM_STUDIO_CSS = `
   .dt-tcard-pills { justify-content: flex-start; }
 }
 
-/* KEEP top (2) and bottom (3) callout cards ALWAYS side-by-side on horizontal rows so leader lines ALWAYS align! */
+/* KEEP top (3) and bottom (3) callout cards ALWAYS side-by-side on horizontal rows so leader lines ALWAYS align! */
 @media (max-width: 720px) {
-  .dt-callouts-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .dt-callouts-bot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .dt-callout-slot.is-top-left,
-  .dt-callout-slot.is-top-right { flex: none; }
+  .dt-callouts-top, .dt-callouts-bot { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .dt-tcard-head { flex-wrap: wrap; gap: 3px; }
   .dt-tcard-dir { display: none; }
 }
@@ -111230,13 +111245,18 @@ var DANTHERM_STUDIO_CSS = `
   .dt-nav-ico svg { width: 16px; height: 16px; }
   .dt-nav-title { font-size: 13px; white-space: normal; }
   .dt-nav-val { font-size: 17px; flex-wrap: wrap; gap: 4px; }
-  .dt-readbacks { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .dt-tcard { padding: 8px 8px; border-radius: 12px; overflow: hidden; }
+  .dt-tcard { padding: 8px 7px; border-radius: 12px; overflow: hidden; }
   .dt-tcard-head { font-size: 9.5px; }
-  .dt-tcard-name { white-space: normal; line-height: 1.15; }
-  .dt-tcard-val { font-size: 16px; }
-  .dt-tcard-sub { font-size: 9.5px; }
-  .dt-tcard-pill { font-size: 9px; padding: 1px 5px; }
+  .dt-tcard-name { white-space: normal; flex-wrap: wrap; line-height: 1.15; gap: 3px; }
+  .dt-tcard-val { font-size: 15.5px; }
+  .dt-tcard-sub { font-size: 9px; }
+  .dt-tcard-pill { font-size: 8.5px; padding: 1px 4px; }
+  .dt-fan-chip { padding: 4px 5px; gap: 4px; flex-wrap: wrap; }
+  .dt-fan-spin-ico { width: 16px; height: 16px; }
+  .dt-fan-spin-ico svg { width: 12px; height: 12px; }
+  .dt-fan-chip-txt strong { font-size: 11px; }
+  .dt-fan-chip-txt strong em { display: none; }
+  .dt-fan-pct { font-size: 9px; padding: 1px 4px; margin-left: auto; }
   .dt-specials { grid-template-columns: 1fr; }
   .dt-mrow { grid-template-columns: 74px minmax(0, 1fr) 74px; }
   .dt-mbar { display: none; }
@@ -111244,7 +111264,7 @@ var DANTHERM_STUDIO_CSS = `
 `;
 
 // src/cards/ha-dantherm-studio-card/ha-dantherm-studio-card.js
-var VERSION69 = "2.10.0";
+var VERSION69 = "2.11.0";
 var CARD_TAG9 = "ha-dantherm-studio-card";
 var STATS_CACHE = /* @__PURE__ */ new Map();
 var EAQI_DA = {
@@ -111543,13 +111563,9 @@ var HaDanthermStudioCard = class extends HTMLElement {
           <div class="dt-alert-strip" data-el="alert_strip" hidden></div>
           <div class="dt-blueprint-deck dt-stage" data-el="stage" data-weather="mild">
             <div class="dt-callouts-top">
-              <div class="dt-callout-slot is-top-left" data-slot="ports_house_top"></div>
-              <div class="dt-geo-divider">
-                <span class="dt-geo-side is-warm" data-live="side_house">\u2190 INDENFOR \xB7 HUSET</span>
-                <span class="dt-geo-sep" aria-hidden="true"></span>
-                <span class="dt-geo-side is-cold" data-live="side_out">UDENFOR \u2192</span>
-              </div>
-              <div class="dt-callout-slot is-top-right" data-slot="ports_out_top"></div>
+              <div class="dt-callout-slot" data-slot="ports_house_top"></div>
+              <div class="dt-callout-slot" data-slot="ports_fans_top"></div>
+              <div class="dt-callout-slot" data-slot="ports_out_top"></div>
             </div>
             <div class="dt-stage-viewport">
               ${buildUnitCutawaySvg(this._uid, { showAfterheat, showWater })}
@@ -111561,7 +111577,6 @@ var HaDanthermStudioCard = class extends HTMLElement {
               <div class="dt-callout-slot" data-slot="ports_out_bot"></div>
             </div>
           </div>
-          <div class="dt-readbacks" data-slot="unit_readbacks"></div>
         </section>` : ""}
         ${this._hasSection("controls") ? `<section class="dt-panel" data-slot="command_bridge"></section>` : ""}
       </div>`);
@@ -111956,9 +111971,6 @@ var HaDanthermStudioCard = class extends HTMLElement {
       "frost_pin",
       s.afterheat.lock.locked ? `\u2744 L\xC5S \xB7 ${fmtDegShort(s.afterheat.frostSensor, 1)}` : `\u2744 ${fmtDegShort(s.afterheat.frostSensor, 1)}`
     );
-    const weatherTag = weather === "frost" ? "FROST" : weather === "summer" ? "VARMT" : "FRISK";
-    this._setLive("side_house", effFireplace ? "\u2190 INDENFOR \xB7 PEJS AKTIV" : "\u2190 INDENFOR \xB7 VARM SIDE");
-    this._setLive("side_out", `UDENFOR \xB7 ${weatherTag} \u2192`);
     const ltSlot = this.shadowRoot.querySelector('[data-slot="ports_house_top"]');
     if (ltSlot) {
       ltSlot.innerHTML = `
@@ -111975,6 +111987,36 @@ var HaDanthermStudioCard = class extends HTMLElement {
                 ${Number.isFinite(s.air.co2) ? `<span class="dt-tcard-pill" data-entity-slot="highest_co2">CO\u2082 ${fmt19(s.air.co2)}</span>` : ""}
                 ${Number.isFinite(s.air.rh) ? `<span class="dt-tcard-pill" data-entity-slot="highest_humidity">Fugt ${fmt19(s.air.rh, 0)}%</span>` : ""}
               </div>
+            </div>
+          </div>
+        </div>`;
+    }
+    const fanSlot = this.shadowRoot.querySelector('[data-slot="ports_fans_top"]');
+    if (fanSlot) {
+      const fanDur = s.running ? `${(2 / rate).toFixed(2)}s` : "0s";
+      const miniFanSvg = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c0-3.6 2.8-6.4 5.5-4.7 2.2 1.4.4 5.5-5.5 4.7zm0 0c3.6 0 6.4 2.8 4.7 5.5-1.4 2.2-5.5.4-4.7-5.5zm0 0c0 3.6-2.8 6.4-5.5 4.7-2.2-1.4-.4-5.5 5.5-4.7zm0 0c-3.6 0-6.4-2.8-4.7-5.5 1.4-2.2 5.5-.4 4.7 5.5z"/><circle cx="12" cy="12" r="2.2" fill="var(--dt-panel)"/></svg>`;
+      fanSlot.innerHTML = `
+        <div class="dt-tcard dt-fans-card${s.running ? "" : " is-stopped"}" style="--tc-accent:#38bdf8;--fan-dur:${fanDur}">
+          <div class="dt-tcard-head">
+            <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Ventilatorer</span>
+            <span class="dt-tcard-dir" data-entity-slot="supply_airflow">${Number.isFinite(s.fans.airflow) ? `${fmt19(s.fans.airflow)} m\xB3/h` : `Trin ${fmt19(lvl)}`}</span>
+          </div>
+          <div class="dt-fans-pair">
+            <div class="dt-fan-chip" style="--fc:#38bdf8" data-entity-slot="supply_fan_rpm">
+              <span class="dt-fan-spin-ico is-cw">${miniFanSvg}</span>
+              <div class="dt-fan-chip-txt">
+                <small>Tilluft</small>
+                <strong>${Number.isFinite(s.fans.supplyRpm) ? `${fmt19(s.fans.supplyRpm)}` : "\u2014"}<em>RPM</em></strong>
+              </div>
+              <span class="dt-fan-pct">${Number.isFinite(s.fans.supplyPct) ? `${fmt19(s.fans.supplyPct)}%` : "\u2014"}</span>
+            </div>
+            <div class="dt-fan-chip" style="--fc:#c084fc" data-entity-slot="extract_fan_rpm">
+              <span class="dt-fan-spin-ico is-ccw">${miniFanSvg}</span>
+              <div class="dt-fan-chip-txt">
+                <small>Fraluft</small>
+                <strong>${Number.isFinite(s.fans.extractRpm) ? `${fmt19(s.fans.extractRpm)}` : "\u2014"}<em>RPM</em></strong>
+              </div>
+              <span class="dt-fan-pct">${Number.isFinite(s.fans.extractPct) ? `${fmt19(s.fans.extractPct)}%` : "\u2014"}</span>
             </div>
           </div>
         </div>`;
@@ -112062,45 +112104,6 @@ var HaDanthermStudioCard = class extends HTMLElement {
               </div>
             </div>
           </div>
-        </div>`;
-    }
-    const rbSlot = this.shadowRoot.querySelector('[data-slot="unit_readbacks"]');
-    if (rbSlot) {
-      const bpState = effBypassMoving ? `${s.bypass.travel.direction === "opening" ? "\xC5bner" : "Lukker"} ${s.bypass.travel.percent ?? ""} %` : effBypassOpen ? "\xC5bent" : "Lukket";
-      const bpNote = simBypass ? "Simulering: fraluft i bundtunnel" : effBypassMoving && s.bypass.travel.remainingSeconds !== null ? `ca. ${formatRemaining(s.bypass.travel.remainingSeconds)} tilbage` : `\xD8nske: ${s.bypass.requestOn ? "\xC5ben" : "Auto"} \xB7 under fraluft`;
-      const ahVal = Number.isFinite(vPct) ? `Ventil ${fmt19(vPct, 1)} %` : s.afterheat.active ? "Aktiv" : "Ikke aktiv";
-      const waterLine = Number.isFinite(s.afterheat.waterFlow) && Number.isFinite(s.afterheat.waterReturn) ? `Frem ${fmtDegShort(s.afterheat.waterFlow, 1)} \xB7 Retur ${fmtDegShort(s.afterheat.waterReturn, 1)}${Number.isFinite(s.afterheat.waterDelta) ? ` (\u0394${fmt19(s.afterheat.waterDelta, 0)}\xB0)` : ""}` : `Frostf\xF8ler ${fmtDegShort(s.afterheat.frostSensor, 1)}`;
-      const masterTxt = s.controls.activeMaster === "pi" ? "Raspberry Pi" : s.controls.activeMaster === "hcp4" ? "HCP4-panel" : "Afventer";
-      const busNote = [
-        s.controls.rs485Healthy ? "RS485 Sund" : "RS485 Afventer",
-        s.afterheat.hac1Level !== null ? `HAC1 ${s.afterheat.hac1Level}/10` : "",
-        s.afterheat.pulseActive ? "Shelly puls" : ""
-      ].filter(Boolean).join(" \xB7 ");
-      rbSlot.innerHTML = `
-        <div class="dt-rb" data-entity-slot="supply_fan_rpm">
-          <small>Tilluft ventilator</small>
-          <strong>${Number.isFinite(s.fans.supplyRpm) ? `${fmt19(s.fans.supplyRpm)} RPM` : `${fmt19(s.fans.supplyPct)} %`}</strong>
-          <em>${Number.isFinite(s.fans.supplyPct) ? `${fmt19(s.fans.supplyPct)} % \xB7 ` : ""}${Number.isFinite(s.fans.airflow) ? `${fmt19(s.fans.airflow)} m\xB3/h` : "P1 \u2192 P2"}</em>
-        </div>
-        <div class="dt-rb" data-entity-slot="extract_fan_rpm">
-          <small>Fraluft ventilator</small>
-          <strong>${Number.isFinite(s.fans.extractRpm) ? `${fmt19(s.fans.extractRpm)} RPM` : `${fmt19(s.fans.extractPct)} %`}</strong>
-          <em>${Number.isFinite(s.fans.extractPct) ? `${fmt19(s.fans.extractPct)} % \xB7 ` : ""}${effBypassOpen ? "Via bund-bypass" : "Via P3 \u2192 P4"}</em>
-        </div>
-        <div class="dt-rb${effBypassOpen ? " is-cool" : ""}" data-entity-slot="bypass">
-          <small>Bypass-spj\xE6ld</small>
-          <strong>${esc38(bpState)}</strong>
-          <em>${esc38(bpNote)}</em>
-        </div>
-        <div class="dt-rb${s.afterheat.active && !simBypass ? " is-hot" : ""}" data-entity-slot="${s.afterheat.valveEntity ? "afterheat_valve" : "afterheat_active"}">
-          <small>Eftervarme &amp; Vand</small>
-          <strong>${esc38(ahVal)}</strong>
-          <em>${esc38(waterLine)}</em>
-        </div>
-        <div class="dt-rb ${s.controls.rs485Healthy ? "is-good" : "is-warn"}" data-entity-slot="rs485_healthy">
-          <small>Controller &amp; Bus</small>
-          <strong>${esc38(masterTxt)}</strong>
-          <em>${esc38(busNote)}</em>
         </div>`;
     }
   }

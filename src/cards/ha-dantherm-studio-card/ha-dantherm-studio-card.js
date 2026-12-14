@@ -48,7 +48,7 @@ import {
 } from "./dantherm-studio-charts.js";
 import { DANTHERM_STUDIO_CSS } from "./dantherm-studio-style.js";
 
-const VERSION = "2.10.0";
+const VERSION = "2.11.0";
 const CARD_TAG = "ha-dantherm-studio-card";
 const STATS_CACHE = new Map();
 
@@ -373,13 +373,9 @@ class HaDanthermStudioCard extends HTMLElement {
           <div class="dt-alert-strip" data-el="alert_strip" hidden></div>
           <div class="dt-blueprint-deck dt-stage" data-el="stage" data-weather="mild">
             <div class="dt-callouts-top">
-              <div class="dt-callout-slot is-top-left" data-slot="ports_house_top"></div>
-              <div class="dt-geo-divider">
-                <span class="dt-geo-side is-warm" data-live="side_house">← INDENFOR · HUSET</span>
-                <span class="dt-geo-sep" aria-hidden="true"></span>
-                <span class="dt-geo-side is-cold" data-live="side_out">UDENFOR →</span>
-              </div>
-              <div class="dt-callout-slot is-top-right" data-slot="ports_out_top"></div>
+              <div class="dt-callout-slot" data-slot="ports_house_top"></div>
+              <div class="dt-callout-slot" data-slot="ports_fans_top"></div>
+              <div class="dt-callout-slot" data-slot="ports_out_top"></div>
             </div>
             <div class="dt-stage-viewport">
               ${buildUnitCutawaySvg(this._uid, { showAfterheat, showWater })}
@@ -391,7 +387,6 @@ class HaDanthermStudioCard extends HTMLElement {
               <div class="dt-callout-slot" data-slot="ports_out_bot"></div>
             </div>
           </div>
-          <div class="dt-readbacks" data-slot="unit_readbacks"></div>
         </section>` : ""}
         ${this._hasSection("controls") ? `<section class="dt-panel" data-slot="command_bridge"></section>` : ""}
       </div>`);
@@ -894,12 +889,9 @@ class HaDanthermStudioCard extends HTMLElement {
         : `❄ ${fmtDegShort(s.afterheat.frostSensor, 1)}`
     );
 
-    // ===== LARGE, CRISP GEOGRAPHIC TOP (2) & BOTTOM (3) CARDS ALIGNED ON HORIZONTAL ROWS WITH LEADER LINES =====
-    const weatherTag = weather === "frost" ? "FROST" : weather === "summer" ? "VARMT" : "FRISK";
-    this._setLive("side_house", effFireplace ? "← INDENFOR · PEJS AKTIV" : "← INDENFOR · VARM SIDE");
-    this._setLive("side_out", `UDENFOR · ${weatherTag} →`);
+    // ===== LARGE, CRISP SYMMETRIC 3x3 TOP & BOTTOM CARDS ALIGNED ON HORIZONTAL ROWS WITH LEADER LINES =====
 
-    // Top Left: Extract T3 (large card directly above upper-left extract duct, purple vertical leader)
+    // Top Left (1/3): Extract T3
     const ltSlot = this.shadowRoot.querySelector('[data-slot="ports_house_top"]');
     if (ltSlot) {
       ltSlot.innerHTML = `
@@ -921,7 +913,39 @@ class HaDanthermStudioCard extends HTMLElement {
         </div>`;
     }
 
-    // Top Right: Outdoor T1 (large card directly above upper-right intake duct, sky-blue vertical leader)
+    // Top Center (2/3): Animated Fan Speeds Card (Supply + Extract RPM & %) with leader line straight down to fans!
+    const fanSlot = this.shadowRoot.querySelector('[data-slot="ports_fans_top"]');
+    if (fanSlot) {
+      const fanDur = s.running ? `${(2.0 / rate).toFixed(2)}s` : "0s";
+      const miniFanSvg = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c0-3.6 2.8-6.4 5.5-4.7 2.2 1.4.4 5.5-5.5 4.7zm0 0c3.6 0 6.4 2.8 4.7 5.5-1.4 2.2-5.5.4-4.7-5.5zm0 0c0 3.6-2.8 6.4-5.5 4.7-2.2-1.4-.4-5.5 5.5-4.7zm0 0c-3.6 0-6.4-2.8-4.7-5.5 1.4-2.2 5.5-.4 4.7 5.5z"/><circle cx="12" cy="12" r="2.2" fill="var(--dt-panel)"/></svg>`;
+      fanSlot.innerHTML = `
+        <div class="dt-tcard dt-fans-card${s.running ? "" : " is-stopped"}" style="--tc-accent:#38bdf8;--fan-dur:${fanDur}">
+          <div class="dt-tcard-head">
+            <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Ventilatorer</span>
+            <span class="dt-tcard-dir" data-entity-slot="supply_airflow">${Number.isFinite(s.fans.airflow) ? `${fmt(s.fans.airflow)} m³/h` : `Trin ${fmt(lvl)}`}</span>
+          </div>
+          <div class="dt-fans-pair">
+            <div class="dt-fan-chip" style="--fc:#38bdf8" data-entity-slot="supply_fan_rpm">
+              <span class="dt-fan-spin-ico is-cw">${miniFanSvg}</span>
+              <div class="dt-fan-chip-txt">
+                <small>Tilluft</small>
+                <strong>${Number.isFinite(s.fans.supplyRpm) ? `${fmt(s.fans.supplyRpm)}` : "—"}<em>RPM</em></strong>
+              </div>
+              <span class="dt-fan-pct">${Number.isFinite(s.fans.supplyPct) ? `${fmt(s.fans.supplyPct)}%` : "—"}</span>
+            </div>
+            <div class="dt-fan-chip" style="--fc:#c084fc" data-entity-slot="extract_fan_rpm">
+              <span class="dt-fan-spin-ico is-ccw">${miniFanSvg}</span>
+              <div class="dt-fan-chip-txt">
+                <small>Fraluft</small>
+                <strong>${Number.isFinite(s.fans.extractRpm) ? `${fmt(s.fans.extractRpm)}` : "—"}<em>RPM</em></strong>
+              </div>
+              <span class="dt-fan-pct">${Number.isFinite(s.fans.extractPct) ? `${fmt(s.fans.extractPct)}%` : "—"}</span>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // Top Right (3/3): Outdoor T1
     const rtSlot = this.shadowRoot.querySelector('[data-slot="ports_out_top"]');
     if (rtSlot) {
       const eaqiTxt = EAQI_DA[s.air.eaqi] || s.air.eaqi || "";
@@ -1017,60 +1041,6 @@ class HaDanthermStudioCard extends HTMLElement {
               </div>
             </div>
           </div>
-        </div>`;
-    }
-
-    // ===== 5 EXTRA TELEMETRY & BUS CARDS CLEANLY BELOW THE TEMPERATURE ROW =====
-    const rbSlot = this.shadowRoot.querySelector('[data-slot="unit_readbacks"]');
-    if (rbSlot) {
-      const bpState = effBypassMoving
-        ? `${s.bypass.travel.direction === "opening" ? "Åbner" : "Lukker"} ${s.bypass.travel.percent ?? ""} %`
-        : effBypassOpen
-          ? "Åbent"
-          : "Lukket";
-      const bpNote = simBypass
-        ? "Simulering: fraluft i bundtunnel"
-        : effBypassMoving && s.bypass.travel.remainingSeconds !== null
-          ? `ca. ${formatRemaining(s.bypass.travel.remainingSeconds)} tilbage`
-          : `Ønske: ${s.bypass.requestOn ? "Åben" : "Auto"} · under fraluft`;
-
-      const ahVal = Number.isFinite(vPct) ? `Ventil ${fmt(vPct, 1)} %` : s.afterheat.active ? "Aktiv" : "Ikke aktiv";
-      const waterLine = Number.isFinite(s.afterheat.waterFlow) && Number.isFinite(s.afterheat.waterReturn)
-        ? `Frem ${fmtDegShort(s.afterheat.waterFlow, 1)} · Retur ${fmtDegShort(s.afterheat.waterReturn, 1)}${Number.isFinite(s.afterheat.waterDelta) ? ` (Δ${fmt(s.afterheat.waterDelta, 0)}°)` : ""}`
-        : `Frostføler ${fmtDegShort(s.afterheat.frostSensor, 1)}`;
-
-      const masterTxt = s.controls.activeMaster === "pi" ? "Raspberry Pi" : s.controls.activeMaster === "hcp4" ? "HCP4-panel" : "Afventer";
-      const busNote = [
-        s.controls.rs485Healthy ? "RS485 Sund" : "RS485 Afventer",
-        s.afterheat.hac1Level !== null ? `HAC1 ${s.afterheat.hac1Level}/10` : "",
-        s.afterheat.pulseActive ? "Shelly puls" : "",
-      ].filter(Boolean).join(" · ");
-
-      rbSlot.innerHTML = `
-        <div class="dt-rb" data-entity-slot="supply_fan_rpm">
-          <small>Tilluft ventilator</small>
-          <strong>${Number.isFinite(s.fans.supplyRpm) ? `${fmt(s.fans.supplyRpm)} RPM` : `${fmt(s.fans.supplyPct)} %`}</strong>
-          <em>${Number.isFinite(s.fans.supplyPct) ? `${fmt(s.fans.supplyPct)} % · ` : ""}${Number.isFinite(s.fans.airflow) ? `${fmt(s.fans.airflow)} m³/h` : "P1 → P2"}</em>
-        </div>
-        <div class="dt-rb" data-entity-slot="extract_fan_rpm">
-          <small>Fraluft ventilator</small>
-          <strong>${Number.isFinite(s.fans.extractRpm) ? `${fmt(s.fans.extractRpm)} RPM` : `${fmt(s.fans.extractPct)} %`}</strong>
-          <em>${Number.isFinite(s.fans.extractPct) ? `${fmt(s.fans.extractPct)} % · ` : ""}${effBypassOpen ? "Via bund-bypass" : "Via P3 → P4"}</em>
-        </div>
-        <div class="dt-rb${effBypassOpen ? " is-cool" : ""}" data-entity-slot="bypass">
-          <small>Bypass-spjæld</small>
-          <strong>${esc(bpState)}</strong>
-          <em>${esc(bpNote)}</em>
-        </div>
-        <div class="dt-rb${s.afterheat.active && !simBypass ? " is-hot" : ""}" data-entity-slot="${s.afterheat.valveEntity ? "afterheat_valve" : "afterheat_active"}">
-          <small>Eftervarme &amp; Vand</small>
-          <strong>${esc(ahVal)}</strong>
-          <em>${esc(waterLine)}</em>
-        </div>
-        <div class="dt-rb ${s.controls.rs485Healthy ? "is-good" : "is-warn"}" data-entity-slot="rs485_healthy">
-          <small>Controller &amp; Bus</small>
-          <strong>${esc(masterTxt)}</strong>
-          <em>${esc(busNote)}</em>
         </div>`;
     }
   }

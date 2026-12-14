@@ -463,40 +463,12 @@ export const DANTHERM_STUDIO_CSS = `
   width: 100%;
 }
 
+/* Symmetric 3-column top card row (T3 | Animated Fans | T1) matching the 3-column bottom row 1:1! */
 .dt-callouts-top {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
   align-items: stretch;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.dt-callout-slot.is-top-left { flex: 0 0 32.5%; min-width: 0; }
-.dt-callout-slot.is-top-right { flex: 0 0 32.5%; min-width: 0; }
-
-.dt-geo-divider {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 0 6px;
-}
-.dt-geo-side {
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.dt-geo-side.is-warm { color: #fb923c; }
-.dt-geo-side.is-cold { color: #38bdf8; }
-.dt-geo-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--dt-border-hi);
-  opacity: 0.65;
-  flex: none;
 }
 
 /* Pixel-locked 1:1 SVG + Canvas stage matching tighter classic HCH5 viewBox "-150 80 1210 422" */
@@ -695,30 +667,73 @@ export const DANTHERM_STUDIO_CSS = `
   max-width: 100%;
 }
 
-.dt-readbacks {
+/* Animated Fans Card in Top Center (Supply & Extract RPM + % with spinning impellers) */
+.dt-fans-card { cursor: default; }
+.dt-fans-card:hover { transform: none; background: var(--dt-panel-soft); }
+
+.dt-fans-pair {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
 }
 
-.dt-rb {
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: var(--dt-panel-soft);
-  border: 1px solid var(--dt-border);
+.dt-fan-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 11px;
+  background: var(--dt-btn-bg);
+  border: 1px solid color-mix(in srgb, var(--fc, #38bdf8) 28%, var(--dt-border));
   cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.18s ease, background-color 0.18s ease;
   min-width: 0;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
-.dt-rb:hover { transform: translateY(-1px); border-color: var(--dt-border-hi); background: var(--dt-panel-hover); }
-.dt-rb small { display: block; font-size: 11px; font-weight: 700; color: var(--dt-muted); }
-.dt-rb strong { display: block; font-size: 15.5px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 3px; }
-.dt-rb em { display: block; font-style: normal; font-size: 11.5px; color: var(--dt-muted); margin-top: 2px; line-height: 1.3; }
-.dt-rb.is-hot { border-color: rgba(249, 115, 22, 0.36); }
-.dt-rb.is-cool { border-color: rgba(56, 189, 248, 0.4); }
-.dt-rb.is-good { border-color: rgba(34, 197, 94, 0.32); }
-.dt-rb.is-warn { border-color: rgba(245, 158, 11, 0.4); }
+.dt-fan-chip:hover {
+  background: var(--dt-btn-hover);
+  border-color: color-mix(in srgb, var(--fc, #38bdf8) 60%, transparent);
+}
+
+.dt-fan-spin-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--fc, #38bdf8);
+  background: color-mix(in srgb, var(--fc, #38bdf8) 14%, transparent);
+}
+.dt-fan-spin-ico svg { width: 17px; height: 17px; will-change: transform; }
+.dt-fan-spin-ico.is-cw svg { animation: dtSpin var(--fan-dur, 1.8s) linear infinite; }
+.dt-fan-spin-ico.is-ccw svg { animation: dtSpin var(--fan-dur, 1.8s) linear infinite reverse; }
+.dt-fans-card.is-stopped .dt-fan-spin-ico svg { animation-play-state: paused; opacity: 0.45; }
+
+.dt-fan-chip-txt { min-width: 0; flex: 1 1 auto; }
+.dt-fan-chip-txt small { display: block; font-size: 10px; font-weight: 700; color: var(--dt-muted); line-height: 1.1; }
+.dt-fan-chip-txt strong {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-size: clamp(13px, 1.25vw, 15.5px);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.dt-fan-chip-txt strong em { font-style: normal; font-size: 9.5px; font-weight: 700; color: var(--dt-muted); }
+
+.dt-fan-pct {
+  font-size: 11px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 6px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--fc, #38bdf8) 16%, transparent);
+  color: var(--fc, #38bdf8);
+  flex: none;
+}
 
 /* ==================== AUTHENTIC CLASSIC HCH5 2.5D SVG STYLING ==================== */
 .hch-floor-shadow { fill: rgba(0, 0, 0, 0.34); }
@@ -1368,11 +1383,8 @@ export const DANTHERM_STUDIO_CSS = `
 
 /* ==================== RESPONSIVE BREAKPOINTS ==================== */
 @media (max-width: 1120px) {
-  .dt-geo-divider { display: none; }
-  .dt-callout-slot.is-top-left { flex: 0 0 42%; }
-  .dt-callout-slot.is-top-right { flex: 0 0 42%; }
-  .dt-callouts-bot { gap: 10px; }
-  .dt-readbacks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dt-callouts-top, .dt-callouts-bot { gap: 10px; }
+  .dt-fans-pair { grid-template-columns: 1fr; gap: 5px; }
   .dt-nav-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -1385,12 +1397,9 @@ export const DANTHERM_STUDIO_CSS = `
   .dt-tcard-pills { justify-content: flex-start; }
 }
 
-/* KEEP top (2) and bottom (3) callout cards ALWAYS side-by-side on horizontal rows so leader lines ALWAYS align! */
+/* KEEP top (3) and bottom (3) callout cards ALWAYS side-by-side on horizontal rows so leader lines ALWAYS align! */
 @media (max-width: 720px) {
-  .dt-callouts-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .dt-callouts-bot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .dt-callout-slot.is-top-left,
-  .dt-callout-slot.is-top-right { flex: none; }
+  .dt-callouts-top, .dt-callouts-bot { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .dt-tcard-head { flex-wrap: wrap; gap: 3px; }
   .dt-tcard-dir { display: none; }
 }
@@ -1406,13 +1415,18 @@ export const DANTHERM_STUDIO_CSS = `
   .dt-nav-ico svg { width: 16px; height: 16px; }
   .dt-nav-title { font-size: 13px; white-space: normal; }
   .dt-nav-val { font-size: 17px; flex-wrap: wrap; gap: 4px; }
-  .dt-readbacks { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .dt-tcard { padding: 8px 8px; border-radius: 12px; overflow: hidden; }
+  .dt-tcard { padding: 8px 7px; border-radius: 12px; overflow: hidden; }
   .dt-tcard-head { font-size: 9.5px; }
-  .dt-tcard-name { white-space: normal; line-height: 1.15; }
-  .dt-tcard-val { font-size: 16px; }
-  .dt-tcard-sub { font-size: 9.5px; }
-  .dt-tcard-pill { font-size: 9px; padding: 1px 5px; }
+  .dt-tcard-name { white-space: normal; flex-wrap: wrap; line-height: 1.15; gap: 3px; }
+  .dt-tcard-val { font-size: 15.5px; }
+  .dt-tcard-sub { font-size: 9px; }
+  .dt-tcard-pill { font-size: 8.5px; padding: 1px 4px; }
+  .dt-fan-chip { padding: 4px 5px; gap: 4px; flex-wrap: wrap; }
+  .dt-fan-spin-ico { width: 16px; height: 16px; }
+  .dt-fan-spin-ico svg { width: 12px; height: 12px; }
+  .dt-fan-chip-txt strong { font-size: 11px; }
+  .dt-fan-chip-txt strong em { display: none; }
+  .dt-fan-pct { font-size: 9px; padding: 1px 4px; margin-left: auto; }
   .dt-specials { grid-template-columns: 1fr; }
   .dt-mrow { grid-template-columns: 74px minmax(0, 1fr) 74px; }
   .dt-mbar { display: none; }

@@ -468,14 +468,20 @@ export function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
     <path class="hch-fog-route dt-route-bypass" d="${ROUTE_EXTRACT_BYPASS}" stroke="url(#${uid}-air-bypass)" stroke-width="24" opacity="0.18"/>
   </g>
 
-  <!-- ==================== 5. FIVE SYMMETRIC ARCHITECTURAL LEADER LINES TO COMPACT TOP & BOTTOM ROWS ==================== -->
+  <!-- ==================== 5. SIX SYMMETRIC ARCHITECTURAL LEADER LINES TO TOP (3) & BOTTOM (3) CARDS ==================== -->
   <g class="dt-leaders" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Top Left: Extract T3 (top edge y=80) -> Probe on upper-left extract duct (24,205) -->
+    <!-- Top Left (1/3): Extract T3 (top edge y=80) -> Probe on upper-left extract duct (24,205) -->
     <path d="M24,82 V205" stroke="#c084fc" stroke-width="2.6" stroke-dasharray="5 4" opacity="0.92"/>
     <circle cx="24" cy="84" r="4.2" fill="#c084fc"/>
     ${probeDot(24, 205, "#c084fc", "T3", 28, -32)}
 
-    <!-- Top Right: Outdoor T1 (top edge y=80) -> Probe on upper-right rear duct (986,194) -->
+    <!-- Top Center (2/3): Fans card (top edge y=80, x=630) -> Clean architectural elbow directly down to Supply/Extract fans (770,170) -->
+    <path d="M630,82 V106 L646,120 H756 L770,134 V170" stroke="#38bdf8" stroke-width="2.6" stroke-dasharray="5 4" opacity="0.92"/>
+    <circle cx="630" cy="84" r="4.2" fill="#38bdf8"/>
+    <circle cx="770" cy="170" r="8.5" fill="#38bdf8" opacity="0.24"/>
+    <circle cx="770" cy="170" r="4.2" fill="#38bdf8" stroke="#ffffff" stroke-width="1.5"/>
+
+    <!-- Top Right (3/3): Outdoor T1 (top edge y=80) -> Probe on upper-right rear duct (986,194) -->
     <path d="M986,82 V194" stroke="#38bdf8" stroke-width="2.6" stroke-dasharray="5 4" opacity="0.92"/>
     <circle cx="986" cy="84" r="4.2" fill="#38bdf8"/>
     ${probeDot(986, 194, "#38bdf8", "T1", -30, -30)}
