@@ -48,7 +48,7 @@ import {
 } from "./dantherm-studio-charts.js";
 import { DANTHERM_STUDIO_CSS } from "./dantherm-studio-style.js";
 
-const VERSION = "2.11.0";
+const VERSION = "2.12.0";
 const CARD_TAG = "ha-dantherm-studio-card";
 const STATS_CACHE = new Map();
 
@@ -144,6 +144,9 @@ class HaDanthermStudioCard extends HTMLElement {
     this._statsBusy = false;
     this._shellBuilt = false;
     this._fluid = null;
+    this._editMode = false;
+    this._lastSyncAt = 0;
+    this._syncTimer = null;
     this._ui = {
       activeTab: "unit", // "unit" | "heat" | "air" | "energy"
       usageMetric: "rec",
@@ -225,6 +228,16 @@ class HaDanthermStudioCard extends HTMLElement {
     return out;
   }
 
+  set editMode(val) {
+    const next = Boolean(val);
+    if (this._editMode === next) return;
+    this._editMode = next;
+  }
+
+  get editMode() {
+    return this._editMode;
+  }
+
   set hass(hass) {
     this._hass = hass;
     this._syncTheme();
@@ -236,9 +249,23 @@ class HaDanthermStudioCard extends HTMLElement {
     const sig = this._hassSig(hass);
     if (sig !== this._lastStateSig) {
       this._lastStateSig = sig;
-      this._syncAll();
+      const now = Date.now();
+      const minGap = this._editMode ? 1500 : 250;
+      const elapsed = now - this._lastSyncAt;
+      if (elapsed >= minGap || this._lastSyncAt === 0) {
+        clearTimeout(this._syncTimer);
+        this._syncTimer = null;
+        this._lastSyncAt = now;
+        this._syncAll();
+      } else if (!this._syncTimer) {
+        this._syncTimer = setTimeout(() => {
+          this._syncTimer = null;
+          this._lastSyncAt = Date.now();
+          if (this._hass && this._config && this.isConnected) this._syncAll();
+        }, minGap - elapsed);
+      }
     }
-    if (!this._statsBusy && Date.now() - this._statsAt > 480000) {
+    if (!this._editMode && !this._statsBusy && Date.now() - this._statsAt > 480000) {
       this._fetchStats();
     }
   }
@@ -249,6 +276,7 @@ class HaDanthermStudioCard extends HTMLElement {
     if (this._config && !this._shellBuilt) this._renderShell();
     if (this._hass && this._config) {
       this._lastStateSig = "";
+      this._lastSyncAt = Date.now();
       this._syncAll();
     }
   }
@@ -258,16 +286,18 @@ class HaDanthermStudioCard extends HTMLElement {
     window.removeEventListener("pointerup", this._boundPointerUp);
     clearTimeout(this._toastTimer);
     clearTimeout(this._xrayTimer);
+    clearTimeout(this._syncTimer);
+    this._syncTimer = null;
     this._fluid?.destroy();
     this._fluid = null;
   }
 
   getCardSize() {
-    return 18;
+    return 14;
   }
 
   getGridOptions() {
-    return { rows: "auto", columns: 12, min_columns: 6 };
+    return { rows: "auto", columns: "full" };
   }
 
   _hasSection(name) {
@@ -438,22 +468,34 @@ class HaDanthermStudioCard extends HTMLElement {
     this._shellBuilt = true;
   }
 
+  _setHtml(el, html) {
+    if (!el || el._dtHtml === html) return;
+    el._dtHtml = html;
+    el.innerHTML = html;
+  }
+
   _syncAll() {
     if (!this._hass || !this._config) return;
     this._snap = buildSnapshot(this._hass, this._config);
+    const active = this._ui.activeTab || "unit";
     this._patchHero();
     this._renderNavDeck();
-    this._syncActivePane();
-    this._patchUnitSvg();
-    this._renderControls();
-    this._renderThermostat();
-    this._renderAirPanel();
-    this._renderConditionPanel();
+    this._syncActivePane(true);
+    if (active === "unit") {
+      this._patchUnitSvg();
+      this._renderControls();
+    } else if (active === "heat") {
+      this._renderThermostat();
+    } else if (active === "air") {
+      this._renderAirPanel();
+    } else if (active === "energy") {
+      this._renderConditionPanel();
+    }
     this._renderCharts();
     if (this._ui.modal) this._renderModal();
   }
 
-  _syncActivePane() {
+  _syncActivePane(skipRender = false) {
     const active = this._ui.activeTab || "unit";
     for (const pane of this.shadowRoot.querySelectorAll("[data-pane]")) {
       pane.hidden = pane.dataset.pane !== active;
@@ -461,6 +503,20 @@ class HaDanthermStudioCard extends HTMLElement {
     if (this._fluid) {
       this._fluid._visible = active === "unit";
       this._fluid._syncRunning();
+    }
+    if (!skipRender && this._snap) {
+      if (active === "unit") {
+        this._patchUnitSvg();
+        this._renderControls();
+      } else if (active === "heat") {
+        this._renderThermostat();
+      } else if (active === "air") {
+        this._renderAirPanel();
+        this._renderCharts();
+      } else if (active === "energy") {
+        this._renderConditionPanel();
+        this._renderCharts();
+      }
     }
   }
 
@@ -552,9 +608,11 @@ class HaDanthermStudioCard extends HTMLElement {
       },
     ].filter(Boolean);
 
-    slot.innerHTML = cards
-      .map(
-        (c) => `
+    this._setHtml(
+      slot,
+      cards
+        .map(
+          (c) => `
       <button type="button" class="dt-nav-card${active === c.key ? " is-active" : ""}" data-act="switch-tab" data-val="${c.key}" style="--nav-c:${c.color}" aria-pressed="${active === c.key}">
         <div class="dt-nav-top">
           <span class="dt-nav-label">
@@ -567,8 +625,9 @@ class HaDanthermStudioCard extends HTMLElement {
         ${c.bar !== undefined && c.bar !== null ? `<div class="dt-nav-mini-bar"><i style="width:${c.bar.toFixed(1)}%"></i></div>` : ""}
         <div class="dt-nav-sub">${esc(c.sub)}</div>
       </button>`
-      )
-      .join("");
+        )
+        .join("")
+    );
   }
 
   _setLive(key, text) {
@@ -894,7 +953,9 @@ class HaDanthermStudioCard extends HTMLElement {
     // Top Left (1/3): Extract T3
     const ltSlot = this.shadowRoot.querySelector('[data-slot="ports_house_top"]');
     if (ltSlot) {
-      ltSlot.innerHTML = `
+      this._setHtml(
+        ltSlot,
+        `
         <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#c084fc" data-entity-slot="extract_temperature">
           <div class="dt-tcard-head">
             <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Udsugning · <b>T3</b></span>
@@ -910,46 +971,63 @@ class HaDanthermStudioCard extends HTMLElement {
               </div>
             </div>
           </div>
-        </div>`;
+        </div>`
+      );
     }
 
-    // Top Center (2/3): Animated Fan Speeds Card (Supply + Extract RPM & %) with leader line straight down to fans!
+    // Top Center (2/3): Animated Fan Speeds Card (DOM-stable so spinning impellers NEVER jump on RPM ticks!)
     const fanSlot = this.shadowRoot.querySelector('[data-slot="ports_fans_top"]');
     if (fanSlot) {
       const fanDur = s.running ? `${(2.0 / rate).toFixed(2)}s` : "0s";
-      const miniFanSvg = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c0-3.6 2.8-6.4 5.5-4.7 2.2 1.4.4 5.5-5.5 4.7zm0 0c3.6 0 6.4 2.8 4.7 5.5-1.4 2.2-5.5.4-4.7-5.5zm0 0c0 3.6-2.8 6.4-5.5 4.7-2.2-1.4-.4-5.5 5.5-4.7zm0 0c-3.6 0-6.4-2.8-4.7-5.5 1.4-2.2 5.5-.4 4.7 5.5z"/><circle cx="12" cy="12" r="2.2" fill="var(--dt-panel)"/></svg>`;
-      fanSlot.innerHTML = `
-        <div class="dt-tcard dt-fans-card${s.running ? "" : " is-stopped"}" style="--tc-accent:#38bdf8;--fan-dur:${fanDur}">
+      if (!fanSlot.querySelector(".dt-fans-card")) {
+        const miniFanSvg = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c0-3.6 2.8-6.4 5.5-4.7 2.2 1.4.4 5.5-5.5 4.7zm0 0c3.6 0 6.4 2.8 4.7 5.5-1.4 2.2-5.5.4-4.7-5.5zm0 0c0 3.6-2.8 6.4-5.5 4.7-2.2-1.4-.4-5.5 5.5-4.7zm0 0c-3.6 0-6.4-2.8-4.7-5.5 1.4-2.2 5.5-.4 4.7 5.5z"/><circle cx="12" cy="12" r="2.2" fill="var(--dt-panel)"/></svg>`;
+        fanSlot.innerHTML = `
+        <div class="dt-tcard dt-fans-card" style="--tc-accent:#38bdf8;--fan-dur:${fanDur}">
           <div class="dt-tcard-head">
             <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Ventilatorer</span>
-            <span class="dt-tcard-dir" data-entity-slot="supply_airflow">${Number.isFinite(s.fans.airflow) ? `${fmt(s.fans.airflow)} m³/h` : `Trin ${fmt(lvl)}`}</span>
+            <span class="dt-tcard-dir" data-entity-slot="supply_airflow" data-fan-live="flow">—</span>
           </div>
           <div class="dt-fans-pair">
             <div class="dt-fan-chip" style="--fc:#38bdf8" data-entity-slot="supply_fan_rpm">
               <span class="dt-fan-spin-ico is-cw">${miniFanSvg}</span>
               <div class="dt-fan-chip-txt">
                 <small>Tilluft</small>
-                <strong>${Number.isFinite(s.fans.supplyRpm) ? `${fmt(s.fans.supplyRpm)}` : "—"}<em>RPM</em></strong>
+                <strong><span data-fan-live="su_rpm">—</span><em>RPM</em></strong>
               </div>
-              <span class="dt-fan-pct">${Number.isFinite(s.fans.supplyPct) ? `${fmt(s.fans.supplyPct)}%` : "—"}</span>
+              <span class="dt-fan-pct" data-fan-live="su_pct">—</span>
             </div>
             <div class="dt-fan-chip" style="--fc:#c084fc" data-entity-slot="extract_fan_rpm">
               <span class="dt-fan-spin-ico is-ccw">${miniFanSvg}</span>
               <div class="dt-fan-chip-txt">
                 <small>Fraluft</small>
-                <strong>${Number.isFinite(s.fans.extractRpm) ? `${fmt(s.fans.extractRpm)}` : "—"}<em>RPM</em></strong>
+                <strong><span data-fan-live="ex_rpm">—</span><em>RPM</em></strong>
               </div>
-              <span class="dt-fan-pct">${Number.isFinite(s.fans.extractPct) ? `${fmt(s.fans.extractPct)}%` : "—"}</span>
+              <span class="dt-fan-pct" data-fan-live="ex_pct">—</span>
             </div>
           </div>
         </div>`;
+      }
+      const fCard = fanSlot.querySelector(".dt-fans-card");
+      fCard.classList.toggle("is-stopped", !s.running);
+      fCard.style.setProperty("--fan-dur", fanDur);
+      const setF = (k, v) => {
+        const el = fCard.querySelector(`[data-fan-live="${k}"]`);
+        if (el && el.textContent !== v) el.textContent = v;
+      };
+      setF("flow", Number.isFinite(s.fans.airflow) ? `${fmt(s.fans.airflow)} m³/h` : `Trin ${fmt(lvl)}`);
+      setF("su_rpm", Number.isFinite(s.fans.supplyRpm) ? `${fmt(s.fans.supplyRpm)}` : "—");
+      setF("su_pct", Number.isFinite(s.fans.supplyPct) ? `${fmt(s.fans.supplyPct)}%` : "—");
+      setF("ex_rpm", Number.isFinite(s.fans.extractRpm) ? `${fmt(s.fans.extractRpm)}` : "—");
+      setF("ex_pct", Number.isFinite(s.fans.extractPct) ? `${fmt(s.fans.extractPct)}%` : "—");
     }
 
     // Top Right (3/3): Outdoor T1
     const rtSlot = this.shadowRoot.querySelector('[data-slot="ports_out_top"]');
     if (rtSlot) {
       const eaqiTxt = EAQI_DA[s.air.eaqi] || s.air.eaqi || "";
-      rtSlot.innerHTML = `
+      this._setHtml(
+        rtSlot,
+        `
         <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#38bdf8" data-entity-slot="outdoor_temperature">
           <div class="dt-tcard-head">
             <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Udeluft · <b>T1</b></span>
@@ -965,7 +1043,8 @@ class HaDanthermStudioCard extends HTMLElement {
               </div>
             </div>
           </div>
-        </div>`;
+        </div>`
+      );
     }
 
     // Bottom Left (1/3): Supply AFTER coil T2AH (large card on horizontal row -> straight orange leader up!)
@@ -977,7 +1056,9 @@ class HaDanthermStudioCard extends HTMLElement {
         : simBypass
           ? "Bypass åben · direkte udeluft"
           : "Frisk luft ind i huset";
-      lbAfterSlot.innerHTML = `
+      this._setHtml(
+        lbAfterSlot,
+        `
         <div class="dt-tcard dt-tcard-wide" style="--tc-accent:${simBypass ? "#38bdf8" : "#f97316"}" data-entity-slot="supply_temperature">
           <div class="dt-tcard-head">
             <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Indblæsning · <b>${showAh ? "T2AH" : "T2"}</b></span>
@@ -993,7 +1074,8 @@ class HaDanthermStudioCard extends HTMLElement {
               </div>
             </div>
           </div>
-        </div>`;
+        </div>`
+      );
     }
 
     // Bottom Center (2/3): Supply BEFORE coil T2 (large card on horizontal row -> teal leader up!)
@@ -1001,8 +1083,10 @@ class HaDanthermStudioCard extends HTMLElement {
     if (lbBeforeSlot) {
       const showAh = this._config?.afterheat !== false;
       const hxLift = Number.isFinite(tBef) && Number.isFinite(tOut) ? Math.max(0, tBef - tOut) : NaN;
-      lbBeforeSlot.innerHTML = showAh
-        ? `
+      this._setHtml(
+        lbBeforeSlot,
+        showAh
+          ? `
         <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#14b8a6" data-entity-slot="afterheat_before">
           <div class="dt-tcard-head">
             <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Før eftervarme · <b>T2</b></span>
@@ -1019,13 +1103,16 @@ class HaDanthermStudioCard extends HTMLElement {
             </div>
           </div>
         </div>`
-        : "";
+          : ""
+      );
     }
 
     // Bottom Right (3/3): Exhaust T4 (large card on horizontal row -> straight indigo leader up!)
     const rbOutSlot = this.shadowRoot.querySelector('[data-slot="ports_out_bot"]');
     if (rbOutSlot) {
-      rbOutSlot.innerHTML = `
+      this._setHtml(
+        rbOutSlot,
+        `
         <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#818cf8" data-entity-slot="exhaust_temperature">
           <div class="dt-tcard-head">
             <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Afkast · <b>T4</b></span>
@@ -1041,7 +1128,8 @@ class HaDanthermStudioCard extends HTMLElement {
               </div>
             </div>
           </div>
-        </div>`;
+        </div>`
+      );
     }
   }
 
@@ -1061,146 +1149,180 @@ class HaDanthermStudioCard extends HTMLElement {
     const normalLevel = !isManual && hasEntity(this._hass, e.auto_normal) ? Math.round(c.autoNormal) : null;
     const effStep = Number.isFinite(c.effectiveLevel) ? Math.round(c.effectiveLevel) : null;
 
-    slot.innerHTML = `
-      <div class="dt-panel-head">
+    const statusTone = c.standbyActive ? "danger" : c.summary.tone || "normal";
+    const statusParts = [
+      c.summary.title,
+      c.summary.level !== null ? `Trin ${c.summary.level}` : c.summary.footer,
+    ].filter(Boolean);
+
+    const hasBypass = hasEntity(this._hass, e.bypass_control);
+    const hasCooling = hasEntity(this._hass, e.cooling_control) || hasCoolBtns;
+    const coolCardActive = s.bypass.open || c.coolActive || c.coolingEnabled;
+    const coolStatusBadge = c.coolActive
+      ? `${formatRemaining(c.coolRemaining)}`
+      : s.bypass.travel
+        ? "Arbejder…"
+        : s.bypass.open
+          ? "Åben"
+          : c.coolingEnabled
+            ? "Frikøling til"
+            : "Lukket";
+    const coolSubtitle = c.coolActive
+      ? "Aktiv køling med udeluft"
+      : s.afterheat.lock.locked
+        ? FROST_LOCK_BLOCKED
+        : s.bypass.travel
+          ? "Bypass-spjældet flytter sig"
+          : s.bypass.open
+            ? "Køler med udeluft uden om veksleren"
+            : "Genvinder varme · klar til køling";
+
+    const html = `
+      <div class="dt-panel-head dt-ctrl-head">
         <div>
-          <h3>Kommandobro</h3>
-          <p class="dt-panel-sub">Styr driftstilstand, trin og specialfunktioner direkte på anlægget.</p>
+          <h3>Styring &amp; Drift</h3>
+          <p class="dt-panel-sub">${esc(c.summary.reason || "Driftstilstand, luftskifte og specialtilstande")}</p>
         </div>
+        <span class="dt-ctrl-status" data-tone="${esc(statusTone)}">
+          <i class="dt-ctrl-dot"></i>
+          <span>${esc(statusParts.join(" · "))}</span>
+        </span>
       </div>
 
-      <div class="dt-decision-box" data-tone="${esc(c.summary.tone)}">
-        <div>
-          <div class="dt-decision-title">${esc(c.summary.title)}</div>
-          <div class="dt-decision-reason">${esc(c.summary.reason)}</div>
-        </div>
-        <span class="dt-decision-pill">${c.summary.level !== null ? `Trin ${c.summary.level}` : esc(c.summary.footer)}</span>
-      </div>
-
-      <div class="dt-ctrl-top-grid">
+      <div class="dt-ctrl-primary">
       ${hasEntity(this._hass, e.mode_control) ? `
-      <div class="dt-ctrl-block">
-        <div class="dt-ctrl-lbl"><span>Driftstilstand</span><em>${esc(MODE_LABELS[c.modeSelected] || c.modeSelected || "—")}</em></div>
-        <div class="dt-btn-row is-stretch">
+      <div class="dt-ctrl-group">
+        <div class="dt-ctrl-lbl">
+          <span>Driftstilstand</span>
+          <em>${esc(MODE_LABELS[c.modeSelected] || c.modeSelected || "—")}</em>
+        </div>
+        <div class="dt-seg-track">
           ${c.modeOptions
             .map((opt) => {
               const lbl = MODE_LABELS[opt] || opt;
-              return `<button type="button" class="dt-btn${c.modeSelected === opt ? " is-active" : ""}" data-act="mode" data-val="${esc(opt)}" ${busy ? "disabled" : ""}>${esc(lbl)}</button>`;
+              return `<button type="button" class="dt-seg-opt${c.modeSelected === opt ? " is-active" : ""}" data-act="mode" data-val="${esc(opt)}" ${busy ? "disabled" : ""}>${esc(lbl)}</button>`;
             })
             .join("")}
         </div>
       </div>` : ""}
 
       ${(hasEntity(this._hass, e.level_control) || hasEntity(this._hass, e.auto_normal)) ? `
-      <div class="dt-ctrl-block">
+      <div class="dt-ctrl-group">
         <div class="dt-ctrl-lbl">
           <span>${isManual ? "Ventilationstrin" : "Normaltrin (Auto)"}</span>
           <em>${c.standbyActive ? `Slukket${c.standbyRemaining > 0 ? ` · ${formatRemaining(c.standbyRemaining)}` : ""}` : effStep ? `Aktuelt trin ${effStep}` : "—"}</em>
         </div>
-        <div class="dt-btn-row is-stretch">
+        <div class="dt-seg-track is-steps">
           ${c.fanLevels
             .map((lvl) => {
               const active = !c.standbyActive && effStep === lvl;
               const isNorm = normalLevel === lvl && !active;
-              return `<button type="button" class="dt-btn${active ? " is-active" : ""}${isNorm ? " is-normal" : ""}" data-act="level" data-val="${lvl}" title="${isNorm ? "Valgt normaltrin" : `Trin ${lvl}`}" ${busy ? "disabled" : ""}>${lvl}</button>`;
+              return `<button type="button" class="dt-seg-opt is-num${active ? " is-active" : ""}${isNorm ? " is-normal" : ""}" data-act="level" data-val="${lvl}" title="${isNorm ? "Valgt normaltrin" : `Trin ${lvl}`}" ${busy ? "disabled" : ""}>${lvl}</button>`;
             })
             .join("")}
           ${hasEntity(this._hass, e.standby_control)
-            ? `<button type="button" class="dt-btn is-danger${c.standbyActive ? " is-active" : ""}" data-act="open-standby" ${busy ? "disabled" : ""}>OFF</button>`
+            ? `<span class="dt-seg-sep" aria-hidden="true"></span><button type="button" class="dt-seg-opt is-power${c.standbyActive ? " is-danger is-active" : ""}" data-act="open-standby" title="Sluk anlæg midlertidigt" ${busy ? "disabled" : ""}>${CARTOON_ICONS.power}<span>Sluk</span></button>`
             : ""}
         </div>
       </div>` : ""}
       </div>
 
-      <div class="dt-specials">
+      <div class="dt-ctrl-divider" aria-hidden="true"></div>
+
+      <div class="dt-modes-grid">
         ${boosts.length ? `
-        <div class="dt-special${c.boostRemaining > 0 ? " is-lit" : ""}">
-          <div class="dt-special-head">
-            <span class="dt-sp-ico">${CARTOON_ICONS.boost}</span>
-            <div>
+        <div class="dt-mode-card${c.boostRemaining > 0 ? " is-active is-warm" : ""}">
+          <div class="dt-mode-head">
+            <span class="dt-mode-ico">${CARTOON_ICONS.boost}</span>
+            <div class="dt-mode-meta">
               <strong>Hurtig Boost</strong>
-              <small>${c.boostRemaining > 0 ? `${formatRemaining(c.boostRemaining)} tilbage` : "Maks luftskifte"}</small>
+              <small>${c.boostRemaining > 0 ? "Kører med fuld kapacitet" : "Midlertidigt maksimalt luftskifte"}</small>
             </div>
+            <span class="dt-mode-pill">${c.boostRemaining > 0 ? esc(formatRemaining(c.boostRemaining)) : "Klar"}</span>
           </div>
-          <div class="dt-btn-row is-stretch">
+          <div class="dt-seg-track">
             ${c.boostRemaining > 0 && hasEntity(this._hass, e.boost_stop)
-              ? `<button type="button" class="dt-btn is-warm is-active" data-act="boost-stop" ${busy ? "disabled" : ""}>Stop boost</button>`
+              ? `<button type="button" class="dt-seg-opt is-active is-warm" data-act="boost-stop" ${busy ? "disabled" : ""}>Stop boost</button>`
               : boosts
-                  .map((m) => `<button type="button" class="dt-btn is-warm" data-act="boost" data-val="${m}" ${busy || c.fireplaceActive ? "disabled" : ""}>${m}m</button>`)
+                  .map((m) => `<button type="button" class="dt-seg-opt" data-act="boost" data-val="${m}" ${busy || c.fireplaceActive ? "disabled" : ""}>${m} min</button>`)
                   .join("")}
           </div>
         </div>` : ""}
 
-        ${hasEntity(this._hass, e.bypass_control) ? `
-        <div class="dt-special${s.bypass.open ? " is-lit-cool" : ""}">
-          <div class="dt-special-head">
-            <span class="dt-sp-ico">${CARTOON_ICONS.bypass}</span>
-            <div>
-              <strong>Bypass-spjæld</strong>
-              <small>${s.bypass.travel ? "Spjældet arbejder…" : s.bypass.open ? "Åben · køler med udeluft" : "Lukket · genvinder varme"}</small>
+        ${(hasBypass || hasCooling) ? `
+        <div class="dt-mode-card${coolCardActive ? " is-active is-cool" : ""}">
+          <div class="dt-mode-head">
+            <span class="dt-mode-ico">${CARTOON_ICONS.bypass}</span>
+            <div class="dt-mode-meta">
+              <strong>Bypass &amp; Frikøling</strong>
+              <small>${esc(coolSubtitle)}</small>
             </div>
+            <span class="dt-mode-pill">${esc(coolStatusBadge)}</span>
           </div>
-          <div class="dt-btn-row is-stretch">
-            <button type="button" class="dt-btn${s.bypass.control !== "on" ? " is-active" : ""}" data-act="bypass" data-val="off" ${busy || Boolean(s.bypass.travel) ? "disabled" : ""}>Auto</button>
-            <button type="button" class="dt-btn${s.bypass.control === "on" ? " is-active" : ""}" data-act="bypass" data-val="on" ${busy || Boolean(s.bypass.travel) || c.fireplaceActive ? "disabled" : ""}>Åbn</button>
+          <div class="dt-inline-stack">
+            ${hasBypass ? `
+            <div class="dt-inline-ctrl">
+              <span class="dt-inline-lbl">Spjæld</span>
+              <div class="dt-seg-track is-compact">
+                <button type="button" class="dt-seg-opt${s.bypass.control !== "on" ? " is-active" : ""}" data-act="bypass" data-val="off" ${busy || Boolean(s.bypass.travel) ? "disabled" : ""}>Auto</button>
+                <button type="button" class="dt-seg-opt${s.bypass.control === "on" ? " is-active is-cool" : ""}" data-act="bypass" data-val="on" ${busy || Boolean(s.bypass.travel) || c.fireplaceActive ? "disabled" : ""}>Åbn</button>
+              </div>
+            </div>` : ""}
+            ${hasCooling ? `
+            <div class="dt-inline-ctrl">
+              <span class="dt-inline-lbl">Frikøling</span>
+              <div class="dt-inline-actions">
+                ${hasEntity(this._hass, e.cooling_control) ? `
+                <div class="dt-seg-track is-compact">
+                  <button type="button" class="dt-seg-opt${!c.coolingEnabled ? " is-active" : ""}" data-act="cooling" data-val="off" ${busy ? "disabled" : ""}>Fra</button>
+                  <button type="button" class="dt-seg-opt${c.coolingEnabled ? " is-active is-cool" : ""}" data-act="cooling" data-val="on" ${busy ? "disabled" : ""}>Til</button>
+                </div>` : ""}
+                ${hasCoolBtns ? (c.coolActive && hasEntity(this._hass, e.cool_stop)
+                  ? `<button type="button" class="dt-action-chip is-danger" data-act="cool-stop" ${busy ? "disabled" : ""}>Stop køl</button>`
+                  : `<button type="button" class="dt-action-chip" data-act="open-cool" title="${coolAllBlocked ? FROST_LOCK_BLOCKED : "Start midlertidig køl"}" ${busy || coolAllBlocked ? "disabled" : ""}>Køl nu…</button>`) : ""}
+              </div>
+            </div>` : ""}
           </div>
         </div>` : ""}
 
         ${hasEntity(this._hass, e.fireplace_control) ? `
-        <div class="dt-special${c.fireplaceActive ? " is-lit" : ""}">
-          <div class="dt-special-head">
-            <span class="dt-sp-ico">${CARTOON_ICONS.fireplace}</span>
-            <div>
+        <div class="dt-mode-card${c.fireplaceActive ? " is-active is-warm" : ""}">
+          <div class="dt-mode-head">
+            <span class="dt-mode-ico">${CARTOON_ICONS.fireplace}</span>
+            <div class="dt-mode-meta">
               <strong>Pejsefunktion</strong>
-              <small>${c.fireplaceRemaining > 0 ? `${formatRemaining(c.fireplaceRemaining)} tilbage` : c.fireplaceAuto ? "Holdt af auto-signal" : "Skaber overtryk"}</small>
+              <small>${c.fireplaceAuto ? "Holdt aktiv af automatik-signal" : "Skaber let overtryk ved optænding"}</small>
             </div>
+            <span class="dt-mode-pill">${c.fireplaceRemaining > 0 ? esc(formatRemaining(c.fireplaceRemaining)) : c.fireplaceActive ? "Aktiv" : "Klar"}</span>
           </div>
-          <div class="dt-btn-row is-stretch">
+          <div class="dt-seg-track">
             ${c.fireplaceActive
-              ? `<button type="button" class="dt-btn is-warm is-active" data-act="fireplace" data-val="Slukket" ${busy ? "disabled" : ""}>Stop</button>`
-              : `<button type="button" class="dt-btn is-warm" data-act="fireplace" data-val="15 min" ${busy ? "disabled" : ""}>15 min</button><button type="button" class="dt-btn is-warm" data-act="fireplace" data-val="30 min" ${busy ? "disabled" : ""}>30 min</button>`}
+              ? `<button type="button" class="dt-seg-opt is-active is-warm" data-act="fireplace" data-val="Slukket" ${busy ? "disabled" : ""}>Stop pejsefunktion</button>`
+              : `<button type="button" class="dt-seg-opt" data-act="fireplace" data-val="15 min" ${busy ? "disabled" : ""}>15 min</button><button type="button" class="dt-seg-opt" data-act="fireplace" data-val="30 min" ${busy ? "disabled" : ""}>30 min</button>`}
           </div>
         </div>` : ""}
 
         ${hasEntity(this._hass, e.bonfire_control) ? `
-        <div class="dt-special${c.bonfireActive ? " is-lit" : ""}">
-          <div class="dt-special-head">
-            <span class="dt-sp-ico">${CARTOON_ICONS.bonfire}</span>
-            <div>
+        <div class="dt-mode-card${c.bonfireActive ? " is-active is-warm" : ""}">
+          <div class="dt-mode-head">
+            <span class="dt-mode-ico">${CARTOON_ICONS.bonfire}</span>
+            <div class="dt-mode-meta">
               <strong>Bål i haven</strong>
-              <small>${c.bonfireRemaining > 0 ? `${formatRemaining(c.bonfireRemaining)} tilbage` : "Min. ventilation mod røg"}</small>
+              <small>${c.bonfireActive ? "Dæmper friskluft mod røg udefra" : "Minimal indblæsning mod røg udefra"}</small>
             </div>
+            <span class="dt-mode-pill">${c.bonfireRemaining > 0 ? esc(formatRemaining(c.bonfireRemaining)) : "Klar"}</span>
           </div>
-          <div class="dt-btn-row is-stretch">
+          <div class="dt-seg-track">
             ${c.bonfireActive
-              ? `<button type="button" class="dt-btn is-warm is-active" data-act="bonfire" data-val="Slukket" ${busy ? "disabled" : ""}>Stop</button>`
+              ? `<button type="button" class="dt-seg-opt is-active is-warm" data-act="bonfire" data-val="Slukket" ${busy ? "disabled" : ""}>Stop bål-tilstand</button>`
               : BONFIRE_CHOICES.slice(0, 4)
-                  .map(([opt, lbl]) => `<button type="button" class="dt-btn" data-act="bonfire" data-val="${esc(opt)}" ${busy || c.fireplaceActive || c.standbyActive ? "disabled" : ""}>${lbl}</button>`)
+                  .map(([opt, lbl]) => `<button type="button" class="dt-seg-opt" data-act="bonfire" data-val="${esc(opt)}" ${busy || c.fireplaceActive || c.standbyActive ? "disabled" : ""}>${lbl}</button>`)
                   .join("")}
-          </div>
-        </div>` : ""}
-
-        ${(hasEntity(this._hass, e.cooling_control) || hasCoolBtns) ? `
-        <div class="dt-special${c.coolActive || c.coolingEnabled ? " is-lit-cool" : ""}" style="grid-column: 1 / -1">
-          <div class="dt-special-head">
-            <span class="dt-sp-ico">${CARTOON_ICONS.cool}</span>
-            <div>
-              <strong>Frikøling &amp; Aktiv Køl</strong>
-              <small>${c.coolActive ? `Aktiv køl · ${formatRemaining(c.coolRemaining)} tilbage` : s.afterheat.lock.locked ? FROST_LOCK_BLOCKED : c.coolingState || (c.coolingEnabled ? "Frikøling er aktiveret" : "Frikøling er slået fra")}</small>
-            </div>
-          </div>
-          <div class="dt-btn-row is-stretch">
-            ${hasEntity(this._hass, e.cooling_control) ? `
-              <button type="button" class="dt-btn${c.coolingEnabled ? " is-active" : ""}" data-act="cooling" data-val="on" ${busy ? "disabled" : ""}>Frikøling Til</button>
-              <button type="button" class="dt-btn${!c.coolingEnabled ? " is-active" : ""}" data-act="cooling" data-val="off" ${busy ? "disabled" : ""}>Fra</button>
-            ` : ""}
-            ${hasCoolBtns ? (c.coolActive && hasEntity(this._hass, e.cool_stop)
-              ? `<button type="button" class="dt-btn is-danger is-active" data-act="cool-stop" ${busy ? "disabled" : ""}>Stop køl</button>`
-              : `<button type="button" class="dt-btn" data-act="open-cool" title="${coolAllBlocked ? FROST_LOCK_BLOCKED : "Start midlertidig køl"}" ${busy || coolAllBlocked ? "disabled" : ""}>Køl nu…</button>`) : ""}
           </div>
         </div>` : ""}
       </div>
     `;
+    this._setHtml(slot, html);
   }
 
   /** Render the interactive Afterheat Thermostat & Water/T2 telemetry panel. */
@@ -1249,7 +1371,7 @@ class HaDanthermStudioCard extends HTMLElement {
     const hp = s.recovery.heatPrice;
     const ep = s.recovery.elPrice;
 
-    slot.innerHTML = `
+    const html = `
       <div class="dt-panel-head">
         <div>
           <h3>Eftervarme &amp; Vandkreds</h3>
@@ -1336,6 +1458,7 @@ class HaDanthermStudioCard extends HTMLElement {
       </div>
       </div>
     `;
+    this._setHtml(slot, html);
   }
 
   /** Render the Air Quality panel (CO2, Humidity, PM2.5 + 48h sparklines). */
@@ -1357,7 +1480,7 @@ class HaDanthermStudioCard extends HTMLElement {
     const pmPct = clamp((a.pm25 / 50) * 100, 0, 100) || 0;
     const pmMark = clamp((15 / 50) * 100, 0, 100);
 
-    slot.innerHTML = `
+    const html = `
       <div class="dt-panel-head">
         <div>
           <h3>Luften i huset</h3>
@@ -1399,6 +1522,7 @@ class HaDanthermStudioCard extends HTMLElement {
         </div>` : ""}
       </div>
     `;
+    this._setHtml(slot, html);
   }
 
   /** Render the Condition & Health tiles (including all configured `extra` items). */
@@ -1463,7 +1587,9 @@ class HaDanthermStudioCard extends HTMLElement {
       return;
     }
     slot.hidden = false;
-    slot.innerHTML = `
+    this._setHtml(
+      slot,
+      `
       <div class="dt-panel-head">
         <div>
           <h3>Anlæggets tilstand &amp; helbred</h3>
@@ -1480,25 +1606,31 @@ class HaDanthermStudioCard extends HTMLElement {
           </div>`
           )
           .join("")}
-      </div>`;
+      </div>`
+    );
   }
 
   /** Render statistics-backed charts into their dedicated slots (never touches the live SVG!). */
   _renderCharts() {
     const s = this._snap;
     if (!s) return;
+    const active = this._ui.activeTab || "unit";
 
     const skySlot = this.shadowRoot.querySelector('[data-slot="skyline"]');
-    if (skySlot) skySlot.innerHTML = renderHeroSkyline(this._stats?.days);
+    if (skySlot) this._setHtml(skySlot, renderHeroSkyline(this._stats?.days));
 
-    const usageSlot = this.shadowRoot.querySelector('[data-slot="usage"]');
-    if (usageSlot) usageSlot.innerHTML = renderUsagePanel(this._stats, s, this._ui);
+    if (active === "energy") {
+      const usageSlot = this.shadowRoot.querySelector('[data-slot="usage"]');
+      if (usageSlot) this._setHtml(usageSlot, renderUsagePanel(this._stats, s, this._ui));
 
-    const tempsSlot = this.shadowRoot.querySelector('[data-slot="temps_panel"]');
-    if (tempsSlot) tempsSlot.innerHTML = renderTempsChart(this._stats?.temps, s.temps);
+      const monthsSlot = this.shadowRoot.querySelector('[data-slot="months_panel"]');
+      if (monthsSlot) this._setHtml(monthsSlot, renderMonthsPanel(this._stats?.months, s.recovery.heatPrice, s.recovery.elPrice));
+    }
 
-    const monthsSlot = this.shadowRoot.querySelector('[data-slot="months_panel"]');
-    if (monthsSlot) monthsSlot.innerHTML = renderMonthsPanel(this._stats?.months, s.recovery.heatPrice, s.recovery.elPrice);
+    if (active === "air") {
+      const tempsSlot = this.shadowRoot.querySelector('[data-slot="temps_panel"]');
+      if (tempsSlot) this._setHtml(tempsSlot, renderTempsChart(this._stats?.temps, s.temps));
+    }
   }
 
   _renderModal() {

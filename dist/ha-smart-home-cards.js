@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.496 */
+/* MRDonnii Smart Home Cards v0.5.497 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -109194,11 +109194,12 @@ var CARTOON_ICONS = {
   heat: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4c4 5 7 8 7 13a7 7 0 11-14 0c0-3 2-6 4-8 0 2 1.5 3.5 3 3.5-.5-2.5 0-5.5 0-8.5z"/></svg>`,
   air: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h13a3 3 0 10-3-3"/><path d="M4 16h17a3 3 0 11-3 3"/><path d="M4 21h9a2.5 2.5 0 11-2.5 2.5"/></svg>`,
   energy: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3L6 16h7l-2 9 11-13h-7l2-9z"/></svg>`,
-  boost: `<svg viewBox="0 0 28 28" fill="none" stroke="#fbbf24" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3L6 16h8l-2 9 10-13h-8l2-9z"/></svg>`,
-  bypass: `<svg viewBox="0 0 28 28" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h7c3 0 5-3 7-6s4-4 6-4"/><path d="M20 5l4 4-4 4"/><circle cx="11" cy="19" r="2.6"/></svg>`,
-  fireplace: `<svg viewBox="0 0 28 28" fill="none" stroke="#fb923c" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4c4 5 7 8 7 13a7 7 0 11-14 0c0-3 2-6 4-8 0 2 1.5 3.5 3 3.5-.5-2.5 0-5.5 0-8.5z"/></svg>`,
-  bonfire: `<svg viewBox="0 0 28 28" fill="none" stroke="#f59e0b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 23l16-4M6 19l16 4"/><path d="M14 5c3.5 4.5 5.5 7 5.5 10.5a5.5 5.5 0 11-11 0C8.5 12 10.5 9.5 14 5z"/></svg>`,
-  cool: `<svg viewBox="0 0 28 28" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4v20M4 14h20M7 7l14 14M21 7L7 21"/></svg>`,
+  boost: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3L6 16h8l-2 9 10-13h-8l2-9z"/></svg>`,
+  bypass: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19h7c3 0 5-3 7-6s4-4 6-4"/><path d="M20 5l4 4-4 4"/><circle cx="11" cy="19" r="2.6"/></svg>`,
+  fireplace: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4c4 5 7 8 7 13a7 7 0 11-14 0c0-3 2-6 4-8 0 2 1.5 3.5 3 3.5-.5-2.5 0-5.5 0-8.5z"/></svg>`,
+  bonfire: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 23l16-4M6 19l16 4"/><path d="M14 5c3.5 4.5 5.5 7 5.5 10.5a5.5 5.5 0 11-11 0C8.5 12 10.5 9.5 14 5z"/></svg>`,
+  cool: `<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4v20M4 14h20M7 7l14 14M21 7L7 21"/></svg>`,
+  power: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v8"/><path d="M18.36 6.64a9 9 0 11-12.73 0"/></svg>`,
   filter: `<svg viewBox="0 0 28 28" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="18" height="18" rx="4"/><path d="M8 10l3 8 3-8 3 8 3-8"/></svg>`,
   co2: `<svg viewBox="0 0 28 28" fill="none" stroke="#4ade80" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20h13a4.5 4.5 0 00.5-9 6 6 0 00-11.5-1.5A4.5 4.5 0 008 20z"/></svg>`,
   drop: `<svg viewBox="0 0 28 28" fill="none" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4c4.5 6 7.5 10 7.5 13.5a7.5 7.5 0 11-15 0C6.5 14 9.5 10 14 4z"/></svg>`,
@@ -109835,19 +109836,26 @@ function renderMonthsPanel(months, heatPrice, elPrice) {
 var DANTHERM_STUDIO_CSS = `
 :host {
   display: block;
+  contain: layout style;
+  overflow-anchor: none;
   font-family: var(--primary-font-family, "Plus Jakarta Sans", system-ui, -apple-system, sans-serif);
   --dt-text: var(--primary-text-color, #f1f5f9);
   --dt-muted: var(--secondary-text-color, #94a3b8);
   --dt-panel: color-mix(in srgb, var(--ha-card-background, var(--card-background-color, #131b2c)) 96%, #0b1120);
-  --dt-panel-soft: rgba(255, 255, 255, 0.038);
-  --dt-panel-hover: rgba(255, 255, 255, 0.065);
-  --dt-border: rgba(255, 255, 255, 0.09);
+  --dt-panel-soft: rgba(255, 255, 255, 0.032);
+  --dt-panel-hover: rgba(255, 255, 255, 0.058);
+  --dt-border: rgba(255, 255, 255, 0.085);
   --dt-border-hi: rgba(255, 255, 255, 0.16);
-  --dt-hairline: rgba(255, 255, 255, 0.1);
-  --dt-hairline-hi: rgba(255, 255, 255, 0.2);
-  --dt-shadow: 0 18px 40px -22px rgba(2, 6, 23, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --dt-btn-bg: rgba(255, 255, 255, 0.055);
-  --dt-btn-hover: rgba(255, 255, 255, 0.11);
+  --dt-hairline: rgba(255, 255, 255, 0.08);
+  --dt-hairline-hi: rgba(255, 255, 255, 0.18);
+  --dt-shadow: 0 14px 34px -22px rgba(2, 6, 23, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --dt-btn-bg: rgba(255, 255, 255, 0.05);
+  --dt-btn-hover: rgba(255, 255, 255, 0.095);
+  --dt-track: rgba(2, 6, 23, 0.34);
+  --dt-track-border: rgba(255, 255, 255, 0.065);
+  --dt-seg-active-bg: rgba(255, 255, 255, 0.115);
+  --dt-seg-active-border: rgba(255, 255, 255, 0.18);
+  --dt-seg-active-shadow: 0 2px 8px -2px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   --dt-cap-top: #323f54;
   --dt-cap-mid: #1f293c;
   --dt-cap-bot: #141c2c;
@@ -109886,6 +109894,11 @@ var DANTHERM_STUDIO_CSS = `
   --dt-shadow: 0 12px 32px -18px rgba(15, 23, 42, 0.16), 0 1px 2px rgba(15, 23, 42, 0.05);
   --dt-btn-bg: #f1f5f9;
   --dt-btn-hover: #e2e8f0;
+  --dt-track: rgba(15, 23, 42, 0.055);
+  --dt-track-border: rgba(15, 23, 42, 0.075);
+  --dt-seg-active-bg: #ffffff;
+  --dt-seg-active-border: rgba(15, 23, 42, 0.12);
+  --dt-seg-active-shadow: 0 1px 4px rgba(15, 23, 42, 0.1), 0 0 1px rgba(15, 23, 42, 0.08);
   --dt-cap-top: #f1f5f9;
   --dt-cap-mid: #e2e8f0;
   --dt-cap-bot: #cbd5e1;
@@ -109907,6 +109920,7 @@ var DANTHERM_STUDIO_CSS = `
   display: grid;
   gap: 16px;
   position: relative;
+  overflow-anchor: none;
 }
 
 /* ==================== EXCLUSIVE GLASS PANELS (ZERO LEFT ACCENT) ==================== */
@@ -110112,19 +110126,17 @@ var DANTHERM_STUDIO_CSS = `
 }
 
 .dt-nav-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   border-color: var(--dt-border-hi);
-  background: color-mix(in srgb, var(--dt-panel) 94%, var(--nav-c, #38bdf8));
+  background: color-mix(in srgb, var(--dt-panel) 96%, var(--dt-text));
 }
 
 .dt-nav-card.is-active {
-  border-color: color-mix(in srgb, var(--nav-c, #38bdf8) 68%, transparent);
-  background:
-    radial-gradient(240px 120px at 100% 0%, color-mix(in srgb, var(--nav-c, #38bdf8) 18%, transparent), transparent 72%),
-    var(--dt-panel);
+  border-color: color-mix(in srgb, var(--nav-c, #38bdf8) 46%, var(--dt-border-hi));
+  background: color-mix(in srgb, var(--dt-panel) 95%, var(--nav-c, #38bdf8));
   box-shadow:
-    0 14px 32px -16px color-mix(in srgb, var(--nav-c, #38bdf8) 45%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, var(--nav-c, #38bdf8) 38%, transparent);
+    0 10px 26px -18px rgba(2, 6, 23, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .dt-nav-top {
@@ -110250,24 +110262,41 @@ var DANTHERM_STUDIO_CSS = `
 }
 .dt-sim-badge[hidden] { display: none; }
 
-.dt-stage-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.dt-stage-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--dt-track);
+  border: 1px solid var(--dt-track-border);
+}
 
 .dt-tool-btn {
   appearance: none;
   font: inherit;
   font-size: 12px;
-  font-weight: 700;
-  color: var(--dt-text);
-  background: var(--dt-panel-soft);
-  border: 1px solid var(--dt-border);
-  border-radius: 999px;
-  padding: 6px 12px;
+  font-weight: 650;
+  color: var(--dt-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 5px 11px;
   cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
 }
-.dt-tool-btn:hover { background: var(--dt-btn-hover); border-color: var(--dt-border-hi); }
-.dt-tool-btn.is-on { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border-color: rgba(56, 189, 248, 0.48); }
-.dt-tool-btn.is-sim { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border-color: rgba(245, 158, 11, 0.5); }
+.dt-tool-btn:hover { color: var(--dt-text); background: var(--dt-btn-bg); }
+.dt-tool-btn.is-on {
+  background: var(--dt-seg-active-bg);
+  color: var(--dt-text);
+  border-color: var(--dt-seg-active-border);
+  box-shadow: var(--dt-seg-active-shadow);
+}
+.dt-tool-btn.is-sim {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.36);
+}
 
 .dt-alert-strip {
   display: flex;
@@ -110291,6 +110320,7 @@ var DANTHERM_STUDIO_CSS = `
   display: flex;
   flex-direction: column;
   width: 100%;
+  contain: layout style;
 }
 
 /* Symmetric 3-column top card row (T3 | Animated Fans | T1) matching the 3-column bottom row 1:1! */
@@ -110747,57 +110777,335 @@ var DANTHERM_STUDIO_CSS = `
 .dt-heat-aura { opacity: var(--dt-heat-glow); transition: opacity 0.7s ease; }
 .dt-stage:not(.is-frost-lock) .dt-frost-shield rect { fill: rgba(51, 65, 85, 0.88); }
 
-/* ==================== 4. COMMAND BRIDGE & AFTERHEAT THERMOSTAT ==================== */
-.dt-decision-box {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  background: var(--dt-panel-soft);
-  border: 1px solid var(--dt-border);
-  margin-bottom: 16px;
+/* ==================== 4. MODERN ARCHITECTURAL CONTROLS & THERMOSTAT ==================== */
+.dt-ctrl-head {
+  align-items: center;
+  margin-bottom: 18px;
 }
-.dt-decision-box[data-tone="boost"] { background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.28); }
-.dt-decision-box[data-tone="fireplace"] { background: rgba(249, 115, 22, 0.12); border-color: rgba(249, 115, 22, 0.3); }
-.dt-decision-box[data-tone="cool"] { background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.3); }
 
-.dt-decision-title { font-size: 15px; font-weight: 800; }
-.dt-decision-reason { font-size: 12.5px; color: var(--dt-muted); margin-top: 3px; line-height: 1.4; }
-.dt-decision-pill {
-  flex: none;
-  padding: 5px 12px;
+.dt-ctrl-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
   border-radius: 999px;
-  font-size: 12px;
-  font-weight: 750;
-  background: var(--dt-btn-bg);
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--dt-text);
+  background: var(--dt-panel-soft);
   border: 1px solid var(--dt-border);
   white-space: nowrap;
 }
+.dt-ctrl-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dt-good);
+  flex: none;
+}
+.dt-ctrl-status[data-tone="boost"] .dt-ctrl-dot { background: #f59e0b; }
+.dt-ctrl-status[data-tone="fireplace"] .dt-ctrl-dot { background: #ea580c; }
+.dt-ctrl-status[data-tone="cool"] .dt-ctrl-dot { background: #38bdf8; }
+.dt-ctrl-status[data-tone="danger"] .dt-ctrl-dot { background: #ef4444; }
+.dt-ctrl-status[data-tone="boost"] { border-color: rgba(245, 158, 11, 0.28); background: rgba(245, 158, 11, 0.08); }
+.dt-ctrl-status[data-tone="fireplace"] { border-color: rgba(234, 88, 12, 0.3); background: rgba(234, 88, 12, 0.08); }
+.dt-ctrl-status[data-tone="cool"] { border-color: rgba(56, 189, 248, 0.28); background: rgba(56, 189, 248, 0.08); }
+.dt-ctrl-status[data-tone="danger"] { border-color: rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.08); }
 
-.dt-ctrl-top-grid {
+.dt-ctrl-primary {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: 18px;
+}
+
+.dt-ctrl-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
 }
 
 .dt-ctrl-lbl {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
   font-size: 12px;
-  font-weight: 750;
+  font-weight: 700;
   color: var(--dt-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.02em;
 }
-.dt-ctrl-lbl em { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--dt-text); font-weight: 750; }
+.dt-ctrl-lbl em {
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--dt-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 
-/* Sleek Luxury Buttons */
+/* Tactile Architectural Segmented Control Track */
+.dt-seg-track {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--dt-track);
+  border: 1px solid var(--dt-track-border);
+}
+.dt-seg-track.is-compact {
+  padding: 3px;
+  border-radius: 11px;
+  gap: 3px;
+}
+
+.dt-seg-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--dt-hairline-hi);
+  margin: 0 2px;
+  flex: none;
+}
+
+.dt-seg-opt {
+  appearance: none;
+  flex: 1 1 0;
+  min-width: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--dt-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 9px 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  line-height: 1.1;
+  position: relative;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.1s ease;
+}
+.dt-seg-track.is-compact .dt-seg-opt {
+  padding: 6px 12px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.dt-seg-opt.is-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  padding: 9px 4px;
+}
+.dt-seg-opt.is-power {
+  flex: 0 0 auto;
+  padding: 9px 12px;
+  font-size: 12.5px;
+}
+.dt-seg-opt.is-power svg { width: 14px; height: 14px; flex: none; }
+
+.dt-seg-opt:hover:not(:disabled):not(.is-active) {
+  color: var(--dt-text);
+  background: var(--dt-btn-bg);
+}
+.dt-seg-opt:active:not(:disabled) { transform: scale(0.985); }
+.dt-seg-opt:disabled { opacity: 0.38; cursor: not-allowed; }
+
+.dt-seg-opt.is-active {
+  color: var(--dt-text);
+  font-weight: 750;
+  background: var(--dt-seg-active-bg);
+  border-color: var(--dt-seg-active-border);
+  box-shadow: var(--dt-seg-active-shadow);
+}
+.dt-seg-opt.is-active.is-warm {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.38);
+  color: var(--dt-text);
+}
+.dt-seg-opt.is-active.is-cool {
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.38);
+  color: var(--dt-text);
+}
+.dt-seg-opt.is-active.is-danger {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.42);
+  color: #fca5a5;
+}
+:host([data-theme="light"]) .dt-seg-opt.is-active.is-danger { color: #b91c1c; }
+
+.dt-seg-opt.is-normal::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--dt-good);
+}
+
+.dt-ctrl-divider {
+  height: 1px;
+  background: var(--dt-hairline);
+  margin: 18px 0;
+}
+
+/* Symmetric 2x2 Function Grid */
+.dt-modes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.dt-mode-card {
+  padding: 15px 16px;
+  border-radius: 18px;
+  background: var(--dt-panel-soft);
+  border: 1px solid var(--dt-border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 13px;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
+}
+.dt-mode-card.is-active.is-warm {
+  border-color: rgba(245, 158, 11, 0.34);
+  background: rgba(245, 158, 11, 0.05);
+}
+.dt-mode-card.is-active.is-cool {
+  border-color: rgba(56, 189, 248, 0.34);
+  background: rgba(56, 189, 248, 0.05);
+}
+
+.dt-mode-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.dt-mode-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--dt-btn-bg);
+  border: 1px solid var(--dt-border);
+  color: var(--dt-muted);
+  display: grid;
+  place-items: center;
+  flex: none;
+  transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+.dt-mode-ico svg { width: 18px; height: 18px; }
+.dt-mode-card.is-active.is-warm .dt-mode-ico {
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.3);
+}
+.dt-mode-card.is-active.is-cool .dt-mode-ico {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+.dt-mode-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.dt-mode-meta strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  color: var(--dt-text);
+}
+.dt-mode-meta small {
+  display: block;
+  font-size: 12px;
+  color: var(--dt-muted);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dt-mode-pill {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dt-muted);
+  background: var(--dt-btn-bg);
+  border: 1px solid var(--dt-border);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dt-mode-card.is-active.is-warm .dt-mode-pill {
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.3);
+}
+.dt-mode-card.is-active.is-cool .dt-mode-pill {
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+/* Inline Sub-Controls inside Bypass & Frik\xF8ling Card (single crisp row on desktop, wraps cleanly on narrow screens) */
+.dt-inline-stack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.dt-inline-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dt-inline-lbl {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--dt-muted);
+  white-space: nowrap;
+}
+.dt-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dt-action-chip {
+  appearance: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--dt-text);
+  background: var(--dt-btn-bg);
+  border: 1px solid var(--dt-border);
+  border-radius: 10px;
+  padding: 7px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+.dt-action-chip:hover:not(:disabled) { background: var(--dt-btn-hover); border-color: var(--dt-border-hi); }
+.dt-action-chip:active:not(:disabled) { transform: scale(0.98); }
+.dt-action-chip:disabled { opacity: 0.38; cursor: not-allowed; }
+.dt-action-chip.is-danger {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.38);
+  color: #fca5a5;
+}
+
+/* Clean Standard Buttons (used in Thermostat & Modals) */
 .dt-btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .dt-btn-row.is-stretch > button { flex: 1 1 0; min-width: 40px; }
 
@@ -110805,12 +111113,12 @@ var DANTHERM_STUDIO_CSS = `
   appearance: none;
   font: inherit;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 650;
   color: var(--dt-text);
   background: var(--dt-btn-bg);
   border: 1px solid var(--dt-border);
   border-radius: 12px;
-  padding: 9px 12px;
+  padding: 9px 14px;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
   display: inline-flex;
@@ -110822,70 +111130,24 @@ var DANTHERM_STUDIO_CSS = `
 }
 .dt-btn:hover:not(:disabled) { background: var(--dt-btn-hover); border-color: var(--dt-border-hi); }
 .dt-btn:active:not(:disabled) { transform: scale(0.98); }
-.dt-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.dt-btn:disabled { opacity: 0.38; cursor: not-allowed; }
 
 .dt-btn.is-active {
-  background: rgba(56, 189, 248, 0.2);
-  border-color: rgba(56, 189, 248, 0.55);
+  background: var(--dt-seg-active-bg);
+  border-color: var(--dt-seg-active-border);
   color: var(--dt-text);
-  box-shadow: 0 0 18px -8px rgba(56, 189, 248, 0.75);
+  box-shadow: var(--dt-seg-active-shadow);
 }
 .dt-btn.is-warm.is-active {
-  background: rgba(249, 115, 22, 0.22);
-  border-color: rgba(249, 115, 22, 0.55);
-  box-shadow: 0 0 18px -8px rgba(249, 115, 22, 0.75);
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.4);
 }
 .dt-btn.is-green.is-active {
-  background: rgba(34, 197, 94, 0.22);
-  border-color: rgba(34, 197, 94, 0.55);
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.42);
 }
-.dt-btn.is-danger { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.28); }
-.dt-btn.is-danger.is-active { background: rgba(239, 68, 68, 0.28); border-color: rgba(239, 68, 68, 0.65); }
-.dt-btn.is-normal::after {
-  content: "";
-  position: absolute;
-  bottom: 4px;
-  left: 50%;
-  width: 5px;
-  height: 5px;
-  margin-left: -2.5px;
-  border-radius: 50%;
-  background: #22c55e;
-}
-
-.dt-specials {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 10px;
-}
-
-.dt-special {
-  padding: 13px 14px;
-  border-radius: 16px;
-  background: var(--dt-panel-soft);
-  border: 1px solid var(--dt-border);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.dt-special.is-lit { border-color: rgba(249, 115, 22, 0.48); background: rgba(249, 115, 22, 0.06); }
-.dt-special.is-lit-cool { border-color: rgba(56, 189, 248, 0.48); background: rgba(56, 189, 248, 0.06); }
-
-.dt-special-head { display: flex; align-items: center; gap: 10px; }
-.dt-special-head .dt-sp-ico {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: var(--dt-btn-bg);
-  border: 1px solid var(--dt-border);
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.dt-special-head .dt-sp-ico svg { width: 18px; height: 18px; }
-.dt-special-head strong { display: block; font-size: 13.5px; font-weight: 750; }
-.dt-special-head small { display: block; font-size: 11.5px; color: var(--dt-muted); }
-.dt-special .dt-btn { padding: 7px 8px; font-size: 12px; border-radius: 10px; }
+.dt-btn.is-danger { background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.24); }
+.dt-btn.is-danger.is-active { background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.48); }
 
 /* Afterheat Dedicated Split View */
 .dt-heat-split {
@@ -111178,18 +111440,19 @@ var DANTHERM_STUDIO_CSS = `
   transform: translateX(-50%) translateY(16px);
   background: #0f172a;
   color: #f8fafc;
-  border: 1px solid rgba(56, 189, 248, 0.45);
+  border: 1px solid var(--dt-border-hi);
   border-radius: 999px;
   padding: 10px 18px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 650;
   box-shadow: 0 14px 36px rgba(2, 6, 23, 0.55);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
   z-index: 10000;
 }
-.dt-toast.is-show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.dt-toast.is-show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
 
 /* ==================== SILKY KEYFRAMES ==================== */
 @keyframes dtSpin { to { transform: rotate(360deg); } }
@@ -111221,10 +111484,14 @@ var DANTHERM_STUDIO_CSS = `
 @media (max-width: 900px) {
   .dt-hero-top { grid-template-columns: 1fr auto; }
   .dt-skyline-box { grid-column: 1 / -1; order: 3; }
-  .dt-ctrl-top-grid, .dt-heat-split, .dt-dual-grid { grid-template-columns: 1fr; }
+  .dt-ctrl-primary, .dt-heat-split, .dt-dual-grid { grid-template-columns: 1fr; }
   .dt-tcard-body { flex-direction: column; align-items: flex-start; gap: 5px; }
   .dt-tcard-meta { align-items: flex-start; text-align: left; }
   .dt-tcard-pills { justify-content: flex-start; }
+}
+
+@media (max-width: 780px) {
+  .dt-modes-grid { grid-template-columns: 1fr; }
 }
 
 /* KEEP top (3) and bottom (3) callout cards ALWAYS side-by-side on horizontal rows so leader lines ALWAYS align! */
@@ -111257,14 +111524,19 @@ var DANTHERM_STUDIO_CSS = `
   .dt-fan-chip-txt strong { font-size: 11px; }
   .dt-fan-chip-txt strong em { display: none; }
   .dt-fan-pct { font-size: 9px; padding: 1px 4px; margin-left: auto; }
-  .dt-specials { grid-template-columns: 1fr; }
+  .dt-stage-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+  .dt-tool-btn { padding: 6px 4px; font-size: 10.5px; text-align: center; white-space: nowrap; }
+  .dt-seg-opt.is-power span { display: none; }
+  .dt-seg-opt.is-power { padding: 9px 10px; }
+  .dt-inline-stack { flex-direction: column; align-items: stretch; gap: 8px; }
+  .dt-inline-ctrl { justify-content: space-between; flex-wrap: wrap; gap: 6px; }
   .dt-mrow { grid-template-columns: 74px minmax(0, 1fr) 74px; }
   .dt-mbar { display: none; }
 }
 `;
 
 // src/cards/ha-dantherm-studio-card/ha-dantherm-studio-card.js
-var VERSION69 = "2.11.0";
+var VERSION69 = "2.12.0";
 var CARD_TAG9 = "ha-dantherm-studio-card";
 var STATS_CACHE = /* @__PURE__ */ new Map();
 var EAQI_DA = {
@@ -111350,6 +111622,9 @@ var HaDanthermStudioCard = class extends HTMLElement {
     this._statsBusy = false;
     this._shellBuilt = false;
     this._fluid = null;
+    this._editMode = false;
+    this._lastSyncAt = 0;
+    this._syncTimer = null;
     this._ui = {
       activeTab: "unit",
       // "unit" | "heat" | "air" | "energy"
@@ -111430,6 +111705,14 @@ var HaDanthermStudioCard = class extends HTMLElement {
     }
     return out;
   }
+  set editMode(val) {
+    const next = Boolean(val);
+    if (this._editMode === next) return;
+    this._editMode = next;
+  }
+  get editMode() {
+    return this._editMode;
+  }
   set hass(hass) {
     this._hass = hass;
     this._syncTheme();
@@ -111441,9 +111724,23 @@ var HaDanthermStudioCard = class extends HTMLElement {
     const sig = this._hassSig(hass);
     if (sig !== this._lastStateSig) {
       this._lastStateSig = sig;
-      this._syncAll();
+      const now = Date.now();
+      const minGap = this._editMode ? 1500 : 250;
+      const elapsed = now - this._lastSyncAt;
+      if (elapsed >= minGap || this._lastSyncAt === 0) {
+        clearTimeout(this._syncTimer);
+        this._syncTimer = null;
+        this._lastSyncAt = now;
+        this._syncAll();
+      } else if (!this._syncTimer) {
+        this._syncTimer = setTimeout(() => {
+          this._syncTimer = null;
+          this._lastSyncAt = Date.now();
+          if (this._hass && this._config && this.isConnected) this._syncAll();
+        }, minGap - elapsed);
+      }
     }
-    if (!this._statsBusy && Date.now() - this._statsAt > 48e4) {
+    if (!this._editMode && !this._statsBusy && Date.now() - this._statsAt > 48e4) {
       this._fetchStats();
     }
   }
@@ -111453,6 +111750,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
     if (this._config && !this._shellBuilt) this._renderShell();
     if (this._hass && this._config) {
       this._lastStateSig = "";
+      this._lastSyncAt = Date.now();
       this._syncAll();
     }
   }
@@ -111461,14 +111759,16 @@ var HaDanthermStudioCard = class extends HTMLElement {
     window.removeEventListener("pointerup", this._boundPointerUp);
     clearTimeout(this._toastTimer);
     clearTimeout(this._xrayTimer);
+    clearTimeout(this._syncTimer);
+    this._syncTimer = null;
     this._fluid?.destroy();
     this._fluid = null;
   }
   getCardSize() {
-    return 18;
+    return 14;
   }
   getGridOptions() {
-    return { rows: "auto", columns: 12, min_columns: 6 };
+    return { rows: "auto", columns: "full" };
   }
   _hasSection(name) {
     const s = this._config?.sections;
@@ -111617,21 +111917,32 @@ var HaDanthermStudioCard = class extends HTMLElement {
     }
     this._shellBuilt = true;
   }
+  _setHtml(el, html) {
+    if (!el || el._dtHtml === html) return;
+    el._dtHtml = html;
+    el.innerHTML = html;
+  }
   _syncAll() {
     if (!this._hass || !this._config) return;
     this._snap = buildSnapshot(this._hass, this._config);
+    const active2 = this._ui.activeTab || "unit";
     this._patchHero();
     this._renderNavDeck();
-    this._syncActivePane();
-    this._patchUnitSvg();
-    this._renderControls();
-    this._renderThermostat();
-    this._renderAirPanel();
-    this._renderConditionPanel();
+    this._syncActivePane(true);
+    if (active2 === "unit") {
+      this._patchUnitSvg();
+      this._renderControls();
+    } else if (active2 === "heat") {
+      this._renderThermostat();
+    } else if (active2 === "air") {
+      this._renderAirPanel();
+    } else if (active2 === "energy") {
+      this._renderConditionPanel();
+    }
     this._renderCharts();
     if (this._ui.modal) this._renderModal();
   }
-  _syncActivePane() {
+  _syncActivePane(skipRender = false) {
     const active2 = this._ui.activeTab || "unit";
     for (const pane of this.shadowRoot.querySelectorAll("[data-pane]")) {
       pane.hidden = pane.dataset.pane !== active2;
@@ -111639,6 +111950,20 @@ var HaDanthermStudioCard = class extends HTMLElement {
     if (this._fluid) {
       this._fluid._visible = active2 === "unit";
       this._fluid._syncRunning();
+    }
+    if (!skipRender && this._snap) {
+      if (active2 === "unit") {
+        this._patchUnitSvg();
+        this._renderControls();
+      } else if (active2 === "heat") {
+        this._renderThermostat();
+      } else if (active2 === "air") {
+        this._renderAirPanel();
+        this._renderCharts();
+      } else if (active2 === "energy") {
+        this._renderConditionPanel();
+        this._renderCharts();
+      }
     }
   }
   /** Render the 4 large, live-data interactive section buttons right beneath the hero. */
@@ -111702,8 +112027,10 @@ var HaDanthermStudioCard = class extends HTMLElement {
         sub: `${Number.isFinite(mv.net) ? `M\xE5ned ${mv.net >= 0 ? "+" : ""}${fmtKr3(mv.net)}` : "M\xE5nedlig gevinst"} \xB7 ${s.controls.rs485Healthy ? "RS485 Sund" : "Afventer bus"}`
       }
     ].filter(Boolean);
-    slot.innerHTML = cards.map(
-      (c2) => `
+    this._setHtml(
+      slot,
+      cards.map(
+        (c2) => `
       <button type="button" class="dt-nav-card${active2 === c2.key ? " is-active" : ""}" data-act="switch-tab" data-val="${c2.key}" style="--nav-c:${c2.color}" aria-pressed="${active2 === c2.key}">
         <div class="dt-nav-top">
           <span class="dt-nav-label">
@@ -111716,7 +112043,8 @@ var HaDanthermStudioCard = class extends HTMLElement {
         ${c2.bar !== void 0 && c2.bar !== null ? `<div class="dt-nav-mini-bar"><i style="width:${c2.bar.toFixed(1)}%"></i></div>` : ""}
         <div class="dt-nav-sub">${esc38(c2.sub)}</div>
       </button>`
-    ).join("");
+      ).join("")
+    );
   }
   _setLive(key2, text2) {
     for (const el of this.shadowRoot.querySelectorAll(`[data-live="${key2}"]`)) {
@@ -111973,7 +112301,9 @@ var HaDanthermStudioCard = class extends HTMLElement {
     );
     const ltSlot = this.shadowRoot.querySelector('[data-slot="ports_house_top"]');
     if (ltSlot) {
-      ltSlot.innerHTML = `
+      this._setHtml(
+        ltSlot,
+        `
         <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#c084fc" data-entity-slot="extract_temperature">
           <div class="dt-tcard-head">
             <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Udsugning \xB7 <b>T3</b></span>
@@ -111989,42 +112319,59 @@ var HaDanthermStudioCard = class extends HTMLElement {
               </div>
             </div>
           </div>
-        </div>`;
+        </div>`
+      );
     }
     const fanSlot = this.shadowRoot.querySelector('[data-slot="ports_fans_top"]');
     if (fanSlot) {
       const fanDur = s.running ? `${(2 / rate).toFixed(2)}s` : "0s";
-      const miniFanSvg = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c0-3.6 2.8-6.4 5.5-4.7 2.2 1.4.4 5.5-5.5 4.7zm0 0c3.6 0 6.4 2.8 4.7 5.5-1.4 2.2-5.5.4-4.7-5.5zm0 0c0 3.6-2.8 6.4-5.5 4.7-2.2-1.4-.4-5.5 5.5-4.7zm0 0c-3.6 0-6.4-2.8-4.7-5.5 1.4-2.2 5.5-.4 4.7 5.5z"/><circle cx="12" cy="12" r="2.2" fill="var(--dt-panel)"/></svg>`;
-      fanSlot.innerHTML = `
-        <div class="dt-tcard dt-fans-card${s.running ? "" : " is-stopped"}" style="--tc-accent:#38bdf8;--fan-dur:${fanDur}">
+      if (!fanSlot.querySelector(".dt-fans-card")) {
+        const miniFanSvg = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c0-3.6 2.8-6.4 5.5-4.7 2.2 1.4.4 5.5-5.5 4.7zm0 0c3.6 0 6.4 2.8 4.7 5.5-1.4 2.2-5.5.4-4.7-5.5zm0 0c0 3.6-2.8 6.4-5.5 4.7-2.2-1.4-.4-5.5 5.5-4.7zm0 0c-3.6 0-6.4-2.8-4.7-5.5 1.4-2.2 5.5-.4 4.7 5.5z"/><circle cx="12" cy="12" r="2.2" fill="var(--dt-panel)"/></svg>`;
+        fanSlot.innerHTML = `
+        <div class="dt-tcard dt-fans-card" style="--tc-accent:#38bdf8;--fan-dur:${fanDur}">
           <div class="dt-tcard-head">
             <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Ventilatorer</span>
-            <span class="dt-tcard-dir" data-entity-slot="supply_airflow">${Number.isFinite(s.fans.airflow) ? `${fmt19(s.fans.airflow)} m\xB3/h` : `Trin ${fmt19(lvl)}`}</span>
+            <span class="dt-tcard-dir" data-entity-slot="supply_airflow" data-fan-live="flow">\u2014</span>
           </div>
           <div class="dt-fans-pair">
             <div class="dt-fan-chip" style="--fc:#38bdf8" data-entity-slot="supply_fan_rpm">
               <span class="dt-fan-spin-ico is-cw">${miniFanSvg}</span>
               <div class="dt-fan-chip-txt">
                 <small>Tilluft</small>
-                <strong>${Number.isFinite(s.fans.supplyRpm) ? `${fmt19(s.fans.supplyRpm)}` : "\u2014"}<em>RPM</em></strong>
+                <strong><span data-fan-live="su_rpm">\u2014</span><em>RPM</em></strong>
               </div>
-              <span class="dt-fan-pct">${Number.isFinite(s.fans.supplyPct) ? `${fmt19(s.fans.supplyPct)}%` : "\u2014"}</span>
+              <span class="dt-fan-pct" data-fan-live="su_pct">\u2014</span>
             </div>
             <div class="dt-fan-chip" style="--fc:#c084fc" data-entity-slot="extract_fan_rpm">
               <span class="dt-fan-spin-ico is-ccw">${miniFanSvg}</span>
               <div class="dt-fan-chip-txt">
                 <small>Fraluft</small>
-                <strong>${Number.isFinite(s.fans.extractRpm) ? `${fmt19(s.fans.extractRpm)}` : "\u2014"}<em>RPM</em></strong>
+                <strong><span data-fan-live="ex_rpm">\u2014</span><em>RPM</em></strong>
               </div>
-              <span class="dt-fan-pct">${Number.isFinite(s.fans.extractPct) ? `${fmt19(s.fans.extractPct)}%` : "\u2014"}</span>
+              <span class="dt-fan-pct" data-fan-live="ex_pct">\u2014</span>
             </div>
           </div>
         </div>`;
+      }
+      const fCard = fanSlot.querySelector(".dt-fans-card");
+      fCard.classList.toggle("is-stopped", !s.running);
+      fCard.style.setProperty("--fan-dur", fanDur);
+      const setF = (k, v) => {
+        const el = fCard.querySelector(`[data-fan-live="${k}"]`);
+        if (el && el.textContent !== v) el.textContent = v;
+      };
+      setF("flow", Number.isFinite(s.fans.airflow) ? `${fmt19(s.fans.airflow)} m\xB3/h` : `Trin ${fmt19(lvl)}`);
+      setF("su_rpm", Number.isFinite(s.fans.supplyRpm) ? `${fmt19(s.fans.supplyRpm)}` : "\u2014");
+      setF("su_pct", Number.isFinite(s.fans.supplyPct) ? `${fmt19(s.fans.supplyPct)}%` : "\u2014");
+      setF("ex_rpm", Number.isFinite(s.fans.extractRpm) ? `${fmt19(s.fans.extractRpm)}` : "\u2014");
+      setF("ex_pct", Number.isFinite(s.fans.extractPct) ? `${fmt19(s.fans.extractPct)}%` : "\u2014");
     }
     const rtSlot = this.shadowRoot.querySelector('[data-slot="ports_out_top"]');
     if (rtSlot) {
       const eaqiTxt = EAQI_DA[s.air.eaqi] || s.air.eaqi || "";
-      rtSlot.innerHTML = `
+      this._setHtml(
+        rtSlot,
+        `
         <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#38bdf8" data-entity-slot="outdoor_temperature">
           <div class="dt-tcard-head">
             <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Udeluft \xB7 <b>T1</b></span>
@@ -112040,13 +112387,16 @@ var HaDanthermStudioCard = class extends HTMLElement {
               </div>
             </div>
           </div>
-        </div>`;
+        </div>`
+      );
     }
     const lbAfterSlot = this.shadowRoot.querySelector('[data-slot="ports_house_after"]');
     if (lbAfterSlot) {
       const showAh = this._config?.afterheat !== false;
       const liftLine = !simBypass && Number.isFinite(s.afterheat.lift) ? `Efter flade \xB7 <b>+${fmt19(s.afterheat.lift, 1)} \xB0C</b>` : simBypass ? "Bypass \xE5ben \xB7 direkte udeluft" : "Frisk luft ind i huset";
-      lbAfterSlot.innerHTML = `
+      this._setHtml(
+        lbAfterSlot,
+        `
         <div class="dt-tcard dt-tcard-wide" style="--tc-accent:${simBypass ? "#38bdf8" : "#f97316"}" data-entity-slot="supply_temperature">
           <div class="dt-tcard-head">
             <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Indbl\xE6sning \xB7 <b>${showAh ? "T2AH" : "T2"}</b></span>
@@ -112062,13 +112412,16 @@ var HaDanthermStudioCard = class extends HTMLElement {
               </div>
             </div>
           </div>
-        </div>`;
+        </div>`
+      );
     }
     const lbBeforeSlot = this.shadowRoot.querySelector('[data-slot="ports_house_before"]');
     if (lbBeforeSlot) {
       const showAh = this._config?.afterheat !== false;
       const hxLift = Number.isFinite(tBef) && Number.isFinite(tOut) ? Math.max(0, tBef - tOut) : NaN;
-      lbBeforeSlot.innerHTML = showAh ? `
+      this._setHtml(
+        lbBeforeSlot,
+        showAh ? `
         <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#14b8a6" data-entity-slot="afterheat_before">
           <div class="dt-tcard-head">
             <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>F\xF8r eftervarme \xB7 <b>T2</b></span>
@@ -112084,11 +112437,14 @@ var HaDanthermStudioCard = class extends HTMLElement {
               </div>
             </div>
           </div>
-        </div>` : "";
+        </div>` : ""
+      );
     }
     const rbOutSlot = this.shadowRoot.querySelector('[data-slot="ports_out_bot"]');
     if (rbOutSlot) {
-      rbOutSlot.innerHTML = `
+      this._setHtml(
+        rbOutSlot,
+        `
         <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#818cf8" data-entity-slot="exhaust_temperature">
           <div class="dt-tcard-head">
             <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Afkast \xB7 <b>T4</b></span>
@@ -112104,7 +112460,8 @@ var HaDanthermStudioCard = class extends HTMLElement {
               </div>
             </div>
           </div>
-        </div>`;
+        </div>`
+      );
     }
   }
   /** Render the interactive Command Bridge controls (full V1 parity). */
@@ -112121,128 +112478,144 @@ var HaDanthermStudioCard = class extends HTMLElement {
     const isManual = c2.modeSelected === "manual";
     const normalLevel = !isManual && hasEntity(this._hass, e.auto_normal) ? Math.round(c2.autoNormal) : null;
     const effStep = Number.isFinite(c2.effectiveLevel) ? Math.round(c2.effectiveLevel) : null;
-    slot.innerHTML = `
-      <div class="dt-panel-head">
+    const statusTone = c2.standbyActive ? "danger" : c2.summary.tone || "normal";
+    const statusParts = [
+      c2.summary.title,
+      c2.summary.level !== null ? `Trin ${c2.summary.level}` : c2.summary.footer
+    ].filter(Boolean);
+    const hasBypass = hasEntity(this._hass, e.bypass_control);
+    const hasCooling = hasEntity(this._hass, e.cooling_control) || hasCoolBtns;
+    const coolCardActive = s.bypass.open || c2.coolActive || c2.coolingEnabled;
+    const coolStatusBadge = c2.coolActive ? `${formatRemaining(c2.coolRemaining)}` : s.bypass.travel ? "Arbejder\u2026" : s.bypass.open ? "\xC5ben" : c2.coolingEnabled ? "Frik\xF8ling til" : "Lukket";
+    const coolSubtitle = c2.coolActive ? "Aktiv k\xF8ling med udeluft" : s.afterheat.lock.locked ? FROST_LOCK_BLOCKED : s.bypass.travel ? "Bypass-spj\xE6ldet flytter sig" : s.bypass.open ? "K\xF8ler med udeluft uden om veksleren" : "Genvinder varme \xB7 klar til k\xF8ling";
+    const html = `
+      <div class="dt-panel-head dt-ctrl-head">
         <div>
-          <h3>Kommandobro</h3>
-          <p class="dt-panel-sub">Styr driftstilstand, trin og specialfunktioner direkte p\xE5 anl\xE6gget.</p>
+          <h3>Styring &amp; Drift</h3>
+          <p class="dt-panel-sub">${esc38(c2.summary.reason || "Driftstilstand, luftskifte og specialtilstande")}</p>
         </div>
+        <span class="dt-ctrl-status" data-tone="${esc38(statusTone)}">
+          <i class="dt-ctrl-dot"></i>
+          <span>${esc38(statusParts.join(" \xB7 "))}</span>
+        </span>
       </div>
 
-      <div class="dt-decision-box" data-tone="${esc38(c2.summary.tone)}">
-        <div>
-          <div class="dt-decision-title">${esc38(c2.summary.title)}</div>
-          <div class="dt-decision-reason">${esc38(c2.summary.reason)}</div>
-        </div>
-        <span class="dt-decision-pill">${c2.summary.level !== null ? `Trin ${c2.summary.level}` : esc38(c2.summary.footer)}</span>
-      </div>
-
-      <div class="dt-ctrl-top-grid">
+      <div class="dt-ctrl-primary">
       ${hasEntity(this._hass, e.mode_control) ? `
-      <div class="dt-ctrl-block">
-        <div class="dt-ctrl-lbl"><span>Driftstilstand</span><em>${esc38(MODE_LABELS2[c2.modeSelected] || c2.modeSelected || "\u2014")}</em></div>
-        <div class="dt-btn-row is-stretch">
+      <div class="dt-ctrl-group">
+        <div class="dt-ctrl-lbl">
+          <span>Driftstilstand</span>
+          <em>${esc38(MODE_LABELS2[c2.modeSelected] || c2.modeSelected || "\u2014")}</em>
+        </div>
+        <div class="dt-seg-track">
           ${c2.modeOptions.map((opt) => {
       const lbl2 = MODE_LABELS2[opt] || opt;
-      return `<button type="button" class="dt-btn${c2.modeSelected === opt ? " is-active" : ""}" data-act="mode" data-val="${esc38(opt)}" ${busy ? "disabled" : ""}>${esc38(lbl2)}</button>`;
+      return `<button type="button" class="dt-seg-opt${c2.modeSelected === opt ? " is-active" : ""}" data-act="mode" data-val="${esc38(opt)}" ${busy ? "disabled" : ""}>${esc38(lbl2)}</button>`;
     }).join("")}
         </div>
       </div>` : ""}
 
       ${hasEntity(this._hass, e.level_control) || hasEntity(this._hass, e.auto_normal) ? `
-      <div class="dt-ctrl-block">
+      <div class="dt-ctrl-group">
         <div class="dt-ctrl-lbl">
           <span>${isManual ? "Ventilationstrin" : "Normaltrin (Auto)"}</span>
           <em>${c2.standbyActive ? `Slukket${c2.standbyRemaining > 0 ? ` \xB7 ${formatRemaining(c2.standbyRemaining)}` : ""}` : effStep ? `Aktuelt trin ${effStep}` : "\u2014"}</em>
         </div>
-        <div class="dt-btn-row is-stretch">
+        <div class="dt-seg-track is-steps">
           ${c2.fanLevels.map((lvl) => {
       const active2 = !c2.standbyActive && effStep === lvl;
       const isNorm = normalLevel === lvl && !active2;
-      return `<button type="button" class="dt-btn${active2 ? " is-active" : ""}${isNorm ? " is-normal" : ""}" data-act="level" data-val="${lvl}" title="${isNorm ? "Valgt normaltrin" : `Trin ${lvl}`}" ${busy ? "disabled" : ""}>${lvl}</button>`;
+      return `<button type="button" class="dt-seg-opt is-num${active2 ? " is-active" : ""}${isNorm ? " is-normal" : ""}" data-act="level" data-val="${lvl}" title="${isNorm ? "Valgt normaltrin" : `Trin ${lvl}`}" ${busy ? "disabled" : ""}>${lvl}</button>`;
     }).join("")}
-          ${hasEntity(this._hass, e.standby_control) ? `<button type="button" class="dt-btn is-danger${c2.standbyActive ? " is-active" : ""}" data-act="open-standby" ${busy ? "disabled" : ""}>OFF</button>` : ""}
+          ${hasEntity(this._hass, e.standby_control) ? `<span class="dt-seg-sep" aria-hidden="true"></span><button type="button" class="dt-seg-opt is-power${c2.standbyActive ? " is-danger is-active" : ""}" data-act="open-standby" title="Sluk anl\xE6g midlertidigt" ${busy ? "disabled" : ""}>${CARTOON_ICONS.power}<span>Sluk</span></button>` : ""}
         </div>
       </div>` : ""}
       </div>
 
-      <div class="dt-specials">
+      <div class="dt-ctrl-divider" aria-hidden="true"></div>
+
+      <div class="dt-modes-grid">
         ${boosts.length ? `
-        <div class="dt-special${c2.boostRemaining > 0 ? " is-lit" : ""}">
-          <div class="dt-special-head">
-            <span class="dt-sp-ico">${CARTOON_ICONS.boost}</span>
-            <div>
+        <div class="dt-mode-card${c2.boostRemaining > 0 ? " is-active is-warm" : ""}">
+          <div class="dt-mode-head">
+            <span class="dt-mode-ico">${CARTOON_ICONS.boost}</span>
+            <div class="dt-mode-meta">
               <strong>Hurtig Boost</strong>
-              <small>${c2.boostRemaining > 0 ? `${formatRemaining(c2.boostRemaining)} tilbage` : "Maks luftskifte"}</small>
+              <small>${c2.boostRemaining > 0 ? "K\xF8rer med fuld kapacitet" : "Midlertidigt maksimalt luftskifte"}</small>
             </div>
+            <span class="dt-mode-pill">${c2.boostRemaining > 0 ? esc38(formatRemaining(c2.boostRemaining)) : "Klar"}</span>
           </div>
-          <div class="dt-btn-row is-stretch">
-            ${c2.boostRemaining > 0 && hasEntity(this._hass, e.boost_stop) ? `<button type="button" class="dt-btn is-warm is-active" data-act="boost-stop" ${busy ? "disabled" : ""}>Stop boost</button>` : boosts.map((m) => `<button type="button" class="dt-btn is-warm" data-act="boost" data-val="${m}" ${busy || c2.fireplaceActive ? "disabled" : ""}>${m}m</button>`).join("")}
+          <div class="dt-seg-track">
+            ${c2.boostRemaining > 0 && hasEntity(this._hass, e.boost_stop) ? `<button type="button" class="dt-seg-opt is-active is-warm" data-act="boost-stop" ${busy ? "disabled" : ""}>Stop boost</button>` : boosts.map((m) => `<button type="button" class="dt-seg-opt" data-act="boost" data-val="${m}" ${busy || c2.fireplaceActive ? "disabled" : ""}>${m} min</button>`).join("")}
           </div>
         </div>` : ""}
 
-        ${hasEntity(this._hass, e.bypass_control) ? `
-        <div class="dt-special${s.bypass.open ? " is-lit-cool" : ""}">
-          <div class="dt-special-head">
-            <span class="dt-sp-ico">${CARTOON_ICONS.bypass}</span>
-            <div>
-              <strong>Bypass-spj\xE6ld</strong>
-              <small>${s.bypass.travel ? "Spj\xE6ldet arbejder\u2026" : s.bypass.open ? "\xC5ben \xB7 k\xF8ler med udeluft" : "Lukket \xB7 genvinder varme"}</small>
+        ${hasBypass || hasCooling ? `
+        <div class="dt-mode-card${coolCardActive ? " is-active is-cool" : ""}">
+          <div class="dt-mode-head">
+            <span class="dt-mode-ico">${CARTOON_ICONS.bypass}</span>
+            <div class="dt-mode-meta">
+              <strong>Bypass &amp; Frik\xF8ling</strong>
+              <small>${esc38(coolSubtitle)}</small>
             </div>
+            <span class="dt-mode-pill">${esc38(coolStatusBadge)}</span>
           </div>
-          <div class="dt-btn-row is-stretch">
-            <button type="button" class="dt-btn${s.bypass.control !== "on" ? " is-active" : ""}" data-act="bypass" data-val="off" ${busy || Boolean(s.bypass.travel) ? "disabled" : ""}>Auto</button>
-            <button type="button" class="dt-btn${s.bypass.control === "on" ? " is-active" : ""}" data-act="bypass" data-val="on" ${busy || Boolean(s.bypass.travel) || c2.fireplaceActive ? "disabled" : ""}>\xC5bn</button>
+          <div class="dt-inline-stack">
+            ${hasBypass ? `
+            <div class="dt-inline-ctrl">
+              <span class="dt-inline-lbl">Spj\xE6ld</span>
+              <div class="dt-seg-track is-compact">
+                <button type="button" class="dt-seg-opt${s.bypass.control !== "on" ? " is-active" : ""}" data-act="bypass" data-val="off" ${busy || Boolean(s.bypass.travel) ? "disabled" : ""}>Auto</button>
+                <button type="button" class="dt-seg-opt${s.bypass.control === "on" ? " is-active is-cool" : ""}" data-act="bypass" data-val="on" ${busy || Boolean(s.bypass.travel) || c2.fireplaceActive ? "disabled" : ""}>\xC5bn</button>
+              </div>
+            </div>` : ""}
+            ${hasCooling ? `
+            <div class="dt-inline-ctrl">
+              <span class="dt-inline-lbl">Frik\xF8ling</span>
+              <div class="dt-inline-actions">
+                ${hasEntity(this._hass, e.cooling_control) ? `
+                <div class="dt-seg-track is-compact">
+                  <button type="button" class="dt-seg-opt${!c2.coolingEnabled ? " is-active" : ""}" data-act="cooling" data-val="off" ${busy ? "disabled" : ""}>Fra</button>
+                  <button type="button" class="dt-seg-opt${c2.coolingEnabled ? " is-active is-cool" : ""}" data-act="cooling" data-val="on" ${busy ? "disabled" : ""}>Til</button>
+                </div>` : ""}
+                ${hasCoolBtns ? c2.coolActive && hasEntity(this._hass, e.cool_stop) ? `<button type="button" class="dt-action-chip is-danger" data-act="cool-stop" ${busy ? "disabled" : ""}>Stop k\xF8l</button>` : `<button type="button" class="dt-action-chip" data-act="open-cool" title="${coolAllBlocked ? FROST_LOCK_BLOCKED : "Start midlertidig k\xF8l"}" ${busy || coolAllBlocked ? "disabled" : ""}>K\xF8l nu\u2026</button>` : ""}
+              </div>
+            </div>` : ""}
           </div>
         </div>` : ""}
 
         ${hasEntity(this._hass, e.fireplace_control) ? `
-        <div class="dt-special${c2.fireplaceActive ? " is-lit" : ""}">
-          <div class="dt-special-head">
-            <span class="dt-sp-ico">${CARTOON_ICONS.fireplace}</span>
-            <div>
+        <div class="dt-mode-card${c2.fireplaceActive ? " is-active is-warm" : ""}">
+          <div class="dt-mode-head">
+            <span class="dt-mode-ico">${CARTOON_ICONS.fireplace}</span>
+            <div class="dt-mode-meta">
               <strong>Pejsefunktion</strong>
-              <small>${c2.fireplaceRemaining > 0 ? `${formatRemaining(c2.fireplaceRemaining)} tilbage` : c2.fireplaceAuto ? "Holdt af auto-signal" : "Skaber overtryk"}</small>
+              <small>${c2.fireplaceAuto ? "Holdt aktiv af automatik-signal" : "Skaber let overtryk ved opt\xE6nding"}</small>
             </div>
+            <span class="dt-mode-pill">${c2.fireplaceRemaining > 0 ? esc38(formatRemaining(c2.fireplaceRemaining)) : c2.fireplaceActive ? "Aktiv" : "Klar"}</span>
           </div>
-          <div class="dt-btn-row is-stretch">
-            ${c2.fireplaceActive ? `<button type="button" class="dt-btn is-warm is-active" data-act="fireplace" data-val="Slukket" ${busy ? "disabled" : ""}>Stop</button>` : `<button type="button" class="dt-btn is-warm" data-act="fireplace" data-val="15 min" ${busy ? "disabled" : ""}>15 min</button><button type="button" class="dt-btn is-warm" data-act="fireplace" data-val="30 min" ${busy ? "disabled" : ""}>30 min</button>`}
+          <div class="dt-seg-track">
+            ${c2.fireplaceActive ? `<button type="button" class="dt-seg-opt is-active is-warm" data-act="fireplace" data-val="Slukket" ${busy ? "disabled" : ""}>Stop pejsefunktion</button>` : `<button type="button" class="dt-seg-opt" data-act="fireplace" data-val="15 min" ${busy ? "disabled" : ""}>15 min</button><button type="button" class="dt-seg-opt" data-act="fireplace" data-val="30 min" ${busy ? "disabled" : ""}>30 min</button>`}
           </div>
         </div>` : ""}
 
         ${hasEntity(this._hass, e.bonfire_control) ? `
-        <div class="dt-special${c2.bonfireActive ? " is-lit" : ""}">
-          <div class="dt-special-head">
-            <span class="dt-sp-ico">${CARTOON_ICONS.bonfire}</span>
-            <div>
+        <div class="dt-mode-card${c2.bonfireActive ? " is-active is-warm" : ""}">
+          <div class="dt-mode-head">
+            <span class="dt-mode-ico">${CARTOON_ICONS.bonfire}</span>
+            <div class="dt-mode-meta">
               <strong>B\xE5l i haven</strong>
-              <small>${c2.bonfireRemaining > 0 ? `${formatRemaining(c2.bonfireRemaining)} tilbage` : "Min. ventilation mod r\xF8g"}</small>
+              <small>${c2.bonfireActive ? "D\xE6mper friskluft mod r\xF8g udefra" : "Minimal indbl\xE6sning mod r\xF8g udefra"}</small>
             </div>
+            <span class="dt-mode-pill">${c2.bonfireRemaining > 0 ? esc38(formatRemaining(c2.bonfireRemaining)) : "Klar"}</span>
           </div>
-          <div class="dt-btn-row is-stretch">
-            ${c2.bonfireActive ? `<button type="button" class="dt-btn is-warm is-active" data-act="bonfire" data-val="Slukket" ${busy ? "disabled" : ""}>Stop</button>` : BONFIRE_CHOICES.slice(0, 4).map(([opt, lbl2]) => `<button type="button" class="dt-btn" data-act="bonfire" data-val="${esc38(opt)}" ${busy || c2.fireplaceActive || c2.standbyActive ? "disabled" : ""}>${lbl2}</button>`).join("")}
-          </div>
-        </div>` : ""}
-
-        ${hasEntity(this._hass, e.cooling_control) || hasCoolBtns ? `
-        <div class="dt-special${c2.coolActive || c2.coolingEnabled ? " is-lit-cool" : ""}" style="grid-column: 1 / -1">
-          <div class="dt-special-head">
-            <span class="dt-sp-ico">${CARTOON_ICONS.cool}</span>
-            <div>
-              <strong>Frik\xF8ling &amp; Aktiv K\xF8l</strong>
-              <small>${c2.coolActive ? `Aktiv k\xF8l \xB7 ${formatRemaining(c2.coolRemaining)} tilbage` : s.afterheat.lock.locked ? FROST_LOCK_BLOCKED : c2.coolingState || (c2.coolingEnabled ? "Frik\xF8ling er aktiveret" : "Frik\xF8ling er sl\xE5et fra")}</small>
-            </div>
-          </div>
-          <div class="dt-btn-row is-stretch">
-            ${hasEntity(this._hass, e.cooling_control) ? `
-              <button type="button" class="dt-btn${c2.coolingEnabled ? " is-active" : ""}" data-act="cooling" data-val="on" ${busy ? "disabled" : ""}>Frik\xF8ling Til</button>
-              <button type="button" class="dt-btn${!c2.coolingEnabled ? " is-active" : ""}" data-act="cooling" data-val="off" ${busy ? "disabled" : ""}>Fra</button>
-            ` : ""}
-            ${hasCoolBtns ? c2.coolActive && hasEntity(this._hass, e.cool_stop) ? `<button type="button" class="dt-btn is-danger is-active" data-act="cool-stop" ${busy ? "disabled" : ""}>Stop k\xF8l</button>` : `<button type="button" class="dt-btn" data-act="open-cool" title="${coolAllBlocked ? FROST_LOCK_BLOCKED : "Start midlertidig k\xF8l"}" ${busy || coolAllBlocked ? "disabled" : ""}>K\xF8l nu\u2026</button>` : ""}
+          <div class="dt-seg-track">
+            ${c2.bonfireActive ? `<button type="button" class="dt-seg-opt is-active is-warm" data-act="bonfire" data-val="Slukket" ${busy ? "disabled" : ""}>Stop b\xE5l-tilstand</button>` : BONFIRE_CHOICES.slice(0, 4).map(([opt, lbl2]) => `<button type="button" class="dt-seg-opt" data-act="bonfire" data-val="${esc38(opt)}" ${busy || c2.fireplaceActive || c2.standbyActive ? "disabled" : ""}>${lbl2}</button>`).join("")}
           </div>
         </div>` : ""}
       </div>
     `;
+    this._setHtml(slot, html);
   }
   /** Render the interactive Afterheat Thermostat & Water/T2 telemetry panel. */
   _renderThermostat() {
@@ -112282,7 +112655,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
     const aftToday = s.recovery.afterheatToday;
     const hp = s.recovery.heatPrice;
     const ep = s.recovery.elPrice;
-    slot.innerHTML = `
+    const html = `
       <div class="dt-panel-head">
         <div>
           <h3>Eftervarme &amp; Vandkreds</h3>
@@ -112369,6 +112742,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
       </div>
       </div>
     `;
+    this._setHtml(slot, html);
   }
   /** Render the Air Quality panel (CO2, Humidity, PM2.5 + 48h sparklines). */
   _renderAirPanel() {
@@ -112385,7 +112759,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
     const rhWord = !Number.isFinite(a.rh) ? "\u2014" : a.rh < 30 ? "T\xF8r luft" : { good: "Fin fugtighed", warn: "Lidt fugtigt", bad: "For fugtigt" }[a.rhLevel];
     const pmPct = clamp8(a.pm25 / 50 * 100, 0, 100) || 0;
     const pmMark = clamp8(15 / 50 * 100, 0, 100);
-    slot.innerHTML = `
+    const html = `
       <div class="dt-panel-head">
         <div>
           <h3>Luften i huset</h3>
@@ -112427,6 +112801,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
         </div>` : ""}
       </div>
     `;
+    this._setHtml(slot, html);
   }
   /** Render the Condition & Health tiles (including all configured `extra` items). */
   _renderConditionPanel() {
@@ -112482,7 +112857,9 @@ var HaDanthermStudioCard = class extends HTMLElement {
       return;
     }
     slot.hidden = false;
-    slot.innerHTML = `
+    this._setHtml(
+      slot,
+      `
       <div class="dt-panel-head">
         <div>
           <h3>Anl\xE6ggets tilstand &amp; helbred</h3>
@@ -112491,26 +112868,32 @@ var HaDanthermStudioCard = class extends HTMLElement {
       </div>
       <div class="dt-cond-grid">
         ${items.map(
-      ([lv, lbl2, val, id]) => `
+        ([lv, lbl2, val, id]) => `
           <div class="dt-cond-tile is-${lv}" data-entity="${esc38(id)}">
             <span class="dt-cond-dot">${lv === "good" ? "\u2713" : lv === "bad" ? "!" : "\u2022"}</span>
             <div><small>${esc38(lbl2)}</small><strong>${esc38(val)}</strong></div>
           </div>`
-    ).join("")}
-      </div>`;
+      ).join("")}
+      </div>`
+    );
   }
   /** Render statistics-backed charts into their dedicated slots (never touches the live SVG!). */
   _renderCharts() {
     const s = this._snap;
     if (!s) return;
+    const active2 = this._ui.activeTab || "unit";
     const skySlot = this.shadowRoot.querySelector('[data-slot="skyline"]');
-    if (skySlot) skySlot.innerHTML = renderHeroSkyline(this._stats?.days);
-    const usageSlot = this.shadowRoot.querySelector('[data-slot="usage"]');
-    if (usageSlot) usageSlot.innerHTML = renderUsagePanel(this._stats, s, this._ui);
-    const tempsSlot = this.shadowRoot.querySelector('[data-slot="temps_panel"]');
-    if (tempsSlot) tempsSlot.innerHTML = renderTempsChart(this._stats?.temps, s.temps);
-    const monthsSlot = this.shadowRoot.querySelector('[data-slot="months_panel"]');
-    if (monthsSlot) monthsSlot.innerHTML = renderMonthsPanel(this._stats?.months, s.recovery.heatPrice, s.recovery.elPrice);
+    if (skySlot) this._setHtml(skySlot, renderHeroSkyline(this._stats?.days));
+    if (active2 === "energy") {
+      const usageSlot = this.shadowRoot.querySelector('[data-slot="usage"]');
+      if (usageSlot) this._setHtml(usageSlot, renderUsagePanel(this._stats, s, this._ui));
+      const monthsSlot = this.shadowRoot.querySelector('[data-slot="months_panel"]');
+      if (monthsSlot) this._setHtml(monthsSlot, renderMonthsPanel(this._stats?.months, s.recovery.heatPrice, s.recovery.elPrice));
+    }
+    if (active2 === "air") {
+      const tempsSlot = this.shadowRoot.querySelector('[data-slot="temps_panel"]');
+      if (tempsSlot) this._setHtml(tempsSlot, renderTempsChart(this._stats?.temps, s.temps));
+    }
   }
   _renderModal() {
     const backdrop = this.shadowRoot.querySelector('[data-el="modal_backdrop"]');
