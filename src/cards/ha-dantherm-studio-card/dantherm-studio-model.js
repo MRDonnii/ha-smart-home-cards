@@ -373,9 +373,13 @@ export function resolveAfterheatInfo(hass, entities) {
     if (guess !== entities.afterheat_frost && hasEntity(hass, guess)) valveEntity = guess;
   }
 
+  const valveObj = stateObj(hass, valveEntity);
+  const valveAttrs = valveObj?.attributes || {};
   const valveSensorNum = numOf(hass, valveEntity);
   const attrValve = Number(attrs.valve_percent);
-  const attrEffValve = Number(attrs.valve_effective_percent);
+  const attrEffValve = Number(
+    attrs.valve_effective_percent ?? attrs.valve_equivalent_percent ?? valveAttrs.effective_percent
+  );
   const hac1Level = Number.isFinite(Number(attrs.hac1_level)) && attrs.hac1_level !== null ? Number(attrs.hac1_level) : null;
   const levelWanted = Number.isFinite(Number(attrs.level_wanted)) && attrs.level_wanted !== null ? Number(attrs.level_wanted) : null;
 
@@ -388,10 +392,24 @@ export function resolveAfterheatInfo(hass, entities) {
         : NaN;
 
   const valveEffective = Number.isFinite(attrEffValve) ? attrEffValve : valvePercent;
-  const pulseActive = Boolean(attrs.valve_pulse_active);
+  const pulseActive = Boolean(attrs.valve_pulse_active ?? valveAttrs.pulse_active);
+  const rawPulseLow = Number(attrs.valve_pulse_low_percent ?? valveAttrs.pulse_low_percent);
+  const rawPulseHigh = Number(attrs.valve_pulse_high_percent ?? valveAttrs.pulse_high_percent);
+  const pulseLow = Number.isFinite(rawPulseLow) ? clamp(rawPulseLow, 0, 100) : NaN;
+  const pulseHigh = Number.isFinite(rawPulseHigh) ? clamp(rawPulseHigh, 0, 100) : NaN;
+  const rawPulseDuty = Number(attrs.valve_pulse_duty ?? valveAttrs.pulse_duty);
+  const pulseDuty = Number.isFinite(rawPulseDuty) ? clamp(rawPulseDuty, 0, 100) : NaN;
+  const rawPulsePeriod = Number(attrs.valve_pulse_period_s ?? valveAttrs.pulse_period_s);
+  const pulsePeriodS = Number.isFinite(rawPulsePeriod) && rawPulsePeriod > 0 ? rawPulsePeriod : NaN;
+  const hasPulseBand = pulseActive && Number.isFinite(pulseLow) && Number.isFinite(pulseHigh) && pulseHigh > pulseLow;
+  const valveZTop = hasPulseBand
+    ? Math.min(100, Math.max(30, Math.ceil((Math.max(Number.isFinite(valveEffective) ? valveEffective : 0, pulseHigh) + 5) / 10) * 10))
+    : 100;
   const valveReason = typeof attrs.valve_reason === "string" ? attrs.valve_reason : "";
   const controlReason = typeof attrs.control_reason === "string" ? attrs.control_reason : "";
-  const valveController = typeof attrs.valve_controller === "string" ? attrs.valve_controller : "";
+  const valveController = typeof (attrs.valve_controller || valveAttrs.controller) === "string"
+    ? String(attrs.valve_controller || valveAttrs.controller)
+    : "";
 
   // Learning model
   const fb = stateObj(hass, entities.afterheat_learning);
@@ -432,6 +450,12 @@ export function resolveAfterheatInfo(hass, entities) {
     valvePercent,
     valveEffective,
     pulseActive,
+    pulseLow,
+    pulseHigh,
+    pulseDuty,
+    pulsePeriodS,
+    hasPulseBand,
+    valveZTop,
     valveReason,
     controlReason,
     valveController,

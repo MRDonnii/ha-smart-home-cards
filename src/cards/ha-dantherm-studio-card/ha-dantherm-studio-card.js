@@ -48,7 +48,7 @@ import {
 } from "./dantherm-studio-charts.js";
 import { DANTHERM_STUDIO_CSS } from "./dantherm-studio-style.js";
 
-const VERSION = "2.12.0";
+const VERSION = "2.13.0";
 const CARD_TAG = "ha-dantherm-studio-card";
 const STATS_CACHE = new Map();
 
@@ -583,8 +583,8 @@ class HaDanthermStudioCard extends HTMLElement {
             icon: CARTOON_ICONS.heat,
             title: "Eftervarme & Vand",
             badge: heatBadge,
-            val: `${ah.pulseActive ? `<i class="dt-pulse-dot"></i>` : ""}${Number.isFinite(vPct) ? `Ventil ${fmt(vPct, 1)}%` : ah.active ? "Aktiv" : "Fra"} <small>${ah.target ? `mål ${fmt(ah.target, 1)}°` : ""}</small>`,
-            bar: Number.isFinite(vPct) ? clamp(vPct, 0, 100) : null,
+            val: `${ah.pulseActive ? `<i class="dt-pulse-dot"></i>` : ""}${ah.hasPulseBand && Number.isFinite(ah.valveEffective) ? `Ventil ${fmt(ah.valveEffective, 1)}%` : Number.isFinite(vPct) ? `Ventil ${fmt(vPct, 1)}%` : ah.active ? "Aktiv" : "Fra"} <small>${ah.hasPulseBand ? `${Math.round(ah.pulseLow)}–${Math.round(ah.pulseHigh)}%` : ah.target ? `mål ${fmt(ah.target, 1)}°` : ""}</small>`,
+            bar: Number.isFinite(ah.hasPulseBand ? ah.valveEffective : vPct) ? clamp(((ah.hasPulseBand ? ah.valveEffective : vPct) / ah.valveZTop) * 100, 0, 100) : null,
             sub: `Luft ${fmtDegShort(Number.isFinite(ah.after) ? ah.after : s.temps.supply, 1)} · Frem ${fmtDegShort(ah.waterFlow, 1)} / Retur ${fmtDegShort(ah.waterReturn, 1)}`,
           }
         : null,
@@ -919,26 +919,77 @@ class HaDanthermStudioCard extends HTMLElement {
     }
 
     // Extra-large, crystal-clear Animated Afterheat Motor Valve overlaid on faded coil (r = 42, C = 263.89)
-    const vPct = simBypass ? 0 : s.afterheat.valvePercent;
-    const vFrac = Number.isFinite(vPct) ? clamp(vPct / 100, 0, 1) : s.afterheat.active && !simBypass ? 0.35 : 0;
-    this._setSvgText("valve_mini", Number.isFinite(vPct) ? `${fmt(vPct, 0)}%` : s.afterheat.active && !simBypass ? "PÅ" : "0%");
-    stage.style.setProperty("--dt-valve-deg", `${(vFrac * 90).toFixed(1)}deg`);
+    // Shows active pulse span (low–high %) on a zoomed ring scale + effective average + live "now" dot, matching Dantherm Web-UI!
+    const ah = s.afterheat;
+    const vActual = simBypass ? 0 : ah.valvePercent;
+    const vEff = simBypass ? 0 : ah.valveEffective;
+    const hasBand = !simBypass && ah.hasPulseBand;
+    const zTop = hasBand ? ah.valveZTop : 100;
+    const vMain = hasBand && Number.isFinite(vEff) ? vEff : vActual;
+    const vFrac = Number.isFinite(vMain) ? clamp(vMain / zTop, 0, 1) : ah.active && !simBypass ? 0.35 : 0;
+    const vMainTxt = hasBand && Number.isFinite(vEff)
+      ? `${fmt(vEff, 1)}%`
+      : Number.isFinite(vActual)
+        ? `${fmt(vActual, 0)}%`
+        : ah.active && !simBypass
+          ? "PÅ"
+          : "0%";
+    this._setSvgText("valve_mini", vMainTxt);
+    const pctEl = stage.querySelector('[data-el="valve_pct_txt"]');
+    if (pctEl) pctEl.classList.toggle("is-dec", vMainTxt.includes(","));
+
+    const capEl = stage.querySelector('[data-el="valve_cap_txt"]');
+    const capTxt = hasBand
+      ? `${Math.round(ah.pulseLow)}–${Math.round(ah.pulseHigh)}%`
+      : ah.valveController === "shelly"
+        ? "SHELLY"
+        : ah.valveController === "hac1"
+          ? "HAC1"
+          : "VENTIL";
+    this._setSvgText("valve_cap", capTxt);
+    if (capEl) capEl.classList.toggle("is-band", hasBand);
+
+    stage.style.setProperty("--dt-valve-deg", `${(clamp((Number.isFinite(vActual) ? vActual : 0) / 100, 0, 1) * 90).toFixed(1)}deg`);
+    const vc = 2 * Math.PI * 42;
     const vArc = stage.querySelector(".dt-valve-arc");
     if (vArc) {
-      const vc = 2 * Math.PI * 42;
       vArc.setAttribute("stroke-dasharray", `${(vc * vFrac).toFixed(1)} 280`);
-      vArc.setAttribute("stroke", vFrac <= 0.01 ? "#475569" : vFrac >= 0.6 ? "#ef4444" : "#f97316");
+      vArc.setAttribute("stroke", vFrac <= 0.01 ? "#475569" : (vMain || 0) >= 60 ? "#ef4444" : "#f97316");
+    }
+    const vBand = stage.querySelector('[data-el="valve_band"]');
+    if (vBand) {
+      if (hasBand) {
+        const loFrac = clamp(ah.pulseLow / zTop, 0, 1);
+        const hiFrac = clamp(ah.pulseHigh / zTop, 0, 1);
+        const spanLen = Math.max(6, (hiFrac - loFrac) * vc);
+        vBand.setAttribute("stroke-dasharray", `${spanLen.toFixed(1)} 280`);
+        vBand.setAttribute("stroke-dashoffset", `${(-loFrac * vc).toFixed(1)}`);
+        vBand.setAttribute("opacity", "0.78");
+      } else {
+        vBand.setAttribute("opacity", "0");
+      }
+    }
+    const vNow = stage.querySelector('[data-el="valve_now_wrap"]');
+    if (vNow) {
+      if (hasBand && Number.isFinite(vActual)) {
+        const nowDeg = clamp(vActual / zTop, 0, 1) * 360;
+        vNow.style.transform = `rotate(${nowDeg.toFixed(1)}deg)`;
+        vNow.setAttribute("opacity", "1");
+      } else {
+        vNow.setAttribute("opacity", "0");
+      }
     }
     const ahInfoParts = [];
     if (simBypass) {
       ahInfoParts.push("Bypass åben · Ikke aktiv");
     } else {
-      if (Number.isFinite(s.afterheat.lift) && s.afterheat.lift > 0.05) ahInfoParts.push(`+${fmt(s.afterheat.lift, 1)}°`);
-      if (Number.isFinite(s.afterheat.powerW) && s.afterheat.powerW > 0) ahInfoParts.push(`${fmt(s.afterheat.powerW)} W`);
-      if (Number.isFinite(s.afterheat.waterFlow) && Number.isFinite(s.afterheat.waterReturn)) {
-        ahInfoParts.push(`${fmtDegShort(s.afterheat.waterFlow, 0)}/${fmtDegShort(s.afterheat.waterReturn, 0)}`);
+      if (hasBand && Number.isFinite(vActual)) ahInfoParts.push(`nu ${fmt(vActual, 0)}%`);
+      if (Number.isFinite(ah.lift) && ah.lift > 0.05) ahInfoParts.push(`+${fmt(ah.lift, 1)}°`);
+      if (Number.isFinite(ah.powerW) && ah.powerW > 0) ahInfoParts.push(`${fmt(ah.powerW)} W`);
+      if (Number.isFinite(ah.waterFlow) && Number.isFinite(ah.waterReturn)) {
+        ahInfoParts.push(`${fmtDegShort(ah.waterFlow, 0)}/${fmtDegShort(ah.waterReturn, 0)}`);
       }
-      if (!ahInfoParts.length) ahInfoParts.push(s.afterheat.active ? "Eftervarme aktiv" : "Eftervarme standby");
+      if (!ahInfoParts.length) ahInfoParts.push(ah.active ? "Eftervarme aktiv" : "Eftervarme standby");
     }
     this._setSvgText("afterheat_info", ahInfoParts.join(" · "));
     this._setSvgText(
@@ -1414,12 +1465,21 @@ class HaDanthermStudioCard extends HTMLElement {
       <div>
       <div class="dt-valve-box" data-entity-slot="${ah.valveEntity ? "afterheat_valve" : "afterheat_active"}" style="cursor:pointer">
         <div class="dt-valve-top">
-          <strong>${ah.pulseActive ? `<i class="dt-pulse-dot"></i>` : ""}${Number.isFinite(valvePct) ? `Ventil ${fmt(valvePct, 1)} %` : ah.active ? "Eftervarme aktiv" : "Eftervarme i hvile"}</strong>
-          <span>${[Number.isFinite(effValve) && Math.abs(effValve - valvePct) >= 0.4 ? `Effektiv ${fmt(effValve, 1)} %` : "", ah.hac1Level !== null ? `HAC1 trin ${ah.hac1Level}/10` : ""].filter(Boolean).join(" · ")}</span>
+          <strong>${ah.pulseActive ? `<i class="dt-pulse-dot"></i>` : ""}${ah.hasPulseBand && Number.isFinite(effValve) ? `Ventil ${fmt(effValve, 1)} %` : Number.isFinite(valvePct) ? `Ventil ${fmt(valvePct, 1)} %` : ah.active ? "Eftervarme aktiv" : "Eftervarme i hvile"}</strong>
+          <span>${[ah.hasPulseBand ? `Skifter ${Math.round(ah.pulseLow)}–${Math.round(ah.pulseHigh)} % (0–${ah.valveZTop} %)` : Number.isFinite(effValve) && Math.abs(effValve - valvePct) >= 0.4 ? `Effektiv ${fmt(effValve, 1)} %` : "", ah.valveController === "shelly" ? "0–10 V Shelly" : ah.hac1Level !== null ? `HAC1 trin ${ah.hac1Level}/10` : ""].filter(Boolean).join(" · ")}</span>
         </div>
         ${Number.isFinite(valvePct) ? `
-        <div class="dt-bar-track">
-          <div class="dt-bar-fill" style="width:${clamp(valvePct, 0, 100).toFixed(1)}%"></div>
+        <div class="dt-bar-track" style="overflow:visible">
+          <div class="dt-bar-fill" style="width:${clamp(((ah.hasPulseBand && Number.isFinite(effValve) ? effValve : valvePct) / ah.valveZTop) * 100, 0, 100).toFixed(1)}%"></div>
+          ${ah.hasPulseBand ? `<div class="dt-bar-band" style="left:${clamp((ah.pulseLow / ah.valveZTop) * 100, 0, 100).toFixed(1)}%;width:${clamp(((ah.pulseHigh - ah.pulseLow) / ah.valveZTop) * 100, 1, 100).toFixed(1)}%"></div>` : ""}
+          ${ah.hasPulseBand && Number.isFinite(effValve) ? `<span class="dt-bar-marker" style="left:${clamp((effValve / ah.valveZTop) * 100, 0, 100).toFixed(1)}%"></span>` : ""}
+          ${ah.hasPulseBand ? `<span class="dt-bar-now" style="left:${clamp((valvePct / ah.valveZTop) * 100, 0, 100).toFixed(1)}%"></span>` : ""}
+        </div>` : ""}
+        ${ah.hasPulseBand && Number.isFinite(effValve) ? `
+        <div class="dt-valve-legend">
+          <span><i class="lg-eff"></i>virker som ${fmt(effValve, 1)} %</span>
+          <span><i class="lg-band"></i>skifter ${Math.round(ah.pulseLow)}–${Math.round(ah.pulseHigh)} %</span>
+          <span><i class="lg-now"></i>lige nu ${fmt(valvePct, 0)} %</span>
         </div>` : ""}
         ${ah.hac1Level !== null ? `
         <div class="dt-hac1-steps" title="HAC1 0–10 V trin (${ah.hac1Level}/10)">

@@ -842,9 +842,13 @@ export const DANTHERM_STUDIO_CSS = `
   transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .dt-valve-arc { transition: stroke-dasharray 0.8s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease; }
+.dt-valve-band { transition: stroke-dasharray 0.6s ease, stroke-dashoffset 0.6s ease, opacity 0.4s ease; }
+.dt-valve-now-wrap { transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease; }
 .dt-valve-pct { font-size: 32px; font-weight: 900; fill: #ffffff; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.dt-valve-cap { font-size: 12.5px; font-weight: 850; letter-spacing: 0.1em; fill: #cbd5e1; }
-.dt-ah-info-txt { font-size: 18px; font-weight: 850; fill: #fed7aa; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.dt-valve-pct.is-dec { font-size: 25px; }
+.dt-valve-cap { font-size: 12.5px; font-weight: 850; letter-spacing: 0.08em; fill: #cbd5e1; }
+.dt-valve-cap.is-band { font-size: 14.5px; letter-spacing: 0.01em; fill: #fbbf24; font-variant-numeric: tabular-nums; }
+.dt-ah-info-txt { font-size: 17px; font-weight: 850; fill: #fed7aa; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
 .dt-valve-pulse-ring { opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
 .dt-stage.is-pulse .dt-valve-pulse-ring { animation: dtValveRipple 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
 
@@ -1377,6 +1381,50 @@ export const DANTHERM_STUDIO_CSS = `
   background: linear-gradient(90deg, #fb923c, #ef4444);
   transition: width 0.5s ease;
 }
+.dt-bar-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.42);
+  border: 1px solid rgba(251, 191, 36, 0.85);
+}
+.dt-bar-marker {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: #ffffff;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
+}
+.dt-bar-now {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2.5px solid #fb923c;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.dt-valve-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--dt-muted);
+  font-variant-numeric: tabular-nums;
+}
+.dt-valve-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.dt-valve-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.dt-valve-legend i.lg-eff { background: #f97316; }
+.dt-valve-legend i.lg-band { background: #fbbf24; }
+.dt-valve-legend i.lg-now { background: #ffffff; border: 2px solid #fb923c; }
 
 .dt-hac1-steps { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
 .dt-hac1-steps i { height: 6px; border-radius: 3px; background: var(--dt-border); display: block; }

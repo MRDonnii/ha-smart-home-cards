@@ -413,16 +413,20 @@ export function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
       <g class="dt-valve-vane">
         <rect x="-32" y="-5" width="64" height="10" rx="5" fill="rgba(251,146,60,0.34)" stroke="rgba(251,146,60,0.62)" stroke-width="1.3"/>
       </g>
-      <!-- Live opening percentage gauge track + glowing progress arc (r = 42, C = 263.89) -->
-      <circle cx="0" cy="0" r="42" fill="none" stroke="rgba(148,163,184,0.26)" stroke-width="6.2"/>
+      <!-- Live opening percentage gauge track + active pulse range band + progress arc + live dot (r = 42, C = 263.89) -->
+      <circle cx="0" cy="0" r="42" fill="none" stroke="rgba(148,163,184,0.24)" stroke-width="6.5"/>
+      <circle class="dt-valve-band" data-el="valve_band" cx="0" cy="0" r="42" fill="none" stroke="#fbbf24" stroke-width="9.5" stroke-linecap="butt" stroke-dasharray="0 280" stroke-dashoffset="0" transform="rotate(-90)" opacity="0"/>
       <circle class="dt-valve-arc" cx="0" cy="0" r="42" fill="none" stroke="#f97316" stroke-width="6.2" stroke-linecap="round" stroke-dasharray="0 280" transform="rotate(-90)"/>
-      <text class="dt-valve-pct" data-svg-text="valve_mini" x="0" y="7" text-anchor="middle">—%</text>
-      <text class="dt-valve-cap" x="0" y="25" text-anchor="middle">VENTIL</text>
+      <g class="dt-valve-now-wrap" data-el="valve_now_wrap" opacity="0">
+        <circle class="dt-valve-now-dot" cx="0" cy="-42" r="5" fill="#ffffff" stroke="#fb923c" stroke-width="2.2"/>
+      </g>
+      <text class="dt-valve-pct" data-el="valve_pct_txt" data-svg-text="valve_mini" x="0" y="6" text-anchor="middle">—%</text>
+      <text class="dt-valve-cap" data-el="valve_cap_txt" data-svg-text="valve_cap" x="0" y="26" text-anchor="middle">VENTIL</text>
     </g>
 
     <!-- Large, High-Contrast Afterheat Power & Water Readout Pill right beneath the Valve -->
     <g class="dt-ah-info-pill" data-entity-slot="afterheat_climate" transform="translate(0, 88)" style="cursor:pointer">
-      <rect x="-126" y="-19" width="252" height="38" rx="19" fill="rgba(10,20,34,0.94)" stroke="rgba(251,146,60,0.52)" stroke-width="1.6"/>
+      <rect x="-140" y="-19" width="280" height="38" rx="19" fill="rgba(10,20,34,0.94)" stroke="rgba(251,146,60,0.52)" stroke-width="1.6"/>
       <text class="dt-ah-info-txt" data-svg-text="afterheat_info" x="0" y="6" text-anchor="middle">+4,6° · 385 W · 48°/24°</text>
     </g>
 
