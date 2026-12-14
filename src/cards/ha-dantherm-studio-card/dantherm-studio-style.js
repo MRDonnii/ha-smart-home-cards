@@ -499,11 +499,11 @@ export const DANTHERM_STUDIO_CSS = `
   flex: none;
 }
 
-/* Pixel-locked 1:1 SVG + Canvas stage matching classic HCH5 viewBox "-195 50 1320 495" */
+/* Pixel-locked 1:1 SVG + Canvas stage matching tighter classic HCH5 viewBox "-150 80 1210 422" */
 .dt-stage-viewport {
   position: relative;
   width: 100%;
-  aspect-ratio: 1320 / 495;
+  aspect-ratio: 1210 / 422;
   overflow: hidden;
 }
 
@@ -528,8 +528,8 @@ export const DANTHERM_STUDIO_CSS = `
 
 .dt-tcard {
   height: 100%;
-  padding: 12px 14px;
-  border-radius: 16px;
+  padding: 9px 13px;
+  border-radius: 14px;
   background: var(--dt-panel-soft);
   border: 1px solid var(--dt-border);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
@@ -540,6 +540,34 @@ export const DANTHERM_STUDIO_CSS = `
   justify-content: center;
 }
 .dt-tcard:hover { transform: translateY(-1px); border-color: var(--dt-border-hi); background: var(--dt-panel-hover); }
+
+/* Compact single-row horizontal callout card: name, temp & pills sit inline on ONE tight row! */
+.dt-tcard-inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+}
+.dt-tcard-inline .dt-tcard-name {
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--dt-muted);
+}
+.dt-tcard-inline .dt-tcard-val {
+  font-size: clamp(18px, 1.8vw, 22px);
+  line-height: 1;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--dt-text);
+}
+.dt-tcard-inline-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
 
 .dt-tcard-head {
   display: flex;
@@ -698,23 +726,29 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-readbacks {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 16px;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .dt-rb {
-  padding: 12px 14px;
-  border-radius: 16px;
+  padding: 8px 11px;
+  border-radius: 12px;
   background: var(--dt-panel-soft);
   border: 1px solid var(--dt-border);
   cursor: pointer;
   transition: transform 0.14s ease, border-color 0.18s ease, background-color 0.18s ease;
   min-width: 0;
 }
+.dt-rb-inline {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 .dt-rb:hover { transform: translateY(-1px); border-color: var(--dt-border-hi); background: var(--dt-panel-hover); }
-.dt-rb small { display: block; font-size: 11px; font-weight: 700; color: var(--dt-muted); }
-.dt-rb strong { display: block; font-size: 15.5px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 3px; }
-.dt-rb em { display: block; font-style: normal; font-size: 11.5px; color: var(--dt-muted); margin-top: 2px; line-height: 1.3; }
+.dt-rb small { font-size: 11px; font-weight: 700; color: var(--dt-muted); }
+.dt-rb strong { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dt-rb em { font-style: normal; font-size: 11px; color: var(--dt-muted); margin-left: auto; }
 .dt-rb.is-hot { border-color: rgba(249, 115, 22, 0.36); }
 .dt-rb.is-cool { border-color: rgba(56, 189, 248, 0.4); }
 .dt-rb.is-good { border-color: rgba(34, 197, 94, 0.32); }
@@ -740,9 +774,9 @@ export const DANTHERM_STUDIO_CSS = `
   stroke-width: 4px;
   stroke-linejoin: round;
 }
-.hch-part-label { fill: #d0e1eb; font-size: 18px; font-weight: 750; letter-spacing: 0.01em; }
-.hch-channel-label { fill: #a4bcc9; font-size: 17px; font-weight: 750; letter-spacing: 0.02em; }
-.hch-core-port { fill: #e2ecf2; font-size: 19.5px; font-weight: 850; opacity: 0.94; }
+.hch-part-label { fill: #dceaf2; font-size: 22px; font-weight: 800; letter-spacing: 0.01em; }
+.hch-channel-label { fill: #b4cad6; font-size: 21px; font-weight: 800; letter-spacing: 0.02em; }
+.hch-core-port { fill: #eef5f9; font-size: 24px; font-weight: 850; opacity: 0.96; }
 
 /* Classic 3D-tilted Centrifugal Fans */
 .hch-fan-ring { fill: #0b1821; stroke: #607887; stroke-width: 3; }
@@ -779,15 +813,17 @@ export const DANTHERM_STUDIO_CSS = `
 .hch-duct-collar .hch-duct-rim { stroke: #8ba0ad; stroke-width: 2.4; }
 .hch-duct-collar .hch-duct-inner { fill: #07131a; stroke: #3b5260; stroke-width: 1.6; }
 
-/* Classic External Afterheat Coil (HAC1) + Animated Motor Valve */
+/* Faded Afterheat Coil Backdrop + Extra-Large Overlaid Motor Valve */
+.hch-coil-backdrop { opacity: 0.34; transition: opacity 0.5s ease; }
+.dt-stage.is-heating .hch-coil-backdrop { opacity: 0.46; }
 .hch-external-coil .coil-case { fill: #172a35; stroke: #607987; stroke-width: 2; }
 .hch-external-coil .coil-duct { fill: #0a1821; stroke: #3f5a69; stroke-width: 2; }
-.hch-external-coil .coil-pipe { fill: none; stroke: #80614a; stroke-width: 3.2; transition: stroke 0.5s ease; }
+.hch-external-coil .coil-pipe { fill: none; stroke: #80614a; stroke-width: 3.4; transition: stroke 0.5s ease; }
 .dt-stage.is-heating .hch-external-coil .coil-pipe { stroke: #f99b4c; }
 .hch-external-coil .water-port { fill: #72bde9; }
 .hch-lockout-badge[hidden] { display: none; }
-.hch-lockout-badge rect { fill: rgba(40, 26, 8, 0.92); stroke: #e9a54a; stroke-width: 1.3; }
-.hch-lockout-badge text { fill: #ffd08a; font-size: 13.5px; font-weight: 800; }
+.hch-lockout-badge rect { fill: rgba(40, 26, 8, 0.92); stroke: #e9a54a; stroke-width: 1.4; }
+.hch-lockout-badge text { fill: #ffd08a; font-size: 16px; font-weight: 850; }
 
 .dt-valve-body { transition: stroke 0.4s ease; }
 .dt-stage.is-heating .dt-valve-body { stroke: #fb923c; }
@@ -796,9 +832,9 @@ export const DANTHERM_STUDIO_CSS = `
   transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .dt-valve-arc { transition: stroke-dasharray 0.8s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease; }
-.dt-valve-pct { font-size: 21px; font-weight: 850; fill: #ffffff; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.dt-valve-cap { font-size: 9.2px; font-weight: 800; letter-spacing: 0.1em; fill: #94a3b8; }
-.dt-ah-info-txt { font-size: 14.5px; font-weight: 800; fill: #fed7aa; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.dt-valve-pct { font-size: 32px; font-weight: 900; fill: #ffffff; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.dt-valve-cap { font-size: 12.5px; font-weight: 850; letter-spacing: 0.1em; fill: #cbd5e1; }
+.dt-ah-info-txt { font-size: 18px; font-weight: 850; fill: #fed7aa; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
 .dt-valve-pulse-ring { opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
 .dt-stage.is-pulse .dt-valve-pulse-ring { animation: dtValveRipple 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
 
@@ -808,10 +844,10 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-stage.is-bus-active .hch-bus-core { stroke-dasharray: 4 14; opacity: 0.95; animation: dtBusData 1.1s linear infinite; }
 .hch-bus-joint { fill: #e9b45f; }
 .hch-cable-gland { fill: #1a2a33; stroke: #6f8591; stroke-width: 1.2; }
-.hch-bus-label { fill: #e5c384; font-size: 15.5px; font-weight: 800; letter-spacing: 0.02em; }
+.hch-bus-label { fill: #f0d092; font-size: 17px; font-weight: 850; letter-spacing: 0.02em; }
 .hch-device .device-body { fill: #0a1822; stroke: #3d6275; stroke-width: 1.5; }
-.hch-device text { fill: #e4f0f5; font-size: 17.5px; font-weight: 800; }
-.hch-device .device-sub { fill: #b0c6d3; font-size: 13.5px; font-weight: 650; }
+.hch-device text { fill: #eef6fa; font-size: 20px; font-weight: 850; }
+.hch-device .device-sub { fill: #b8cedb; font-size: 14.5px; font-weight: 700; }
 .hch-pi .pi-board { fill: #123524; stroke: #3fae74; stroke-width: 1.4; }
 .hch-pi .pi-chip { fill: #1d2a30; stroke: #5d7885; }
 .hch-pi .pi-gpio { fill: #d9b574; }
@@ -873,14 +909,14 @@ export const DANTHERM_STUDIO_CSS = `
   animation: dtFilterHalo 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
-/* Larger, High-Contrast SVG Typography & Circular Center Medallion */
-.dt-probe-lbl { font-size: 17px; font-weight: 850; letter-spacing: 0.03em; paint-order: stroke; stroke: #08141c; stroke-width: 4.5px; stroke-linejoin: round; }
-.dt-shield-txt { font-size: 14px; font-weight: 850; fill: #ffffff; }
-.dt-hx-pct { font-size: 31px; font-weight: 850; fill: var(--dt-text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.dt-stage.is-bypass-open .dt-hx-pct { font-size: 20px; letter-spacing: 0.05em; fill: #38bdf8; }
-.dt-hx-sub { font-size: 13.5px; font-weight: 800; fill: var(--dt-good); font-variant-numeric: tabular-nums; }
-.dt-stage.is-bypass-open .dt-hx-sub { font-size: 10.5px; fill: #7dd3fc; }
-.dt-hx-micro { font-size: 9.8px; font-weight: 800; letter-spacing: 0.1em; fill: var(--dt-muted); }
+/* Extra-Large, High-Contrast SVG Typography & Circular Center Medallion */
+.dt-probe-lbl { font-size: 22px; font-weight: 900; letter-spacing: 0.02em; paint-order: stroke; stroke: #08141c; stroke-width: 5.5px; stroke-linejoin: round; }
+.dt-shield-txt { font-size: 18px; font-weight: 850; fill: #ffffff; }
+.dt-hx-pct { font-size: 42px; font-weight: 900; fill: var(--dt-text); font-variant-numeric: tabular-nums; letter-spacing: -0.025em; }
+.dt-stage.is-bypass-open .dt-hx-pct { font-size: 25px; letter-spacing: 0.05em; fill: #38bdf8; }
+.dt-hx-sub { font-size: 18px; font-weight: 850; fill: var(--dt-good); font-variant-numeric: tabular-nums; }
+.dt-stage.is-bypass-open .dt-hx-sub { font-size: 12px; fill: #7dd3fc; }
+.dt-hx-micro { font-size: 12.5px; font-weight: 850; letter-spacing: 0.1em; fill: var(--dt-muted); }
 
 /* GPU-composited fan rotor rotation & state accents */
 .dt-rotor { will-change: transform; }

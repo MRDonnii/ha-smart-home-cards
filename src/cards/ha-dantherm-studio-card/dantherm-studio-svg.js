@@ -6,12 +6,12 @@
 // 4) 6 straight/clean architectural leader lines to top/bottom geographic telemetry cards
 // 5) 1:1 pixel-locked world coordinate space (viewBox "-195 50 1320 495") paired with 60 FPS Canvas fluid.
 
-const REAR_FAR_X = 1110;
-const REAR_FADE = { from: 990, to: 1100 };
-const rearFarY = (y) => y - 32;
-const rearDuctIn = (y) => `M${REAR_FAR_X} ${rearFarY(y)} C1060 ${y - 22} 1005 ${y} 950 ${y}`;
-const rearDuctOut = (y) => `H950 C1005 ${y} 1060 ${y - 22} ${REAR_FAR_X} ${rearFarY(y)}`;
-const ROOM_SIDE_X = -180;
+const REAR_FAR_X = 1058;
+const REAR_FADE = { from: 970, to: 1052 };
+const rearFarY = (y) => y - 28;
+const rearDuctIn = (y) => `M${REAR_FAR_X} ${rearFarY(y)} C1025 ${y - 20} 990 ${y} 950 ${y}`;
+const rearDuctOut = (y) => `H950 C990 ${y} 1025 ${y - 20} ${REAR_FAR_X} ${rearFarY(y)}`;
+const ROOM_SIDE_X = -148;
 
 export const ROUTE_SUPPLY = `${rearDuctIn(205)} H884 C850 205 812 210 770 212 Q715 212 660 216 L520 262 L380 308 Q342 322 322 345 Q308 365 278 365 H${ROOM_SIDE_X}`;
 export const ROUTE_EXTRACT_CORE = `M${ROOM_SIDE_X} 205 H322 Q352 205 380 216 L520 262 L660 308 Q720 328 800 330 C842 331 852 365 884 365 ${rearDuctOut(365)}`;
@@ -80,13 +80,13 @@ function classicFan(x, y, uid, role, label, slot, labelRight = false) {
       <polygon class="hch-fan-motor" points="${drumSide(13, FAN_MOTOR)}"/>
       <g transform="translate(${FAN_MOTOR[0]} ${FAN_MOTOR[1]})"><g transform="${FAN_TILT}"><circle class="hch-fan-cap" fill="url(#${uid}-fanHub)" r="13"/><circle class="hch-fan-cap-centre" r="4"/></g></g>
       ${labelRight
-        ? `<text class="hch-part-label" x="30" y="10">${label}</text>`
-        : `<text class="hch-part-label" x="0" y="66" text-anchor="middle">${label}</text>`}
+        ? `<text class="hch-part-label" x="-64" y="28" text-anchor="middle">${label}</text>`
+        : `<text class="hch-part-label" x="-4" y="70" text-anchor="middle">${label}</text>`}
     </g>`;
 }
 
 /** Authentic 3D-extruded slanted HCH5 top-corner filter cassette with live wear color + pulse animation! */
-function classicFilter(x, y, angle, label, uid) {
+function classicFilter(x, y, angle, label, uid, labelX = x, labelY = y + 82) {
   const rad = (angle * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
@@ -100,7 +100,7 @@ function classicFilter(x, y, angle, label, uid) {
   const pleats = [-13, -6, 1, 8].map((o) => `<path d="M${o - 6} -43 L${o + 6} 43"/>`).join("");
   const lines = label
     .split(" · ")
-    .map((line, i) => `<text class="hch-part-label" x="${x}" y="${y + 78 + i * 20}" text-anchor="middle">${line}</text>`)
+    .map((line, i) => `<text class="hch-part-label" x="${labelX}" y="${labelY + i * 24}" text-anchor="middle">${line}</text>`)
     .join("");
   return `
     <g class="hch-filter" data-entity-slot="filter_life" style="cursor:pointer">
@@ -202,10 +202,10 @@ export function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
   const coilPipes = [-27, -14, -1, 12, 25]
     .map((o) => `<path class="coil-pipe" d="M${o} -42 C${o - 12} -24 ${o + 12} -8 ${o} 10 C${o - 12} 27 ${o + 12} 36 ${o} 43"/>`)
     .join("");
-  const piGpio = Array.from({ length: 10 }, (_, i) => `<rect class="pi-gpio" x="${664 + i * 14}" y="471" width="6" height="6" rx="1"/>`).join("");
+  const piGpio = Array.from({ length: 10 }, (_, i) => `<rect class="pi-gpio" x="${678 + i * 15}" y="449" width="7" height="6" rx="1"/>`).join("");
 
   return `
-<svg class="dt-unit-svg hch-classic-svg" viewBox="-195 50 1320 495" preserveAspectRatio="none" role="img" aria-label="Dantherm HCH5 2.5D luftstrøm med intern bypass, filterstatus og ekstern eftervarme">
+<svg class="dt-unit-svg hch-classic-svg" viewBox="-150 80 1210 422" preserveAspectRatio="none" role="img" aria-label="Dantherm HCH5 2.5D luftstrøm med intern bypass, filterstatus og animeret eftervarmeventil">
   <defs>
     <linearGradient id="${uid}-metalFace" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#596b76"/><stop offset=".4" stop-color="#263843"/><stop offset="1" stop-color="#14242e"/></linearGradient>
     <linearGradient id="${uid}-metalTop" x1="0" x2="1"><stop offset="0" stop-color="#7b8991"/><stop offset=".48" stop-color="#40515b"/><stop offset="1" stop-color="#263640"/></linearGradient>
@@ -279,16 +279,16 @@ export function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
     <linearGradient id="${uid}-rearDuctFadeGradient" gradientUnits="userSpaceOnUse" x1="${REAR_FADE.from}" x2="${REAR_FADE.to}">
       <stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </linearGradient>
-    <mask id="${uid}-rearDuctFade" maskUnits="userSpaceOnUse" x="900" y="50" width="230" height="495">
-      <rect x="900" y="50" width="230" height="495" fill="url(#${uid}-rearDuctFadeGradient)"/>
+    <mask id="${uid}-rearDuctFade" maskUnits="userSpaceOnUse" x="900" y="80" width="170" height="422">
+      <rect x="900" y="80" width="170" height="422" fill="url(#${uid}-rearDuctFadeGradient)"/>
     </mask>
-    <linearGradient id="${uid}-leftFadeGrad" gradientUnits="userSpaceOnUse" x1="-185" x2="-115">
+    <linearGradient id="${uid}-leftFadeGrad" gradientUnits="userSpaceOnUse" x1="-148" x2="-92">
       <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="1"/>
     </linearGradient>
-    <mask id="${uid}-leftFadeMask" maskUnits="userSpaceOnUse" x="-195" y="50" width="1320" height="495">
-      <rect x="-195" y="50" width="85" height="495" fill="url(#${uid}-leftFadeGrad)"/>
-      <rect x="-110" y="50" width="1115" height="495" fill="#fff"/>
-      <rect x="1005" y="50" width="120" height="495" fill="url(#${uid}-rearDuctFadeGradient)"/>
+    <mask id="${uid}-leftFadeMask" maskUnits="userSpaceOnUse" x="-150" y="80" width="1210" height="422">
+      <rect x="-150" y="80" width="60" height="422" fill="url(#${uid}-leftFadeGrad)"/>
+      <rect x="-90" y="80" width="1062" height="422" fill="#fff"/>
+      <rect x="972" y="80" width="90" height="422" fill="url(#${uid}-rearDuctFadeGradient)"/>
     </mask>
 
     <clipPath id="${uid}-coreClip"><polygon points="${CORE_POINTS}"/></clipPath>
@@ -335,8 +335,8 @@ export function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
       <path class="hch-cavity-rail" d="M225 407 H858 M225 157 H855"/>
 
       <!-- Two authentic slanted 3D filter cassettes (change color + pulse when worn/due!) -->
-      ${classicFilter(262, 206, 24, "Filter · udsugning", uid)}
-      ${classicFilter(866, 204, -24, "Filter · udeluft", uid)}
+      ${classicFilter(262, 206, 24, "Filter · udsugning", uid, 280, 288)}
+      ${classicFilter(866, 204, -24, "Filter · udeluft", uid, 862, 272)}
 
       <!-- Authentic classic bypass channel (unchanged cross-fade mechanics!) -->
       <g data-entity-slot="bypass" style="cursor:pointer">
@@ -359,15 +359,15 @@ export function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
           </g>
         </g>
 
-        <!-- NEW Larger Circular Recovery Gauge Medallion right in the center (520, 262)! -->
+        <!-- EXTRA-LARGE, CRYSTAL-CLEAR Circular Recovery Gauge Medallion in center (520, 262)! -->
         <g class="dt-core-medallion" transform="translate(520, 262)">
-          <circle cx="0" cy="4" r="62" fill="rgba(2,6,23,0.56)"/>
-          <circle cx="0" cy="0" r="62" fill="var(--dt-medallion-bg)" stroke="rgba(255,255,255,0.24)" stroke-width="1.8"/>
-          <circle cx="0" cy="0" r="52" fill="none" stroke="var(--dt-hx-ring-bg)" stroke-width="5.5"/>
-          <circle class="dt-hx-ring" cx="0" cy="0" r="52" fill="none" stroke="#22c55e" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="260 360" transform="rotate(-90)"/>
-          <text class="dt-hx-pct" data-svg-text="hx_eff" x="0" y="-4" text-anchor="middle">—%</text>
-          <text class="dt-hx-sub" data-svg-text="hx_watts" x="0" y="16" text-anchor="middle">GENVINDING</text>
-          <text class="dt-hx-micro" data-svg-text="hx_micro" x="0" y="33" text-anchor="middle">RØNTGEN</text>
+          <circle cx="0" cy="4" r="72" fill="rgba(2,6,23,0.6)"/>
+          <circle cx="0" cy="0" r="72" fill="var(--dt-medallion-bg)" stroke="rgba(255,255,255,0.28)" stroke-width="2"/>
+          <circle cx="0" cy="0" r="61" fill="none" stroke="var(--dt-hx-ring-bg)" stroke-width="6.5"/>
+          <circle class="dt-hx-ring" cx="0" cy="0" r="61" fill="none" stroke="#22c55e" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="300 400" transform="rotate(-90)"/>
+          <text class="dt-hx-pct" data-svg-text="hx_eff" x="0" y="-2" text-anchor="middle">—%</text>
+          <text class="dt-hx-sub" data-svg-text="hx_watts" x="0" y="21" text-anchor="middle">GENVINDING</text>
+          <text class="dt-hx-micro" data-svg-text="hx_micro" x="0" y="40" text-anchor="middle">RØNTGEN</text>
         </g>
       </g>
 
@@ -382,8 +382,8 @@ export function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
         <rect class="bypass-actuator" x="-15" y="13" width="30" height="11" rx="4"/>
       </g>
 
-      <rect class="hch-service-box" x="212" y="372" width="84" height="38" rx="8"/>
-      <text class="hch-part-label" x="254" y="397" text-anchor="middle">Styring</text>
+      <rect class="hch-service-box" x="210" y="370" width="96" height="40" rx="9"/>
+      <text class="hch-part-label" x="258" y="397" text-anchor="middle">Styring</text>
     </g>
   </g>
 
@@ -391,75 +391,73 @@ export function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
   ${ductCollar(164, 205, uid)}
   ${ductCollar(164, 365, uid)}
 
-  <!-- ==================== 2. AUTHENTIC EXTERNAL AFTERHEAT COIL (HAC1) + LARGE READABLE ANIMATED MOTOR VALVE ==================== -->
+  <!-- ==================== 2. FADED AFTERHEAT COIL BACKDROP + EXTRA-LARGE ANIMATED MOTOR VALVE OVERLAID ON TOP! ==================== -->
   ${showAfterheat ? `
   <g class="hch-external-coil" transform="translate(57 365)">
-    <circle class="dt-heat-aura" cx="0" cy="0" r="74" fill="url(#${uid}-heat-glow)"/>
-    <g data-entity-slot="afterheat_climate" style="cursor:pointer">
-      <rect class="coil-case" x="-48" y="-68" width="96" height="136" rx="12"/>
-      <rect class="coil-duct" x="-61" y="-48" width="122" height="96" rx="20"/>
+    <circle class="dt-heat-aura" cx="0" cy="0" r="78" fill="url(#${uid}-heat-glow)"/>
+    <!-- Softly faded afterheat coil backdrop (still visible & glowing behind the large valve!) -->
+    <g class="hch-coil-backdrop" data-entity-slot="afterheat_climate" style="cursor:pointer">
+      <rect class="coil-case" x="-52" y="-68" width="104" height="136" rx="14"/>
+      <rect class="coil-duct" x="-64" y="-48" width="128" height="96" rx="20"/>
       ${coilPipes}
-      <!-- Hot feed (left, red) & cold return (right, blue) water manifold pipes feeding the large animated valve -->
-      <path d="M-32,68 V82 Q-32,90 -24,90 H-18" fill="none" stroke="#ef4444" stroke-width="5" stroke-linecap="round" opacity="0.9"/>
-      <path d="M32,68 V82 Q32,90 24,90 H18" fill="none" stroke="#3b82f6" stroke-width="5" stroke-linecap="round" opacity="0.9"/>
       <circle class="water-port" cx="34" cy="-75" r="4.5"/>
     </g>
 
-    <!-- LARGE, CRISP Animated Motor Valve (r = 35, ring r = 29, 21px % readout + Shelly pulse halo!) -->
-    <g class="dt-ah-valve" data-entity-slot="afterheat_valve" transform="translate(0, 90)" style="cursor:pointer">
+    <!-- EXTRA-LARGE Animated Motor Valve OVERLAID DIRECTLY ON TOP of the faded afterheat coil (r=50, 32px % readout!) -->
+    <g class="dt-ah-valve" data-entity-slot="afterheat_valve" transform="translate(0, 0)" style="cursor:pointer">
       <title>Eftervarme-ventil – tryk for historik</title>
-      <circle class="dt-valve-pulse-ring" cx="0" cy="0" r="40" fill="none" stroke="#fb923c" stroke-width="3"/>
-      <circle cx="0" cy="3" r="35" fill="rgba(2,6,23,0.55)"/>
-      <circle class="dt-valve-body" cx="0" cy="0" r="35" fill="#0b1824" stroke="#64748b" stroke-width="2"/>
-      <!-- Rotating mechanical valve port bar behind readout (0 deg closed -> 90 deg open!) -->
+      <circle class="dt-valve-pulse-ring" cx="0" cy="0" r="56" fill="none" stroke="#fb923c" stroke-width="3.6"/>
+      <circle cx="0" cy="4" r="50" fill="rgba(2,6,23,0.62)"/>
+      <circle class="dt-valve-body" cx="0" cy="0" r="50" fill="rgba(9,19,32,0.86)" stroke="#64748b" stroke-width="2.4"/>
+      <!-- Mechanical rotating valve port vane behind the large percentage readout (0 deg closed -> 90 deg open!) -->
       <g class="dt-valve-vane">
-        <rect x="-22" y="-3.5" width="44" height="7" rx="3.5" fill="rgba(251,146,60,0.34)" stroke="rgba(251,146,60,0.6)" stroke-width="1.1"/>
+        <rect x="-32" y="-5" width="64" height="10" rx="5" fill="rgba(251,146,60,0.34)" stroke="rgba(251,146,60,0.62)" stroke-width="1.3"/>
       </g>
-      <!-- Live opening percentage gauge track + glowing progress arc (r = 29, C = 182.21) -->
-      <circle cx="0" cy="0" r="29" fill="none" stroke="rgba(148,163,184,0.24)" stroke-width="4.8"/>
-      <circle class="dt-valve-arc" cx="0" cy="0" r="29" fill="none" stroke="#f97316" stroke-width="4.8" stroke-linecap="round" stroke-dasharray="0 200" transform="rotate(-90)"/>
-      <text class="dt-valve-pct" data-svg-text="valve_mini" x="0" y="5" text-anchor="middle">—%</text>
-      <text class="dt-valve-cap" x="0" y="18.5" text-anchor="middle">VENTIL</text>
+      <!-- Live opening percentage gauge track + glowing progress arc (r = 42, C = 263.89) -->
+      <circle cx="0" cy="0" r="42" fill="none" stroke="rgba(148,163,184,0.26)" stroke-width="6.2"/>
+      <circle class="dt-valve-arc" cx="0" cy="0" r="42" fill="none" stroke="#f97316" stroke-width="6.2" stroke-linecap="round" stroke-dasharray="0 280" transform="rotate(-90)"/>
+      <text class="dt-valve-pct" data-svg-text="valve_mini" x="0" y="7" text-anchor="middle">—%</text>
+      <text class="dt-valve-cap" x="0" y="25" text-anchor="middle">VENTIL</text>
     </g>
 
-    <!-- Large, Readable Afterheat Power & Water Readout Pill right beneath the Valve -->
-    <g class="dt-ah-info-pill" data-entity-slot="afterheat_climate" transform="translate(0, 149)" style="cursor:pointer">
-      <rect x="-118" y="-16" width="236" height="32" rx="16" fill="rgba(10,20,34,0.92)" stroke="rgba(251,146,60,0.45)" stroke-width="1.4"/>
-      <text class="dt-ah-info-txt" data-svg-text="afterheat_info" x="0" y="5" text-anchor="middle">+4,6° · 385 W · 48°/24°</text>
+    <!-- Large, High-Contrast Afterheat Power & Water Readout Pill right beneath the Valve -->
+    <g class="dt-ah-info-pill" data-entity-slot="afterheat_climate" transform="translate(0, 88)" style="cursor:pointer">
+      <rect x="-126" y="-19" width="252" height="38" rx="19" fill="rgba(10,20,34,0.94)" stroke="rgba(251,146,60,0.52)" stroke-width="1.6"/>
+      <text class="dt-ah-info-txt" data-svg-text="afterheat_info" x="0" y="6" text-anchor="middle">+4,6° · 385 W · 48°/24°</text>
     </g>
 
-    <!-- Larger Frost Shield cleanly above external coil -->
-    <g class="dt-frost-shield" data-entity-slot="afterheat_frost" transform="translate(0, -108)" style="cursor:pointer">
-      <rect x="-58" y="0" width="116" height="27" rx="13.5" fill="rgba(14,165,233,0.94)" stroke="rgba(255,255,255,0.34)" stroke-width="1.2"/>
-      <text class="dt-shield-txt" x="0" y="18" text-anchor="middle" data-svg-text="frost_pin">❄ 17,6°</text>
+    <!-- Extra-Readable Frost Shield cleanly above external coil -->
+    <g class="dt-frost-shield" data-entity-slot="afterheat_frost" transform="translate(0, -106)" style="cursor:pointer">
+      <rect x="-74" y="0" width="148" height="34" rx="17" fill="rgba(14,165,233,0.95)" stroke="rgba(255,255,255,0.38)" stroke-width="1.4"/>
+      <text class="dt-shield-txt" x="0" y="23" text-anchor="middle" data-svg-text="frost_pin">❄ 17,6°</text>
     </g>
     <!-- Optional HAC1 summer lockout badge -->
     <g class="hch-lockout-badge" data-el="lockout_badge" hidden>
-      <rect x="-58" y="-25" width="116" height="50" rx="10"/>
+      <rect x="-64" y="-26" width="128" height="52" rx="10"/>
       <text x="0" y="-4" text-anchor="middle">Sommerstop</text>
-      <text x="0" y="15" text-anchor="middle">ude ≥ 15 °C</text>
+      <text x="0" y="16" text-anchor="middle">ude ≥ 15 °C</text>
     </g>
   </g>
   ` : ""}
 
-  <!-- ==================== 3. CLASSIC RS485 / MODBUS WIRING (CLEANLY RIGHT OF CENTER BELOW CABINET) ==================== -->
+  <!-- ==================== 3. CLASSIC RS485 / MODBUS WIRING (CLEANLY COMPACT BELOW CABINET) ==================== -->
   <g class="hch-wiring">
-    <path class="hch-bus-cable" d="M352 434 V496 H648"/>
-    <path class="hch-bus-core" d="M352 434 V496 H648"/>
+    <path class="hch-bus-cable" d="M352 434 V470 H662"/>
+    <path class="hch-bus-core" d="M352 434 V470 H662"/>
     <rect class="hch-cable-gland" x="344" y="428" width="16" height="12" rx="3"/>
-    <circle class="hch-bus-joint" cx="352" cy="496" r="4"/>
-    <text class="hch-bus-label" x="591" y="484" text-anchor="middle">RS485 · Bus</text>
+    <circle class="hch-bus-joint" cx="352" cy="470" r="4"/>
+    <text class="hch-bus-label" x="602" y="460" text-anchor="middle">RS485 · Bus</text>
     <g class="hch-device hch-hac1-box" data-entity-slot="afterheat_climate" style="cursor:pointer">
-      <rect class="device-body" x="376" y="466" width="158" height="56" rx="10"/>
-      <text x="455" y="490" text-anchor="middle">HAC1 styring</text>
-      <text class="device-sub" x="455" y="511" text-anchor="middle">Modbus 0x40</text>
+      <rect class="device-body" x="372" y="443" width="170" height="52" rx="10"/>
+      <text x="457" y="466" text-anchor="middle">HAC1 styring</text>
+      <text class="device-sub" x="457" y="486" text-anchor="middle">Modbus 0x40</text>
     </g>
     <g class="hch-device hch-pi" data-entity-slot="rs485_healthy" style="cursor:pointer">
-      <rect class="pi-board" x="648" y="465" width="182" height="62" rx="8"/>
+      <rect class="pi-board" x="662" y="442" width="194" height="54" rx="8"/>
       ${piGpio}
-      <rect class="pi-chip" x="660" y="484" width="26" height="26" rx="3"/>
-      <text x="758" y="498" text-anchor="middle">Raspberry Pi</text>
-      <text class="device-sub" x="758" y="517" text-anchor="middle">Gateway · RS485</text>
+      <rect class="pi-chip" x="674" y="462" width="24" height="24" rx="3"/>
+      <text x="774" y="470" text-anchor="middle">Raspberry Pi</text>
+      <text class="device-sub" x="774" y="488" text-anchor="middle">Gateway · RS485</text>
     </g>
   </g>
 
@@ -470,34 +468,34 @@ export function buildUnitCutawaySvg(uid, { showAfterheat = true } = {}) {
     <path class="hch-fog-route dt-route-bypass" d="${ROUTE_EXTRACT_BYPASS}" stroke="url(#${uid}-air-bypass)" stroke-width="24" opacity="0.18"/>
   </g>
 
-  <!-- ==================== 5. FIVE SYMMETRIC ARCHITECTURAL LEADER LINES TO TOP (2) & BOTTOM (3) CARDS ==================== -->
+  <!-- ==================== 5. FIVE SYMMETRIC ARCHITECTURAL LEADER LINES TO COMPACT TOP & BOTTOM ROWS ==================== -->
   <g class="dt-leaders" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Top Left: Extract T3 card (top edge y=50) -> Probe on upper-left extract duct (30,205) -->
-    <path d="M30,52 V205" stroke="#c084fc" stroke-width="2.4" stroke-dasharray="5 4" opacity="0.92"/>
-    <circle cx="30" cy="54" r="4" fill="#c084fc"/>
-    ${probeDot(30, 205, "#c084fc", "T3", 24, -30)}
+    <!-- Top Left: Extract T3 (top edge y=80) -> Probe on upper-left extract duct (24,205) -->
+    <path d="M24,82 V205" stroke="#c084fc" stroke-width="2.6" stroke-dasharray="5 4" opacity="0.92"/>
+    <circle cx="24" cy="84" r="4.2" fill="#c084fc"/>
+    ${probeDot(24, 205, "#c084fc", "T3", 28, -32)}
 
-    <!-- Top Right: Outdoor T1 card (top edge y=50) -> Probe on upper-right rear duct (1010,190) -->
-    <path d="M1010,52 V190" stroke="#38bdf8" stroke-width="2.4" stroke-dasharray="5 4" opacity="0.92"/>
-    <circle cx="1010" cy="54" r="4" fill="#38bdf8"/>
-    ${probeDot(1010, 190, "#38bdf8", "T1", -28, -28)}
+    <!-- Top Right: Outdoor T1 (top edge y=80) -> Probe on upper-right rear duct (986,194) -->
+    <path d="M986,82 V194" stroke="#38bdf8" stroke-width="2.6" stroke-dasharray="5 4" opacity="0.92"/>
+    <circle cx="986" cy="84" r="4.2" fill="#38bdf8"/>
+    ${probeDot(986, 194, "#38bdf8", "T1", -30, -30)}
 
-    <!-- Bottom Left (1/3): Supply After Coil T2AH (y=545) -> Straight up to probe left of coil (-109,365) -->
-    <path d="M-109,543 V365" stroke="#f97316" stroke-width="2.4" stroke-dasharray="5 4" opacity="0.94"/>
-    <circle cx="-109" cy="541" r="4" fill="#f97316"/>
-    ${probeDot(-109, 365, "#f97316", showAfterheat ? "T2AH" : "T2", 30, -28)}
+    <!-- Bottom Left (1/3): Supply After Coil T2AH (y=502) -> Straight up to probe (-100,365) -->
+    <path d="M-100,500 V365" stroke="#f97316" stroke-width="2.6" stroke-dasharray="5 4" opacity="0.94"/>
+    <circle cx="-100" cy="498" r="4.2" fill="#f97316"/>
+    ${probeDot(-100, 365, "#f97316", showAfterheat ? "T2AH" : "T2", 34, -30)}
 
-    <!-- Bottom Center (2/3): Supply Before Coil T2 (y=545, x=320) -> Clean elbow under cabinet corner to probe (144,365) -->
+    <!-- Bottom Center (2/3): Supply Before Coil T2 (y=502, x=330) -> Clean elbow to probe (144,365) -->
     ${showAfterheat ? `
-    <path d="M320,543 V508 L182,438 H144 V365" stroke="#14b8a6" stroke-width="2.4" stroke-dasharray="5 4" opacity="0.94"/>
-    <circle cx="320" cy="541" r="4" fill="#14b8a6"/>
-    ${probeDot(144, 365, "#14b8a6", "T2", -14, -34)}
+    <path d="M330,500 V478 L198,438 H144 V365" stroke="#14b8a6" stroke-width="2.6" stroke-dasharray="5 4" opacity="0.94"/>
+    <circle cx="330" cy="498" r="4.2" fill="#14b8a6"/>
+    ${probeDot(144, 365, "#14b8a6", "T2", -12, -38)}
     ` : ""}
 
-    <!-- Bottom Right (3/3): Exhaust T4 card (y=545) -> Straight up to probe on lower-right rear duct (1010,350) -->
-    <path d="M1010,543 V350" stroke="#818cf8" stroke-width="2.4" stroke-dasharray="5 4" opacity="0.92"/>
-    <circle cx="1010" cy="541" r="4" fill="#818cf8"/>
-    ${probeDot(1010, 350, "#818cf8", "T4", -28, -28)}
+    <!-- Bottom Right (3/3): Exhaust T4 (y=502) -> Straight up to probe (986,354) -->
+    <path d="M986,500 V354" stroke="#818cf8" stroke-width="2.6" stroke-dasharray="5 4" opacity="0.92"/>
+    <circle cx="986" cy="498" r="4.2" fill="#818cf8"/>
+    ${probeDot(986, 354, "#818cf8", "T4", -30, -30)}
   </g>
 </svg>`;
 }

@@ -5,10 +5,10 @@
 
 import { clamp } from "./dantherm-studio-model.js";
 
-export const STAGE_X = -195;
-export const STAGE_Y = 50;
-export const STAGE_W = 1320;
-export const STAGE_H = 495;
+export const STAGE_X = -150;
+export const STAGE_Y = 80;
+export const STAGE_W = 1210;
+export const STAGE_H = 422;
 
 // Exact HCH5 world-space duct centerlines matching dantherm-studio-svg.js:
 // Supply: Outside T1 (1095,175) -> RearDuct -> P1 -> Supply Fan (770,212) -> Core (520,262) -> P2 -> T2 (144,365) -> Coil (57,365) -> T2AH (-109,365)
@@ -195,9 +195,9 @@ function makeSeeds(count, spread = 8) {
 const SUPPLY_SEEDS = makeSeeds(42, 7.5);
 const EXTRACT_SEEDS = makeSeeds(42, 7.5);
 
-/** Center recovery medallion mask at (520, 262) so percentage readout stays razor sharp. */
+/** Center recovery medallion mask at (520, 262) so large percentage readout stays razor sharp. */
 function inCenterMedallion(x, y) {
-  return Math.hypot(x - 520, y - 262) < 63;
+  return Math.hypot(x - 520, y - 262) < 74;
 }
 
 /** Opaque hexagonal heat exchanger core mask when X-Ray is OFF (matches CORE_POINTS). */
@@ -208,9 +208,9 @@ function inSolidCore(x, y) {
   return dy <= 84 && dx <= 180 - dy * 0.95;
 }
 
-/** External afterheat coil housing mask so supply air glides cleanly behind the copper tubes. */
+/** External afterheat coil + overlaid motor valve mask so supply air glides cleanly behind it. */
 function inAfterheatCoil(x, y) {
-  return x >= 9 && x <= 105 && y >= 297 && y <= 433;
+  return (x >= 7 && x <= 107 && y >= 295 && y <= 435) || Math.hypot(x - 57, y - 365) < 54;
 }
 
 export class DanthermFluidEngine {
