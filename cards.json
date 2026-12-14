@@ -796,5 +796,12 @@
     "filename": "ha-dantherm-studio-card.js",
     "category": "Energy and climate",
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
+    "slug": "ha-light-fade-card",
+    "name": "HA Light Fade Card",
+    "filename": "ha-light-fade-card.js",
+    "category": "Devices and controls",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   }
 ]
