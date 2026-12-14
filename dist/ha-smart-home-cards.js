@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.488 */
+/* MRDonnii Smart Home Cards v0.5.489 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -108723,59 +108723,65 @@ function buildSnapshot(hass, config) {
 }
 
 // src/cards/ha-dantherm-studio-card/dantherm-studio-svg.js
-var ROUTE_SUPPLY = "M994,136 H922 L858,152 Q790,174 734,200 L676,232 L618,264 Q556,298 520,326 Q496,344 468,344 H276";
-var ROUTE_EXTRACT_CORE = "M276,136 H506 Q544,148 564,166 L676,232 L788,294 Q824,302 858,302 Q906,336 994,344";
-var ROUTE_EXTRACT_BYPASS = "M276,136 H506 Q532,136 532,164 V362 Q532,389 558,389 H834 Q858,389 858,365 V302 Q906,336 994,344";
-function ecTurbine(cx, cy, uid, role, entitySlot) {
-  const r = 36;
+var ROUTE_SUPPLY = "M1080,126 H882 C856,126 842,136 822,144 C762,168 708,188 646,214 C584,240 532,270 492,296 C474,308 462,312 446,312 H40";
+var ROUTE_EXTRACT_CORE = "M40,126 H486 C524,126 568,166 646,214 C724,262 768,282 822,282 C860,282 878,312 920,312 H1080";
+var ROUTE_EXTRACT_BYPASS = "M40,126 H486 C504,126 508,142 508,164 V324 C508,342 518,349 536,349 H794 C814,349 822,340 822,322 V282 C860,282 878,312 920,312 H1080";
+function ecTurbine(cx, cy, uid, role, slot) {
   const blades = [];
   for (let i = 0; i < 9; i += 1) {
-    const a = i * 360 / 9;
     blades.push(
-      `<path d="M-2,-8 C2,-17 10,-26 26,-29 C28,-24 20,-13 8,-5 Z" transform="rotate(${a.toFixed(1)})" fill="url(#${uid}-blade-${role})" opacity="0.92"/>`
+      `<path d="M0,-6 C9,-11 19,-18 25,-30 C28,-36 22,-39 17,-34 C9,-26 4,-16 0,-6 Z" fill="url(#${uid}-blade-${role})" transform="rotate(${i * 40})"/>`
     );
   }
   return `
-    <g class="dt-fan-wrap dt-fan-${role}" data-entity-slot="${entitySlot}" transform="translate(${cx},${cy})" style="cursor:pointer">
-      <circle cx="0" cy="0" r="${r + 6}" fill="url(#${uid}-fan-ring)" stroke="var(--dt-hairline-hi)" stroke-width="1.2"/>
-      <circle cx="0" cy="0" r="${r}" fill="var(--dt-chamber-deep)" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-      <circle class="dt-fan-blur dt-fan-blur-${role}" cx="0" cy="0" r="${r - 2}" fill="url(#${uid}-blur-${role})"/>
+    <g class="dt-fan-unit" data-entity-slot="${slot}" transform="translate(${cx},${cy})" style="cursor:pointer">
+      <circle cx="0" cy="0" r="40" fill="url(#${uid}-fan-ring)" stroke="var(--dt-hairline-hi)" stroke-width="1.3"/>
+      <circle cx="0" cy="0" r="35" fill="var(--dt-chamber-deep)" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+      <circle class="dt-fan-blur" cx="0" cy="0" r="31" fill="none" stroke="${role === "supply" ? "#38bdf8" : "#a855f7"}" stroke-width="2.5" opacity="0.16"/>
       <g class="dt-rotor dt-rotor-${role}">
         ${blades.join("")}
       </g>
-      <circle cx="0" cy="0" r="10.5" fill="url(#${uid}-hub)" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
-      <circle cx="-2.5" cy="-2.5" r="2.2" fill="rgba(255,255,255,0.75)"/>
+      <circle cx="0" cy="0" r="10.5" fill="#0f172a" stroke="rgba(255,255,255,0.42)" stroke-width="1.3"/>
+      <circle cx="0" cy="0" r="4" fill="${role === "supply" ? "#7dd3fc" : "#d8b4fe"}"/>
     </g>`;
 }
-function precisionFilter(cx, cy, slot) {
+function precisionFilter(cx, cy, role) {
   return `
-    <g class="dt-filter dt-filter-${slot}" data-entity-slot="filter_life" transform="translate(${cx},${cy})" style="cursor:pointer">
-      <rect x="-12" y="-30" width="24" height="60" rx="6" fill="var(--dt-filter-bg)" stroke="var(--dt-hairline-hi)" stroke-width="1.1"/>
-      <path d="M-6,-20 L6,-13.5 L-6,-7 L6,-0.5 L-6,6 L6,12.5 L-6,19" fill="none" stroke="var(--dt-filter-stroke)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle class="dt-filter-led" cx="0" cy="30" r="3.4" fill="#22c55e" stroke="var(--dt-chamber-bg)" stroke-width="1.4"/>
+    <g class="dt-filter dt-filter-${role}" data-entity-slot="filter_life" transform="translate(${cx},${cy})" style="cursor:pointer">
+      <rect x="-11" y="-26" width="22" height="52" rx="7" fill="var(--dt-filter-bg)" stroke="var(--dt-filter-stroke)" stroke-width="1.3"/>
+      <path d="M-6,-18 L6,-12 L-6,-6 L6,0 L-6,6 L6,12 L-6,18" fill="none" stroke="var(--dt-filter-stroke)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>
+      <circle class="dt-filter-led" cx="0" cy="-21" r="2.2" fill="#22c55e"/>
     </g>`;
 }
-function probeDot(cx, cy, color, label2, dy = -12) {
+function probeDot(cx, cy, color, label2, dx = 0, dy = -26) {
   return `
     <g class="dt-probe">
-      <circle cx="${cx}" cy="${cy}" r="8.5" fill="${color}" opacity="0.22"/>
-      <circle cx="${cx}" cy="${cy}" r="4.2" fill="${color}" stroke="#ffffff" stroke-width="1.5"/>
-      <text class="dt-probe-lbl" x="${cx}" y="${cy + dy}" text-anchor="middle" fill="${color}">${label2}</text>
+      <circle cx="${cx}" cy="${cy}" r="9" fill="${color}" opacity="0.22"/>
+      <circle cx="${cx}" cy="${cy}" r="4.3" fill="${color}" stroke="#ffffff" stroke-width="1.5"/>
+      <text class="dt-probe-lbl" x="${cx + dx}" y="${cy + dy}" text-anchor="middle" fill="${color}">${label2}</text>
+    </g>`;
+}
+function ductChevrons(x2, y, dir, color) {
+  const s = dir === "right" ? 1 : -1;
+  return `
+    <g transform="translate(${x2},${y})" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.45">
+      <path d="M${-6 * s},-6 L0,0 L${-6 * s},6"/>
+      <path d="M${2 * s},-6 L${8 * s},0 L${2 * s},6"/>
     </g>`;
 }
 function buildUnitCutawaySvg(uid, { showAfterheat = true, showWater = true } = {}) {
-  const corePoly = "590,140 762,140 818,232 762,324 590,324 534,232";
+  const corePoly = "562,126 730,126 784,214 730,302 562,302 508,214";
   const plates = [];
-  for (let y = 148; y <= 316; y += 11.2) {
+  for (let y = 132; y <= 296; y += 8.6) {
     plates.push(
-      `<line x1="534" y1="${y.toFixed(1)}" x2="818" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,${y % 22.4 < 11.2 ? "0.24" : "0.10"})" stroke-width="1.1"/>`
+      `<line x1="508" y1="${y.toFixed(1)}" x2="784" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,${Math.round(y) % 17 < 9 ? "0.22" : "0.09"})" stroke-width="1"/>`
     );
   }
-  const coilLoop = "M334,386 V316 Q334,311 340,311 Q346,311 346,316 V374 Q346,379 353,379 Q360,379 360,374 V316 Q360,311 367,311 Q374,311 374,316 V386";
+  const coilLoop = "M220,358 V285 A7,7 0 0 1 234,285 V341 A7,7 0 0 0 248,341 V285 A7,7 0 0 1 262,285 V358";
   return `
-<svg class="dt-unit-svg" viewBox="0 0 1240 520" role="img" aria-label="Dantherm HCH5 pr\xE6cisionsdiagram med m\xE5lepunkter">
+<svg class="dt-unit-svg" viewBox="0 0 1120 440" preserveAspectRatio="none" role="img" aria-label="Dantherm HCH5 arkitektonisk pr\xE6cisionsdiagram">
   <defs>
-    <!-- Brushed Titanium & Satin Aluminum Chassis -->
+    <!-- Brushed Titanium & Satin Anodized Aluminum Chassis -->
     <linearGradient id="${uid}-chassis" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="var(--dt-cap-top)"/>
       <stop offset="50%" stop-color="var(--dt-cap-mid)"/>
@@ -108791,292 +108797,289 @@ function buildUnitCutawaySvg(uid, { showAfterheat = true, showWater = true } = {
       <stop offset="100%" stop-color="#0f172a"/>
     </linearGradient>
 
-    <!-- Dynamic Thermal Exchanger Core Gradient (intense exclusive thermal contrast) -->
-    <linearGradient id="${uid}-hx-core" x1="1" y1="0.12" x2="0" y2="0.88">
+    <!-- Exclusive High-Contrast Thermal Exchanger Core Gradient -->
+    <linearGradient id="${uid}-hx-core" x1="1" y1="0.1" x2="0" y2="0.9">
       <stop data-grad-stop="hx-0" offset="0%" stop-color="#0ea5e9"/>
       <stop data-grad-stop="hx-1" offset="38%" stop-color="#14b8a6"/>
       <stop data-grad-stop="hx-2" offset="72%" stop-color="#f59e0b"/>
       <stop data-grad-stop="hx-3" offset="100%" stop-color="#ea580c"/>
     </linearGradient>
     <radialGradient id="${uid}-hx-aura" cx="50%" cy="50%" r="55%">
-      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.26"/>
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.28"/>
       <stop offset="55%" stop-color="#0ea5e9" stop-opacity="0.12"/>
       <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
     </radialGradient>
 
-    <!-- Duct base tint gradients (static subtle channel glow underneath the 60 FPS Canvas) -->
-    <linearGradient id="${uid}-air-supply" gradientUnits="userSpaceOnUse" x1="994" y1="0" x2="276" y2="0">
+    <!-- Dynamic Thermal Air Channel Gradients -->
+    <linearGradient id="${uid}-air-supply" x1="1" y1="0" x2="0" y2="1">
       <stop data-grad-stop="sup-0" offset="0%" stop-color="#38bdf8"/>
-      <stop data-grad-stop="sup-1" offset="38%" stop-color="#0ea5e9"/>
-      <stop data-grad-stop="sup-2" offset="68%" stop-color="#14b8a6"/>
-      <stop data-grad-stop="sup-3" offset="88%" stop-color="#f59e0b"/>
+      <stop data-grad-stop="sup-1" offset="38%" stop-color="#38bdf8"/>
+      <stop data-grad-stop="sup-2" offset="66%" stop-color="#14b8a6"/>
+      <stop data-grad-stop="sup-3" offset="84%" stop-color="#f97316"/>
       <stop data-grad-stop="sup-4" offset="100%" stop-color="#f97316"/>
     </linearGradient>
-    <linearGradient id="${uid}-air-extract" gradientUnits="userSpaceOnUse" x1="276" y1="0" x2="994" y2="0">
+    <linearGradient id="${uid}-air-extract" x1="0" y1="0" x2="1" y2="1">
       <stop data-grad-stop="ext-0" offset="0%" stop-color="#f43f5e"/>
-      <stop data-grad-stop="ext-1" offset="40%" stop-color="#ec4899"/>
-      <stop data-grad-stop="ext-2" offset="72%" stop-color="#6366f1"/>
+      <stop data-grad-stop="ext-1" offset="42%" stop-color="#ec4899"/>
+      <stop data-grad-stop="ext-2" offset="74%" stop-color="#6366f1"/>
       <stop data-grad-stop="ext-3" offset="100%" stop-color="#38bdf8"/>
     </linearGradient>
-    <linearGradient id="${uid}-air-bypass" gradientUnits="userSpaceOnUse" x1="276" y1="0" x2="994" y2="0">
+    <linearGradient id="${uid}-air-bypass" x1="0" y1="0" x2="1" y2="0">
       <stop data-grad-stop="byp-0" offset="0%" stop-color="#f43f5e"/>
-      <stop data-grad-stop="byp-1" offset="55%" stop-color="#fb7185"/>
+      <stop data-grad-stop="byp-1" offset="50%" stop-color="#ec4899"/>
       <stop data-grad-stop="byp-2" offset="100%" stop-color="#f97316"/>
     </linearGradient>
 
-    <!-- CNC Brushed Turbine Blades -->
-    <linearGradient id="${uid}-blade-supply" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#e0f2fe"/>
-      <stop offset="100%" stop-color="#0284c7"/>
-    </linearGradient>
-    <linearGradient id="${uid}-blade-extract" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fae8ff"/>
-      <stop offset="100%" stop-color="#9333ea"/>
-    </linearGradient>
-    <radialGradient id="${uid}-blur-supply" cx="50%" cy="50%" r="50%">
-      <stop offset="35%" stop-color="#38bdf8" stop-opacity="0"/>
-      <stop offset="85%" stop-color="#38bdf8" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0.04"/>
-    </radialGradient>
-    <radialGradient id="${uid}-blur-extract" cx="50%" cy="50%" r="50%">
-      <stop offset="35%" stop-color="#d946ef" stop-opacity="0"/>
-      <stop offset="85%" stop-color="#c084fc" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#fae8ff" stop-opacity="0.04"/>
-    </radialGradient>
-    <radialGradient id="${uid}-hub" cx="35%" cy="30%" r="70%">
-      <stop offset="0%" stop-color="#f1f5f9"/>
-      <stop offset="100%" stop-color="#475569"/>
-    </radialGradient>
-
-    <!-- Copper Water Coil Gradient & Radiant Glow -->
+    <!-- Water Coil Gradient -->
     <linearGradient id="${uid}-water-coil" x1="0" y1="0" x2="1" y2="0">
       <stop data-grad-stop="w-flow" offset="0%" stop-color="#ef4444"/>
-      <stop data-grad-stop="w-mid" offset="50%" stop-color="#f97316"/>
+      <stop data-grad-stop="w-mid" offset="52%" stop-color="#f97316"/>
       <stop data-grad-stop="w-ret" offset="100%" stop-color="#3b82f6"/>
     </linearGradient>
     <radialGradient id="${uid}-heat-glow" cx="50%" cy="50%" r="55%">
-      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.58"/>
-      <stop offset="60%" stop-color="#ef4444" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.4"/>
+      <stop offset="65%" stop-color="#f97316" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
     </radialGradient>
 
-    <clipPath id="${uid}-hx-clip">
-      <polygon points="${corePoly}"/>
-    </clipPath>
-    <clipPath id="${uid}-win-clip">
-      <rect x="466" y="64" width="496" height="368" rx="22"/>
-    </clipPath>
+    <!-- Metallic EC Fan Blades -->
+    <linearGradient id="${uid}-blade-supply" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="55%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="${uid}-blade-extract" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f3e8ff"/>
+      <stop offset="55%" stop-color="#c084fc"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+
+    <clipPath id="${uid}-win-clip"><rect x="458" y="56" width="456" height="328" rx="20"/></clipPath>
+    <clipPath id="${uid}-hx-clip"><polygon points="${corePoly}"/></clipPath>
   </defs>
 
-  <!-- Subtle Ground Shadow (pure gradient/ellipse, zero CPU filter!) -->
-  <ellipse cx="714" cy="458" rx="260" ry="12" fill="rgba(2,6,23,0.22)"/>
-  ${showAfterheat ? `<ellipse cx="354" cy="472" rx="48" ry="8" fill="rgba(2,6,23,0.18)"/>` : ""}
+  <!-- Subtle architectural floor contact shadow -->
+  <ellipse cx="686" cy="410" rx="236" ry="10" fill="rgba(2,6,23,0.28)"/>
 
-  <!-- ==================== 1. FOUR PRECISION DUCT PIPES ==================== -->
+  <!-- ==================== 1. FOUR PRECISION ARCHITECTURAL AIR DUCTS ==================== -->
   <g stroke="var(--dt-hairline)" stroke-width="1.2">
-    <!-- Top-left Extract duct (T3 -> Cabinet) -->
-    <rect x="272" y="114" width="184" height="44" rx="8" fill="url(#${uid}-pipe)"/>
-    <!-- Bottom-left Supply duct (Cabinet P2 -> T2 -> Afterheat -> T2AH) -->
-    <rect x="272" y="322" width="184" height="44" rx="8" fill="url(#${uid}-pipe)"/>
-    <!-- Top-right Outdoor Intake duct (T1 -> Cabinet) -->
-    <rect x="972" y="114" width="30" height="44" rx="6" fill="url(#${uid}-pipe)"/>
-    <!-- Bottom-right Exhaust duct (Cabinet -> T4) -->
-    <rect x="972" y="322" width="30" height="44" rx="6" fill="url(#${uid}-pipe)"/>
+    <!-- Top-left Extract duct (House T3 -> Cabinet) -->
+    <rect x="34" y="104" width="416" height="44" rx="10" fill="url(#${uid}-pipe)"/>
+    <!-- Bottom-left Supply duct (Cabinet -> T2 -> Afterheat -> T2AH -> House) -->
+    <rect x="34" y="290" width="416" height="44" rx="10" fill="url(#${uid}-pipe)"/>
+    <!-- Top-right Outdoor Intake duct (Outside T1 -> Cabinet) -->
+    <rect x="922" y="104" width="164" height="44" rx="10" fill="url(#${uid}-pipe)"/>
+    <!-- Bottom-right Exhaust duct (Cabinet -> Outside T4) -->
+    <rect x="922" y="290" width="164" height="44" rx="10" fill="url(#${uid}-pipe)"/>
   </g>
-  <g fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.6" stroke-linecap="round">
-    <line x1="280" y1="120" x2="448" y2="120"/>
-    <line x1="280" y1="328" x2="448" y2="328"/>
+  <!-- Machined specular pipe highlights -->
+  <g fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.4" stroke-linecap="round">
+    <line x1="46" y1="110" x2="442" y2="110"/>
+    <line x1="46" y1="296" x2="442" y2="296"/>
+    <line x1="930" y1="110" x2="1076" y2="110"/>
+    <line x1="930" y1="296" x2="1076" y2="296"/>
   </g>
+  <!-- Crisp airflow direction chevrons inside ducts -->
+  ${ductChevrons(90, 126, "right", "#f472b6")}
+  ${ductChevrons(328, 126, "right", "#f472b6")}
+  ${ductChevrons(142, 312, "left", "#fb923c")}
+  ${ductChevrons(334, 312, "left", "#2dd4bf")}
+  ${ductChevrons(1050, 126, "left", "#38bdf8")}
+  ${ductChevrons(1050, 312, "right", "#818cf8")}
 
   <!-- Subtle Fireplace Flame Emblem above Extract Duct (visible in Fireplace mode) -->
-  <g class="dt-house-flame" transform="translate(354, 72)">
+  <g class="dt-house-flame" transform="translate(328, 66)">
     <g class="dt-house-flame-inner">
-      <circle cx="0" cy="0" r="20" fill="rgba(249,115,22,0.16)" stroke="rgba(251,146,60,0.6)" stroke-width="1.2"/>
-      <path d="M0,-12 C7,-4 10,2 7,9 C4,14 -4,14 -7,9 C-10,2 -7,-4 0,-12 Z" fill="#f97316"/>
-      <path d="M0,-5 C3.5,0 4.5,4 2.5,7.5 C1,10 -1,10 -2.5,7.5 C-4.5,4 -3.5,0 0,-5 Z" fill="#fde047"/>
+      <circle cx="0" cy="0" r="19" fill="rgba(249,115,22,0.16)" stroke="rgba(251,146,60,0.62)" stroke-width="1.2"/>
+      <path d="M0,-11 C6.5,-3.5 9.5,2 6.5,8.5 C3.5,13 -3.5,13 -6.5,8.5 C-9.5,2 -6.5,-3.5 0,-11 Z" fill="#f97316"/>
+      <path d="M0,-4.5 C3.2,0 4.2,3.8 2.2,7 C1,9.5 -1,9.5 -2.2,7 C-4.2,3.8 -3.2,0 0,-4.5 Z" fill="#fde047"/>
     </g>
   </g>
 
-  <!-- ==================== 2. MAIN PRECISION BRUSHED-METAL HCH5 CHASSIS ==================== -->
-  <rect x="452" y="50" width="524" height="396" rx="28" fill="url(#${uid}-chassis)" stroke="var(--dt-hairline-hi)" stroke-width="1.5"/>
-  <path d="M482,52 H946" stroke="rgba(255,255,255,0.36)" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Corner machined micro-fasteners -->
-  <circle cx="466" cy="64" r="2.6" fill="rgba(255,255,255,0.26)"/>
-  <circle cx="962" cy="64" r="2.6" fill="rgba(255,255,255,0.26)"/>
-  <circle cx="466" cy="432" r="2.6" fill="rgba(255,255,255,0.26)"/>
-  <circle cx="962" cy="432" r="2.6" fill="rgba(255,255,255,0.26)"/>
+  <!-- ==================== 2. MAIN PRECISION BRUSHED-TITANIUM HCH5 CHASSIS ==================== -->
+  <rect x="446" y="44" width="480" height="352" rx="26" fill="url(#${uid}-chassis)" stroke="var(--dt-hairline-hi)" stroke-width="1.5"/>
+  <path d="M476,46 H896" stroke="rgba(255,255,255,0.38)" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Corner machined fasteners -->
+  <circle cx="460" cy="58" r="2.4" fill="rgba(255,255,255,0.28)"/>
+  <circle cx="912" cy="58" r="2.4" fill="rgba(255,255,255,0.28)"/>
+  <circle cx="460" cy="382" r="2.4" fill="rgba(255,255,255,0.28)"/>
+  <circle cx="912" cy="382" r="2.4" fill="rgba(255,255,255,0.28)"/>
 
-  <!-- Deep Precision Observation Chamber -->
-  <rect x="466" y="64" width="496" height="368" rx="22" fill="var(--dt-chamber-bg)" stroke="var(--dt-hairline)" stroke-width="1.2"/>
+  <!-- Deep Architectural Observation Chamber -->
+  <rect x="458" y="56" width="456" height="328" rx="20" fill="var(--dt-chamber-bg)" stroke="var(--dt-hairline)" stroke-width="1.2"/>
 
   <g clip-path="url(#${uid}-win-clip)">
     <!-- Subtle architectural blueprint hairline grid -->
     <g stroke="rgba(148,163,184,0.05)" stroke-width="1">
-      <line x1="540" y1="64" x2="540" y2="432"/><line x1="620" y1="64" x2="620" y2="432"/>
-      <line x1="700" y1="64" x2="700" y2="432"/><line x1="780" y1="64" x2="780" y2="432"/>
-      <line x1="860" y1="64" x2="860" y2="432"/><line x1="466" y1="150" x2="962" y2="150"/>
-      <line x1="466" y1="232" x2="962" y2="232"/><line x1="466" y1="314" x2="962" y2="314"/>
+      <line x1="530" y1="56" x2="530" y2="384"/><line x1="606" y1="56" x2="606" y2="384"/>
+      <line x1="682" y1="56" x2="682" y2="384"/><line x1="758" y1="56" x2="758" y2="384"/>
+      <line x1="834" y1="56" x2="834" y2="384"/><line x1="458" y1="138" x2="914" y2="138"/>
+      <line x1="458" y1="214" x2="914" y2="214"/><line x1="458" y1="290" x2="914" y2="290"/>
     </g>
 
-    <!-- Static low-opacity channel rails (shows airflow path clearly even when paused/reduced-motion) -->
-    <g fill="none" stroke-linecap="round" opacity="0.24">
-      <path d="${ROUTE_SUPPLY}" stroke="url(#${uid}-air-supply)" stroke-width="14"/>
-      <path class="dt-route-core" d="${ROUTE_EXTRACT_CORE}" stroke="url(#${uid}-air-extract)" stroke-width="14"/>
-      <path class="dt-route-bypass" d="${ROUTE_EXTRACT_BYPASS}" stroke="url(#${uid}-air-bypass)" stroke-width="14"/>
+    <!-- Static low-opacity channel rails -->
+    <g fill="none" stroke-linecap="round" opacity="0.22">
+      <path d="${ROUTE_SUPPLY}" stroke="url(#${uid}-air-supply)" stroke-width="13"/>
+      <path class="dt-route-core" d="${ROUTE_EXTRACT_CORE}" stroke="url(#${uid}-air-extract)" stroke-width="13"/>
+      <path class="dt-route-bypass" d="${ROUTE_EXTRACT_BYPASS}" stroke="url(#${uid}-air-bypass)" stroke-width="13"/>
     </g>
 
     <!-- ===== AUTHENTIC LOWER BYPASS CHANNEL UNDERNEATH THE EXCHANGER ===== -->
     <g class="dt-bypass-channel-wrap" data-entity-slot="bypass" style="cursor:pointer">
-      <rect x="524" y="372" width="318" height="34" rx="17" fill="var(--dt-chamber-deep)" stroke="rgba(255,255,255,0.1)" stroke-width="1.1"/>
-      <rect class="dt-bypass-channel-glow" x="526" y="374" width="314" height="30" rx="15" fill="url(#${uid}-air-bypass)"/>
+      <rect x="502" y="334" width="296" height="30" rx="15" fill="var(--dt-chamber-deep)" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>
+      <rect class="dt-bypass-channel-glow" x="504" y="336" width="292" height="26" rx="13" fill="url(#${uid}-air-bypass)"/>
     </g>
 
     <!-- ===== TWO PRECISION FILTER CASSETTES ===== -->
-    ${precisionFilter(504, 136, "extract")}
-    ${precisionFilter(924, 136, "intake")}
+    ${precisionFilter(484, 126, "extract")}
+    ${precisionFilter(882, 126, "intake")}
 
     <!-- ===== EXCLUSIVE CNC COUNTER-FLOW HEAT EXCHANGER CORE (CLICK FOR X-RAY!) ===== -->
     <g class="dt-hx" data-act="toggle-xray" style="cursor:pointer">
       <title>Tryk p\xE5 varmeveksleren for R\xF8ntgen-visning</title>
       <g class="dt-hx-shell">
-        <!-- Explosive yet refined radial thermal core energy halo -->
-        <circle class="dt-hx-aura-el" cx="676" cy="232" r="142" fill="url(#${uid}-hx-aura)"/>
-        <!-- Outer machined aluminum bevel frame -->
-        <polygon points="${corePoly}" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="4" stroke-linejoin="round" opacity="0.35"/>
-        <!-- Dramatic thermal core gradient -->
-        <polygon class="dt-hx-face" points="${corePoly}" fill="url(#${uid}-hx-core)" stroke="rgba(255,255,255,0.32)" stroke-width="1.6" stroke-linejoin="round"/>
-        <!-- 16 Precision Metallic Counter-Flow Plates -->
+        <circle class="dt-hx-aura-el" cx="646" cy="214" r="140" fill="url(#${uid}-hx-aura)"/>
+        <polygon points="${corePoly}" fill="none" stroke="rgba(255,255,255,0.36)" stroke-width="4.2" stroke-linejoin="round" opacity="0.34"/>
+        <polygon class="dt-hx-face" points="${corePoly}" fill="url(#${uid}-hx-core)" stroke="rgba(255,255,255,0.36)" stroke-width="1.6" stroke-linejoin="round"/>
         <g clip-path="url(#${uid}-hx-clip)">
           ${plates.join("")}
-          <!-- Architectural glass specular diagonal -->
-          <polygon points="590,140 692,140 606,324 534,232" fill="rgba(255,255,255,0.12)"/>
+          <!-- Refined diagonal architectural glass sheen -->
+          <polygon points="562,126 664,126 580,302 508,214" fill="rgba(255,255,255,0.12)"/>
         </g>
       </g>
 
       <!-- Machined Port Identifiers (P3, P1, P2, P4) -->
       <g class="dt-port-badges">
-        <circle cx="596" cy="158" r="11" fill="rgba(8,13,26,0.78)" stroke="rgba(255,255,255,0.22)" stroke-width="1"/><text class="dt-port-txt" x="596" y="161.6" text-anchor="middle">P3</text>
-        <circle cx="756" cy="158" r="11" fill="rgba(8,13,26,0.78)" stroke="rgba(255,255,255,0.22)" stroke-width="1"/><text class="dt-port-txt" x="756" y="161.6" text-anchor="middle">P1</text>
-        <circle cx="596" cy="306" r="11" fill="rgba(8,13,26,0.78)" stroke="rgba(255,255,255,0.22)" stroke-width="1"/><text class="dt-port-txt" x="596" y="309.6" text-anchor="middle">P2</text>
-        <circle cx="756" cy="306" r="11" fill="rgba(8,13,26,0.78)" stroke="rgba(255,255,255,0.22)" stroke-width="1"/><text class="dt-port-txt" x="756" y="309.6" text-anchor="middle">P4</text>
+        <circle cx="568" cy="144" r="10.5" fill="rgba(8,13,26,0.8)" stroke="rgba(255,255,255,0.24)" stroke-width="1"/><text class="dt-port-txt" x="568" y="147.4" text-anchor="middle">P3</text>
+        <circle cx="724" cy="144" r="10.5" fill="rgba(8,13,26,0.8)" stroke="rgba(255,255,255,0.24)" stroke-width="1"/><text class="dt-port-txt" x="724" y="147.4" text-anchor="middle">P1</text>
+        <circle cx="568" cy="284" r="10.5" fill="rgba(8,13,26,0.8)" stroke="rgba(255,255,255,0.24)" stroke-width="1"/><text class="dt-port-txt" x="568" y="287.4" text-anchor="middle">P2</text>
+        <circle cx="724" cy="284" r="10.5" fill="rgba(8,13,26,0.8)" stroke="rgba(255,255,255,0.24)" stroke-width="1"/><text class="dt-port-txt" x="724" y="287.4" text-anchor="middle">P4</text>
       </g>
 
       <!-- Frost Crystal Indicator on Cold P4 Exhaust Corner -->
-      <g class="dt-hx-frost" transform="translate(788, 256)">
+      <g class="dt-hx-frost" transform="translate(756, 238)">
         <g class="dt-hx-frost-inner">
-          <circle cx="0" cy="0" r="15" fill="rgba(14,165,233,0.32)" stroke="rgba(125,211,252,0.88)" stroke-width="1.3"/>
-          <path d="M0,-8 V8 M-8,0 H8 M-5.8,-5.8 L5.8,5.8 M5.8,-5.8 L-5.8,5.8" stroke="#e0f2fe" stroke-width="1.7" stroke-linecap="round"/>
+          <circle cx="0" cy="0" r="14" fill="rgba(14,165,233,0.34)" stroke="rgba(125,211,252,0.9)" stroke-width="1.3"/>
+          <path d="M0,-7.5 V7.5 M-7.5,0 H7.5 M-5.4,-5.4 L5.4,5.4 M5.4,-5.4 L-5.4,5.4" stroke="#e0f2fe" stroke-width="1.6" stroke-linecap="round"/>
         </g>
       </g>
 
       <!-- Precision Glass Center Lens -->
-      <g class="dt-core-medallion" transform="translate(676, 232)">
-        <circle cx="0" cy="4" r="54" fill="rgba(2,6,23,0.44)"/>
-        <circle cx="0" cy="0" r="54" fill="var(--dt-medallion-bg)" stroke="var(--dt-hairline-hi)" stroke-width="1.5"/>
-        <circle cx="0" cy="0" r="46" fill="none" stroke="var(--dt-hx-ring-bg)" stroke-width="4.5"/>
-        <circle class="dt-hx-ring" cx="0" cy="0" r="46" fill="none" stroke="#22c55e" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="216 300" transform="rotate(-90)"/>
+      <g class="dt-core-medallion" transform="translate(646, 214)">
+        <circle cx="0" cy="4" r="52" fill="rgba(2,6,23,0.46)"/>
+        <circle cx="0" cy="0" r="52" fill="var(--dt-medallion-bg)" stroke="var(--dt-hairline-hi)" stroke-width="1.5"/>
+        <circle cx="0" cy="0" r="44" fill="none" stroke="var(--dt-hx-ring-bg)" stroke-width="4.4"/>
+        <circle class="dt-hx-ring" cx="0" cy="0" r="44" fill="none" stroke="#22c55e" stroke-width="4.4" stroke-linecap="round" stroke-dasharray="216 300" transform="rotate(-90)"/>
         <text class="dt-hx-pct" data-svg-text="hx_eff" x="0" y="-4" text-anchor="middle">\u2014%</text>
-        <text class="dt-hx-sub" data-svg-text="hx_watts" x="0" y="13" text-anchor="middle">GENVINDING</text>
-        <text class="dt-hx-micro" data-svg-text="hx_micro" x="0" y="27" text-anchor="middle">R\xD8NTGEN</text>
+        <text class="dt-hx-sub" data-svg-text="hx_watts" x="0" y="12.5" text-anchor="middle">GENVINDING</text>
+        <text class="dt-hx-micro" data-svg-text="hx_micro" x="0" y="26" text-anchor="middle">R\xD8NTGEN</text>
       </g>
     </g>
 
     <!-- ===== TWO CNC 9-BLADE EC TURBINES (RIGHT SIDE, PURE GPU ROTATION!) ===== -->
-    ${ecTurbine(858, 152, uid, "supply", "supply_fan_rpm")}
-    ${ecTurbine(858, 302, uid, "extract", "extract_fan_rpm")}
+    ${ecTurbine(822, 144, uid, "supply", "supply_fan_rpm")}
+    ${ecTurbine(822, 282, uid, "extract", "extract_fan_rpm")}
 
     <!-- ===== PRECISION BYPASS DAMPER + COPPER ACTUATOR UNDER EXTRACT TURBINE ===== -->
-    <g class="dt-bypass-unit" data-entity-slot="bypass" transform="translate(858, 389)" style="cursor:pointer">
-      <rect x="-24" y="-15" width="48" height="27" rx="7" fill="var(--dt-plate-bg)" stroke="var(--dt-hairline-hi)" stroke-width="1.3"/>
+    <g class="dt-bypass-unit" data-entity-slot="bypass" transform="translate(822, 349)" style="cursor:pointer">
+      <rect x="-22" y="-13" width="44" height="24" rx="6.5" fill="var(--dt-plate-bg)" stroke="var(--dt-hairline-hi)" stroke-width="1.2"/>
       <g class="dt-damper-blade">
-        <rect x="-18" y="-3.5" width="36" height="7" rx="3.5" fill="#38bdf8" stroke="rgba(255,255,255,0.45)" stroke-width="1"/>
+        <rect x="-16" y="-3.2" width="32" height="6.4" rx="3.2" fill="#38bdf8" stroke="rgba(255,255,255,0.48)" stroke-width="1"/>
       </g>
-      <circle cx="0" cy="0" r="4" fill="#e2e8f0" stroke="var(--dt-chamber-deep)" stroke-width="1.2"/>
-      <rect x="-17" y="14" width="34" height="11" rx="3.5" fill="#ea580c" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
-      <g class="dt-bypass-gear" transform="translate(34, -2)">
+      <circle cx="0" cy="0" r="3.6" fill="#e2e8f0" stroke="var(--dt-chamber-deep)" stroke-width="1.1"/>
+      <rect x="-15" y="13" width="30" height="9.5" rx="3" fill="#ea580c" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+      <g class="dt-bypass-gear" transform="translate(32, -1)">
         <g class="dt-bypass-gear-inner">
-          <circle cx="0" cy="0" r="8.5" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5 3"/>
-          <circle cx="0" cy="0" r="2.8" fill="#fbbf24"/>
+          <circle cx="0" cy="0" r="8" fill="none" stroke="#fbbf24" stroke-width="2" stroke-dasharray="5 3"/>
+          <circle cx="0" cy="0" r="2.6" fill="#fbbf24"/>
         </g>
       </g>
     </g>
 
-    <!-- Clean Translucent Bypass Channel Pill (sits neatly below channel at y=412, never covered by particles!) -->
-    <g class="dt-bypass-ch-pill" data-entity-slot="bypass" transform="translate(566, 409)" style="cursor:pointer">
-      <rect width="234" height="21" rx="10.5" fill="rgba(8,13,26,0.88)" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
-      <text class="dt-bypass-ch-lbl" x="117" y="14" text-anchor="middle" data-svg-text="bypass_channel_lbl">BYPASS \xB7 LUKKET</text>
+    <!-- Clean Translucent Bypass Channel Pill strictly BELOW particle stream (y=366) -->
+    <g class="dt-bypass-ch-pill" data-entity-slot="bypass" transform="translate(534, 365)" style="cursor:pointer">
+      <rect width="232" height="18" rx="9" fill="rgba(8,13,26,0.9)" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+      <text class="dt-bypass-ch-lbl" x="116" y="12.2" text-anchor="middle" data-svg-text="bypass_channel_lbl">BYPASS \xB7 LUKKET</text>
     </g>
   </g>
 
-  <!-- ==================== 3. ARCHITECTURAL RECTANGULAR WATER AFTERHEAT REGISTER (LEFT SUPPLY DUCT) ==================== -->
+  <!-- ==================== 3. ARCHITECTURAL WATER AFTERHEAT REGISTER (CENTERED AT x=241) ==================== -->
   ${showAfterheat ? `
   <g class="dt-afterheat-unit">
-    <circle class="dt-heat-aura" cx="354" cy="344" r="64" fill="url(#${uid}-heat-glow)"/>
+    <circle class="dt-heat-aura" cx="241" cy="312" r="62" fill="url(#${uid}-heat-glow)"/>
 
     ${showWater ? `
-    <g stroke="var(--dt-hairline)" stroke-width="1.1">
-      <rect x="328" y="388" width="12" height="78" rx="4" fill="#ef4444"/>
-      <rect x="368" y="388" width="12" height="78" rx="4" fill="#3b82f6"/>
+    <!-- Exact centered feed (x=220) & return (x=262) vertical water risers -->
+    <g stroke="var(--dt-hairline)" stroke-width="1">
+      <rect x="215" y="356" width="10" height="50" rx="4" fill="#ef4444"/>
+      <rect x="257" y="356" width="10" height="50" rx="4" fill="#3b82f6"/>
     </g>
-    <!-- Motorized Valve + Breathing Shelly Pulse Ring -->
-    <g class="dt-valve-actuator" data-entity-slot="afterheat_valve" transform="translate(334, 434)" style="cursor:pointer">
-      <circle cx="0" cy="0" r="16" fill="#0f172a" stroke="var(--dt-hairline-hi)" stroke-width="1.3"/>
-      <circle class="dt-valve-pulse-ring" cx="0" cy="0" r="21" fill="none" stroke="#fb923c" stroke-width="2"/>
-      <circle cx="0" cy="0" r="11" fill="#ea580c"/>
-      <text class="dt-valve-pct-mini" data-svg-text="valve_mini" x="0" y="3.2" text-anchor="middle">\u2014%</text>
+    <!-- Motorized Valve + Breathing Shelly Pulse Ring centered on hot feed pipe (x=220) -->
+    <g class="dt-valve-actuator" data-entity-slot="afterheat_valve" transform="translate(220, 386)" style="cursor:pointer">
+      <circle cx="0" cy="0" r="14.5" fill="#0f172a" stroke="var(--dt-hairline-hi)" stroke-width="1.3"/>
+      <circle class="dt-valve-pulse-ring" cx="0" cy="0" r="19.5" fill="none" stroke="#fb923c" stroke-width="2"/>
+      <circle cx="0" cy="0" r="10" fill="#ea580c"/>
+      <text class="dt-valve-pct-mini" data-svg-text="valve_mini" x="0" y="3" text-anchor="middle">\u2014%</text>
     </g>
     ` : ""}
 
-    <!-- Precision Rectangular Aluminum & Copper Heat Register -->
+    <!-- Precision Brushed-Aluminum & Copper Heat Register Box (x=199..283, y=266..358) -->
     <g data-entity-slot="afterheat_climate" style="cursor:pointer">
-      <rect x="314" y="298" width="80" height="92" rx="14" fill="url(#${uid}-chassis)" stroke="var(--dt-hairline-hi)" stroke-width="1.5"/>
-      <rect x="322" y="306" width="64" height="76" rx="9" fill="var(--dt-chamber-deep)" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+      <rect x="199" y="266" width="84" height="92" rx="14" fill="url(#${uid}-chassis)" stroke="var(--dt-hairline-hi)" stroke-width="1.5"/>
+      <rect x="207" y="274" width="68" height="76" rx="9" fill="var(--dt-chamber-deep)" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
       <!-- Precision horizontal aluminum register fins -->
-      <g stroke="rgba(148,163,184,0.22)" stroke-width="1">
-        <line x1="326" y1="318" x2="382" y2="318"/><line x1="326" y1="330" x2="382" y2="330"/>
-        <line x1="326" y1="342" x2="382" y2="342"/><line x1="326" y1="354" x2="382" y2="354"/>
-        <line x1="326" y1="366" x2="382" y2="366"/><line x1="326" y1="378" x2="382" y2="378"/>
+      <g stroke="rgba(148,163,184,0.2)" stroke-width="1">
+        <line x1="211" y1="286" x2="271" y2="286"/><line x1="211" y1="298" x2="271" y2="298"/>
+        <line x1="211" y1="310" x2="271" y2="310"/><line x1="211" y1="322" x2="271" y2="322"/>
+        <line x1="211" y1="334" x2="271" y2="334"/><line x1="211" y1="346" x2="271" y2="346"/>
       </g>
-      <path class="dt-coil-tube" d="${coilLoop}" fill="none" stroke="url(#${uid}-water-coil)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Exact 4-leg copper coil centered at x = 220, 234, 248, 262 (matches Canvas 1:1!) -->
+      <path class="dt-coil-tube" d="${coilLoop}" fill="none" stroke="url(#${uid}-water-coil)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
     </g>
 
     <!-- Frost Sensor Shield cleanly above register -->
-    <g class="dt-frost-shield" data-entity-slot="afterheat_frost" transform="translate(354, 260)" style="cursor:pointer">
-      <rect x="-42" y="0" width="84" height="22" rx="11" fill="rgba(14,165,233,0.9)" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
+    <g class="dt-frost-shield" data-entity-slot="afterheat_frost" transform="translate(241, 232)" style="cursor:pointer">
+      <rect x="-42" y="0" width="84" height="22" rx="11" fill="rgba(14,165,233,0.92)" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
       <text class="dt-shield-txt" x="0" y="14.5" text-anchor="middle" data-svg-text="frost_pin">\u2744 17,6\xB0</text>
     </g>
   </g>
   ` : ""}
 
-  <!-- ==================== 4. ARCHITECTURAL LEADER LINES (DIAGRAM LINES TO EXACT SENSOR PROBES!) ==================== -->
+  <!-- ==================== 4. SIX STRAIGHT VERTICAL ARCHITECTURAL LEADER LINES (ZERO CROSSINGS!) ==================== -->
   <g class="dt-leaders" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Left Top: Extract T3 card -> Probe on upper-left extract duct -->
-    <path d="M226,136 H296" stroke="#c084fc" stroke-width="2" stroke-dasharray="4 4" opacity="0.88"/>
-    <circle cx="226" cy="136" r="3.2" fill="#c084fc"/>
-    ${probeDot(296, 136, "#c084fc", "T3", -26)}
+    <!-- Top Left: Extract T3 card (top edge y=0) -> Probe on upper-left extract duct (190,126) -->
+    <path d="M190,2 V126" stroke="#c084fc" stroke-width="2" stroke-dasharray="4 4" opacity="0.88"/>
+    <circle cx="190" cy="4" r="3.4" fill="#c084fc"/>
+    ${probeDot(190, 126, "#c084fc", "T3", 20, -28)}
 
-    <!-- Left Bottom (DUAL LEADER LINES from the unified Before/After Coil card!): -->
-    <!-- 1) Teal T2 line -> aligned with Row 1 ("F\xF8r flade T2"), arches above coil straight to probe BEFORE coil (x=426)! -->
-    <path d="M226,342 H246 L278,292 H414 L426,304 V344" stroke="#14b8a6" stroke-width="2" stroke-dasharray="4 4" opacity="0.92"/>
-    <circle cx="226" cy="342" r="3.2" fill="#14b8a6"/>
-    ${probeDot(426, 344, "#14b8a6", "T2", 34)}
+    <!-- Top Right: Outdoor T1 card (top edge y=0) -> Probe on upper-right intake duct (1004,126) -->
+    <path d="M1004,2 V126" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 4" opacity="0.88"/>
+    <circle cx="1004" cy="4" r="3.4" fill="#38bdf8"/>
+    ${probeDot(1004, 126, "#38bdf8", "T1", -20, -28)}
 
-    <!-- 2) Warm Orange T2AH line -> aligned with Row 2 ("Efter flade T2AH"), angles cleanly to probe AFTER coil (x=286)! -->
+    <!-- Bottom Left Col 1: Supply After Coil T2AH (y=440) -> Probe on left supply duct (80,312) -->
+    <path d="M80,438 V312" stroke="#f97316" stroke-width="2" stroke-dasharray="4 4" opacity="0.92"/>
+    <circle cx="80" cy="436" r="3.4" fill="#f97316"/>
+    ${probeDot(80, 312, "#f97316", showAfterheat ? "T2AH" : "T2", 24, -26)}
+
+    <!-- Bottom Left Col 2: Afterheat & Valve (y=440) -> Straight up to register bottom terminal (241,360) -->
     ${showAfterheat ? `
-    <path d="M226,384 H254 L270,344 H286" stroke="#f97316" stroke-width="2" stroke-dasharray="4 4" opacity="0.94"/>
-    <circle cx="226" cy="384" r="3.2" fill="#f97316"/>
-    ${probeDot(286, 344, "#f97316", "T2AH", 34)}
+    <path d="M241,438 V360" stroke="#fb923c" stroke-width="2" stroke-dasharray="4 4" opacity="0.88"/>
+    <circle cx="241" cy="436" r="3.4" fill="#fb923c"/>
+    <circle cx="241" cy="360" r="3.8" fill="#fb923c" stroke="#ffffff" stroke-width="1.3"/>
     ` : ""}
 
-    <!-- Right Top: Outdoor T1 card -> Probe on upper-right intake duct -->
-    <path d="M1014,136 H988" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 4" opacity="0.88"/>
-    <circle cx="1014" cy="136" r="3.2" fill="#38bdf8"/>
-    ${probeDot(988, 136, "#38bdf8", "T1", -26)}
+    <!-- Bottom Left Col 3: Supply Before Coil T2 (y=440) -> Probe between exchanger & coil (401,312) -->
+    ${showAfterheat ? `
+    <path d="M401,438 V312" stroke="#14b8a6" stroke-width="2" stroke-dasharray="4 4" opacity="0.92"/>
+    <circle cx="401" cy="436" r="3.4" fill="#14b8a6"/>
+    ${probeDot(401, 312, "#14b8a6", "T2", -18, -26)}
+    ` : ""}
 
-    <!-- Right Bottom: Exhaust T4 card -> Probe on lower-right exhaust duct -->
-    <path d="M1014,344 H988" stroke="#818cf8" stroke-width="2" stroke-dasharray="4 4" opacity="0.88"/>
-    <circle cx="1014" cy="344" r="3.2" fill="#818cf8"/>
-    ${probeDot(988, 344, "#818cf8", "T4", 34)}
+    <!-- Bottom Right: Exhaust T4 card (y=440) -> Probe on lower-right exhaust duct (1004,312) -->
+    <path d="M1004,438 V312" stroke="#818cf8" stroke-width="2" stroke-dasharray="4 4" opacity="0.88"/>
+    <circle cx="1004" cy="436" r="3.4" fill="#818cf8"/>
+    ${probeDot(1004, 312, "#818cf8", "T4", -20, -26)}
   </g>
 </svg>`;
 }
@@ -109098,64 +109101,60 @@ var CARTOON_ICONS = {
 };
 
 // src/cards/ha-dantherm-studio-card/dantherm-studio-fluid.js
-var STAGE_W = 1240;
-var STAGE_H = 520;
+var STAGE_W = 1120;
+var STAGE_H = 440;
 var PTS_SUPPLY = [
-  [994, 136],
-  [922, 136],
-  [858, 152],
-  [788, 174],
-  [734, 200],
-  [676, 232],
-  [618, 264],
-  [564, 294],
-  [520, 326],
-  [486, 344],
-  [426, 344],
-  [354, 344],
-  [276, 344]
+  [1080, 126],
+  [1004, 126],
+  [882, 126],
+  [822, 144],
+  [754, 166],
+  [702, 188],
+  [646, 214],
+  [590, 240],
+  [538, 266],
+  [492, 296],
+  [456, 312],
+  [401, 312],
+  [318, 312],
+  [241, 312],
+  [164, 312],
+  [80, 312],
+  [40, 312]
 ];
 var PTS_EXTRACT_CORE = [
-  [276, 136],
-  [454, 136],
-  [506, 136],
-  [564, 166],
-  [618, 198],
-  [676, 232],
-  [734, 266],
-  [794, 294],
-  [858, 302],
-  [922, 336],
-  [994, 344]
+  [40, 126],
+  [190, 126],
+  [360, 126],
+  [486, 126],
+  [542, 154],
+  [594, 184],
+  [646, 214],
+  [698, 244],
+  [758, 272],
+  [822, 282],
+  [886, 308],
+  [1004, 312],
+  [1080, 312]
 ];
 var PTS_EXTRACT_BYPASS = [
-  [276, 136],
-  [454, 136],
-  [506, 136],
-  [528, 154],
-  [532, 200],
-  [532, 356],
-  [546, 389],
-  [676, 389],
-  [834, 389],
-  [858, 376],
-  [858, 302],
-  [922, 336],
-  [994, 344]
+  [40, 126],
+  [190, 126],
+  [360, 126],
+  [486, 126],
+  [504, 144],
+  [508, 192],
+  [508, 318],
+  [522, 349],
+  [646, 349],
+  [796, 349],
+  [822, 336],
+  [822, 282],
+  [886, 308],
+  [1004, 312],
+  [1080, 312]
 ];
-var PTS_WATER = [
-  [334, 464],
-  [334, 382],
-  [334, 314],
-  [346, 314],
-  [346, 376],
-  [360, 376],
-  [360, 314],
-  [374, 314],
-  [374, 382],
-  [374, 464]
-];
-function buildSplineTable(pts, stepsPerSeg = 20) {
+function buildSplineTable(pts, stepsPerSeg = 18) {
   const raw = [];
   const n2 = pts.length;
   for (let i = 0; i < n2 - 1; i += 1) {
@@ -109173,6 +109172,33 @@ function buildSplineTable(pts, stepsPerSeg = 20) {
     }
   }
   raw.push(pts[n2 - 1]);
+  return toArcTable(raw);
+}
+function buildExactWaterTable() {
+  const raw = [];
+  const line = (x0, y0, x1, y1, steps2 = 16) => {
+    for (let i = 0; i < steps2; i += 1) {
+      const f = i / steps2;
+      raw.push([x0 + (x1 - x0) * f, y0 + (y1 - y0) * f]);
+    }
+  };
+  const arc = (cx, cy, r, a0, a12, steps2 = 10) => {
+    for (let i = 0; i < steps2; i += 1) {
+      const a = a0 + (a12 - a0) * i / steps2;
+      raw.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+  };
+  line(220, 404, 220, 285, 24);
+  arc(227, 285, 7, Math.PI, 0, 10);
+  line(234, 285, 234, 341, 14);
+  arc(241, 341, 7, Math.PI, 0, 10);
+  line(248, 341, 248, 285, 14);
+  arc(255, 285, 7, Math.PI, 0, 10);
+  line(262, 285, 262, 404, 24);
+  raw.push([262, 404]);
+  return toArcTable(raw);
+}
+function toArcTable(raw) {
   const dists = [0];
   let total = 0;
   for (let i = 1; i < raw.length; i += 1) {
@@ -109232,31 +109258,34 @@ function lerpColor(stops, u2) {
 var SPLINE_SUPPLY = buildSplineTable(PTS_SUPPLY, 18);
 var SPLINE_EXT_CORE = buildSplineTable(PTS_EXTRACT_CORE, 18);
 var SPLINE_EXT_BYP = buildSplineTable(PTS_EXTRACT_BYPASS, 16);
-var SPLINE_WATER = buildSplineTable(PTS_WATER, 10);
-function makeSeeds(count2, spread = 8) {
+var SPLINE_WATER = buildExactWaterTable();
+function makeSeeds(count2, spread = 7) {
   const out = [];
   for (let i = 0; i < count2; i += 1) {
     out.push({
       phase: i / count2,
       offset: (i * 37 % 100 / 100 - 0.5) * 2 * spread,
-      freq: 2.2 + i * 19 % 10 * 0.25,
-      size: 1.8 + i * 13 % 10 * 0.22,
-      speedMul: 0.9 + i * 29 % 10 * 0.022
+      freq: 2.1 + i * 19 % 10 * 0.24,
+      size: 1.5 + i * 13 % 10 * 0.18,
+      speedMul: 0.92 + i * 29 % 10 * 0.018
     });
   }
   return out;
 }
-var SUPPLY_SEEDS = makeSeeds(34, 8);
-var EXTRACT_SEEDS = makeSeeds(34, 8);
-var WATER_SEEDS = makeSeeds(14, 2);
+var SUPPLY_SEEDS = makeSeeds(36, 6.5);
+var EXTRACT_SEEDS = makeSeeds(36, 6.5);
+var WATER_SEEDS = makeSeeds(16, 0);
 function inCenterMedallion(x2, y) {
-  return Math.hypot(x2 - 676, y - 232) < 55;
+  return Math.hypot(x2 - 646, y - 214) < 53;
 }
 function inSolidCore(x2, y) {
-  if (x2 < 546 || x2 > 806 || y < 146 || y > 318) return false;
-  const dx = Math.abs(x2 - 676);
-  const dy = Math.abs(y - 232);
-  return dy <= 88 && dx <= 136 - dy * 0.58;
+  if (x2 < 508 || x2 > 784 || y < 126 || y > 302) return false;
+  const dx = Math.abs(x2 - 646);
+  const dy = Math.abs(y - 214);
+  return dy <= 88 && dx <= 138 - dy * 0.61;
+}
+function inAfterheatBox(x2, y) {
+  return x2 >= 200 && x2 <= 282 && y >= 268 && y <= 356;
 }
 var DanthermFluidEngine = class {
   constructor(canvas, hostEl) {
@@ -109310,14 +109339,14 @@ var DanthermFluidEngine = class {
       s.supplyStops = [
         [0, parseRgb(c2.out)],
         [0.42, parseRgb(c2.out)],
-        [0.68, parseRgb(c2.bef)],
-        [0.88, parseRgb(c2.sup)],
+        [0.64, parseRgb(c2.bef)],
+        [0.82, parseRgb(c2.sup)],
         [1, parseRgb(c2.sup)]
       ];
       s.extractStops = [
         [0, parseRgb(c2.ext)],
-        [0.4, parseRgb(c2.ext)],
-        [0.72, parseRgb(c2.exh)],
+        [0.42, parseRgb(c2.ext)],
+        [0.74, parseRgb(c2.exh)],
         [1, parseRgb(c2.exh)]
       ];
       s.bypassStops = [
@@ -109375,14 +109404,14 @@ var DanthermFluidEngine = class {
       this._raf = 0;
     }
   }
-  _drawRibbonStream(spline, stops, alpha, seeds, hideCore) {
+  _drawRibbonStream(spline, stops, alpha, seeds, hideCore, maskCoil = false) {
     if (alpha <= 0.015) return;
     const ctx = this.ctx;
     const t = this._time;
     const waveCount = 5;
     for (let w = 0; w < waveCount; w += 1) {
-      const head2 = ((t * 0.24 + w / waveCount) % 1 + 1) % 1;
-      const segLen = 0.14;
+      const head2 = ((t * 0.22 + w / waveCount) % 1 + 1) % 1;
+      const segLen = 0.13;
       const samples = 14;
       for (let i = 0; i < samples; i += 1) {
         const u0 = head2 - i / samples * segLen;
@@ -109392,35 +109421,37 @@ var DanthermFluidEngine = class {
         const p12 = sampleAt(spline, u12);
         if (inCenterMedallion(p0.x, p0.y) || inCenterMedallion(p12.x, p12.y)) continue;
         if (hideCore && inSolidCore(p0.x, p0.y) && inSolidCore(p12.x, p12.y)) continue;
+        if (maskCoil && inAfterheatBox(p0.x, p0.y) && inAfterheatBox(p12.x, p12.y)) continue;
         const fade = Math.sin((1 - i / samples) * Math.PI);
         const rgb = lerpColor(stops, u0);
         ctx.beginPath();
         ctx.moveTo(p0.x, p0.y);
         ctx.lineTo(p12.x, p12.y);
-        ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(fade * 0.55 * alpha).toFixed(3)})`;
-        ctx.lineWidth = 10 * (0.45 + 0.55 * fade);
+        ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(fade * 0.52 * alpha).toFixed(3)})`;
+        ctx.lineWidth = 8.5 * (0.45 + 0.55 * fade);
         ctx.lineCap = "round";
         ctx.stroke();
       }
     }
     for (let i = 0; i < seeds.length; i += 1) {
       const sd = seeds[i];
-      const u2 = ((t * 0.26 * sd.speedMul + sd.phase) % 1 + 1) % 1;
+      const u2 = ((t * 0.24 * sd.speedMul + sd.phase) % 1 + 1) % 1;
       const p = sampleAt(spline, u2);
       if (inCenterMedallion(p.x, p.y)) continue;
       if (hideCore && inSolidCore(p.x, p.y)) continue;
-      const sway = Math.sin(t * sd.freq + i * 1.7) * 2.4 + sd.offset;
+      if (maskCoil && inAfterheatBox(p.x, p.y)) continue;
+      const sway = Math.sin(t * sd.freq + i * 1.7) * 2.1 + sd.offset;
       const px = p.x + p.nx * sway;
       const py = p.y + p.ny * sway;
       const edgeFade = Math.min(1, u2 * 12, (1 - u2) * 12);
       const rgb = lerpColor(stops, u2);
       ctx.beginPath();
-      ctx.arc(px, py, sd.size * 2.6, 0, Math.PI * 2);
+      ctx.arc(px, py, sd.size * 2.4, 0, Math.PI * 2);
       ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(0.24 * alpha * edgeFade).toFixed(3)})`;
       ctx.fill();
       ctx.beginPath();
       ctx.arc(px, py, sd.size, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255,255,255,${(0.86 * alpha * edgeFade).toFixed(3)})`;
+      ctx.fillStyle = `rgba(255,255,255,${(0.88 * alpha * edgeFade).toFixed(3)})`;
       ctx.fill();
     }
   }
@@ -109429,19 +109460,20 @@ var DanthermFluidEngine = class {
     if (!s.heating) return;
     const ctx = this.ctx;
     const t = this._time;
-    const intensity = 0.45 + 0.55 * s.heatIntensity;
+    const intensity = 0.5 + 0.5 * s.heatIntensity;
     for (let i = 0; i < WATER_SEEDS.length; i += 1) {
       const sd = WATER_SEEDS[i];
-      const u2 = ((t * 0.34 + sd.phase) % 1 + 1) % 1;
+      const u2 = ((t * 0.3 + sd.phase) % 1 + 1) % 1;
       const p = sampleAt(SPLINE_WATER, u2);
+      const edgeFade = Math.min(1, u2 * 14, (1 - u2) * 14);
       const rgb = lerpColor(s.waterStops, u2);
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 4.2, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(0.32 * intensity).toFixed(3)})`;
+      ctx.arc(p.x, p.y, 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(0.36 * intensity * edgeFade).toFixed(3)})`;
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 1.9, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255,255,255,${(0.9 * intensity).toFixed(3)})`;
+      ctx.arc(p.x, p.y, 1.7, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${(0.92 * intensity * edgeFade).toFixed(3)})`;
       ctx.fill();
     }
   }
@@ -109455,17 +109487,17 @@ var DanthermFluidEngine = class {
     const baseAlpha = s.running ? 1 : 0.25;
     const coreAlpha = (1 - s.curBypass) * baseAlpha;
     const bypAlpha = s.curBypass * baseAlpha;
-    this._drawRibbonStream(SPLINE_SUPPLY, s.supplyStops, baseAlpha, SUPPLY_SEEDS, hideCore);
-    this._drawRibbonStream(SPLINE_EXT_CORE, s.extractStops, coreAlpha, EXTRACT_SEEDS, hideCore);
-    this._drawRibbonStream(SPLINE_EXT_BYP, s.bypassStops, bypAlpha, EXTRACT_SEEDS, false);
+    this._drawRibbonStream(SPLINE_SUPPLY, s.supplyStops, baseAlpha, SUPPLY_SEEDS, hideCore, true);
+    this._drawRibbonStream(SPLINE_EXT_CORE, s.extractStops, coreAlpha, EXTRACT_SEEDS, hideCore, false);
+    this._drawRibbonStream(SPLINE_EXT_BYP, s.bypassStops, bypAlpha, EXTRACT_SEEDS, false, false);
     if (s.running && coreAlpha > 0.25 && s.xray) {
       const pulse = 0.5 + 0.5 * Math.sin(this._time * 2.4);
-      const grd = ctx.createRadialGradient(676, 232, 8, 676, 232, 74);
+      const grd = ctx.createRadialGradient(646, 214, 14, 646, 214, 82);
       grd.addColorStop(0, `rgba(251,191,36,${(0.28 * coreAlpha * (0.65 + 0.35 * pulse)).toFixed(3)})`);
       grd.addColorStop(1, "rgba(251,191,36,0)");
       ctx.fillStyle = grd;
       ctx.beginPath();
-      ctx.arc(676, 232, 74, 0, Math.PI * 2);
+      ctx.arc(646, 214, 82, 0, Math.PI * 2);
       ctx.fill();
     }
     this._drawWaterFlow();
@@ -110180,18 +110212,55 @@ var DANTHERM_STUDIO_CSS = `
 .dt-alert-strip.is-bad { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.4); }
 .dt-alert-strip[hidden] { display: none; }
 
-/* Precision Architectural Diagram Wrap (1240 x 520 SVG + 60 FPS Canvas + Side-Anchored Temperature Cards) */
+/* Precision Architectural Blueprint Deck (Top Callouts + Pixel-Locked 1120x440 Cutaway + Bottom Callouts) */
 /* ZERO left-accent bars on any cards! */
-.dt-diagram-wrap {
-  position: relative;
+.dt-blueprint-deck {
+  display: flex;
+  flex-direction: column;
   width: 100%;
 }
 
-.dt-stage-canvas-box {
+.dt-callouts-top {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dt-callout-slot.is-top-left { flex: 0 0 34%; min-width: 0; }
+.dt-callout-slot.is-top-right { flex: 0 0 32%; min-width: 0; }
+
+.dt-geo-divider {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 6px;
+}
+.dt-geo-side {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.dt-geo-side.is-warm { color: #fb923c; }
+.dt-geo-side.is-cold { color: #38bdf8; }
+.dt-geo-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--dt-border-hi);
+  opacity: 0.65;
+  flex: none;
+}
+
+/* Pixel-locked 1:1 SVG + Canvas stage: guarantees ZERO drift on afterheat coil at every viewport width! */
+.dt-stage-viewport {
   position: relative;
   width: 100%;
-  aspect-ratio: 1240 / 520;
-  border-radius: 20px;
+  aspect-ratio: 1120 / 440;
   overflow: hidden;
 }
 
@@ -110204,57 +110273,38 @@ var DANTHERM_STUDIO_CSS = `
   display: block;
   user-select: none;
 }
-
 .dt-fluid-canvas { pointer-events: none; }
 
-.dt-side-tag {
-  position: absolute;
-  top: 1.5%;
-  width: 18.2%;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--dt-muted);
-  pointer-events: none;
-  padding: 0 4px;
+.dt-callouts-bot {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 12px;
 }
-.dt-side-tag.is-left { left: 0; }
-.dt-side-tag.is-right { right: 0; text-align: right; }
-
-.dt-diagram-cards {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.dt-card-anchor {
-  position: absolute;
-  width: 18.2%;
-  pointer-events: auto;
-}
-.dt-card-anchor.is-lt { left: 0; top: 26.2%; transform: translateY(-50%); }
-.dt-card-anchor.is-lb { left: 0; top: 70.5%; transform: translateY(-50%); }
-.dt-card-anchor.is-rt { right: 0; top: 26.2%; transform: translateY(-50%); }
-.dt-card-anchor.is-rb { right: 0; top: 66.2%; transform: translateY(-50%); }
+.dt-callout-slot.is-bot-left { flex: 0 0 43%; min-width: 0; }
+.dt-callout-slot.is-bot-right { flex: 0 0 32%; min-width: 0; }
 
 .dt-tcard {
-  padding: 11px 12px;
+  height: 100%;
+  padding: 12px 14px;
   border-radius: 16px;
   background: var(--dt-panel-soft);
   border: 1px solid var(--dt-border);
-  backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   cursor: pointer;
   transition: transform 0.16s ease, border-color 0.18s ease, background-color 0.18s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
-.dt-tcard:hover { transform: translateY(-2px); border-color: var(--dt-border-hi); background: var(--dt-panel-hover); }
+.dt-tcard:hover { transform: translateY(-1px); border-color: var(--dt-border-hi); background: var(--dt-panel-hover); }
 
-.dt-tcard-top {
+.dt-tcard-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
-  font-size: 11px;
+  gap: 6px;
+  font-size: 11.5px;
   font-weight: 750;
   color: var(--dt-muted);
 }
@@ -110262,25 +110312,29 @@ var DANTHERM_STUDIO_CSS = `
 .dt-tcard-name {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
+.dt-tcard-name b {
+  color: var(--tc-accent, #38bdf8);
+  font-weight: 850;
+  letter-spacing: 0.02em;
+}
+
 .dt-tcard-dot {
-  width: 7px;
-  height: 7px;
+  width: 7.5px;
+  height: 7.5px;
   border-radius: 50%;
   background: var(--tc-accent, #38bdf8);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--tc-accent, #38bdf8) 70%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--tc-accent, #38bdf8) 72%, transparent);
   flex: none;
 }
 
 .dt-tcard-dir {
   font-size: 10px;
   font-weight: 750;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--tc-accent, #38bdf8) 14%, transparent);
   color: var(--dt-text);
@@ -110288,69 +110342,37 @@ var DANTHERM_STUDIO_CSS = `
   flex: none;
 }
 
-.dt-tcard-val {
-  font-size: clamp(19px, 1.9vw, 25px);
-  line-height: 1.08;
-  font-weight: 850;
-  font-variant-numeric: tabular-nums;
-  margin-top: 6px;
-  letter-spacing: -0.025em;
-}
-
-.dt-tcard-sub { margin-top: 3px; font-size: 11px; color: var(--dt-muted); line-height: 1.3; }
-.dt-tcard-sub b { color: var(--dt-text); font-weight: 750; }
-
-/* Unified Before-Coil (T2) + After-Coil (T2AH) dual rows inside left-bottom card */
-.dt-tcard-dual { cursor: default; }
-.dt-dual-rows {
-  display: grid;
-  gap: 5px;
-  margin-top: 7px;
-}
-.dt-dual-row {
+.dt-tcard-body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 10px;
-  background: var(--dt-btn-bg);
-  border: 1px solid color-mix(in srgb, var(--tc-accent, #14b8a6) 32%, var(--dt-border));
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-.dt-dual-row:hover {
-  background: var(--dt-btn-hover);
-  border-color: color-mix(in srgb, var(--tc-accent, #14b8a6) 65%, transparent);
-}
-.dt-dual-row.is-primary {
-  background: color-mix(in srgb, var(--tc-accent, #f97316) 11%, var(--dt-btn-bg));
-}
-.dt-dual-lbl {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--dt-muted);
-  white-space: nowrap;
-}
-.dt-dual-lbl b {
-  font-size: 10px;
-  font-weight: 850;
-  color: var(--tc-accent, #38bdf8);
-  letter-spacing: 0.02em;
-}
-.dt-dual-val {
-  font-size: clamp(14.5px, 1.35vw, 17.5px);
-  font-weight: 850;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  color: var(--dt-text);
-  white-space: nowrap;
+  gap: 12px;
+  margin-top: 6px;
 }
 
-.dt-tcard-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.dt-tcard-val {
+  font-size: clamp(22px, 2.2vw, 28px);
+  line-height: 1.04;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+  flex: none;
+}
+
+.dt-tcard-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  gap: 5px;
+  min-width: 0;
+}
+
+.dt-tcard-sub { font-size: 11.5px; color: var(--dt-muted); line-height: 1.28; }
+.dt-tcard-sub b { color: var(--dt-text); font-weight: 750; }
+
+.dt-tcard-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .dt-tcard-pill {
   font-size: 10.5px;
   font-weight: 650;
@@ -110361,8 +110383,75 @@ var DANTHERM_STUDIO_CSS = `
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.dt-tcard-pill.is-hot { background: rgba(249, 115, 22, 0.14); color: #fb923c; border-color: rgba(249, 115, 22, 0.32); }
-.dt-tcard-pill.is-cold { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border-color: rgba(56, 189, 248, 0.32); }
+
+/* Geographic 3-Column Bottom-Left Supply + Afterheat Card (aligned directly under T2AH | Coil | T2!) */
+.dt-tcard-trio {
+  padding: 6px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  cursor: default;
+}
+.dt-tcard-trio:hover { transform: none; background: var(--dt-panel-soft); }
+
+.dt-trio-cell {
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: var(--dt-btn-bg);
+  border: 1px solid color-mix(in srgb, var(--tc-accent, #14b8a6) 28%, var(--dt-border));
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+.dt-trio-cell:hover {
+  transform: translateY(-1px);
+  background: var(--dt-btn-hover);
+  border-color: color-mix(in srgb, var(--tc-accent, #14b8a6) 62%, transparent);
+}
+.dt-trio-cell.is-hot {
+  background: color-mix(in srgb, var(--tc-accent, #f97316) 10%, var(--dt-btn-bg));
+}
+.dt-trio-cell.is-mid {
+  background: color-mix(in srgb, #fb923c 8%, var(--dt-btn-bg));
+}
+
+.dt-trio-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 750;
+  color: var(--dt-muted);
+  white-space: nowrap;
+}
+.dt-trio-lbl b {
+  color: var(--tc-accent, #38bdf8);
+  font-weight: 850;
+}
+.dt-trio-val {
+  font-size: clamp(16px, 1.55vw, 21px);
+  line-height: 1.08;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--dt-text);
+  white-space: nowrap;
+}
+.dt-trio-sub {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--dt-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
 
 .dt-readbacks {
   display: grid;
@@ -110906,34 +110995,13 @@ var DANTHERM_STUDIO_CSS = `
 
 /* ==================== RESPONSIVE BREAKPOINTS ==================== */
 @media (max-width: 1120px) {
-  .dt-leaders, .dt-side-tag { display: none; }
-  .dt-stage-canvas-box { aspect-ratio: 780 / 480; }
-  .dt-stage-canvas-box .dt-unit-svg,
-  .dt-stage-canvas-box .dt-fluid-canvas {
-    width: 158%;
-    left: -29%;
-    right: auto;
-  }
-  .dt-diagram-cards {
-    position: static;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 12px;
-    pointer-events: auto;
-  }
-  .dt-card-anchor,
-  .dt-card-anchor.is-lt,
-  .dt-card-anchor.is-lb,
-  .dt-card-anchor.is-rt,
-  .dt-card-anchor.is-rb {
-    position: static;
-    width: auto;
-    transform: none;
-  }
-  .dt-tcard { padding: 13px 14px; }
-  .dt-tcard-val { font-size: 24px; }
-  .dt-dual-val { font-size: 17px; }
+  .dt-geo-divider { display: none; }
+  .dt-callout-slot.is-top-left { flex: 0 0 42%; }
+  .dt-callout-slot.is-top-right { flex: 0 0 38%; }
+  .dt-callout-slot.is-bot-left { flex: 0 0 45%; }
+  .dt-callout-slot.is-bot-right { flex: 0 0 36%; }
+  .dt-trio-cell { padding: 8px 6px; }
+  .dt-trio-val { font-size: clamp(14.5px, 1.8vw, 18px); }
   .dt-readbacks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dt-nav-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -110942,10 +111010,24 @@ var DANTHERM_STUDIO_CSS = `
   .dt-hero-top { grid-template-columns: 1fr auto; }
   .dt-skyline-box { grid-column: 1 / -1; order: 3; }
   .dt-ctrl-top-grid, .dt-heat-split, .dt-dual-grid { grid-template-columns: 1fr; }
+  .dt-tcard-body { flex-direction: column; align-items: flex-start; gap: 5px; }
+  .dt-tcard-meta { align-items: flex-start; text-align: left; }
+  .dt-tcard-pills { justify-content: flex-start; }
+}
+
+@media (max-width: 720px) {
+  .dt-leaders { opacity: 0.45; }
+  .dt-callouts-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+  .dt-callouts-bot { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 6px; }
+  .dt-callout-slot.is-top-left,
+  .dt-callout-slot.is-top-right,
+  .dt-callout-slot.is-bot-left,
+  .dt-callout-slot.is-bot-right { flex: none; }
+  .dt-tcard-head { flex-wrap: wrap; gap: 4px; }
 }
 
 @media (max-width: 640px) {
-  .dt-panel { padding: 15px; border-radius: 20px; }
+  .dt-panel { padding: 14px; border-radius: 20px; }
   .dt-hero-top { grid-template-columns: 1fr; }
   .dt-hero-gauge { margin: 0 auto; }
   .dt-nav-deck { grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -110955,9 +111037,12 @@ var DANTHERM_STUDIO_CSS = `
   .dt-nav-ico svg { width: 16px; height: 16px; }
   .dt-nav-title { font-size: 13px; white-space: normal; }
   .dt-nav-val { font-size: 17px; flex-wrap: wrap; gap: 4px; }
-  .dt-diagram-cards { grid-template-columns: 1fr; }
   .dt-readbacks { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .dt-tcard-val { font-size: 22px; }
+  .dt-tcard { padding: 10px 11px; }
+  .dt-tcard-val { font-size: 20px; }
+  .dt-tcard-trio { gap: 4px; padding: 5px; }
+  .dt-trio-cell { padding: 7px 5px; }
+  .dt-trio-val { font-size: 15px; }
   .dt-specials { grid-template-columns: 1fr; }
   .dt-mrow { grid-template-columns: 74px minmax(0, 1fr) 74px; }
   .dt-mbar { display: none; }
@@ -110965,7 +111050,7 @@ var DANTHERM_STUDIO_CSS = `
 `;
 
 // src/cards/ha-dantherm-studio-card/ha-dantherm-studio-card.js
-var VERSION69 = "2.4.0";
+var VERSION69 = "2.5.0";
 var CARD_TAG9 = "ha-dantherm-studio-card";
 var STATS_CACHE = /* @__PURE__ */ new Map();
 var EAQI_DA = {
@@ -111259,18 +111344,23 @@ var HaDanthermStudioCard = class extends HTMLElement {
             </div>
           </div>
           <div class="dt-alert-strip" data-el="alert_strip" hidden></div>
-          <div class="dt-diagram-wrap dt-stage" data-el="stage" data-weather="mild">
-            <div class="dt-stage-canvas-box">
+          <div class="dt-blueprint-deck dt-stage" data-el="stage" data-weather="mild">
+            <div class="dt-callouts-top">
+              <div class="dt-callout-slot is-top-left" data-slot="ports_house_top"></div>
+              <div class="dt-geo-divider">
+                <span class="dt-geo-side is-warm" data-live="side_house">\u2190 INDENFOR \xB7 HUSET</span>
+                <span class="dt-geo-sep" aria-hidden="true"></span>
+                <span class="dt-geo-side is-cold" data-live="side_out">UDENFOR \u2192</span>
+              </div>
+              <div class="dt-callout-slot is-top-right" data-slot="ports_out_top"></div>
+            </div>
+            <div class="dt-stage-viewport">
               ${buildUnitCutawaySvg(this._uid, { showAfterheat, showWater })}
               <canvas class="dt-fluid-canvas" data-el="fluid_canvas" aria-hidden="true"></canvas>
             </div>
-            <div class="dt-side-tag is-left" data-live="side_house">INDENFOR \xB7 HUSET</div>
-            <div class="dt-side-tag is-right" data-live="side_out">UDENFOR</div>
-            <div class="dt-diagram-cards">
-              <div class="dt-card-anchor is-lt" data-slot="ports_house_top"></div>
-              <div class="dt-card-anchor is-lb" data-slot="ports_house_bot"></div>
-              <div class="dt-card-anchor is-rt" data-slot="ports_out_top"></div>
-              <div class="dt-card-anchor is-rb" data-slot="ports_out_bot"></div>
+            <div class="dt-callouts-bot">
+              <div class="dt-callout-slot is-bot-left" data-slot="ports_house_bot"></div>
+              <div class="dt-callout-slot is-bot-right" data-slot="ports_out_bot"></div>
             </div>
           </div>
           <div class="dt-readbacks" data-slot="unit_readbacks"></div>
@@ -111579,7 +111669,7 @@ var HaDanthermStudioCard = class extends HTMLElement {
     const chLbl = effBypassMoving ? s.bypass.travel.direction === "opening" ? `BYPASS \xB7 \xC5BNER ${s.bypass.travel.percent ?? ""} %` : `BYPASS \xB7 LUKKER ${s.bypass.travel.percent ?? ""} %` : effBypassOpen ? "BYPASS \xB7 \xC5BEN (UDENOM VEKSLER)" : "BYPASS \xB7 LUKKET";
     this._setSvgText("bypass_channel_lbl", chLbl);
     const hxRing = stage.querySelector(".dt-hx-ring");
-    const c2 = 2 * Math.PI * 46;
+    const c2 = 2 * Math.PI * 44;
     if (effBypassMoving) {
       const pct7 = s.bypass.travel.percent ?? 50;
       this._setSvgText("hx_eff", `${pct7}%`);
@@ -111613,80 +111703,110 @@ var HaDanthermStudioCard = class extends HTMLElement {
       s.afterheat.lock.locked ? `\u2744 L\xC5S \xB7 ${fmtDegShort(s.afterheat.frostSensor, 1)}` : `\u2744 ${fmtDegShort(s.afterheat.frostSensor, 1)}`
     );
     const weatherTag = weather === "frost" ? "FROST" : weather === "summer" ? "VARMT" : "FRISK";
-    this._setLive("side_house", effFireplace ? "INDENFOR \xB7 PEJS AKTIV" : "INDENFOR \xB7 HUSET");
-    this._setLive("side_out", `UDENFOR \xB7 ${weatherTag}`);
+    this._setLive("side_house", effFireplace ? "\u2190 INDENFOR \xB7 PEJS AKTIV" : "\u2190 INDENFOR \xB7 VARM SIDE");
+    this._setLive("side_out", `UDENFOR \xB7 ${weatherTag} \u2192`);
     const ltSlot = this.shadowRoot.querySelector('[data-slot="ports_house_top"]');
     if (ltSlot) {
       ltSlot.innerHTML = `
-        <div class="dt-tcard" style="--tc-accent:#c084fc" data-entity-slot="extract_temperature">
-          <div class="dt-tcard-top"><span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Udsugning \xB7 T3</span><span class="dt-tcard-dir">Ind \u2192</span></div>
-          <div class="dt-tcard-val">${fmtDeg(tExt, 1)}</div>
-          <div class="dt-tcard-sub">${effBypassOpen ? "Ledes gennem bund-bypass" : "Afgiver varme i kernen"}</div>
-          <div class="dt-tcard-pills">
-            ${Number.isFinite(s.air.co2) ? `<span class="dt-tcard-pill" data-entity-slot="highest_co2">CO\u2082 ${fmt19(s.air.co2)}</span>` : ""}
-            ${Number.isFinite(s.air.rh) ? `<span class="dt-tcard-pill" data-entity-slot="highest_humidity">Fugt ${fmt19(s.air.rh, 0)}%</span>` : ""}
+        <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#c084fc" data-entity-slot="extract_temperature">
+          <div class="dt-tcard-head">
+            <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Udsugning \xB7 <b>T3</b></span>
+            <span class="dt-tcard-dir">Fra huset \u2192</span>
+          </div>
+          <div class="dt-tcard-body">
+            <div class="dt-tcard-val">${fmtDeg(tExt, 1)}</div>
+            <div class="dt-tcard-meta">
+              <div class="dt-tcard-sub">${effBypassOpen ? "Ledes gennem bund-bypass" : "Afgiver varme i veksler"}</div>
+              <div class="dt-tcard-pills">
+                ${Number.isFinite(s.air.co2) ? `<span class="dt-tcard-pill" data-entity-slot="highest_co2">CO\u2082 ${fmt19(s.air.co2)}</span>` : ""}
+                ${Number.isFinite(s.air.rh) ? `<span class="dt-tcard-pill" data-entity-slot="highest_humidity">Fugt ${fmt19(s.air.rh, 0)}%</span>` : ""}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+    const rtSlot = this.shadowRoot.querySelector('[data-slot="ports_out_top"]');
+    if (rtSlot) {
+      const eaqiTxt = EAQI_DA[s.air.eaqi] || s.air.eaqi || "";
+      rtSlot.innerHTML = `
+        <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#38bdf8" data-entity-slot="outdoor_temperature">
+          <div class="dt-tcard-head">
+            <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Udeluft \xB7 <b>T1</b></span>
+            <span class="dt-tcard-dir">\u2190 Udefra ind</span>
+          </div>
+          <div class="dt-tcard-body">
+            <div class="dt-tcard-val">${fmtDeg(tOut, 1)}</div>
+            <div class="dt-tcard-meta">
+              <div class="dt-tcard-sub">Altid gennem veksler (P1 \u2192 P2)</div>
+              <div class="dt-tcard-pills">
+                ${Number.isFinite(s.temps.attic) ? `<span class="dt-tcard-pill" data-entity-slot="attic_temperature">Loft ${fmtDegShort(s.temps.attic, 1)}</span>` : ""}
+                ${eaqiTxt ? `<span class="dt-tcard-pill" data-entity-slot="outdoor_air_quality">${esc38(eaqiTxt)}</span>` : ""}
+              </div>
+            </div>
           </div>
         </div>`;
     }
     const lbSlot = this.shadowRoot.querySelector('[data-slot="ports_house_bot"]');
     if (lbSlot) {
       const showAh = this._config?.afterheat !== false;
-      const liftPill = !simBypass && Number.isFinite(s.afterheat.lift) ? `<span class="dt-tcard-pill is-hot">+${fmt19(s.afterheat.lift, 1)} \xB0C${Number.isFinite(s.afterheat.powerW) ? ` \xB7 ${fmt19(s.afterheat.powerW)} W` : ""}</span>` : simBypass ? `<span class="dt-tcard-pill is-cold">Bypass \xE5ben</span>` : "";
+      const ah2 = s.afterheat;
       if (showAh) {
+        const ahMain = simBypass ? "Bypass" : Number.isFinite(vPct) ? `${fmt19(vPct, 1)}%` : ah2.active ? "Aktiv" : "Standby";
+        const ahSub = simBypass ? "Ikke aktiv" : Number.isFinite(ah2.lift) ? `+${fmt19(ah2.lift, 1)}\xB0${Number.isFinite(ah2.powerW) ? ` \xB7 ${fmt19(ah2.powerW)} W` : ""}` : Number.isFinite(ah2.waterFlow) ? `Vand ${fmtDegShort(ah2.waterFlow, 0)}` : "Vandflade";
         lbSlot.innerHTML = `
-          <div class="dt-tcard dt-tcard-dual" style="--tc-accent:${simBypass ? "#38bdf8" : "#f97316"}">
-            <div class="dt-tcard-top"><span class="dt-tcard-name">Indbl\xE6sning \xB7 Varmeflade</span><span class="dt-tcard-dir">\u2190 Hus</span></div>
-            <div class="dt-dual-rows">
-              <div class="dt-dual-row" style="--tc-accent:#14b8a6" data-entity-slot="afterheat_before">
-                <span class="dt-dual-lbl"><i class="dt-tcard-dot"></i>F\xF8r flade <b>T2</b></span>
-                <strong class="dt-dual-val">${fmtDeg(tBef, 1)}</strong>
-              </div>
-              <div class="dt-dual-row is-primary" style="--tc-accent:${simBypass ? "#38bdf8" : "#f97316"}" data-entity-slot="supply_temperature">
-                <span class="dt-dual-lbl"><i class="dt-tcard-dot"></i>Efter flade <b>T2AH</b></span>
-                <strong class="dt-dual-val">${fmtDeg(tSup, 1)}</strong>
-              </div>
+          <div class="dt-tcard dt-tcard-trio">
+            <div class="dt-trio-cell is-hot" style="--tc-accent:${simBypass ? "#38bdf8" : "#f97316"}" data-entity-slot="supply_temperature">
+              <div class="dt-trio-lbl"><i class="dt-tcard-dot"></i><span>Ind \xB7 <b>T2AH</b></span></div>
+              <div class="dt-trio-val">${fmtDeg(tSup, 1)}</div>
+              <div class="dt-trio-sub">\u2190 Efter flade</div>
             </div>
-            <div class="dt-tcard-pills">
-              ${liftPill}
-              ${Number.isFinite(s.health.filter) ? `<span class="dt-tcard-pill" data-entity-slot="filter_life">Filter ${fmt19(s.health.filter)}%</span>` : ""}
+            <div class="dt-trio-cell is-mid" style="--tc-accent:#fb923c" data-entity-slot="${ah2.valveEntity ? "afterheat_valve" : "afterheat_climate"}">
+              <div class="dt-trio-lbl"><i class="dt-tcard-dot"></i><span>Eftervarme</span></div>
+              <div class="dt-trio-val">${ah2.pulseActive && !simBypass ? `<i class="dt-pulse-dot"></i>` : ""}${esc38(ahMain)}</div>
+              <div class="dt-trio-sub">${esc38(ahSub)}</div>
+            </div>
+            <div class="dt-trio-cell" style="--tc-accent:#14b8a6" data-entity-slot="afterheat_before">
+              <div class="dt-trio-lbl"><i class="dt-tcard-dot"></i><span>F\xF8r \xB7 <b>T2</b></span></div>
+              <div class="dt-trio-val">${fmtDeg(tBef, 1)}</div>
+              <div class="dt-trio-sub">Fra veksler</div>
             </div>
           </div>`;
       } else {
         lbSlot.innerHTML = `
-          <div class="dt-tcard" style="--tc-accent:#14b8a6" data-entity-slot="supply_temperature">
-            <div class="dt-tcard-top"><span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Indbl\xE6sning \xB7 T2</span><span class="dt-tcard-dir">\u2190 Hus</span></div>
-            <div class="dt-tcard-val">${fmtDeg(tSup, 1)}</div>
-            <div class="dt-tcard-sub">${simBypass ? "Bypass \xE5ben \xB7 direkte udeluft" : "Frisk forvarmet luft til huset"}</div>
-            <div class="dt-tcard-pills">
-              ${Number.isFinite(s.health.filter) ? `<span class="dt-tcard-pill" data-entity-slot="filter_life">Filter ${fmt19(s.health.filter)}%</span>` : ""}
+          <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#14b8a6" data-entity-slot="supply_temperature">
+            <div class="dt-tcard-head">
+              <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Indbl\xE6sning \xB7 <b>T2</b></span>
+              <span class="dt-tcard-dir">\u2190 Ind i huset</span>
+            </div>
+            <div class="dt-tcard-body">
+              <div class="dt-tcard-val">${fmtDeg(tSup, 1)}</div>
+              <div class="dt-tcard-meta">
+                <div class="dt-tcard-sub">${simBypass ? "Bypass \xE5ben \xB7 direkte udeluft" : "Forvarmet frisk luft til huset"}</div>
+                <div class="dt-tcard-pills">
+                  ${Number.isFinite(s.health.filter) ? `<span class="dt-tcard-pill" data-entity-slot="filter_life">Filter ${fmt19(s.health.filter)}%</span>` : ""}
+                </div>
+              </div>
             </div>
           </div>`;
       }
     }
-    const rtSlot = this.shadowRoot.querySelector('[data-slot="ports_out_top"]');
-    if (rtSlot) {
-      const eaqiTxt = EAQI_DA[s.air.eaqi] || s.air.eaqi || "";
-      rtSlot.innerHTML = `
-        <div class="dt-tcard" style="--tc-accent:#38bdf8" data-entity-slot="outdoor_temperature">
-          <div class="dt-tcard-top"><span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Udeluft \xB7 T1</span><span class="dt-tcard-dir">\u2190 Ind</span></div>
-          <div class="dt-tcard-val">${fmtDeg(tOut, 1)}</div>
-          <div class="dt-tcard-sub">Altid gennem kernen (P1 \u2192 P2)</div>
-          <div class="dt-tcard-pills">
-            ${Number.isFinite(s.temps.attic) ? `<span class="dt-tcard-pill" data-entity-slot="attic_temperature">Loft ${fmtDegShort(s.temps.attic, 1)}</span>` : ""}
-            ${eaqiTxt ? `<span class="dt-tcard-pill" data-entity-slot="outdoor_air_quality">${esc38(eaqiTxt)}</span>` : ""}
-          </div>
-        </div>`;
-    }
     const rbOutSlot = this.shadowRoot.querySelector('[data-slot="ports_out_bot"]');
     if (rbOutSlot) {
       rbOutSlot.innerHTML = `
-        <div class="dt-tcard" style="--tc-accent:#818cf8" data-entity-slot="exhaust_temperature">
-          <div class="dt-tcard-top"><span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Afkast \xB7 T4</span><span class="dt-tcard-dir">Ud \u2192</span></div>
-          <div class="dt-tcard-val">${fmtDeg(tExh, 1)}</div>
-          <div class="dt-tcard-sub">${Number.isFinite(tExt) && Number.isFinite(tExh) ? `K\xF8let <b>${fmt19(Math.max(0, tExt - tExh), 1)} \xB0C</b> f\xF8r afkast` : "Brugt luft ud i det fri"}</div>
-          <div class="dt-tcard-pills">
-            ${Number.isFinite(s.air.pm25) ? `<span class="dt-tcard-pill" data-entity-slot="outdoor_pm25">PM2,5 ${fmt19(s.air.pm25, 0)}</span>` : ""}
-            ${Number.isFinite(s.fans.power) ? `<span class="dt-tcard-pill" data-entity-slot="power">${fmt19(s.fans.power, 1)} W</span>` : ""}
+        <div class="dt-tcard dt-tcard-wide" style="--tc-accent:#818cf8" data-entity-slot="exhaust_temperature">
+          <div class="dt-tcard-head">
+            <span class="dt-tcard-name"><i class="dt-tcard-dot"></i>Afkast \xB7 <b>T4</b></span>
+            <span class="dt-tcard-dir">Ud i det fri \u2192</span>
+          </div>
+          <div class="dt-tcard-body">
+            <div class="dt-tcard-val">${fmtDeg(tExh, 1)}</div>
+            <div class="dt-tcard-meta">
+              <div class="dt-tcard-sub">${Number.isFinite(tExt) && Number.isFinite(tExh) ? `K\xF8let <b>${fmt19(Math.max(0, tExt - tExh), 1)} \xB0C</b> f\xF8r afkast` : "Brugt luft ud i det fri"}</div>
+              <div class="dt-tcard-pills">
+                ${Number.isFinite(s.air.pm25) ? `<span class="dt-tcard-pill" data-entity-slot="outdoor_pm25">PM2,5 ${fmt19(s.air.pm25, 0)}</span>` : ""}
+                ${Number.isFinite(s.fans.power) ? `<span class="dt-tcard-pill" data-entity-slot="power">${fmt19(s.fans.power, 1)} W</span>` : ""}
+              </div>
+            </div>
           </div>
         </div>`;
     }

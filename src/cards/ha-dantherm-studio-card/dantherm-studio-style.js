@@ -455,18 +455,55 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-alert-strip.is-bad { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.4); }
 .dt-alert-strip[hidden] { display: none; }
 
-/* Precision Architectural Diagram Wrap (1240 x 520 SVG + 60 FPS Canvas + Side-Anchored Temperature Cards) */
+/* Precision Architectural Blueprint Deck (Top Callouts + Pixel-Locked 1120x440 Cutaway + Bottom Callouts) */
 /* ZERO left-accent bars on any cards! */
-.dt-diagram-wrap {
-  position: relative;
+.dt-blueprint-deck {
+  display: flex;
+  flex-direction: column;
   width: 100%;
 }
 
-.dt-stage-canvas-box {
+.dt-callouts-top {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dt-callout-slot.is-top-left { flex: 0 0 34%; min-width: 0; }
+.dt-callout-slot.is-top-right { flex: 0 0 32%; min-width: 0; }
+
+.dt-geo-divider {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 6px;
+}
+.dt-geo-side {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.dt-geo-side.is-warm { color: #fb923c; }
+.dt-geo-side.is-cold { color: #38bdf8; }
+.dt-geo-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--dt-border-hi);
+  opacity: 0.65;
+  flex: none;
+}
+
+/* Pixel-locked 1:1 SVG + Canvas stage: guarantees ZERO drift on afterheat coil at every viewport width! */
+.dt-stage-viewport {
   position: relative;
   width: 100%;
-  aspect-ratio: 1240 / 520;
-  border-radius: 20px;
+  aspect-ratio: 1120 / 440;
   overflow: hidden;
 }
 
@@ -479,57 +516,38 @@ export const DANTHERM_STUDIO_CSS = `
   display: block;
   user-select: none;
 }
-
 .dt-fluid-canvas { pointer-events: none; }
 
-.dt-side-tag {
-  position: absolute;
-  top: 1.5%;
-  width: 18.2%;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--dt-muted);
-  pointer-events: none;
-  padding: 0 4px;
+.dt-callouts-bot {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 12px;
 }
-.dt-side-tag.is-left { left: 0; }
-.dt-side-tag.is-right { right: 0; text-align: right; }
-
-.dt-diagram-cards {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.dt-card-anchor {
-  position: absolute;
-  width: 18.2%;
-  pointer-events: auto;
-}
-.dt-card-anchor.is-lt { left: 0; top: 26.2%; transform: translateY(-50%); }
-.dt-card-anchor.is-lb { left: 0; top: 70.5%; transform: translateY(-50%); }
-.dt-card-anchor.is-rt { right: 0; top: 26.2%; transform: translateY(-50%); }
-.dt-card-anchor.is-rb { right: 0; top: 66.2%; transform: translateY(-50%); }
+.dt-callout-slot.is-bot-left { flex: 0 0 43%; min-width: 0; }
+.dt-callout-slot.is-bot-right { flex: 0 0 32%; min-width: 0; }
 
 .dt-tcard {
-  padding: 11px 12px;
+  height: 100%;
+  padding: 12px 14px;
   border-radius: 16px;
   background: var(--dt-panel-soft);
   border: 1px solid var(--dt-border);
-  backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   cursor: pointer;
   transition: transform 0.16s ease, border-color 0.18s ease, background-color 0.18s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
-.dt-tcard:hover { transform: translateY(-2px); border-color: var(--dt-border-hi); background: var(--dt-panel-hover); }
+.dt-tcard:hover { transform: translateY(-1px); border-color: var(--dt-border-hi); background: var(--dt-panel-hover); }
 
-.dt-tcard-top {
+.dt-tcard-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
-  font-size: 11px;
+  gap: 6px;
+  font-size: 11.5px;
   font-weight: 750;
   color: var(--dt-muted);
 }
@@ -537,25 +555,29 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-tcard-name {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
+.dt-tcard-name b {
+  color: var(--tc-accent, #38bdf8);
+  font-weight: 850;
+  letter-spacing: 0.02em;
+}
+
 .dt-tcard-dot {
-  width: 7px;
-  height: 7px;
+  width: 7.5px;
+  height: 7.5px;
   border-radius: 50%;
   background: var(--tc-accent, #38bdf8);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--tc-accent, #38bdf8) 70%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--tc-accent, #38bdf8) 72%, transparent);
   flex: none;
 }
 
 .dt-tcard-dir {
   font-size: 10px;
   font-weight: 750;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--tc-accent, #38bdf8) 14%, transparent);
   color: var(--dt-text);
@@ -563,69 +585,37 @@ export const DANTHERM_STUDIO_CSS = `
   flex: none;
 }
 
-.dt-tcard-val {
-  font-size: clamp(19px, 1.9vw, 25px);
-  line-height: 1.08;
-  font-weight: 850;
-  font-variant-numeric: tabular-nums;
-  margin-top: 6px;
-  letter-spacing: -0.025em;
-}
-
-.dt-tcard-sub { margin-top: 3px; font-size: 11px; color: var(--dt-muted); line-height: 1.3; }
-.dt-tcard-sub b { color: var(--dt-text); font-weight: 750; }
-
-/* Unified Before-Coil (T2) + After-Coil (T2AH) dual rows inside left-bottom card */
-.dt-tcard-dual { cursor: default; }
-.dt-dual-rows {
-  display: grid;
-  gap: 5px;
-  margin-top: 7px;
-}
-.dt-dual-row {
+.dt-tcard-body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 6px 8px;
-  border-radius: 10px;
-  background: var(--dt-btn-bg);
-  border: 1px solid color-mix(in srgb, var(--tc-accent, #14b8a6) 32%, var(--dt-border));
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-.dt-dual-row:hover {
-  background: var(--dt-btn-hover);
-  border-color: color-mix(in srgb, var(--tc-accent, #14b8a6) 65%, transparent);
-}
-.dt-dual-row.is-primary {
-  background: color-mix(in srgb, var(--tc-accent, #f97316) 11%, var(--dt-btn-bg));
-}
-.dt-dual-lbl {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--dt-muted);
-  white-space: nowrap;
-}
-.dt-dual-lbl b {
-  font-size: 10px;
-  font-weight: 850;
-  color: var(--tc-accent, #38bdf8);
-  letter-spacing: 0.02em;
-}
-.dt-dual-val {
-  font-size: clamp(14.5px, 1.35vw, 17.5px);
-  font-weight: 850;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  color: var(--dt-text);
-  white-space: nowrap;
+  gap: 12px;
+  margin-top: 6px;
 }
 
-.dt-tcard-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.dt-tcard-val {
+  font-size: clamp(22px, 2.2vw, 28px);
+  line-height: 1.04;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+  flex: none;
+}
+
+.dt-tcard-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  gap: 5px;
+  min-width: 0;
+}
+
+.dt-tcard-sub { font-size: 11.5px; color: var(--dt-muted); line-height: 1.28; }
+.dt-tcard-sub b { color: var(--dt-text); font-weight: 750; }
+
+.dt-tcard-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .dt-tcard-pill {
   font-size: 10.5px;
   font-weight: 650;
@@ -636,8 +626,75 @@ export const DANTHERM_STUDIO_CSS = `
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.dt-tcard-pill.is-hot { background: rgba(249, 115, 22, 0.14); color: #fb923c; border-color: rgba(249, 115, 22, 0.32); }
-.dt-tcard-pill.is-cold { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border-color: rgba(56, 189, 248, 0.32); }
+
+/* Geographic 3-Column Bottom-Left Supply + Afterheat Card (aligned directly under T2AH | Coil | T2!) */
+.dt-tcard-trio {
+  padding: 6px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  cursor: default;
+}
+.dt-tcard-trio:hover { transform: none; background: var(--dt-panel-soft); }
+
+.dt-trio-cell {
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: var(--dt-btn-bg);
+  border: 1px solid color-mix(in srgb, var(--tc-accent, #14b8a6) 28%, var(--dt-border));
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+.dt-trio-cell:hover {
+  transform: translateY(-1px);
+  background: var(--dt-btn-hover);
+  border-color: color-mix(in srgb, var(--tc-accent, #14b8a6) 62%, transparent);
+}
+.dt-trio-cell.is-hot {
+  background: color-mix(in srgb, var(--tc-accent, #f97316) 10%, var(--dt-btn-bg));
+}
+.dt-trio-cell.is-mid {
+  background: color-mix(in srgb, #fb923c 8%, var(--dt-btn-bg));
+}
+
+.dt-trio-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 750;
+  color: var(--dt-muted);
+  white-space: nowrap;
+}
+.dt-trio-lbl b {
+  color: var(--tc-accent, #38bdf8);
+  font-weight: 850;
+}
+.dt-trio-val {
+  font-size: clamp(16px, 1.55vw, 21px);
+  line-height: 1.08;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--dt-text);
+  white-space: nowrap;
+}
+.dt-trio-sub {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--dt-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
 
 .dt-readbacks {
   display: grid;
@@ -1181,34 +1238,13 @@ export const DANTHERM_STUDIO_CSS = `
 
 /* ==================== RESPONSIVE BREAKPOINTS ==================== */
 @media (max-width: 1120px) {
-  .dt-leaders, .dt-side-tag { display: none; }
-  .dt-stage-canvas-box { aspect-ratio: 780 / 480; }
-  .dt-stage-canvas-box .dt-unit-svg,
-  .dt-stage-canvas-box .dt-fluid-canvas {
-    width: 158%;
-    left: -29%;
-    right: auto;
-  }
-  .dt-diagram-cards {
-    position: static;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 12px;
-    pointer-events: auto;
-  }
-  .dt-card-anchor,
-  .dt-card-anchor.is-lt,
-  .dt-card-anchor.is-lb,
-  .dt-card-anchor.is-rt,
-  .dt-card-anchor.is-rb {
-    position: static;
-    width: auto;
-    transform: none;
-  }
-  .dt-tcard { padding: 13px 14px; }
-  .dt-tcard-val { font-size: 24px; }
-  .dt-dual-val { font-size: 17px; }
+  .dt-geo-divider { display: none; }
+  .dt-callout-slot.is-top-left { flex: 0 0 42%; }
+  .dt-callout-slot.is-top-right { flex: 0 0 38%; }
+  .dt-callout-slot.is-bot-left { flex: 0 0 45%; }
+  .dt-callout-slot.is-bot-right { flex: 0 0 36%; }
+  .dt-trio-cell { padding: 8px 6px; }
+  .dt-trio-val { font-size: clamp(14.5px, 1.8vw, 18px); }
   .dt-readbacks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dt-nav-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -1217,10 +1253,24 @@ export const DANTHERM_STUDIO_CSS = `
   .dt-hero-top { grid-template-columns: 1fr auto; }
   .dt-skyline-box { grid-column: 1 / -1; order: 3; }
   .dt-ctrl-top-grid, .dt-heat-split, .dt-dual-grid { grid-template-columns: 1fr; }
+  .dt-tcard-body { flex-direction: column; align-items: flex-start; gap: 5px; }
+  .dt-tcard-meta { align-items: flex-start; text-align: left; }
+  .dt-tcard-pills { justify-content: flex-start; }
+}
+
+@media (max-width: 720px) {
+  .dt-leaders { opacity: 0.45; }
+  .dt-callouts-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+  .dt-callouts-bot { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 6px; }
+  .dt-callout-slot.is-top-left,
+  .dt-callout-slot.is-top-right,
+  .dt-callout-slot.is-bot-left,
+  .dt-callout-slot.is-bot-right { flex: none; }
+  .dt-tcard-head { flex-wrap: wrap; gap: 4px; }
 }
 
 @media (max-width: 640px) {
-  .dt-panel { padding: 15px; border-radius: 20px; }
+  .dt-panel { padding: 14px; border-radius: 20px; }
   .dt-hero-top { grid-template-columns: 1fr; }
   .dt-hero-gauge { margin: 0 auto; }
   .dt-nav-deck { grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -1230,9 +1280,12 @@ export const DANTHERM_STUDIO_CSS = `
   .dt-nav-ico svg { width: 16px; height: 16px; }
   .dt-nav-title { font-size: 13px; white-space: normal; }
   .dt-nav-val { font-size: 17px; flex-wrap: wrap; gap: 4px; }
-  .dt-diagram-cards { grid-template-columns: 1fr; }
   .dt-readbacks { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .dt-tcard-val { font-size: 22px; }
+  .dt-tcard { padding: 10px 11px; }
+  .dt-tcard-val { font-size: 20px; }
+  .dt-tcard-trio { gap: 4px; padding: 5px; }
+  .dt-trio-cell { padding: 7px 5px; }
+  .dt-trio-val { font-size: 15px; }
   .dt-specials { grid-template-columns: 1fr; }
   .dt-mrow { grid-template-columns: 74px minmax(0, 1fr) 74px; }
   .dt-mbar { display: none; }

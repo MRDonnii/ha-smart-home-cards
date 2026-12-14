@@ -143,9 +143,9 @@ test("buildSnapshot integrates unit entities, frost lock, Shelly pulse and learn
   assert.ok(svg.includes("dt-bypass-channel-glow"));
   assert.ok(svg.includes("dt-leaders") && svg.includes(">T2AH<") && svg.includes(">T2<"));
   assert.ok(svg.includes(">P1<") && svg.includes(">P2<") && svg.includes(">P3<") && svg.includes(">P4<"));
-  assert.ok(ROUTE_EXTRACT_BYPASS.includes("389") && ROUTE_EXTRACT_CORE.includes("232") && ROUTE_SUPPLY.includes("232"));
-  assert.equal(STAGE_W, 1240);
-  assert.equal(STAGE_H, 520);
+  assert.ok(ROUTE_EXTRACT_BYPASS.includes("349") && ROUTE_EXTRACT_CORE.includes("214") && ROUTE_SUPPLY.includes("214"));
+  assert.equal(STAGE_W, 1120);
+  assert.equal(STAGE_H, 440);
   assert.equal(typeof DanthermFluidEngine, "function");
   const rng = airRange([-2, 22]);
   assert.notEqual(airColour(-2, "#000", rng), airColour(22, "#000", rng));

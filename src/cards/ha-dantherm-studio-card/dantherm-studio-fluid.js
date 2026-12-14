@@ -1,80 +1,74 @@
 // dantherm-studio-fluid.js — Hardware-accelerated High-DPI 60 FPS Canvas fluid & thermal particle engine
-// for the Dantherm HCH5 cutaway diagram (1240 x 520 logical coordinate space).
-// Zero per-frame DOM mutations, zero CPU-heavy SVG feGaussianBlur, exact delta-time interpolation,
-// authentic Dantherm HCH5 lower-channel extract bypass cross-fade, and auto-pause when hidden/idle.
+// for the Dantherm HCH5 architectural cutaway diagram (1120 x 440 logical coordinate space).
+// Pixel-locked 1:1 to the SVG viewBox, zero spline overshoot on the afterheat copper coil,
+// authentic lower-channel extract bypass cross-fade, and auto-pause when hidden/idle.
 
 import { clamp } from "./dantherm-studio-model.js";
 
-export const STAGE_W = 1240;
-export const STAGE_H = 520;
+export const STAGE_W = 1120;
+export const STAGE_H = 440;
 
-// Smooth cubic/polyline control points matching the exact 1240 x 520 SVG ducts.
-// Supply: Outside T1 (right top) -> Filter -> Supply Fan -> P1 -> Core -> P2 -> T2 -> Afterheat Coil -> T2AH (left bottom)
+// Exact 1120 x 440 duct centerlines matching dantherm-studio-svg.js:
+// Supply: Outside T1 (1004,126) -> Filter (882,126) -> Supply Turbine (822,144) -> P1 -> Core (646,214) -> P2 -> T2 (401,312) -> Afterheat (241,312) -> T2AH (80,312) -> House
 const PTS_SUPPLY = [
-  [994, 136],
-  [922, 136],
-  [858, 152],
-  [788, 174],
-  [734, 200],
-  [676, 232],
-  [618, 264],
-  [564, 294],
-  [520, 326],
-  [486, 344],
-  [426, 344],
-  [354, 344],
-  [276, 344],
+  [1080, 126],
+  [1004, 126],
+  [882, 126],
+  [822, 144],
+  [754, 166],
+  [702, 188],
+  [646, 214],
+  [590, 240],
+  [538, 266],
+  [492, 296],
+  [456, 312],
+  [401, 312],
+  [318, 312],
+  [241, 312],
+  [164, 312],
+  [80, 312],
+  [40, 312],
 ];
 
-// Extract (Normal recovery): House T3 (left top) -> Filter -> P3 -> Core -> P4 -> Extract Fan -> Exhaust T4 (right bottom)
+// Extract (Normal recovery): House -> T3 (190,126) -> Filter (486,126) -> P3 -> Core (646,214) -> P4 -> Extract Turbine (822,282) -> T4 (1004,312) -> Outside
 const PTS_EXTRACT_CORE = [
-  [276, 136],
-  [454, 136],
-  [506, 136],
-  [564, 166],
-  [618, 198],
-  [676, 232],
-  [734, 266],
-  [794, 294],
-  [858, 302],
-  [922, 336],
-  [994, 344],
+  [40, 126],
+  [190, 126],
+  [360, 126],
+  [486, 126],
+  [542, 154],
+  [594, 184],
+  [646, 214],
+  [698, 244],
+  [758, 272],
+  [822, 282],
+  [886, 308],
+  [1004, 312],
+  [1080, 312],
 ];
 
-// Extract (Authentic HCH5 Bypass): House T3 -> Extract Filter -> drops down BEFORE core ->
-// glides through lower bypass channel underneath core -> through open damper under extract fan -> Exhaust T4!
+// Extract (Authentic HCH5 Bypass): House -> T3 -> Extract Filter -> drops down BEFORE core ->
+// glides through lower bypass channel (y=349) -> open damper under extract fan (822,349) -> Extract Turbine -> T4 -> Outside
 const PTS_EXTRACT_BYPASS = [
-  [276, 136],
-  [454, 136],
-  [506, 136],
-  [528, 154],
-  [532, 200],
-  [532, 356],
-  [546, 389],
-  [676, 389],
-  [834, 389],
-  [858, 376],
-  [858, 302],
-  [922, 336],
-  [994, 344],
+  [40, 126],
+  [190, 126],
+  [360, 126],
+  [486, 126],
+  [504, 144],
+  [508, 192],
+  [508, 318],
+  [522, 349],
+  [646, 349],
+  [796, 349],
+  [822, 336],
+  [822, 282],
+  [886, 308],
+  [1004, 312],
+  [1080, 312],
 ];
 
-// Water loop inside the external afterheat coil (left bottom)
-const PTS_WATER = [
-  [334, 464],
-  [334, 382],
-  [334, 314],
-  [346, 314],
-  [346, 376],
-  [360, 376],
-  [360, 314],
-  [374, 314],
-  [374, 382],
-  [374, 464],
-];
-
-/** Catmull-Rom spline sampling into uniform arc-length lookup table for silky motion. */
-function buildSplineTable(pts, stepsPerSeg = 20) {
+/** Catmull-Rom spline sampling into uniform arc-length lookup table for smooth airflow. */
+function buildSplineTable(pts, stepsPerSeg = 18) {
   const raw = [];
   const n = pts.length;
   for (let i = 0; i < n - 1; i += 1) {
@@ -102,7 +96,46 @@ function buildSplineTable(pts, stepsPerSeg = 20) {
     }
   }
   raw.push(pts[n - 1]);
+  return toArcTable(raw);
+}
 
+/** Exact straight-segments + circular-arc table for the copper afterheat coil (ZERO spline overshoot!).
+ *  Matches SVG coilLoop exactly: 4 vertical pipes at x = 220, 234, 248, 262 (r = 7), y = 285..341, feed/return to y = 404. */
+function buildExactWaterTable() {
+  const raw = [];
+  const line = (x0, y0, x1, y1, steps = 16) => {
+    for (let i = 0; i < steps; i += 1) {
+      const f = i / steps;
+      raw.push([x0 + (x1 - x0) * f, y0 + (y1 - y0) * f]);
+    }
+  };
+  const arc = (cx, cy, r, a0, a1, steps = 10) => {
+    for (let i = 0; i < steps; i += 1) {
+      const a = a0 + ((a1 - a0) * i) / steps;
+      raw.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+  };
+
+  // Up hot supply pipe (x = 220)
+  line(220, 404, 220, 285, 24);
+  // Top U-bend (220 -> 234, center 227,285, r=7)
+  arc(227, 285, 7, Math.PI, 0, 10);
+  // Down leg 2 (x = 234)
+  line(234, 285, 234, 341, 14);
+  // Bottom U-bend (234 -> 248, center 241,341, r=7)
+  arc(241, 341, 7, Math.PI, 0, 10);
+  // Up leg 3 (x = 248)
+  line(248, 341, 248, 285, 14);
+  // Top U-bend (248 -> 262, center 255,285, r=7)
+  arc(255, 285, 7, Math.PI, 0, 10);
+  // Down return pipe (x = 262)
+  line(262, 285, 262, 404, 24);
+  raw.push([262, 404]);
+
+  return toArcTable(raw);
+}
+
+function toArcTable(raw) {
   const dists = [0];
   let total = 0;
   for (let i = 1; i < raw.length; i += 1) {
@@ -166,38 +199,42 @@ function lerpColor(stops, u) {
 const SPLINE_SUPPLY = buildSplineTable(PTS_SUPPLY, 18);
 const SPLINE_EXT_CORE = buildSplineTable(PTS_EXTRACT_CORE, 18);
 const SPLINE_EXT_BYP = buildSplineTable(PTS_EXTRACT_BYPASS, 16);
-const SPLINE_WATER = buildSplineTable(PTS_WATER, 10);
+const SPLINE_WATER = buildExactWaterTable();
 
-/** Build deterministic particle seeds so streams feel organic yet never flicker. */
-function makeSeeds(count, spread = 8) {
+function makeSeeds(count, spread = 7) {
   const out = [];
   for (let i = 0; i < count; i += 1) {
     out.push({
       phase: i / count,
       offset: (((i * 37) % 100) / 100 - 0.5) * 2 * spread,
-      freq: 2.2 + ((i * 19) % 10) * 0.25,
-      size: 1.8 + ((i * 13) % 10) * 0.22,
-      speedMul: 0.9 + ((i * 29) % 10) * 0.022,
+      freq: 2.1 + ((i * 19) % 10) * 0.24,
+      size: 1.5 + ((i * 13) % 10) * 0.18,
+      speedMul: 0.92 + ((i * 29) % 10) * 0.018,
     });
   }
   return out;
 }
 
-const SUPPLY_SEEDS = makeSeeds(34, 8);
-const EXTRACT_SEEDS = makeSeeds(34, 8);
-const WATER_SEEDS = makeSeeds(14, 2);
+const SUPPLY_SEEDS = makeSeeds(36, 6.5);
+const EXTRACT_SEEDS = makeSeeds(36, 6.5);
+const WATER_SEEDS = makeSeeds(16, 0);
 
-/** Check if point (x, y) is inside the opaque heat exchanger core when X-Ray is OFF,
- *  or inside the center glass medallion so readout text always stays razor sharp. */
+/** Center glass medallion mask so readout text always remains 100% sharp even in X-Ray mode. */
 function inCenterMedallion(x, y) {
-  return Math.hypot(x - 676, y - 232) < 55;
+  return Math.hypot(x - 646, y - 214) < 53;
 }
 
+/** Opaque hexagonal heat exchanger core mask when X-Ray is OFF. */
 function inSolidCore(x, y) {
-  if (x < 546 || x > 806 || y < 146 || y > 318) return false;
-  const dx = Math.abs(x - 676);
-  const dy = Math.abs(y - 232);
-  return dy <= 88 && dx <= 136 - dy * 0.58;
+  if (x < 508 || x > 784 || y < 126 || y > 302) return false;
+  const dx = Math.abs(x - 646);
+  const dy = Math.abs(y - 214);
+  return dy <= 88 && dx <= 138 - dy * 0.61;
+}
+
+/** Afterheat register housing mask so air particles pass cleanly BEHIND the copper coil box. */
+function inAfterheatBox(x, y) {
+  return x >= 200 && x <= 282 && y >= 268 && y <= 356;
 }
 
 export class DanthermFluidEngine {
@@ -256,14 +293,14 @@ export class DanthermFluidEngine {
       s.supplyStops = [
         [0, parseRgb(c.out)],
         [0.42, parseRgb(c.out)],
-        [0.68, parseRgb(c.bef)],
-        [0.88, parseRgb(c.sup)],
+        [0.64, parseRgb(c.bef)],
+        [0.82, parseRgb(c.sup)],
         [1, parseRgb(c.sup)],
       ];
       s.extractStops = [
         [0, parseRgb(c.ext)],
-        [0.4, parseRgb(c.ext)],
-        [0.72, parseRgb(c.exh)],
+        [0.42, parseRgb(c.ext)],
+        [0.74, parseRgb(c.exh)],
         [1, parseRgb(c.exh)],
       ];
       s.bypassStops = [
@@ -317,7 +354,6 @@ export class DanthermFluidEngine {
     this._lastTs = ts;
     const s = this._state;
     if (s.running) this._time += dt * s.speed;
-    // Silky exponential smoothing for bypass cross-fade
     s.curBypass += (s.bypassShare - s.curBypass) * Math.min(1, dt * 4.5);
     this._renderFrame();
     if (this._shouldAnimate()) {
@@ -327,16 +363,16 @@ export class DanthermFluidEngine {
     }
   }
 
-  _drawRibbonStream(spline, stops, alpha, seeds, hideCore) {
+  _drawRibbonStream(spline, stops, alpha, seeds, hideCore, maskCoil = false) {
     if (alpha <= 0.015) return;
     const ctx = this.ctx;
     const t = this._time;
 
-    // 1. Soft continuous glowing thermal energy waves (4 smooth traveling ribbons)
+    // 1. Sleek continuous luminous thermal ribbons
     const waveCount = 5;
     for (let w = 0; w < waveCount; w += 1) {
-      const head = ((t * 0.24 + w / waveCount) % 1 + 1) % 1;
-      const segLen = 0.14;
+      const head = ((t * 0.22 + w / waveCount) % 1 + 1) % 1;
+      const segLen = 0.13;
       const samples = 14;
       for (let i = 0; i < samples; i += 1) {
         const u0 = head - (i / samples) * segLen;
@@ -346,41 +382,41 @@ export class DanthermFluidEngine {
         const p1 = sampleAt(spline, u1);
         if (inCenterMedallion(p0.x, p0.y) || inCenterMedallion(p1.x, p1.y)) continue;
         if (hideCore && inSolidCore(p0.x, p0.y) && inSolidCore(p1.x, p1.y)) continue;
+        if (maskCoil && inAfterheatBox(p0.x, p0.y) && inAfterheatBox(p1.x, p1.y)) continue;
         const fade = Math.sin((1 - i / samples) * Math.PI);
         const rgb = lerpColor(stops, u0);
         ctx.beginPath();
         ctx.moveTo(p0.x, p0.y);
         ctx.lineTo(p1.x, p1.y);
-        ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(fade * 0.55 * alpha).toFixed(3)})`;
-        ctx.lineWidth = 10 * (0.45 + 0.55 * fade);
+        ctx.strokeStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(fade * 0.52 * alpha).toFixed(3)})`;
+        ctx.lineWidth = 8.5 * (0.45 + 0.55 * fade);
         ctx.lineCap = "round";
         ctx.stroke();
       }
     }
 
-    // 2. Silky luminous micro-particles drifting smoothly along the airflow
+    // 2. Refined drifting luminous micro-particles
     for (let i = 0; i < seeds.length; i += 1) {
       const sd = seeds[i];
-      const u = ((t * 0.26 * sd.speedMul + sd.phase) % 1 + 1) % 1;
+      const u = ((t * 0.24 * sd.speedMul + sd.phase) % 1 + 1) % 1;
       const p = sampleAt(spline, u);
       if (inCenterMedallion(p.x, p.y)) continue;
       if (hideCore && inSolidCore(p.x, p.y)) continue;
-      const sway = Math.sin(t * sd.freq + i * 1.7) * 2.4 + sd.offset;
+      if (maskCoil && inAfterheatBox(p.x, p.y)) continue;
+      const sway = Math.sin(t * sd.freq + i * 1.7) * 2.1 + sd.offset;
       const px = p.x + p.nx * sway;
       const py = p.y + p.ny * sway;
       const edgeFade = Math.min(1, u * 12, (1 - u) * 12);
       const rgb = lerpColor(stops, u);
 
-      // Soft outer halo
       ctx.beginPath();
-      ctx.arc(px, py, sd.size * 2.6, 0, Math.PI * 2);
+      ctx.arc(px, py, sd.size * 2.4, 0, Math.PI * 2);
       ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(0.24 * alpha * edgeFade).toFixed(3)})`;
       ctx.fill();
 
-      // Bright crisp core pearl
       ctx.beginPath();
       ctx.arc(px, py, sd.size, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255,255,255,${(0.86 * alpha * edgeFade).toFixed(3)})`;
+      ctx.fillStyle = `rgba(255,255,255,${(0.88 * alpha * edgeFade).toFixed(3)})`;
       ctx.fill();
     }
   }
@@ -390,19 +426,24 @@ export class DanthermFluidEngine {
     if (!s.heating) return;
     const ctx = this.ctx;
     const t = this._time;
-    const intensity = 0.45 + 0.55 * s.heatIntensity;
+    const intensity = 0.5 + 0.5 * s.heatIntensity;
+
+    // Exact centerline water pearls strictly inside the 4 copper coil tubes (x = 220, 234, 248, 262)
     for (let i = 0; i < WATER_SEEDS.length; i += 1) {
       const sd = WATER_SEEDS[i];
-      const u = ((t * 0.34 + sd.phase) % 1 + 1) % 1;
+      const u = ((t * 0.3 + sd.phase) % 1 + 1) % 1;
       const p = sampleAt(SPLINE_WATER, u);
+      const edgeFade = Math.min(1, u * 14, (1 - u) * 14);
       const rgb = lerpColor(s.waterStops, u);
+
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 4.2, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(0.32 * intensity).toFixed(3)})`;
+      ctx.arc(p.x, p.y, 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(0.36 * intensity * edgeFade).toFixed(3)})`;
       ctx.fill();
+
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 1.9, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255,255,255,${(0.9 * intensity).toFixed(3)})`;
+      ctx.arc(p.x, p.y, 1.7, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${(0.92 * intensity * edgeFade).toFixed(3)})`;
       ctx.fill();
     }
   }
@@ -420,28 +461,28 @@ export class DanthermFluidEngine {
     const coreAlpha = (1 - s.curBypass) * baseAlpha;
     const bypAlpha = s.curBypass * baseAlpha;
 
-    // 1. Supply stream (ALWAYS crosses core!)
-    this._drawRibbonStream(SPLINE_SUPPLY, s.supplyStops, baseAlpha, SUPPLY_SEEDS, hideCore);
+    // 1. Supply stream (always crosses core, masked behind afterheat coil box)
+    this._drawRibbonStream(SPLINE_SUPPLY, s.supplyStops, baseAlpha, SUPPLY_SEEDS, hideCore, true);
 
-    // 2. Extract stream through core (fades out as bypass opens)
-    this._drawRibbonStream(SPLINE_EXT_CORE, s.extractStops, coreAlpha, EXTRACT_SEEDS, hideCore);
+    // 2. Extract stream through core
+    this._drawRibbonStream(SPLINE_EXT_CORE, s.extractStops, coreAlpha, EXTRACT_SEEDS, hideCore, false);
 
-    // 3. Extract stream through authentic lower bypass channel (fades in as bypass opens!)
-    this._drawRibbonStream(SPLINE_EXT_BYP, s.bypassStops, bypAlpha, EXTRACT_SEEDS, false);
+    // 3. Extract stream through authentic lower bypass channel
+    this._drawRibbonStream(SPLINE_EXT_BYP, s.bypassStops, bypAlpha, EXTRACT_SEEDS, false, false);
 
-    // 4. Active thermal exchange shimmer inside core (when recovering heat)
+    // 4. X-Ray thermal exchange shimmer
     if (s.running && coreAlpha > 0.25 && s.xray) {
       const pulse = 0.5 + 0.5 * Math.sin(this._time * 2.4);
-      const grd = ctx.createRadialGradient(676, 232, 8, 676, 232, 74);
+      const grd = ctx.createRadialGradient(646, 214, 14, 646, 214, 82);
       grd.addColorStop(0, `rgba(251,191,36,${(0.28 * coreAlpha * (0.65 + 0.35 * pulse)).toFixed(3)})`);
       grd.addColorStop(1, "rgba(251,191,36,0)");
       ctx.fillStyle = grd;
       ctx.beginPath();
-      ctx.arc(676, 232, 74, 0, Math.PI * 2);
+      ctx.arc(646, 214, 82, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 5. Water coil fluid flow
+    // 5. Exact copper-coil water flow
     this._drawWaterFlow();
 
     ctx.restore();
