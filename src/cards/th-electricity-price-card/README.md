@@ -99,6 +99,21 @@ The next cheap period is the next run of at least one hour, within the next 24 h
 at most 10 % (at least 0.15 kr) above the lowest price there. Each price keeps its own length, so quarter and hour prices both work.
 The planned loads are also listed next to it, and the chart's pointer label names them. A plan whose periods carry levels (the sparetilstand plan: `perioder[].niveauer` with `start`/`slut`/`niveau`) gets its band coloured by level – Let green, Mellem amber, Fuld (shown as "Høj") red, the same colours as the power save card – with a small level bar in the list and "Sparetilstand: mellem 14.30–17.00" in the pointer label; without levels the band keeps one colour. The sparetilstand plan (`sensor.sparetilstand_plan`) is shown this way by default wherever the card is used, also without `planned` – only while a period is planned or running; `power_save: false` hides it, `power_save: sensor.x_plan` picks another plan. Only the thin line at the bottom takes the level colours (the bars are unchanged), and the list line says the level now ("Sparetilstand mellem nu–21.15"). With 1–5 levels (`niveauer` on the plan or the `_dele` sensor) the colours follow the number of levels: 1 red; 2 yellow, red; 3 green, yellow, red; 4 + orange; 5 + purple.
 
+## Chart animations & power-save styles
+
+Open the card's visual editor under **Animationer & visning** (or configure directly in YAML) to choose a quick preset or mix individual styles for cheap hours, expensive peaks, power save and line chart motion:
+
+```yaml
+animation_preset: classic          # classic | nordic | luxury | vivid | zone | calm
+cheap_animation: auto              # auto | bubbles | aurora | shimmer | wave | pulse | off
+expensive_animation: auto          # auto | sparks | ember | beacon | electric | pulse | off
+power_save_animation: auto         # auto | classic | flow | aurora | zone | wave | minimal
+line_animation: auto               # auto | comet | pulse | off
+animation_preview: false           # true temporarily shows cheap, expensive and power-save demos together
+```
+
+Without any of these keys, the card uses `classic` (`bubbles`, `sparks`, `classic`, `comet`) — unchanged from earlier versions.
+
 ## New or classic look
 
 `style: new | classic` or `style_entity: input_boolean.…` (on = this card, off = `custom:ha-electricity-price-card`

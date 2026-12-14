@@ -20,9 +20,10 @@ import { smilPause } from '../../shared/smil-pause.js';
 import { StateWatch } from '../../shared/state-watch.js';
 import { animOn, countText, growBars, onEnter, reveal, waveDelay } from '../../shared/entry-anim.js';
 import { planLevels, runPieces, ti, TI, collectPlans, overlay, mountTick, plugId as sharedPlugId, plugOn as sharedPlugOn, nextCheap as sharedNextCheap, legendHtml, hoverHtml, PLAN_CSS } from '../shared/price-plan.js';
-export { planLevels, runPieces };
+import { resolveAnimations, animationFormSchema, ANIMATION_LABELS, renderCheapFx, renderExpensiveFx, renderLineFx, buildPreviewPowerSave, ANIM_CSS } from './chart-animations.js';
+export { planLevels, runPieces, resolveAnimations };
 
-const TEP_VER = '1.21.0';
+const TEP_VER = '1.22.0';
 const LEVEL_NAME = ['Billig', 'Normal pris', 'Dyrt', 'Meget dyrt', 'Ekstremt dyrt'], LEVEL_COL = ['var(--good)', 'var(--warn)', 'var(--bad)', 'var(--bad)', 'var(--xbad,#ff4d8d)'];
 
 const tn = (v, d = 2) => (Number.isFinite(v) ? v : 0).toLocaleString('da-DK', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -35,7 +36,7 @@ const TEP_DEV = [
   { name: 'Opvaskemaskine', icon: 'dish', entity: 'sensor.opvaskemaskine_estimeret_pris', running: 'binary_sensor.opvaskemaskine_running', kwh: 1.3, minutes: 160 },
 ];
 
-const TEP_CSS = PLAN_CSS + `
+const TEP_CSS = PLAN_CSS + ANIM_CSS + `
 :host{display:block;--acc:var(--dashboard-accent,#e8c37e);--good:var(--dashboard-success,#6be3a8);--warn:var(--dashboard-warning,#e8c37e);--bad:var(--dashboard-danger,#ff9e7a);
   --ev:var(--dashboard-ev,#b7a4ff);--ink:var(--primary-text-color,#f4f1ea);--mut:var(--secondary-text-color,rgba(244,241,234,.58));--hair:var(--dashboard-border-neutral,rgba(127,145,165,.18));
   color:var(--ink);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
@@ -260,14 +261,16 @@ class ThElectricityPriceCard extends HTMLElement {
   static getConfigForm() {
     return {
       schema: [...lookFormSchema(), { name: 'days', selector: { boolean: {} } }, { name: 'advice', selector: { boolean: {} } }, { name: 'fill_height', selector: { boolean: {} } },
+        animationFormSchema(),
         { name: 'levels', type: 'expandable', title: 'Prisniveauer (kr/kWh)', schema: ['cheap', 'dear', 'very_dear', 'extreme'].map((name) => ({ name, selector: { entity: { domain: ['input_number', 'number', 'sensor'] } } })) }],
-      computeLabel: (s) => ({ ...LOOK_LABELS, days: 'Dagsgennemsnit i bunden (kun store skærme)', advice: 'Anbefalinger når man trykker på prisbadget', fill_height: 'Fyld højden', cheap: 'Billig under', dear: 'Dyrt fra', very_dear: 'Meget dyrt fra', extreme: 'Ekstremt dyrt fra' })[s.name] || s.name,
+      computeLabel: (s) => ({ ...LOOK_LABELS, ...ANIMATION_LABELS, days: 'Dagsgennemsnit i bunden (kun store skærme)', advice: 'Anbefalinger når man trykker på prisbadget', fill_height: 'Fyld højden', cheap: 'Billig under', dear: 'Dyrt fra', very_dear: 'Meget dyrt fra', extreme: 'Ekstremt dyrt fra' })[s.name] || s.name,
     };
   }
   setConfig(c) {
     this.cfg = { current: 'sensor.stromligning_current_price_vat', tomorrow: 'binary_sensor.stromligning_tomorrow_available_vat', forecast: 'sensor.stromligning_forecasts_vat', mean: 'sensor.stromligning_today_mean_vat', ...c };
     this.toggleAttribute('fill', c.fill_height !== false); this.toggleAttribute('nodays', c.days === false);
-    this._mode = null;
+    this._mode = null; this._pk = null; this._w = null;
+    if (this._h) this.hass = this._h;
   }
   getCardSize() { return 6; }
   // Faste prisniveauer (Claude AI, 2026-10-25; bruger: "defineret hvad der er dyrt, meget dyrt, ekstremt dyrt … når strømmen er
@@ -617,13 +620,19 @@ class ThElectricityPriceCard extends HTMLElement {
     if (!all.length) { this.set('ov', '<div class="empty">Ingen prisdata endnu</div>'); return; }
     // Vinduet går fra lidt før nu, men aldrig før den første pris eller efter den sidste – ingen tom plads i siderne (Claude AI, 2026-10-13)
     const first = Math.min(...all.map(p => p.t)), last = Math.max(...all.map(p => p.e));
+    const animCfg = resolveAnimations(C);
     const now = Date.now(), mode = this._pm || '24', t0 = Math.max(first, now - (mode === '24' ? 2 : 3) * 36e5), t1 = Math.min(last, mode === '24' ? now + 24 * 36e5 : mode === '48' ? now + 48 * 36e5 : last);
-    const pk = this._ps + mode + all.length + '|' + Math.floor(now / 9e5) + '|' + pc.clientWidth + 'x' + pc.clientHeight + (this._ek || '') + '|' + plans.map(p => p.id + p.live + p.runs.map(r => r.t + '-' + r.e).join()).join();
+    const pk = this._ps + mode + all.length + '|' + Math.floor(now / 9e5) + '|' + pc.clientWidth + 'x' + pc.clientHeight + (this._ek || '') + '|' + animCfg.key + '|' + plans.map(p => p.id + p.live + p.runs.map(r => r.t + '-' + r.e).join()).join();
     if (pk === this._pk) return; this._pk = pk;
     let pts = all.filter(p => p.e > t0 && p.t < t1);
     if (mode === '7') { const hr = {}; for (const p of pts) { const h = Math.floor(p.t / 36e5); (hr[h] = hr[h] || { t: h * 36e5, e: h * 36e5 + 36e5, s: 0, n: 0, f: p.f }).s += p.p; hr[h].n++; hr[h].f = hr[h].f && p.f; }
       pts = Object.values(hr).map(h => ({ t: h.t, e: h.e, p: h.s / h.n, f: h.f })).sort((a, b) => a.t - b.t); }
     if (!pts.length) return;
+    let drawPlans = plans;
+    if (animCfg.preview && !plans.some((p) => !p.car && p.lv?.length && p.runs.some((r) => r.e > t0 && r.t < t1))) {
+      const demoPs = buildPreviewPowerSave(pts, now);
+      if (demoPs) drawPlans = [...plans, demoPs];
+    }
     const gb = parseFloat(getComputedStyle(pc).getPropertyValue('--gb')) || 16;
     const vmax = Math.max(...pts.map(p => p.p)), vmin = Math.min(...pts.map(p => p.p)), max = vmax * 1.06, min = Math.min(vmin * .9, vmin - .05), W = 1000, H = 100, base = 100;
     const X = t => (t - t0) / (t1 - t0) * W, Y = v => 8 + (1 - (v - min) / (max - min)) * (H - 14);
@@ -665,72 +674,39 @@ class ThElectricityPriceCard extends HTMLElement {
       if (F1.length > 1) g += `<path d="${line(F1)}" fill="none" stroke="url(#pl)" stroke-width="1.6" stroke-dasharray="4 5" vector-effect="non-scaling-stroke" opacity=".7" class="fadein"/>`;
       // ladeplanen som bobler under linjen, også i linjevisning – væsken følger linjen
       pts.forEach(p => { if (!inCh(p)) return; evBars.push({ ...lineBar(p), x2: dear(p) }); });
-      // Den kommende del af linjen lever (Claude AI, 2026-10-16; bruger: "animationen i linje graf er heller ikke super"): et lysglimt
-      // med blød hale løber hen ad linjen, et svagt skær glider over arealet, og den billigste og dyreste kommende pris pulserer.
-      // Glødet er lagdelte streger frem for et blur-filter, så kioskskærmen ikke skal regne det om i hvert billede.
+      // Den kommende del af linjen lever (valgbar effekt via line_animation)
       const fut = pts.filter(p => p.e > now);
-      if (fut.length > 2 && !calm) { const sx = Math.max(.1, pc.clientWidth / W), sy = Math.max(.1, (pc.clientHeight - gb) / H);
-        const fd = line(fut), xs = X((fut[0].t + fut[0].e) / 2), xe = X((fut[fut.length - 1].t + fut[fut.length - 1].e) / 2), tail = Math.max(60, (xe - xs) * .16);
-        const dur = Math.max(6, Math.min(14, fut.length / 10)).toFixed(1), sweep = (a, b) => `<animate attributeName="x1" values="${(xs - tail + a).toFixed(1)};${(xe + b).toFixed(1)};${(xe + b).toFixed(1)}" keyTimes="0;.8;1" dur="${dur}s" repeatCount="indefinite"/><animate attributeName="x2" values="${(xs + a).toFixed(1)};${(xe + tail + b).toFixed(1)};${(xe + tail + b).toFixed(1)}" keyTimes="0;.8;1" dur="${dur}s" repeatCount="indefinite"/>`;
-        g += `<defs><linearGradient id="cm" gradientUnits="userSpaceOnUse" x1="${xs - tail}" y1="0" x2="${xs}" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".82" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>${sweep(0, 0)}</linearGradient>
-          <linearGradient id="sh" gradientUnits="userSpaceOnUse" x1="${xs - tail}" y1="0" x2="${xs}" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".6" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>${sweep(-tail * .3, -tail * .3)}</linearGradient>
-          <linearGradient id="shg" gradientUnits="userSpaceOnUse" x1="0" y1="${Math.min(...fut.map(p => Y(p.p))).toFixed(1)}" x2="0" y2="${base}"><stop offset="0" stop-color="${cW}" stop-opacity=".42"/><stop offset="1" stop-color="${cW}" stop-opacity="0"/></linearGradient>
-          <mask id="shm" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${base}"><rect x="0" y="0" width="${W}" height="${base}" fill="url(#sh)"/></mask>
-          <clipPath id="arc"><path d="${fd}L${xe.toFixed(1)} ${base}L${xs.toFixed(1)} ${base}Z"/></clipPath></defs>
-          <g clip-path="url(#arc)" style="pointer-events:none"><rect x="0" y="0" width="${W}" height="${base}" fill="url(#shg)" mask="url(#shm)"/></g>
-          ${[[9, .12], [5.5, .28], [2.6, 1]].map(([w, o]) => `<path d="${fd}" fill="none" stroke="url(#cm)" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" opacity="${o}" style="pointer-events:none"/>`).join('')}`;
-        const lo = fut.reduce((m, p) => (p.p < m.p ? p : m)), hi = fut.reduce((m, p) => (p.p > m.p ? p : m));
-        for (const [p, col, k] of [[lo, cG, 0], [hi, cB, 1]]) { if (hi.p - lo.p < .05) break; const cx = X((p.t + p.e) / 2), cy = Y(p.p), r0 = 3, r1 = 13, d2 = 2.6, b2 = (k * 1.3).toFixed(1);
-          g += `<g style="pointer-events:none">${[0, d2 / 2].map(off => `<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${(r0 / sx).toFixed(2)}" ry="${(r0 / sy).toFixed(2)}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke" opacity="0"><animate attributeName="rx" values="${(r0 / sx).toFixed(2)};${(r1 / sx).toFixed(2)}" dur="${d2}s" begin="${(+b2 + off).toFixed(2)}s" repeatCount="indefinite"/><animate attributeName="ry" values="${(r0 / sy).toFixed(2)};${(r1 / sy).toFixed(2)}" dur="${d2}s" begin="${(+b2 + off).toFixed(2)}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0" dur="${d2}s" begin="${(+b2 + off).toFixed(2)}s" repeatCount="indefinite"/></ellipse>`).join('')}
-            <ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${(3.2 / sx).toFixed(2)}" ry="${(3.2 / sy).toFixed(2)}" fill="${col}" stroke="#fff" stroke-width="1.2" vector-effect="non-scaling-stroke"/></g>`; } }
+      if (fut.length > 2 && !calm) {
+        const sx = Math.max(.1, pc.clientWidth / W), sy = Math.max(.1, (pc.clientHeight - gb) / H);
+        g += renderLineFx({ style: animCfg.line, fut, W, H, base, sx, sy, X, Y, line, cG, cW, cB, calm });
+      }
     }
     // Indflyvning kun ved første tegning og ved skift af visning; en ny højde (fx når forsiden fylder ud til navbaren)
     // tegner bare om, så grafen ikke ser ud til at loade to gange (Claude AI, 2026-10-12).
     const ak = this._ps + mode, anim = this._ak !== ak && animOn(); this._ak = ak;
-    // Boblende væske (Claude AI, 2026-10-13): ladetiden i lilla, ellers det billigste vindue i grønt. Søjlerne fyldes, og boblerne
-    // stiger op over søjlen (højere op, så det er let at se). viewBox'en strækkes ulige, så boblerne tegnes som ellipser.
+    // Billig strøm / ladeplan (valgbar effekt via cheap_animation)
     const groups = evBars.length ? [{ bars: evBars.filter(b => !b.x2), col: cE, id: 'ev' }, { bars: evBars.filter(b => b.x2), col: cE, id: 'evx', hot: cB }].filter(q => q.bars.length) : [];
-    let liq = [], liqCol = cE, liqId = 'ev', bsTop = null;
+    let liq = [], liqCol = cE, liqId = 'ev';
     if (!evBars.length) { const fut = act.filter(p => p.t >= now - 9e5); let best = null; const win = Math.max(1, Math.round(3 * 36e5 / ((fut[0]?.e - fut[0]?.t) || 9e5)));
       for (let i = 0; i + win <= fut.length; i++) { const a2 = fut.slice(i, i + win).reduce((s2, p) => s2 + p.p, 0) / win; if (!best || a2 < best.a) best = { a: a2, t: fut[i].t, e: fut[i + win - 1].e }; }
       if (best) { liq = pts.filter(p => p.t < best.e && p.e > best.t).map(p => { if (!isBar) return lineBar(p); const x = Math.max(0, X(p.t)); return { x, w: Math.max(.5, Math.min(W, X(p.e)) - x - bgap(p)), y: Y(p.p) }; }); liqCol = '#2ee6d6'; liqId = 'bs'; } }
     if (liq.length) groups.push({ bars: liq, col: liqCol, id: liqId });
-    // Dyr ladning (Claude AI, 2026-10-15; bruger: "grafen er ikke så pæn"): samme lilla væske, der glider over i rødt
-    // øverst, og bobler i væskens egne lyse toner i stedet for hvide/grå.
-    for (const { bars: liq, col: liqCol, id: liqId, hot } of groups) {
-      const sx = Math.max(.1, pc.clientWidth / W), sy = Math.max(.1, (pc.clientHeight - gb) / H);
-      let seed = liq.length * 7 + Math.floor(liq[0].x); const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-      const rise = H * .32, topY = Math.min(...liq.map(b => b.y)), tint = `color-mix(in srgb,${hot || liqCol} 45%,#fff)`;
-      if (liqId === 'bs') bsTop = topY - rise * .75; // mærket BILLIGST står lige over boblerne
-      g += `<defs><clipPath id="${liqId}c">${runsOf(liq.filter(b => b.p).map(b => b.p)).map(r => `<path d="${areaRun(r)}"/>`).join('')}${liq.filter(b => !b.p).map(b => `<rect x="${b.x.toFixed(2)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(2)}" height="${(base - b.y).toFixed(1)}" rx="1.5"/>`).join('')}</clipPath>
-        ${hot ? `<linearGradient id="${liqId}l" gradientUnits="userSpaceOnUse" x1="0" y1="${topY.toFixed(1)}" x2="0" y2="${base}"><stop offset="0" stop-color="${hot}"/><stop offset=".7" stop-color="${liqCol}"/><stop offset="1" stop-color="${liqCol}" stop-opacity=".92"/></linearGradient>` : `<linearGradient id="${liqId}l" gradientUnits="userSpaceOnUse" x1="0" y1="${topY.toFixed(1)}" x2="0" y2="${base}"><stop offset="0" stop-color="${liqCol}" stop-opacity="1"/><stop offset="1" stop-color="${liqCol}" stop-opacity="${isBar ? .92 : .35}"/></linearGradient>`}</defs><g clip-path="url(#${liqId}c)"><rect x="0" y="0" width="${W}" height="${base}" fill="url(#${liqId}l)"/>
-        <rect x="0" y="0" width="${W}" height="${base}" fill="#fff" opacity="0"><animate attributeName="opacity" values="0;.14;0" dur="3.2s" repeatCount="indefinite"/></rect></g>`;
-      liq.forEach((b) => { const n = Math.max(2, Math.round((base - b.y) / 16)); for (let k = 0; k < n; k++) {
-        const r = 1.8 + rnd() * 2.4, cx = b.x + b.w * (.2 + rnd() * .6), dur = (2.8 + rnd() * 3).toFixed(2), delay = (rnd() * 4.5).toFixed(2), top = Math.max(3, b.y - rise * (.35 + rnd() * .65));
-        g += `<ellipse cx="${cx.toFixed(2)}" cy="${base}" rx="${(r / sx).toFixed(2)}" ry="${(r / sy).toFixed(2)}" style="fill:${k % 3 ? tint : (hot || liqCol)}" opacity="0"><animate attributeName="cy" from="${base}" to="${top.toFixed(1)}" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.6;.5;0" keyTimes="0;.15;.75;1" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/></ellipse>`; } });
-    }
-    const hotP = pts.filter(veryDear);
-    if (hotP.length && !calm) {
-      const sx = Math.max(.1, pc.clientWidth / W), sy = Math.max(.1, (pc.clientHeight - gb) / H);
-      let hs = hotP.length * 13 + Math.floor(X(hotP[0].t)); const hr = () => ((hs = (hs * 9301 + 49297) % 233280) / 233280);
-      g += `<defs><linearGradient id="hotg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${cB}" stop-opacity=".75"/><stop offset="1" stop-color="${cB}" stop-opacity=".05"/></linearGradient></defs>`;
-      // under linjen pulserer hver dyr strækning som ét areal (ellers ligner det striber)
-      if (!isBar) for (const r of runsOf(hotP)) g += `<path d="${areaRun(r)}" fill="url(#hotg)" opacity="0" style="pointer-events:none"><animate attributeName="opacity" values="0;.85;0" dur="1.8s" repeatCount="indefinite"/></path>`;
-      hotP.forEach((p, i) => {
-        const x = Math.max(0, X(p.t)), w = Math.max(.5, Math.min(W, X(p.e)) - x - (isBar ? bgap(p) : 0));
-        // søjlerne pulserer som en bølge
-        const top = isBar ? Y(p.p) : lineBar(p).y;
-        if (isBar) g += `<rect x="${x.toFixed(2)}" y="${top.toFixed(1)}" width="${w.toFixed(2)}" height="${(base - top).toFixed(1)}" rx="1.5" fill="url(#hotg)" opacity="0" style="pointer-events:none"><animate attributeName="opacity" values="0;.85;0" dur="1.8s" begin="${((i % 6) * .22).toFixed(2)}s" repeatCount="indefinite"/></rect>`;
-        if (i % (mode === '24' ? 1 : 3)) return; // gnister fra toppen – færre i de lange visninger
-        const r = 1.4 + hr() * 1.4, cx = x + w * (.25 + hr() * .5), dur = (1.6 + hr() * 1.4).toFixed(2), delay = (hr() * 2).toFixed(2), up = Math.max(2, top - H * (.12 + hr() * .14));
-        g += `<ellipse cx="${cx.toFixed(2)}" cy="${top.toFixed(1)}" rx="${(r / sx).toFixed(2)}" ry="${(r / sy).toFixed(2)}" fill="${i % 2 ? '#ffb347' : cB}" opacity="0" style="pointer-events:none"><animate attributeName="cy" from="${top.toFixed(1)}" to="${up.toFixed(1)}" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;.95;0" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/></ellipse>`;
-      });
-      if (!isBar) { // den dyre del af linjen lyser rødt og pulserer
-        const runs = []; for (const p of pts) { const last = runs[runs.length - 1]; if (veryDear(p)) { if (last && last.open) last.ps.push(p); else runs.push({ ps: [p], open: true }); } else if (last) last.open = false; }
-        for (const r of runs) { const i0 = pts.indexOf(r.ps[0]), i1 = pts.indexOf(r.ps[r.ps.length - 1]), seg = pts.slice(Math.max(0, i0 - 1), Math.min(pts.length, i1 + 2));
-          g += `<path d="${line(seg)}" fill="none" stroke="${cB}" stroke-width="4.5" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity=".5" style="filter:drop-shadow(0 0 5px ${cB});pointer-events:none"><animate attributeName="opacity" values=".25;1;.25" dur="1.4s" repeatCount="indefinite"/></path>`; }
+    const sx = Math.max(.1, pc.clientWidth / W), sy = Math.max(.1, (pc.clientHeight - gb) / H);
+    const cheapRes = renderCheapFx({ style: animCfg.cheap, groups, W, H, base, sx, sy, isBar, runsOf, areaRun, calm });
+    g += cheapRes.svg;
+    const bsTop = cheapRes.bsTop;
+    let hotP = pts.filter(veryDear), hotPreview = false;
+    if (!hotP.length && animCfg.preview) {
+      const fut = pts.filter(p => p.e > now);
+      if (fut.length >= 3) {
+        const win = Math.max(2, Math.min(8, Math.round(2.5 * 36e5 / ((fut[0]?.e - fut[0]?.t) || 9e5))));
+        let worst = null;
+        for (let i = 0; i + win <= fut.length; i++) { const a2 = fut.slice(i, i + win).reduce((s2, p) => s2 + p.p, 0) / win; if (!worst || a2 > worst.a) worst = { a: a2, i }; }
+        if (worst) { hotP = fut.slice(worst.i, worst.i + win); hotPreview = true; }
       }
     }
+    const isHotPt = hotPreview ? (p => hotP.includes(p)) : veryDear;
+    g += renderExpensiveFx({ style: animCfg.expensive, hotP, pts, veryDear: isHotPt, extreme: p => p.p >= LV.extreme, isBar, mode, W, H, base, sx, sy, X, Y, bgap, line, lineBar, runsOf, areaRun, cB, cX, calm });
     const svg = this.$('svg'); svg.classList.toggle('still', !anim); this.$('days').classList.toggle('still', !anim); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = g; this._smil?.apply();
     // overlay
     let ov = ''; const day0 = new Date(t0); day0.setHours(0, 0, 0, 0);
@@ -770,17 +746,24 @@ class ThElectricityPriceCard extends HTMLElement {
       const big = whole.reduce((m, r) => (!m || r.e - r.t > m.e - m.t ? r : m), null);
       if (big && big.t < t1) { const l = Math.max(0, X(big.t) / W * 100), r = Math.min(100, X(big.e) / W * 100);
         const top = Math.max(...all.filter(p => p.t < big.e && p.e > big.s).map(p => p.p)), xt = top >= LV.extreme;
-        ov += `<div class="band hot${xt ? ' xt' : ''}" style="left:${l}%;width:${Math.max(.6, r - l)}%"><span>${ti('peak', 9, 2.4)}${xt ? 'EKSTREMT DYRT' : 'MEGET DYRT'}</span></div>`; } }
+        ov += `<div class="band hot hot-${animCfg.expensive}${xt ? ' xt' : ''}" style="left:${l}%;width:${Math.max(.6, r - l)}%"><span>${ti('peak', 9, 2.4)}${xt ? 'EKSTREMT DYRT' : 'MEGET DYRT'}</span></div>`; }
+      else if (hotPreview && hotP.length) { const l = Math.max(0, X(hotP[0].t) / W * 100), r = Math.min(100, X(hotP[hotP.length - 1].e) / W * 100);
+        ov += `<div class="band hot hot-${animCfg.expensive}" style="left:${l}%;width:${Math.max(.6, r - l)}%"><span>${ti('peak', 9, 2.4)}EKSEMPEL · DYRT</span></div>`; } }
     // Plan layer (shared with every price graph): bands, icons on top of the bars, the sparetilstand icon that follows now
-    const po = overlay(plans, t0, t1, now); ov += `<div class="ppo" style="--ppo-b:${gb}px">${po.html}</div>`;
+    const po = overlay(drawPlans, t0, t1, now, { powerSaveStyle: animCfg.powerSave }); ov += `<div class="ppo pps-${animCfg.powerSave}" style="--ppo-b:${gb}px">${po.html}</div>`;
     const nx = X(now) / W * 100, cp = all.find(p => p.t <= now && p.e > now);
     if (cp) ov += `<div class="now" style="left:${nx}%"></div><div class="nd" style="left:${nx}%;top:${Y(cp.p) / H * (pc.clientHeight - gb)}px"></div>`;
     this.$('ov').innerHTML = ov;
     mountTick(this.$('ov').querySelector('.ppo'), po);
     // Mærkerne står midt over deres periode, men aldrig ude over grafens kanter (Claude AI, 2026-10-16; bruger: "billigst er uden for billedet")
-    { const box = pc.getBoundingClientRect(); if (box.width) for (const sp of this.$('ov').querySelectorAll('.band span, .chg.lbl span, .ppo .ppb span')) {
-      const b = sp.getBoundingClientRect(), over = b.right - (box.right - 4), under = box.left + 4 - b.left;
-      if (over > 0) sp.style.marginLeft = `${-over}px`; else if (under > 0) sp.style.marginLeft = `${under}px`; } }
+    { const box = pc.getBoundingClientRect(); if (box.width) {
+      for (const sp of this.$('ov').querySelectorAll('.band span, .chg.lbl span, .ppo .ppb span, .ppo .ppz-lbl')) {
+        const b = sp.getBoundingClientRect(), over = b.right - (box.right - 4), under = box.left + 4 - b.left;
+        if (over > 0) sp.style.marginLeft = `${-over}px`; else if (under > 0) sp.style.marginLeft = `${under}px`; }
+      const hotSp = this.$('ov').querySelector('.band.hot span'), zoneSp = this.$('ov').querySelector('.ppo .ppz-lbl');
+      if (hotSp && zoneSp) { const hb = hotSp.getBoundingClientRect(), zb = zoneSp.getBoundingClientRect();
+        if (hb.left < zb.right + 4 && zb.left < hb.right + 4) zoneSp.style.top = '22px'; }
+    } }
     const tip = this.$('tip');
     pc.onpointermove = pc.onpointerdown = e => { const b = pc.getBoundingClientRect(), t = t0 + (e.clientX - b.left) / b.width * (t1 - t0), p = pts.find(q => q.t <= t && q.e > t); if (!p) { tip.style.opacity = 0; return; }
       tip.innerHTML = `${new Date(p.t).toLocaleString('da-DK', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}${p.f ? ' · prognose' : ''}<br><b>${tn(p.p)} kr</b> · ${LEVEL_NAME[this.level(p.p)].toLowerCase()}${inCh(p) ? ` · <em>bilen lader${dear(p) ? ' – dyrt' : ''}</em>` : ''}${hoverHtml(plans.filter(q => !(q.car && q.live)), p.t, p.e)}`;

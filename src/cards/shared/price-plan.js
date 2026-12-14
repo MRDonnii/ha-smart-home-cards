@@ -99,14 +99,24 @@ export function savingIn(sav, t, e) {
 const savTxt = (v) => (v >= 10 ? Math.round(v).toLocaleString('da-DK') : v.toLocaleString('da-DK', { minimumFractionDigits: v < 1 ? 2 : 1, maximumFractionDigits: v < 1 ? 2 : 1 }));
 /** Layer html for the time window [t0,t1] (ms): band per run (level colours), icon on the longest run, and for sparetilstand a
     progress marker that follows "now" (+ the dimmed passed stretch). The car ring is full colour on top of the bars. Returns { html, mk, tw }. */
-export function overlay(plans, t0, t1, now = Date.now()) {
+export function overlay(plans, t0, t1, now = Date.now(), opts = {}) {
   const pos = (t) => Math.max(0, Math.min(100, (t - t0) / (t1 - t0) * 100)); const mk = []; let h = '';
+  const psStyle = opts.powerSaveStyle || 'classic';
   for (const p of plans) { const vis = p.runs.filter((r) => r.e > t0 && r.t < t1); if (!vis.length) continue;
     const prog = !p.car && p.lv.length > 0, mark = prog || p.car;
     const big = mark ? (vis.find((r) => r.t <= now && r.e > now) || vis[0]) : vis.reduce((m, r) => (r.e - r.t > m.e - m.t ? r : m));
     if (!p.car) for (const r of vis) { const a = Math.max(r.t, t0), z = Math.min(r.e, t1), mid = (r.t + r.e) / 2;
-      for (const pc of runPieces(a, z, p.lv)) { const l = pos(pc.t), rr = pos(pc.e), icon = !prog && r === big && pc.t <= Math.max(a, Math.min(z, mid)) && pc.e >= Math.max(a, Math.min(z, mid));
-        h += `<div class="ppb${p.car ? ' ppcar' : ''}${pc.n ? ' ppsv' : ''}" style="left:${l}%;width:${Math.max(.3, rr - l)}%${pc.n ? `;--lvc:${p.col[pc.n] || 'var(--ppo-ev)'}` : ''}">${icon ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ''}</div>`; } }
+      const pcs = runPieces(a, z, p.lv);
+      for (const pc of pcs) { const l = pos(pc.t), rr = pos(pc.e), icon = !prog && r === big && pc.t <= Math.max(a, Math.min(z, mid)) && pc.e >= Math.max(a, Math.min(z, mid));
+        const flowFx = pc.n && psStyle === 'flow' ? `<i class="ppsf"></i>${[18, 52, 82].map((px, k) => `<i class="ppsd" style="left:${px}%;animation-delay:${(k * 1.05).toFixed(2)}s"></i>`).join('')}` : '';
+        h += `<div class="ppb${p.car ? ' ppcar' : ''}${pc.n ? ' ppsv' : ''}" style="left:${l}%;width:${Math.max(.3, rr - l)}%${pc.n ? `;--lvc:${p.col[pc.n] || 'var(--ppo-ev)'}` : ''}">${flowFx}${icon ? `<span>${ti(p.icon, 11, 2.2)}</span>` : ''}</div>`; }
+      if (prog && r === big && psStyle === 'zone') {
+        const activePc = pcs.find((x) => x.n && now >= x.t && now < x.e) || pcs.find((x) => x.n);
+        if (activePc) {
+          const zl = pos(a), zr = pos(z), zc = p.col[activePc.n] || 'var(--ppo-ev)';
+          h += `<div class="ppz-wrap" style="position:absolute;top:0;bottom:0;left:${zl}%;width:${Math.max(.6, zr - zl)}%;--lvc:${zc}"><span class="ppz-lbl">${ti(p.icon, 9, 2.3)}SPARE · ${esc(p.lvName(activePc.n))}</span></div>`;
+        }
+      } }
     if (mark) { const i = mk.length, a = Math.max(big.t, t0), z = Math.min(big.e, t1);
       mk.push({ a, z, pieces: p.car ? [] : runPieces(a, z, p.lv), col: p.col, car: !!p.car });
       // the car gets a round marker of its own (no stripe): ppc* classes, so it never meets the sparetilstand ones
