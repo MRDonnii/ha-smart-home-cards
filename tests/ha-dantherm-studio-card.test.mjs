@@ -15,6 +15,7 @@ import {
   waterPath,
 } from "../src/cards/ha-dantherm-studio-card/dantherm-studio-model.js";
 import { ROUTE_EXTRACT_BYPASS, ROUTE_EXTRACT_CORE, ROUTE_SUPPLY, buildUnitCutawaySvg } from "../src/cards/ha-dantherm-studio-card/dantherm-studio-svg.js";
+import { DanthermFluidEngine, STAGE_H, STAGE_W } from "../src/cards/ha-dantherm-studio-card/dantherm-studio-fluid.js";
 import {
   renderHeroSkyline,
   renderMonthsPanel,
@@ -140,8 +141,12 @@ test("buildSnapshot integrates unit entities, frost lock, Shelly pulse and learn
   assert.ok(svg.includes("dt-damper-blade"));
   assert.ok(svg.includes("dt-valve-pulse-ring"));
   assert.ok(svg.includes("dt-bypass-channel-glow"));
+  assert.ok(svg.includes("dt-leaders") && svg.includes(">T2AH<") && svg.includes(">T2<"));
   assert.ok(svg.includes(">P1<") && svg.includes(">P2<") && svg.includes(">P3<") && svg.includes(">P4<"));
-  assert.ok(ROUTE_EXTRACT_BYPASS.includes("338") && ROUTE_EXTRACT_CORE.includes("204") && ROUTE_SUPPLY.includes("204"));
+  assert.ok(ROUTE_EXTRACT_BYPASS.includes("389") && ROUTE_EXTRACT_CORE.includes("232") && ROUTE_SUPPLY.includes("232"));
+  assert.equal(STAGE_W, 1240);
+  assert.equal(STAGE_H, 520);
+  assert.equal(typeof DanthermFluidEngine, "function");
   const rng = airRange([-2, 22]);
   assert.notEqual(airColour(-2, "#000", rng), airColour(22, "#000", rng));
   assert.equal(waterPath(51, 21).flow, "#ef4444");

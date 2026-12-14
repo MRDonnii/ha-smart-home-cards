@@ -455,33 +455,70 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-alert-strip.is-bad { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.4); }
 .dt-alert-strip[hidden] { display: none; }
 
-/* 3-column Precision Arena — ZERO left accent bars on temperature cards! */
-.dt-arena {
-  display: grid;
-  grid-template-columns: 204px minmax(0, 1fr) 204px;
-  gap: 16px;
-  align-items: center;
+/* Precision Architectural Diagram Wrap (1240 x 520 SVG + 60 FPS Canvas + Side-Anchored Temperature Cards) */
+/* ZERO left-accent bars on any cards! */
+.dt-diagram-wrap {
+  position: relative;
+  width: 100%;
 }
 
-.dt-port-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dt-stage-canvas-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1240 / 520;
+  border-radius: 20px;
+  overflow: hidden;
+}
 
-.dt-col-head {
-  font-size: 11px;
+.dt-unit-svg,
+.dt-fluid-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+}
+
+.dt-fluid-canvas { pointer-events: none; }
+
+.dt-side-tag {
+  position: absolute;
+  top: 1.5%;
+  width: 18.2%;
+  font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--dt-muted);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  pointer-events: none;
   padding: 0 4px;
 }
+.dt-side-tag.is-left { left: 0; }
+.dt-side-tag.is-right { right: 0; text-align: right; }
+
+.dt-diagram-cards {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dt-card-anchor {
+  position: absolute;
+  width: 18.2%;
+  pointer-events: auto;
+}
+.dt-card-anchor.is-lt { left: 0; top: 26.2%; transform: translateY(-50%); }
+.dt-card-anchor.is-lb { left: 0; top: 70.5%; transform: translateY(-50%); }
+.dt-card-anchor.is-rt { right: 0; top: 26.2%; transform: translateY(-50%); }
+.dt-card-anchor.is-rb { right: 0; top: 66.2%; transform: translateY(-50%); }
 
 .dt-tcard {
-  padding: 14px 15px;
-  border-radius: 18px;
+  padding: 11px 12px;
+  border-radius: 16px;
   background: var(--dt-panel-soft);
   border: 1px solid var(--dt-border);
+  backdrop-filter: blur(8px);
   cursor: pointer;
   transition: transform 0.16s ease, border-color 0.18s ease, background-color 0.18s ease;
 }
@@ -491,8 +528,8 @@ export const DANTHERM_STUDIO_CSS = `
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  font-size: 11.5px;
+  gap: 5px;
+  font-size: 11px;
   font-weight: 750;
   color: var(--dt-muted);
 }
@@ -500,22 +537,25 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-tcard-name {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dt-tcard-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--tc-accent, #38bdf8);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--tc-accent, #38bdf8) 65%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--tc-accent, #38bdf8) 70%, transparent);
   flex: none;
 }
 
 .dt-tcard-dir {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 750;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--tc-accent, #38bdf8) 14%, transparent);
   color: var(--dt-text);
@@ -524,27 +564,80 @@ export const DANTHERM_STUDIO_CSS = `
 }
 
 .dt-tcard-val {
-  font-size: 27px;
+  font-size: clamp(19px, 1.9vw, 25px);
   line-height: 1.08;
   font-weight: 850;
   font-variant-numeric: tabular-nums;
-  margin-top: 7px;
+  margin-top: 6px;
   letter-spacing: -0.025em;
 }
 
-.dt-tcard-sub { margin-top: 4px; font-size: 12px; color: var(--dt-muted); line-height: 1.32; }
+.dt-tcard-sub { margin-top: 3px; font-size: 11px; color: var(--dt-muted); line-height: 1.3; }
 .dt-tcard-sub b { color: var(--dt-text); font-weight: 750; }
 
-.dt-tcard-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+/* Unified Before-Coil (T2) + After-Coil (T2AH) dual rows inside left-bottom card */
+.dt-tcard-dual { cursor: default; }
+.dt-dual-rows {
+  display: grid;
+  gap: 5px;
+  margin-top: 7px;
+}
+.dt-dual-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: var(--dt-btn-bg);
+  border: 1px solid color-mix(in srgb, var(--tc-accent, #14b8a6) 32%, var(--dt-border));
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.dt-dual-row:hover {
+  background: var(--dt-btn-hover);
+  border-color: color-mix(in srgb, var(--tc-accent, #14b8a6) 65%, transparent);
+}
+.dt-dual-row.is-primary {
+  background: color-mix(in srgb, var(--tc-accent, #f97316) 11%, var(--dt-btn-bg));
+}
+.dt-dual-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--dt-muted);
+  white-space: nowrap;
+}
+.dt-dual-lbl b {
+  font-size: 10px;
+  font-weight: 850;
+  color: var(--tc-accent, #38bdf8);
+  letter-spacing: 0.02em;
+}
+.dt-dual-val {
+  font-size: clamp(14.5px, 1.35vw, 17.5px);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--dt-text);
+  white-space: nowrap;
+}
+
+.dt-tcard-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
 .dt-tcard-pill {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 650;
-  padding: 3px 8px;
+  padding: 2px 7px;
   border-radius: 8px;
   background: var(--dt-btn-bg);
   border: 1px solid var(--dt-border);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+.dt-tcard-pill.is-hot { background: rgba(249, 115, 22, 0.14); color: #fb923c; border-color: rgba(249, 115, 22, 0.32); }
+.dt-tcard-pill.is-cold { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border-color: rgba(56, 189, 248, 0.32); }
 
 .dt-readbacks {
   display: grid;
@@ -571,13 +664,10 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-rb.is-good { border-color: rgba(34, 197, 94, 0.32); }
 .dt-rb.is-warn { border-color: rgba(245, 158, 11, 0.4); }
 
-.dt-stage { position: relative; width: 100%; border-radius: 20px; overflow: hidden; }
-.dt-unit-svg { width: 100%; height: auto; display: block; user-select: none; }
-
 /* SVG Typography */
 .dt-port-txt { font-size: 9.5px; font-weight: 800; fill: #e2e8f0; letter-spacing: 0.04em; }
-.dt-bypass-ch-lbl { font-size: 9.8px; font-weight: 800; letter-spacing: 0.12em; fill: rgba(241, 245, 249, 0.84); }
-.dt-t2-val { font-size: 13.5px; font-weight: 800; fill: #ffffff; font-variant-numeric: tabular-nums; }
+.dt-bypass-ch-lbl { font-size: 9.8px; font-weight: 800; letter-spacing: 0.12em; fill: rgba(241, 245, 249, 0.88); }
+.dt-probe-lbl { font-size: 11px; font-weight: 850; letter-spacing: 0.04em; }
 .dt-shield-txt { font-size: 10.5px; font-weight: 800; fill: #ffffff; }
 .dt-valve-pct-mini { font-size: 8.8px; font-weight: 850; fill: #ffffff; font-variant-numeric: tabular-nums; }
 
@@ -587,31 +677,24 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-stage.is-bypass-open .dt-hx-sub { fill: #7dd3fc; }
 .dt-hx-micro { font-size: 7.5px; font-weight: 750; letter-spacing: 0.1em; fill: var(--dt-muted); }
 
-/* ==================== SILKY 60 FPS SEAMLESS LAMINAR ANIMATIONS ==================== */
+/* ==================== GPU-COMPOSITED ROTORS & STATE TRANSITIONS (FLOW RUNS ON 60 FPS CANVAS!) ==================== */
+.dt-rotor { will-change: transform; }
 .dt-rotor-supply { animation: dtSpin 1.6s linear infinite; }
 .dt-rotor-extract { animation: dtSpin 1.6s linear infinite reverse; }
 .dt-stage.is-stopped .dt-rotor { animation-play-state: paused; }
 .dt-stage.is-stopped .dt-fan-blur { opacity: 0; }
 
-/* Exact 180px period (56+124 = 180 and 3+177 = 180) => ZERO visible jump or stutter! */
-.dt-flow { stroke-dasharray: 56 124; opacity: 0.88; }
-.dt-flow-pearl { stroke-dasharray: 3 177; opacity: 0.92; }
-.dt-flow-supply { animation: dtLaminar 2.6s linear infinite; }
-.dt-flow-extract { animation: dtLaminar 2.6s linear infinite; }
-.dt-stage.is-stopped .dt-flow { animation-play-state: paused; opacity: 0.18; }
-
 .dt-route-core { opacity: var(--dt-core-share); transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
 .dt-route-bypass { opacity: var(--dt-bypass-open); transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
-.dt-bypass-channel-glow { opacity: calc(var(--dt-bypass-open) * 0.36); transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.dt-bypass-channel-glow { opacity: calc(var(--dt-bypass-open) * 0.4); transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
 
-/* Smooth X-Ray Core View */
+/* Smooth X-Ray Core View & Explosive Thermal Aura */
 .dt-hx-shell { transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.55s ease; }
-.dt-stage.is-xray .dt-hx-shell { opacity: 0.16; }
-.dt-stage.is-xray .dt-core-medallion { opacity: 0.9; }
-.dt-stage.is-bypass-open:not(.is-xray) .dt-hx-face { filter: saturate(0.22) brightness(0.84); }
-.dt-xray-sparks { opacity: 0; transition: opacity 0.5s ease; }
-.dt-stage.is-xray:not(.is-bypass-open) .dt-xray-sparks { opacity: 1; }
-.dt-spark-ring { animation: dtSpin 12s linear infinite; }
+.dt-hx-aura-el { transition: opacity 0.6s ease; }
+.dt-stage.is-bypass-open .dt-hx-aura-el { opacity: 0.14; }
+.dt-stage.is-xray .dt-hx-shell { opacity: 0.18; }
+.dt-stage.is-xray .dt-core-medallion { opacity: 0.92; }
+.dt-stage.is-bypass-open:not(.is-xray) .dt-hx-face { filter: saturate(0.24) brightness(0.84); }
 
 .dt-damper-blade {
   transform: rotate(var(--dt-bypass-deg));
@@ -630,9 +713,6 @@ export const DANTHERM_STUDIO_CSS = `
 .dt-stage.is-hx-frost .dt-hx-frost-inner { animation: dtPulse 2.8s ease-in-out infinite; }
 
 .dt-heat-aura { opacity: var(--dt-heat-glow); transition: opacity 0.7s ease; }
-.dt-water-flow { stroke-dasharray: 14 34; opacity: 0; transition: opacity 0.5s ease; }
-.dt-stage.is-heating .dt-water-up { opacity: 0.85; animation: dtWater 1.8s linear infinite; }
-.dt-stage.is-heating .dt-water-down { opacity: 0.75; animation: dtWater 2.1s linear infinite; }
 .dt-stage:not(.is-heating) .dt-coil-tube { opacity: 0.42; }
 
 .dt-valve-pulse-ring { opacity: 0; transform-box: fill-box; transform-origin: center; }
@@ -1090,8 +1170,6 @@ export const DANTHERM_STUDIO_CSS = `
 
 /* ==================== SILKY KEYFRAMES ==================== */
 @keyframes dtSpin { to { transform: rotate(360deg); } }
-@keyframes dtLaminar { to { stroke-dashoffset: -180; } }
-@keyframes dtWater { to { stroke-dashoffset: -48; } }
 @keyframes dtPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.62; transform: scale(0.92); } }
 @keyframes dtFlame { 0% { transform: scaleY(0.94) rotate(-1.5deg); } 100% { transform: scaleY(1.06) rotate(1.5deg); } }
 @keyframes dtRipple { 0% { transform: scale(0.86); opacity: 0.85; } 100% { transform: scale(1.42); opacity: 0; } }
@@ -1102,11 +1180,35 @@ export const DANTHERM_STUDIO_CSS = `
 :host([data-motion-rest]) * { animation-play-state: paused !important; }
 
 /* ==================== RESPONSIVE BREAKPOINTS ==================== */
-@media (max-width: 1080px) {
-  .dt-arena { grid-template-columns: 1fr; }
-  .dt-stage { order: -1; }
-  .dt-port-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .dt-col-head { grid-column: 1 / -1; }
+@media (max-width: 1120px) {
+  .dt-leaders, .dt-side-tag { display: none; }
+  .dt-stage-canvas-box { aspect-ratio: 780 / 480; }
+  .dt-stage-canvas-box .dt-unit-svg,
+  .dt-stage-canvas-box .dt-fluid-canvas {
+    width: 158%;
+    left: -29%;
+    right: auto;
+  }
+  .dt-diagram-cards {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
+    pointer-events: auto;
+  }
+  .dt-card-anchor,
+  .dt-card-anchor.is-lt,
+  .dt-card-anchor.is-lb,
+  .dt-card-anchor.is-rt,
+  .dt-card-anchor.is-rb {
+    position: static;
+    width: auto;
+    transform: none;
+  }
+  .dt-tcard { padding: 13px 14px; }
+  .dt-tcard-val { font-size: 24px; }
+  .dt-dual-val { font-size: 17px; }
   .dt-readbacks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dt-nav-deck { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -1128,6 +1230,7 @@ export const DANTHERM_STUDIO_CSS = `
   .dt-nav-ico svg { width: 16px; height: 16px; }
   .dt-nav-title { font-size: 13px; white-space: normal; }
   .dt-nav-val { font-size: 17px; flex-wrap: wrap; gap: 4px; }
+  .dt-diagram-cards { grid-template-columns: 1fr; }
   .dt-readbacks { grid-template-columns: 1fr 1fr; gap: 8px; }
   .dt-tcard-val { font-size: 22px; }
   .dt-specials { grid-template-columns: 1fr; }
