@@ -1076,6 +1076,94 @@ ${SHARED_SCENE_CSS}
   contain: layout style;
 }
 .hero-pills::-webkit-scrollbar { display: none; }
+.hero-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  contain: layout style;
+}
+.hero-actions::-webkit-scrollbar { display: none; }
+.hero-actions:empty { display: none; }
+.ha-btn {
+  position: relative;
+  overflow: hidden;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--hair);
+  background: var(--tile);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 620;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .2s var(--ease), background .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease);
+}
+.ha-btn ha-icon { --mdc-icon-size: 14px; flex: 0 0 auto; }
+.ha-btn:hover { border-color: color-mix(in srgb, var(--ink) 28%, transparent); }
+.ha-btn.armed {
+  border-color: color-mix(in srgb, var(--warn) 82%, transparent);
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  color: var(--ink);
+  box-shadow: 0 0 16px -4px color-mix(in srgb, var(--warn) 55%, transparent);
+}
+.ha-btn.armed ha-icon { color: var(--warn); }
+.ha-btn.armed::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--warn);
+  transform-origin: left;
+  animation: rsDrain 4000ms linear forwards;
+  pointer-events: none;
+}
+.ha-btn.needs-reset {
+  border-color: color-mix(in srgb, var(--warn) 68%, transparent);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+  box-shadow: 0 0 16px -6px color-mix(in srgb, var(--warn) 50%, transparent);
+}
+.ha-btn.just-done {
+  border-color: color-mix(in srgb, var(--ok) 68%, transparent);
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
+  color: var(--ok);
+}
+.ha-btn.pres-ok {
+  border-color: color-mix(in srgb, var(--ok) 36%, transparent);
+  background: color-mix(in srgb, var(--ok) 9%, transparent);
+  color: color-mix(in srgb, var(--ok) 92%, var(--ink));
+}
+.ha-btn.pres-off {
+  border-color: color-mix(in srgb, var(--bad) 65%, transparent);
+  background: color-mix(in srgb, var(--bad) 15%, transparent);
+  color: var(--bad);
+  box-shadow: 0 0 16px -6px color-mix(in srgb, var(--bad) 50%, transparent);
+}
+.ha-btn .ha-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: 0 0 auto;
+  animation: haPulse 2s ease-in-out infinite;
+}
+@keyframes haPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
 .hpill {
   flex: 0 0 auto;
   display: inline-flex;
@@ -1662,7 +1750,7 @@ ${SHARED_SCENE_CSS}
   .drag-handle { display: flex; }
   .deck-top { padding: 2px 14px 10px; }
   .hero-stage { grid-template-columns: 1fr; gap: 10px; padding: 10px 14px 12px; touch-action: none; }
-  .hero-scene { width: 100%; max-width: 340px; height: 150px; margin: 0 auto; border-radius: 14px; }
+  .hero-scene { width: 100%; max-width: 340px; height: 136px; margin: 0 auto; border-radius: 14px; }
   .hero-hud { gap: 8px; }
   .hero-title h2 { font-size: 20px; }
   .hero-insight { font-size: 11.5px; }

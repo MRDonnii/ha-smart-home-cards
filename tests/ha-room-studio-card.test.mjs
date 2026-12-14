@@ -153,4 +153,33 @@ assert.equal(co2Zone(880).key, "mod");
 assert.equal(co2Zone(1150).key, "high");
 assert.ok(buildCo2ChartSvg(co2Pts, "c2").includes("co2-thresh high"));
 
+// Room reset / off actions, normalized profile options & needsReset detection
+const resetHass = {
+  states: {
+    ...mockHass.states,
+    "input_select.garage_profile": { state: "Gaming", attributes: { options: ["Adaptiv", "PC", "Gaming"] } },
+    "input_boolean.garage_override": { state: "on" },
+    "timer.garage_override_timer": { state: "active" },
+  },
+};
+const resetRoom = evaluateRoom({
+  name: "Garage",
+  icon: "mdi:garage-variant",
+  profile: "input_select.garage_profile",
+  profile_options: [{ option: "Adaptiv", label: "Normal" }, "PC", "Gaming"],
+  override: "input_boolean.garage_override",
+  timer: ["timer.garage_override_timer"],
+  room_off_action: { service: "script.room_off_temp", data: { room: "garage" } },
+  room_reset_action: { service: "script.room_reset_auto", data: { room: "garage" }, default_profile: "Adaptiv" },
+}, resetHass, now);
+assert.equal(resetRoom.defaultProfile, "Adaptiv");
+assert.equal(resetRoom.profileNonDefault, true);
+assert.equal(resetRoom.overrideOn, true);
+assert.equal(resetRoom.timerActive, true);
+assert.equal(resetRoom.needsReset, true);
+assert.equal(resetRoom.profileOptions[0].option, "Adaptiv");
+assert.equal(resetRoom.profileOptions[0].label, "Normal");
+assert.equal(resetRoom.roomOffAction.service, "script.room_off_temp");
+assert.equal(resetRoom.roomResetAction.service, "script.room_reset_auto");
+
 console.log("ha-room-studio-card v4 architectural studio tests passed");

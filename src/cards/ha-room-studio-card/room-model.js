@@ -77,6 +77,7 @@ export const DOMAIN_ICONS = {
 
 export const PROFILE_ICONS = {
   automatisk: "mdi:theme-light-dark",
+  adaptiv: "mdi:theme-light-dark",
   normal: "mdi:theme-light-dark",
   klar: "mdi:white-balance-sunny",
   arbejde: "mdi:briefcase-outline",
@@ -576,11 +577,65 @@ export function evaluateRoom(room, hass, now = Date.now()) {
   const alBrightness = activeAl?.attributes?.brightness_pct != null ? Math.round(Number(activeAl.attributes.brightness_pct)) : null;
   const profileState = s(room.profile);
   const profileCurrent = profileState?.state || "";
-  const profileOptions = arr(room.profile_options).length ? arr(room.profile_options) : arr(profileState?.attributes?.options);
+  const rawProfileOptions = arr(room.profile_options).length ? arr(room.profile_options) : arr(profileState?.attributes?.options);
+  const profileOptions = rawProfileOptions
+    .map((item) => {
+      if (typeof item === "string") return { option: item, label: item };
+      if (item && typeof item === "object") {
+        const option = String(item.option ?? item.value ?? item.label ?? "").trim();
+        const label = String(item.label ?? item.name ?? option).trim();
+        return option ? { option, label } : null;
+      }
+      return null;
+    })
+    .filter(Boolean);
+  const profileCurrentObj = profileOptions.find((p) => p.option === profileCurrent);
+  const profileCurrentLabel = profileCurrentObj ? profileCurrentObj.label : profileCurrent;
+
+  const normalizeAction = (raw, defaults) => {
+    if (!raw) return null;
+    if (typeof raw === "string") {
+      return { ...defaults, service: raw.trim(), data: {} };
+    }
+    if (typeof raw === "object" && raw.service) {
+      return {
+        ...defaults,
+        ...raw,
+        service: String(raw.service).trim(),
+        data: raw.data && typeof raw.data === "object" ? { ...raw.data } : {},
+      };
+    }
+    return null;
+  };
+  const roomOffAction = normalizeAction(room.room_off_action, {
+    label: "Sluk rummet",
+    icon: "mdi:power",
+    confirm: true,
+  });
+  const roomResetAction = normalizeAction(room.room_reset_action, {
+    label: "Nulstil rum",
+    icon: "mdi:restore",
+    confirm: false,
+  });
+  const defaultProfile = String(
+    room.default_profile ||
+    roomResetAction?.default_profile ||
+    profileOptions.find((p) => /^(automatisk|normal|adaptiv)$/i.test(p.option))?.option ||
+    ""
+  ).trim();
+  const profileNonDefault = Boolean(
+    profileCurrent &&
+    !DEAD_STATES.has(profileCurrent) &&
+    defaultProfile &&
+    profileCurrent !== defaultProfile
+  );
   const automationOff = Boolean(room.automation && s(room.automation)?.state === "off");
   const overrideOn = Boolean(room.override && isOn(room.override));
-  const timerState = s(room.timer);
-  const timerActive = timerState?.state === "active";
+  const timerStates = arr(room.timer).map((id) => s(id)).filter(Boolean);
+  const timerState = timerStates.find((st) => st.state === "active") || timerStates[0] || null;
+  const timerActive = Boolean(timerState && timerState.state === "active");
+  const resetWatchOn = arr(room.reset_watch).some((id) => isOn(id));
+  const needsReset = Boolean(overrideOn || timerActive || profileNonDefault || automationOff || resetWatchOn);
   const ambientOn = Boolean(room.ambient && isOn(room.ambient));
 
   // Appliances (full Hvidevarer Studio model + backward-compatible summary)
@@ -973,7 +1028,13 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     offCountdownSec,
     alBrightness,
     profileCurrent,
+    profileCurrentLabel,
     profileOptions,
+    defaultProfile,
+    profileNonDefault,
+    roomOffAction,
+    roomResetAction,
+    needsReset,
     automationOff,
     overrideOn,
     timerActive,

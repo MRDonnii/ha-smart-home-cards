@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.499 */
+/* MRDonnii Smart Home Cards v0.5.500 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -114866,6 +114866,7 @@ var DOMAIN_ICONS = {
 };
 var PROFILE_ICONS = {
   automatisk: "mdi:theme-light-dark",
+  adaptiv: "mdi:theme-light-dark",
   normal: "mdi:theme-light-dark",
   klar: "mdi:white-balance-sunny",
   arbejde: "mdi:briefcase-outline",
@@ -115319,11 +115320,56 @@ function evaluateRoom(room, hass, now = Date.now()) {
   const alBrightness = activeAl?.attributes?.brightness_pct != null ? Math.round(Number(activeAl.attributes.brightness_pct)) : null;
   const profileState = s(room.profile);
   const profileCurrent = profileState?.state || "";
-  const profileOptions = arr2(room.profile_options).length ? arr2(room.profile_options) : arr2(profileState?.attributes?.options);
+  const rawProfileOptions = arr2(room.profile_options).length ? arr2(room.profile_options) : arr2(profileState?.attributes?.options);
+  const profileOptions = rawProfileOptions.map((item2) => {
+    if (typeof item2 === "string") return { option: item2, label: item2 };
+    if (item2 && typeof item2 === "object") {
+      const option = String(item2.option ?? item2.value ?? item2.label ?? "").trim();
+      const label2 = String(item2.label ?? item2.name ?? option).trim();
+      return option ? { option, label: label2 } : null;
+    }
+    return null;
+  }).filter(Boolean);
+  const profileCurrentObj = profileOptions.find((p) => p.option === profileCurrent);
+  const profileCurrentLabel = profileCurrentObj ? profileCurrentObj.label : profileCurrent;
+  const normalizeAction = (raw, defaults) => {
+    if (!raw) return null;
+    if (typeof raw === "string") {
+      return { ...defaults, service: raw.trim(), data: {} };
+    }
+    if (typeof raw === "object" && raw.service) {
+      return {
+        ...defaults,
+        ...raw,
+        service: String(raw.service).trim(),
+        data: raw.data && typeof raw.data === "object" ? { ...raw.data } : {}
+      };
+    }
+    return null;
+  };
+  const roomOffAction = normalizeAction(room.room_off_action, {
+    label: "Sluk rummet",
+    icon: "mdi:power",
+    confirm: true
+  });
+  const roomResetAction = normalizeAction(room.room_reset_action, {
+    label: "Nulstil rum",
+    icon: "mdi:restore",
+    confirm: false
+  });
+  const defaultProfile = String(
+    room.default_profile || roomResetAction?.default_profile || profileOptions.find((p) => /^(automatisk|normal|adaptiv)$/i.test(p.option))?.option || ""
+  ).trim();
+  const profileNonDefault = Boolean(
+    profileCurrent && !DEAD_STATES.has(profileCurrent) && defaultProfile && profileCurrent !== defaultProfile
+  );
   const automationOff = Boolean(room.automation && s(room.automation)?.state === "off");
   const overrideOn = Boolean(room.override && isOn2(room.override));
-  const timerState = s(room.timer);
-  const timerActive = timerState?.state === "active";
+  const timerStates = arr2(room.timer).map((id) => s(id)).filter(Boolean);
+  const timerState = timerStates.find((st2) => st2.state === "active") || timerStates[0] || null;
+  const timerActive = Boolean(timerState && timerState.state === "active");
+  const resetWatchOn = arr2(room.reset_watch).some((id) => isOn2(id));
+  const needsReset = Boolean(overrideOn || timerActive || profileNonDefault || automationOff || resetWatchOn);
   const ambientOn = Boolean(room.ambient && isOn2(room.ambient));
   const appliances = arr2(room.appliances).map(normalizeItem).filter(Boolean).map((ap) => {
     const labelStr = `${ap.kind || ""} ${ap.label || ""} ${ap.name || ""} ${ap.entity || ""}`.toLowerCase();
@@ -115673,7 +115719,13 @@ function evaluateRoom(room, hass, now = Date.now()) {
     offCountdownSec,
     alBrightness,
     profileCurrent,
+    profileCurrentLabel,
     profileOptions,
+    defaultProfile,
+    profileNonDefault,
+    roomOffAction,
+    roomResetAction,
+    needsReset,
     automationOff,
     overrideOn,
     timerActive,
@@ -117561,6 +117613,94 @@ ${SHARED_SCENE_CSS}
   contain: layout style;
 }
 .hero-pills::-webkit-scrollbar { display: none; }
+.hero-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  contain: layout style;
+}
+.hero-actions::-webkit-scrollbar { display: none; }
+.hero-actions:empty { display: none; }
+.ha-btn {
+  position: relative;
+  overflow: hidden;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid var(--hair);
+  background: var(--tile);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 620;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .2s var(--ease), background .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease);
+}
+.ha-btn ha-icon { --mdc-icon-size: 14px; flex: 0 0 auto; }
+.ha-btn:hover { border-color: color-mix(in srgb, var(--ink) 28%, transparent); }
+.ha-btn.armed {
+  border-color: color-mix(in srgb, var(--warn) 82%, transparent);
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  color: var(--ink);
+  box-shadow: 0 0 16px -4px color-mix(in srgb, var(--warn) 55%, transparent);
+}
+.ha-btn.armed ha-icon { color: var(--warn); }
+.ha-btn.armed::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--warn);
+  transform-origin: left;
+  animation: rsDrain 4000ms linear forwards;
+  pointer-events: none;
+}
+.ha-btn.needs-reset {
+  border-color: color-mix(in srgb, var(--warn) 68%, transparent);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+  box-shadow: 0 0 16px -6px color-mix(in srgb, var(--warn) 50%, transparent);
+}
+.ha-btn.just-done {
+  border-color: color-mix(in srgb, var(--ok) 68%, transparent);
+  background: color-mix(in srgb, var(--ok) 15%, transparent);
+  color: var(--ok);
+}
+.ha-btn.pres-ok {
+  border-color: color-mix(in srgb, var(--ok) 36%, transparent);
+  background: color-mix(in srgb, var(--ok) 9%, transparent);
+  color: color-mix(in srgb, var(--ok) 92%, var(--ink));
+}
+.ha-btn.pres-off {
+  border-color: color-mix(in srgb, var(--bad) 65%, transparent);
+  background: color-mix(in srgb, var(--bad) 15%, transparent);
+  color: var(--bad);
+  box-shadow: 0 0 16px -6px color-mix(in srgb, var(--bad) 50%, transparent);
+}
+.ha-btn .ha-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: 0 0 auto;
+  animation: haPulse 2s ease-in-out infinite;
+}
+@keyframes haPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
 .hpill {
   flex: 0 0 auto;
   display: inline-flex;
@@ -118147,7 +118287,7 @@ ${SHARED_SCENE_CSS}
   .drag-handle { display: flex; }
   .deck-top { padding: 2px 14px 10px; }
   .hero-stage { grid-template-columns: 1fr; gap: 10px; padding: 10px 14px 12px; touch-action: none; }
-  .hero-scene { width: 100%; max-width: 340px; height: 150px; margin: 0 auto; border-radius: 14px; }
+  .hero-scene { width: 100%; max-width: 340px; height: 136px; margin: 0 auto; border-radius: 14px; }
   .hero-hud { gap: 8px; }
   .hero-title h2 { font-size: 20px; }
   .hero-insight { font-size: 11.5px; }
@@ -118318,7 +118458,11 @@ var HaRoomStudioModal = class extends HTMLElement {
     this._sheetDrag = null;
     this._stageRoomIdx = -1;
     this._lastPillKeys = "";
+    this._lastActionKeys = "";
     this._lastTabKeys = "";
+    this._resetFlashUntil = 0;
+    this._resetFlashRoom = -1;
+    this._resetFlashTimer = null;
     this._mountedBodyKey = "";
     this._mountedHasHist = false;
     this._onKeyDown = (e) => this._handleKeyDown(e);
@@ -118356,6 +118500,7 @@ var HaRoomStudioModal = class extends HTMLElement {
                 </div>
               </div>
               <div class="hero-pills"></div>
+              <div class="hero-actions"></div>
             </div>
           </div>
           <div class="tabs-bar">
@@ -118379,6 +118524,7 @@ var HaRoomStudioModal = class extends HTMLElement {
       hmMeta: this.shadowRoot.querySelector(".hm-meta"),
       masterBtn: this.shadowRoot.querySelector('[data-action="master-light"]'),
       heroPills: this.shadowRoot.querySelector(".hero-pills"),
+      heroActions: this.shadowRoot.querySelector(".hero-actions"),
       tabs: this.shadowRoot.querySelector(".tabs"),
       navSlot: this.shadowRoot.querySelector(".nav-slot"),
       body: this.shadowRoot.querySelector(".deck-body")
@@ -118488,12 +118634,19 @@ var HaRoomStudioModal = class extends HTMLElement {
       this._el.backdrop.style.opacity = "";
     }
     this._clearArmed();
+    if (this._resetFlashTimer) {
+      clearTimeout(this._resetFlashTimer);
+      this._resetFlashTimer = null;
+    }
+    this._resetFlashUntil = 0;
+    this._resetFlashRoom = -1;
     this._expandedLight = null;
     this._closingTimer = setTimeout(() => {
       this.removeAttribute("open");
       this._roomIndex = -1;
       this._stageRoomIdx = -1;
       this._lastPillKeys = "";
+      this._lastActionKeys = "";
       this._lastTabKeys = "";
       this._mountedBodyKey = "";
       this._mountedHasHist = false;
@@ -118658,6 +118811,56 @@ var HaRoomStudioModal = class extends HTMLElement {
         if (tx && tx.textContent !== p.text) tx.textContent = p.text;
       });
     }
+    const haBtns = [];
+    if (ev.roomOffAction) {
+      const armed = this._isArmed("room-off");
+      haBtns.push({
+        k: "off",
+        cls: `ha-btn ${armed ? "armed" : ""}`,
+        icon: armed ? "mdi:check-circle-outline" : ev.roomOffAction.icon || "mdi:power",
+        text: armed ? `Bekr\xE6ft sluk \xB7 ${confirmSecLeft(this._armedUntil)}s` : ev.roomOffAction.label || "Sluk rummet",
+        dot: false
+      });
+    }
+    const canReset = Boolean(ev.roomResetAction || room.override || room.profile && ev.defaultProfile);
+    if (canReset) {
+      const flashed = this._resetFlashRoom === this._roomIndex && Date.now() < this._resetFlashUntil;
+      haBtns.push({
+        k: "reset",
+        cls: `ha-btn ${flashed ? "just-done" : ev.needsReset ? "needs-reset" : ""}`,
+        icon: flashed ? "mdi:check-circle-outline" : ev.roomResetAction?.icon || "mdi:restore",
+        text: flashed ? "Nulstillet" : ev.roomResetAction?.label || "Nulstil rum",
+        dot: !flashed && ev.needsReset
+      });
+    }
+    if (room.override) {
+      haBtns.push({
+        k: "presence-override",
+        cls: `ha-btn ${ev.overrideOn ? "pres-off" : "pres-ok"}`,
+        icon: ev.overrideOn ? "mdi:motion-sensor-off" : "mdi:motion-sensor",
+        text: ev.overrideOn ? room.override_label_active || "Presence: FRA" : room.override_label_ok || "Presence: OK",
+        dot: ev.overrideOn
+      });
+    }
+    const actionKeys = haBtns.map((b) => b.k).join("|");
+    if (this._lastActionKeys !== actionKeys) {
+      this._lastActionKeys = actionKeys;
+      this._el.heroActions.innerHTML = haBtns.map(
+        (b) => `<button class="${b.cls}" type="button" data-room-action="${b.k}"><ha-icon icon="${esc39(b.icon)}"></ha-icon><span class="hatxt">${esc39(b.text)}</span><span class="ha-dot" style="${b.dot ? "" : "display:none"}"></span></button>`
+      ).join("");
+    } else {
+      haBtns.forEach((b) => {
+        const el = this._el.heroActions.querySelector(`[data-room-action="${b.k}"]`);
+        if (!el) return;
+        if (el.className !== b.cls) el.className = b.cls;
+        const ic2 = el.querySelector("ha-icon");
+        if (ic2 && ic2.getAttribute("icon") !== b.icon) ic2.setAttribute("icon", b.icon);
+        const tx = el.querySelector(".hatxt");
+        if (tx && tx.textContent !== b.text) tx.textContent = b.text;
+        const dot = el.querySelector(".ha-dot");
+        if (dot) dot.style.display = b.dot ? "" : "none";
+      });
+    }
     const tabs = this._availableTabs();
     if (!tabs.some((t) => t.id === this._tab)) this._tab = tabs[0]?.id || "lights";
     const tabKeys = tabs.map((t) => t.id).join("|");
@@ -118740,7 +118943,7 @@ var HaRoomStudioModal = class extends HTMLElement {
       if (n2 && n2.textContent !== txt) n2.textContent = txt;
     };
     if (this._tab === "lights") {
-      setTxt('[data-bind="prof-cur"]', ev.profileCurrent || "");
+      setTxt('[data-bind="prof-cur"]', ev.profileCurrentLabel || ev.profileCurrent || "");
       root.querySelectorAll("[data-profile-option]").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.profileOption === ev.profileCurrent);
       });
@@ -119044,9 +119247,9 @@ var HaRoomStudioModal = class extends HTMLElement {
     const sections = [];
     if (room.profile && ev.profileOptions.length) {
       sections.push(`<div>
-        <div class="sec-title"><span>Lysprofil</span><span data-bind="prof-cur">${esc39(ev.profileCurrent)}</span></div>
+        <div class="sec-title"><span>Lysprofil</span><span data-bind="prof-cur">${esc39(ev.profileCurrentLabel || ev.profileCurrent)}</span></div>
         <div class="profiles">
-          ${ev.profileOptions.map((opt) => `<button class="pill-btn ${ev.profileCurrent === opt ? "active" : ""}" type="button" data-profile-entity="${esc39(room.profile)}" data-profile-option="${esc39(opt)}"><ha-icon icon="${esc39(PROFILE_ICONS[String(opt).toLowerCase()] || "mdi:palette-outline")}"></ha-icon><span>${esc39(opt)}</span></button>`).join("")}
+          ${ev.profileOptions.map((p) => `<button class="pill-btn ${ev.profileCurrent === p.option ? "active" : ""}" type="button" data-profile-entity="${esc39(room.profile)}" data-profile-option="${esc39(p.option)}"><ha-icon icon="${esc39(PROFILE_ICONS[String(p.label).toLowerCase()] || PROFILE_ICONS[String(p.option).toLowerCase()] || "mdi:palette-outline")}"></ha-icon><span>${esc39(p.label)}</span></button>`).join("")}
         </div>
       </div>`);
     }
@@ -119382,7 +119585,7 @@ var HaRoomStudioModal = class extends HTMLElement {
     this.update();
   }
   _handleClick(e) {
-    const target2 = e.composedPath().find((n2) => n2 instanceof HTMLElement && (n2.dataset?.close || n2.dataset?.tab || n2.dataset?.switchRoom != null || n2.dataset?.action || n2.dataset?.profileEntity || n2.dataset?.selectEntity || n2.dataset?.toggleEntity || n2.dataset?.toggleStudio || n2.dataset?.lightBright || n2.dataset?.lightKelvin || n2.dataset?.lightRgb || n2.dataset?.moreInfo || n2.dataset?.ctrlEntity || n2.dataset?.pressEntity || n2.dataset?.armedPress || n2.dataset?.climateStep || n2.dataset?.acMode || n2.dataset?.acFan || n2.dataset?.navPath || n2.dataset?.lockEntity || n2.dataset?.mediaCmd));
+    const target2 = e.composedPath().find((n2) => n2 instanceof HTMLElement && (n2.dataset?.close || n2.dataset?.tab || n2.dataset?.switchRoom != null || n2.dataset?.action || n2.dataset?.roomAction || n2.dataset?.profileEntity || n2.dataset?.selectEntity || n2.dataset?.toggleEntity || n2.dataset?.toggleStudio || n2.dataset?.lightBright || n2.dataset?.lightKelvin || n2.dataset?.lightRgb || n2.dataset?.moreInfo || n2.dataset?.ctrlEntity || n2.dataset?.pressEntity || n2.dataset?.armedPress || n2.dataset?.climateStep || n2.dataset?.acMode || n2.dataset?.acFan || n2.dataset?.navPath || n2.dataset?.lockEntity || n2.dataset?.mediaCmd));
     if (!target2) {
       if (this._armedEntity) {
         this._clearArmed();
@@ -119416,6 +119619,51 @@ var HaRoomStudioModal = class extends HTMLElement {
           const latest = this._host?._evaluated?.[this._roomIndex] || ev;
           this._host._callService("light", latest.anyLightOn ? "turn_off" : "turn_on", { entity_id: latest.primaryLightId });
         });
+      }
+      return;
+    }
+    if (target2.dataset.roomAction) {
+      const kind = target2.dataset.roomAction;
+      const room = this._host?._rooms?.[this._roomIndex];
+      const ev = this._host?._evaluated?.[this._roomIndex];
+      if (!room || !ev) return;
+      const callSvcObj = (act) => {
+        if (!act?.service || !act.service.includes(".")) return;
+        const [domain, svc] = act.service.split(".", 2);
+        this._host._callService(domain, svc, act.data || {});
+      };
+      const runReset = () => {
+        if (ev.roomResetAction) {
+          callSvcObj(ev.roomResetAction);
+        } else if (room.override && ev.overrideOn) {
+          this._host._callService("input_boolean", "turn_off", { entity_id: room.override });
+        }
+        if (room.profile && ev.defaultProfile && ev.profileCurrent !== ev.defaultProfile) {
+          this._host._callService("input_select", "select_option", { entity_id: room.profile, option: ev.defaultProfile });
+        }
+        this._resetFlashRoom = this._roomIndex;
+        this._resetFlashUntil = Date.now() + 1800;
+        if (this._resetFlashTimer) clearTimeout(this._resetFlashTimer);
+        this._resetFlashTimer = setTimeout(() => {
+          this._resetFlashTimer = null;
+          this.update();
+        }, 1850);
+        haptic("success");
+        this.update();
+      };
+      if (kind === "off" && ev.roomOffAction) {
+        const execOff = () => {
+          callSvcObj(ev.roomOffAction);
+          haptic("light");
+        };
+        if (ev.roomOffAction.confirm === false) execOff();
+        else this._armOrRun("room-off", execOff);
+        return;
+      }
+      if (kind === "reset" || kind === "presence-override") {
+        this._clearArmed();
+        runReset();
+        return;
       }
       return;
     }
