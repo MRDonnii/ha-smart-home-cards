@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.510 */
+/* MRDonnii Smart Home Cards v0.5.511 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -118625,9 +118625,9 @@ ${SHARED_SCENE_CSS}
   --lrgb: 255, 206, 134;
   --level: 0;
   position: relative;
-  width: min(960px, 100%);
-  height: min(760px, 86dvh);
-  max-height: 90dvh;
+  width: min(980px, 100%);
+  height: min(820px, 90dvh);
+  max-height: 92dvh;
   display: flex;
   flex-direction: column;
   border-radius: 26px;
@@ -118666,49 +118666,83 @@ ${SHARED_SCENE_CSS}
 .drag-handle.dragging { cursor: grabbing; }
 .drag-handle.dragging::before { width: 58px; background: var(--cyan); }
 
-/* Top Room Switcher + Close */
+/* Slim Top Bar + Close */
 .deck-top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  padding: 11px 16px;
+  padding: 9px 16px;
   border-bottom: 1px solid var(--hair);
   flex: 0 0 auto;
 }
-.ribbon { display: flex; gap: 6px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+.deck-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  min-width: 0;
+}
+.deck-crumb ha-icon { --mdc-icon-size: 15px; color: var(--gold); flex: 0 0 auto; }
+.deck-crumb-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Bottom Room Switcher Dock (full 6x2 grid on PC so every room is visible; thumb-friendly strip on mobile!) */
+.deck-dock {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--surface) 92%, black 8%);
+  padding: 10px 16px;
+}
+.ribbon {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px;
+  scrollbar-width: none;
+}
 .ribbon::-webkit-scrollbar { display: none; }
 .rpill {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  height: 31px;
-  padding: 0 11px;
-  border-radius: 99px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 11px;
   border: 1px solid var(--hair);
   background: var(--tile);
   color: var(--muted);
   font: inherit;
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 620;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
-  transition: all .22s var(--ease);
+  transition: border-color .2s var(--ease), background .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease);
 }
-.rpill ha-icon { --mdc-icon-size: 14px; }
-.rpill .rdot { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); display: none; }
+.rpill span:not(.rdot) { overflow: hidden; text-overflow: ellipsis; }
+.rpill ha-icon { --mdc-icon-size: 15px; flex: 0 0 auto; }
+.rpill .rdot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); display: none; flex: 0 0 auto; }
 .rpill.occ .rdot { display: inline-block; }
+.rpill:hover { border-color: color-mix(in srgb, var(--ink) 26%, transparent); color: var(--ink); }
 .rpill.active {
-  border-color: color-mix(in srgb, var(--cyan) 58%, transparent);
-  background: color-mix(in srgb, var(--cyan) 14%, transparent);
+  border-color: color-mix(in srgb, var(--cyan) 64%, transparent);
+  background: color-mix(in srgb, var(--cyan) 16%, transparent);
   color: var(--ink);
+  box-shadow: 0 0 16px -6px color-mix(in srgb, var(--cyan) 55%, transparent);
 }
 .close-btn {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
-  border-radius: 11px;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
   border: 1px solid var(--hair);
   background: var(--tile);
   color: var(--ink);
@@ -118890,29 +118924,20 @@ ${SHARED_SCENE_CSS}
 }
 
 .hero-pills {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
   gap: 6px;
-  height: 28px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
   contain: layout style;
 }
-.hero-pills::-webkit-scrollbar { display: none; }
+.hero-pills:empty { display: none; }
 .hero-actions {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 7px;
-  height: 34px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
+  min-height: 32px;
   contain: layout style;
 }
-.hero-actions::-webkit-scrollbar { display: none; }
 .hero-actions:empty { display: none; }
 .ha-btn {
   position: relative;
@@ -118990,25 +119015,49 @@ ${SHARED_SCENE_CSS}
   50% { opacity: 0.4; transform: scale(0.8); }
 }
 .hpill {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 99px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 40px;
+  padding: 5px 8px;
+  border-radius: 10px;
   background: var(--tile);
   border: 1px solid var(--hair);
-  font-size: 11px;
-  font-weight: 650;
   color: var(--ink);
-  white-space: nowrap;
 }
-.hpill ha-icon { --mdc-icon-size: 13px; color: var(--cyan); }
-.hpill.heat ha-icon { color: var(--heat); }
-.hpill.ok ha-icon { color: var(--ok); }
-.hpill.warn { border-color: color-mix(in srgb, var(--warn) 55%, transparent); color: var(--warn); }
-.hpill.tv { border-color: color-mix(in srgb, var(--tv-color, var(--cyan)) 55%, transparent); color: var(--ink); }
+.hplbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hplbl ha-icon { --mdc-icon-size: 12px; color: var(--cyan); flex: 0 0 auto; }
+.hptxt {
+  font-size: 11.5px;
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+.hpill.heat { border-color: color-mix(in srgb, var(--heat) 36%, var(--hair)); }
+.hpill.heat .hplbl ha-icon { color: var(--heat); }
+.hpill.ok { border-color: color-mix(in srgb, var(--ok) 36%, var(--hair)); }
+.hpill.ok .hplbl ha-icon { color: var(--ok); }
+.hpill.warn { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.hpill.warn .hplbl ha-icon, .hpill.warn .hptxt { color: var(--warn); }
+.hpill.tv { border-color: color-mix(in srgb, var(--tv-color, var(--cyan)) 55%, transparent); }
+.hpill.tv .hplbl ha-icon { color: var(--tv-color, var(--cyan)); }
 
 /* Animated Command Tabs */
 .tabs-bar {
@@ -119566,29 +119615,36 @@ ${SHARED_SCENE_CSS}
 
 @media (max-width: 720px) {
   .backdrop { padding: 0; align-items: end; }
-  .deck { width: 100%; height: 88dvh; max-height: 88dvh; border-radius: 26px 26px 0 0; border-bottom: 0; transform: translateY(100%); }
+  .deck { width: 100%; height: 90dvh; max-height: 92dvh; border-radius: 26px 26px 0 0; border-bottom: 0; transform: translateY(100%); }
   .ap-studio-grid { grid-template-columns: 1fr; }
   .ap-studio-card { grid-template-columns: 94px minmax(0, 1fr); padding: 12px; gap: 11px; }
   .ap-studio-visual { width: 94px; height: 112px; }
   .ap-studio-visual .machine-svg { width: 86px; height: 104px; }
   :host([visible]) .deck { transform: translateY(0); }
   .drag-handle { display: flex; }
-  .deck-top { padding: 2px 14px 10px; }
-  .hero-stage { grid-template-columns: 1fr; gap: 10px; padding: 10px 14px 12px; touch-action: none; }
-  .hero-scene { width: 100%; max-width: 340px; height: 136px; margin: 0 auto; border-radius: 14px; }
-  .hero-hud { gap: 8px; }
-  .hero-title h2 { font-size: 20px; }
+  .deck-top { padding: 0 14px 8px; }
+  .hero-stage { grid-template-columns: 1fr; gap: 8px; padding: 8px 14px 10px; touch-action: none; }
+  .hero-scene { width: 100%; max-width: 340px; height: 120px; margin: 0 auto; border-radius: 14px; }
+  .hero-hud { gap: 7px; }
+  .hero-title h2 { font-size: 19px; }
   .hero-insight { font-size: 11.5px; }
   .hero-metric { padding: 5px 9px; }
-  .hero-metric b { font-size: 23px; }
+  .hero-metric b { font-size: 22px; }
   .hm-ctrl { gap: 4px; margin-top: 5px; padding-top: 5px; }
   .hm-step { width: 24px; height: 24px; font-size: 14px; }
   .hm-target { height: 24px; padding: 0 5px; font-size: 11.5px; }
+  .hero-pills { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .hpill { min-height: 36px; padding: 4px 7px; border-radius: 9px; }
+  .hplbl { font-size: 8.5px; }
+  .hptxt { font-size: 11px; }
   .master-btn span { display: none; }
   .master-btn { height: 38px; padding: 0 10px; }
   .tabs-bar { padding: 0 14px; }
   .nav-chip { display: none; }
-  .deck-body { padding: 16px 14px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .deck-body { padding: 14px 14px 18px; }
+  .deck-dock { padding: 9px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .ribbon { display: flex; flex-wrap: nowrap; gap: 7px; overflow-x: auto; scroll-snap-type: x proximity; }
+  .rpill { height: 40px; padding: 0 14px; border-radius: 12px; font-size: 12.5px; scroll-snap-align: center; }
   .ac-stage { grid-template-columns: 1fr; text-align: center; }
   .ac-sp-row, .ac-modes { justify-content: center; }
   .lights-list { grid-template-columns: 1fr; }
@@ -119771,7 +119827,10 @@ var HaRoomStudioModal = class extends HTMLElement {
         <div class="deck" role="dialog" aria-modal="true" aria-label="Rum Command Deck">
           <div class="drag-handle" data-drag-sheet></div>
           <div class="deck-top">
-            <div class="ribbon"></div>
+            <div class="deck-crumb">
+              <ha-icon icon="mdi:floor-plan"></ha-icon>
+              <span class="deck-crumb-txt">Rum</span>
+            </div>
             <button class="close-btn" type="button" data-close="btn" aria-label="Luk">
               <ha-icon icon="mdi:close"></ha-icon>
             </button>
@@ -119812,12 +119871,16 @@ var HaRoomStudioModal = class extends HTMLElement {
             <div class="nav-slot"></div>
           </div>
           <div class="deck-body"></div>
+          <div class="deck-dock">
+            <div class="ribbon" role="navigation" aria-label="Skift rum"></div>
+          </div>
         </div>
       </div>
     `;
     this._el = {
       backdrop: this.shadowRoot.querySelector(".backdrop"),
       deck: this.shadowRoot.querySelector(".deck"),
+      deckCrumb: this.shadowRoot.querySelector(".deck-crumb-txt"),
       ribbon: this.shadowRoot.querySelector(".ribbon"),
       heroStage: this.shadowRoot.querySelector(".hero-stage"),
       heroScene: this.shadowRoot.querySelector(".hero-scene"),
@@ -119845,6 +119908,12 @@ var HaRoomStudioModal = class extends HTMLElement {
     this.shadowRoot.addEventListener("touchcancel", (e) => this._handleTouchEnd(e, true));
     this.shadowRoot.addEventListener("input", (e) => this._handleInput(e));
     this.shadowRoot.addEventListener("change", (e) => this._handleChange(e));
+    this._el.ribbon.addEventListener("wheel", (e) => {
+      if (this._el.ribbon.scrollWidth > this._el.ribbon.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        this._el.ribbon.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
     chartHover(this.shadowRoot, ".pop-chart-box", (box, frac) => {
       const room = this._host?._rooms?.[this._roomIndex];
       const pts = room ? this._host?._history?.get(room.temperature) : null;
@@ -120084,6 +120153,10 @@ var HaRoomStudioModal = class extends HTMLElement {
     const ev = this._host._evaluated[this._roomIndex];
     if (!room || !ev) return;
     this._renderRibbon();
+    if (this._el.deckCrumb) {
+      const crumbTxt = `${ev.name} \xB7 ${this._roomIndex + 1} / ${this._host._rooms.length}`;
+      if (this._el.deckCrumb.textContent !== crumbTxt) this._el.deckCrumb.textContent = crumbTxt;
+    }
     if (this._stageRoomIdx !== this._roomIndex) {
       this._stageRoomIdx = this._roomIndex;
       this._el.heroScene.innerHTML = buildRoomDioramaSvg(room, `modal-${this._roomIndex}`, "xMidYMid meet");
@@ -120133,25 +120206,25 @@ var HaRoomStudioModal = class extends HTMLElement {
       this._el.masterBtn.style.display = "none";
     }
     const hp = [];
-    if (ev.occupied) hp.push({ k: "occ", cls: "hpill ok", icon: "mdi:motion-sensor", text: "Tilstedev\xE6relse" });
+    if (ev.occupied) hp.push({ k: "occ", cls: "hpill ok", icon: "mdi:motion-sensor", lbl: "Status", text: "Tilstede" });
     if (ev.activeTv) {
-      const tvLbl = ev.activeTv.appName && ev.activeTv.mediaTitle ? `${ev.activeTv.appName}: ${trunc(ev.activeTv.mediaTitle, 28)}` : ev.activeTv.title || ev.activeTv.name;
-      hp.push({ k: "tv", cls: "hpill tv", icon: "mdi:television-play", text: tvLbl, tvColor: ev.activeTv.appColor });
+      const tvLbl = ev.activeTv.appName && ev.activeTv.mediaTitle ? `${ev.activeTv.appName}: ${trunc(ev.activeTv.mediaTitle, 20)}` : ev.activeTv.title || ev.activeTv.name;
+      hp.push({ k: "tv", cls: "hpill tv", icon: "mdi:television-play", lbl: "TV", text: tvLbl, tvColor: ev.activeTv.appColor });
     }
-    if (ev.ac) hp.push({ k: "ac", cls: `hpill ${ev.ac.active ? "heat" : ""}`, icon: "mdi:air-conditioner", text: `VP: ${ev.ac.active ? `${ev.ac.modeLabel} ${formatTemp(ev.ac.target, 0)}\xB0` : "Standby"}` });
-    if (ev.opt) hp.push({ k: "opt", cls: `hpill ${ev.opt.outputW > 0 || ev.opt.valve > 0 ? "heat" : ""}`, icon: "mdi:radiator", text: `Ventil ${ev.opt.valve ?? 0}% \xB7 ${formatWatts(ev.opt.outputW || 0)}` });
+    if (ev.ac) hp.push({ k: "ac", cls: `hpill ${ev.ac.active ? "heat" : ""}`, icon: "mdi:air-conditioner", lbl: "Varmepumpe", text: ev.ac.active ? `${ev.ac.modeLabel} ${formatTemp(ev.ac.target, 0)}\xB0` : "Standby" });
+    if (ev.opt) hp.push({ k: "opt", cls: `hpill ${ev.opt.outputW > 0 || ev.opt.valve > 0 ? "heat" : ""}`, icon: "mdi:radiator", lbl: "Ventil", text: `${ev.opt.valve ?? 0}% \xB7 ${formatWatts(ev.opt.outputW || 0)}` });
     if (ev.floorHeating) {
       const fh2 = ev.floorHeating;
-      const fhTxt = Number.isFinite(fh2.temp) ? `${fh2.label}: ${formatTemp(fh2.temp)}\xB0${fh2.active ? " \xB7 Varmer" : ""}` : `${fh2.label}: ${fh2.active ? "Varmer" : "Slukket"}`;
-      hp.push({ k: "fh", cls: `hpill ${fh2.active ? "heat" : ""}`, icon: "mdi:heating-coil", text: fhTxt });
+      const fhTxt = Number.isFinite(fh2.temp) ? `${formatTemp(fh2.temp)}\xB0${fh2.active ? " \xB7 Aktiv" : ""}` : fh2.active ? "Aktiv" : "Slukket";
+      hp.push({ k: "fh", cls: `hpill ${fh2.active ? "heat" : ""}`, icon: "mdi:heating-coil", lbl: fh2.label || "Gulvvarme", text: fhTxt });
     }
-    if (Number.isFinite(ev.co2Val)) hp.push({ k: "co2", cls: `hpill ${ev.co2Val > 1e3 ? "warn" : ""}`, icon: "mdi:molecule-co2", text: `CO\u2082 ${Math.round(ev.co2Val)} ppm` });
-    if (ev.mould) hp.push({ k: "mould", cls: `hpill ${ev.mould.tone !== "ok" ? "warn" : ""}`, icon: "mdi:water-check-outline", text: `Skimmel: ${ev.mould.label}` });
+    if (Number.isFinite(ev.co2Val)) hp.push({ k: "co2", cls: `hpill ${ev.co2Val > 1e3 ? "warn" : ""}`, icon: "mdi:molecule-co2", lbl: "CO\u2082", text: `${Math.round(ev.co2Val)} ppm` });
+    if (ev.mould) hp.push({ k: "mould", cls: `hpill ${ev.mould.tone !== "ok" ? "warn" : ""}`, icon: "mdi:water-check-outline", lbl: "Skimmel", text: ev.mould.label });
     const pillKeys = hp.map((p) => p.k).join("|");
     if (this._lastPillKeys !== pillKeys) {
       this._lastPillKeys = pillKeys;
       this._el.heroPills.innerHTML = hp.map(
-        (p) => `<span class="${p.cls}" data-pk="${p.k}"${p.tvColor ? ` style="--tv-color:${esc39(p.tvColor)}"` : ""}><ha-icon icon="${p.icon}"></ha-icon><span class="hptxt">${esc39(p.text)}</span></span>`
+        (p) => `<div class="${p.cls}" data-pk="${p.k}"${p.tvColor ? ` style="--tv-color:${esc39(p.tvColor)}"` : ""}><span class="hplbl"><ha-icon icon="${p.icon}"></ha-icon><span>${esc39(p.lbl)}</span></span><span class="hptxt">${esc39(p.text)}</span></div>`
       ).join("");
     } else {
       hp.forEach((p) => {

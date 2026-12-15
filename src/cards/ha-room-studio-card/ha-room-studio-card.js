@@ -222,7 +222,10 @@ class HaRoomStudioModal extends HTMLElement {
         <div class="deck" role="dialog" aria-modal="true" aria-label="Rum Command Deck">
           <div class="drag-handle" data-drag-sheet></div>
           <div class="deck-top">
-            <div class="ribbon"></div>
+            <div class="deck-crumb">
+              <ha-icon icon="mdi:floor-plan"></ha-icon>
+              <span class="deck-crumb-txt">Rum</span>
+            </div>
             <button class="close-btn" type="button" data-close="btn" aria-label="Luk">
               <ha-icon icon="mdi:close"></ha-icon>
             </button>
@@ -263,6 +266,9 @@ class HaRoomStudioModal extends HTMLElement {
             <div class="nav-slot"></div>
           </div>
           <div class="deck-body"></div>
+          <div class="deck-dock">
+            <div class="ribbon" role="navigation" aria-label="Skift rum"></div>
+          </div>
         </div>
       </div>
     `;
@@ -270,6 +276,7 @@ class HaRoomStudioModal extends HTMLElement {
     this._el = {
       backdrop: this.shadowRoot.querySelector(".backdrop"),
       deck: this.shadowRoot.querySelector(".deck"),
+      deckCrumb: this.shadowRoot.querySelector(".deck-crumb-txt"),
       ribbon: this.shadowRoot.querySelector(".ribbon"),
       heroStage: this.shadowRoot.querySelector(".hero-stage"),
       heroScene: this.shadowRoot.querySelector(".hero-scene"),
@@ -298,6 +305,12 @@ class HaRoomStudioModal extends HTMLElement {
     this.shadowRoot.addEventListener("touchcancel", (e) => this._handleTouchEnd(e, true));
     this.shadowRoot.addEventListener("input", (e) => this._handleInput(e));
     this.shadowRoot.addEventListener("change", (e) => this._handleChange(e));
+    this._el.ribbon.addEventListener("wheel", (e) => {
+      if (this._el.ribbon.scrollWidth > this._el.ribbon.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        this._el.ribbon.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
 
     chartHover(this.shadowRoot, ".pop-chart-box", (box, frac) => {
       const room = this._host?._rooms?.[this._roomIndex];
@@ -523,6 +536,10 @@ class HaRoomStudioModal extends HTMLElement {
     if (!room || !ev) return;
 
     this._renderRibbon();
+    if (this._el.deckCrumb) {
+      const crumbTxt = `${ev.name} · ${this._roomIndex + 1} / ${this._host._rooms.length}`;
+      if (this._el.deckCrumb.textContent !== crumbTxt) this._el.deckCrumb.textContent = crumbTxt;
+    }
 
     // Update live interactive hero diorama (only rebuild SVG when switching room!)
     if (this._stageRoomIdx !== this._roomIndex) {
@@ -584,32 +601,32 @@ class HaRoomStudioModal extends HTMLElement {
       this._el.masterBtn.style.display = "none";
     }
 
-    // Hero Live Telemetry Pills (DOM-stable in-place patching so icons never flicker!)
+    // Hero Live Telemetry Mini-Cards (all visible without clipping, 100% in-place DOM patching!)
     const hp = [];
-    if (ev.occupied) hp.push({ k: "occ", cls: "hpill ok", icon: "mdi:motion-sensor", text: "Tilstedeværelse" });
+    if (ev.occupied) hp.push({ k: "occ", cls: "hpill ok", icon: "mdi:motion-sensor", lbl: "Status", text: "Tilstede" });
     if (ev.activeTv) {
       const tvLbl = ev.activeTv.appName && ev.activeTv.mediaTitle
-        ? `${ev.activeTv.appName}: ${trunc(ev.activeTv.mediaTitle, 28)}`
+        ? `${ev.activeTv.appName}: ${trunc(ev.activeTv.mediaTitle, 20)}`
         : (ev.activeTv.title || ev.activeTv.name);
-      hp.push({ k: "tv", cls: "hpill tv", icon: "mdi:television-play", text: tvLbl, tvColor: ev.activeTv.appColor });
+      hp.push({ k: "tv", cls: "hpill tv", icon: "mdi:television-play", lbl: "TV", text: tvLbl, tvColor: ev.activeTv.appColor });
     }
-    if (ev.ac) hp.push({ k: "ac", cls: `hpill ${ev.ac.active ? "heat" : ""}`, icon: "mdi:air-conditioner", text: `VP: ${ev.ac.active ? `${ev.ac.modeLabel} ${formatTemp(ev.ac.target, 0)}°` : "Standby"}` });
-    if (ev.opt) hp.push({ k: "opt", cls: `hpill ${ev.opt.outputW > 0 || ev.opt.valve > 0 ? "heat" : ""}`, icon: "mdi:radiator", text: `Ventil ${ev.opt.valve ?? 0}% · ${formatWatts(ev.opt.outputW || 0)}` });
+    if (ev.ac) hp.push({ k: "ac", cls: `hpill ${ev.ac.active ? "heat" : ""}`, icon: "mdi:air-conditioner", lbl: "Varmepumpe", text: ev.ac.active ? `${ev.ac.modeLabel} ${formatTemp(ev.ac.target, 0)}°` : "Standby" });
+    if (ev.opt) hp.push({ k: "opt", cls: `hpill ${ev.opt.outputW > 0 || ev.opt.valve > 0 ? "heat" : ""}`, icon: "mdi:radiator", lbl: "Ventil", text: `${ev.opt.valve ?? 0}% · ${formatWatts(ev.opt.outputW || 0)}` });
     if (ev.floorHeating) {
       const fh = ev.floorHeating;
       const fhTxt = Number.isFinite(fh.temp)
-        ? `${fh.label}: ${formatTemp(fh.temp)}°${fh.active ? " · Varmer" : ""}`
-        : `${fh.label}: ${fh.active ? "Varmer" : "Slukket"}`;
-      hp.push({ k: "fh", cls: `hpill ${fh.active ? "heat" : ""}`, icon: "mdi:heating-coil", text: fhTxt });
+        ? `${formatTemp(fh.temp)}°${fh.active ? " · Aktiv" : ""}`
+        : (fh.active ? "Aktiv" : "Slukket");
+      hp.push({ k: "fh", cls: `hpill ${fh.active ? "heat" : ""}`, icon: "mdi:heating-coil", lbl: fh.label || "Gulvvarme", text: fhTxt });
     }
-    if (Number.isFinite(ev.co2Val)) hp.push({ k: "co2", cls: `hpill ${ev.co2Val > 1000 ? "warn" : ""}`, icon: "mdi:molecule-co2", text: `CO₂ ${Math.round(ev.co2Val)} ppm` });
-    if (ev.mould) hp.push({ k: "mould", cls: `hpill ${ev.mould.tone !== "ok" ? "warn" : ""}`, icon: "mdi:water-check-outline", text: `Skimmel: ${ev.mould.label}` });
+    if (Number.isFinite(ev.co2Val)) hp.push({ k: "co2", cls: `hpill ${ev.co2Val > 1000 ? "warn" : ""}`, icon: "mdi:molecule-co2", lbl: "CO₂", text: `${Math.round(ev.co2Val)} ppm` });
+    if (ev.mould) hp.push({ k: "mould", cls: `hpill ${ev.mould.tone !== "ok" ? "warn" : ""}`, icon: "mdi:water-check-outline", lbl: "Skimmel", text: ev.mould.label });
 
     const pillKeys = hp.map((p) => p.k).join("|");
     if (this._lastPillKeys !== pillKeys) {
       this._lastPillKeys = pillKeys;
       this._el.heroPills.innerHTML = hp.map((p) =>
-        `<span class="${p.cls}" data-pk="${p.k}"${p.tvColor ? ` style="--tv-color:${esc(p.tvColor)}"` : ""}><ha-icon icon="${p.icon}"></ha-icon><span class="hptxt">${esc(p.text)}</span></span>`
+        `<div class="${p.cls}" data-pk="${p.k}"${p.tvColor ? ` style="--tv-color:${esc(p.tvColor)}"` : ""}><span class="hplbl"><ha-icon icon="${p.icon}"></ha-icon><span>${esc(p.lbl)}</span></span><span class="hptxt">${esc(p.text)}</span></div>`
       ).join("");
     } else {
       hp.forEach((p) => {
