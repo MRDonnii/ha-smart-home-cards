@@ -122,6 +122,7 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.classList.toggle("is-rain", Boolean(ev.outdoorWeather && ["rainy", "pouring", "lightning-rainy", "snowy-rainy"].includes(ev.outdoorWeather.state)) || (Number.isFinite(ev.rainToday) && ev.rainToday > 0.2));
   const hasActivePrinter = ev.activeSpecials.some((sp) => sp.kind === "printer" || /print|bambu/i.test(sp.entity));
   el.classList.toggle("is-printer", hasActivePrinter);
+  el.classList.toggle("is-pc", Boolean(ev.workstation?.on));
   const fanOn = [...arr(ev.room?.controls), ...arr(ev.room?.devices), ...arr(ev.room?.actions)]
     .map(normalizeItem)
     .some((it) => it && it.entity.startsWith("fan.") && !it.entity.includes("braendeovn") && hass?.states?.[it.entity]?.state === "on");
@@ -604,6 +605,15 @@ class HaRoomStudioModal extends HTMLElement {
     // Hero Live Telemetry Mini-Cards (all visible without clipping, 100% in-place DOM patching!)
     const hp = [];
     if (ev.occupied) hp.push({ k: "occ", cls: "hpill ok", icon: "mdi:motion-sensor", lbl: "Status", text: "Tilstede" });
+    if (ev.workstation?.on) {
+      hp.push({
+        k: "pc",
+        cls: "hpill ok",
+        icon: "mdi:monitor-multiple",
+        lbl: ev.workstation.label || "PC",
+        text: ev.workstation.watts != null ? `Aktiv · ${ev.workstation.watts} W` : "Tændt",
+      });
+    }
     if (ev.activeTv) {
       const tvLbl = ev.activeTv.appName && ev.activeTv.mediaTitle
         ? `${ev.activeTv.appName}: ${trunc(ev.activeTv.mediaTitle, 20)}`

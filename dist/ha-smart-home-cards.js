@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.513 */
+/* MRDonnii Smart Home Cards v0.5.514 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -116651,6 +116651,22 @@ function evaluateRoom(room, hass, now = Date.now()) {
       countdownVal: room.gaming.countdown ? num13(s(room.gaming.countdown)) : NaN
     };
   })() : null;
+  const wsCfg = room.workstation || room.pc;
+  const workstation = wsCfg ? (() => {
+    const entity = typeof wsCfg === "string" ? wsCfg : wsCfg.entity || "";
+    const powerSensor = typeof wsCfg === "object" ? wsCfg.power_sensor || "" : "";
+    const threshold = typeof wsCfg === "object" && Number.isFinite(Number(wsCfg.power_threshold)) ? Number(wsCfg.power_threshold) : 50;
+    const watts = powerSensor ? num13(s(powerSensor)) : NaN;
+    const online = Boolean(entity && isOn2(entity));
+    const byPower = Boolean(powerSensor && Number.isFinite(watts) && watts >= threshold);
+    return {
+      entity,
+      powerSensor,
+      watts: Number.isFinite(watts) ? Math.round(watts) : null,
+      label: typeof wsCfg === "object" && (wsCfg.label || wsCfg.name) || "PC",
+      on: online || byPower
+    };
+  })() : null;
   const specials = arr2(room.specials).map(normalizeItem).filter(Boolean).map((sp) => {
     const st2 = s(sp.entity);
     const activeStates = arr2(sp.active_states).map((x2) => String(x2).toLowerCase()).filter(Boolean);
@@ -116948,6 +116964,7 @@ function evaluateRoom(room, hass, now = Date.now()) {
     activeMedia,
     activeTv,
     gaming,
+    workstation,
     specials,
     activeSpecials,
     batteries,
@@ -117405,25 +117422,140 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   } else if (kind === "garage") {
     body = `
-      <!-- Recessed Sectional Garage Door -->
-      <g class="sc-gdoor">
-        <rect x="88" y="34" width="114" height="72" rx="4" fill="#070b14" class="sc-arch-stroke"/>
-        <g class="sc-gdoor-slats">
-          <rect x="92" y="38" width="106" height="14" rx="2" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
-          <rect x="92" y="55" width="106" height="14" rx="2" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
-          <rect x="92" y="72" width="106" height="14" rx="2" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
-          <rect x="92" y="89" width="106" height="14" rx="2" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <!-- Triple-Monitor Workstation Desk with Overhead Studio Speakers on Shelves -->
+      <g class="sc-pc">
+        <!-- Soft Wall & Desk Ambilight Glow when PC is On -->
+        <ellipse class="sc-pc-glow" cx="159" cy="68" rx="82" ry="30" fill="url(#tvambi-${uid})"/>
+
+        <!-- Left Overhead Wall Shelf + Studio Monitor Speaker -->
+        <g class="sc-spk">
+          <rect x="85" y="42" width="27" height="2.8" rx="1.2" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+          <rect x="91" y="21" width="15" height="21" rx="2.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+          <circle cx="98.5" cy="27" r="2.2" fill="#10141e" stroke="rgba(226,232,240,0.34)" stroke-width="0.7"/>
+          <circle cx="98.5" cy="35" r="4.3" fill="#0d111a" stroke="rgba(216,183,122,0.52)" stroke-width="0.85"/>
+          <circle cx="98.5" cy="35" r="1.4" fill="rgba(216,183,122,0.45)"/>
+          <circle class="sc-spk-led" cx="103.5" cy="23.4" r="0.9"/>
         </g>
+
+        <!-- Right Overhead Wall Shelf + Studio Monitor Speaker -->
+        <g class="sc-spk">
+          <rect x="206" y="42" width="27" height="2.8" rx="1.2" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+          <rect x="212" y="21" width="15" height="21" rx="2.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+          <circle cx="219.5" cy="27" r="2.2" fill="#10141e" stroke="rgba(226,232,240,0.34)" stroke-width="0.7"/>
+          <circle cx="219.5" cy="35" r="4.3" fill="#0d111a" stroke="rgba(216,183,122,0.52)" stroke-width="0.85"/>
+          <circle cx="219.5" cy="35" r="1.4" fill="rgba(216,183,122,0.45)"/>
+          <circle class="sc-spk-led" cx="224.5" cy="23.4" r="0.9"/>
+        </g>
+
+        <!-- Left Vertical Monitor (Portrait) -->
+        <g class="sc-mon sc-mon-left">
+          <rect x="97" y="84" width="3.5" height="8" rx="1" fill="url(#metal-${uid})"/>
+          <rect x="87" y="47" width="23" height="39" rx="2.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+          <rect x="89" y="49" width="19" height="35" rx="1.5" class="sc-pc-screen"/>
+          <g class="sc-pc-ui">
+            <rect x="89" y="49" width="19" height="4" rx="1" fill="#162238"/>
+            <circle cx="91.5" cy="51" r="0.8" fill="#f87171"/>
+            <circle cx="94" cy="51" r="0.8" fill="#fbbf24"/>
+            <circle cx="96.5" cy="51" r="0.8" fill="#34d399"/>
+            <rect x="91" y="55" width="12" height="1.8" rx="0.8" fill="#38bdf8" opacity="0.88"/>
+            <rect x="91" y="58.5" width="15" height="1.5" rx="0.7" fill="#94a3b8" opacity="0.58"/>
+            <rect x="91" y="61.5" width="10" height="1.5" rx="0.7" fill="#a78bfa" opacity="0.75"/>
+            <rect x="91" y="65" width="15" height="6" rx="1.2" fill="#112036" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="0.6"/>
+            <polyline points="92.5,69.5 95.5,68 98.5,69 101.5,66.8 104.5,67.5" fill="none" stroke="#34d399" stroke-width="0.9" stroke-linecap="round"/>
+            <rect x="91" y="73" width="15" height="1.5" rx="0.7" fill="#d8b77a" opacity="0.75"/>
+            <rect x="91" y="76" width="11" height="1.5" rx="0.7" fill="#94a3b8" opacity="0.5"/>
+            <rect x="91" y="79" width="13" height="1.5" rx="0.7" fill="#38bdf8" opacity="0.65"/>
+          </g>
+          <polygon points="89,49 101,49 93,84 89,84" fill="url(#glare-${uid})" pointer-events="none"/>
+        </g>
+
+        <!-- Center Horizontal Widescreen Monitor (Live Miniature Home Assistant Dashboard) -->
+        <g class="sc-mon sc-mon-center">
+          <rect x="155" y="84" width="8" height="8" rx="1" fill="url(#metal-${uid})"/>
+          <rect x="146" y="90.5" width="26" height="2" rx="1" fill="url(#matHi-${uid})"/>
+          <rect x="114" y="51" width="90" height="35" rx="3" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+          <rect x="116.5" y="53.5" width="85" height="30" rx="1.6" class="sc-pc-screen"/>
+          <g class="sc-pc-ui sc-pc-ha">
+            <!-- HA Sidebar -->
+            <rect x="116.5" y="53.5" width="9.5" height="30" rx="1" fill="#0d1524"/>
+            <path d="M121.25,56.2 L124.2,58.6 L124.2,61.2 L118.3,61.2 L118.3,58.6 Z" fill="#18bcf2"/>
+            <rect x="119.2" y="64" width="4" height="1.5" rx="0.7" fill="#38bdf8" opacity="0.9"/>
+            <rect x="119.2" y="67.5" width="4" height="1.5" rx="0.7" fill="#64748b" opacity="0.65"/>
+            <rect x="119.2" y="71" width="4" height="1.5" rx="0.7" fill="#64748b" opacity="0.65"/>
+            <rect x="119.2" y="74.5" width="4" height="1.5" rx="0.7" fill="#d8b77a" opacity="0.7"/>
+            <!-- HA Top Header Bar -->
+            <rect x="128" y="55" width="71.5" height="5.5" rx="1.4" fill="#131e33"/>
+            <rect x="130" y="56.8" width="16" height="2" rx="0.9" fill="#e2e8f0" opacity="0.88"/>
+            <rect x="176" y="56.4" width="11" height="2.8" rx="1.2" fill="#38bdf8" opacity="0.32"/>
+            <rect x="189" y="56.4" width="8.5" height="2.8" rx="1.2" fill="#d8b77a" opacity="0.45"/>
+            <!-- HA Card 1: Rooms / Lights -->
+            <rect x="128" y="62.2" width="34.5" height="9.2" rx="1.6" fill="#131c2e" stroke="rgba(255,255,255,0.08)" stroke-width="0.5"/>
+            <circle cx="132" cy="66.8" r="1.8" fill="#fbbf24"/>
+            <rect x="135.5" y="64.8" width="14" height="1.6" rx="0.7" fill="#e2e8f0" opacity="0.8"/>
+            <rect x="135.5" y="67.8" width="22" height="1.8" rx="0.8" fill="#fbbf24" opacity="0.55"/>
+            <!-- HA Card 2: Electricity Price Bars -->
+            <rect x="164.5" y="62.2" width="35" height="9.2" rx="1.6" fill="#131c2e" stroke="rgba(255,255,255,0.08)" stroke-width="0.5"/>
+            <rect x="167.5" y="67.5" width="3" height="2.8" rx="0.5" fill="#34d399"/>
+            <rect x="172" y="66.2" width="3" height="4.1" rx="0.5" fill="#34d399"/>
+            <rect x="176.5" y="64.6" width="3" height="5.7" rx="0.5" fill="#38bdf8"/>
+            <rect x="181" y="65.6" width="3" height="4.7" rx="0.5" fill="#38bdf8"/>
+            <rect x="185.5" y="66.8" width="3" height="3.5" rx="0.5" fill="#fbbf24"/>
+            <rect x="190" y="65.2" width="3" height="5.1" rx="0.5" fill="#f59e0b"/>
+            <rect x="194.5" y="67.2" width="3" height="3.1" rx="0.5" fill="#34d399"/>
+            <!-- HA Card 3: Front Status Rings (Hus / Bil / Vent) -->
+            <rect x="128" y="73" width="34.5" height="9.2" rx="1.6" fill="#131c2e" stroke="rgba(255,255,255,0.08)" stroke-width="0.5"/>
+            <circle cx="134.5" cy="77.6" r="2.7" fill="none" stroke="#38bdf8" stroke-width="1.1"/>
+            <circle cx="145.2" cy="77.6" r="2.7" fill="none" stroke="#20e3a2" stroke-width="1.1"/>
+            <circle cx="155.9" cy="77.6" r="2.7" fill="none" stroke="#d8b77a" stroke-width="1.1"/>
+            <!-- HA Card 4: Climate & Energy Sparkline -->
+            <rect x="164.5" y="73" width="35" height="9.2" rx="1.6" fill="#131c2e" stroke="rgba(255,255,255,0.08)" stroke-width="0.5"/>
+            <polyline class="sc-pc-spark" points="167,80.2 172,78.4 177,79.2 182,76.4 187,77.1 192,75.2 197,76.2" fill="none" stroke="#38bdf8" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+          <polygon points="116.5,53.5 156,53.5 138,83.5 116.5,83.5" fill="url(#glare-${uid})" pointer-events="none"/>
+        </g>
+
+        <!-- Right Vertical Monitor (Portrait Browser) -->
+        <g class="sc-mon sc-mon-right">
+          <rect x="217.5" y="84" width="3.5" height="8" rx="1" fill="url(#metal-${uid})"/>
+          <rect x="208" y="47" width="23" height="39" rx="2.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+          <rect x="210" y="49" width="19" height="35" rx="1.5" class="sc-pc-screen"/>
+          <g class="sc-pc-ui">
+            <rect x="210" y="49" width="19" height="4" rx="1" fill="#162238"/>
+            <rect x="212" y="50.3" width="13" height="1.4" rx="0.7" fill="#38bdf8" opacity="0.55"/>
+            <rect x="212" y="55" width="15" height="7" rx="1.2" fill="#142138"/>
+            <rect x="213.5" y="56.8" width="9" height="1.5" rx="0.7" fill="#e2e8f0" opacity="0.78"/>
+            <rect x="213.5" y="59.4" width="12" height="1.3" rx="0.6" fill="#38bdf8" opacity="0.58"/>
+            <rect x="212" y="64" width="15" height="7.5" rx="1.2" fill="#142138"/>
+            <rect x="213.5" y="65.8" width="11" height="1.5" rx="0.7" fill="#d8b77a" opacity="0.78"/>
+            <rect x="213.5" y="68.5" width="8" height="1.3" rx="0.6" fill="#94a3b8" opacity="0.55"/>
+            <rect x="212" y="73.5" width="15" height="8.5" rx="1.2" fill="#142138"/>
+            <circle cx="215" cy="77.8" r="1.5" fill="#34d399"/>
+            <rect x="218" y="76.5" width="7.5" height="1.4" rx="0.6" fill="#e2e8f0" opacity="0.7"/>
+            <rect x="218" y="79" width="5.5" height="1.2" rx="0.6" fill="#94a3b8" opacity="0.48"/>
+          </g>
+          <polygon points="210,49 222,49 214,84 210,84" fill="url(#glare-${uid})" pointer-events="none"/>
+        </g>
+
+        <!-- Architectural Workstation Desk + Backlit Keyboard & Mouse -->
+        <ellipse cx="159" cy="116" rx="74" ry="5.5" fill="url(#ao-${uid})"/>
+        <rect x="86" y="95" width="4.5" height="19" rx="1.5" fill="url(#metal-${uid})"/>
+        <rect x="227.5" y="95" width="4.5" height="19" rx="1.5" fill="url(#metal-${uid})"/>
+        <rect x="80" y="91" width="158" height="4.8" rx="2.2" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <line x1="84" y1="92.2" x2="234" y2="92.2" class="sc-spec-line"/>
+        <rect class="sc-pc-desk-bounce" x="92" y="91.4" width="134" height="3.2" rx="1.5" fill="url(#tvambi-${uid})"/>
+        <rect x="139" y="89.4" width="38" height="2" rx="0.8" fill="url(#metal-${uid})" class="sc-kb-glow"/>
+        <rect x="183" y="89.4" width="7.5" height="2" rx="0.9" fill="url(#metal-${uid})"/>
       </g>
+
       <!-- Enclosed 3D Printer Chamber with Glass Front & Moving Toolhead -->
       <g class="sc-printer">
-        <ellipse cx="242" cy="113" rx="26" ry="4.5" fill="url(#ao-${uid})"/>
-        <rect x="220" y="66" width="44" height="44" rx="4.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
-        <line x1="224" y1="67.5" x2="260" y2="67.5" class="sc-spec-line"/>
-        <rect x="225" y="73" width="34" height="28" rx="2.5" class="sc-firebox"/>
-        <polygon points="225,73 245,73 234,101 225,101" fill="url(#glare-${uid})"/>
-        <line x1="227" y1="84" x2="257" y2="84" class="sc-line"/>
-        <rect class="sc-printhead" x="234" y="80.5" width="8" height="7" rx="1.5"/>
+        <ellipse cx="272" cy="113" rx="24" ry="4.5" fill="url(#ao-${uid})"/>
+        <rect x="251" y="66" width="42" height="44" rx="4.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <line x1="255" y1="67.5" x2="289" y2="67.5" class="sc-spec-line"/>
+        <rect x="256" y="73" width="32" height="28" rx="2.5" class="sc-firebox"/>
+        <polygon points="256,73 274,73 264,101 256,101" fill="url(#glare-${uid})"/>
+        <line x1="258" y1="84" x2="286" y2="84" class="sc-line"/>
+        <rect class="sc-printhead" x="264" y="80.5" width="8" height="7" rx="1.5"/>
       </g>
     `;
   } else if (kind === "bedroom") {
@@ -117855,6 +117987,20 @@ var SHARED_SCENE_CSS = `
 /* Garage Door Opens Upward */
 .sc-gdoor-slats { transition: transform .9s cubic-bezier(.16, 1, .3, 1); }
 .is-open .sc-gdoor-slats { transform: translateY(-48px); }
+
+/* Garage Triple-Monitor Workstation + Overhead Speakers */
+.sc-pc-screen { fill: #070b14; transition: fill .55s ease; }
+.sc-pc-ui { opacity: 0; transition: opacity .55s ease; }
+.sc-pc-glow, .sc-pc-desk-bounce { opacity: 0; mix-blend-mode: screen; transition: opacity .7s ease; pointer-events: none; }
+.sc-spk-led { fill: rgba(148, 163, 184, 0.2); transition: fill .4s ease, filter .4s ease; }
+.sc-kb-glow { transition: stroke .5s ease, filter .5s ease; }
+.is-pc .sc-pc-screen { fill: #0d1628; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.32)); }
+.is-pc .sc-pc-ui { opacity: 1; }
+.is-pc .sc-pc-glow { opacity: 0.72; transform-box: fill-box; transform-origin: center; animation: scAmbiBreathe 4.2s ease-in-out infinite; }
+.is-pc .sc-pc-desk-bounce { opacity: 0.55; }
+.is-pc .sc-spk-led { fill: #34d399; filter: drop-shadow(0 0 3px rgba(52, 211, 153, 0.9)); }
+.is-pc .sc-kb-glow { stroke: rgba(56, 189, 248, 0.55); stroke-width: 0.6; filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.45)); }
+.is-pc .sc-pc-spark { animation: scTvFlicker 3.6s ease-in-out infinite; }
 
 /* Circadian Daylight Window Shafts, Rain Streaks & Outdoor Sky Phases */
 .env-night { --win-sky-top: #070d1d; --win-sky-bot: #111b30; --sun-rgb: 148, 176, 224; --out-sky-top: #050b18; --out-sky-mid: #0d1d38; --out-sky-bot: #13294b; }
@@ -119812,6 +119958,7 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.classList.toggle("is-rain", Boolean(ev.outdoorWeather && ["rainy", "pouring", "lightning-rainy", "snowy-rainy"].includes(ev.outdoorWeather.state)) || Number.isFinite(ev.rainToday) && ev.rainToday > 0.2);
   const hasActivePrinter = ev.activeSpecials.some((sp) => sp.kind === "printer" || /print|bambu/i.test(sp.entity));
   el.classList.toggle("is-printer", hasActivePrinter);
+  el.classList.toggle("is-pc", Boolean(ev.workstation?.on));
   const fanOn = [...arr2(ev.room?.controls), ...arr2(ev.room?.devices), ...arr2(ev.room?.actions)].map(normalizeItem).some((it) => it && it.entity.startsWith("fan.") && !it.entity.includes("braendeovn") && hass?.states?.[it.entity]?.state === "on");
   el.classList.toggle("is-fan", fanOn);
   const appEl = el.querySelector(".sc-tv-app");
@@ -120277,6 +120424,15 @@ var HaRoomStudioModal = class extends HTMLElement {
     }
     const hp = [];
     if (ev.occupied) hp.push({ k: "occ", cls: "hpill ok", icon: "mdi:motion-sensor", lbl: "Status", text: "Tilstede" });
+    if (ev.workstation?.on) {
+      hp.push({
+        k: "pc",
+        cls: "hpill ok",
+        icon: "mdi:monitor-multiple",
+        lbl: ev.workstation.label || "PC",
+        text: ev.workstation.watts != null ? `Aktiv \xB7 ${ev.workstation.watts} W` : "T\xE6ndt"
+      });
+    }
     if (ev.activeTv) {
       const tvLbl = ev.activeTv.appName && ev.activeTv.mediaTitle ? `${ev.activeTv.appName}: ${trunc(ev.activeTv.mediaTitle, 20)}` : ev.activeTv.title || ev.activeTv.name;
       hp.push({ k: "tv", cls: "hpill tv", icon: "mdi:television-play", lbl: "TV", text: tvLbl, tvColor: ev.activeTv.appColor });

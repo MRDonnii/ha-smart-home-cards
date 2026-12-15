@@ -56,6 +56,20 @@ const SHARED_SCENE_CSS = `
 .sc-gdoor-slats { transition: transform .9s cubic-bezier(.16, 1, .3, 1); }
 .is-open .sc-gdoor-slats { transform: translateY(-48px); }
 
+/* Garage Triple-Monitor Workstation + Overhead Speakers */
+.sc-pc-screen { fill: #070b14; transition: fill .55s ease; }
+.sc-pc-ui { opacity: 0; transition: opacity .55s ease; }
+.sc-pc-glow, .sc-pc-desk-bounce { opacity: 0; mix-blend-mode: screen; transition: opacity .7s ease; pointer-events: none; }
+.sc-spk-led { fill: rgba(148, 163, 184, 0.2); transition: fill .4s ease, filter .4s ease; }
+.sc-kb-glow { transition: stroke .5s ease, filter .5s ease; }
+.is-pc .sc-pc-screen { fill: #0d1628; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.32)); }
+.is-pc .sc-pc-ui { opacity: 1; }
+.is-pc .sc-pc-glow { opacity: 0.72; transform-box: fill-box; transform-origin: center; animation: scAmbiBreathe 4.2s ease-in-out infinite; }
+.is-pc .sc-pc-desk-bounce { opacity: 0.55; }
+.is-pc .sc-spk-led { fill: #34d399; filter: drop-shadow(0 0 3px rgba(52, 211, 153, 0.9)); }
+.is-pc .sc-kb-glow { stroke: rgba(56, 189, 248, 0.55); stroke-width: 0.6; filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.45)); }
+.is-pc .sc-pc-spark { animation: scTvFlicker 3.6s ease-in-out infinite; }
+
 /* Circadian Daylight Window Shafts, Rain Streaks & Outdoor Sky Phases */
 .env-night { --win-sky-top: #070d1d; --win-sky-bot: #111b30; --sun-rgb: 148, 176, 224; --out-sky-top: #050b18; --out-sky-mid: #0d1d38; --out-sky-bot: #13294b; }
 .env-dawn { --win-sky-top: #35476e; --win-sky-bot: #c28760; --sun-rgb: 245, 198, 138; --out-sky-top: #1c2c4a; --out-sky-mid: #536687; --out-sky-bot: #ba8564; }

@@ -780,6 +780,24 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     };
   })() : null;
 
+  // Workstation / Desktop PC (lights up multi-monitor desk diorama when online or drawing power)
+  const wsCfg = room.workstation || room.pc;
+  const workstation = wsCfg ? (() => {
+    const entity = typeof wsCfg === "string" ? wsCfg : (wsCfg.entity || "");
+    const powerSensor = typeof wsCfg === "object" ? (wsCfg.power_sensor || "") : "";
+    const threshold = typeof wsCfg === "object" && Number.isFinite(Number(wsCfg.power_threshold)) ? Number(wsCfg.power_threshold) : 50;
+    const watts = powerSensor ? num(s(powerSensor)) : NaN;
+    const online = Boolean(entity && isOn(entity));
+    const byPower = Boolean(powerSensor && Number.isFinite(watts) && watts >= threshold);
+    return {
+      entity,
+      powerSensor,
+      watts: Number.isFinite(watts) ? Math.round(watts) : null,
+      label: (typeof wsCfg === "object" && (wsCfg.label || wsCfg.name)) || "PC",
+      on: online || byPower,
+    };
+  })() : null;
+
   // Specials & Fireplace
   const specials = arr(room.specials).map(normalizeItem).filter(Boolean).map((sp) => {
     const st = s(sp.entity);
@@ -1109,6 +1127,7 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     activeMedia,
     activeTv,
     gaming,
+    workstation,
     specials,
     activeSpecials,
     batteries,

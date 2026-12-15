@@ -291,4 +291,25 @@ assert.equal(printerRunning.activeSpecials.length, 1);
 assert.equal(printerRunning.activeSpecials[0].kind, "printer");
 assert.equal(printerRunning.isRunning, true);
 
+// Garage triple-monitor HA workstation + overhead shelf speakers
+const wsCfg = {
+  name: "Garage",
+  icon: "mdi:garage-variant",
+  workstation: { entity: "binary_sensor.desk_pc_online", power_sensor: "sensor.desk_pc_power", power_threshold: 50, label: "Workstation" },
+};
+const wsOff = evaluateRoom(wsCfg, {
+  states: { "binary_sensor.desk_pc_online": { state: "off" }, "sensor.desk_pc_power": { state: "2.1" } },
+}, now);
+assert.equal(wsOff.workstation.on, false);
+const wsOn = evaluateRoom(wsCfg, {
+  states: { "binary_sensor.desk_pc_online": { state: "on" }, "sensor.desk_pc_power": { state: "234.3" } },
+}, now);
+assert.equal(wsOn.workstation.on, true);
+assert.equal(wsOn.workstation.watts, 234);
+const garageSvg = buildRoomDioramaSvg(wsCfg, "ws1");
+assert.ok(garageSvg.includes("sc-pc-ha"));
+assert.ok(garageSvg.includes("sc-mon-left"));
+assert.ok(garageSvg.includes("sc-mon-right"));
+assert.ok(garageSvg.includes("sc-spk-led"));
+
 console.log("ha-room-studio-card v4 architectural studio tests passed");
