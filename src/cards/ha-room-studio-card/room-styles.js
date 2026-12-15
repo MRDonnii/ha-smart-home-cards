@@ -108,34 +108,32 @@ const SHARED_SCENE_CSS = `
 .is-heating .sc-rad-wave.w4 { animation-delay: -1.35s; }
 .is-heating .sc-rad-wave.w5 { animation-delay: -1.8s; }
 
-/* Fluid Hydronic Underfloor Radiant Heating (liquid light loop + breathing thermal pool + silk veils + rising embers) */
+/* Understated Full-Width Fluid Underfloor Radiant Heating */
 .sc-fh-pool, .sc-fh-aura, .sc-fh-bloom, .sc-fh-coil, .sc-fh-flow, .sc-fh-veil, .sc-fh-mote {
   opacity: 0;
-  transition: opacity .75s ease;
+  transition: opacity .85s ease;
   pointer-events: none;
 }
 .sc-fh-pool, .sc-fh-aura, .sc-fh-veil, .sc-fh-mote { mix-blend-mode: screen; }
-.sc-fh-bloom { fill: none; stroke: rgba(255, 148, 66, 0.55); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
-.sc-fh-coil { fill: none; stroke: rgba(245, 152, 74, 0.34); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.sc-fh-bloom { fill: none; stroke: rgba(235, 148, 78, 0.28); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.sc-fh-coil { fill: none; stroke: rgba(229, 149, 85, 0.22); stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
 .sc-fh-flow { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.sc-fh-flow.f1 { stroke-width: 2.7; stroke-dasharray: 26 74; }
-.sc-fh-flow.f2 { stroke-width: 1.8; stroke-dasharray: 14 86; }
-.is-floor-heat .sc-fh-pool { opacity: calc(0.28 + var(--fh-power, 0.65) * 0.52); animation: scFhPoolBreathe 5.4s ease-in-out infinite; }
-.is-floor-heat .sc-fh-aura { opacity: calc(0.32 + var(--fh-power, 0.65) * 0.58); transform-box: fill-box; transform-origin: center; animation: scFhAuraTide 6.8s ease-in-out infinite; }
-.is-floor-heat .sc-fh-bloom { opacity: calc(0.24 + var(--fh-power, 0.65) * 0.42); animation: scFhPoolBreathe 4.6s ease-in-out infinite; }
-.is-floor-heat .sc-fh-coil { opacity: calc(0.38 + var(--fh-power, 0.65) * 0.42); }
-.is-floor-heat .sc-fh-flow.f1 { opacity: calc(0.55 + var(--fh-power, 0.65) * 0.45); animation: scFhLiquid 4.2s linear infinite; filter: drop-shadow(0 0 4px rgba(255, 165, 76, 0.72)); }
-.is-floor-heat .sc-fh-flow.f2 { opacity: calc(0.45 + var(--fh-power, 0.65) * 0.50); animation: scFhLiquid 4.2s linear -2.1s infinite; filter: drop-shadow(0 0 3px rgba(255, 224, 150, 0.85)); }
-.is-floor-heat .sc-fh-veil { opacity: calc(0.22 + var(--fh-power, 0.65) * 0.48); transform-box: fill-box; transform-origin: 50% 100%; }
-.is-floor-heat .sc-fh-veil.v1 { animation: scFhVeil 5.6s ease-in-out infinite; }
-.is-floor-heat .sc-fh-veil.v2 { animation: scFhVeil 7.2s ease-in-out -2.8s infinite reverse; }
-.is-floor-heat .sc-fh-mote { opacity: calc(0.35 + var(--fh-power, 0.65) * 0.65); animation: scFhMote 4.4s ease-in-out infinite; }
-.is-floor-heat .sc-fh-mote.m2 { animation-duration: 5.1s; animation-delay: -0.9s; }
-.is-floor-heat .sc-fh-mote.m3 { animation-duration: 3.9s; animation-delay: -1.7s; }
-.is-floor-heat .sc-fh-mote.m4 { animation-duration: 4.8s; animation-delay: -2.4s; }
-.is-floor-heat .sc-fh-mote.m5 { animation-duration: 4.2s; animation-delay: -3.1s; }
-.is-floor-heat .sc-fh-mote.m6 { animation-duration: 5.4s; animation-delay: -0.4s; }
-.is-floor-heat .sc-fh-mote.m7 { animation-duration: 4.6s; animation-delay: -2.0s; }
+.sc-fh-flow.f1 { stroke-width: 1.85; stroke-dasharray: 22 78; }
+.sc-fh-flow.f2 { stroke-width: 1.25; stroke-dasharray: 12 88; }
+.is-floor-heat .sc-fh-pool { opacity: calc(0.16 + var(--fh-power, 0.65) * 0.24); animation: scFhPoolBreathe 7.2s ease-in-out infinite; }
+.is-floor-heat .sc-fh-aura { opacity: calc(0.16 + var(--fh-power, 0.65) * 0.26); transform-box: fill-box; transform-origin: center; animation: scFhAuraTide 9.4s ease-in-out infinite; }
+.is-floor-heat .sc-fh-bloom { opacity: calc(0.10 + var(--fh-power, 0.65) * 0.16); animation: scFhPoolBreathe 6.8s ease-in-out infinite; }
+.is-floor-heat .sc-fh-coil { opacity: calc(0.18 + var(--fh-power, 0.65) * 0.20); }
+.is-floor-heat .sc-fh-flow.f1 { opacity: calc(0.24 + var(--fh-power, 0.65) * 0.28); animation: scFhLiquid 7.6s linear infinite; filter: drop-shadow(0 0 2.5px rgba(235, 152, 78, 0.45)); }
+.is-floor-heat .sc-fh-flow.f2 { opacity: calc(0.16 + var(--fh-power, 0.65) * 0.20); animation: scFhLiquid 7.6s linear -3.8s infinite; filter: drop-shadow(0 0 2px rgba(245, 200, 130, 0.45)); }
+.is-floor-heat .sc-fh-veil { opacity: calc(0.12 + var(--fh-power, 0.65) * 0.22); transform-box: fill-box; transform-origin: 50% 100%; }
+.is-floor-heat .sc-fh-veil.v1 { animation: scFhVeil 8.6s ease-in-out infinite; }
+.is-floor-heat .sc-fh-veil.v2 { animation: scFhVeil 10.8s ease-in-out -4.2s infinite reverse; }
+.is-floor-heat .sc-fh-mote { opacity: calc(0.16 + var(--fh-power, 0.65) * 0.26); animation: scFhMote 6.8s ease-in-out infinite; }
+.is-floor-heat .sc-fh-mote.m2 { animation-duration: 7.8s; animation-delay: -1.4s; }
+.is-floor-heat .sc-fh-mote.m3 { animation-duration: 6.4s; animation-delay: -2.9s; }
+.is-floor-heat .sc-fh-mote.m4 { animation-duration: 8.2s; animation-delay: -4.1s; }
+.is-floor-heat .sc-fh-mote.m5 { animation-duration: 7.2s; animation-delay: -5.3s; }
 
 /* Wall Heat Pump / AC Louver + Speed-Responsive Laminar Airflow */
 .sc-ac-body { stroke: rgba(255, 255, 255, 0.16); stroke-width: 0.85; }

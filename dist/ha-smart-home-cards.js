@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.514 */
+/* MRDonnii Smart Home Cards v0.5.515 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -117117,30 +117117,30 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat =
         <stop offset="0%" stop-color="var(--ac-flow)" stop-opacity="0.72"/>
         <stop offset="100%" stop-color="var(--ac-flow)" stop-opacity="0"/>
       </linearGradient>${hasFloorHeat ? `
-      <radialGradient id="fh-pool-${uid}" cx="50%" cy="62%" r="58%">
-        <stop offset="0%" stop-color="#ff8c3a" stop-opacity="0.58"/>
-        <stop offset="48%" stop-color="#f29b45" stop-opacity="0.26"/>
-        <stop offset="82%" stop-color="#ffb86c" stop-opacity="0.06"/>
-        <stop offset="100%" stop-color="#ffb86c" stop-opacity="0"/>
+      <radialGradient id="fh-pool-${uid}" cx="50%" cy="65%" r="62%">
+        <stop offset="0%" stop-color="#e5934c" stop-opacity="0.26"/>
+        <stop offset="55%" stop-color="#df8d49" stop-opacity="0.12"/>
+        <stop offset="88%" stop-color="#e8a45c" stop-opacity="0.03"/>
+        <stop offset="100%" stop-color="#e8a45c" stop-opacity="0"/>
       </radialGradient>
       <linearGradient id="fh-pipe-${uid}" x1="0%" y1="100%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#ff6b2b"/>
-        <stop offset="45%" stop-color="#ffad4d"/>
-        <stop offset="80%" stop-color="#ffe5a3"/>
-        <stop offset="100%" stop-color="#f58634"/>
+        <stop offset="0%" stop-color="#d97a38"/>
+        <stop offset="50%" stop-color="#e8a056"/>
+        <stop offset="82%" stop-color="#f3c584"/>
+        <stop offset="100%" stop-color="#d9833f"/>
       </linearGradient>
       <linearGradient id="fh-veil-${uid}" x1="0.5" y1="1" x2="0.5" y2="0">
-        <stop offset="0%" stop-color="#ff9442" stop-opacity="0.34"/>
-        <stop offset="52%" stop-color="#ffbe6e" stop-opacity="0.14"/>
-        <stop offset="100%" stop-color="#ffe3a8" stop-opacity="0"/>
+        <stop offset="0%" stop-color="#e5964f" stop-opacity="0.14"/>
+        <stop offset="55%" stop-color="#ebb16e" stop-opacity="0.06"/>
+        <stop offset="100%" stop-color="#f5d29c" stop-opacity="0"/>
       </linearGradient>
       <radialGradient id="fh-mote-${uid}" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="#fff6d6" stop-opacity="0.95"/>
-        <stop offset="45%" stop-color="#ffa54c" stop-opacity="0.55"/>
-        <stop offset="100%" stop-color="#ff7a2e" stop-opacity="0"/>
+        <stop offset="0%" stop-color="#fde8bc" stop-opacity="0.68"/>
+        <stop offset="50%" stop-color="#e89b4e" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#d97a38" stop-opacity="0"/>
       </radialGradient>
       <filter id="fh-blur-${uid}" x="-18%" y="-30%" width="136%" height="160%">
-        <feGaussianBlur stdDeviation="2.4"/>
+        <feGaussianBlur stdDeviation="2.6"/>
       </filter>` : ""}
       <linearGradient id="fadebot-${uid}" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#0f1219" stop-opacity="0"/>
@@ -117160,14 +117160,14 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat =
     <!-- Reflective Perspective Floor + Skirting Board -->
     <polygon points="0,106 320,106 320,148 0,148" fill="url(#floor-${uid})"/>
     ${hasFloorHeat ? `
-    <!-- Fluid Hydronic Underfloor Radiant Heating (breathing thermal pool + liquid light loop embedded in perspective floor) -->
+    <!-- Understated Full-Width Hydronic Underfloor Radiant Heating -->
     <g class="sc-fh">
-      <polygon class="sc-fh-pool" points="14,107 306,107 320,148 0,148" fill="url(#fh-pool-${uid})"/>
-      <ellipse class="sc-fh-aura" cx="160" cy="128" rx="116" ry="19" fill="url(#fh-pool-${uid})" filter="url(#fh-blur-${uid})"/>
-      <path class="sc-fh-bloom" d="M54,139 L266,139 Q276,134.5 262,130 L70,130 Q60,125.5 74,121 L246,121 Q256,117 242,113.5 L86,113.5" filter="url(#fh-blur-${uid})"/>
-      <path class="sc-fh-coil" d="M54,139 L266,139 Q276,134.5 262,130 L70,130 Q60,125.5 74,121 L246,121 Q256,117 242,113.5 L86,113.5"/>
-      <path class="sc-fh-flow f1" pathLength="100" stroke="url(#fh-pipe-${uid})" d="M54,139 L266,139 Q276,134.5 262,130 L70,130 Q60,125.5 74,121 L246,121 Q256,117 242,113.5 L86,113.5"/>
-      <path class="sc-fh-flow f2" pathLength="100" stroke="url(#fh-pipe-${uid})" d="M54,139 L266,139 Q276,134.5 262,130 L70,130 Q60,125.5 74,121 L246,121 Q256,117 242,113.5 L86,113.5"/>
+      <polygon class="sc-fh-pool" points="0,106 320,106 320,148 0,148" fill="url(#fh-pool-${uid})"/>
+      <ellipse class="sc-fh-aura" cx="160" cy="128" rx="156" ry="20" fill="url(#fh-pool-${uid})" filter="url(#fh-blur-${uid})"/>
+      <path class="sc-fh-bloom" d="M12,141 L308,141 Q314,136 302,131 L20,131 Q14,126 26,121.5 L294,121.5 Q300,117 288,113 L32,113" filter="url(#fh-blur-${uid})"/>
+      <path class="sc-fh-coil" d="M12,141 L308,141 Q314,136 302,131 L20,131 Q14,126 26,121.5 L294,121.5 Q300,117 288,113 L32,113"/>
+      <path class="sc-fh-flow f1" pathLength="100" stroke="url(#fh-pipe-${uid})" d="M12,141 L308,141 Q314,136 302,131 L20,131 Q14,126 26,121.5 L294,121.5 Q300,117 288,113 L32,113"/>
+      <path class="sc-fh-flow f2" pathLength="100" stroke="url(#fh-pipe-${uid})" d="M12,141 L308,141 Q314,136 302,131 L20,131 Q14,126 26,121.5 L294,121.5 Q300,117 288,113 L32,113"/>
     </g>` : ""}
     <rect x="0" y="102" width="320" height="4" class="sc-skirt"/>
     <line x1="0" y1="106" x2="320" y2="106" class="sc-line"/>
@@ -117243,19 +117243,17 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat =
     </g>
 
     <!-- Seamless Bottom Vignette into Card Surface -->
-    <rect x="0" y="${hasFloorHeat ? "134" : "120"}" width="320" height="${hasFloorHeat ? "14" : "28"}" fill="url(#fadebot-${uid})" pointer-events="none"/>
+    <rect x="0" y="${hasFloorHeat ? "128" : "120"}" width="320" height="${hasFloorHeat ? "20" : "28"}" fill="url(#fadebot-${uid})" pointer-events="none"/>
     ${hasFloorHeat ? `
-    <!-- Silky Radiant Heat Veils & Rising Warm Light Motes floating above the floor -->
+    <!-- Whisper-Soft Radiant Heat Veils & Subtle Rising Warm Motes across Full Floor Width -->
     <g class="sc-fh-air">
-      <path class="sc-fh-veil v1" fill="url(#fh-veil-${uid})" filter="url(#fh-blur-${uid})" d="M44,136 C86,108 134,124 174,98 C212,78 248,112 280,136 Z"/>
-      <path class="sc-fh-veil v2" fill="url(#fh-veil-${uid})" filter="url(#fh-blur-${uid})" d="M66,138 C106,102 158,120 200,94 C232,80 258,112 272,138 Z"/>
-      <circle class="sc-fh-mote m1" cx="78" cy="133" r="2.8" fill="url(#fh-mote-${uid})"/>
-      <circle class="sc-fh-mote m2" cx="112" cy="137" r="2.3" fill="url(#fh-mote-${uid})"/>
-      <circle class="sc-fh-mote m3" cx="144" cy="132" r="3.1" fill="url(#fh-mote-${uid})"/>
-      <circle class="sc-fh-mote m4" cx="178" cy="136" r="2.5" fill="url(#fh-mote-${uid})"/>
-      <circle class="sc-fh-mote m5" cx="210" cy="133" r="2.9" fill="url(#fh-mote-${uid})"/>
-      <circle class="sc-fh-mote m6" cx="242" cy="137" r="2.2" fill="url(#fh-mote-${uid})"/>
-      <circle class="sc-fh-mote m7" cx="160" cy="140" r="2.7" fill="url(#fh-mote-${uid})"/>
+      <path class="sc-fh-veil v1" fill="url(#fh-veil-${uid})" filter="url(#fh-blur-${uid})" d="M8,138 C64,114 128,128 182,106 C234,88 278,116 312,138 Z"/>
+      <path class="sc-fh-veil v2" fill="url(#fh-veil-${uid})" filter="url(#fh-blur-${uid})" d="M16,140 C82,110 156,126 218,104 C264,90 294,118 308,140 Z"/>
+      <circle class="sc-fh-mote m1" cx="44" cy="136" r="1.9" fill="url(#fh-mote-${uid})"/>
+      <circle class="sc-fh-mote m2" cx="102" cy="139" r="1.7" fill="url(#fh-mote-${uid})"/>
+      <circle class="sc-fh-mote m3" cx="160" cy="135" r="2.1" fill="url(#fh-mote-${uid})"/>
+      <circle class="sc-fh-mote m4" cx="218" cy="138" r="1.8" fill="url(#fh-mote-${uid})"/>
+      <circle class="sc-fh-mote m5" cx="276" cy="136" r="1.7" fill="url(#fh-mote-${uid})"/>
     </g>` : ""}
   </svg>`;
 }
@@ -118040,34 +118038,32 @@ var SHARED_SCENE_CSS = `
 .is-heating .sc-rad-wave.w4 { animation-delay: -1.35s; }
 .is-heating .sc-rad-wave.w5 { animation-delay: -1.8s; }
 
-/* Fluid Hydronic Underfloor Radiant Heating (liquid light loop + breathing thermal pool + silk veils + rising embers) */
+/* Understated Full-Width Fluid Underfloor Radiant Heating */
 .sc-fh-pool, .sc-fh-aura, .sc-fh-bloom, .sc-fh-coil, .sc-fh-flow, .sc-fh-veil, .sc-fh-mote {
   opacity: 0;
-  transition: opacity .75s ease;
+  transition: opacity .85s ease;
   pointer-events: none;
 }
 .sc-fh-pool, .sc-fh-aura, .sc-fh-veil, .sc-fh-mote { mix-blend-mode: screen; }
-.sc-fh-bloom { fill: none; stroke: rgba(255, 148, 66, 0.55); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
-.sc-fh-coil { fill: none; stroke: rgba(245, 152, 74, 0.34); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.sc-fh-bloom { fill: none; stroke: rgba(235, 148, 78, 0.28); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.sc-fh-coil { fill: none; stroke: rgba(229, 149, 85, 0.22); stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
 .sc-fh-flow { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.sc-fh-flow.f1 { stroke-width: 2.7; stroke-dasharray: 26 74; }
-.sc-fh-flow.f2 { stroke-width: 1.8; stroke-dasharray: 14 86; }
-.is-floor-heat .sc-fh-pool { opacity: calc(0.28 + var(--fh-power, 0.65) * 0.52); animation: scFhPoolBreathe 5.4s ease-in-out infinite; }
-.is-floor-heat .sc-fh-aura { opacity: calc(0.32 + var(--fh-power, 0.65) * 0.58); transform-box: fill-box; transform-origin: center; animation: scFhAuraTide 6.8s ease-in-out infinite; }
-.is-floor-heat .sc-fh-bloom { opacity: calc(0.24 + var(--fh-power, 0.65) * 0.42); animation: scFhPoolBreathe 4.6s ease-in-out infinite; }
-.is-floor-heat .sc-fh-coil { opacity: calc(0.38 + var(--fh-power, 0.65) * 0.42); }
-.is-floor-heat .sc-fh-flow.f1 { opacity: calc(0.55 + var(--fh-power, 0.65) * 0.45); animation: scFhLiquid 4.2s linear infinite; filter: drop-shadow(0 0 4px rgba(255, 165, 76, 0.72)); }
-.is-floor-heat .sc-fh-flow.f2 { opacity: calc(0.45 + var(--fh-power, 0.65) * 0.50); animation: scFhLiquid 4.2s linear -2.1s infinite; filter: drop-shadow(0 0 3px rgba(255, 224, 150, 0.85)); }
-.is-floor-heat .sc-fh-veil { opacity: calc(0.22 + var(--fh-power, 0.65) * 0.48); transform-box: fill-box; transform-origin: 50% 100%; }
-.is-floor-heat .sc-fh-veil.v1 { animation: scFhVeil 5.6s ease-in-out infinite; }
-.is-floor-heat .sc-fh-veil.v2 { animation: scFhVeil 7.2s ease-in-out -2.8s infinite reverse; }
-.is-floor-heat .sc-fh-mote { opacity: calc(0.35 + var(--fh-power, 0.65) * 0.65); animation: scFhMote 4.4s ease-in-out infinite; }
-.is-floor-heat .sc-fh-mote.m2 { animation-duration: 5.1s; animation-delay: -0.9s; }
-.is-floor-heat .sc-fh-mote.m3 { animation-duration: 3.9s; animation-delay: -1.7s; }
-.is-floor-heat .sc-fh-mote.m4 { animation-duration: 4.8s; animation-delay: -2.4s; }
-.is-floor-heat .sc-fh-mote.m5 { animation-duration: 4.2s; animation-delay: -3.1s; }
-.is-floor-heat .sc-fh-mote.m6 { animation-duration: 5.4s; animation-delay: -0.4s; }
-.is-floor-heat .sc-fh-mote.m7 { animation-duration: 4.6s; animation-delay: -2.0s; }
+.sc-fh-flow.f1 { stroke-width: 1.85; stroke-dasharray: 22 78; }
+.sc-fh-flow.f2 { stroke-width: 1.25; stroke-dasharray: 12 88; }
+.is-floor-heat .sc-fh-pool { opacity: calc(0.16 + var(--fh-power, 0.65) * 0.24); animation: scFhPoolBreathe 7.2s ease-in-out infinite; }
+.is-floor-heat .sc-fh-aura { opacity: calc(0.16 + var(--fh-power, 0.65) * 0.26); transform-box: fill-box; transform-origin: center; animation: scFhAuraTide 9.4s ease-in-out infinite; }
+.is-floor-heat .sc-fh-bloom { opacity: calc(0.10 + var(--fh-power, 0.65) * 0.16); animation: scFhPoolBreathe 6.8s ease-in-out infinite; }
+.is-floor-heat .sc-fh-coil { opacity: calc(0.18 + var(--fh-power, 0.65) * 0.20); }
+.is-floor-heat .sc-fh-flow.f1 { opacity: calc(0.24 + var(--fh-power, 0.65) * 0.28); animation: scFhLiquid 7.6s linear infinite; filter: drop-shadow(0 0 2.5px rgba(235, 152, 78, 0.45)); }
+.is-floor-heat .sc-fh-flow.f2 { opacity: calc(0.16 + var(--fh-power, 0.65) * 0.20); animation: scFhLiquid 7.6s linear -3.8s infinite; filter: drop-shadow(0 0 2px rgba(245, 200, 130, 0.45)); }
+.is-floor-heat .sc-fh-veil { opacity: calc(0.12 + var(--fh-power, 0.65) * 0.22); transform-box: fill-box; transform-origin: 50% 100%; }
+.is-floor-heat .sc-fh-veil.v1 { animation: scFhVeil 8.6s ease-in-out infinite; }
+.is-floor-heat .sc-fh-veil.v2 { animation: scFhVeil 10.8s ease-in-out -4.2s infinite reverse; }
+.is-floor-heat .sc-fh-mote { opacity: calc(0.16 + var(--fh-power, 0.65) * 0.26); animation: scFhMote 6.8s ease-in-out infinite; }
+.is-floor-heat .sc-fh-mote.m2 { animation-duration: 7.8s; animation-delay: -1.4s; }
+.is-floor-heat .sc-fh-mote.m3 { animation-duration: 6.4s; animation-delay: -2.9s; }
+.is-floor-heat .sc-fh-mote.m4 { animation-duration: 8.2s; animation-delay: -4.1s; }
+.is-floor-heat .sc-fh-mote.m5 { animation-duration: 7.2s; animation-delay: -5.3s; }
 
 /* Wall Heat Pump / AC Louver + Speed-Responsive Laminar Airflow */
 .sc-ac-body { stroke: rgba(255, 255, 255, 0.16); stroke-width: 0.85; }
