@@ -1414,11 +1414,18 @@ ${SHARED_SCENE_CSS}
   overflow-y: auto;
   overflow-x: hidden;
   overflow-anchor: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   padding: 20px 22px 28px;
   display: flex;
   flex-direction: column;
   gap: 18px;
   overscroll-behavior: contain;
+}
+.deck-body > * {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 .sec-title {
   display: flex;
@@ -1437,10 +1444,11 @@ ${SHARED_SCENE_CSS}
 
 /* Animated Thermal Flow Conduit Diagram */
 .panel {
+  flex: 0 0 auto;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
-  overflow: hidden;
+  overflow-x: clip;
   padding: 16px;
   border-radius: 20px;
   border: 1px solid var(--hair);
@@ -1718,7 +1726,7 @@ ${SHARED_SCENE_CSS}
   height: 112px;
   margin-top: 6px;
   overflow: hidden;
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   cursor: crosshair;
@@ -1731,7 +1739,7 @@ ${SHARED_SCENE_CSS}
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--hair);
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   cursor: crosshair;
@@ -1940,8 +1948,8 @@ ${SHARED_SCENE_CSS}
   :host([visible]) .deck { transform: translateY(0); }
   .drag-handle { display: flex; }
   .deck-top { padding: 0 14px 8px; }
-  .hero-stage { grid-template-columns: 1fr; gap: 8px; padding: 8px 14px 10px; touch-action: none; }
-  .hero-scene { width: min(100%, 280px); aspect-ratio: 320 / 148; height: auto; margin: 0 auto; border-radius: 14px; }
+  .hero-stage { grid-template-columns: 1fr; gap: 7px; padding: 6px 14px 8px; touch-action: none; }
+  .hero-scene { width: min(100%, 220px); aspect-ratio: 320 / 148; height: auto; margin: 0 auto; border-radius: 12px; }
   .hero-hud { gap: 7px; }
   .hero-title h2 { font-size: 19px; }
   .hero-insight { font-size: 11.5px; }
