@@ -1,12 +1,24 @@
-// HA Front Studio V2 Card — Unified, animated, single-instance responsive Bento
-// front page card with built-in Hero V2, live conditional & visibility engine,
-// weather-synced ambient lighting, and mobile quick-jump navigation.
+// HA Front Studio V2 Card (v2.0.0) — Complete, unified, redesigned front page
+// built from the ground up with bespoke animated V2 modules for BOTH iPhone and PC:
+//   - Cinematic Weather Hero V2 (WebGL clouds, 2D physics, SVG icons, PC+mobile menu button, 6h forecast, alerts, next)
+//   - Live Camera Hub V2 (3 auto-groups, 12 cameras, <ha-camera-stream>, AI detection glow, iPhone tabs)
+//   - Live Vitals Cockpit V2 (3-phase power, price, district heating, spinning ventilation, pool waves, pet meals, security, power save, settings)
+//   - Family Avatars V2 (animated SVG battery rings, live location & Waze travel time)
+//   - EV Cockpit V2 (animated charging cable power pulses + 5 direct 1-tap controls)
+//   - Interactive Electricity Price & EV Charge Plan V2 (24/48h bars, rising EV bolts, cheap bubbles, power-save bands)
+//   - Home Overview V2 (Monthly Elec/Heat/Water + CO2/NVR, 12 Living Room tiles, 7-Calendar Family Timeline)
+// All native conditionals & visibility rules evaluated live with zero duplicate card instances.
 
 import "./ha-front-hero-v2-card.js";
 import { collectConditionEntities, evalConditions } from "./conditions.js";
+import { CameraHubV2Controller } from "./module-cameras.js";
+import { VitalsRowV2Controller } from "./module-vitals.js";
+import { FamilyV2Controller, EvCockpitV2Controller } from "./module-family-ev.js";
+import { EnergyPriceV2Controller } from "./module-energy-price.js";
+import { ConsumptionV2Controller, RoomsV2Controller, CalendarV2Controller } from "./module-home-overview.js";
 import { STUDIO_V2_CSS } from "./studio-styles.js";
 
-const STUDIO_VERSION = "1.0.0";
+const STUDIO_VERSION = "2.0.0";
 
 const esc = (v) =>
   String(v ?? "")
@@ -16,29 +28,6 @@ const esc = (v) =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
-async function createChildCard(cardConfig) {
-  if (!cardConfig || typeof cardConfig !== "object") return null;
-  if (typeof window.loadCardHelpers === "function") {
-    try {
-      const helpers = await window.loadCardHelpers();
-      const el = await helpers.createCardElement(cardConfig);
-      return el;
-    } catch (err) {
-      console.warn("ha-front-studio-v2-card: loadCardHelpers fallback", cardConfig.type, err);
-    }
-  }
-  const type = String(cardConfig.type || "");
-  if (type.startsWith("custom:")) {
-    const tag = type.slice(7);
-    const el = document.createElement(tag);
-    if (typeof el.setConfig === "function") el.setConfig(cardConfig);
-    return el;
-  }
-  const el = document.createElement(`hui-${type}-card`);
-  if (typeof el.setConfig === "function") el.setConfig(cardConfig);
-  return el;
-}
-
 class HaFrontStudioV2Card extends HTMLElement {
   constructor() {
     super();
@@ -46,11 +35,9 @@ class HaFrontStudioV2Card extends HTMLElement {
     this._config = null;
     this._hass = null;
     this._built = false;
-    this._buildSeq = 0;
     this._heroEl = null;
-    this._sections = []; // [{ id, cfg, secEl, jumpEl, bodyEl, slots: [{ el, conditions, wrapEl }] }]
+    this._panels = []; // [{ id, cfg, el, jumpEl, ctrl, conditions, hidden }]
     this._condEntities = new Set();
-    this._condSig = "";
     this._onTheme = (e) => {
       const accent = e?.detail?.accent;
       if (accent) this.style.setProperty("--v2-shell-accent", accent);
@@ -66,31 +53,31 @@ class HaFrontStudioV2Card extends HTMLElement {
         sun_entity: "sun.sun",
         desktop_sidebar: "drawer",
       },
-      sections: [],
+      modules: [],
     };
   }
 
   getCardSize() {
-    return 12;
+    return 14;
   }
 
   getGridOptions() {
-    return { rows: 12, columns: 12, min_columns: 6 };
+    return { rows: 14, columns: 12, min_columns: 6 };
   }
 
   setConfig(config) {
     if (!config || typeof config !== "object") throw new Error("Ugyldig konfiguration til ha-front-studio-v2-card");
     this._config = {
-      columns_left: "minmax(0, 0.94fr)",
-      columns_right: "minmax(440px, 1.06fr)",
+      columns_left: "minmax(0, 1.02fr)",
+      columns_right: "minmax(0, 0.98fr)",
       gap: "12px",
       ambient_glow: true,
       mobile_jump_bar: true,
       hero: null,
-      sections: [],
+      modules: [],
       ...config,
     };
-    this._collectAllConditionEntities();
+    this._collectConditionEntities();
     this._build();
   }
 
@@ -110,49 +97,34 @@ class HaFrontStudioV2Card extends HTMLElement {
     if (!this._built) return;
     if (this._heroEl) this._heroEl.hass = hass;
 
-    // Re-evaluate section & tile visibility only when a relevant entity changes (or first tick)
-    const condSig = this._computeCondSig(hass);
-    if (condSig !== this._condSig) {
-      this._condSig = condSig;
-      this._applyVisibility();
-    }
-
-    // Only push hass to currently visible child cards (saves CPU & stops hidden re-renders)
-    for (const sec of this._sections) {
-      if (sec.hidden) continue;
-      for (const slot of sec.slots) {
-        if (!slot.hidden && slot.el) slot.el.hass = hass;
+    for (const p of this._panels) {
+      const visible = evalConditions(hass, p.conditions);
+      let hasContent = true;
+      if (visible && p.ctrl) {
+        const res = p.ctrl.update(hass);
+        if (typeof res === "number" && res === 0) hasContent = false;
+      }
+      const show = visible && hasContent;
+      if (p.hidden !== !show) {
+        p.hidden = !show;
+        p.el.hidden = !show;
+        if (p.jumpEl) p.jumpEl.hidden = !show;
       }
     }
   }
 
-  _collectAllConditionEntities() {
+  _collectConditionEntities() {
     this._condEntities = new Set();
-    for (const sec of this._config?.sections || []) {
-      collectConditionEntities(sec.conditions || sec.visibility, this._condEntities);
-      const list = Array.isArray(sec.cards) ? sec.cards : sec.card ? [sec.card] : [];
-      for (const c of list) {
-        if (c?.type === "conditional") {
-          collectConditionEntities(c.conditions, this._condEntities);
-        } else {
-          collectConditionEntities(c?.visibility || c?.conditions, this._condEntities);
-        }
+    for (const m of this._config?.modules || []) {
+      collectConditionEntities(m.conditions || m.visibility, this._condEntities);
+      for (const t of m.tiles || []) {
+        collectConditionEntities(t.conditions || t.visibility, this._condEntities);
       }
     }
-  }
-
-  _computeCondSig(hass) {
-    if (!this._condEntities.size) return "static";
-    const states = hass?.states || {};
-    let out = "";
-    for (const id of this._condEntities) {
-      out += `${id}=${states[id]?.state ?? ""};`;
-    }
-    return out;
   }
 
   _syncNavbarSpace() {
-    const pad = this._config?.bottom_gap ? `${Number(this._config.bottom_gap)}px` : "96px";
+    const pad = this._config?.bottom_gap ? `${Number(this._config.bottom_gap)}px` : "102px";
     this.style.setProperty("--v2-bottom-pad", pad);
   }
 
@@ -162,14 +134,17 @@ class HaFrontStudioV2Card extends HTMLElement {
     window.dispatchEvent(new Event("location-changed"));
   }
 
-  async _build() {
-    const seq = ++this._buildSeq;
-    const cfg = this._config;
-    this._sections = [];
-    this._condSig = "";
+  _moreInfo(entityId) {
+    if (!entityId) return;
+    this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }));
+  }
 
-    this.style.setProperty("--v2-col-left", cfg.columns_left || "minmax(0, 0.94fr)");
-    this.style.setProperty("--v2-col-right", cfg.columns_right || "minmax(440px, 1.06fr)");
+  _build() {
+    const cfg = this._config;
+    this._panels = [];
+
+    this.style.setProperty("--v2-col-left", cfg.columns_left || "minmax(0, 1.02fr)");
+    this.style.setProperty("--v2-col-right", cfg.columns_right || "minmax(0, 0.98fr)");
     this.style.setProperty("--v2-gap", cfg.gap || "12px");
 
     this.shadowRoot.innerHTML = `
@@ -188,170 +163,91 @@ class HaFrontStudioV2Card extends HTMLElement {
     // 1. Mount Hero V2
     const heroSlot = this.shadowRoot.querySelector(".hero-slot");
     if (cfg.hero && heroSlot) {
-      const heroCfg = cfg.hero.type ? cfg.hero : { type: "custom:ha-front-hero-v2-card", ...cfg.hero };
-      const heroEl = await createChildCard(heroCfg);
-      if (seq !== this._buildSeq) return;
-      if (heroEl) {
-        this._heroEl = heroEl;
-        heroSlot.appendChild(heroEl);
-        if (this._hass) heroEl.hass = this._hass;
-      }
+      const heroEl = document.createElement("ha-front-hero-v2-card");
+      heroEl.setConfig(cfg.hero);
+      this._heroEl = heroEl;
+      heroSlot.appendChild(heroEl);
+      if (this._hass) heroEl.hass = this._hass;
     }
 
-    // 2. Build Bento Sections (single instance per card!)
+    // 2. Mount all bespoke V2 modules
     const colLeft = this.shadowRoot.querySelector(".col-left");
     const colRight = this.shadowRoot.querySelector(".col-right");
     const jumpBar = this.shadowRoot.querySelector(".jump-bar");
+    const onNav = (path) => this._navigate(path);
+    const onMore = (entityId) => this._moreInfo(entityId);
 
-    const sectionsCfg = Array.isArray(cfg.sections) ? cfg.sections : [];
-    let idx = 0;
+    const modules = Array.isArray(cfg.modules) ? cfg.modules : [];
+    modules.forEach((m, idx) => {
+      const col = m.column === "left" ? colLeft : colRight;
+      const mobileOrder = Number.isFinite(Number(m.mobile_order)) ? Number(m.mobile_order) : idx + 1;
 
-    for (const secCfg of sectionsCfg) {
-      if (seq !== this._buildSeq) return;
-      const id = secCfg.id || `sec-${idx}`;
-      const col = secCfg.column === "left" ? colLeft : colRight;
-      const mobileOrder = Number.isFinite(Number(secCfg.mobile_order)) ? Number(secCfg.mobile_order) : idx + 1;
-      const isStatusRow = secCfg.kind === "status-row";
+      const panel = document.createElement("section");
+      panel.className = "v2-panel";
+      panel.dataset.modId = m.id || `mod-${idx}`;
+      panel.style.setProperty("--v2-mobile-order", String(mobileOrder));
+      panel.style.setProperty("--v2-stagger", `${Math.min(420, (idx + 1) * 50)}ms`);
 
-      const secEl = document.createElement("section");
-      secEl.className = `bento-sec${secCfg.fill_height ? " fill-height" : ""}${secCfg.frameless ? " frameless" : ""}`;
-      secEl.dataset.secId = id;
-      secEl.style.setProperty("--v2-mobile-order", String(mobileOrder));
-      secEl.style.setProperty("--v2-stagger", `${Math.min(360, (idx + 1) * 55)}ms`);
-
-      if (secCfg.label) {
+      if (m.label) {
         const head = document.createElement("div");
-        head.className = "sec-head";
+        head.className = "panel-head";
         head.innerHTML = `
-          <div class="sec-head-left">
-            ${secCfg.icon ? `<span class="sec-ic"><ha-icon icon="${esc(secCfg.icon)}"></ha-icon></span>` : ""}
-            <span class="sec-title">${esc(secCfg.label)}</span>
+          <div class="panel-head-l">
+            ${m.icon ? `<span class="panel-ic"><ha-icon icon="${esc(m.icon)}"></ha-icon></span>` : ""}
+            <span class="panel-title">${esc(m.label)}</span>
           </div>
           ${
-            secCfg.nav_path
-              ? `<button class="sec-nav" type="button"><span>${esc(secCfg.nav_label || "Åbn")}</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>`
+            m.nav_path
+              ? `<button class="panel-nav" type="button"><span>${esc(m.nav_label || "Åbn")}</span><ha-icon icon="mdi:chevron-right"></ha-icon></button>`
               : ""
           }
         `;
-        head.querySelector(".sec-nav")?.addEventListener("click", () => this._navigate(secCfg.nav_path));
-        secEl.appendChild(head);
+        head.querySelector(".panel-nav")?.addEventListener("click", () => onNav(m.nav_path));
+        panel.appendChild(head);
       }
 
-      const bodyEl = document.createElement("div");
-      bodyEl.className = `sec-body${isStatusRow ? " status-row" : ""}`;
-      secEl.appendChild(bodyEl);
-      col?.appendChild(secEl);
+      const body = document.createElement("div");
+      body.className = "panel-body";
+      panel.appendChild(body);
+      col?.appendChild(panel);
 
-      // Mobile jump chip
       let jumpEl = null;
-      if (jumpBar && cfg.mobile_jump_bar !== false && (secCfg.jump_label || secCfg.label)) {
+      if (jumpBar && cfg.mobile_jump_bar !== false && (m.jump_label || m.label)) {
         jumpEl = document.createElement("button");
         jumpEl.type = "button";
         jumpEl.className = "jump-chip";
-        jumpEl.innerHTML = `${secCfg.icon ? `<ha-icon icon="${esc(secCfg.icon)}"></ha-icon>` : ""}<span>${esc(secCfg.jump_label || secCfg.label)}</span>`;
-        jumpEl.addEventListener("click", () => {
-          secEl.scrollIntoView({ behavior: "smooth", block: "start" });
-        });
+        jumpEl.innerHTML = `${m.icon ? `<ha-icon icon="${esc(m.icon)}"></ha-icon>` : ""}<span>${esc(m.jump_label || m.label)}</span>`;
+        jumpEl.addEventListener("click", () => panel.scrollIntoView({ behavior: "smooth", block: "start" }));
         jumpBar.appendChild(jumpEl);
       }
 
-      // Instantiate child cards inside this section
-      const rawCards = Array.isArray(secCfg.cards) ? secCfg.cards : secCfg.card ? [secCfg.card] : [];
-      const slots = [];
+      let ctrl = null;
+      const kind = m.kind;
+      if (kind === "cameras") ctrl = new CameraHubV2Controller(body, m.config, onNav);
+      else if (kind === "vitals") ctrl = new VitalsRowV2Controller(body, m.tiles, m.max_columns || 4, onNav, onMore);
+      else if (kind === "family") ctrl = new FamilyV2Controller(body, m.config, onNav, onMore);
+      else if (kind === "ev") ctrl = new EvCockpitV2Controller(body, m.config, onNav);
+      else if (kind === "electricity_price") ctrl = new EnergyPriceV2Controller(body, m.config, onNav);
+      else if (kind === "consumption") ctrl = new ConsumptionV2Controller(body, m.config, onNav);
+      else if (kind === "rooms") ctrl = new RoomsV2Controller(body, m.config, onNav, onMore);
+      else if (kind === "calendar") ctrl = new CalendarV2Controller(body, m.config, onNav);
 
-      for (const raw of rawCards) {
-        if (seq !== this._buildSeq) return;
-        let cardCfg = raw;
-        let cardConds = raw?.visibility || raw?.conditions || null;
+      ctrl?.mount();
 
-        // Unwrap native HA conditional cards seamlessly so our visibility & grid column engine controls them!
-        if (raw?.type === "conditional" && raw.card) {
-          cardCfg = raw.card;
-          cardConds = raw.conditions || null;
-        }
-
-        // Strip Lovelace-level `visibility` before passing to child card if needed? Keep it intact
-        // except when we manage visibility on the wrapper so status-row columns reflow cleanly.
-        const cleanCfg = { ...cardCfg };
-        if (isStatusRow && cleanCfg.visibility) delete cleanCfg.visibility;
-
-        const el = await createChildCard(cleanCfg);
-        if (seq !== this._buildSeq) return;
-        if (!el) continue;
-
-        const wrapEl = document.createElement("div");
-        wrapEl.className = isStatusRow ? "status-slot" : "card-slot";
-        wrapEl.appendChild(el);
-        bodyEl.appendChild(wrapEl);
-
-        slots.push({ el, wrapEl, conditions: cardConds, hidden: false });
-      }
-
-      this._sections.push({
-        id,
-        cfg: secCfg,
-        secEl,
+      this._panels.push({
+        id: m.id || `mod-${idx}`,
+        cfg: m,
+        el: panel,
         jumpEl,
-        bodyEl,
-        isStatusRow,
-        conditions: secCfg.conditions || secCfg.visibility || null,
-        slots,
+        ctrl,
+        conditions: m.conditions || m.visibility || null,
         hidden: false,
       });
-
-      idx++;
-    }
+    });
 
     this._built = true;
     this._syncNavbarSpace();
-    if (this._hass) {
-      this._condSig = this._computeCondSig(this._hass);
-      this._applyVisibility();
-      for (const sec of this._sections) {
-        if (sec.hidden) continue;
-        for (const slot of sec.slots) {
-          if (!slot.hidden && slot.el) slot.el.hass = this._hass;
-        }
-      }
-    }
-  }
-
-  _applyVisibility() {
-    const hass = this._hass;
-    for (const sec of this._sections) {
-      const secVisible = evalConditions(hass, sec.conditions);
-      let visibleSlots = 0;
-
-      for (const slot of sec.slots) {
-        const slotVisible = secVisible && evalConditions(hass, slot.conditions);
-        const changed = slot.hidden === slotVisible;
-        slot.hidden = !slotVisible;
-        slot.wrapEl.hidden = !slotVisible;
-        if (slotVisible) {
-          visibleSlots++;
-          if (changed && hass && slot.el) slot.el.hass = hass;
-        }
-      }
-
-      const finalVisible = secVisible && visibleSlots > 0;
-      sec.hidden = !finalVisible;
-      sec.secEl.hidden = !finalVisible;
-      if (sec.jumpEl) sec.jumpEl.hidden = !finalVisible;
-
-      if (sec.isStatusRow && finalVisible) {
-        const maxCols = Number(sec.cfg.max_columns) || 5;
-        const cols = Math.max(1, Math.min(maxCols, visibleSlots));
-        sec.bodyEl.style.setProperty("--v2-cols", String(cols));
-        let lastVisible = null;
-        for (const slot of sec.slots) {
-          slot.wrapEl.classList.remove("span-mobile");
-          if (!slot.hidden) lastVisible = slot;
-        }
-        if (lastVisible && visibleSlots % 2 === 1 && visibleSlots > 1) {
-          lastVisible.wrapEl.classList.add("span-mobile");
-        }
-      }
-    }
+    if (this._hass) this.hass = this._hass;
   }
 }
 
@@ -363,7 +259,7 @@ if (!window.customCards.some((c) => c.type === "ha-front-studio-v2-card")) {
   window.customCards.push({
     type: "ha-front-studio-v2-card",
     name: "HA Front Studio V2 Card",
-    description: "Samlet animeret Forside V2 Bento-kort med vejr-hero, menu-knap (mobil & PC) og indbygget conditional-motor",
+    description: "Komplet nydesignet, animeret Forside V2 til iPhone og PC med vejr-hero, live kameraer, vital-kort, familie, elbil, elprisgraf, forbrug, rum og kalender",
     preview: true,
   });
 }
