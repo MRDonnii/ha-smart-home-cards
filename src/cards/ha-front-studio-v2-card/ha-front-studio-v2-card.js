@@ -10,6 +10,8 @@
 // All native conditionals & visibility rules evaluated live with zero duplicate card instances.
 
 import "./ha-front-hero-v2-card.js";
+import "./v2-standalone-cards.js";
+import "./v2-viewport-layout-card.js";
 import { collectConditionEntities, evalConditions } from "./conditions.js";
 import { CameraHubV2Controller } from "./module-cameras.js";
 import { VitalsRowV2Controller } from "./module-vitals.js";

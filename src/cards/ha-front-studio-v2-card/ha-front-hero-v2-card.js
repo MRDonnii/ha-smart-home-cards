@@ -600,7 +600,7 @@ export class HaFrontHeroV2Card extends HTMLElement {
 
     this.shadowRoot.innerHTML = `
       <style>${HERO_V2_CSS}</style>
-      <ha-card class="hero-v2">
+      <ha-card class="hero-v2${this._config?.compact ? " is-compact" : ""}">
         <div class="sky-bg"></div>
         <canvas class="sky-clouds" aria-hidden="true"></canvas>
         <canvas class="sky-fx" aria-hidden="true"></canvas>

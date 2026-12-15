@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.517 */
+/* MRDonnii Smart Home Cards v0.5.518 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -56151,16 +56151,16 @@ ${LUX_KEYFRAMES}
         @media(max-width:700px){.utilities{grid-template-columns:1fr}.body{grid-template-columns:1fr}.card{padding:14px}}
         ${MARQUEE_CSS}
       </style><ha-card class="card${this.config.portrait_layout ? " portrait" : ""}">${this.config.show_header === false ? "" : `<header><h2><ha-icon icon="mdi:home-analytics"></ha-icon><span class="title"></span></h2><span class="health"></span></header>`}<div class="utilities"><section class="utility electricity"></section><section class="utility water"></section><section class="utility heat"></section><section class="utility car" hidden></section></div><div class="body"><a class="panel temperature-panel" href="${this._esc(this.config.rooms_navigation_path || "/hjem-overblik/cards")}"><h3>Temperaturer og setpunkter</h3><div class="rooms"></div></a><a class="panel agenda-panel" href="${this._esc(this.config.calendar_navigation_path || "/hjem-overblik/kalender")}"><h3>N\xE6ste i kalenderen</h3><div class="events"></div></a></div></ha-card>`;
-      const navigate = (path) => {
+      const navigate2 = (path) => {
         if (!path) return;
         history.pushState(null, "", path);
         window.dispatchEvent(new Event("location-changed"));
       };
       const barTap = (e) => e.pointerType && e.pointerType !== "mouse" && !!e.target.closest?.(".ubars");
-      this.shadowRoot.querySelector(".utility.electricity").onclick = (e) => barTap(e) || navigate(this.config.electricity_path);
-      this.shadowRoot.querySelector(".utility.water").onclick = (e) => barTap(e) || navigate(this.config.water_path);
-      this.shadowRoot.querySelector(".utility.heat").onclick = (e) => barTap(e) || navigate(this.config.heat_path);
-      this.shadowRoot.querySelector(".utility.car").onclick = (e) => barTap(e) || navigate(this.config.car_path);
+      this.shadowRoot.querySelector(".utility.electricity").onclick = (e) => barTap(e) || navigate2(this.config.electricity_path);
+      this.shadowRoot.querySelector(".utility.water").onclick = (e) => barTap(e) || navigate2(this.config.water_path);
+      this.shadowRoot.querySelector(".utility.heat").onclick = (e) => barTap(e) || navigate2(this.config.heat_path);
+      this.shadowRoot.querySelector(".utility.car").onclick = (e) => barTap(e) || navigate2(this.config.car_path);
       const roomsEl = this.shadowRoot.querySelector(".rooms");
       const openRoom = (e) => {
         if (roomsEl._vc) {
@@ -124226,6 +124226,133 @@ var HERO_V2_CSS = `
     .next-pill { width: 100%; }
   }
 
+  /* ==================== COMPACT ZERO-SCROLL HERO MODE ==================== */
+  ha-card.hero-v2.is-compact {
+    --v2-radius: 20px;
+  }
+  ha-card.hero-v2.is-compact .hero-inner {
+    padding: 9px 14px 9px;
+    gap: 7px;
+  }
+  ha-card.hero-v2.is-compact .top-bar {
+    gap: 6px;
+  }
+  ha-card.hero-v2.is-compact .glass-btn {
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 10px;
+    font-size: 11.5px;
+    gap: 5px;
+  }
+  ha-card.hero-v2.is-compact .glass-btn ha-icon { --mdc-icon-size: 16px; }
+  ha-card.hero-v2.is-compact .pill {
+    height: 26px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+  ha-card.hero-v2.is-compact .hero-main {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+  }
+  ha-card.hero-v2.is-compact .greeting-line { display: none; }
+  ha-card.hero-v2.is-compact .clock-row { flex-direction: column; gap: 1px; align-items: flex-start; }
+  ha-card.hero-v2.is-compact .clock-time { font-size: 38px; line-height: 0.94; }
+  ha-card.hero-v2.is-compact .date-text { font-size: 11.5px; }
+
+  ha-card.hero-v2.is-compact .weather-zone {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 11px;
+    border-radius: 15px;
+  }
+  ha-card.hero-v2.is-compact .weather-top {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+  ha-card.hero-v2.is-compact .wx-icon-box { width: 42px; height: 42px; }
+  ha-card.hero-v2.is-compact .wx-temp { font-size: 28px; }
+  ha-card.hero-v2.is-compact .wx-unit { font-size: 12px; margin-top: 2px; }
+  ha-card.hero-v2.is-compact .wx-cond { font-size: 11.5px; margin-top: 1px; }
+  ha-card.hero-v2.is-compact .wx-feels { display: none; }
+  ha-card.hero-v2.is-compact .wx-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 4px 7px;
+    flex: 0 0 auto;
+  }
+  ha-card.hero-v2.is-compact .wx-metric {
+    padding: 3px 7px;
+    border-radius: 9px;
+    gap: 5px;
+  }
+  ha-card.hero-v2.is-compact .wx-metric-lbl { display: none; }
+  ha-card.hero-v2.is-compact .wx-metric-val { font-size: 11px; }
+  ha-card.hero-v2.is-compact .hours-strip {
+    border-top: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    padding-top: 0;
+    padding-left: 10px;
+    gap: 4px;
+  }
+  ha-card.hero-v2.is-compact .hour-cell { padding: 3px 5px; border-radius: 9px; gap: 1px; }
+  ha-card.hero-v2.is-compact .hour-t { font-size: 9px; }
+  ha-card.hero-v2.is-compact .hour-ic { width: 18px; height: 18px; }
+  ha-card.hero-v2.is-compact .hour-deg { font-size: 10.5px; }
+  ha-card.hero-v2.is-compact .hour-rain { display: none; }
+
+  ha-card.hero-v2.is-compact .hero-dock {
+    padding-top: 0;
+    gap: 6px;
+  }
+  ha-card.hero-v2.is-compact .alert-bar {
+    padding: 5px 10px;
+    border-radius: 12px;
+    gap: 8px;
+  }
+  ha-card.hero-v2.is-compact .alert-ic { width: 24px; height: 24px; border-radius: 8px; }
+  ha-card.hero-v2.is-compact .alert-ic ha-icon { --mdc-icon-size: 14px; }
+  ha-card.hero-v2.is-compact .alert-title { font-size: 11.5px; }
+  ha-card.hero-v2.is-compact .alert-sub { font-size: 10px; }
+  ha-card.hero-v2.is-compact .next-pill {
+    padding: 5px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+  }
+
+  /* Ultra-sleek iPhone compact hero (~106px total height!) */
+  @media (max-width: 680px) {
+    ha-card.hero-v2.is-compact { --v2-radius: 17px; }
+    ha-card.hero-v2.is-compact .hero-inner { padding: 8px 10px 8px; gap: 5px; }
+    ha-card.hero-v2.is-compact .glass-btn.menu-btn,
+    ha-card.hero-v2.is-compact .glass-btn.quick-btn { width: 30px; height: 30px; padding: 0; justify-content: center; }
+    ha-card.hero-v2.is-compact .glass-btn .btn-lbl { display: none; }
+    ha-card.hero-v2.is-compact .hero-main {
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 8px;
+    }
+    ha-card.hero-v2.is-compact .clock-time { font-size: 30px; }
+    ha-card.hero-v2.is-compact .date-text { font-size: 10px; }
+    ha-card.hero-v2.is-compact .weather-zone {
+      padding: 5px 8px;
+      border-radius: 12px;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+    ha-card.hero-v2.is-compact .wx-icon-box { width: 32px; height: 32px; }
+    ha-card.hero-v2.is-compact .wx-temp { font-size: 22px; }
+    ha-card.hero-v2.is-compact .wx-unit { font-size: 10px; }
+    ha-card.hero-v2.is-compact .wx-cond { font-size: 10px; }
+    ha-card.hero-v2.is-compact .wx-metrics { display: none; }
+    ha-card.hero-v2.is-compact .hours-strip { display: none !important; }
+    ha-card.hero-v2.is-compact .hero-dock { flex-wrap: nowrap; }
+    ha-card.hero-v2.is-compact .alert-bar { flex: 1 1 auto; min-width: 0; padding: 4px 8px; }
+    ha-card.hero-v2.is-compact .alert-sub { display: none; }
+    ha-card.hero-v2.is-compact .next-pill { width: auto; flex: 0 1 46%; padding: 4px 8px; font-size: 10px; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation: none !important;
@@ -124769,7 +124896,7 @@ var HaFrontHeroV2Card = class extends HTMLElement {
     ).join("");
     this.shadowRoot.innerHTML = `
       <style>${HERO_V2_CSS}</style>
-      <ha-card class="hero-v2">
+      <ha-card class="hero-v2${this._config?.compact ? " is-compact" : ""}">
         <div class="sky-bg"></div>
         <canvas class="sky-clouds" aria-hidden="true"></canvas>
         <canvas class="sky-fx" aria-hidden="true"></canvas>
@@ -125348,59 +125475,6 @@ if (!window.customCards.some((c2) => c2.type === "ha-front-hero-v2-card")) {
 }
 console.info(`%c HA FRONT HERO V2 %c v${HERO_VERSION} `, "color:#fff;background:#0ea5e9;font-weight:700", "color:#bae6fd;background:#0f172a");
 
-// src/cards/ha-front-studio-v2-card/conditions.js
-function matchValue(actual, expected) {
-  if (Array.isArray(expected)) return expected.map(String).includes(String(actual));
-  return String(actual) === String(expected);
-}
-function evalCondition(hass, cond2) {
-  if (!cond2 || typeof cond2 !== "object") return true;
-  const type = String(cond2.condition || "state").toLowerCase();
-  if (type === "and") {
-    const list = Array.isArray(cond2.conditions) ? cond2.conditions : [];
-    return list.every((c2) => evalCondition(hass, c2));
-  }
-  if (type === "or") {
-    const list = Array.isArray(cond2.conditions) ? cond2.conditions : [];
-    return list.some((c2) => evalCondition(hass, c2));
-  }
-  if (type === "not") {
-    const list = Array.isArray(cond2.conditions) ? cond2.conditions : [];
-    return !list.every((c2) => evalCondition(hass, c2));
-  }
-  const states = hass?.states || {};
-  const entityObj = cond2.entity ? states[cond2.entity] : void 0;
-  const state2 = entityObj?.state;
-  if (type === "numeric_state") {
-    const num18 = Number(state2);
-    if (!Number.isFinite(num18)) return false;
-    if (cond2.above !== void 0 && !(num18 > Number(cond2.above))) return false;
-    if (cond2.below !== void 0 && !(num18 < Number(cond2.below))) return false;
-    return true;
-  }
-  if (!cond2.entity) return true;
-  if (cond2.state !== void 0) {
-    return state2 !== void 0 && matchValue(state2, cond2.state);
-  }
-  if (cond2.state_not !== void 0) {
-    return state2 === void 0 || !matchValue(state2, cond2.state_not);
-  }
-  return true;
-}
-function evalConditions(hass, conditions) {
-  if (!Array.isArray(conditions) || !conditions.length) return true;
-  return conditions.every((c2) => evalCondition(hass, c2));
-}
-function collectConditionEntities(conditions, out = /* @__PURE__ */ new Set()) {
-  if (!Array.isArray(conditions)) return out;
-  for (const c2 of conditions) {
-    if (!c2 || typeof c2 !== "object") continue;
-    if (c2.entity) out.add(c2.entity);
-    if (Array.isArray(c2.conditions)) collectConditionEntities(c2.conditions, out);
-  }
-  return out;
-}
-
 // src/cards/ha-front-studio-v2-card/module-cameras.js
 var esc41 = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 var DETECT_META = [
@@ -125628,6 +125702,59 @@ var CameraHubV2Controller = class {
     });
   }
 };
+
+// src/cards/ha-front-studio-v2-card/conditions.js
+function matchValue(actual, expected) {
+  if (Array.isArray(expected)) return expected.map(String).includes(String(actual));
+  return String(actual) === String(expected);
+}
+function evalCondition(hass, cond2) {
+  if (!cond2 || typeof cond2 !== "object") return true;
+  const type = String(cond2.condition || "state").toLowerCase();
+  if (type === "and") {
+    const list = Array.isArray(cond2.conditions) ? cond2.conditions : [];
+    return list.every((c2) => evalCondition(hass, c2));
+  }
+  if (type === "or") {
+    const list = Array.isArray(cond2.conditions) ? cond2.conditions : [];
+    return list.some((c2) => evalCondition(hass, c2));
+  }
+  if (type === "not") {
+    const list = Array.isArray(cond2.conditions) ? cond2.conditions : [];
+    return !list.every((c2) => evalCondition(hass, c2));
+  }
+  const states = hass?.states || {};
+  const entityObj = cond2.entity ? states[cond2.entity] : void 0;
+  const state2 = entityObj?.state;
+  if (type === "numeric_state") {
+    const num18 = Number(state2);
+    if (!Number.isFinite(num18)) return false;
+    if (cond2.above !== void 0 && !(num18 > Number(cond2.above))) return false;
+    if (cond2.below !== void 0 && !(num18 < Number(cond2.below))) return false;
+    return true;
+  }
+  if (!cond2.entity) return true;
+  if (cond2.state !== void 0) {
+    return state2 !== void 0 && matchValue(state2, cond2.state);
+  }
+  if (cond2.state_not !== void 0) {
+    return state2 === void 0 || !matchValue(state2, cond2.state_not);
+  }
+  return true;
+}
+function evalConditions(hass, conditions) {
+  if (!Array.isArray(conditions) || !conditions.length) return true;
+  return conditions.every((c2) => evalCondition(hass, c2));
+}
+function collectConditionEntities(conditions, out = /* @__PURE__ */ new Set()) {
+  if (!Array.isArray(conditions)) return out;
+  for (const c2 of conditions) {
+    if (!c2 || typeof c2 !== "object") continue;
+    if (c2.entity) out.add(c2.entity);
+    if (Array.isArray(c2.conditions)) collectConditionEntities(c2.conditions, out);
+  }
+  return out;
+}
 
 // src/cards/ha-front-studio-v2-card/module-vitals.js
 var esc42 = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -126852,6 +126979,1008 @@ var CalendarV2Controller = class {
     }
   }
 };
+
+// src/cards/ha-front-studio-v2-card/v2-cards-styles.js
+var V2_CARD_BASE_CSS = `
+  :host {
+    display: block;
+    min-width: 0;
+    min-height: 0;
+    font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, system-ui, -apple-system, sans-serif));
+    --v2-accent: var(--v2-shell-accent, #38bdf8);
+    --v2-surface: rgba(13, 19, 32, 0.80);
+    --v2-surface-2: rgba(20, 29, 46, 0.78);
+    --v2-border: rgba(255, 255, 255, 0.10);
+    --v2-ink: rgba(248, 250, 252, 0.96);
+    --v2-ink-soft: rgba(226, 232, 240, 0.80);
+    --v2-ink-mute: rgba(148, 163, 184, 0.84);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  ha-card.v2-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    padding: 8px 9px;
+    border-radius: 18px;
+    background: var(--v2-surface);
+    border: 1px solid var(--v2-border);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(16px) saturate(135%);
+    -webkit-backdrop-filter: blur(16px) saturate(135%);
+    color: var(--v2-ink);
+    overflow: hidden;
+    gap: 6px;
+  }
+  ha-card.v2-card.frameless {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  @keyframes v2Pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.55; transform: scale(1.16); } }
+  @keyframes v2Spin { to { transform: rotate(360deg); } }
+  @keyframes v2Wave { 0%,100% { height: 4px; } 50% { height: 12px; } }
+  @keyframes evFlow { from { stroke-dashoffset: 28; } to { stroke-dashoffset: 0; } }
+  @keyframes epBoltRise {
+    0% { transform: translate(-50%, 3px) scale(0.7); opacity: 0; }
+    25% { opacity: 1; }
+    100% { transform: translate(-50%, -22px) scale(1.05); opacity: 0; }
+  }
+  @keyframes epBubbleRise {
+    0% { transform: translate(-50%, 0); opacity: 0; }
+    25% { opacity: 0.85; }
+    100% { transform: translate(-50%, -18px); opacity: 0; }
+  }
+`;
+var V2_CAMERA_CSS = `
+  ${V2_CARD_BASE_CSS}
+  .cam-v2-wrap { display: flex; flex-direction: column; gap: 5px; height: 100%; }
+  .cam-mob-tabs { display: none; }
+  .cam-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    height: 100%;
+  }
+  .cam-tile { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .cam-viewport {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    border-radius: 13px;
+    overflow: hidden;
+    background: #070b14;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    cursor: pointer;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .cam-tile.has-det .cam-viewport {
+    border-color: var(--det-col, #38bdf8);
+    box-shadow: 0 0 16px color-mix(in srgb, var(--det-col, #38bdf8) 38%, transparent);
+  }
+  .cam-stream-host, .cam-snap { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cam-stream-host { z-index: 2; }
+  .cam-snap { z-index: 1; }
+  .cam-grad {
+    position: absolute; inset: 0; z-index: 3; pointer-events: none;
+    background: linear-gradient(180deg, rgba(5,9,18,.42) 0%, transparent 38%, transparent 55%, rgba(5,9,18,.84) 100%);
+  }
+  .cam-top-row {
+    position: absolute; top: 5px; left: 5px; right: 5px; z-index: 4;
+    display: flex; align-items: center; justify-content: space-between; gap: 4px; pointer-events: none;
+  }
+  .cam-live-pill {
+    display: inline-flex; align-items: center; gap: 4px; padding: 1.5px 6px;
+    border-radius: 999px; background: rgba(8,12,22,.68); font-size: 8.5px; font-weight: 800; color: #fff;
+  }
+  .live-dot { width: 5px; height: 5px; border-radius: 999px; background: #ef4444; box-shadow: 0 0 6px #ef4444; animation: v2Pulse 1.8s infinite; }
+  .cam-det-pill {
+    display: inline-flex; align-items: center; gap: 3px; padding: 1.5px 6px;
+    border-radius: 999px; background: var(--det-col, #38bdf8); color: #fff; font-size: 9px; font-weight: 800;
+  }
+  .cam-det-pill ha-icon { --mdc-icon-size: 11px; }
+  .cam-bot-row {
+    position: absolute; left: 6px; right: 5px; bottom: 5px; z-index: 4;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 4px;
+  }
+  .cam-meta { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; }
+  .cam-grp { font-size: 8.5px; font-weight: 650; color: rgba(226,232,240,.72); text-transform: uppercase; letter-spacing: .04em; }
+  .cam-name { font-size: 11.5px; font-weight: 750; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cam-switch-btn {
+    width: 24px; height: 24px; border-radius: 8px; border: 1px solid rgba(255,255,255,.22);
+    background: rgba(10,16,28,.68); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: 0 0 auto;
+  }
+  .cam-switch-btn ha-icon { --mdc-icon-size: 13px; }
+  .cam-picker {
+    position: absolute; left: 4px; right: 4px; top: 4px; z-index: 8;
+    display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; border-radius: 11px;
+    background: rgba(7,11,20,.95); border: 1px solid rgba(255,255,255,.18); max-height: 120px; overflow: auto;
+  }
+  .cam-opt {
+    padding: 3px 7px; border-radius: 7px; border: 1px solid rgba(255,255,255,.12);
+    background: rgba(255,255,255,.06); color: var(--v2-ink-soft); font: inherit; font-size: 10px; font-weight: 650; cursor: pointer;
+  }
+  .cam-opt.active { background: rgba(56,189,248,.28); border-color: #38bdf8; color: #fff; }
+
+  @media (max-width: 640px) {
+    ha-card.v2-card { padding: 5px; border-radius: 15px; }
+    .cam-grid { gap: 4px; }
+    .cam-viewport { aspect-ratio: 4 / 3; border-radius: 10px; }
+    .cam-grp { display: none; }
+    .cam-name { font-size: 10px; }
+    .cam-live-pill { padding: 1px 4px; font-size: 7.5px; }
+    .cam-switch-btn { width: 20px; height: 20px; border-radius: 6px; }
+    .cam-switch-btn ha-icon { --mdc-icon-size: 11px; }
+  }
+`;
+var V2_VITALS_CSS = `
+  ${V2_CARD_BASE_CSS}
+  .vitals-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--v-cols, 4), minmax(0, 1fr));
+    gap: 6px;
+    height: 100%;
+  }
+  .vital-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2px;
+    padding: 8px 9px 7px;
+    border-radius: 15px;
+    border: 1px solid var(--v2-border);
+    background: var(--v2-surface);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: var(--v2-ink);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    min-width: 0;
+    overflow: hidden;
+    transition: transform 0.16s ease, border-color 0.2s ease;
+    --vt-col: #38bdf8;
+  }
+  .vital-tile::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(85% 75% at 100% 0%, color-mix(in srgb, var(--vt-col) 16%, transparent), transparent 68%);
+  }
+  .vital-tile:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--vt-col) 48%, rgba(255,255,255,.16)); }
+  .vital-tile.tone-ok { --vt-col: #34d399; }
+  .vital-tile.tone-info { --vt-col: #38bdf8; }
+  .vital-tile.tone-warn { --vt-col: #f59e0b; }
+  .vital-tile.tone-err { --vt-col: #ef4444; border-color: rgba(239,68,68,.45); }
+  .vital-tile.tone-accent { --vt-col: #22d3ee; }
+  .vital-tile.tone-purple { --vt-col: #c084fc; }
+
+  .vt-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  .vt-ic {
+    width: 22px; height: 22px; border-radius: 7px; flex: 0 0 auto;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--vt-col) 20%, rgba(255,255,255,.04)); color: var(--vt-col);
+  }
+  .vt-ic ha-icon { --mdc-icon-size: 14px; }
+  .vt-name { font-size: 11px; font-weight: 700; color: var(--v2-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+  .vt-vis { flex: 0 0 auto; display: inline-flex; align-items: center; }
+  .vt-val { font-size: 15px; font-weight: 850; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vt-sub { font-size: 10px; font-weight: 550; color: var(--v2-ink-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .v-phases { display: inline-flex; align-items: flex-end; gap: 2px; height: 15px; }
+  .v-pbar { width: 3.5px; height: 100%; border-radius: 2px; background: rgba(255,255,255,.12); display: flex; align-items: flex-end; overflow: hidden; }
+  .v-pbar i { display: block; width: 100%; border-radius: 2px; }
+  .v-bar { width: 20px; height: 4px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .v-bar i { display: block; height: 100%; border-radius: 999px; background: var(--vt-col); }
+  .v-fan { display: inline-flex; color: var(--vt-col); }
+  .v-fan ha-icon { --mdc-icon-size: 15px; }
+  .v-fan.spin ha-icon { animation: v2Spin var(--fan-dur, 2s) linear infinite; }
+  .v-meals { display: inline-flex; gap: 3px; }
+  .v-meals i { width: 6px; height: 6px; border-radius: 999px; background: rgba(255,255,255,.22); }
+  .v-meals i.m-done { background: #34d399; box-shadow: 0 0 6px rgba(52,211,153,.8); }
+  .v-meals i.m-warn { background: #f59e0b; }
+  .v-wave { display: inline-flex; gap: 2px; align-items: center; height: 12px; }
+  .v-wave span { width: 3.5px; height: 6px; border-radius: 999px; background: #38bdf8; opacity: .45; }
+  .v-wave.on span { opacity: 1; animation: v2Wave 1.2s ease-in-out infinite; }
+  .v-wave.on span:nth-child(2) { animation-delay: .35s; }
+
+  /* Keep 1 sleek single row on iPhone too (zero vertical bloat!) */
+  @media (max-width: 640px) {
+    .vitals-grid { gap: 4px; }
+    .vital-tile { padding: 6px 6px 5px; border-radius: 13px; gap: 1px; }
+    .vt-ic { width: 18px; height: 18px; border-radius: 6px; }
+    .vt-ic ha-icon { --mdc-icon-size: 12px; }
+    .vt-name { font-size: 9.5px; }
+    .vt-vis { display: none; }
+    .vt-val { font-size: 12.5px; }
+    .vt-sub { font-size: 8.5px; }
+  }
+`;
+var V2_FAMILY_CSS = `
+  ${V2_CARD_BASE_CSS}
+  .fam-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .fam-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 15px;
+    border: 1px solid var(--v2-border);
+    background: var(--v2-surface);
+    box-shadow: 0 6px 18px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.08);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: var(--v2-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+    transition: transform 0.16s ease, border-color 0.2s ease;
+  }
+  .fam-card:hover { transform: translateY(-1px); border-color: rgba(255,255,255,.22); }
+  .fam-card.is-home { border-color: rgba(52,211,153,.26); }
+  .fam-av-wrap { position: relative; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+  .fam-ring { position: absolute; inset: 0; width: 42px; height: 42px; transform: rotate(-90deg); }
+  .fam-ring-bg { fill: none; stroke: rgba(255,255,255,.12); stroke-width: 3.4; }
+  .fam-ring-fg { fill: none; stroke: #34d399; stroke-width: 3.4; stroke-linecap: round; transition: stroke-dashoffset .5s ease; }
+  .fam-av { width: 32px; height: 32px; border-radius: 999px; overflow: hidden; background: #1e293b; display: flex; align-items: center; justify-content: center; }
+  .fam-img { width: 100%; height: 100%; object-fit: cover; }
+  .fam-init { font-size: 13px; font-weight: 800; color: #e2e8f0; }
+  .fam-bat-pill {
+    position: absolute; bottom: -4px; padding: 0.5px 4px; border-radius: 999px;
+    background: #0b1120; border: 1px solid rgba(255,255,255,.16); font-size: 8.5px; font-weight: 800; font-variant-numeric: tabular-nums;
+  }
+  .fam-info { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.15; }
+  .fam-name { font-size: 12px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fam-loc { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 650; color: var(--v2-ink-soft); min-width: 0; }
+  .fam-loc-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fam-dot { width: 5.5px; height: 5.5px; border-radius: 999px; background: #60a5fa; flex: 0 0 auto; }
+  .fam-card.is-home .fam-dot { background: #34d399; box-shadow: 0 0 6px rgba(52,211,153,.85); }
+  .fam-meta { font-size: 9.5px; color: var(--v2-ink-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  @media (max-width: 640px) {
+    .fam-grid { gap: 4px; }
+    .fam-card { flex-direction: column; align-items: center; text-align: center; padding: 6px 4px 5px; gap: 3px; border-radius: 13px; }
+    .fam-av-wrap { width: 36px; height: 36px; }
+    .fam-ring { width: 36px; height: 36px; }
+    .fam-av { width: 27px; height: 27px; }
+    .fam-info { align-items: center; width: 100%; }
+    .fam-name { font-size: 10.5px; }
+    .fam-loc { font-size: 9px; justify-content: center; }
+    .fam-meta { display: none; }
+  }
+`;
+var V2_EV_CSS = `
+  ${V2_CARD_BASE_CSS}
+  .ev-v2 {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 9px 11px;
+    border-radius: 16px;
+    background: linear-gradient(145deg, rgba(16, 25, 42, 0.90), rgba(11, 17, 30, 0.90));
+    border: 1px solid var(--v2-border);
+    box-shadow: 0 8px 22px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .ev-v2.is-charging { border-color: rgba(56,189,248,.48); box-shadow: 0 0 24px rgba(56,189,248,.14); }
+  .ev-top { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(130px, 0.9fr); align-items: center; gap: 8px; cursor: pointer; }
+  .ev-left { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .ev-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ev-name { font-size: 13px; font-weight: 800; }
+  .ev-state-pill { padding: 1.5px 7px; border-radius: 999px; font-size: 9.5px; font-weight: 750; background: rgba(255,255,255,.08); color: var(--v2-ink-soft); }
+  .ev-v2.is-charging .ev-state-pill { background: rgba(56,189,248,.22); color: #7dd3fc; border: 1px solid rgba(56,189,248,.4); }
+  .ev-soc-row { display: flex; align-items: baseline; gap: 8px; }
+  .ev-soc { font-size: 24px; font-weight: 850; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .ev-range { font-size: 11.5px; font-weight: 700; color: var(--v2-ink-mute); font-variant-numeric: tabular-nums; }
+  .ev-bat-bar { height: 5px; border-radius: 999px; background: rgba(255,255,255,.10); overflow: hidden; }
+  .ev-bat-fill { height: 100%; border-radius: 999px; transition: width .5s ease; }
+  .ev-sub-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: var(--v2-ink-mute); }
+  .ev-sub-2 { color: #7dd3fc; font-weight: 700; }
+  .ev-scene { display: flex; align-items: center; justify-content: center; }
+  .ev-svg { width: 100%; max-width: 175px; height: auto; display: block; overflow: visible; }
+  .ev-cable-flow { opacity: 0; }
+  .ev-port-glow { opacity: 0.15; }
+  .ev-v2.is-plugged .ev-port-glow { opacity: 0.85; }
+  .ev-v2.is-charging .ev-cable-flow { opacity: 1; animation: evFlow 1.1s linear infinite; filter: drop-shadow(0 0 6px #38bdf8); }
+  .ev-v2.is-charging .ev-port-glow { opacity: 1; animation: v2Pulse 1.4s ease-in-out infinite; }
+  .ev-actions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  .ev-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 5px 4px; border-radius: 10px; border: 1px solid rgba(255,255,255,.09);
+    background: rgba(255,255,255,.04); color: var(--v2-ink-soft); font: inherit; font-size: 10px; font-weight: 650; cursor: pointer;
+  }
+  .ev-btn ha-icon { --mdc-icon-size: 14px; }
+  .ev-btn:hover { background: rgba(255,255,255,.12); color: #fff; }
+  .ev-btn.active { background: rgba(56,189,248,.22); border-color: rgba(56,189,248,.5); color: #bae6fd; }
+
+  @media (max-width: 640px) {
+    .ev-v2 { padding: 7px 9px; gap: 5px; border-radius: 14px; }
+    .ev-top { grid-template-columns: minmax(0, 1fr) 110px; }
+    .ev-soc { font-size: 21px; }
+    .ev-btn { padding: 4px 2px; font-size: 9px; gap: 2px; }
+    .ev-btn ha-icon { --mdc-icon-size: 13px; }
+  }
+`;
+var V2_PRICE_CSS = `
+  ${V2_CARD_BASE_CSS}
+  .ep-v2 { display: flex; flex-direction: column; gap: 6px; height: 100%; min-height: 0; }
+  .ep-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .ep-now-block { cursor: pointer; }
+  .ep-now-row { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; }
+  .ep-now-val { font-size: 21px; font-weight: 850; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .ep-now-unit { font-size: 11px; font-weight: 700; color: var(--v2-ink-mute); }
+  .ep-lvl-pill {
+    padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 750;
+    background: color-mix(in srgb, var(--ep-col, #38bdf8) 20%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ep-col, #38bdf8) 48%, transparent); color: var(--ep-col, #38bdf8);
+  }
+  .ep-sub-line { font-size: 10px; color: var(--v2-ink-mute); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .ep-day-tabs { display: inline-flex; padding: 2px; border-radius: 10px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.09); }
+  .ep-tab { padding: 3px 9px; border-radius: 8px; border: 0; background: transparent; color: var(--v2-ink-mute); font: inherit; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+  .ep-tab.active { background: rgba(56,189,248,.24); color: #fff; }
+  .ep-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .ep-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2.5px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 650; border: 1px solid rgba(255,255,255,.10); }
+  .ep-chip ha-icon { --mdc-icon-size: 13px; }
+  .ep-cheap-chip { color: #86efac; border-color: rgba(34,197,94,.30); background: rgba(34,197,94,.12); }
+  .ep-ev-chip { color: #bae6fd; border-color: rgba(56,189,248,.35); background: rgba(56,189,248,.14); }
+  .ep-ev-chip.charging { color: #fde047; border-color: rgba(250,204,21,.5); background: rgba(250,204,21,.16); }
+  .ep-inspect { padding: 4px 8px; border-radius: 8px; background: rgba(15,23,42,.88); border: 1px solid rgba(255,255,255,.14); font-size: 10.5px; color: var(--v2-ink-soft); }
+
+  .ep-chart-wrap { display: flex; flex-direction: column; gap: 3px; flex: 1 1 0; min-height: 76px; }
+  .ep-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2.5px; flex: 1 1 0; min-height: 64px; align-items: end; padding: 12px 1px 0; }
+  .ep-bar-col { display: flex; flex-direction: column; align-items: center; height: 100%; gap: 2px; cursor: pointer; }
+  .ep-bar-track { position: relative; width: 100%; flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+  .ep-bar-fill { position: relative; width: 100%; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, var(--bar-col, #38bdf8), color-mix(in srgb, var(--bar-col, #38bdf8) 55%, #0f172a)); transition: height .4s ease; }
+  .ep-bar-col.is-past .ep-bar-fill { opacity: .36; }
+  .ep-bar-col.is-now .ep-bar-fill { box-shadow: 0 0 12px color-mix(in srgb, var(--bar-col, #38bdf8) 70%, transparent); outline: 1.5px solid #fff; }
+  .ep-bar-col.selected .ep-bar-fill { filter: brightness(1.3); }
+  .ep-now-dot { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); width: 5px; height: 5px; border-radius: 999px; background: #fff; box-shadow: 0 0 8px #fff; animation: v2Pulse 1.6s infinite; }
+  .ep-save-band { width: 100%; height: 2.5px; border-radius: 999px; background: transparent; }
+  .ep-bar-col.is-save .ep-save-band { background: #34d399; }
+  .ep-bolts { position: absolute; inset: -12px 0 0; pointer-events: none; }
+  .ep-bolts i { position: absolute; left: 50%; bottom: 20%; font-style: normal; font-size: 9px; color: #fef08a; text-shadow: 0 0 6px rgba(250,204,21,.95); animation: epBoltRise 1.7s ease-out infinite; }
+  .ep-bolts i.b2 { animation-delay: .85s; font-size: 8px; }
+  .ep-bubbles { position: absolute; inset: -6px 0 0; pointer-events: none; }
+  .ep-bubbles i { position: absolute; left: 50%; bottom: 18%; width: 3.5px; height: 3.5px; border-radius: 999px; background: rgba(134,239,172,.9); animation: epBubbleRise 2.4s ease-out infinite; }
+  .ep-bubbles i.u2 { animation-delay: 1.2s; left: 32%; }
+  .ep-axis { display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 650; color: var(--v2-ink-mute); font-variant-numeric: tabular-nums; }
+
+  @media (max-width: 640px) {
+    ha-card.v2-card { padding: 6px 8px; border-radius: 14px; }
+    .ep-v2 { gap: 4px; }
+    .ep-now-val { font-size: 18px; }
+    .ep-sub-line { display: none; }
+    .ep-chip { padding: 1.5px 6px; font-size: 9.5px; }
+    .ep-bars { padding-top: 8px; min-height: 50px; }
+  }
+`;
+var V2_OVERVIEW_CSS = `
+  ${V2_CARD_BASE_CSS}
+  .ov-wrap { display: flex; flex-direction: column; gap: 7px; height: 100%; min-height: 0; }
+  .cons-v2 { display: flex; flex-direction: column; gap: 5px; flex: 0 0 auto; }
+  .cons-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .cons-card {
+    display: flex; flex-direction: column; gap: 1px; padding: 7px 9px; border-radius: 13px;
+    border: 1px solid rgba(255,255,255,.08); background: var(--v2-surface-2); color: var(--v2-ink);
+    font: inherit; text-align: left; cursor: pointer; min-width: 0;
+  }
+  .cons-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  .cons-ic { width: 20px; height: 20px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+  .cons-ic ha-icon { --mdc-icon-size: 12.5px; }
+  .c-elec .cons-ic { background: rgba(56,189,248,.18); color: #38bdf8; }
+  .c-heat .cons-ic { background: rgba(249,115,22,.18); color: #fb923c; }
+  .c-water .cons-ic { background: rgba(34,211,238,.18); color: #22d3ee; }
+  .c-water.flowing { border-color: rgba(34,211,238,.5); }
+  .cons-lbl { font-size: 10px; font-weight: 650; color: var(--v2-ink-mute); }
+  .cons-val { font-size: 13.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .cons-cost { font-size: 10.5px; font-weight: 650; color: var(--v2-ink-soft); font-variant-numeric: tabular-nums; }
+  .water-flow-pill { margin-left: auto; padding: 1px 5px; border-radius: 999px; background: rgba(34,211,238,.25); color: #67e8f9; font-size: 8.5px; font-weight: 800; }
+  .cons-strip { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 9px; border-radius: 10px; background: rgba(255,255,255,.04); font-size: 10.5px; }
+  .strip-item { display: inline-flex; align-items: center; gap: 5px; color: var(--v2-ink-soft); }
+  .strip-item ha-icon { --mdc-icon-size: 13px; }
+  .strip-item.tone-ok ha-icon { color: #34d399; }
+  .strip-item.tone-warn ha-icon { color: #f59e0b; }
+  .strip-item.tone-err ha-icon { color: #ef4444; }
+
+  .rooms-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; flex: 0 0 auto; }
+  .rm-tile {
+    display: flex; flex-direction: column; gap: 1px; padding: 6px 7px; border-radius: 11px;
+    border: 1px solid rgba(255,255,255,.07); background: var(--v2-surface-2); color: var(--v2-ink);
+    font: inherit; text-align: left; cursor: pointer; min-width: 0;
+  }
+  .rm-tile.is-heat { border-color: rgba(249,115,22,.42); background: linear-gradient(155deg, rgba(249,115,22,.14), rgba(20,29,46,.85)); }
+  .rm-tile.is-cool { border-color: rgba(56,189,248,.42); }
+  .rm-tile.is-pres { box-shadow: inset 0 0 0 1px rgba(56,189,248,.32); }
+  .rm-top { display: flex; align-items: center; justify-content: space-between; gap: 3px; color: var(--v2-ink-mute); }
+  .rm-top ha-icon { --mdc-icon-size: 13px; }
+  .rm-tile.is-heat .rm-top ha-icon { color: #fb923c; }
+  .rm-dots { display: inline-flex; align-items: center; gap: 3px; }
+  .rm-pres { width: 5px; height: 5px; border-radius: 999px; background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
+  .rm-heat { width: 5px; height: 5px; border-radius: 999px; background: #fb923c; }
+  .rm-rob ha-icon { --mdc-icon-size: 11px; color: #34d399; }
+  .rm-temp { font-size: 14px; font-weight: 850; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .rm-name { font-size: 10px; font-weight: 700; color: var(--v2-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rm-hum { font-size: 9px; color: var(--v2-ink-mute); font-variant-numeric: tabular-nums; }
+
+  .cal-box { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .cal-v2 { display: flex; flex-direction: column; gap: 4px; cursor: pointer; overflow: hidden; }
+  .cal-empty { font-size: 11px; color: var(--v2-ink-mute); padding: 4px 2px; }
+  .cal-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); }
+  .cal-bar { width: 3px; height: 20px; border-radius: 999px; flex: 0 0 auto; }
+  .cal-when { display: flex; align-items: baseline; gap: 5px; min-width: 92px; }
+  .cal-day { font-size: 10.5px; font-weight: 750; color: var(--v2-ink); text-transform: capitalize; }
+  .cal-time { font-size: 9.5px; color: var(--v2-ink-mute); font-variant-numeric: tabular-nums; }
+  .cal-main { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex: 1; }
+  .cal-title { font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-src { font-size: 9.5px; color: var(--v2-ink-mute); white-space: nowrap; }
+
+  @media (max-width: 640px) {
+    .rooms-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+    .rm-tile { padding: 4px 5px; }
+    .rm-temp { font-size: 12px; }
+    .rm-name { font-size: 8.5px; }
+    .rm-hum { display: none; }
+  }
+`;
+
+// src/cards/ha-front-studio-v2-card/v2-standalone-cards.js
+function navigate(path) {
+  if (!path) return;
+  history.pushState(null, "", path);
+  window.dispatchEvent(new Event("location-changed"));
+}
+function moreInfo(el, entityId2) {
+  if (!entityId2) return;
+  el.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: entityId2 }, bubbles: true, composed: true }));
+}
+var HaV2HeroCard = class extends HaFrontHeroV2Card {
+  setConfig(config) {
+    super.setConfig({ compact: true, ...config });
+  }
+};
+var HaV2CameraCard = class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._ctrl = null;
+    this._hass = null;
+  }
+  setConfig(config) {
+    this._config = config || {};
+    this.shadowRoot.innerHTML = `<style>${V2_CAMERA_CSS}</style><ha-card class="v2-card"><div class="mount"></div></ha-card>`;
+    this._ctrl = new CameraHubV2Controller(this.shadowRoot.querySelector(".mount"), this._config, navigate);
+    this._ctrl.mount();
+    if (this._hass) this._ctrl.update(this._hass);
+  }
+  set hass(hass) {
+    this._hass = hass;
+    this._ctrl?.update(hass);
+  }
+  getCardSize() {
+    return 3;
+  }
+};
+var HaV2VitalsCard = class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._ctrl = null;
+    this._hass = null;
+  }
+  setConfig(config) {
+    this._config = config || {};
+    const tiles = Array.isArray(config?.tiles) ? config.tiles : Array.isArray(config?.cards) ? config.cards : [];
+    this.shadowRoot.innerHTML = `<style>${V2_VITALS_CSS}</style><div class="mount"></div>`;
+    this._ctrl = new VitalsRowV2Controller(
+      this.shadowRoot.querySelector(".mount"),
+      tiles,
+      config?.max_columns || 5,
+      navigate,
+      (id) => moreInfo(this, id)
+    );
+    this._ctrl.mount();
+    if (this._hass) this._ctrl.update(this._hass);
+  }
+  set hass(hass) {
+    this._hass = hass;
+    this._ctrl?.update(hass);
+  }
+  getCardSize() {
+    return 2;
+  }
+};
+var HaV2FamilyCard = class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._ctrl = null;
+    this._hass = null;
+  }
+  setConfig(config) {
+    this._config = config || {};
+    this.shadowRoot.innerHTML = `<style>${V2_FAMILY_CSS}</style><div class="mount"></div>`;
+    this._ctrl = new FamilyV2Controller(this.shadowRoot.querySelector(".mount"), this._config, navigate, (id) => moreInfo(this, id));
+    this._ctrl.mount();
+    if (this._hass) this._ctrl.update(this._hass);
+  }
+  set hass(hass) {
+    this._hass = hass;
+    this._ctrl?.update(hass);
+  }
+  getCardSize() {
+    return 2;
+  }
+};
+var HaV2EvCard = class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._ctrl = null;
+    this._hass = null;
+  }
+  setConfig(config) {
+    this._config = config || {};
+    this.shadowRoot.innerHTML = `<style>${V2_EV_CSS}</style><div class="mount"></div>`;
+    this._ctrl = new EvCockpitV2Controller(this.shadowRoot.querySelector(".mount"), this._config, navigate);
+    this._ctrl.mount();
+    if (this._hass) this._ctrl.update(this._hass);
+  }
+  set hass(hass) {
+    this._hass = hass;
+    this._ctrl?.update(hass);
+  }
+  getCardSize() {
+    return 2;
+  }
+};
+var HaV2PriceCard = class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._ctrl = null;
+    this._hass = null;
+  }
+  setConfig(config) {
+    this._config = config || {};
+    this.shadowRoot.innerHTML = `<style>${V2_PRICE_CSS}</style><ha-card class="v2-card"><div class="mount" style="height:100%"></div></ha-card>`;
+    this._ctrl = new EnergyPriceV2Controller(this.shadowRoot.querySelector(".mount"), this._config, navigate);
+    this._ctrl.mount();
+    if (this._hass) this._ctrl.update(this._hass);
+  }
+  set hass(hass) {
+    this._hass = hass;
+    this._ctrl?.update(hass);
+  }
+  getCardSize() {
+    return 3;
+  }
+};
+var HaV2OverviewCard = class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._cons = null;
+    this._rooms = null;
+    this._cal = null;
+    this._hass = null;
+  }
+  setConfig(config) {
+    this._config = config || {};
+    const mode = config?.mode || "all";
+    const showCons = mode === "all" || mode === "consumption" || mode === "consumption_rooms";
+    const showRooms = mode === "all" || mode === "rooms" || mode === "consumption_rooms";
+    const showCal = mode === "all" || mode === "calendar";
+    this.shadowRoot.innerHTML = `
+      <style>${V2_OVERVIEW_CSS}</style>
+      <ha-card class="v2-card">
+        <div class="ov-wrap">
+          ${showCons ? `<div class="ov-cons"></div>` : ""}
+          ${showRooms ? `<div class="ov-rooms"></div>` : ""}
+          ${showCal ? `<div class="cal-box"><div class="ov-cal"></div></div>` : ""}
+        </div>
+      </ha-card>
+    `;
+    this._cons = showCons ? new ConsumptionV2Controller(this.shadowRoot.querySelector(".ov-cons"), this._config, navigate) : null;
+    this._rooms = showRooms ? new RoomsV2Controller(this.shadowRoot.querySelector(".ov-rooms"), this._config, navigate, (id) => moreInfo(this, id)) : null;
+    this._cal = showCal ? new CalendarV2Controller(this.shadowRoot.querySelector(".ov-cal"), this._config, navigate) : null;
+    this._cons?.mount();
+    this._rooms?.mount();
+    this._cal?.mount();
+    if (this._hass) this.hass = this._hass;
+  }
+  set hass(hass) {
+    this._hass = hass;
+    this._cons?.update(hass);
+    this._rooms?.update(hass);
+    this._cal?.update(hass);
+  }
+  getCardSize() {
+    return 5;
+  }
+};
+var REGISTRY = [
+  ["ha-v2-hero-card", HaV2HeroCard, "HA V2 Hero Card", "Kompakt animeret vejr-hero m. menu-knap til PC og mobil"],
+  ["ha-v2-camera-card", HaV2CameraCard, "HA V2 Camera Card", "Live 3-kamera kort med AI-detektion og skifter"],
+  ["ha-v2-vitals-card", HaV2VitalsCard, "HA V2 Vitals Card", "Animerede status- og driftskort med live conditionals"],
+  ["ha-v2-family-card", HaV2FamilyCard, "HA V2 Family Card", "Familiekort med animerede SVG-batteriringe og Waze"],
+  ["ha-v2-ev-card", HaV2EvCard, "HA V2 EV Card", "Animeret elbil-cockpit med str\xF8mflow og 5 kontrolknapper"],
+  ["ha-v2-price-card", HaV2PriceCard, "HA V2 Price Card", "Interaktiv 24t elprisgraf med stigende lyn og ladeplan"],
+  ["ha-v2-overview-card", HaV2OverviewCard, "HA V2 Overview Card", "M\xE5nedsforbrug, 12 levende rum og 7-kalenders tidslinje"]
+];
+window.customCards = window.customCards || [];
+for (const [tag, Cls, name, description] of REGISTRY) {
+  if (!customElements.get(tag)) customElements.define(tag, Cls);
+  if (!window.customCards.some((c2) => c2.type === tag)) {
+    window.customCards.push({ type: tag, name, description, preview: true });
+  }
+}
+
+// src/cards/ha-front-studio-v2-card/v2-viewport-layout-card.js
+var LAYOUT_CSS = `
+  :host {
+    display: block;
+    position: relative;
+    width: 100%;
+    --v2-shell-accent: #38bdf8;
+    --v2-gap: 7px;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  .v2-aura {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(60% 40% at 15% 4%, color-mix(in srgb, var(--v2-shell-accent) 18%, transparent) 0%, transparent 72%),
+      radial-gradient(50% 35% at 88% 10%, color-mix(in srgb, var(--v2-shell-accent) 12%, transparent) 0%, transparent 74%);
+    transition: background 1.4s ease;
+  }
+
+  .v2-shell {
+    display: flex;
+    flex-direction: column;
+    gap: var(--v2-gap);
+    height: var(--v2-fit-h, calc(100dvh - 96px));
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .v2-header {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
+  /* Desktop 2-column zero-scroll cockpit */
+  .v2-desktop {
+    flex: 1 1 0;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: var(--v2-cols, minmax(0, 0.94fr) minmax(440px, 1.06fr));
+    gap: var(--v2-gap);
+    overflow: hidden;
+  }
+  .v2-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--v2-gap);
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .v2-slot {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+  .v2-slot.grow {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .v2-slot.grow > * {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  /* iPhone zero-scroll stack + bottom switcher dock */
+  .v2-mobile {
+    display: none;
+    flex: 1 1 0;
+    min-height: 0;
+    flex-direction: column;
+    gap: 5px;
+    overflow: hidden;
+  }
+  .v2-mob-top {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+  .v2-mob-dock {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow: hidden;
+  }
+  .v2-dock-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    flex: 0 0 auto;
+  }
+  .v2-dock-tab {
+    height: 26px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: rgba(13, 19, 32, 0.72);
+    color: rgba(203, 213, 225, 0.78);
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .v2-dock-tab.active {
+    background: color-mix(in srgb, var(--v2-shell-accent) 26%, rgba(15, 23, 42, 0.9));
+    border-color: color-mix(in srgb, var(--v2-shell-accent) 55%, rgba(255, 255, 255, 0.2));
+    color: #fff;
+  }
+  .v2-dock-body {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .v2-dock-pane {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .v2-dock-pane > * {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  @media (max-width: 1020px) {
+    :host { --v2-gap: 5px; }
+    .v2-desktop { display: none; }
+    .v2-mobile { display: flex; }
+  }
+`;
+async function createEl(cfg) {
+  if (!cfg || typeof cfg !== "object") return null;
+  if (typeof window.loadCardHelpers === "function") {
+    try {
+      const h = await window.loadCardHelpers();
+      return await h.createCardElement(cfg);
+    } catch (_) {
+    }
+  }
+  const t = String(cfg.type || "");
+  const tag = t.startsWith("custom:") ? t.slice(7) : `hui-${t}-card`;
+  const el = document.createElement(tag);
+  if (typeof el.setConfig === "function") el.setConfig(cfg);
+  return el;
+}
+var HaV2ViewportLayoutCard = class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = null;
+    this._hass = null;
+    this._buildSeq = 0;
+    this._headerItems = [];
+    this._desktopItems = [];
+    this._mobileItems = [];
+    this._dockItems = [];
+    this._dockTab = 0;
+    this._navEl = null;
+    this._onTheme = (e) => {
+      if (e?.detail?.accent) this.style.setProperty("--v2-shell-accent", e.detail.accent);
+    };
+    this._onResize = () => requestAnimationFrame(() => this._fitViewport());
+  }
+  setConfig(config) {
+    this._config = {
+      columns: "minmax(0, 0.94fr) minmax(440px, 1.06fr)",
+      bottom_gap: 96,
+      mobile_bottom_gap: 96,
+      header_cards: [],
+      left_cards: [],
+      right_cards: [],
+      mobile_cards: [],
+      mobile_dock_tabs: [],
+      ...config
+    };
+    this._build();
+  }
+  connectedCallback() {
+    this.shadowRoot?.addEventListener("front-v2-theme", this._onTheme);
+    window.addEventListener("resize", this._onResize);
+    window.visualViewport?.addEventListener("resize", this._onResize);
+    window.addEventListener("th-navbar-connected", this._onResize);
+    this._onResize();
+  }
+  disconnectedCallback() {
+    this.shadowRoot?.removeEventListener("front-v2-theme", this._onTheme);
+    window.removeEventListener("resize", this._onResize);
+    window.visualViewport?.removeEventListener("resize", this._onResize);
+    window.removeEventListener("th-navbar-connected", this._onResize);
+  }
+  _isDesktop() {
+    return window.matchMedia("(min-width: 1021px)").matches;
+  }
+  _navSpace() {
+    if (!this._navEl?.isConnected) {
+      this._navEl = null;
+      const nav = this.getRootNode?.()?.querySelector?.("ha-navbar-card");
+      const walk = (root, d) => {
+        if (!root || d > 5) return null;
+        for (const el2 of root.children || []) {
+          if (getComputedStyle(el2).position === "fixed" && el2.offsetHeight > 0) return el2;
+          const hit = walk(el2.shadowRoot, d + 1) || walk(el2, d + 1);
+          if (hit) return hit;
+        }
+        return null;
+      };
+      this._navEl = walk(nav?.shadowRoot, 0);
+    }
+    const el = this._navEl;
+    if (!el || !el.offsetHeight) return null;
+    return el.offsetHeight + (parseFloat(getComputedStyle(el).bottom) || 0) + 8;
+  }
+  _fitViewport() {
+    const shell = this.shadowRoot?.querySelector(".v2-shell");
+    if (!shell) return;
+    const desktop = this._isDesktop();
+    const vh = window.visualViewport?.height || window.innerHeight;
+    const top = Math.max(0, shell.getBoundingClientRect().top);
+    const detectedNav = this._navSpace();
+    const fallbackGap = desktop ? Number(this._config?.bottom_gap) || 96 : Number(this._config?.mobile_bottom_gap) || 96;
+    const navGap = detectedNav !== null ? Math.max(detectedNav, 84) : fallbackGap;
+    const avail = Math.max(480, Math.floor(vh - top - navGap));
+    shell.style.setProperty("--v2-fit-h", `${avail}px`);
+  }
+  set hass(hass) {
+    this._hass = hass;
+    const desktop = this._isDesktop();
+    const feed = (list) => {
+      for (const item2 of list) {
+        const show2 = evalConditions(hass, item2.conditions);
+        item2.wrap.hidden = !show2;
+        if (show2 && item2.el) item2.el.hass = hass;
+      }
+    };
+    feed(this._headerItems);
+    if (desktop) {
+      feed(this._desktopItems);
+    } else {
+      feed(this._mobileItems);
+      const activeDock = this._dockItems[this._dockTab];
+      if (activeDock) feed(activeDock.items);
+    }
+  }
+  async _mountList(cfgs, container, growLast, targetArr, seq) {
+    for (let i = 0; i < cfgs.length; i++) {
+      if (seq !== this._buildSeq) return;
+      const raw = cfgs[i];
+      const conds = raw?.type === "conditional" ? raw.conditions : raw?.conditions || raw?.visibility || null;
+      const cardCfg = raw?.type === "conditional" ? raw.card : raw;
+      const el = await createEl(cardCfg);
+      if (seq !== this._buildSeq || !el) return;
+      const wrap = document.createElement("div");
+      wrap.className = `v2-slot${growLast && i === cfgs.length - 1 ? " grow" : ""}`;
+      wrap.appendChild(el);
+      container.appendChild(wrap);
+      targetArr.push({ el, wrap, conditions: conds });
+    }
+  }
+  _syncDockTabs() {
+    this.shadowRoot?.querySelectorAll(".v2-dock-tab").forEach((b, i) => {
+      b.classList.toggle("active", i === this._dockTab);
+    });
+    this.shadowRoot?.querySelectorAll(".v2-dock-pane").forEach((p, i) => {
+      p.hidden = i !== this._dockTab;
+    });
+    if (this._hass) {
+      const active2 = this._dockItems[this._dockTab];
+      if (active2) {
+        for (const item2 of active2.items) {
+          if (!item2.wrap.hidden && item2.el) item2.el.hass = this._hass;
+        }
+      }
+    }
+  }
+  async _build() {
+    const seq = ++this._buildSeq;
+    const cfg = this._config;
+    this._headerItems = [];
+    this._desktopItems = [];
+    this._mobileItems = [];
+    this._dockItems = [];
+    const tabs = Array.isArray(cfg.mobile_dock_tabs) ? cfg.mobile_dock_tabs : [];
+    this.shadowRoot.innerHTML = `
+      <style>${LAYOUT_CSS}</style>
+      <div class="v2-aura" aria-hidden="true"></div>
+      <div class="v2-shell">
+        <div class="v2-header"></div>
+        <div class="v2-desktop" style="--v2-cols:${cfg.columns}">
+          <div class="v2-col v2-left"></div>
+          <div class="v2-col v2-right"></div>
+        </div>
+        <div class="v2-mobile">
+          <div class="v2-mob-top"></div>
+          <div class="v2-mob-dock" ${tabs.length ? "" : "hidden"}>
+            <div class="v2-dock-tabs">
+              ${tabs.map(
+      (t, i) => `<button class="v2-dock-tab${i === 0 ? " active" : ""}" type="button" data-tab="${i}">${t.label || `Fane ${i + 1}`}</button>`
+    ).join("")}
+            </div>
+            <div class="v2-dock-body"></div>
+          </div>
+        </div>
+      </div>
+    `;
+    this.shadowRoot.querySelector(".v2-dock-tabs")?.addEventListener("click", (e) => {
+      const btn = e.target.closest(".v2-dock-tab");
+      if (!btn) return;
+      this._dockTab = Number(btn.dataset.tab) || 0;
+      this._syncDockTabs();
+    });
+    const hdrEl = this.shadowRoot.querySelector(".v2-header");
+    const leftEl = this.shadowRoot.querySelector(".v2-left");
+    const rightEl = this.shadowRoot.querySelector(".v2-right");
+    const mobTop = this.shadowRoot.querySelector(".v2-mob-top");
+    const dockBody = this.shadowRoot.querySelector(".v2-dock-body");
+    await this._mountList(cfg.header_cards || [], hdrEl, false, this._headerItems, seq);
+    await this._mountList(cfg.left_cards || [], leftEl, true, this._desktopItems, seq);
+    await this._mountList(cfg.right_cards || [], rightEl, true, this._desktopItems, seq);
+    await this._mountList(cfg.mobile_cards || [], mobTop, false, this._mobileItems, seq);
+    for (let i = 0; i < tabs.length; i++) {
+      if (seq !== this._buildSeq) return;
+      const pane = document.createElement("div");
+      pane.className = "v2-dock-pane";
+      pane.hidden = i !== 0;
+      dockBody.appendChild(pane);
+      const items = [];
+      await this._mountList(tabs[i].cards || (tabs[i].card ? [tabs[i].card] : []), pane, true, items, seq);
+      this._dockItems.push({ label: tabs[i].label, pane, items });
+    }
+    this._fitViewport();
+    if (this._hass) this.hass = this._hass;
+  }
+};
+if (!customElements.get("ha-v2-viewport-layout-card")) {
+  customElements.define("ha-v2-viewport-layout-card", HaV2ViewportLayoutCard);
+}
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c2) => c2.type === "ha-v2-viewport-layout-card")) {
+  window.customCards.push({
+    type: "ha-v2-viewport-layout-card",
+    name: "HA V2 Viewport Layout Card",
+    description: "Zero-scroll viewport-tilpasset forside-layout til PC og iPhone med de nye V2-kort",
+    preview: true
+  });
+}
 
 // src/cards/ha-front-studio-v2-card/studio-styles.js
 var STUDIO_V2_CSS = `

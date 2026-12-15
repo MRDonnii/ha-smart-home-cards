@@ -686,6 +686,133 @@ export const HERO_V2_CSS = `
     .next-pill { width: 100%; }
   }
 
+  /* ==================== COMPACT ZERO-SCROLL HERO MODE ==================== */
+  ha-card.hero-v2.is-compact {
+    --v2-radius: 20px;
+  }
+  ha-card.hero-v2.is-compact .hero-inner {
+    padding: 9px 14px 9px;
+    gap: 7px;
+  }
+  ha-card.hero-v2.is-compact .top-bar {
+    gap: 6px;
+  }
+  ha-card.hero-v2.is-compact .glass-btn {
+    height: 30px;
+    padding: 0 9px;
+    border-radius: 10px;
+    font-size: 11.5px;
+    gap: 5px;
+  }
+  ha-card.hero-v2.is-compact .glass-btn ha-icon { --mdc-icon-size: 16px; }
+  ha-card.hero-v2.is-compact .pill {
+    height: 26px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+  ha-card.hero-v2.is-compact .hero-main {
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+  }
+  ha-card.hero-v2.is-compact .greeting-line { display: none; }
+  ha-card.hero-v2.is-compact .clock-row { flex-direction: column; gap: 1px; align-items: flex-start; }
+  ha-card.hero-v2.is-compact .clock-time { font-size: 38px; line-height: 0.94; }
+  ha-card.hero-v2.is-compact .date-text { font-size: 11.5px; }
+
+  ha-card.hero-v2.is-compact .weather-zone {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 11px;
+    border-radius: 15px;
+  }
+  ha-card.hero-v2.is-compact .weather-top {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+  ha-card.hero-v2.is-compact .wx-icon-box { width: 42px; height: 42px; }
+  ha-card.hero-v2.is-compact .wx-temp { font-size: 28px; }
+  ha-card.hero-v2.is-compact .wx-unit { font-size: 12px; margin-top: 2px; }
+  ha-card.hero-v2.is-compact .wx-cond { font-size: 11.5px; margin-top: 1px; }
+  ha-card.hero-v2.is-compact .wx-feels { display: none; }
+  ha-card.hero-v2.is-compact .wx-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 4px 7px;
+    flex: 0 0 auto;
+  }
+  ha-card.hero-v2.is-compact .wx-metric {
+    padding: 3px 7px;
+    border-radius: 9px;
+    gap: 5px;
+  }
+  ha-card.hero-v2.is-compact .wx-metric-lbl { display: none; }
+  ha-card.hero-v2.is-compact .wx-metric-val { font-size: 11px; }
+  ha-card.hero-v2.is-compact .hours-strip {
+    border-top: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    padding-top: 0;
+    padding-left: 10px;
+    gap: 4px;
+  }
+  ha-card.hero-v2.is-compact .hour-cell { padding: 3px 5px; border-radius: 9px; gap: 1px; }
+  ha-card.hero-v2.is-compact .hour-t { font-size: 9px; }
+  ha-card.hero-v2.is-compact .hour-ic { width: 18px; height: 18px; }
+  ha-card.hero-v2.is-compact .hour-deg { font-size: 10.5px; }
+  ha-card.hero-v2.is-compact .hour-rain { display: none; }
+
+  ha-card.hero-v2.is-compact .hero-dock {
+    padding-top: 0;
+    gap: 6px;
+  }
+  ha-card.hero-v2.is-compact .alert-bar {
+    padding: 5px 10px;
+    border-radius: 12px;
+    gap: 8px;
+  }
+  ha-card.hero-v2.is-compact .alert-ic { width: 24px; height: 24px; border-radius: 8px; }
+  ha-card.hero-v2.is-compact .alert-ic ha-icon { --mdc-icon-size: 14px; }
+  ha-card.hero-v2.is-compact .alert-title { font-size: 11.5px; }
+  ha-card.hero-v2.is-compact .alert-sub { font-size: 10px; }
+  ha-card.hero-v2.is-compact .next-pill {
+    padding: 5px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+  }
+
+  /* Ultra-sleek iPhone compact hero (~106px total height!) */
+  @media (max-width: 680px) {
+    ha-card.hero-v2.is-compact { --v2-radius: 17px; }
+    ha-card.hero-v2.is-compact .hero-inner { padding: 8px 10px 8px; gap: 5px; }
+    ha-card.hero-v2.is-compact .glass-btn.menu-btn,
+    ha-card.hero-v2.is-compact .glass-btn.quick-btn { width: 30px; height: 30px; padding: 0; justify-content: center; }
+    ha-card.hero-v2.is-compact .glass-btn .btn-lbl { display: none; }
+    ha-card.hero-v2.is-compact .hero-main {
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 8px;
+    }
+    ha-card.hero-v2.is-compact .clock-time { font-size: 30px; }
+    ha-card.hero-v2.is-compact .date-text { font-size: 10px; }
+    ha-card.hero-v2.is-compact .weather-zone {
+      padding: 5px 8px;
+      border-radius: 12px;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+    ha-card.hero-v2.is-compact .wx-icon-box { width: 32px; height: 32px; }
+    ha-card.hero-v2.is-compact .wx-temp { font-size: 22px; }
+    ha-card.hero-v2.is-compact .wx-unit { font-size: 10px; }
+    ha-card.hero-v2.is-compact .wx-cond { font-size: 10px; }
+    ha-card.hero-v2.is-compact .wx-metrics { display: none; }
+    ha-card.hero-v2.is-compact .hours-strip { display: none !important; }
+    ha-card.hero-v2.is-compact .hero-dock { flex-wrap: nowrap; }
+    ha-card.hero-v2.is-compact .alert-bar { flex: 1 1 auto; min-width: 0; padding: 4px 8px; }
+    ha-card.hero-v2.is-compact .alert-sub { display: none; }
+    ha-card.hero-v2.is-compact .next-pill { width: auto; flex: 0 1 46%; padding: 4px 8px; font-size: 10px; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation: none !important;
