@@ -94,16 +94,34 @@ const SHARED_SCENE_CSS = `
 .is-heating .sc-rad-wave.w4 { animation-delay: -1.35s; }
 .is-heating .sc-rad-wave.w5 { animation-delay: -1.8s; }
 
-/* Underfloor Radiant Heating Glow & Serpentine Loop */
-.sc-fh-aura { opacity: 0; transition: opacity .65s ease; mix-blend-mode: screen; pointer-events: none; }
-.sc-fh-coil { fill: none; stroke: rgba(240, 152, 72, 0.14); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .65s ease, stroke .5s ease; }
-.sc-fh-wave { fill: none; stroke-width: 1.5; stroke-linecap: round; opacity: 0; }
-.is-floor-heat .sc-fh-aura { opacity: calc(0.28 + var(--fh-power, 0.65) * 0.52); }
-.is-floor-heat .sc-fh-coil { opacity: calc(0.35 + var(--fh-power, 0.65) * 0.55); stroke: #f29d4b; stroke-dasharray: 12 8; animation: scDashFlow 3.4s linear infinite; filter: drop-shadow(0 0 4px rgba(242, 157, 75, 0.55)); }
-.is-floor-heat .sc-fh-wave { opacity: calc(0.22 + var(--fh-power, 0.65) * 0.58); animation: scWaveRise 2.6s ease-in-out infinite; }
-.is-floor-heat .sc-fh-wave.w2 { animation-delay: -0.65s; }
-.is-floor-heat .sc-fh-wave.w3 { animation-delay: -1.3s; }
-.is-floor-heat .sc-fh-wave.w4 { animation-delay: -1.95s; }
+/* Fluid Hydronic Underfloor Radiant Heating (liquid light loop + breathing thermal pool + silk veils + rising embers) */
+.sc-fh-pool, .sc-fh-aura, .sc-fh-bloom, .sc-fh-coil, .sc-fh-flow, .sc-fh-veil, .sc-fh-mote {
+  opacity: 0;
+  transition: opacity .75s ease;
+  pointer-events: none;
+}
+.sc-fh-pool, .sc-fh-aura, .sc-fh-veil, .sc-fh-mote { mix-blend-mode: screen; }
+.sc-fh-bloom { fill: none; stroke: rgba(255, 148, 66, 0.55); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.sc-fh-coil { fill: none; stroke: rgba(245, 152, 74, 0.34); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.sc-fh-flow { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.sc-fh-flow.f1 { stroke-width: 2.7; stroke-dasharray: 26 74; }
+.sc-fh-flow.f2 { stroke-width: 1.8; stroke-dasharray: 14 86; }
+.is-floor-heat .sc-fh-pool { opacity: calc(0.28 + var(--fh-power, 0.65) * 0.52); animation: scFhPoolBreathe 5.4s ease-in-out infinite; }
+.is-floor-heat .sc-fh-aura { opacity: calc(0.32 + var(--fh-power, 0.65) * 0.58); transform-box: fill-box; transform-origin: center; animation: scFhAuraTide 6.8s ease-in-out infinite; }
+.is-floor-heat .sc-fh-bloom { opacity: calc(0.24 + var(--fh-power, 0.65) * 0.42); animation: scFhPoolBreathe 4.6s ease-in-out infinite; }
+.is-floor-heat .sc-fh-coil { opacity: calc(0.38 + var(--fh-power, 0.65) * 0.42); }
+.is-floor-heat .sc-fh-flow.f1 { opacity: calc(0.55 + var(--fh-power, 0.65) * 0.45); animation: scFhLiquid 4.2s linear infinite; filter: drop-shadow(0 0 4px rgba(255, 165, 76, 0.72)); }
+.is-floor-heat .sc-fh-flow.f2 { opacity: calc(0.45 + var(--fh-power, 0.65) * 0.50); animation: scFhLiquid 4.2s linear -2.1s infinite; filter: drop-shadow(0 0 3px rgba(255, 224, 150, 0.85)); }
+.is-floor-heat .sc-fh-veil { opacity: calc(0.22 + var(--fh-power, 0.65) * 0.48); transform-box: fill-box; transform-origin: 50% 100%; }
+.is-floor-heat .sc-fh-veil.v1 { animation: scFhVeil 5.6s ease-in-out infinite; }
+.is-floor-heat .sc-fh-veil.v2 { animation: scFhVeil 7.2s ease-in-out -2.8s infinite reverse; }
+.is-floor-heat .sc-fh-mote { opacity: calc(0.35 + var(--fh-power, 0.65) * 0.65); animation: scFhMote 4.4s ease-in-out infinite; }
+.is-floor-heat .sc-fh-mote.m2 { animation-duration: 5.1s; animation-delay: -0.9s; }
+.is-floor-heat .sc-fh-mote.m3 { animation-duration: 3.9s; animation-delay: -1.7s; }
+.is-floor-heat .sc-fh-mote.m4 { animation-duration: 4.8s; animation-delay: -2.4s; }
+.is-floor-heat .sc-fh-mote.m5 { animation-duration: 4.2s; animation-delay: -3.1s; }
+.is-floor-heat .sc-fh-mote.m6 { animation-duration: 5.4s; animation-delay: -0.4s; }
+.is-floor-heat .sc-fh-mote.m7 { animation-duration: 4.6s; animation-delay: -2.0s; }
 
 /* Wall Heat Pump / AC Louver + Speed-Responsive Laminar Airflow */
 .sc-ac-body { stroke: rgba(255, 255, 255, 0.16); stroke-width: 0.85; }
@@ -210,6 +228,21 @@ const SHARED_SCENE_CSS = `
 
 @keyframes scConeBreathe { 0%, 100% { filter: brightness(0.95); } 50% { filter: brightness(1.08); } }
 @keyframes scDashFlow { to { stroke-dashoffset: -44; } }
+@keyframes scFhLiquid { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
+@keyframes scFhPoolBreathe { 0%, 100% { filter: brightness(0.92); } 50% { filter: brightness(1.18); } }
+@keyframes scFhAuraTide { 0%, 100% { transform: translateX(-8px) scale(0.96, 0.94); } 50% { transform: translateX(8px) scale(1.06, 1.08); } }
+@keyframes scFhVeil {
+  0% { transform: translateY(10px) translateX(-7px) scaleY(0.76); opacity: 0; }
+  30% { opacity: 0.72; }
+  65% { transform: translateY(-10px) translateX(6px) scaleY(1.12); opacity: 0.45; }
+  100% { transform: translateY(-24px) translateX(-4px) scaleY(1.24); opacity: 0; }
+}
+@keyframes scFhMote {
+  0% { transform: translate(0, 4px) scale(0.5); opacity: 0; }
+  20% { opacity: 0.9; }
+  55% { transform: translate(5px, -16px) scale(1.05); opacity: 0.65; }
+  100% { transform: translate(-4px, -36px) scale(0.35); opacity: 0; }
+}
 @keyframes scWaveRise { 0% { transform: translateY(6px); opacity: 0; } 35% { opacity: 0.9; } 100% { transform: translateY(-15px); opacity: 0; } }
 @keyframes scLouverPulse { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
 @keyframes scTvFlicker { 0%, 100% { opacity: 0.86; } 50% { opacity: 1; } }

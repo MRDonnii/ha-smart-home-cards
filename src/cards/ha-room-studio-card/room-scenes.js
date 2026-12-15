@@ -114,7 +114,32 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat =
       <linearGradient id="acg-${uid}" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="var(--ac-flow)" stop-opacity="0.72"/>
         <stop offset="100%" stop-color="var(--ac-flow)" stop-opacity="0"/>
+      </linearGradient>${hasFloorHeat ? `
+      <radialGradient id="fh-pool-${uid}" cx="50%" cy="62%" r="58%">
+        <stop offset="0%" stop-color="#ff8c3a" stop-opacity="0.58"/>
+        <stop offset="48%" stop-color="#f29b45" stop-opacity="0.26"/>
+        <stop offset="82%" stop-color="#ffb86c" stop-opacity="0.06"/>
+        <stop offset="100%" stop-color="#ffb86c" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="fh-pipe-${uid}" x1="0%" y1="100%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#ff6b2b"/>
+        <stop offset="45%" stop-color="#ffad4d"/>
+        <stop offset="80%" stop-color="#ffe5a3"/>
+        <stop offset="100%" stop-color="#f58634"/>
       </linearGradient>
+      <linearGradient id="fh-veil-${uid}" x1="0.5" y1="1" x2="0.5" y2="0">
+        <stop offset="0%" stop-color="#ff9442" stop-opacity="0.34"/>
+        <stop offset="52%" stop-color="#ffbe6e" stop-opacity="0.14"/>
+        <stop offset="100%" stop-color="#ffe3a8" stop-opacity="0"/>
+      </linearGradient>
+      <radialGradient id="fh-mote-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#fff6d6" stop-opacity="0.95"/>
+        <stop offset="45%" stop-color="#ffa54c" stop-opacity="0.55"/>
+        <stop offset="100%" stop-color="#ff7a2e" stop-opacity="0"/>
+      </radialGradient>
+      <filter id="fh-blur-${uid}" x="-18%" y="-30%" width="136%" height="160%">
+        <feGaussianBlur stdDeviation="2.4"/>
+      </filter>` : ""}
       <linearGradient id="fadebot-${uid}" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#0f1219" stop-opacity="0"/>
         <stop offset="100%" stop-color="#0f1219" stop-opacity="0.72"/>
@@ -133,14 +158,14 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat =
     <!-- Reflective Perspective Floor + Skirting Board -->
     <polygon points="0,106 320,106 320,148 0,148" fill="url(#floor-${uid})"/>
     ${hasFloorHeat ? `
-    <!-- Underfloor Radiant Heating Loop (glows softly when actively heating) -->
+    <!-- Fluid Hydronic Underfloor Radiant Heating (breathing thermal pool + liquid light loop embedded in perspective floor) -->
     <g class="sc-fh">
-      <ellipse class="sc-fh-aura" cx="160" cy="127" rx="112" ry="18" fill="url(#radglow-${uid})"/>
-      <path class="sc-fh-coil" d="M64,139 L256,139 Q264,134.5 252,130 L76,130 Q66,126 78,122 L242,122 Q250,118 238,114.5 L88,114.5"/>
-      <path class="sc-fh-wave w1" d="M104,132 Q100,122 105,112" stroke="url(#heatg-${uid})"/>
-      <path class="sc-fh-wave w2" d="M142,134 Q138,124 143,114" stroke="url(#heatg-${uid})"/>
-      <path class="sc-fh-wave w3" d="M180,134 Q176,124 181,114" stroke="url(#heatg-${uid})"/>
-      <path class="sc-fh-wave w4" d="M218,132 Q214,122 219,112" stroke="url(#heatg-${uid})"/>
+      <polygon class="sc-fh-pool" points="14,107 306,107 320,148 0,148" fill="url(#fh-pool-${uid})"/>
+      <ellipse class="sc-fh-aura" cx="160" cy="128" rx="116" ry="19" fill="url(#fh-pool-${uid})" filter="url(#fh-blur-${uid})"/>
+      <path class="sc-fh-bloom" d="M54,139 L266,139 Q276,134.5 262,130 L70,130 Q60,125.5 74,121 L246,121 Q256,117 242,113.5 L86,113.5" filter="url(#fh-blur-${uid})"/>
+      <path class="sc-fh-coil" d="M54,139 L266,139 Q276,134.5 262,130 L70,130 Q60,125.5 74,121 L246,121 Q256,117 242,113.5 L86,113.5"/>
+      <path class="sc-fh-flow f1" pathLength="100" stroke="url(#fh-pipe-${uid})" d="M54,139 L266,139 Q276,134.5 262,130 L70,130 Q60,125.5 74,121 L246,121 Q256,117 242,113.5 L86,113.5"/>
+      <path class="sc-fh-flow f2" pathLength="100" stroke="url(#fh-pipe-${uid})" d="M54,139 L266,139 Q276,134.5 262,130 L70,130 Q60,125.5 74,121 L246,121 Q256,117 242,113.5 L86,113.5"/>
     </g>` : ""}
     <rect x="0" y="102" width="320" height="4" class="sc-skirt"/>
     <line x1="0" y1="106" x2="320" y2="106" class="sc-line"/>
@@ -216,7 +241,20 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat =
     </g>
 
     <!-- Seamless Bottom Vignette into Card Surface -->
-    <rect x="0" y="120" width="320" height="28" fill="url(#fadebot-${uid})" pointer-events="none"/>
+    <rect x="0" y="${hasFloorHeat ? "134" : "120"}" width="320" height="${hasFloorHeat ? "14" : "28"}" fill="url(#fadebot-${uid})" pointer-events="none"/>
+    ${hasFloorHeat ? `
+    <!-- Silky Radiant Heat Veils & Rising Warm Light Motes floating above the floor -->
+    <g class="sc-fh-air">
+      <path class="sc-fh-veil v1" fill="url(#fh-veil-${uid})" filter="url(#fh-blur-${uid})" d="M44,136 C86,108 134,124 174,98 C212,78 248,112 280,136 Z"/>
+      <path class="sc-fh-veil v2" fill="url(#fh-veil-${uid})" filter="url(#fh-blur-${uid})" d="M66,138 C106,102 158,120 200,94 C232,80 258,112 272,138 Z"/>
+      <circle class="sc-fh-mote m1" cx="78" cy="133" r="2.8" fill="url(#fh-mote-${uid})"/>
+      <circle class="sc-fh-mote m2" cx="112" cy="137" r="2.3" fill="url(#fh-mote-${uid})"/>
+      <circle class="sc-fh-mote m3" cx="144" cy="132" r="3.1" fill="url(#fh-mote-${uid})"/>
+      <circle class="sc-fh-mote m4" cx="178" cy="136" r="2.5" fill="url(#fh-mote-${uid})"/>
+      <circle class="sc-fh-mote m5" cx="210" cy="133" r="2.9" fill="url(#fh-mote-${uid})"/>
+      <circle class="sc-fh-mote m6" cx="242" cy="137" r="2.2" fill="url(#fh-mote-${uid})"/>
+      <circle class="sc-fh-mote m7" cx="160" cy="140" r="2.7" fill="url(#fh-mote-${uid})"/>
+    </g>` : ""}
   </svg>`;
 }
 
