@@ -267,4 +267,28 @@ assert.equal(gamingActive.gaming.on, true);
 assert.equal(gamingActive.gaming.watts, 68);
 assert.equal(gamingActive.isRunning, true);
 
+// 3D-printer special only active during actual print states (not finish/idle/offline)
+const printerCfg = {
+  name: "Garage",
+  icon: "mdi:garage-variant",
+  specials: [{
+    entity: "sensor.workshop_3d_print_status",
+    label: "3D-printer",
+    kind: "printer",
+    active_states: ["running", "prepare", "slicing", "init"],
+  }],
+};
+const printerFinished = evaluateRoom(printerCfg, {
+  states: { "sensor.workshop_3d_print_status": { state: "finish" } },
+}, now);
+assert.equal(printerFinished.activeSpecials.length, 0);
+assert.equal(printerFinished.isRunning, false);
+
+const printerRunning = evaluateRoom(printerCfg, {
+  states: { "sensor.workshop_3d_print_status": { state: "running" } },
+}, now);
+assert.equal(printerRunning.activeSpecials.length, 1);
+assert.equal(printerRunning.activeSpecials[0].kind, "printer");
+assert.equal(printerRunning.isRunning, true);
+
 console.log("ha-room-studio-card v4 architectural studio tests passed");

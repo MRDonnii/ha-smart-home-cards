@@ -190,7 +190,7 @@ export function normalizeItem(entry) {
 
 function isEntityActive(st) {
   if (!st) return false;
-  return ["on", "playing", "paused", "buffering", "heat", "heating", "cool", "cooling", "open", "opening", "cleaning"].includes(st.state);
+  return ["on", "playing", "paused", "buffering", "heat", "heating", "cool", "cooling", "open", "opening", "cleaning", "running", "printing"].includes(String(st.state || "").toLowerCase());
 }
 
 export function weatherInfo(hass, entityId = "weather.dmi_vejr") {
@@ -783,10 +783,17 @@ export function evaluateRoom(room, hass, now = Date.now()) {
   // Specials & Fireplace
   const specials = arr(room.specials).map(normalizeItem).filter(Boolean).map((sp) => {
     const st = s(sp.entity);
+    const activeStates = arr(sp.active_states).map((x) => String(x).toLowerCase()).filter(Boolean);
+    const active = sp.entity === gaming?.power
+      ? Boolean(gaming?.on)
+      : (activeStates.length > 0
+        ? Boolean(st && activeStates.includes(String(st.state || "").toLowerCase()))
+        : isEntityActive(st));
     return {
       entity: sp.entity,
+      kind: sp.kind || "",
       label: niceName(sp.entity, hass, sp.label || sp.name),
-      active: sp.entity === gaming?.power ? Boolean(gaming?.on) : isEntityActive(st),
+      active,
       icon: sp.icon || DOMAIN_ICONS[sp.entity.split(".")[0]] || "mdi:star-four-points",
       animation: sp.animation || "",
     };

@@ -120,7 +120,7 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.classList.toggle("is-appliance", ev.activeAppliances.length > 0);
   el.classList.toggle("is-humid", Number.isFinite(ev.humidity) && ev.humidity >= 62);
   el.classList.toggle("is-rain", Boolean(ev.outdoorWeather && ["rainy", "pouring", "lightning-rainy", "snowy-rainy"].includes(ev.outdoorWeather.state)) || (Number.isFinite(ev.rainToday) && ev.rainToday > 0.2));
-  const hasActivePrinter = ev.activeSpecials.some((sp) => sp.entity.includes("printer"));
+  const hasActivePrinter = ev.activeSpecials.some((sp) => sp.kind === "printer" || /print|bambu/i.test(sp.entity));
   el.classList.toggle("is-printer", hasActivePrinter);
   const fanOn = [...arr(ev.room?.controls), ...arr(ev.room?.devices), ...arr(ev.room?.actions)]
     .map(normalizeItem)

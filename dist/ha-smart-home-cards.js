@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.508 */
+/* MRDonnii Smart Home Cards v0.5.509 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -116126,7 +116126,7 @@ function normalizeItem(entry) {
 }
 function isEntityActive(st2) {
   if (!st2) return false;
-  return ["on", "playing", "paused", "buffering", "heat", "heating", "cool", "cooling", "open", "opening", "cleaning"].includes(st2.state);
+  return ["on", "playing", "paused", "buffering", "heat", "heating", "cool", "cooling", "open", "opening", "cleaning", "running", "printing"].includes(String(st2.state || "").toLowerCase());
 }
 function weatherInfo(hass, entityId2 = "weather.dmi_vejr") {
   const st2 = (entityId2 ? hass?.states?.[entityId2] : null) || hass?.states?.["weather.forecast_home"];
@@ -116653,10 +116653,13 @@ function evaluateRoom(room, hass, now = Date.now()) {
   })() : null;
   const specials = arr2(room.specials).map(normalizeItem).filter(Boolean).map((sp) => {
     const st2 = s(sp.entity);
+    const activeStates = arr2(sp.active_states).map((x2) => String(x2).toLowerCase()).filter(Boolean);
+    const active2 = sp.entity === gaming?.power ? Boolean(gaming?.on) : activeStates.length > 0 ? Boolean(st2 && activeStates.includes(String(st2.state || "").toLowerCase())) : isEntityActive(st2);
     return {
       entity: sp.entity,
+      kind: sp.kind || "",
       label: niceName(sp.entity, hass, sp.label || sp.name),
-      active: sp.entity === gaming?.power ? Boolean(gaming?.on) : isEntityActive(st2),
+      active: active2,
       icon: sp.icon || DOMAIN_ICONS[sp.entity.split(".")[0]] || "mdi:star-four-points",
       animation: sp.animation || ""
     };
@@ -119624,7 +119627,7 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.classList.toggle("is-appliance", ev.activeAppliances.length > 0);
   el.classList.toggle("is-humid", Number.isFinite(ev.humidity) && ev.humidity >= 62);
   el.classList.toggle("is-rain", Boolean(ev.outdoorWeather && ["rainy", "pouring", "lightning-rainy", "snowy-rainy"].includes(ev.outdoorWeather.state)) || Number.isFinite(ev.rainToday) && ev.rainToday > 0.2);
-  const hasActivePrinter = ev.activeSpecials.some((sp) => sp.entity.includes("printer"));
+  const hasActivePrinter = ev.activeSpecials.some((sp) => sp.kind === "printer" || /print|bambu/i.test(sp.entity));
   el.classList.toggle("is-printer", hasActivePrinter);
   const fanOn = [...arr2(ev.room?.controls), ...arr2(ev.room?.devices), ...arr2(ev.room?.actions)].map(normalizeItem).some((it) => it && it.entity.startsWith("fan.") && !it.entity.includes("braendeovn") && hass?.states?.[it.entity]?.state === "on");
   el.classList.toggle("is-fan", fanOn);
