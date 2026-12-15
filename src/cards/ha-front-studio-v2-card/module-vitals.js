@@ -137,7 +137,9 @@ function computeTileModel(hass, tile) {
   }
 
   if (preset === "pet") {
-    const mode = str(hass, tile.entity);
+    const rawMode = str(hass, tile.entity);
+    const modeMap = { schedule: "Planlagt", manual: "Manuel", off: "Slukket", auto: "Auto" };
+    const mode = modeMap[rawMode.toLowerCase()] || rawMode;
     const err = str(hass, tile.error_entity) === "on";
     const heat = str(hass, tile.heat_entity);
     const meals = (tile.status_entities || []).map((id) => {
@@ -149,7 +151,7 @@ function computeTileModel(hass, tile) {
     const doneCount = meals.filter((m) => m === "done").length;
     base.tone = err ? "err" : /løbetid|aktiv/i.test(heat) ? "purple" : "ok";
     base.value = err ? "Fejl!" : `${doneCount}/${meals.length || 3} måltider`;
-    base.sub = heat && !/nej|ikke|normal|ingen|off/i.test(heat) ? `Løbetid · ${heat}` : mode || "Auto";
+    base.sub = heat && !/nej|ikke|normal|ingen|off|ukendt/i.test(heat) ? `Løbetid · ${heat}` : mode || "Planlagt";
     if (meals.length) {
       base.visual = `<div class="v-meals">${meals
         .map((m, i) => `<i class="m-${m}" title="${["Morgen", "Middag", "Aften"][i] || ""}"></i>`)

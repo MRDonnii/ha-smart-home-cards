@@ -103,6 +103,7 @@ export class ConsumptionV2Controller {
     const wtVal = num(hass, c.water_month_entity);
     const wtCost = num(hass, c.water_month_cost_entity);
     const flow = num(hass, c.water_flow_entity);
+    const flowUnit = hass?.states?.[c.water_flow_entity]?.attributes?.unit_of_measurement || "L/h";
     const wCard = this.root.querySelector(".c-water");
     wCard.classList.toggle("flowing", Number.isFinite(flow) && flow > 0.05);
     this.root.querySelector(".c-water .cons-val").textContent = Number.isFinite(wtVal) ? `${fmt(wtVal, 1)} m³` : "—";
@@ -111,7 +112,7 @@ export class ConsumptionV2Controller {
     if (fp) {
       if (Number.isFinite(flow) && flow > 0.05) {
         fp.hidden = false;
-        fp.textContent = `${fmt(flow, 1)} l/m`;
+        fp.textContent = `${fmt(flow, 1)} ${flowUnit}`;
       } else {
         fp.hidden = true;
       }

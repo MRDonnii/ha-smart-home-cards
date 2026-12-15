@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.518 */
+/* MRDonnii Smart Home Cards v0.5.519 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -53204,7 +53204,20 @@ var HAHomeHeaderCard = class extends HTMLElement {
   :host([home-unified]) ha-card{border:0;border-radius:0;background:linear-gradient(to bottom,color-mix(in srgb,var(--ha-card-background,var(--card-background-color)) 54%,transparent) 0%,color-mix(in srgb,var(--ha-card-background,var(--card-background-color)) 54%,transparent) 80%,transparent 100%);box-shadow:none}
   :host([home-unified]) .v3-bg{mask-image:linear-gradient(to bottom,#000 0%,#000 84%,transparent 100%)}
   :host([home-unified]) .weather-fx{mask-image:linear-gradient(to bottom,#000 0%,#000 86%,transparent 100%)}
-  ha-card{container-type:inline-size}${INSIGHT_CSS}${NEXT_CSS}</style><ha-card class="${cardClass}" style="--robot-icon-size:${robotSize}px;--robot-opacity:${robotOpacity};${v3InkVars((this._v3InkShown || this._v3Ink || {}).main || "light", (this._v3InkShown || this._v3Ink || {}).weather || "light")}">${backdropHtml}<div class="runway"></div><div class="status-group${v3 ? " v3-active" : ""}"><ha-icon></ha-icon><div><span></span><strong></strong></div><em class="nx" hidden><ha-icon></ha-icon><i></i></em></div><div class="hours6"></div><div class="insights"></div><div class="content"><button class="menu" title="\xC5bn sidemenu"><ha-icon icon="mdi:menu"></ha-icon><i class="upd" hidden></i></button>${(Array.isArray(this._config.quick_buttons) ? this._config.quick_buttons : []).slice(0, 1).map((b, i) => `<button class="menu quick" data-quick="${i}" title="${this._esc(b?.title || b?.name || "")}" aria-label="${this._esc(b?.title || b?.name || "")}"><ha-icon icon="${this._esc(b?.icon || "mdi:arrow-right")}"></ha-icon></button>`).join("")}<div class="time"><div class="date"></div><div class="clock"></div></div><div class="weather${weatherClass}"></div></div></ha-card>`;
+  .menu.quick.qb-top{top:8px;bottom:auto;background:rgba(12,18,30,.32);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  .menu.quick.qb-top[data-quick="0"]{left:54px}
+  .menu.quick.qb-top[data-quick="1"]{left:100px}
+  .menu.quick.qb-top[data-quick="2"]{left:146px}
+  ha-card.has-qb-top .menu:not(.quick){background:rgba(12,18,30,.32);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  ha-card.has-qb-top .content{padding-left:156px}
+  @media(max-width:680px){
+    .menu.quick.qb-top{top:3px;bottom:auto}
+    .menu.quick.qb-top[data-quick="0"]{left:40px}
+    .menu.quick.qb-top[data-quick="1"]{left:76px}
+    .menu.quick.qb-top[data-quick="2"]{left:112px}
+    ha-card.has-qb-top .content{padding-left:10px;padding-top:34px}
+  }
+  ha-card{container-type:inline-size}${INSIGHT_CSS}${NEXT_CSS}</style><ha-card class="${cardClass}${this._config.quick_buttons_position === "top" ? " has-qb-top" : ""}" style="--robot-icon-size:${robotSize}px;--robot-opacity:${robotOpacity};${v3InkVars((this._v3InkShown || this._v3Ink || {}).main || "light", (this._v3InkShown || this._v3Ink || {}).weather || "light")}">${backdropHtml}<div class="runway"></div><div class="status-group${v3 ? " v3-active" : ""}"><ha-icon></ha-icon><div><span></span><strong></strong></div><em class="nx" hidden><ha-icon></ha-icon><i></i></em></div><div class="hours6"></div><div class="insights"></div><div class="content"><button class="menu" title="\xC5bn sidemenu"><ha-icon icon="mdi:menu"></ha-icon><i class="upd" hidden></i></button>${(Array.isArray(this._config.quick_buttons) ? this._config.quick_buttons : []).slice(0, 3).map((b, i) => `<button class="menu quick${this._config.quick_buttons_position === "top" ? " qb-top" : ""}" data-quick="${i}" title="${this._esc(b?.title || b?.name || "")}" aria-label="${this._esc(b?.title || b?.name || "")}"><ha-icon icon="${this._esc(b?.icon || "mdi:arrow-right")}"></ha-icon></button>`).join("")}<div class="time"><div class="date"></div><div class="clock"></div></div><div class="weather${weatherClass}"></div></div></ha-card>`;
       this._built = true;
       this._mediaSig = null;
       this._runwaySig = null;
@@ -125875,7 +125888,9 @@ function computeTileModel(hass, tile3) {
     return base;
   }
   if (preset === "pet") {
-    const mode = str3(hass, tile3.entity);
+    const rawMode = str3(hass, tile3.entity);
+    const modeMap = { schedule: "Planlagt", manual: "Manuel", off: "Slukket", auto: "Auto" };
+    const mode = modeMap[rawMode.toLowerCase()] || rawMode;
     const err = str3(hass, tile3.error_entity) === "on";
     const heat = str3(hass, tile3.heat_entity);
     const meals = (tile3.status_entities || []).map((id) => {
@@ -125887,7 +125902,7 @@ function computeTileModel(hass, tile3) {
     const doneCount = meals.filter((m) => m === "done").length;
     base.tone = err ? "err" : /løbetid|aktiv/i.test(heat) ? "purple" : "ok";
     base.value = err ? "Fejl!" : `${doneCount}/${meals.length || 3} m\xE5ltider`;
-    base.sub = heat && !/nej|ikke|normal|ingen|off/i.test(heat) ? `L\xF8betid \xB7 ${heat}` : mode || "Auto";
+    base.sub = heat && !/nej|ikke|normal|ingen|off|ukendt/i.test(heat) ? `L\xF8betid \xB7 ${heat}` : mode || "Planlagt";
     if (meals.length) {
       base.visual = `<div class="v-meals">${meals.map((m, i) => `<i class="m-${m}" title="${["Morgen", "Middag", "Aften"][i] || ""}"></i>`).join("")}</div>`;
     }
@@ -126133,7 +126148,8 @@ var FamilyV2Controller = class {
       card.classList.toggle("is-home", isHome);
       card.classList.toggle("is-charging", charging);
       const city = str4(hass, p.city);
-      const locTxt = isHome ? p.home_label || "Hjemme" : city || (st2 && st2 !== "not_home" ? ent.state : "Ude");
+      const hasNamedZone = valid4(ent?.state) && st2 !== "home" && st2 !== "not_home";
+      const locTxt = isHome ? p.home_label || "Hjemme" : hasNamedZone ? ent.state : city || "Ude";
       const locEl = card.querySelector(".fam-loc-txt");
       if (locEl && locEl.textContent !== locTxt) locEl.textContent = locTxt;
       const dist = num15(hass, p.distance);
@@ -126291,7 +126307,9 @@ var EvCockpitV2Controller = class {
     const powerKw2 = Number.isFinite(rawPower) ? pUnit === "kw" ? rawPower : rawPower / 1e3 : NaN;
     const isCharging = charging || Number.isFinite(powerKw2) && powerKw2 > 0.15;
     const tempIn = num15(hass, e.temperature_inside);
-    const smartMode = str4(hass, this.cfg.smart_charge);
+    const smartRaw = str4(hass, this.cfg.smart_charge);
+    const smartMap = { smart: "Smart", manual: "Manuel", now: "Straks", off: "Fra", schedule: "Planlagt" };
+    const smartMode = smartMap[smartRaw.toLowerCase()] || smartRaw;
     const readyOn = this.cfg.ready_schedule?.weekly && str4(hass, this.cfg.ready_schedule.weekly) === "on";
     const readyTime = this.cfg.ready_schedule?.time ? str4(hass, this.cfg.ready_schedule.time).slice(0, 5) : "";
     wrap.classList.toggle("is-charging", isCharging);
@@ -126352,19 +126370,30 @@ function sameDay6(a, b) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 function extractHourlyPrices(hass, cfg, now = /* @__PURE__ */ new Date()) {
+  const currentId = cfg?.classic?.stromligning_current || cfg?.current_entity || "";
+  const tomorrowId = cfg?.classic?.stromligning_tomorrow || cfg?.tomorrow_entity || "";
   const forecastId = cfg?.classic?.stromligning_forecast || cfg?.forecast_entity || "";
-  const edsId = cfg?.classic?.energidataservice || "";
+  const edsId = cfg?.classic?.energidataservice || cfg?.eds_entity || "";
   const rawList = [];
-  const slPrices = forecastId ? hass?.states?.[forecastId]?.attributes?.prices : null;
-  if (Array.isArray(slPrices) && slPrices.length) {
-    for (const row of slPrices) {
+  const seenStarts = /* @__PURE__ */ new Set();
+  for (const eid of [currentId, tomorrowId, forecastId]) {
+    const arr3 = eid ? hass?.states?.[eid]?.attributes?.prices : null;
+    if (!Array.isArray(arr3) || !arr3.length) continue;
+    for (const row of arr3) {
       const start = new Date(row.start);
       const price = Number(row.price);
       if (!Number.isNaN(start.getTime()) && Number.isFinite(price)) {
-        rawList.push({ start, price });
+        const key2 = start.getTime();
+        if (!seenStarts.has(key2)) {
+          seenStarts.add(key2);
+          rawList.push({ start, price });
+        }
       }
     }
-  } else if (edsId && hass?.states?.[edsId]?.attributes) {
+  }
+  const todayRef = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const hasToday = rawList.some((r) => sameDay6(r.start, todayRef));
+  if (!hasToday && edsId && hass?.states?.[edsId]?.attributes) {
     const a = hass.states[edsId].attributes;
     for (const arr3 of [a.raw_today, a.raw_tomorrow]) {
       if (!Array.isArray(arr3)) continue;
@@ -126372,7 +126401,11 @@ function extractHourlyPrices(hass, cfg, now = /* @__PURE__ */ new Date()) {
         const start = new Date(row.hour || row.start);
         const price = Number(row.price);
         if (!Number.isNaN(start.getTime()) && Number.isFinite(price)) {
-          rawList.push({ start, price });
+          const key2 = start.getTime();
+          if (!seenStarts.has(key2)) {
+            seenStarts.add(key2);
+            rawList.push({ start, price });
+          }
         }
       }
     }
@@ -126757,6 +126790,7 @@ var ConsumptionV2Controller = class {
     const wtVal = num17(hass, c2.water_month_entity);
     const wtCost = num17(hass, c2.water_month_cost_entity);
     const flow = num17(hass, c2.water_flow_entity);
+    const flowUnit = hass?.states?.[c2.water_flow_entity]?.attributes?.unit_of_measurement || "L/h";
     const wCard = this.root.querySelector(".c-water");
     wCard.classList.toggle("flowing", Number.isFinite(flow) && flow > 0.05);
     this.root.querySelector(".c-water .cons-val").textContent = Number.isFinite(wtVal) ? `${fmt21(wtVal, 1)} m\xB3` : "\u2014";
@@ -126765,7 +126799,7 @@ var ConsumptionV2Controller = class {
     if (fp) {
       if (Number.isFinite(flow) && flow > 0.05) {
         fp.hidden = false;
-        fp.textContent = `${fmt21(flow, 1)} l/m`;
+        fp.textContent = `${fmt21(flow, 1)} ${flowUnit}`;
       } else {
         fp.hidden = true;
       }

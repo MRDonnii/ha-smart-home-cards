@@ -14,16 +14,27 @@ const mockHass = {
     "sensor.outdoor_temp": { state: "4.2" },
     "sensor.active_cam_front": { state: "front_door" },
     "binary_sensor.front_person": { state: "on" },
-    "sensor.price_forecasts": {
-      state: "2026-12-15T12:00:00+01:00",
+    "sensor.price_current": {
+      state: "1.2",
       attributes: {
         prices: [
           { start: "2026-12-15T12:00:00+01:00", price: 1.0 },
           { start: "2026-12-15T12:15:00+01:00", price: 1.4 },
           { start: "2026-12-15T12:30:00+01:00", price: 1.2 },
           { start: "2026-12-15T12:45:00+01:00", price: 1.2 },
-          { start: "2026-12-16T03:00:00+01:00", price: 0.75 },
         ],
+      },
+    },
+    "binary_sensor.price_tomorrow": {
+      state: "on",
+      attributes: {
+        prices: [{ start: "2026-12-16T03:00:00+01:00", price: 0.75 }],
+      },
+    },
+    "sensor.price_forecasts": {
+      state: "2026-12-15T12:00:00+01:00",
+      attributes: {
+        prices: [{ start: "2026-12-17T00:00:00+01:00", price: 1.33 }],
       },
     },
   },
@@ -59,7 +70,13 @@ assert.equal(dets[0].key, "person");
 // 3. Quarter-hour price aggregation to hourly averages (today + tomorrow)
 const { today, tomorrow } = extractHourlyPrices(
   mockHass,
-  { forecast_entity: "sensor.price_forecasts" },
+  {
+    classic: {
+      stromligning_current: "sensor.price_current",
+      stromligning_tomorrow: "binary_sensor.price_tomorrow",
+      stromligning_forecast: "sensor.price_forecasts",
+    },
+  },
   new Date("2026-12-15T12:10:00+01:00"),
 );
 assert.equal(today.length, 1);

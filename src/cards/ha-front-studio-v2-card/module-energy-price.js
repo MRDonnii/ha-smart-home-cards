@@ -25,20 +25,38 @@ function sameDay(a, b) {
 }
 
 export function extractHourlyPrices(hass, cfg, now = new Date()) {
+  const currentId = cfg?.classic?.stromligning_current || cfg?.current_entity || "";
+  const tomorrowId = cfg?.classic?.stromligning_tomorrow || cfg?.tomorrow_entity || "";
   const forecastId = cfg?.classic?.stromligning_forecast || cfg?.forecast_entity || "";
-  const edsId = cfg?.classic?.energidataservice || "";
+  const edsId = cfg?.classic?.energidataservice || cfg?.eds_entity || "";
   const rawList = [];
 
-  const slPrices = forecastId ? hass?.states?.[forecastId]?.attributes?.prices : null;
-  if (Array.isArray(slPrices) && slPrices.length) {
-    for (const row of slPrices) {
+  // Strømligning splits prices across three entities:
+  //   current_price_vat -> today's prices (attributes.prices)
+  //   tomorrow_available_vat -> tomorrow's prices (attributes.prices)
+  //   forecasts_vat -> future forecast days (attributes.prices)
+  // Combine all available Strømligning price arrays without duplicating timestamps.
+  const seenStarts = new Set();
+  for (const eid of [currentId, tomorrowId, forecastId]) {
+    const arr = eid ? hass?.states?.[eid]?.attributes?.prices : null;
+    if (!Array.isArray(arr) || !arr.length) continue;
+    for (const row of arr) {
       const start = new Date(row.start);
       const price = Number(row.price);
       if (!Number.isNaN(start.getTime()) && Number.isFinite(price)) {
-        rawList.push({ start, price });
+        const key = start.getTime();
+        if (!seenStarts.has(key)) {
+          seenStarts.add(key);
+          rawList.push({ start, price });
+        }
       }
     }
-  } else if (edsId && hass?.states?.[edsId]?.attributes) {
+  }
+
+  // Fallback to Energi Data Service (raw_today / raw_tomorrow) if no Strømligning prices for today
+  const todayRef = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const hasToday = rawList.some((r) => sameDay(r.start, todayRef));
+  if (!hasToday && edsId && hass?.states?.[edsId]?.attributes) {
     const a = hass.states[edsId].attributes;
     for (const arr of [a.raw_today, a.raw_tomorrow]) {
       if (!Array.isArray(arr)) continue;
@@ -46,7 +64,11 @@ export function extractHourlyPrices(hass, cfg, now = new Date()) {
         const start = new Date(row.hour || row.start);
         const price = Number(row.price);
         if (!Number.isNaN(start.getTime()) && Number.isFinite(price)) {
-          rawList.push({ start, price });
+          const key = start.getTime();
+          if (!seenStarts.has(key)) {
+            seenStarts.add(key);
+            rawList.push({ start, price });
+          }
         }
       }
     }

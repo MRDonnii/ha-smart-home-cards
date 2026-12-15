@@ -121,9 +121,12 @@ export class FamilyV2Controller {
       card.classList.toggle("is-charging", charging);
 
       const city = str(hass, p.city);
+      const hasNamedZone = valid(ent?.state) && st !== "home" && st !== "not_home";
       const locTxt = isHome
         ? p.home_label || "Hjemme"
-        : city || (st && st !== "not_home" ? ent.state : "Ude");
+        : hasNamedZone
+          ? ent.state
+          : city || "Ude";
       const locEl = card.querySelector(".fam-loc-txt");
       if (locEl && locEl.textContent !== locTxt) locEl.textContent = locTxt;
 
@@ -288,7 +291,9 @@ export class EvCockpitV2Controller {
     const powerKw = Number.isFinite(rawPower) ? (pUnit === "kw" ? rawPower : rawPower / 1000) : NaN;
     const isCharging = charging || (Number.isFinite(powerKw) && powerKw > 0.15);
     const tempIn = num(hass, e.temperature_inside);
-    const smartMode = str(hass, this.cfg.smart_charge);
+    const smartRaw = str(hass, this.cfg.smart_charge);
+    const smartMap = { smart: "Smart", manual: "Manuel", now: "Straks", off: "Fra", schedule: "Planlagt" };
+    const smartMode = smartMap[smartRaw.toLowerCase()] || smartRaw;
     const readyOn = this.cfg.ready_schedule?.weekly && str(hass, this.cfg.ready_schedule.weekly) === "on";
     const readyTime = this.cfg.ready_schedule?.time ? str(hass, this.cfg.ready_schedule.time).slice(0, 5) : "";
 
