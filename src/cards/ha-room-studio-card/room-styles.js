@@ -1032,6 +1032,60 @@ ${SHARED_SCENE_CSS}
 }
 .hero-metric b { display: block; font-size: 30px; font-weight: 350; letter-spacing: -0.05em; line-height: 0.95; font-variant-numeric: tabular-nums; }
 .hero-metric small { display: block; margin-top: 3px; font-size: 10.5px; color: var(--muted); }
+.hm-ctrl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--hair);
+}
+.hm-step {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color .18s var(--ease), background .18s var(--ease), transform .12s var(--ease);
+}
+.hm-step:hover { border-color: color-mix(in srgb, var(--ink) 32%, transparent); background: color-mix(in srgb, var(--ink) 11%, transparent); }
+.hm-step:active { transform: scale(0.92); }
+.hm-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color .18s var(--ease), background .18s var(--ease), color .18s var(--ease);
+}
+.hm-target ha-icon { --mdc-icon-size: 13px; color: var(--muted); }
+.hm-target.switchable {
+  border-color: color-mix(in srgb, var(--ink) 12%, transparent);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+.hm-target.switchable:hover { border-color: color-mix(in srgb, var(--gold) 55%, transparent); }
+.hm-ctrl.heating .hm-target { color: var(--heat); }
+.hm-ctrl.heating .hm-target ha-icon { color: var(--heat); }
+.hm-ctrl.cooling .hm-target { color: var(--cyan); }
+.hm-ctrl.cooling .hm-target ha-icon { color: var(--cyan); }
 @keyframes rsDrain {
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
@@ -1765,8 +1819,11 @@ ${SHARED_SCENE_CSS}
   .hero-hud { gap: 8px; }
   .hero-title h2 { font-size: 20px; }
   .hero-insight { font-size: 11.5px; }
-  .hero-metric { padding: 5px 10px; }
-  .hero-metric b { font-size: 24px; }
+  .hero-metric { padding: 5px 9px; }
+  .hero-metric b { font-size: 23px; }
+  .hm-ctrl { gap: 4px; margin-top: 5px; padding-top: 5px; }
+  .hm-step { width: 24px; height: 24px; font-size: 14px; }
+  .hm-target { height: 24px; padding: 0 5px; font-size: 11.5px; }
   .master-btn span { display: none; }
   .master-btn { height: 38px; padding: 0 10px; }
   .tabs-bar { padding: 0 14px; }

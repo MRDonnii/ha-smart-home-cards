@@ -207,6 +207,8 @@ class HaRoomStudioModal extends HTMLElement {
     this._resetFlashUntil = 0;
     this._resetFlashRoom = -1;
     this._resetFlashTimer = null;
+    this._heroClimateMode = "rad";
+    this._pendingTargets = new Map();
     this._mountedBodyKey = "";
     this._mountedHasHist = false;
     this._onKeyDown = (e) => this._handleKeyDown(e);
@@ -238,6 +240,14 @@ class HaRoomStudioModal extends HTMLElement {
                   <div class="hero-metric">
                     <b class="hm-temp">—</b>
                     <small class="hm-meta"></small>
+                    <div class="hm-ctrl" style="display:none">
+                      <button class="hm-step" type="button" data-hero-step="-1" aria-label="Sænk temperatur">−</button>
+                      <button class="hm-target" type="button" data-action="hero-climate-cycle">
+                        <ha-icon icon="mdi:radiator"></ha-icon>
+                        <span class="hm-tval">—</span>
+                      </button>
+                      <button class="hm-step" type="button" data-hero-step="1" aria-label="Hæv temperatur">+</button>
+                    </div>
                   </div>
                   <button class="master-btn" type="button" data-action="master-light">
                     <ha-icon icon="mdi:power"></ha-icon><span>Lys</span>
@@ -268,6 +278,10 @@ class HaRoomStudioModal extends HTMLElement {
       heroSub: this.shadowRoot.querySelector(".hero-sub"),
       hmTemp: this.shadowRoot.querySelector(".hm-temp"),
       hmMeta: this.shadowRoot.querySelector(".hm-meta"),
+      hmCtrl: this.shadowRoot.querySelector(".hm-ctrl"),
+      hmTarget: this.shadowRoot.querySelector(".hm-target"),
+      hmTargetIcon: this.shadowRoot.querySelector(".hm-target ha-icon"),
+      hmTargetVal: this.shadowRoot.querySelector(".hm-tval"),
       masterBtn: this.shadowRoot.querySelector('[data-action="master-light"]'),
       heroPills: this.shadowRoot.querySelector(".hero-pills"),
       heroActions: this.shadowRoot.querySelector(".hero-actions"),
@@ -399,6 +413,8 @@ class HaRoomStudioModal extends HTMLElement {
     if (this._resetFlashTimer) { clearTimeout(this._resetFlashTimer); this._resetFlashTimer = null; }
     this._resetFlashUntil = 0;
     this._resetFlashRoom = -1;
+    this._heroClimateMode = "rad";
+    this._pendingTargets.clear();
     this._expandedLight = null;
     this._closingTimer = setTimeout(() => {
       this.removeAttribute("open");
@@ -417,6 +433,7 @@ class HaRoomStudioModal extends HTMLElement {
   switchRoom(newIndex) {
     if (!this._host || newIndex < 0 || newIndex >= this._host._rooms.length || newIndex === this._roomIndex) return;
     this._roomIndex = newIndex;
+    this._heroClimateMode = "rad";
     this._clearArmed();
     this._expandedLight = null;
     const tabs = this._availableTabs();
@@ -529,6 +546,26 @@ class HaRoomStudioModal extends HTMLElement {
     if (Number.isFinite(ev.comfortTemp)) metaParts.push(`Føles ${formatTemp(ev.comfortTemp)}°`);
     if (Number.isFinite(ev.humidity)) metaParts.push(`${Math.round(ev.humidity)}% fugt`);
     this._el.hmMeta.textContent = metaParts.join(" · ");
+
+    const heroClim = this._resolveHeroClimate(room, ev);
+    if (heroClim) {
+      this._el.hmCtrl.style.display = "";
+      this._el.hmCtrl.classList.toggle("heating", heroClim.tone === "heat");
+      this._el.hmCtrl.classList.toggle("cooling", heroClim.tone === "cool");
+      this._el.hmTarget.classList.toggle("switchable", heroClim.canSwitch);
+      this._el.hmTarget.title = heroClim.canSwitch
+        ? `${heroClim.label} — tryk for at skifte mellem radiator og varmepumpe`
+        : `${heroClim.label} — tryk for fuld termostat`;
+      if (this._el.hmTargetIcon.getAttribute("icon") !== heroClim.icon) {
+        this._el.hmTargetIcon.setAttribute("icon", heroClim.icon);
+      }
+      const tTxt = Number.isFinite(heroClim.target)
+        ? `${formatTemp(heroClim.target, heroClim.step < 1 ? 1 : 0)}°`
+        : "—";
+      if (this._el.hmTargetVal.textContent !== tTxt) this._el.hmTargetVal.textContent = tTxt;
+    } else {
+      this._el.hmCtrl.style.display = "none";
+    }
 
     if (ev.primaryLightId) {
       const armed = this._isArmed("master-light");
@@ -1419,10 +1456,62 @@ class HaRoomStudioModal extends HTMLElement {
     this.update();
   }
 
+  _getEffectiveTarget(entityId) {
+    const st = this._host?._hass?.states?.[entityId];
+    const real = Number(st?.attributes?.temperature);
+    const pending = this._pendingTargets.get(entityId);
+    if (pending) {
+      if (Date.now() > pending.until || (Number.isFinite(real) && Math.abs(real - pending.val) < 0.05)) {
+        this._pendingTargets.delete(entityId);
+      } else {
+        return pending.val;
+      }
+    }
+    return real;
+  }
+
+  _stepClimateTarget(entityId, delta) {
+    const st = this._host?._hass?.states?.[entityId];
+    const cur = this._getEffectiveTarget(entityId);
+    if (!Number.isFinite(cur)) return;
+    const minT = Number.isFinite(Number(st?.attributes?.min_temp)) ? Number(st.attributes.min_temp) : 5;
+    const maxT = Number.isFinite(Number(st?.attributes?.max_temp)) ? Number(st.attributes.max_temp) : 30;
+    const next = clamp(Math.round((cur + delta) * 2) / 2, minT, maxT);
+    this._pendingTargets.set(entityId, { val: next, until: Date.now() + 2600 });
+    this._host._callService("climate", "set_temperature", { entity_id: entityId, temperature: next });
+    haptic("selection");
+    this.update();
+  }
+
+  _resolveHeroClimate(room, ev) {
+    const radEnt = room.climate || "";
+    const acEnt = ev.ac?.climate || "";
+    if (!radEnt && !acEnt) return null;
+    const useAc = Boolean(acEnt && (!radEnt || this._heroClimateMode === "ac"));
+    const entity = useAc ? acEnt : radEnt;
+    const st = this._host?._hass?.states?.[entity];
+    const attrStep = Number(st?.attributes?.target_temp_step);
+    const step = Number.isFinite(attrStep) && attrStep > 0 ? attrStep : (useAc ? 1 : 0.5);
+    const target = this._getEffectiveTarget(entity);
+    const hvacAct = String(st?.attributes?.hvac_action || "").toLowerCase();
+    const tone = useAc
+      ? (ev.ac?.active ? ev.ac.tone : "")
+      : (hvacAct === "heating" || ev.isHeating ? "heat" : "");
+    return {
+      entity,
+      step,
+      target,
+      tone,
+      icon: useAc ? "mdi:air-conditioner" : "mdi:radiator",
+      label: useAc ? "Varmepumpe" : "Radiator",
+      canSwitch: Boolean(radEnt && acEnt),
+    };
+  }
+
   _handleClick(e) {
     const target = e.composedPath().find((n) => n instanceof HTMLElement && (
       n.dataset?.close || n.dataset?.tab || n.dataset?.switchRoom != null || n.dataset?.action ||
-      n.dataset?.roomAction ||
+      n.dataset?.roomAction || n.dataset?.heroStep != null ||
       n.dataset?.profileEntity || n.dataset?.selectEntity || n.dataset?.toggleEntity ||
       n.dataset?.toggleStudio || n.dataset?.lightBright || n.dataset?.lightKelvin || n.dataset?.lightRgb ||
       n.dataset?.moreInfo || n.dataset?.ctrlEntity || n.dataset?.pressEntity || n.dataset?.armedPress ||
@@ -1437,6 +1526,33 @@ class HaRoomStudioModal extends HTMLElement {
     if (target.dataset.close === "btn") { this.close(); return; }
     if (target.dataset.switchRoom != null) { this.switchRoom(Number(target.dataset.switchRoom)); return; }
     if (target.dataset.tab) { this._clearArmed(); this._tab = target.dataset.tab; this.update(); haptic("selection"); return; }
+    if (target.dataset.action === "hero-climate-cycle") {
+      const room = this._host?._rooms?.[this._roomIndex];
+      const ev = this._host?._evaluated?.[this._roomIndex];
+      if (!room || !ev) return;
+      if (room.climate && ev.ac?.climate) {
+        this._heroClimateMode = this._heroClimateMode === "ac" ? "rad" : "ac";
+        haptic("selection");
+        this.update();
+      } else {
+        const tabs = this._availableTabs();
+        const wanted = ev.ac?.climate && !room.climate ? "heatpump" : "climate";
+        if (tabs.some((t) => t.id === wanted)) {
+          this._clearArmed();
+          this._tab = wanted;
+          haptic("selection");
+          this.update();
+        }
+      }
+      return;
+    }
+    if (target.dataset.heroStep != null) {
+      const room = this._host?._rooms?.[this._roomIndex];
+      const ev = this._host?._evaluated?.[this._roomIndex];
+      const hc = room && ev ? this._resolveHeroClimate(room, ev) : null;
+      if (hc) this._stepClimateTarget(hc.entity, Number(target.dataset.heroStep) * hc.step);
+      return;
+    }
     if (target.dataset.action === "master-light") {
       const ev = this._host?._evaluated?.[this._roomIndex];
       if (ev?.primaryLightId) {
@@ -1529,9 +1645,7 @@ class HaRoomStudioModal extends HTMLElement {
       return;
     }
     if (target.dataset.climateStep) {
-      const ent = target.dataset.climateEntity;
-      const cur = Number(this._host._hass?.states?.[ent]?.attributes?.temperature);
-      if (Number.isFinite(cur)) { this._host._callService("climate", "set_temperature", { entity_id: ent, temperature: Math.round((cur + Number(target.dataset.climateStep)) * 2) / 2 }); haptic("selection"); }
+      this._stepClimateTarget(target.dataset.climateEntity, Number(target.dataset.climateStep));
       return;
     }
     if (target.dataset.navPath) { const p = target.dataset.navPath; this.close(); window.history.pushState(null, "", p); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); return; }
