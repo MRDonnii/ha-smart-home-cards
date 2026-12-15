@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.507 */
+/* MRDonnii Smart Home Cards v0.5.508 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -112695,10 +112695,76 @@ var DANTHERM_STUDIO_CSS = `
   .dt-mrow { grid-template-columns: 74px minmax(0, 1fr) 74px; }
   .dt-mbar { display: none; }
 }
+
+/* ==================== DESKTOP / PC 2-COLUMN SPLIT LAYOUT (MOBILE UNTOUCHED) ==================== */
+@media (min-width: 1180px) {
+  .dt-root { gap: 12px; }
+  .dt-hero { padding: 14px 20px; }
+  .dt-nav-deck { gap: 10px; }
+  .dt-nav-card { padding: 12px 15px; gap: 6px; }
+
+  .dt-view-pane[data-pane="unit"] {
+    grid-template-columns: minmax(0, 1.32fr) minmax(440px, 0.94fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .dt-view-pane[data-pane="unit"] > .dt-unit-panel:only-child {
+    grid-column: 1 / -1;
+    max-width: 1060px;
+  }
+
+  /* Compact, well-proportioned Dantherm unit panel on PC */
+  .dt-view-pane[data-pane="unit"] .dt-unit-panel { padding: 14px 16px 16px; }
+  .dt-view-pane[data-pane="unit"] .dt-stage-toolbar { margin-bottom: 10px; gap: 6px 10px; }
+  .dt-view-pane[data-pane="unit"] .dt-stage-title { font-size: 12.5px; }
+  .dt-view-pane[data-pane="unit"] .dt-tool-btn { padding: 4px 9px; font-size: 11.5px; }
+  .dt-view-pane[data-pane="unit"] .dt-callouts-top,
+  .dt-view-pane[data-pane="unit"] .dt-callouts-bot { gap: 8px; }
+  .dt-view-pane[data-pane="unit"] .dt-tcard { padding: 9px 11px; border-radius: 14px; }
+  .dt-view-pane[data-pane="unit"] .dt-tcard-head { font-size: 10.5px; gap: 4px; }
+  .dt-view-pane[data-pane="unit"] .dt-tcard-dir { font-size: 9.5px; padding: 1.5px 6px; }
+  .dt-view-pane[data-pane="unit"] .dt-tcard-body { gap: 6px; margin-top: 4px; }
+  .dt-view-pane[data-pane="unit"] .dt-tcard-val { font-size: clamp(18px, 1.45vw, 23px); }
+  .dt-view-pane[data-pane="unit"] .dt-tcard-sub { font-size: 10.5px; }
+  .dt-view-pane[data-pane="unit"] .dt-tcard-pill { font-size: 9.5px; padding: 1.5px 5.5px; }
+  .dt-view-pane[data-pane="unit"] .dt-fans-pair { grid-template-columns: 1fr; gap: 5px; margin-top: 5px; }
+  .dt-view-pane[data-pane="unit"] .dt-fan-chip { padding: 4px 7px; gap: 6px; }
+  .dt-view-pane[data-pane="unit"] .dt-fan-spin-ico { width: 20px; height: 20px; }
+  .dt-view-pane[data-pane="unit"] .dt-fan-spin-ico svg { width: 14px; height: 14px; }
+  .dt-view-pane[data-pane="unit"] .dt-fan-chip-txt strong { font-size: 13px; }
+  .dt-view-pane[data-pane="unit"] .dt-fan-pct { font-size: 10px; padding: 1.5px 5px; }
+
+  /* Side-by-side Command Bridge ("Styring & Drift") beside the unit on PC */
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] { padding: 15px 16px 16px; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-ctrl-head { margin-bottom: 12px; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-panel-head h3 { font-size: 15.5px; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-panel-sub { font-size: 12px; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-ctrl-primary { grid-template-columns: 1fr; gap: 11px; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-ctrl-divider { margin: 13px 0; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-modes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-mode-card { padding: 11px 12px; border-radius: 15px; gap: 9px; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-mode-head { gap: 8px; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-mode-ico { width: 28px; height: 28px; border-radius: 9px; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-mode-meta strong { font-size: 12.5px; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-mode-meta small { font-size: 10.5px; line-height: 1.25; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-mode-pill { font-size: 10px; padding: 2px 7px; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-seg-opt { font-size: 12px; padding: 7px 6px; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-seg-track.is-compact .dt-seg-opt { padding: 5px 8px; font-size: 11px; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-inline-stack { gap: 6px; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-inline-lbl { font-size: 11px; }
+}
+
+@media (min-width: 1180px) and (max-width: 1420px) {
+  .dt-view-pane[data-pane="unit"] {
+    grid-template-columns: minmax(0, 1.28fr) minmax(350px, 0.88fr);
+  }
+  .dt-view-pane[data-pane="unit"] .dt-tcard-dir { display: none; }
+  .dt-view-pane[data-pane="unit"] [data-slot="command_bridge"] .dt-modes-grid { grid-template-columns: 1fr; }
+}
 `;
 
 // src/cards/ha-dantherm-studio-card/ha-dantherm-studio-card.js
-var VERSION69 = "2.13.0";
+var VERSION69 = "2.14.0";
 var CARD_TAG9 = "ha-dantherm-studio-card";
 var STATS_CACHE = /* @__PURE__ */ new Map();
 var EAQI_DA = {
