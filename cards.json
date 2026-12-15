@@ -810,5 +810,12 @@
     "filename": "ha-room-studio-card.js",
     "category": "Home overview",
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
+    "slug": "ha-front-studio-v2-card",
+    "name": "HA Front Studio V2 Card",
+    "filename": "ha-front-studio-v2-card.js",
+    "category": "Home overview",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   }
 ]
