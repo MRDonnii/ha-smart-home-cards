@@ -326,7 +326,7 @@ class HaRoomStudioModal extends HTMLElement {
       let max = Math.max(...vals);
       if (max - min < 0.6) { const mid = (min + max) / 2; min = mid - 0.35; max = mid + 0.35; }
       const x = clamp((pt.t - t0) / spanT, 0, 1);
-      const y = clamp(1 - (pt.v - min) / (max - min), 0.08, 0.92);
+      const y = clamp((12 + (112 - 24) * (1 - (pt.v - min) / (max - min))) / 112, 0.08, 0.92);
       return {
         x,
         y,
@@ -345,14 +345,15 @@ class HaRoomStudioModal extends HTMLElement {
       const pt = nearestPoint(pts, t0, pts[pts.length - 1].t, frac);
       if (!pt) return null;
       const vals = pts.map((p) => p.v);
-      const min = Math.min(...vals);
-      const max = Math.max(...vals);
-      const span = Math.max(0.8, max - min);
-      const x = 6 + ((pt.t - t0) / spanT) * 548;
-      const y = 70 - ((pt.v - min) / span) * 60;
+      let min = Math.min(...vals);
+      let max = Math.max(...vals);
+      if (max - min < 0.6) { const mid = (min + max) / 2; min = mid - 0.35; max = mid + 0.35; }
+      const x = clamp((pt.t - t0) / spanT, 0, 1);
+      const y = clamp((12 + (112 - 24) * (1 - (pt.v - min) / (max - min))) / 112, 0.08, 0.92);
       return {
-        xFrac: x / 560,
-        yFrac: y / 78,
+        x,
+        y,
+        color: "var(--heat)",
         text: `${formatTemp(pt.v)}° · ${hoverTime(pt.t, this._host?._hass, { now: frac > 0.96 })}`,
       };
     });
@@ -1260,7 +1261,7 @@ class HaRoomStudioModal extends HTMLElement {
         ${fhVals ? `
           <div class="sec-title" style="margin-top:12px"><span>Returtemperatur · 24 timer</span><span>Min ${formatTemp(Math.min(...fhVals))}° · Maks ${formatTemp(Math.max(...fhVals))}°</span></div>
           <div class="fh-chart-box">${buildChartSvg(fhPts, `fh-${this._roomIndex}`)}</div>
-          <div class="chart-legend"><span>For 24 timer siden</span><span>Hover/træk for nøjagtig aflæsning</span><span data-bind="fh-chart-now">Nu (${formatTemp(fh.temp)}°)</span></div>
+          <div class="chart-legend"><span>24 t siden</span><span>Træk på grafen</span><span data-bind="fh-chart-now">Nu (${formatTemp(fh.temp)}°)</span></div>
         ` : ""}
       </div>`);
     }
@@ -1300,7 +1301,7 @@ class HaRoomStudioModal extends HTMLElement {
       blocks.push(`<div class="panel">
         <div class="sec-title"><span>Temperaturhistorik · 24 timer</span><span>Min ${formatTemp(Math.min(...vals))}° · Maks ${formatTemp(Math.max(...vals))}°</span></div>
         <div class="pop-chart-box">${buildChartSvg(pts, `pop-${this._roomIndex}`)}</div>
-        <div class="chart-legend"><span>For 24 timer siden</span><span>Hover/træk for nøjagtig aflæsning</span><span data-bind="chart-now">Nu (${formatTemp(ev.temp)}°)</span></div>
+        <div class="chart-legend"><span>24 t siden</span><span>Træk på grafen</span><span data-bind="chart-now">Nu (${formatTemp(ev.temp)}°)</span></div>
       </div>`);
     }
     return blocks.join("");
@@ -1683,7 +1684,10 @@ class HaRoomStudioModal extends HTMLElement {
     if (e.touches.length !== 1) return;
     const path = e.composedPath();
     const isHandle = path.some((n) => n instanceof HTMLElement && n.dataset?.dragSheet !== undefined);
-    const isInteractiveBtn = path.some((n) => n instanceof HTMLElement && (n.tagName === "BUTTON" || n.tagName === "INPUT" || n.dataset?.lightRow));
+    const isInteractiveBtn = path.some((n) => n instanceof HTMLElement && (
+      n.tagName === "BUTTON" || n.tagName === "INPUT" || n.dataset?.lightRow ||
+      n.classList?.contains("fh-chart-box") || n.classList?.contains("pop-chart-box") || n.classList?.contains("co2-chart-box")
+    ));
     const isHero = !isInteractiveBtn && path.some((n) => n instanceof HTMLElement && (n.classList?.contains("hero-stage") || n.classList?.contains("deck-top")));
     const isBodyAtTop = !isInteractiveBtn && path.some((n) => n === this._el.body) && this._el.body.scrollTop <= 0;
     if (!isHandle && !isHero && !isBodyAtTop) return;

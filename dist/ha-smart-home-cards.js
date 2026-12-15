@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.519 */
+/* MRDonnii Smart Home Cards v0.5.520 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -119353,6 +119353,7 @@ ${SHARED_SCENE_CSS}
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   overflow-anchor: none;
   padding: 20px 22px 28px;
   display: flex;
@@ -119364,10 +119365,12 @@ ${SHARED_SCENE_CSS}
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   margin: 0 0 10px;
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -119375,6 +119378,10 @@ ${SHARED_SCENE_CSS}
 
 /* Animated Thermal Flow Conduit Diagram */
 .panel {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
   padding: 16px;
   border-radius: 20px;
   border: 1px solid var(--hair);
@@ -119473,9 +119480,9 @@ ${SHARED_SCENE_CSS}
 .pill-btn.active.heat { border-color: var(--heat); background: color-mix(in srgb, var(--heat) 18%, transparent); color: var(--heat); }
 .pill-btn.active.heat ha-icon { color: var(--heat); }
 
-.kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); gap: 9px; }
-.kpi-card { padding: 11px 12px; border-radius: 15px; border: 1px solid var(--hair); background: var(--tile); }
-.kpi-card small { display: block; font-size: 9.5px; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 9px; }
+.kpi-card { min-width: 0; padding: 11px 12px; border-radius: 15px; border: 1px solid var(--hair); background: var(--tile); }
+.kpi-card small { display: block; font-size: 9.5px; font-weight: 750; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); overflow-wrap: anywhere; }
 .kpi-card b { display: block; margin-top: 4px; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .kpi-card .ksub { margin-top: 2px; font-size: 10.5px; color: var(--muted); }
 
@@ -119646,9 +119653,35 @@ ${SHARED_SCENE_CSS}
 .aq-meta b { display: block; font-size: 12px; font-weight: 650; }
 .aq-meta small { display: block; font-size: 10.5px; color: var(--muted); line-height: 1.25; }
 
-.pop-chart-box { position: relative; height: 112px; margin-top: 6px; }
-.co2-chart-box { position: relative; height: 128px; margin-top: 8px; border-radius: 10px; overflow: hidden; border: 1px solid var(--hair); }
-.pop-chart-svg { width: 100%; height: 100%; overflow: visible; }
+.pop-chart-box, .fh-chart-box {
+  position: relative;
+  width: 100%;
+  height: 112px;
+  margin-top: 6px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+.co2-chart-box {
+  position: relative;
+  width: 100%;
+  height: 128px;
+  margin-top: 8px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--hair);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+.pop-chart-svg { width: 100%; height: 100%; display: block; overflow: hidden; }
+.fh-chart-box .pop-chart-svg .stroke { stroke: var(--heat); }
+.fh-chart-box .pop-chart-svg .s0 { stop-color: var(--heat); stop-opacity: 0.28; }
+.fh-chart-box .pop-chart-svg .s1 { stop-color: var(--heat); stop-opacity: 0; }
+.fh-chart-box .pop-chart-svg .tip { stroke: var(--heat); }
 .co2-svg { overflow: hidden; display: block; }
 .co2-svg .co2-stroke { fill: none; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
 .co2-svg .co2-tip { fill: var(--surface); stroke-width: 2.4; }
@@ -119709,7 +119742,7 @@ ${SHARED_SCENE_CSS}
 .pop-chart-svg .dot-min { fill: var(--cool); }
 .pop-chart-svg .dot-max { fill: var(--heat); }
 .pop-chart-svg .tip { fill: var(--surface); stroke: var(--cyan); stroke-width: 2; }
-.chart-legend { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 6px; }
+.chart-legend { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 10.5px; color: var(--muted); margin-top: 6px; }
 
 /* Compact Animated Hvidevarer Studio Cards inside Room Popup */
 .ap-studio-grid {
@@ -120157,7 +120190,7 @@ var HaRoomStudioModal = class extends HTMLElement {
         max = mid + 0.35;
       }
       const x2 = clamp9((pt.t - t0) / spanT, 0, 1);
-      const y = clamp9(1 - (pt.v - min) / (max - min), 0.08, 0.92);
+      const y = clamp9((12 + (112 - 24) * (1 - (pt.v - min) / (max - min))) / 112, 0.08, 0.92);
       return {
         x: x2,
         y,
@@ -120175,14 +120208,19 @@ var HaRoomStudioModal = class extends HTMLElement {
       const pt = nearestPoint(pts, t0, pts[pts.length - 1].t, frac);
       if (!pt) return null;
       const vals = pts.map((p) => p.v);
-      const min = Math.min(...vals);
-      const max = Math.max(...vals);
-      const span2 = Math.max(0.8, max - min);
-      const x2 = 6 + (pt.t - t0) / spanT * 548;
-      const y = 70 - (pt.v - min) / span2 * 60;
+      let min = Math.min(...vals);
+      let max = Math.max(...vals);
+      if (max - min < 0.6) {
+        const mid = (min + max) / 2;
+        min = mid - 0.35;
+        max = mid + 0.35;
+      }
+      const x2 = clamp9((pt.t - t0) / spanT, 0, 1);
+      const y = clamp9((12 + (112 - 24) * (1 - (pt.v - min) / (max - min))) / 112, 0.08, 0.92);
       return {
-        xFrac: x2 / 560,
-        yFrac: y / 78,
+        x: x2,
+        y,
+        color: "var(--heat)",
         text: `${formatTemp(pt.v)}\xB0 \xB7 ${hoverTime(pt.t, this._host?._hass, { now: frac > 0.96 })}`
       };
     });
@@ -121068,7 +121106,7 @@ var HaRoomStudioModal = class extends HTMLElement {
         ${fhVals ? `
           <div class="sec-title" style="margin-top:12px"><span>Returtemperatur \xB7 24 timer</span><span>Min ${formatTemp(Math.min(...fhVals))}\xB0 \xB7 Maks ${formatTemp(Math.max(...fhVals))}\xB0</span></div>
           <div class="fh-chart-box">${buildChartSvg(fhPts, `fh-${this._roomIndex}`)}</div>
-          <div class="chart-legend"><span>For 24 timer siden</span><span>Hover/tr\xE6k for n\xF8jagtig afl\xE6sning</span><span data-bind="fh-chart-now">Nu (${formatTemp(fh2.temp)}\xB0)</span></div>
+          <div class="chart-legend"><span>24 t siden</span><span>Tr\xE6k p\xE5 grafen</span><span data-bind="fh-chart-now">Nu (${formatTemp(fh2.temp)}\xB0)</span></div>
         ` : ""}
       </div>`);
     }
@@ -121106,7 +121144,7 @@ var HaRoomStudioModal = class extends HTMLElement {
       blocks.push(`<div class="panel">
         <div class="sec-title"><span>Temperaturhistorik \xB7 24 timer</span><span>Min ${formatTemp(Math.min(...vals))}\xB0 \xB7 Maks ${formatTemp(Math.max(...vals))}\xB0</span></div>
         <div class="pop-chart-box">${buildChartSvg(pts, `pop-${this._roomIndex}`)}</div>
-        <div class="chart-legend"><span>For 24 timer siden</span><span>Hover/tr\xE6k for n\xF8jagtig afl\xE6sning</span><span data-bind="chart-now">Nu (${formatTemp(ev.temp)}\xB0)</span></div>
+        <div class="chart-legend"><span>24 t siden</span><span>Tr\xE6k p\xE5 grafen</span><span data-bind="chart-now">Nu (${formatTemp(ev.temp)}\xB0)</span></div>
       </div>`);
     }
     return blocks.join("");
@@ -121531,7 +121569,7 @@ var HaRoomStudioModal = class extends HTMLElement {
     if (e.touches.length !== 1) return;
     const path = e.composedPath();
     const isHandle = path.some((n2) => n2 instanceof HTMLElement && n2.dataset?.dragSheet !== void 0);
-    const isInteractiveBtn = path.some((n2) => n2 instanceof HTMLElement && (n2.tagName === "BUTTON" || n2.tagName === "INPUT" || n2.dataset?.lightRow));
+    const isInteractiveBtn = path.some((n2) => n2 instanceof HTMLElement && (n2.tagName === "BUTTON" || n2.tagName === "INPUT" || n2.dataset?.lightRow || n2.classList?.contains("fh-chart-box") || n2.classList?.contains("pop-chart-box") || n2.classList?.contains("co2-chart-box")));
     const isHero = !isInteractiveBtn && path.some((n2) => n2 instanceof HTMLElement && (n2.classList?.contains("hero-stage") || n2.classList?.contains("deck-top")));
     const isBodyAtTop = !isInteractiveBtn && path.some((n2) => n2 === this._el.body) && this._el.body.scrollTop <= 0;
     if (!isHandle && !isHero && !isBodyAtTop) return;

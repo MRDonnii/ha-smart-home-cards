@@ -1412,6 +1412,7 @@ ${SHARED_SCENE_CSS}
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   overflow-anchor: none;
   padding: 20px 22px 28px;
   display: flex;
@@ -1423,10 +1424,12 @@ ${SHARED_SCENE_CSS}
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   margin: 0 0 10px;
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -1434,6 +1437,10 @@ ${SHARED_SCENE_CSS}
 
 /* Animated Thermal Flow Conduit Diagram */
 .panel {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
   padding: 16px;
   border-radius: 20px;
   border: 1px solid var(--hair);
@@ -1532,9 +1539,9 @@ ${SHARED_SCENE_CSS}
 .pill-btn.active.heat { border-color: var(--heat); background: color-mix(in srgb, var(--heat) 18%, transparent); color: var(--heat); }
 .pill-btn.active.heat ha-icon { color: var(--heat); }
 
-.kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); gap: 9px; }
-.kpi-card { padding: 11px 12px; border-radius: 15px; border: 1px solid var(--hair); background: var(--tile); }
-.kpi-card small { display: block; font-size: 9.5px; font-weight: 750; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 9px; }
+.kpi-card { min-width: 0; padding: 11px 12px; border-radius: 15px; border: 1px solid var(--hair); background: var(--tile); }
+.kpi-card small { display: block; font-size: 9.5px; font-weight: 750; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); overflow-wrap: anywhere; }
 .kpi-card b { display: block; margin-top: 4px; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .kpi-card .ksub { margin-top: 2px; font-size: 10.5px; color: var(--muted); }
 
@@ -1705,9 +1712,35 @@ ${SHARED_SCENE_CSS}
 .aq-meta b { display: block; font-size: 12px; font-weight: 650; }
 .aq-meta small { display: block; font-size: 10.5px; color: var(--muted); line-height: 1.25; }
 
-.pop-chart-box { position: relative; height: 112px; margin-top: 6px; }
-.co2-chart-box { position: relative; height: 128px; margin-top: 8px; border-radius: 10px; overflow: hidden; border: 1px solid var(--hair); }
-.pop-chart-svg { width: 100%; height: 100%; overflow: visible; }
+.pop-chart-box, .fh-chart-box {
+  position: relative;
+  width: 100%;
+  height: 112px;
+  margin-top: 6px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+.co2-chart-box {
+  position: relative;
+  width: 100%;
+  height: 128px;
+  margin-top: 8px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--hair);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: crosshair;
+}
+.pop-chart-svg { width: 100%; height: 100%; display: block; overflow: hidden; }
+.fh-chart-box .pop-chart-svg .stroke { stroke: var(--heat); }
+.fh-chart-box .pop-chart-svg .s0 { stop-color: var(--heat); stop-opacity: 0.28; }
+.fh-chart-box .pop-chart-svg .s1 { stop-color: var(--heat); stop-opacity: 0; }
+.fh-chart-box .pop-chart-svg .tip { stroke: var(--heat); }
 .co2-svg { overflow: hidden; display: block; }
 .co2-svg .co2-stroke { fill: none; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
 .co2-svg .co2-tip { fill: var(--surface); stroke-width: 2.4; }
@@ -1768,7 +1801,7 @@ ${SHARED_SCENE_CSS}
 .pop-chart-svg .dot-min { fill: var(--cool); }
 .pop-chart-svg .dot-max { fill: var(--heat); }
 .pop-chart-svg .tip { fill: var(--surface); stroke: var(--cyan); stroke-width: 2; }
-.chart-legend { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 6px; }
+.chart-legend { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 10.5px; color: var(--muted); margin-top: 6px; }
 
 /* Compact Animated Hvidevarer Studio Cards inside Room Popup */
 .ap-studio-grid {
