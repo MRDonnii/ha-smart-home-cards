@@ -518,11 +518,11 @@ h1 {
 /* Stage Viewport (Architectural Room Scene) */
 .stage {
   position: relative;
-  flex: 0 0 142px;
-  height: 142px;
+  flex: 0 0 auto;
   width: 100%;
+  aspect-ratio: 320 / 148;
   overflow: hidden;
-  contain: strict;
+  contain: layout style paint;
   background: #10131a;
 }
 .stage::after {
@@ -795,7 +795,6 @@ h1 {
 @container roomstudio (max-width: 620px) {
   .shell { padding: 14px; border-radius: 22px; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .stage { flex: 0 0 116px; height: 116px; }
   .stage-temp b { font-size: 18px; }
   .foot { padding: 10px; gap: 8px; }
   .fname { font-size: 14.5px; }
@@ -1009,10 +1008,10 @@ ${SHARED_SCENE_CSS}
 .hero-scene {
   position: relative;
   width: 100%;
-  height: 170px;
+  aspect-ratio: 320 / 148;
   border-radius: 16px;
   overflow: hidden;
-  contain: strict;
+  contain: layout style paint;
   border: 1px solid var(--hair);
   background: #10131a;
   box-shadow: 0 16px 36px -18px rgba(0, 0, 0, 0.65);
@@ -1864,7 +1863,7 @@ ${SHARED_SCENE_CSS}
   .drag-handle { display: flex; }
   .deck-top { padding: 0 14px 8px; }
   .hero-stage { grid-template-columns: 1fr; gap: 8px; padding: 8px 14px 10px; touch-action: none; }
-  .hero-scene { width: 100%; max-width: 340px; height: 120px; margin: 0 auto; border-radius: 14px; }
+  .hero-scene { width: min(100%, 280px); aspect-ratio: 320 / 148; height: auto; margin: 0 auto; border-radius: 14px; }
   .hero-hud { gap: 7px; }
   .hero-title h2 { font-size: 19px; }
   .hero-insight { font-size: 11.5px; }

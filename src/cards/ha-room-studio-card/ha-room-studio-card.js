@@ -2053,7 +2053,7 @@ class HaRoomStudioCard extends HTMLElement {
     const hasLight = Boolean(room.light || arr(room.lights).length);
     return `<article class="dcard" tabindex="0" role="button" data-room-idx="${idx}">
       <div class="stage">
-        ${buildRoomDioramaSvg(room, `card-${idx}`)}
+        ${buildRoomDioramaSvg(room, `card-${idx}`, "xMidYMid meet")}
         <div class="stage-overlay-top">
           <div class="stage-temp">
             <b class="tv">—°</b>
