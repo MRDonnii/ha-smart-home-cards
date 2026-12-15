@@ -35,7 +35,7 @@ import { CARD_STYLE, MODAL_STYLE } from "./room-styles.js";
 import { renderApplianceMachineSvg } from "../ha-appliances-card/appliances-svg.js";
 import { formatKr, formatPower } from "../ha-appliances-card/appliances-model.js";
 
-const VERSION = "3.0.0";
+const VERSION = "3.1.0";
 
 const HUD_PILLS = [
   { key: "temp", icon: "mdi:home-thermometer-outline", label: "Inde" },
@@ -109,6 +109,8 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.classList.toggle("is-open", ev.isOpen);
   el.classList.toggle("is-alarm", ev.hasAlarm);
   el.classList.toggle("is-heating", ev.isHeating);
+  el.classList.toggle("is-floor-heat", Boolean(ev.floorHeating?.active));
+  el.style.setProperty("--fh-power", (ev.floorHeating?.power ?? 0).toFixed(2));
   el.classList.toggle("is-ac-heat", Boolean(ev.ac?.active && ev.ac.tone === "heat"));
   el.classList.toggle("is-ac-cool", Boolean(ev.ac?.active && ev.ac.tone === "cool"));
   el.classList.toggle("is-fire", ev.hasFire);
@@ -300,6 +302,28 @@ class HaRoomStudioModal extends HTMLElement {
         x,
         y,
         color: "var(--cyan)",
+        text: `${formatTemp(pt.v)}° · ${hoverTime(pt.t, this._host?._hass, { now: frac > 0.96 })}`,
+      };
+    });
+
+    chartHover(this.shadowRoot, ".fh-chart-box", (box, frac) => {
+      const room = this._host?._rooms?.[this._roomIndex];
+      const fhId = typeof room?.floor_heating === "string" ? room.floor_heating : (room?.floor_heating?.temperature || room?.floor_heating?.entity);
+      const pts = fhId ? this._host?._history?.get(fhId) : null;
+      if (!pts || pts.length < 2) return null;
+      const t0 = pts[0].t;
+      const spanT = Math.max(1, pts[pts.length - 1].t - t0);
+      const pt = nearestPoint(pts, t0, pts[pts.length - 1].t, frac);
+      if (!pt) return null;
+      const vals = pts.map((p) => p.v);
+      const min = Math.min(...vals);
+      const max = Math.max(...vals);
+      const span = Math.max(0.8, max - min);
+      const x = 6 + ((pt.t - t0) / spanT) * 548;
+      const y = 70 - ((pt.v - min) / span) * 60;
+      return {
+        xFrac: x / 560,
+        yFrac: y / 78,
         text: `${formatTemp(pt.v)}° · ${hoverTime(pt.t, this._host?._hass, { now: frac > 0.96 })}`,
       };
     });
@@ -533,6 +557,13 @@ class HaRoomStudioModal extends HTMLElement {
     }
     if (ev.ac) hp.push({ k: "ac", cls: `hpill ${ev.ac.active ? "heat" : ""}`, icon: "mdi:air-conditioner", text: `VP: ${ev.ac.active ? `${ev.ac.modeLabel} ${formatTemp(ev.ac.target, 0)}°` : "Standby"}` });
     if (ev.opt) hp.push({ k: "opt", cls: `hpill ${ev.opt.outputW > 0 || ev.opt.valve > 0 ? "heat" : ""}`, icon: "mdi:radiator", text: `Ventil ${ev.opt.valve ?? 0}% · ${formatWatts(ev.opt.outputW || 0)}` });
+    if (ev.floorHeating) {
+      const fh = ev.floorHeating;
+      const fhTxt = Number.isFinite(fh.temp)
+        ? `${fh.label}: ${formatTemp(fh.temp)}°${fh.active ? " · Varmer" : ""}`
+        : `${fh.label}: ${fh.active ? "Varmer" : "Slukket"}`;
+      hp.push({ k: "fh", cls: `hpill ${fh.active ? "heat" : ""}`, icon: "mdi:heating-coil", text: fhTxt });
+    }
     if (Number.isFinite(ev.co2Val)) hp.push({ k: "co2", cls: `hpill ${ev.co2Val > 1000 ? "warn" : ""}`, icon: "mdi:molecule-co2", text: `CO₂ ${Math.round(ev.co2Val)} ppm` });
     if (ev.mould) hp.push({ k: "mould", cls: `hpill ${ev.mould.tone !== "ok" ? "warn" : ""}`, icon: "mdi:water-check-outline", text: `Skimmel: ${ev.mould.label}` });
 
@@ -663,9 +694,11 @@ class HaRoomStudioModal extends HTMLElement {
 
   _renderBody(room, ev) {
     const key = `${this._roomIndex}:${this._tab}`;
+    const fhId = typeof room.floor_heating === "string" ? room.floor_heating : (room.floor_heating?.temperature || room.floor_heating?.entity);
     const hasTempHist = Boolean(this._tab === "climate" && (this._host._history.get(room.temperature)?.length >= 2));
     const hasCo2Hist = Boolean(this._tab === "climate" && room.co2 && (this._host._history.get(room.co2)?.length >= 2));
-    const hasHist = `${hasTempHist ? 1 : 0}:${hasCo2Hist ? 1 : 0}`;
+    const hasFhHist = Boolean(this._tab === "climate" && fhId && (this._host._history.get(fhId)?.length >= 2));
+    const hasHist = `${hasTempHist ? 1 : 0}:${hasCo2Hist ? 1 : 0}:${hasFhHist ? 1 : 0}`;
     // Mount full tab DOM ONLY once per (room, tab) — or when history charts arrive for the first time!
     // Every subsequent hass tick patches values/classes in-place so buttons and <ha-icon> NEVER flicker!
     if (this._mountedBodyKey === key && this._mountedHasHist === hasHist) {
@@ -827,6 +860,14 @@ class HaRoomStudioModal extends HTMLElement {
         setTxt('[data-bind="opt-cost"]', o.cost != null ? `${formatNum(o.cost, 0)} kr` : "—");
         if (o.heatLoss != null) setTxt('[data-bind="opt-loss"]', formatNum(o.heatLoss, 4));
         if (o.heatingRate != null) setTxt('[data-bind="opt-rate"]', formatNum(o.heatingRate, 4));
+      }
+      if (ev.floorHeating) {
+        const fh = ev.floorHeating;
+        setTxt('[data-bind="fh-state"]', fh.active ? "Varmer aktivt" : "Slukket");
+        setTxt('[data-bind="fh-temp"]', Number.isFinite(fh.temp) ? `${formatTemp(fh.temp)}°` : "—");
+        setTxt('[data-bind="fh-delta"]', Number.isFinite(fh.delta) ? `${fh.delta >= 0 ? "+" : ""}${formatTemp(fh.delta)}°` : "—");
+        setTxt('[data-bind="fh-status"]', fh.active ? "Varmer" : "Passiv");
+        setTxt('[data-bind="fh-chart-now"]', Number.isFinite(fh.temp) ? `Nu (${formatTemp(fh.temp)}°)` : "");
       }
       setTxt('[data-bind="chart-now"]', `Nu (${formatTemp(ev.temp)}°)`);
       if (Number.isFinite(ev.co2Val)) setTxt('[data-bind="co2-now"]', `Nu (${Math.round(ev.co2Val)} ppm)`);
@@ -1137,6 +1178,25 @@ class HaRoomStudioModal extends HTMLElement {
           ${o.heatLoss != null ? `<div class="kpi-card"><small>Varmetab</small><b data-bind="opt-loss">${formatNum(o.heatLoss, 4)}</b><div class="ksub">°C / min indlært</div></div>` : ""}
           ${o.heatingRate != null ? `<div class="kpi-card"><small>Opvarmning</small><b data-bind="opt-rate">${formatNum(o.heatingRate, 4)}</b><div class="ksub">K / min rate</div></div>` : ""}
         </div>
+      </div>`);
+    }
+
+    if (ev.floorHeating) {
+      const fh = ev.floorHeating;
+      const fhPts = fh.entity ? this._host._history.get(fh.entity) : null;
+      const fhVals = fhPts && fhPts.length >= 2 ? fhPts.map((p) => p.v) : null;
+      blocks.push(`<div class="panel">
+        <div class="sec-title"><span>${esc(fh.label)} · Returløb</span><span data-bind="fh-state">${fh.active ? "Varmer aktivt" : "Slukket"}</span></div>
+        <div class="kpi-strip">
+          <div class="kpi-card" ${fh.entity ? `data-more-info="${esc(fh.entity)}" style="cursor:pointer"` : ""}><small>Returtemperatur</small><b data-bind="fh-temp">${Number.isFinite(fh.temp) ? `${formatTemp(fh.temp)}°` : "—"}</b><div class="ksub">Rørføler</div></div>
+          <div class="kpi-card"><small>Over rumtemp.</small><b data-bind="fh-delta">${Number.isFinite(fh.delta) ? `${fh.delta >= 0 ? "+" : ""}${formatTemp(fh.delta)}°` : "—"}</b><div class="ksub">ΔT mod rum</div></div>
+          <div class="kpi-card" ${fh.activeEntity ? `data-more-info="${esc(fh.activeEntity)}" style="cursor:pointer"` : ""}><small>Status</small><b data-bind="fh-status">${fh.active ? "Varmer" : "Passiv"}</b><div class="ksub">Returventil</div></div>
+        </div>
+        ${fhVals ? `
+          <div class="sec-title" style="margin-top:12px"><span>Returtemperatur · 24 timer</span><span>Min ${formatTemp(Math.min(...fhVals))}° · Maks ${formatTemp(Math.max(...fhVals))}°</span></div>
+          <div class="fh-chart-box">${buildChartSvg(fhPts, `fh-${this._roomIndex}`)}</div>
+          <div class="chart-legend"><span>For 24 timer siden</span><span>Hover/træk for nøjagtig aflæsning</span><span data-bind="fh-chart-now">Nu (${formatTemp(fh.temp)}°)</span></div>
+        ` : ""}
       </div>`);
     }
 
@@ -2250,6 +2310,20 @@ class HaRoomStudioCard extends HTMLElement {
         cls: ev.opt.stressed ? "warn" : (v > 0 ? "heat" : feelCls),
         bar: v,
       });
+    } else if (ev.floorHeating) {
+      const fh = ev.floorHeating;
+      nerdCells.push({
+        label: `${fh.label} · ${fh.active ? "Varmer" : "Slukket"}`,
+        val: Number.isFinite(fh.temp) ? `${formatTemp(fh.temp)}°` : (fh.active ? "Aktiv" : "Fra"),
+        cls: fh.active ? "heat" : feelCls,
+      });
+      if (!ev.ac && !Number.isFinite(ev.co2Val) && tFeel) {
+        nerdCells.push({
+          label: "Rumklima",
+          val: tFeel.label,
+          cls: feelCls,
+        });
+      }
     } else if (!ev.outdoor && tFeel) {
       nerdCells.push({
         label: "Rumklima",
@@ -2348,6 +2422,7 @@ class HaRoomStudioCard extends HTMLElement {
     const histIds = [...new Set([
       ...this._rooms.map((r) => r.temperature),
       ...this._rooms.map((r) => r.co2),
+      ...this._rooms.map((r) => (typeof r.floor_heating === "string" ? r.floor_heating : (r.floor_heating?.temperature || r.floor_heating?.entity))),
     ].filter(Boolean))];
     if (!histIds.length || typeof this._hass.callApi !== "function") return;
     this._historyLoading = true;

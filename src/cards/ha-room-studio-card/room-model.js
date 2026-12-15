@@ -323,6 +323,26 @@ function evaluateOptimization(optCfg, s) {
   };
 }
 
+function evaluateFloorHeating(fhCfg, roomTemp, s) {
+  if (!fhCfg) return null;
+  const cfg = typeof fhCfg === "string" ? { temperature: fhCfg } : fhCfg;
+  const entity = cfg.temperature || cfg.entity || "";
+  const activeEntity = cfg.active || "";
+  const label = cfg.label || "Gulvvarme";
+  const tempSt = s(entity);
+  const activeSt = s(activeEntity);
+  const temp = num(tempSt);
+  const threshold = Number.isFinite(Number(cfg.active_threshold)) ? Number(cfg.active_threshold) : 28;
+  const activeKnown = Boolean(activeEntity && activeSt && !DEAD_STATES.has(activeSt.state));
+  const active = activeKnown
+    ? isEntityActive(activeSt)
+    : (Number.isFinite(temp) && temp >= threshold);
+  const unavailable = Boolean(entity && (!tempSt || DEAD_STATES.has(tempSt.state))) && !activeKnown;
+  const delta = Number.isFinite(temp) && Number.isFinite(roomTemp) ? temp - roomTemp : null;
+  const power = active ? (Number.isFinite(temp) ? clamp((temp - 24) / 14, 0.35, 1) : 0.65) : 0;
+  return { entity, activeEntity, label, temp, delta, active, unavailable, power };
+}
+
 function evaluateMould(entityId, s) {
   if (!entityId) return null;
   const st = s(entityId);
@@ -417,13 +437,15 @@ export function evaluateRoom(room, hass, now = Date.now()) {
   const hvacAction = climState?.attributes?.hvac_action || "";
   const hvacMode = climState?.state || "";
 
-  // Heat pump & Radiator optimization
+  // Heat pump, Radiator optimization & Floor heating
   const ac = evaluateAc(room.ac, s);
   const opt = evaluateOptimization(room.optimization, s);
+  const floorHeating = evaluateFloorHeating(room.floor_heating, temp, s);
   const mould = evaluateMould(room.mould, s);
 
   const isHeating = hvacAction === "heating"
     || (opt?.valve != null && opt.valve >= 10)
+    || Boolean(floorHeating?.active)
     || (ac?.active && ac.tone === "heat")
     || (hvacMode === "heat" && Number.isFinite(targetTemp) && Number.isFinite(temp) && targetTemp > temp + 0.3);
   const isCooling = hvacAction === "cooling" || Boolean(ac?.active && ac.tone === "cool");
@@ -810,6 +832,16 @@ export function evaluateRoom(room, hass, now = Date.now()) {
       pct: opt.valve,
     });
   }
+  if (floorHeating) {
+    const tStr = Number.isFinite(floorHeating.temp) ? `${formatTemp(floorHeating.temp)}°` : "";
+    telemetry.push({
+      id: "floor_heat",
+      label: floorHeating.label,
+      value: tStr ? `${tStr} · ${floorHeating.active ? "Varmer" : "Slukket"}` : (floorHeating.active ? "Varmer" : "Slukket"),
+      icon: "mdi:heating-coil",
+      tone: floorHeating.active ? "heat" : "muted",
+    });
+  }
   if (Number.isFinite(co2Val)) {
     const tone = co2Val >= 1200 ? "danger" : co2Val >= 950 ? "warn" : "ok";
     telemetry.push({
@@ -942,6 +974,9 @@ export function evaluateRoom(room, hass, now = Date.now()) {
   } else if (opt?.outputW > 0) {
     insight = `Radiatoren varmer med ca. ${formatWatts(opt.outputW)} (${opt.valve ?? 0} % ventilåbning).`;
     insightTone = "heat";
+  } else if (floorHeating?.active) {
+    insight = `${floorHeating.label} varmer aktivt${Number.isFinite(floorHeating.temp) ? ` (retur ${formatTemp(floorHeating.temp)}°)` : ""}.`;
+    insightTone = "heat";
   } else if (outdoorWeather) {
     insight = `${observedWeather && !DEAD_STATES.has(observedWeather) ? observedWeather : outdoorWeather.label}${Number.isFinite(outdoorWeather.wind) ? ` · vind ${Math.round(outdoorWeather.wind)} km/t` : ""}.`;
     insightTone = "info";
@@ -1002,6 +1037,7 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     isCooling,
     ac,
     opt,
+    floorHeating,
     mould,
     primaryLightId: primaryLightId || lightIds[0] || "",
     individualLights,

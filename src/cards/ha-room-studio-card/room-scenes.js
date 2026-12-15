@@ -24,7 +24,7 @@ export function inferSceneKind(room) {
 /**
  * Shared architectural room backdrop (3D recessed walls, reflective floor, soft ambient shadows & volumetric light).
  */
-function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasWindow = true, fit = "xMidYMid slice" } = {}) {
+function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat = false, hasWindow = true, fit = "xMidYMid slice" } = {}) {
   return `<svg class="diorama-svg" viewBox="0 0 320 148" preserveAspectRatio="${fit}" aria-hidden="true">
     <defs>
       <!-- Soft architectural ceiling wash & floor reflection (replaces harsh spotlight cone) -->
@@ -132,6 +132,16 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasWindow = tr
 
     <!-- Reflective Perspective Floor + Skirting Board -->
     <polygon points="0,106 320,106 320,148 0,148" fill="url(#floor-${uid})"/>
+    ${hasFloorHeat ? `
+    <!-- Underfloor Radiant Heating Loop (glows softly when actively heating) -->
+    <g class="sc-fh">
+      <ellipse class="sc-fh-aura" cx="160" cy="127" rx="112" ry="18" fill="url(#radglow-${uid})"/>
+      <path class="sc-fh-coil" d="M64,139 L256,139 Q264,134.5 252,130 L76,130 Q66,126 78,122 L242,122 Q250,118 238,114.5 L88,114.5"/>
+      <path class="sc-fh-wave w1" d="M104,132 Q100,122 105,112" stroke="url(#heatg-${uid})"/>
+      <path class="sc-fh-wave w2" d="M142,134 Q138,124 143,114" stroke="url(#heatg-${uid})"/>
+      <path class="sc-fh-wave w3" d="M180,134 Q176,124 181,114" stroke="url(#heatg-${uid})"/>
+      <path class="sc-fh-wave w4" d="M218,132 Q214,122 219,112" stroke="url(#heatg-${uid})"/>
+    </g>` : ""}
     <rect x="0" y="102" width="320" height="4" class="sc-skirt"/>
     <line x1="0" y1="106" x2="320" y2="106" class="sc-line"/>
     <line x1="84" y1="106" x2="34" y2="148" class="sc-grid"/>
@@ -217,6 +227,7 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
   const kind = inferSceneKind(room);
   const hasAc = Boolean(room.ac);
   const hasRad = Boolean(room.climate || room.optimization);
+  const hasFloorHeat = Boolean(room.floor_heating);
 
   if (kind === "outdoor") {
     return `<svg class="diorama-svg outdoor-svg" viewBox="0 0 320 148" preserveAspectRatio="${fit}" aria-hidden="true">
@@ -500,7 +511,7 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   }
 
-  return roomFrame(uid, body, { hasAc, hasRad, hasWindow: kind !== "bath" && kind !== "wc", fit });
+  return roomFrame(uid, body, { hasAc, hasRad, hasFloorHeat, hasWindow: kind !== "bath" && kind !== "wc", fit });
 }
 
 /**

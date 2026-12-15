@@ -182,4 +182,39 @@ assert.equal(resetRoom.profileOptions[0].label, "Normal");
 assert.equal(resetRoom.roomOffAction.service, "script.room_off_temp");
 assert.equal(resetRoom.roomResetAction.service, "script.room_reset_auto");
 
+// Floor heating return-pipe probe + active heating status
+const fhHass = {
+  states: {
+    "sensor.bath_temp": { state: "23.5" },
+    "sensor.bath_floor_return": { state: "31.2" },
+    "binary_sensor.bath_floor_active": { state: "on" },
+    "sensor.wc_temp": { state: "22.8" },
+    "sensor.wc_floor_return": { state: "24.1" },
+    "binary_sensor.wc_floor_active": { state: "off" },
+  },
+};
+const bathCfg = {
+  name: "Bad",
+  icon: "mdi:shower-head",
+  temperature: "sensor.bath_temp",
+  floor_heating: { temperature: "sensor.bath_floor_return", active: "binary_sensor.bath_floor_active" },
+};
+const bathEv = evaluateRoom(bathCfg, fhHass, now);
+assert.equal(bathEv.floorHeating.active, true);
+assert.equal(bathEv.floorHeating.temp, 31.2);
+assert.ok(Math.abs(bathEv.floorHeating.delta - 7.7) < 0.01);
+assert.equal(bathEv.isHeating, true);
+assert.ok(bathEv.telemetry.some((t) => t.id === "floor_heat" && t.tone === "heat"));
+assert.ok(buildRoomDioramaSvg(bathCfg, "fh1").includes("sc-fh-coil"));
+
+const wcEv = evaluateRoom({
+  name: "WC",
+  icon: "mdi:toilet",
+  temperature: "sensor.wc_temp",
+  floor_heating: { temperature: "sensor.wc_floor_return", active: "binary_sensor.wc_floor_active" },
+}, fhHass, now);
+assert.equal(wcEv.floorHeating.active, false);
+assert.equal(wcEv.isHeating, false);
+assert.equal(wcEv.floorHeating.power, 0);
+
 console.log("ha-room-studio-card v4 architectural studio tests passed");

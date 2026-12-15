@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.505 */
+/* MRDonnii Smart Home Cards v0.5.506 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -116187,6 +116187,23 @@ function evaluateOptimization(optCfg, s) {
     loopNote: optCfg.loop_note || ""
   };
 }
+function evaluateFloorHeating(fhCfg, roomTemp, s) {
+  if (!fhCfg) return null;
+  const cfg = typeof fhCfg === "string" ? { temperature: fhCfg } : fhCfg;
+  const entity = cfg.temperature || cfg.entity || "";
+  const activeEntity = cfg.active || "";
+  const label2 = cfg.label || "Gulvvarme";
+  const tempSt = s(entity);
+  const activeSt = s(activeEntity);
+  const temp = num13(tempSt);
+  const threshold = Number.isFinite(Number(cfg.active_threshold)) ? Number(cfg.active_threshold) : 28;
+  const activeKnown = Boolean(activeEntity && activeSt && !DEAD_STATES.has(activeSt.state));
+  const active2 = activeKnown ? isEntityActive(activeSt) : Number.isFinite(temp) && temp >= threshold;
+  const unavailable = Boolean(entity && (!tempSt || DEAD_STATES.has(tempSt.state))) && !activeKnown;
+  const delta = Number.isFinite(temp) && Number.isFinite(roomTemp) ? temp - roomTemp : null;
+  const power2 = active2 ? Number.isFinite(temp) ? clamp9((temp - 24) / 14, 0.35, 1) : 0.65 : 0;
+  return { entity, activeEntity, label: label2, temp, delta, active: active2, unavailable, power: power2 };
+}
 function evaluateMould(entityId2, s) {
   if (!entityId2) return null;
   const st2 = s(entityId2);
@@ -116281,8 +116298,9 @@ function evaluateRoom(room, hass, now = Date.now()) {
   const hvacMode = climState?.state || "";
   const ac2 = evaluateAc(room.ac, s);
   const opt = evaluateOptimization(room.optimization, s);
+  const floorHeating = evaluateFloorHeating(room.floor_heating, temp, s);
   const mould = evaluateMould(room.mould, s);
-  const isHeating = hvacAction === "heating" || opt?.valve != null && opt.valve >= 10 || ac2?.active && ac2.tone === "heat" || hvacMode === "heat" && Number.isFinite(targetTemp) && Number.isFinite(temp) && targetTemp > temp + 0.3;
+  const isHeating = hvacAction === "heating" || opt?.valve != null && opt.valve >= 10 || Boolean(floorHeating?.active) || ac2?.active && ac2.tone === "heat" || hvacMode === "heat" && Number.isFinite(targetTemp) && Number.isFinite(temp) && targetTemp > temp + 0.3;
   const isCooling = hvacAction === "cooling" || Boolean(ac2?.active && ac2.tone === "cool");
   const primaryLightId = room.light || "";
   const lightEntries = arr2(room.lights).map(normalizeItem).filter(Boolean);
@@ -116608,6 +116626,16 @@ function evaluateRoom(room, hass, now = Date.now()) {
       pct: opt.valve
     });
   }
+  if (floorHeating) {
+    const tStr = Number.isFinite(floorHeating.temp) ? `${formatTemp(floorHeating.temp)}\xB0` : "";
+    telemetry.push({
+      id: "floor_heat",
+      label: floorHeating.label,
+      value: tStr ? `${tStr} \xB7 ${floorHeating.active ? "Varmer" : "Slukket"}` : floorHeating.active ? "Varmer" : "Slukket",
+      icon: "mdi:heating-coil",
+      tone: floorHeating.active ? "heat" : "muted"
+    });
+  }
   if (Number.isFinite(co2Val)) {
     const tone3 = co2Val >= 1200 ? "danger" : co2Val >= 950 ? "warn" : "ok";
     telemetry.push({
@@ -116729,6 +116757,9 @@ function evaluateRoom(room, hass, now = Date.now()) {
   } else if (opt?.outputW > 0) {
     insight = `Radiatoren varmer med ca. ${formatWatts(opt.outputW)} (${opt.valve ?? 0} % ventil\xE5bning).`;
     insightTone = "heat";
+  } else if (floorHeating?.active) {
+    insight = `${floorHeating.label} varmer aktivt${Number.isFinite(floorHeating.temp) ? ` (retur ${formatTemp(floorHeating.temp)}\xB0)` : ""}.`;
+    insightTone = "heat";
   } else if (outdoorWeather) {
     insight = `${observedWeather && !DEAD_STATES.has(observedWeather) ? observedWeather : outdoorWeather.label}${Number.isFinite(outdoorWeather.wind) ? ` \xB7 vind ${Math.round(outdoorWeather.wind)} km/t` : ""}.`;
     insightTone = "info";
@@ -116783,6 +116814,7 @@ function evaluateRoom(room, hass, now = Date.now()) {
     isCooling,
     ac: ac2,
     opt,
+    floorHeating,
     mould,
     primaryLightId: primaryLightId || lightIds[0] || "",
     individualLights,
@@ -116887,7 +116919,7 @@ function inferSceneKind(room) {
   if (ic2.includes("toilet")) return "wc";
   return "living";
 }
-function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasWindow = true, fit = "xMidYMid slice" } = {}) {
+function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat = false, hasWindow = true, fit = "xMidYMid slice" } = {}) {
   return `<svg class="diorama-svg" viewBox="0 0 320 148" preserveAspectRatio="${fit}" aria-hidden="true">
     <defs>
       <!-- Soft architectural ceiling wash & floor reflection (replaces harsh spotlight cone) -->
@@ -116995,6 +117027,16 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasWindow = tr
 
     <!-- Reflective Perspective Floor + Skirting Board -->
     <polygon points="0,106 320,106 320,148 0,148" fill="url(#floor-${uid})"/>
+    ${hasFloorHeat ? `
+    <!-- Underfloor Radiant Heating Loop (glows softly when actively heating) -->
+    <g class="sc-fh">
+      <ellipse class="sc-fh-aura" cx="160" cy="127" rx="112" ry="18" fill="url(#radglow-${uid})"/>
+      <path class="sc-fh-coil" d="M64,139 L256,139 Q264,134.5 252,130 L76,130 Q66,126 78,122 L242,122 Q250,118 238,114.5 L88,114.5"/>
+      <path class="sc-fh-wave w1" d="M104,132 Q100,122 105,112" stroke="url(#heatg-${uid})"/>
+      <path class="sc-fh-wave w2" d="M142,134 Q138,124 143,114" stroke="url(#heatg-${uid})"/>
+      <path class="sc-fh-wave w3" d="M180,134 Q176,124 181,114" stroke="url(#heatg-${uid})"/>
+      <path class="sc-fh-wave w4" d="M218,132 Q214,122 219,112" stroke="url(#heatg-${uid})"/>
+    </g>` : ""}
     <rect x="0" y="102" width="320" height="4" class="sc-skirt"/>
     <line x1="0" y1="106" x2="320" y2="106" class="sc-line"/>
     <line x1="84" y1="106" x2="34" y2="148" class="sc-grid"/>
@@ -117076,6 +117118,7 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
   const kind = inferSceneKind(room);
   const hasAc = Boolean(room.ac);
   const hasRad = Boolean(room.climate || room.optimization);
+  const hasFloorHeat = Boolean(room.floor_heating);
   if (kind === "outdoor") {
     return `<svg class="diorama-svg outdoor-svg" viewBox="0 0 320 148" preserveAspectRatio="${fit}" aria-hidden="true">
       <defs>
@@ -117355,7 +117398,7 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
       <line x1="143" y1="85.5" x2="177" y2="85.5" class="sc-spec-line"/>
     `;
   }
-  return roomFrame(uid, body, { hasAc, hasRad, hasWindow: kind !== "bath" && kind !== "wc", fit });
+  return roomFrame(uid, body, { hasAc, hasRad, hasFloorHeat, hasWindow: kind !== "bath" && kind !== "wc", fit });
 }
 function buildThermalFlowSvg(ev) {
   const acW = ev.ac?.active && Number.isFinite(ev.ac.outputW) ? Math.round(ev.ac.outputW) : 0;
@@ -117722,6 +117765,17 @@ var SHARED_SCENE_CSS = `
 .is-heating .sc-rad-wave.w3 { animation-delay: -0.9s; }
 .is-heating .sc-rad-wave.w4 { animation-delay: -1.35s; }
 .is-heating .sc-rad-wave.w5 { animation-delay: -1.8s; }
+
+/* Underfloor Radiant Heating Glow & Serpentine Loop */
+.sc-fh-aura { opacity: 0; transition: opacity .65s ease; mix-blend-mode: screen; pointer-events: none; }
+.sc-fh-coil { fill: none; stroke: rgba(240, 152, 72, 0.14); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .65s ease, stroke .5s ease; }
+.sc-fh-wave { fill: none; stroke-width: 1.5; stroke-linecap: round; opacity: 0; }
+.is-floor-heat .sc-fh-aura { opacity: calc(0.28 + var(--fh-power, 0.65) * 0.52); }
+.is-floor-heat .sc-fh-coil { opacity: calc(0.35 + var(--fh-power, 0.65) * 0.55); stroke: #f29d4b; stroke-dasharray: 12 8; animation: scDashFlow 3.4s linear infinite; filter: drop-shadow(0 0 4px rgba(242, 157, 75, 0.55)); }
+.is-floor-heat .sc-fh-wave { opacity: calc(0.22 + var(--fh-power, 0.65) * 0.58); animation: scWaveRise 2.6s ease-in-out infinite; }
+.is-floor-heat .sc-fh-wave.w2 { animation-delay: -0.65s; }
+.is-floor-heat .sc-fh-wave.w3 { animation-delay: -1.3s; }
+.is-floor-heat .sc-fh-wave.w4 { animation-delay: -1.95s; }
 
 /* Wall Heat Pump / AC Louver + Speed-Responsive Laminar Airflow */
 .sc-ac-body { stroke: rgba(255, 255, 255, 0.16); stroke-width: 0.85; }
@@ -119402,7 +119456,7 @@ ${SHARED_SCENE_CSS}
 `;
 
 // src/cards/ha-room-studio-card/ha-room-studio-card.js
-var VERSION71 = "3.0.0";
+var VERSION71 = "3.1.0";
 var HUD_PILLS = [
   { key: "temp", icon: "mdi:home-thermometer-outline", label: "Inde" },
   { key: "occupied", icon: "mdi:account-outline", label: "Aktivitet", filter: true },
@@ -119472,6 +119526,8 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.classList.toggle("is-open", ev.isOpen);
   el.classList.toggle("is-alarm", ev.hasAlarm);
   el.classList.toggle("is-heating", ev.isHeating);
+  el.classList.toggle("is-floor-heat", Boolean(ev.floorHeating?.active));
+  el.style.setProperty("--fh-power", (ev.floorHeating?.power ?? 0).toFixed(2));
   el.classList.toggle("is-ac-heat", Boolean(ev.ac?.active && ev.ac.tone === "heat"));
   el.classList.toggle("is-ac-cool", Boolean(ev.ac?.active && ev.ac.tone === "cool"));
   el.classList.toggle("is-fire", ev.hasFire);
@@ -119649,6 +119705,27 @@ var HaRoomStudioModal = class extends HTMLElement {
         x: x2,
         y,
         color: "var(--cyan)",
+        text: `${formatTemp(pt.v)}\xB0 \xB7 ${hoverTime(pt.t, this._host?._hass, { now: frac > 0.96 })}`
+      };
+    });
+    chartHover(this.shadowRoot, ".fh-chart-box", (box, frac) => {
+      const room = this._host?._rooms?.[this._roomIndex];
+      const fhId = typeof room?.floor_heating === "string" ? room.floor_heating : room?.floor_heating?.temperature || room?.floor_heating?.entity;
+      const pts = fhId ? this._host?._history?.get(fhId) : null;
+      if (!pts || pts.length < 2) return null;
+      const t0 = pts[0].t;
+      const spanT = Math.max(1, pts[pts.length - 1].t - t0);
+      const pt = nearestPoint(pts, t0, pts[pts.length - 1].t, frac);
+      if (!pt) return null;
+      const vals = pts.map((p) => p.v);
+      const min = Math.min(...vals);
+      const max = Math.max(...vals);
+      const span2 = Math.max(0.8, max - min);
+      const x2 = 6 + (pt.t - t0) / spanT * 548;
+      const y = 70 - (pt.v - min) / span2 * 60;
+      return {
+        xFrac: x2 / 560,
+        yFrac: y / 78,
         text: `${formatTemp(pt.v)}\xB0 \xB7 ${hoverTime(pt.t, this._host?._hass, { now: frac > 0.96 })}`
       };
     });
@@ -119883,6 +119960,11 @@ var HaRoomStudioModal = class extends HTMLElement {
     }
     if (ev.ac) hp.push({ k: "ac", cls: `hpill ${ev.ac.active ? "heat" : ""}`, icon: "mdi:air-conditioner", text: `VP: ${ev.ac.active ? `${ev.ac.modeLabel} ${formatTemp(ev.ac.target, 0)}\xB0` : "Standby"}` });
     if (ev.opt) hp.push({ k: "opt", cls: `hpill ${ev.opt.outputW > 0 || ev.opt.valve > 0 ? "heat" : ""}`, icon: "mdi:radiator", text: `Ventil ${ev.opt.valve ?? 0}% \xB7 ${formatWatts(ev.opt.outputW || 0)}` });
+    if (ev.floorHeating) {
+      const fh2 = ev.floorHeating;
+      const fhTxt = Number.isFinite(fh2.temp) ? `${fh2.label}: ${formatTemp(fh2.temp)}\xB0${fh2.active ? " \xB7 Varmer" : ""}` : `${fh2.label}: ${fh2.active ? "Varmer" : "Slukket"}`;
+      hp.push({ k: "fh", cls: `hpill ${fh2.active ? "heat" : ""}`, icon: "mdi:heating-coil", text: fhTxt });
+    }
     if (Number.isFinite(ev.co2Val)) hp.push({ k: "co2", cls: `hpill ${ev.co2Val > 1e3 ? "warn" : ""}`, icon: "mdi:molecule-co2", text: `CO\u2082 ${Math.round(ev.co2Val)} ppm` });
     if (ev.mould) hp.push({ k: "mould", cls: `hpill ${ev.mould.tone !== "ok" ? "warn" : ""}`, icon: "mdi:water-check-outline", text: `Skimmel: ${ev.mould.label}` });
     const pillKeys = hp.map((p) => p.k).join("|");
@@ -120002,9 +120084,11 @@ var HaRoomStudioModal = class extends HTMLElement {
   }
   _renderBody(room, ev) {
     const key2 = `${this._roomIndex}:${this._tab}`;
+    const fhId = typeof room.floor_heating === "string" ? room.floor_heating : room.floor_heating?.temperature || room.floor_heating?.entity;
     const hasTempHist = Boolean(this._tab === "climate" && this._host._history.get(room.temperature)?.length >= 2);
     const hasCo2Hist = Boolean(this._tab === "climate" && room.co2 && this._host._history.get(room.co2)?.length >= 2);
-    const hasHist = `${hasTempHist ? 1 : 0}:${hasCo2Hist ? 1 : 0}`;
+    const hasFhHist = Boolean(this._tab === "climate" && fhId && this._host._history.get(fhId)?.length >= 2);
+    const hasHist = `${hasTempHist ? 1 : 0}:${hasCo2Hist ? 1 : 0}:${hasFhHist ? 1 : 0}`;
     if (this._mountedBodyKey === key2 && this._mountedHasHist === hasHist) {
       if (this._patchBody(room, ev)) return;
     }
@@ -120173,6 +120257,14 @@ var HaRoomStudioModal = class extends HTMLElement {
         setTxt('[data-bind="opt-cost"]', o.cost != null ? `${formatNum(o.cost, 0)} kr` : "\u2014");
         if (o.heatLoss != null) setTxt('[data-bind="opt-loss"]', formatNum(o.heatLoss, 4));
         if (o.heatingRate != null) setTxt('[data-bind="opt-rate"]', formatNum(o.heatingRate, 4));
+      }
+      if (ev.floorHeating) {
+        const fh2 = ev.floorHeating;
+        setTxt('[data-bind="fh-state"]', fh2.active ? "Varmer aktivt" : "Slukket");
+        setTxt('[data-bind="fh-temp"]', Number.isFinite(fh2.temp) ? `${formatTemp(fh2.temp)}\xB0` : "\u2014");
+        setTxt('[data-bind="fh-delta"]', Number.isFinite(fh2.delta) ? `${fh2.delta >= 0 ? "+" : ""}${formatTemp(fh2.delta)}\xB0` : "\u2014");
+        setTxt('[data-bind="fh-status"]', fh2.active ? "Varmer" : "Passiv");
+        setTxt('[data-bind="fh-chart-now"]', Number.isFinite(fh2.temp) ? `Nu (${formatTemp(fh2.temp)}\xB0)` : "");
       }
       setTxt('[data-bind="chart-now"]', `Nu (${formatTemp(ev.temp)}\xB0)`);
       if (Number.isFinite(ev.co2Val)) setTxt('[data-bind="co2-now"]', `Nu (${Math.round(ev.co2Val)} ppm)`);
@@ -120472,6 +120564,24 @@ var HaRoomStudioModal = class extends HTMLElement {
           ${o.heatLoss != null ? `<div class="kpi-card"><small>Varmetab</small><b data-bind="opt-loss">${formatNum(o.heatLoss, 4)}</b><div class="ksub">\xB0C / min indl\xE6rt</div></div>` : ""}
           ${o.heatingRate != null ? `<div class="kpi-card"><small>Opvarmning</small><b data-bind="opt-rate">${formatNum(o.heatingRate, 4)}</b><div class="ksub">K / min rate</div></div>` : ""}
         </div>
+      </div>`);
+    }
+    if (ev.floorHeating) {
+      const fh2 = ev.floorHeating;
+      const fhPts = fh2.entity ? this._host._history.get(fh2.entity) : null;
+      const fhVals = fhPts && fhPts.length >= 2 ? fhPts.map((p) => p.v) : null;
+      blocks.push(`<div class="panel">
+        <div class="sec-title"><span>${esc39(fh2.label)} \xB7 Returl\xF8b</span><span data-bind="fh-state">${fh2.active ? "Varmer aktivt" : "Slukket"}</span></div>
+        <div class="kpi-strip">
+          <div class="kpi-card" ${fh2.entity ? `data-more-info="${esc39(fh2.entity)}" style="cursor:pointer"` : ""}><small>Returtemperatur</small><b data-bind="fh-temp">${Number.isFinite(fh2.temp) ? `${formatTemp(fh2.temp)}\xB0` : "\u2014"}</b><div class="ksub">R\xF8rf\xF8ler</div></div>
+          <div class="kpi-card"><small>Over rumtemp.</small><b data-bind="fh-delta">${Number.isFinite(fh2.delta) ? `${fh2.delta >= 0 ? "+" : ""}${formatTemp(fh2.delta)}\xB0` : "\u2014"}</b><div class="ksub">\u0394T mod rum</div></div>
+          <div class="kpi-card" ${fh2.activeEntity ? `data-more-info="${esc39(fh2.activeEntity)}" style="cursor:pointer"` : ""}><small>Status</small><b data-bind="fh-status">${fh2.active ? "Varmer" : "Passiv"}</b><div class="ksub">Returventil</div></div>
+        </div>
+        ${fhVals ? `
+          <div class="sec-title" style="margin-top:12px"><span>Returtemperatur \xB7 24 timer</span><span>Min ${formatTemp(Math.min(...fhVals))}\xB0 \xB7 Maks ${formatTemp(Math.max(...fhVals))}\xB0</span></div>
+          <div class="fh-chart-box">${buildChartSvg(fhPts, `fh-${this._roomIndex}`)}</div>
+          <div class="chart-legend"><span>For 24 timer siden</span><span>Hover/tr\xE6k for n\xF8jagtig afl\xE6sning</span><span data-bind="fh-chart-now">Nu (${formatTemp(fh2.temp)}\xB0)</span></div>
+        ` : ""}
       </div>`);
     }
     const co2Pts = room.co2 ? this._host._history.get(room.co2) : null;
@@ -121631,6 +121741,20 @@ var HaRoomStudioCard = class extends HTMLElement {
         cls: ev.opt.stressed ? "warn" : v > 0 ? "heat" : feelCls,
         bar: v
       });
+    } else if (ev.floorHeating) {
+      const fh2 = ev.floorHeating;
+      nerdCells.push({
+        label: `${fh2.label} \xB7 ${fh2.active ? "Varmer" : "Slukket"}`,
+        val: Number.isFinite(fh2.temp) ? `${formatTemp(fh2.temp)}\xB0` : fh2.active ? "Aktiv" : "Fra",
+        cls: fh2.active ? "heat" : feelCls
+      });
+      if (!ev.ac && !Number.isFinite(ev.co2Val) && tFeel) {
+        nerdCells.push({
+          label: "Rumklima",
+          val: tFeel.label,
+          cls: feelCls
+        });
+      }
     } else if (!ev.outdoor && tFeel) {
       nerdCells.push({
         label: "Rumklima",
@@ -121715,7 +121839,8 @@ var HaRoomStudioCard = class extends HTMLElement {
     if (this._historyFetchedAt > 0 && Date.now() - this._historyFetchedAt < ttl) return;
     const histIds = [...new Set([
       ...this._rooms.map((r) => r.temperature),
-      ...this._rooms.map((r) => r.co2)
+      ...this._rooms.map((r) => r.co2),
+      ...this._rooms.map((r) => typeof r.floor_heating === "string" ? r.floor_heating : r.floor_heating?.temperature || r.floor_heating?.entity)
     ].filter(Boolean))];
     if (!histIds.length || typeof this._hass.callApi !== "function") return;
     this._historyLoading = true;

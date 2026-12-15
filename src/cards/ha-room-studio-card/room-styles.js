@@ -94,6 +94,17 @@ const SHARED_SCENE_CSS = `
 .is-heating .sc-rad-wave.w4 { animation-delay: -1.35s; }
 .is-heating .sc-rad-wave.w5 { animation-delay: -1.8s; }
 
+/* Underfloor Radiant Heating Glow & Serpentine Loop */
+.sc-fh-aura { opacity: 0; transition: opacity .65s ease; mix-blend-mode: screen; pointer-events: none; }
+.sc-fh-coil { fill: none; stroke: rgba(240, 152, 72, 0.14); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .65s ease, stroke .5s ease; }
+.sc-fh-wave { fill: none; stroke-width: 1.5; stroke-linecap: round; opacity: 0; }
+.is-floor-heat .sc-fh-aura { opacity: calc(0.28 + var(--fh-power, 0.65) * 0.52); }
+.is-floor-heat .sc-fh-coil { opacity: calc(0.35 + var(--fh-power, 0.65) * 0.55); stroke: #f29d4b; stroke-dasharray: 12 8; animation: scDashFlow 3.4s linear infinite; filter: drop-shadow(0 0 4px rgba(242, 157, 75, 0.55)); }
+.is-floor-heat .sc-fh-wave { opacity: calc(0.22 + var(--fh-power, 0.65) * 0.58); animation: scWaveRise 2.6s ease-in-out infinite; }
+.is-floor-heat .sc-fh-wave.w2 { animation-delay: -0.65s; }
+.is-floor-heat .sc-fh-wave.w3 { animation-delay: -1.3s; }
+.is-floor-heat .sc-fh-wave.w4 { animation-delay: -1.95s; }
+
 /* Wall Heat Pump / AC Louver + Speed-Responsive Laminar Airflow */
 .sc-ac-body { stroke: rgba(255, 255, 255, 0.16); stroke-width: 0.85; }
 .sc-ac-led { fill: rgba(255, 255, 255, 0.15); }
