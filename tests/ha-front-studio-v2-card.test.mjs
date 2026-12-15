@@ -18,23 +18,23 @@ const mockHass = {
       state: "1.2",
       attributes: {
         prices: [
-          { start: "2026-12-15T12:00:00+01:00", price: 1.0 },
-          { start: "2026-12-15T12:15:00+01:00", price: 1.4 },
-          { start: "2026-12-15T12:30:00+01:00", price: 1.2 },
-          { start: "2026-12-15T12:45:00+01:00", price: 1.2 },
+          { start: "2026-12-15T12:00:00", price: 1.0 },
+          { start: "2026-12-15T12:15:00", price: 1.4 },
+          { start: "2026-12-15T12:30:00", price: 1.2 },
+          { start: "2026-12-15T12:45:00", price: 1.2 },
         ],
       },
     },
     "binary_sensor.price_tomorrow": {
       state: "on",
       attributes: {
-        prices: [{ start: "2026-12-16T03:00:00+01:00", price: 0.75 }],
+        prices: [{ start: "2026-12-16T03:00:00", price: 0.75 }],
       },
     },
     "sensor.price_forecasts": {
-      state: "2026-12-15T12:00:00+01:00",
+      state: "2026-12-15T12:00:00",
       attributes: {
-        prices: [{ start: "2026-12-17T00:00:00+01:00", price: 1.33 }],
+        prices: [{ start: "2026-12-17T00:00:00", price: 1.33 }],
       },
     },
   },
@@ -77,7 +77,7 @@ const { today, tomorrow } = extractHourlyPrices(
       stromligning_forecast: "sensor.price_forecasts",
     },
   },
-  new Date("2026-12-15T12:10:00+01:00"),
+  new Date("2026-12-15T12:10:00"),
 );
 assert.equal(today.length, 1);
 assert.equal(today[0].hour, 12);
