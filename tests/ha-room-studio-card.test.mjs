@@ -217,4 +217,54 @@ assert.equal(wcEv.floorHeating.active, false);
 assert.equal(wcEv.isHeating, false);
 assert.equal(wcEv.floorHeating.power, 0);
 
+// Gaming must follow real power draw / active sensor rather than an always-on smartplug switch
+const gamingCfg = {
+  name: "Kids Room",
+  icon: "mdi:bed-single-outline",
+  gaming: {
+    power: "switch.console_plug",
+    power_sensor: "sensor.console_power",
+    active: "binary_sensor.console_active",
+    power_threshold: 20,
+  },
+  specials: [{ entity: "switch.console_plug", label: "PlayStation" }],
+  media: [{ entity: "media_player.kids_tv", name: "Apple TV" }],
+};
+const plugOnIdle = evaluateRoom(gamingCfg, {
+  states: {
+    "switch.console_plug": { state: "on" },
+    "sensor.console_power": { state: "0" },
+    "binary_sensor.console_active": { state: "off" },
+    "media_player.kids_tv": { state: "off" },
+  },
+}, now);
+assert.equal(plugOnIdle.gaming.plugOn, true);
+assert.equal(plugOnIdle.gaming.on, false);
+assert.equal(plugOnIdle.activeSpecials.length, 0);
+assert.equal(plugOnIdle.activeTv, null);
+assert.equal(plugOnIdle.isRunning, false);
+
+const plugOnAppleTv = evaluateRoom(gamingCfg, {
+  states: {
+    "switch.console_plug": { state: "on" },
+    "sensor.console_power": { state: "2.5" },
+    "binary_sensor.console_active": { state: "off" },
+    "media_player.kids_tv": { state: "playing", attributes: { app_name: "YouTube", media_title: "Clip" } },
+  },
+}, now);
+assert.equal(plugOnAppleTv.gaming.on, false);
+assert.equal(plugOnAppleTv.activeTv.appName, "YouTube");
+
+const gamingActive = evaluateRoom(gamingCfg, {
+  states: {
+    "switch.console_plug": { state: "on" },
+    "sensor.console_power": { state: "68.4" },
+    "binary_sensor.console_active": { state: "on" },
+    "media_player.kids_tv": { state: "off" },
+  },
+}, now);
+assert.equal(gamingActive.gaming.on, true);
+assert.equal(gamingActive.gaming.watts, 68);
+assert.equal(gamingActive.isRunning, true);
+
 console.log("ha-room-studio-card v4 architectural studio tests passed");

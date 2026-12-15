@@ -80,7 +80,8 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.style.setProperty("--lrgb", ev.masterRgb.join(","));
   el.style.setProperty("--level", (ev.masterBrightness / 100).toFixed(2));
   const tv = ev.activeTv;
-  const tvColor = tv?.appColor || (ev.gaming?.on ? "#6366f1" : "#38bdf8");
+  const showGaming = Boolean(ev.gaming?.on && !tv?.playing);
+  const tvColor = showGaming ? "#6366f1" : (tv?.appColor || "#38bdf8");
   el.style.setProperty("--tv-color", tvColor);
   if (ev.thermal) {
     el.style.setProperty("--rad-power", ev.thermal.radPower.toFixed(2));
@@ -131,14 +132,14 @@ function applySceneClasses(el, ev, hass, env = null) {
   const titleEl = el.querySelector(".sc-tv-title");
   const subEl = el.querySelector(".sc-tv-sub");
   if (appEl && titleEl) {
-    if (tv) {
+    if (showGaming) {
+      appEl.textContent = "PLAYSTATION";
+      titleEl.textContent = ev.gaming.locked ? "Forældrelås" : "Gaming aktiv";
+      if (subEl) subEl.textContent = ev.gaming.watts != null ? `${ev.gaming.watts} W` : "";
+    } else if (tv) {
       appEl.textContent = trunc(tv.appName || tv.name || "TV", 13);
       titleEl.textContent = trunc(tv.mediaTitle || (tv.playing ? "Afspiller" : "Pause"), 18);
       if (subEl) subEl.textContent = trunc(tv.artist || (tv.playing ? "Spiller nu" : "Sat på pause"), 18);
-    } else if (ev.gaming?.on) {
-      appEl.textContent = "PLAYSTATION";
-      titleEl.textContent = ev.gaming.locked ? "Forældrelås" : "Gaming aktiv";
-      if (subEl) subEl.textContent = "";
     } else {
       appEl.textContent = "";
       titleEl.textContent = "";
@@ -2281,17 +2282,20 @@ class HaRoomStudioCard extends HTMLElement {
     // Live Now Playing TV Strip (shows exact App + Title on card when playing!)
     const tvNow = card.querySelector(`[data-tvnow="${idx}"]`);
     if (tvNow) {
-      if (ev.activeTv) {
+      const showGamingNow = Boolean(ev.gaming?.on && !ev.activeTv?.playing);
+      if (showGamingNow) {
+        tvNow.classList.remove("hide");
+        tvNow.style.setProperty("--tv-color", "#6366f1");
+        tvNow.querySelector(".tvtxt").textContent = ev.gaming.locked
+          ? "PlayStation · Forældrelås"
+          : (ev.gaming.watts != null ? `PlayStation · ${ev.gaming.watts} W` : "Gaming aktiv");
+      } else if (ev.activeTv) {
         const tvText = ev.activeTv.appName && ev.activeTv.mediaTitle
           ? `${ev.activeTv.appName} · ${ev.activeTv.mediaTitle}`
           : (ev.activeTv.title || `${ev.activeTv.name} aktiv`);
         tvNow.classList.remove("hide");
         tvNow.style.setProperty("--tv-color", ev.activeTv.appColor);
         tvNow.querySelector(".tvtxt").textContent = tvText;
-      } else if (ev.gaming?.on) {
-        tvNow.classList.remove("hide");
-        tvNow.style.setProperty("--tv-color", "#6366f1");
-        tvNow.querySelector(".tvtxt").textContent = ev.gaming.locked ? "PlayStation · Forældrelås" : "PlayStation tændt";
       } else {
         tvNow.classList.add("hide");
       }

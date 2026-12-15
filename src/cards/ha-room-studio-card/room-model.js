@@ -749,15 +749,36 @@ export function evaluateRoom(room, hass, now = Date.now()) {
   const activeMedia = mediaDevices.filter((m) => m.active);
   const activeTv = activeMedia.find((m) => m.isTv) || activeMedia[0] || null;
 
-  // Gaming
-  const gaming = room.gaming && room.gaming.power ? {
-    power: room.gaming.power,
-    lock: room.gaming.lock || "",
-    countdown: room.gaming.countdown || "",
-    on: isOn(room.gaming.power),
-    locked: Boolean(room.gaming.lock && isOn(room.gaming.lock)),
-    countdownVal: room.gaming.countdown ? num(s(room.gaming.countdown)) : NaN,
-  } : null;
+  // Gaming (prefers real power draw / active sensor over always-on smartplug switch)
+  const gaming = room.gaming && (room.gaming.power || room.gaming.power_sensor || room.gaming.active) ? (() => {
+    const powerSensor = room.gaming.power_sensor || "";
+    const activeEntity = room.gaming.active || "";
+    const plugEntity = room.gaming.power || "";
+    const watts = powerSensor ? num(s(powerSensor)) : NaN;
+    const threshold = Number.isFinite(Number(room.gaming.power_threshold)) ? Number(room.gaming.power_threshold) : 20;
+    const plugOn = Boolean(plugEntity && isOn(plugEntity));
+    let on = false;
+    if (powerSensor && Number.isFinite(watts)) {
+      on = watts >= threshold;
+    } else if (activeEntity) {
+      on = isOn(activeEntity);
+    } else if (plugEntity) {
+      on = plugOn;
+    }
+    return {
+      power: plugEntity,
+      powerSensor,
+      activeEntity,
+      watts: Number.isFinite(watts) ? Math.round(watts) : null,
+      threshold,
+      plugOn,
+      lock: room.gaming.lock || "",
+      countdown: room.gaming.countdown || "",
+      on,
+      locked: Boolean(room.gaming.lock && isOn(room.gaming.lock)),
+      countdownVal: room.gaming.countdown ? num(s(room.gaming.countdown)) : NaN,
+    };
+  })() : null;
 
   // Specials & Fireplace
   const specials = arr(room.specials).map(normalizeItem).filter(Boolean).map((sp) => {
@@ -765,12 +786,12 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     return {
       entity: sp.entity,
       label: niceName(sp.entity, hass, sp.label || sp.name),
-      active: isEntityActive(st),
+      active: sp.entity === gaming?.power ? Boolean(gaming?.on) : isEntityActive(st),
       icon: sp.icon || DOMAIN_ICONS[sp.entity.split(".")[0]] || "mdi:star-four-points",
       animation: sp.animation || "",
     };
   });
-  const activeSpecials = specials.filter((sp) => sp.active);
+  const activeSpecials = specials.filter((sp) => sp.active && sp.entity !== gaming?.power);
 
   const hasFire = [...arr(room.status), ...arr(room.actions), ...arr(room.controls), ...arr(room.specials)]
     .map(normalizeItem)
@@ -954,7 +975,7 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     insight = `${activeSpecials.map((x) => x.label).join(" og ")} er aktiv.`;
     insightTone = "active";
   } else if (gaming?.on) {
-    insight = `PlayStation er tændt${gaming.locked ? " · børnelås aktiv" : ""}.`;
+    insight = `PlayStation er aktiv${gaming.watts != null ? ` (${gaming.watts} W)` : ""}${gaming.locked ? " · børnelås aktiv" : ""}.`;
     insightTone = "active";
   } else if (activeMedia.length) {
     const m = activeMedia[0];

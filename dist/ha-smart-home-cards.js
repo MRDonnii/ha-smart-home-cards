@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.506 */
+/* MRDonnii Smart Home Cards v0.5.507 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -116556,25 +116556,46 @@ function evaluateRoom(room, hass, now = Date.now()) {
   });
   const activeMedia = mediaDevices.filter((m) => m.active);
   const activeTv = activeMedia.find((m) => m.isTv) || activeMedia[0] || null;
-  const gaming = room.gaming && room.gaming.power ? {
-    power: room.gaming.power,
-    lock: room.gaming.lock || "",
-    countdown: room.gaming.countdown || "",
-    on: isOn2(room.gaming.power),
-    locked: Boolean(room.gaming.lock && isOn2(room.gaming.lock)),
-    countdownVal: room.gaming.countdown ? num13(s(room.gaming.countdown)) : NaN
-  } : null;
+  const gaming = room.gaming && (room.gaming.power || room.gaming.power_sensor || room.gaming.active) ? (() => {
+    const powerSensor = room.gaming.power_sensor || "";
+    const activeEntity = room.gaming.active || "";
+    const plugEntity = room.gaming.power || "";
+    const watts = powerSensor ? num13(s(powerSensor)) : NaN;
+    const threshold = Number.isFinite(Number(room.gaming.power_threshold)) ? Number(room.gaming.power_threshold) : 20;
+    const plugOn2 = Boolean(plugEntity && isOn2(plugEntity));
+    let on = false;
+    if (powerSensor && Number.isFinite(watts)) {
+      on = watts >= threshold;
+    } else if (activeEntity) {
+      on = isOn2(activeEntity);
+    } else if (plugEntity) {
+      on = plugOn2;
+    }
+    return {
+      power: plugEntity,
+      powerSensor,
+      activeEntity,
+      watts: Number.isFinite(watts) ? Math.round(watts) : null,
+      threshold,
+      plugOn: plugOn2,
+      lock: room.gaming.lock || "",
+      countdown: room.gaming.countdown || "",
+      on,
+      locked: Boolean(room.gaming.lock && isOn2(room.gaming.lock)),
+      countdownVal: room.gaming.countdown ? num13(s(room.gaming.countdown)) : NaN
+    };
+  })() : null;
   const specials = arr2(room.specials).map(normalizeItem).filter(Boolean).map((sp) => {
     const st2 = s(sp.entity);
     return {
       entity: sp.entity,
       label: niceName(sp.entity, hass, sp.label || sp.name),
-      active: isEntityActive(st2),
+      active: sp.entity === gaming?.power ? Boolean(gaming?.on) : isEntityActive(st2),
       icon: sp.icon || DOMAIN_ICONS[sp.entity.split(".")[0]] || "mdi:star-four-points",
       animation: sp.animation || ""
     };
   });
-  const activeSpecials = specials.filter((sp) => sp.active);
+  const activeSpecials = specials.filter((sp) => sp.active && sp.entity !== gaming?.power);
   const hasFire = [...arr2(room.status), ...arr2(room.actions), ...arr2(room.controls), ...arr2(room.specials)].map(normalizeItem).filter(Boolean).some((x2) => x2.animation === "flame" && isEntityActive(s(x2.entity)));
   const batteries = arr2(room.batteries).map((id) => {
     const st2 = s(id);
@@ -116737,7 +116758,7 @@ function evaluateRoom(room, hass, now = Date.now()) {
     insight = `${activeSpecials.map((x2) => x2.label).join(" og ")} er aktiv.`;
     insightTone = "active";
   } else if (gaming?.on) {
-    insight = `PlayStation er t\xE6ndt${gaming.locked ? " \xB7 b\xF8rnel\xE5s aktiv" : ""}.`;
+    insight = `PlayStation er aktiv${gaming.watts != null ? ` (${gaming.watts} W)` : ""}${gaming.locked ? " \xB7 b\xF8rnel\xE5s aktiv" : ""}.`;
     insightTone = "active";
   } else if (activeMedia.length) {
     const m = activeMedia[0];
@@ -119497,7 +119518,8 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.style.setProperty("--lrgb", ev.masterRgb.join(","));
   el.style.setProperty("--level", (ev.masterBrightness / 100).toFixed(2));
   const tv = ev.activeTv;
-  const tvColor = tv?.appColor || (ev.gaming?.on ? "#6366f1" : "#38bdf8");
+  const showGaming = Boolean(ev.gaming?.on && !tv?.playing);
+  const tvColor = showGaming ? "#6366f1" : tv?.appColor || "#38bdf8";
   el.style.setProperty("--tv-color", tvColor);
   if (ev.thermal) {
     el.style.setProperty("--rad-power", ev.thermal.radPower.toFixed(2));
@@ -119544,14 +119566,14 @@ function applySceneClasses(el, ev, hass, env = null) {
   const titleEl = el.querySelector(".sc-tv-title");
   const subEl = el.querySelector(".sc-tv-sub");
   if (appEl && titleEl) {
-    if (tv) {
+    if (showGaming) {
+      appEl.textContent = "PLAYSTATION";
+      titleEl.textContent = ev.gaming.locked ? "For\xE6ldrel\xE5s" : "Gaming aktiv";
+      if (subEl) subEl.textContent = ev.gaming.watts != null ? `${ev.gaming.watts} W` : "";
+    } else if (tv) {
       appEl.textContent = trunc(tv.appName || tv.name || "TV", 13);
       titleEl.textContent = trunc(tv.mediaTitle || (tv.playing ? "Afspiller" : "Pause"), 18);
       if (subEl) subEl.textContent = trunc(tv.artist || (tv.playing ? "Spiller nu" : "Sat p\xE5 pause"), 18);
-    } else if (ev.gaming?.on) {
-      appEl.textContent = "PLAYSTATION";
-      titleEl.textContent = ev.gaming.locked ? "For\xE6ldrel\xE5s" : "Gaming aktiv";
-      if (subEl) subEl.textContent = "";
     } else {
       appEl.textContent = "";
       titleEl.textContent = "";
@@ -121716,15 +121738,16 @@ var HaRoomStudioCard = class extends HTMLElement {
     }
     const tvNow = card.querySelector(`[data-tvnow="${idx}"]`);
     if (tvNow) {
-      if (ev.activeTv) {
+      const showGamingNow = Boolean(ev.gaming?.on && !ev.activeTv?.playing);
+      if (showGamingNow) {
+        tvNow.classList.remove("hide");
+        tvNow.style.setProperty("--tv-color", "#6366f1");
+        tvNow.querySelector(".tvtxt").textContent = ev.gaming.locked ? "PlayStation \xB7 For\xE6ldrel\xE5s" : ev.gaming.watts != null ? `PlayStation \xB7 ${ev.gaming.watts} W` : "Gaming aktiv";
+      } else if (ev.activeTv) {
         const tvText = ev.activeTv.appName && ev.activeTv.mediaTitle ? `${ev.activeTv.appName} \xB7 ${ev.activeTv.mediaTitle}` : ev.activeTv.title || `${ev.activeTv.name} aktiv`;
         tvNow.classList.remove("hide");
         tvNow.style.setProperty("--tv-color", ev.activeTv.appColor);
         tvNow.querySelector(".tvtxt").textContent = tvText;
-      } else if (ev.gaming?.on) {
-        tvNow.classList.remove("hide");
-        tvNow.style.setProperty("--tv-color", "#6366f1");
-        tvNow.querySelector(".tvtxt").textContent = ev.gaming.locked ? "PlayStation \xB7 For\xE6ldrel\xE5s" : "PlayStation t\xE6ndt";
       } else {
         tvNow.classList.add("hide");
       }
