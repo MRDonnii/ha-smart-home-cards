@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.521 */
+/* MRDonnii Smart Home Cards v0.5.522 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -119627,6 +119627,47 @@ ${SHARED_SCENE_CSS}
 .ctrl-meta { min-width: 0; }
 .ctrl-name { font-size: 12px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ctrl-val { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.ctrl-fan-card {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 15px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--ink) 3.2%, transparent);
+  transition: border-color .16s ease, background .16s ease;
+}
+.ctrl-fan-card.on {
+  border-color: color-mix(in srgb, var(--cyan) 54%, transparent);
+  background: color-mix(in srgb, var(--cyan) 10%, transparent);
+}
+.ctrl-fan-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ctrl-fan-card .ci { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--muted); }
+.ctrl-fan-card.on .ci { background: color-mix(in srgb, var(--cyan) 22%, transparent); color: var(--cyan); }
+.ctrl-fan-pills { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 7px; }
+.ctrl-fan-btn {
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.ctrl-fan-btn.on {
+  border-color: color-mix(in srgb, var(--cyan) 64%, transparent);
+  background: color-mix(in srgb, var(--cyan) 22%, transparent);
+  color: var(--cyan);
+}
+.ctrl-fan-btn.on.off-pill {
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+}
 
 /* Orbital Thermostat Dial & Indeklima */
 .climate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
@@ -120826,7 +120867,8 @@ var HaRoomStudioModal = class extends HTMLElement {
         if (isOpening) valText = active2 ? "\xC5ben" : "Lukket";
         else if (btn.dataset.devMotion === "1") valText = active2 ? "Aktiv nu" : "Rolig";
         else if (domain === "sensor" && st2) valText = `${st2.state}${st2.attributes?.unit_of_measurement ? ` ${st2.attributes.unit_of_measurement}` : ""}`;
-        else if (domain === "switch" || domain === "fan") valText = active2 ? "T\xE6ndt" : "Slukket";
+        else if (domain === "fan") valText = active2 ? st2?.attributes?.preset_mode || "T\xE6ndt" : "Slukket";
+        else if (domain === "switch") valText = active2 ? "T\xE6ndt" : "Slukket";
         const v = btn.querySelector(".ctrl-val");
         if (v && v.textContent !== valText) v.textContent = valText;
       });
@@ -120861,9 +120903,22 @@ var HaRoomStudioModal = class extends HTMLElement {
       const domain = ent.split(".")[0];
       const on = Boolean(st2 && ["on", "open", "cleaning", "playing", "unlocked"].includes(st2.state));
       btn.classList.toggle("on", on);
-      const valText = !st2 ? "Ukendt" : on ? domain === "valve" ? "\xC5ben" : "Aktiv" : domain === "automation" ? "Pauset" : "Fra";
+      const valText = !st2 ? "Ukendt" : on ? domain === "valve" ? "\xC5ben" : domain === "fan" ? st2.attributes?.preset_mode || "Aktiv" : "Aktiv" : domain === "automation" ? "Pauset" : "Fra";
       const v = btn.querySelector(".ctrl-val");
       if (v && v.textContent !== valText) v.textContent = valText;
+    });
+    root.querySelectorAll("[data-fan-card]").forEach((card) => {
+      const ent = card.dataset.fanCard;
+      const st2 = states[ent];
+      const on = Boolean(st2 && st2.state === "on");
+      const activeMode = on ? st2?.attributes?.preset_mode || "" : "off";
+      card.classList.toggle("on", on);
+      const valText = !st2 ? "Ukendt" : on ? st2.attributes?.preset_mode || "T\xE6ndt" : "Slukket";
+      const v = card.querySelector(".ctrl-val");
+      if (v && v.textContent !== valText) v.textContent = valText;
+      card.querySelectorAll("[data-fan-mode]").forEach((b) => {
+        b.classList.toggle("on", b.dataset.fanMode === activeMode);
+      });
     });
   }
   _buildHeatPumpTab(ac2) {
@@ -121023,7 +121078,23 @@ var HaRoomStudioModal = class extends HTMLElement {
         const on = st2 && ["on", "open", "cleaning", "playing", "unlocked"].includes(st2.state);
         const name = niceName(c2.entity, this._host._hass, c2.name || c2.label);
         const ic2 = c2.icon || st2?.attributes?.icon || DOMAIN_ICONS[domain] || "mdi:toggle-switch-outline";
-        const valText = !st2 ? "Ukendt" : on ? domain === "valve" ? "\xC5ben" : "Aktiv" : domain === "automation" ? "Pauset" : "Fra";
+        const fanPresets = domain === "fan" && Array.isArray(st2?.attributes?.preset_modes) && st2.attributes.preset_modes.length >= 2 ? st2.attributes.preset_modes.map(String) : [];
+        if (fanPresets.length >= 2) {
+          const activeMode = on ? String(st2?.attributes?.preset_mode || "") : "off";
+          const valText2 = !st2 ? "Ukendt" : on ? st2.attributes?.preset_mode || "T\xE6ndt" : "Slukket";
+          const pills = [
+            `<button class="ctrl-fan-btn ${activeMode === "off" ? "on off-pill" : ""}" type="button" data-fan-entity="${esc39(c2.entity)}" data-fan-mode="off">Sluk</button>`,
+            ...fanPresets.map((m) => `<button class="ctrl-fan-btn ${activeMode === m ? "on" : ""}" type="button" data-fan-entity="${esc39(c2.entity)}" data-fan-mode="${esc39(m)}">${esc39(m)}</button>`)
+          ].join("");
+          return `<div class="ctrl-fan-card ${on ? "on" : ""}" data-fan-card="${esc39(c2.entity)}">
+                <div class="ctrl-fan-top">
+                  <span class="ci"><ha-icon icon="${esc39(ic2)}"></ha-icon></span>
+                  <span class="ctrl-meta"><div class="ctrl-name">${esc39(name)}</div><div class="ctrl-val">${esc39(valText2)}</div></span>
+                </div>
+                <div class="ctrl-fan-pills" style="--n:${fanPresets.length + 1}">${pills}</div>
+              </div>`;
+        }
+        const valText = !st2 ? "Ukendt" : on ? domain === "valve" ? "\xC5ben" : domain === "fan" ? st2.attributes?.preset_mode || "Aktiv" : "Aktiv" : domain === "automation" ? "Pauset" : "Fra";
         return `<button class="ctrl-tile ${on ? "on" : ""}" type="button" data-ctrl-entity="${esc39(c2.entity)}">
               <span class="ci"><ha-icon icon="${esc39(ic2)}"></ha-icon></span>
               <span class="ctrl-meta"><div class="ctrl-name">${esc39(name)}</div><div class="ctrl-val">${esc39(valText)}</div></span>
@@ -121248,7 +121319,8 @@ var HaRoomStudioModal = class extends HTMLElement {
         if (isOpening) valText = active2 ? "\xC5ben" : "Lukket";
         else if (isMotion) valText = active2 ? "Aktiv nu" : "Rolig";
         else if (domain === "sensor" && st2) valText = `${st2.state}${st2.attributes?.unit_of_measurement ? ` ${st2.attributes.unit_of_measurement}` : ""}`;
-        else if (domain === "switch" || domain === "fan") valText = active2 ? "T\xE6ndt" : "Slukket";
+        else if (domain === "fan") valText = active2 ? st2?.attributes?.preset_mode || "T\xE6ndt" : "Slukket";
+        else if (domain === "switch") valText = active2 ? "T\xE6ndt" : "Slukket";
         return `<button class="ctrl-tile ${isOpening && active2 ? "warn" : active2 ? "on" : ""}" type="button" data-dev-entity="${esc39(d.entity)}" data-dev-opening="${isOpening ? "1" : "0"}" data-dev-motion="${isMotion ? "1" : "0"}" ${isSwitchable ? `data-ctrl-entity="${esc39(d.entity)}"` : `data-more-info="${esc39(d.entity)}"`}>
             <span class="ci"><ha-icon icon="${esc39(ic2)}"></ha-icon></span>
             <span class="ctrl-meta"><div class="ctrl-name">${esc39(name)}</div><div class="ctrl-val">${esc39(valText)}</div></span>
@@ -121366,7 +121438,7 @@ var HaRoomStudioModal = class extends HTMLElement {
     };
   }
   _handleClick(e) {
-    const target2 = e.composedPath().find((n2) => n2 instanceof HTMLElement && (n2.dataset?.close || n2.dataset?.tab || n2.dataset?.switchRoom != null || n2.dataset?.action || n2.dataset?.roomAction || n2.dataset?.heroStep != null || n2.dataset?.profileEntity || n2.dataset?.selectEntity || n2.dataset?.toggleEntity || n2.dataset?.toggleStudio || n2.dataset?.lightBright || n2.dataset?.lightKelvin || n2.dataset?.lightRgb || n2.dataset?.moreInfo || n2.dataset?.ctrlEntity || n2.dataset?.pressEntity || n2.dataset?.armedPress || n2.dataset?.climateStep || n2.dataset?.acMode || n2.dataset?.acFan || n2.dataset?.navPath || n2.dataset?.lockEntity || n2.dataset?.mediaCmd));
+    const target2 = e.composedPath().find((n2) => n2 instanceof HTMLElement && (n2.dataset?.close || n2.dataset?.tab || n2.dataset?.switchRoom != null || n2.dataset?.action || n2.dataset?.roomAction || n2.dataset?.heroStep != null || n2.dataset?.profileEntity || n2.dataset?.selectEntity || n2.dataset?.toggleEntity || n2.dataset?.toggleStudio || n2.dataset?.lightBright || n2.dataset?.lightKelvin || n2.dataset?.lightRgb || n2.dataset?.moreInfo || n2.dataset?.ctrlEntity || n2.dataset?.fanEntity || n2.dataset?.pressEntity || n2.dataset?.armedPress || n2.dataset?.climateStep || n2.dataset?.acMode || n2.dataset?.acFan || n2.dataset?.navPath || n2.dataset?.lockEntity || n2.dataset?.mediaCmd));
     if (!target2) {
       if (this._armedEntity) {
         this._clearArmed();
@@ -121542,6 +121614,14 @@ var HaRoomStudioModal = class extends HTMLElement {
       const ent = target2.dataset.moreInfo;
       this.close();
       this._host._openMoreInfo(ent);
+      return;
+    }
+    if (target2.dataset.fanEntity) {
+      const ent = target2.dataset.fanEntity;
+      const mode = target2.dataset.fanMode;
+      if (!mode || mode === "off") this._host._callService("fan", "turn_off", { entity_id: ent });
+      else this._host._callService("fan", "set_preset_mode", { entity_id: ent, preset_mode: mode });
+      haptic("selection");
       return;
     }
     if (target2.dataset.ctrlEntity) {

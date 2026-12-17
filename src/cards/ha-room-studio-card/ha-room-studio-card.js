@@ -962,7 +962,8 @@ class HaRoomStudioModal extends HTMLElement {
         if (isOpening) valText = active ? "Åben" : "Lukket";
         else if (btn.dataset.devMotion === "1") valText = active ? "Aktiv nu" : "Rolig";
         else if (domain === "sensor" && st) valText = `${st.state}${st.attributes?.unit_of_measurement ? ` ${st.attributes.unit_of_measurement}` : ""}`;
-        else if (domain === "switch" || domain === "fan") valText = active ? "Tændt" : "Slukket";
+        else if (domain === "fan") valText = active ? (st?.attributes?.preset_mode || "Tændt") : "Slukket";
+        else if (domain === "switch") valText = active ? "Tændt" : "Slukket";
         const v = btn.querySelector(".ctrl-val");
         if (v && v.textContent !== valText) v.textContent = valText;
       });
@@ -999,9 +1000,24 @@ class HaRoomStudioModal extends HTMLElement {
       const domain = ent.split(".")[0];
       const on = Boolean(st && ["on", "open", "cleaning", "playing", "unlocked"].includes(st.state));
       btn.classList.toggle("on", on);
-      const valText = !st ? "Ukendt" : on ? (domain === "valve" ? "Åben" : "Aktiv") : (domain === "automation" ? "Pauset" : "Fra");
+      const valText = !st ? "Ukendt"
+        : on ? (domain === "valve" ? "Åben" : domain === "fan" ? (st.attributes?.preset_mode || "Aktiv") : "Aktiv")
+        : (domain === "automation" ? "Pauset" : "Fra");
       const v = btn.querySelector(".ctrl-val");
       if (v && v.textContent !== valText) v.textContent = valText;
+    });
+    root.querySelectorAll("[data-fan-card]").forEach((card) => {
+      const ent = card.dataset.fanCard;
+      const st = states[ent];
+      const on = Boolean(st && st.state === "on");
+      const activeMode = on ? (st?.attributes?.preset_mode || "") : "off";
+      card.classList.toggle("on", on);
+      const valText = !st ? "Ukendt" : on ? (st.attributes?.preset_mode || "Tændt") : "Slukket";
+      const v = card.querySelector(".ctrl-val");
+      if (v && v.textContent !== valText) v.textContent = valText;
+      card.querySelectorAll("[data-fan-mode]").forEach((b) => {
+        b.classList.toggle("on", b.dataset.fanMode === activeMode);
+      });
     });
   }
 
@@ -1162,7 +1178,25 @@ class HaRoomStudioModal extends HTMLElement {
             const on = st && ["on", "open", "cleaning", "playing", "unlocked"].includes(st.state);
             const name = niceName(c.entity, this._host._hass, c.name || c.label);
             const ic = c.icon || st?.attributes?.icon || DOMAIN_ICONS[domain] || "mdi:toggle-switch-outline";
-            const valText = !st ? "Ukendt" : on ? (domain === "valve" ? "Åben" : "Aktiv") : (domain === "automation" ? "Pauset" : "Fra");
+            const fanPresets = domain === "fan" && Array.isArray(st?.attributes?.preset_modes) && st.attributes.preset_modes.length >= 2
+              ? st.attributes.preset_modes.map(String)
+              : [];
+            if (fanPresets.length >= 2) {
+              const activeMode = on ? String(st?.attributes?.preset_mode || "") : "off";
+              const valText = !st ? "Ukendt" : on ? (st.attributes?.preset_mode || "Tændt") : "Slukket";
+              const pills = [
+                `<button class="ctrl-fan-btn ${activeMode === "off" ? "on off-pill" : ""}" type="button" data-fan-entity="${esc(c.entity)}" data-fan-mode="off">Sluk</button>`,
+                ...fanPresets.map((m) => `<button class="ctrl-fan-btn ${activeMode === m ? "on" : ""}" type="button" data-fan-entity="${esc(c.entity)}" data-fan-mode="${esc(m)}">${esc(m)}</button>`),
+              ].join("");
+              return `<div class="ctrl-fan-card ${on ? "on" : ""}" data-fan-card="${esc(c.entity)}">
+                <div class="ctrl-fan-top">
+                  <span class="ci"><ha-icon icon="${esc(ic)}"></ha-icon></span>
+                  <span class="ctrl-meta"><div class="ctrl-name">${esc(name)}</div><div class="ctrl-val">${esc(valText)}</div></span>
+                </div>
+                <div class="ctrl-fan-pills" style="--n:${fanPresets.length + 1}">${pills}</div>
+              </div>`;
+            }
+            const valText = !st ? "Ukendt" : on ? (domain === "valve" ? "Åben" : domain === "fan" ? (st.attributes?.preset_mode || "Aktiv") : "Aktiv") : (domain === "automation" ? "Pauset" : "Fra");
             return `<button class="ctrl-tile ${on ? "on" : ""}" type="button" data-ctrl-entity="${esc(c.entity)}">
               <span class="ci"><ha-icon icon="${esc(ic)}"></ha-icon></span>
               <span class="ctrl-meta"><div class="ctrl-name">${esc(name)}</div><div class="ctrl-val">${esc(valText)}</div></span>
@@ -1414,7 +1448,8 @@ class HaRoomStudioModal extends HTMLElement {
           if (isOpening) valText = active ? "Åben" : "Lukket";
           else if (isMotion) valText = active ? "Aktiv nu" : "Rolig";
           else if (domain === "sensor" && st) valText = `${st.state}${st.attributes?.unit_of_measurement ? ` ${st.attributes.unit_of_measurement}` : ""}`;
-          else if (domain === "switch" || domain === "fan") valText = active ? "Tændt" : "Slukket";
+          else if (domain === "fan") valText = active ? (st?.attributes?.preset_mode || "Tændt") : "Slukket";
+        else if (domain === "switch") valText = active ? "Tændt" : "Slukket";
           return `<button class="ctrl-tile ${isOpening && active ? "warn" : (active ? "on" : "")}" type="button" data-dev-entity="${esc(d.entity)}" data-dev-opening="${isOpening ? "1" : "0"}" data-dev-motion="${isMotion ? "1" : "0"}" ${isSwitchable ? `data-ctrl-entity="${esc(d.entity)}"` : `data-more-info="${esc(d.entity)}"`}>
             <span class="ci"><ha-icon icon="${esc(ic)}"></ha-icon></span>
             <span class="ctrl-meta"><div class="ctrl-name">${esc(name)}</div><div class="ctrl-val">${esc(valText)}</div></span>
@@ -1542,7 +1577,7 @@ class HaRoomStudioModal extends HTMLElement {
       n.dataset?.roomAction || n.dataset?.heroStep != null ||
       n.dataset?.profileEntity || n.dataset?.selectEntity || n.dataset?.toggleEntity ||
       n.dataset?.toggleStudio || n.dataset?.lightBright || n.dataset?.lightKelvin || n.dataset?.lightRgb ||
-      n.dataset?.moreInfo || n.dataset?.ctrlEntity || n.dataset?.pressEntity || n.dataset?.armedPress ||
+      n.dataset?.moreInfo || n.dataset?.ctrlEntity || n.dataset?.fanEntity || n.dataset?.pressEntity || n.dataset?.armedPress ||
       n.dataset?.climateStep || n.dataset?.acMode || n.dataset?.acFan || n.dataset?.navPath ||
       n.dataset?.lockEntity || n.dataset?.mediaCmd
     ));
@@ -1666,6 +1701,14 @@ class HaRoomStudioModal extends HTMLElement {
       return;
     }
     if (target.dataset.moreInfo) { const ent = target.dataset.moreInfo; this.close(); this._host._openMoreInfo(ent); return; }
+    if (target.dataset.fanEntity) {
+      const ent = target.dataset.fanEntity;
+      const mode = target.dataset.fanMode;
+      if (!mode || mode === "off") this._host._callService("fan", "turn_off", { entity_id: ent });
+      else this._host._callService("fan", "set_preset_mode", { entity_id: ent, preset_mode: mode });
+      haptic("selection");
+      return;
+    }
     if (target.dataset.ctrlEntity) { this._host._toggleEntity(target.dataset.ctrlEntity); haptic("light"); return; }
     if (target.dataset.lockEntity) {
       const ent = target.dataset.lockEntity;

@@ -1686,6 +1686,47 @@ ${SHARED_SCENE_CSS}
 .ctrl-meta { min-width: 0; }
 .ctrl-name { font-size: 12px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ctrl-val { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.ctrl-fan-card {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 15px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--ink) 3.2%, transparent);
+  transition: border-color .16s ease, background .16s ease;
+}
+.ctrl-fan-card.on {
+  border-color: color-mix(in srgb, var(--cyan) 54%, transparent);
+  background: color-mix(in srgb, var(--cyan) 10%, transparent);
+}
+.ctrl-fan-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ctrl-fan-card .ci { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--muted); }
+.ctrl-fan-card.on .ci { background: color-mix(in srgb, var(--cyan) 22%, transparent); color: var(--cyan); }
+.ctrl-fan-pills { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 7px; }
+.ctrl-fan-btn {
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.ctrl-fan-btn.on {
+  border-color: color-mix(in srgb, var(--cyan) 64%, transparent);
+  background: color-mix(in srgb, var(--cyan) 22%, transparent);
+  color: var(--cyan);
+}
+.ctrl-fan-btn.on.off-pill {
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  color: var(--ink);
+}
 
 /* Orbital Thermostat Dial & Indeklima */
 .climate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
