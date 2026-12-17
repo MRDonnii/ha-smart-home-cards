@@ -312,4 +312,24 @@ assert.ok(garageSvg.includes("sc-mon-left"));
 assert.ok(garageSvg.includes("sc-mon-right"));
 assert.ok(garageSvg.includes("sc-spk-led"));
 
+// Ceiling fan state detection & speed-reactive animation (fixes missing ev.room bug)
+const bedCfg = {
+  name: "Bedroom",
+  icon: "mdi:bed-king-outline",
+  controls: [{ entity: "fan.bedroom_ceiling", name: "Blæser" }],
+};
+const fanLow = evaluateRoom(bedCfg, {
+  states: { "fan.bedroom_ceiling": { state: "on", attributes: { percentage: 50, preset_mode: "Lav" } } },
+}, now);
+assert.equal(fanLow.fan.on, true);
+assert.equal(fanLow.fan.speed, "slow");
+assert.equal(fanLow.isRunning, true);
+const fanHigh = evaluateRoom(bedCfg, {
+  states: { "fan.bedroom_ceiling": { state: "on", attributes: { percentage: 100, preset_mode: "Høj" } } },
+}, now);
+assert.equal(fanHigh.fan.speed, "fast");
+const bedSvg = buildRoomDioramaSvg(bedCfg, "fan1");
+assert.ok(bedSvg.includes("sc-cfan-blades"));
+assert.ok(bedSvg.includes("sc-cfan-air"));
+
 console.log("ha-room-studio-card v4 architectural studio tests passed");

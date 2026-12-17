@@ -194,9 +194,22 @@ const SHARED_SCENE_CSS = `
 .sc-printhead { fill: #38bdf8; opacity: 0.35; }
 .is-printer .sc-printhead { opacity: 1; filter: drop-shadow(0 0 6px #38bdf8); animation: scPrintMove 2.2s ease-in-out infinite; }
 
-/* Ceiling Fan Rotation */
+/* Ceiling Fan Rotation + Motion Disc + Speed-Reactive Downward Breeze */
 .sc-cfan-blades { transform-origin: 0 0; }
-.is-fan .sc-cfan-blades { animation: scFanSpin 0.85s linear infinite; }
+.sc-cfan-blades.b2 { transform: translate(160px, 22px) scaleX(0.35); opacity: 0.72; }
+.sc-cfan-blur { opacity: 0; mix-blend-mode: screen; transition: opacity .45s ease; pointer-events: none; }
+.sc-cfan-led { fill: rgba(148, 163, 184, 0.22); transition: fill .35s ease, filter .35s ease; }
+.sc-cfan-air { fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 8 12; opacity: 0; transition: opacity .45s ease; }
+.is-fan { --ac-flow: #7cb8d9; --fan-dur: 0.9s; --fan-air-dur: 1.65s; }
+.is-fan.fan-fast { --fan-dur: 0.44s; --fan-air-dur: 0.95s; }
+.is-fan .sc-cfan-blades.b1 { animation: scFanSpin var(--fan-dur) linear infinite; }
+.is-fan .sc-cfan-blades.b2 { animation: scFanSpin var(--fan-dur) linear calc(var(--fan-dur) * -0.5) infinite; opacity: 0.85; }
+.is-fan .sc-cfan-blur { opacity: 0.48; animation: scAmbiBreathe 1.8s ease-in-out infinite; }
+.is-fan.fan-fast .sc-cfan-blur { opacity: 0.72; }
+.is-fan .sc-cfan-led { fill: #38bdf8; filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.9)); }
+.is-fan .sc-cfan-air { opacity: 0.62; animation: scFanBreeze var(--fan-air-dur) linear infinite; }
+.is-fan .sc-cfan-air.a2 { animation-delay: calc(var(--fan-air-dur) * -0.33); }
+.is-fan .sc-cfan-air.a3 { animation-delay: calc(var(--fan-air-dur) * -0.66); }
 
 /* Sound Waves */
 .sc-sound path { fill: none; stroke: #38bdf8; stroke-width: 1.8; stroke-linecap: round; opacity: 0; }
@@ -265,7 +278,17 @@ const SHARED_SCENE_CSS = `
 @keyframes scFlameDance { 0%, 100% { transform: scaleY(0.9) skewX(-3deg); } 50% { transform: scaleY(1.16) skewX(3deg); } }
 @keyframes scSpin { to { transform: rotate(360deg); } }
 @keyframes scPrintMove { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(14px); } }
-@keyframes scFanSpin { 0% { transform: translate(160px, 28px) scaleX(1); } 50% { transform: translate(160px, 28px) scaleX(0.18); } 100% { transform: translate(160px, 28px) scaleX(1); } }
+@keyframes scFanSpin {
+  0% { transform: translate(160px, 22px) scaleX(1); }
+  50% { transform: translate(160px, 22px) scaleX(0.14); }
+  100% { transform: translate(160px, 22px) scaleX(1); }
+}
+@keyframes scFanBreeze {
+  0% { transform: translateY(-4px); stroke-dashoffset: 0; opacity: 0; }
+  25% { opacity: 0.65; }
+  85% { opacity: 0.45; }
+  100% { transform: translateY(10px); stroke-dashoffset: -24; opacity: 0; }
+}
 @keyframes scSoundPulse { 0% { transform: scale(0.85); opacity: 0.9; } 100% { transform: scale(1.22); opacity: 0; } }
 @keyframes scRadarPulse { 0% { transform: scale(0.35); opacity: 0.85; } 100% { transform: scale(1.7); opacity: 0; } }
 @keyframes scTwinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }

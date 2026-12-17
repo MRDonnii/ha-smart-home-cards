@@ -123,10 +123,8 @@ function applySceneClasses(el, ev, hass, env = null) {
   const hasActivePrinter = ev.activeSpecials.some((sp) => sp.kind === "printer" || /print|bambu/i.test(sp.entity));
   el.classList.toggle("is-printer", hasActivePrinter);
   el.classList.toggle("is-pc", Boolean(ev.workstation?.on));
-  const fanOn = [...arr(ev.room?.controls), ...arr(ev.room?.devices), ...arr(ev.room?.actions)]
-    .map(normalizeItem)
-    .some((it) => it && it.entity.startsWith("fan.") && !it.entity.includes("braendeovn") && hass?.states?.[it.entity]?.state === "on");
-  el.classList.toggle("is-fan", fanOn);
+  el.classList.toggle("is-fan", Boolean(ev.fan?.on));
+  el.classList.toggle("fan-fast", ev.fan?.speed === "fast");
 
   // Update live text directly on the miniature TV screen inside the SVG diorama!
   const appEl = el.querySelector(".sc-tv-app");
@@ -613,6 +611,15 @@ class HaRoomStudioModal extends HTMLElement {
         icon: "mdi:monitor-multiple",
         lbl: ev.workstation.label || "PC",
         text: ev.workstation.watts != null ? `Aktiv · ${ev.workstation.watts} W` : "Tændt",
+      });
+    }
+    if (ev.fan?.on) {
+      hp.push({
+        k: "fan",
+        cls: "hpill ok",
+        icon: "mdi:ceiling-fan",
+        lbl: "Blæser",
+        text: ev.fan.preset || (ev.fan.pct != null ? `${ev.fan.pct}%` : "Tændt"),
       });
     }
     if (ev.activeTv) {

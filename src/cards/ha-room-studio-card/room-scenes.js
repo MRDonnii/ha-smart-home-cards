@@ -562,14 +562,23 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   } else if (kind === "bedroom") {
     body = `
-      <!-- Sculpted Ceiling Fan -->
+      <!-- Sculpted Ceiling Fan with Dual 3D Rotating Blades, Motion Disc & Downward Breeze -->
       <g class="sc-cfan">
-        <line x1="160" y1="0" x2="160" y2="20" class="sc-furn-stroke"/>
-        <g class="sc-cfan-blades" transform="translate(160 22)">
-          <ellipse cx="-24" cy="0" rx="22" ry="3" fill="url(#matHi-${uid})"/>
-          <ellipse cx="24" cy="0" rx="22" ry="3" fill="url(#matHi-${uid})"/>
-          <circle cx="0" cy="0" r="4" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <line x1="160" y1="0" x2="160" y2="21" class="sc-furn-stroke"/>
+        <ellipse class="sc-cfan-blur" cx="160" cy="22" rx="46" ry="5.5" fill="url(#tvambi-${uid})"/>
+        <g class="sc-cfan-blades b1" transform="translate(160 22)">
+          <ellipse cx="-24" cy="0" rx="22" ry="3.1" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+          <ellipse cx="24" cy="0" rx="22" ry="3.1" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
         </g>
+        <g class="sc-cfan-blades b2" transform="translate(160 22)">
+          <ellipse cx="-21" cy="0.5" rx="19" ry="2.4" fill="url(#mat-${uid})" opacity="0.88"/>
+          <ellipse cx="21" cy="0.5" rx="19" ry="2.4" fill="url(#mat-${uid})" opacity="0.88"/>
+        </g>
+        <ellipse cx="160" cy="22" rx="6.5" ry="3.8" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <circle class="sc-cfan-led" cx="160" cy="22.8" r="1.3"/>
+        <path class="sc-cfan-air a1" d="M132,30 Q126,44 132,58" stroke="url(#acg-${uid})"/>
+        <path class="sc-cfan-air a2" d="M160,31 Q154,46 160,62" stroke="url(#acg-${uid})"/>
+        <path class="sc-cfan-air a3" d="M188,30 Q182,44 188,58" stroke="url(#acg-${uid})"/>
       </g>
       <!-- Bedroom Wall TV with Ambilight Halo (cleanly below card temp-chip) -->
       <g class="sc-tv">

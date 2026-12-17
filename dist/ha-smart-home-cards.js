@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.522 */
+/* MRDonnii Smart Home Cards v0.5.523 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -116680,6 +116680,22 @@ function evaluateRoom(room, hass, now = Date.now()) {
       on: online || byPower
     };
   })() : null;
+  const fanItem = [...arr2(room.fan), ...arr2(room.controls), ...arr2(room.devices), ...arr2(room.actions)].map(normalizeItem).find((it) => it && it.entity.startsWith("fan.") && !/braendeovn|stove/i.test(it.entity));
+  const fan = fanItem ? (() => {
+    const st2 = s(fanItem.entity);
+    const on = Boolean(st2 && st2.state === "on");
+    const pct7 = Number.isFinite(Number(st2?.attributes?.percentage)) ? Math.round(Number(st2.attributes.percentage)) : null;
+    const preset = String(st2?.attributes?.preset_mode || "").trim();
+    const speed = !on ? "off" : pct7 != null && pct7 >= 75 || /høj|high|turbo|max/i.test(preset) ? "fast" : "slow";
+    return {
+      entity: fanItem.entity,
+      name: niceName(fanItem.entity, hass, fanItem.name || fanItem.label || "Bl\xE6ser"),
+      on,
+      pct: pct7,
+      preset,
+      speed
+    };
+  })() : null;
   const specials = arr2(room.specials).map(normalizeItem).filter(Boolean).map((sp) => {
     const st2 = s(sp.entity);
     const activeStates = arr2(sp.active_states).map((x2) => String(x2).toLowerCase()).filter(Boolean);
@@ -116905,6 +116921,9 @@ function evaluateRoom(room, hass, now = Date.now()) {
   } else if (hasFire) {
     subtitle2 = "Br\xE6ndeovn t\xE6ndt";
     subtitleTone = "heat";
+  } else if (fan?.on) {
+    subtitle2 = fan.preset ? `Bl\xE6ser \xB7 ${fan.preset}` : fan.pct != null ? `Bl\xE6ser \xB7 ${fan.pct}%` : "Bl\xE6ser k\xF8rer";
+    subtitleTone = "live";
   } else if (occupied) {
     subtitle2 = "I rummet";
     subtitleTone = "live";
@@ -116916,7 +116935,7 @@ function evaluateRoom(room, hass, now = Date.now()) {
     subtitleTone = "calm";
   }
   const hasAlarm = criticalItems.length > 0 || unlockedLocks.length > 0 || deadImportant.length > 0;
-  const isRunning = activeAppliances.length > 0 || activeMedia.length > 0 || Boolean(gaming?.on) || hasFire || activeSpecials.length > 0 || Boolean(ac2?.active);
+  const isRunning = activeAppliances.length > 0 || activeMedia.length > 0 || Boolean(gaming?.on) || Boolean(fan?.on) || hasFire || activeSpecials.length > 0 || Boolean(ac2?.active);
   return {
     id: room.key || room.popup || room.name,
     name: room.name || "Rum",
@@ -116978,6 +116997,7 @@ function evaluateRoom(room, hass, now = Date.now()) {
     activeTv,
     gaming,
     workstation,
+    fan,
     specials,
     activeSpecials,
     batteries,
@@ -117571,14 +117591,23 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   } else if (kind === "bedroom") {
     body = `
-      <!-- Sculpted Ceiling Fan -->
+      <!-- Sculpted Ceiling Fan with Dual 3D Rotating Blades, Motion Disc & Downward Breeze -->
       <g class="sc-cfan">
-        <line x1="160" y1="0" x2="160" y2="20" class="sc-furn-stroke"/>
-        <g class="sc-cfan-blades" transform="translate(160 22)">
-          <ellipse cx="-24" cy="0" rx="22" ry="3" fill="url(#matHi-${uid})"/>
-          <ellipse cx="24" cy="0" rx="22" ry="3" fill="url(#matHi-${uid})"/>
-          <circle cx="0" cy="0" r="4" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <line x1="160" y1="0" x2="160" y2="21" class="sc-furn-stroke"/>
+        <ellipse class="sc-cfan-blur" cx="160" cy="22" rx="46" ry="5.5" fill="url(#tvambi-${uid})"/>
+        <g class="sc-cfan-blades b1" transform="translate(160 22)">
+          <ellipse cx="-24" cy="0" rx="22" ry="3.1" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+          <ellipse cx="24" cy="0" rx="22" ry="3.1" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
         </g>
+        <g class="sc-cfan-blades b2" transform="translate(160 22)">
+          <ellipse cx="-21" cy="0.5" rx="19" ry="2.4" fill="url(#mat-${uid})" opacity="0.88"/>
+          <ellipse cx="21" cy="0.5" rx="19" ry="2.4" fill="url(#mat-${uid})" opacity="0.88"/>
+        </g>
+        <ellipse cx="160" cy="22" rx="6.5" ry="3.8" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <circle class="sc-cfan-led" cx="160" cy="22.8" r="1.3"/>
+        <path class="sc-cfan-air a1" d="M132,30 Q126,44 132,58" stroke="url(#acg-${uid})"/>
+        <path class="sc-cfan-air a2" d="M160,31 Q154,46 160,62" stroke="url(#acg-${uid})"/>
+        <path class="sc-cfan-air a3" d="M188,30 Q182,44 188,58" stroke="url(#acg-${uid})"/>
       </g>
       <!-- Bedroom Wall TV with Ambilight Halo (cleanly below card temp-chip) -->
       <g class="sc-tv">
@@ -118137,9 +118166,22 @@ var SHARED_SCENE_CSS = `
 .sc-printhead { fill: #38bdf8; opacity: 0.35; }
 .is-printer .sc-printhead { opacity: 1; filter: drop-shadow(0 0 6px #38bdf8); animation: scPrintMove 2.2s ease-in-out infinite; }
 
-/* Ceiling Fan Rotation */
+/* Ceiling Fan Rotation + Motion Disc + Speed-Reactive Downward Breeze */
 .sc-cfan-blades { transform-origin: 0 0; }
-.is-fan .sc-cfan-blades { animation: scFanSpin 0.85s linear infinite; }
+.sc-cfan-blades.b2 { transform: translate(160px, 22px) scaleX(0.35); opacity: 0.72; }
+.sc-cfan-blur { opacity: 0; mix-blend-mode: screen; transition: opacity .45s ease; pointer-events: none; }
+.sc-cfan-led { fill: rgba(148, 163, 184, 0.22); transition: fill .35s ease, filter .35s ease; }
+.sc-cfan-air { fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 8 12; opacity: 0; transition: opacity .45s ease; }
+.is-fan { --ac-flow: #7cb8d9; --fan-dur: 0.9s; --fan-air-dur: 1.65s; }
+.is-fan.fan-fast { --fan-dur: 0.44s; --fan-air-dur: 0.95s; }
+.is-fan .sc-cfan-blades.b1 { animation: scFanSpin var(--fan-dur) linear infinite; }
+.is-fan .sc-cfan-blades.b2 { animation: scFanSpin var(--fan-dur) linear calc(var(--fan-dur) * -0.5) infinite; opacity: 0.85; }
+.is-fan .sc-cfan-blur { opacity: 0.48; animation: scAmbiBreathe 1.8s ease-in-out infinite; }
+.is-fan.fan-fast .sc-cfan-blur { opacity: 0.72; }
+.is-fan .sc-cfan-led { fill: #38bdf8; filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.9)); }
+.is-fan .sc-cfan-air { opacity: 0.62; animation: scFanBreeze var(--fan-air-dur) linear infinite; }
+.is-fan .sc-cfan-air.a2 { animation-delay: calc(var(--fan-air-dur) * -0.33); }
+.is-fan .sc-cfan-air.a3 { animation-delay: calc(var(--fan-air-dur) * -0.66); }
 
 /* Sound Waves */
 .sc-sound path { fill: none; stroke: #38bdf8; stroke-width: 1.8; stroke-linecap: round; opacity: 0; }
@@ -118208,7 +118250,17 @@ var SHARED_SCENE_CSS = `
 @keyframes scFlameDance { 0%, 100% { transform: scaleY(0.9) skewX(-3deg); } 50% { transform: scaleY(1.16) skewX(3deg); } }
 @keyframes scSpin { to { transform: rotate(360deg); } }
 @keyframes scPrintMove { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(14px); } }
-@keyframes scFanSpin { 0% { transform: translate(160px, 28px) scaleX(1); } 50% { transform: translate(160px, 28px) scaleX(0.18); } 100% { transform: translate(160px, 28px) scaleX(1); } }
+@keyframes scFanSpin {
+  0% { transform: translate(160px, 22px) scaleX(1); }
+  50% { transform: translate(160px, 22px) scaleX(0.14); }
+  100% { transform: translate(160px, 22px) scaleX(1); }
+}
+@keyframes scFanBreeze {
+  0% { transform: translateY(-4px); stroke-dashoffset: 0; opacity: 0; }
+  25% { opacity: 0.65; }
+  85% { opacity: 0.45; }
+  100% { transform: translateY(10px); stroke-dashoffset: -24; opacity: 0; }
+}
 @keyframes scSoundPulse { 0% { transform: scale(0.85); opacity: 0.9; } 100% { transform: scale(1.22); opacity: 0; } }
 @keyframes scRadarPulse { 0% { transform: scale(0.35); opacity: 0.85; } 100% { transform: scale(1.7); opacity: 0; } }
 @keyframes scTwinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }
@@ -120050,8 +120102,8 @@ function applySceneClasses(el, ev, hass, env = null) {
   const hasActivePrinter = ev.activeSpecials.some((sp) => sp.kind === "printer" || /print|bambu/i.test(sp.entity));
   el.classList.toggle("is-printer", hasActivePrinter);
   el.classList.toggle("is-pc", Boolean(ev.workstation?.on));
-  const fanOn = [...arr2(ev.room?.controls), ...arr2(ev.room?.devices), ...arr2(ev.room?.actions)].map(normalizeItem).some((it) => it && it.entity.startsWith("fan.") && !it.entity.includes("braendeovn") && hass?.states?.[it.entity]?.state === "on");
-  el.classList.toggle("is-fan", fanOn);
+  el.classList.toggle("is-fan", Boolean(ev.fan?.on));
+  el.classList.toggle("fan-fast", ev.fan?.speed === "fast");
   const appEl = el.querySelector(".sc-tv-app");
   const titleEl = el.querySelector(".sc-tv-title");
   const subEl = el.querySelector(".sc-tv-sub");
@@ -120527,6 +120579,15 @@ var HaRoomStudioModal = class extends HTMLElement {
         icon: "mdi:monitor-multiple",
         lbl: ev.workstation.label || "PC",
         text: ev.workstation.watts != null ? `Aktiv \xB7 ${ev.workstation.watts} W` : "T\xE6ndt"
+      });
+    }
+    if (ev.fan?.on) {
+      hp.push({
+        k: "fan",
+        cls: "hpill ok",
+        icon: "mdi:ceiling-fan",
+        lbl: "Bl\xE6ser",
+        text: ev.fan.preset || (ev.fan.pct != null ? `${ev.fan.pct}%` : "T\xE6ndt")
       });
     }
     if (ev.activeTv) {

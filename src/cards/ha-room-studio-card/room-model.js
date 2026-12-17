@@ -798,6 +798,30 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     };
   })() : null;
 
+  // Ceiling / Room Fan (ignores fireplace stove fans)
+  const fanItem = [...arr(room.fan), ...arr(room.controls), ...arr(room.devices), ...arr(room.actions)]
+    .map(normalizeItem)
+    .find((it) => it && it.entity.startsWith("fan.") && !/braendeovn|stove/i.test(it.entity));
+  const fan = fanItem ? (() => {
+    const st = s(fanItem.entity);
+    const on = Boolean(st && st.state === "on");
+    const pct = Number.isFinite(Number(st?.attributes?.percentage)) ? Math.round(Number(st.attributes.percentage)) : null;
+    const preset = String(st?.attributes?.preset_mode || "").trim();
+    const speed = !on
+      ? "off"
+      : (pct != null && pct >= 75) || /høj|high|turbo|max/i.test(preset)
+        ? "fast"
+        : "slow";
+    return {
+      entity: fanItem.entity,
+      name: niceName(fanItem.entity, hass, fanItem.name || fanItem.label || "Blæser"),
+      on,
+      pct,
+      preset,
+      speed,
+    };
+  })() : null;
+
   // Specials & Fireplace
   const specials = arr(room.specials).map(normalizeItem).filter(Boolean).map((sp) => {
     const st = s(sp.entity);
@@ -1053,6 +1077,9 @@ export function evaluateRoom(room, hass, now = Date.now()) {
   } else if (hasFire) {
     subtitle = "Brændeovn tændt";
     subtitleTone = "heat";
+  } else if (fan?.on) {
+    subtitle = fan.preset ? `Blæser · ${fan.preset}` : (fan.pct != null ? `Blæser · ${fan.pct}%` : "Blæser kører");
+    subtitleTone = "live";
   } else if (occupied) {
     subtitle = "I rummet";
     subtitleTone = "live";
@@ -1065,7 +1092,7 @@ export function evaluateRoom(room, hass, now = Date.now()) {
   }
 
   const hasAlarm = criticalItems.length > 0 || unlockedLocks.length > 0 || deadImportant.length > 0;
-  const isRunning = activeAppliances.length > 0 || activeMedia.length > 0 || Boolean(gaming?.on) || hasFire || activeSpecials.length > 0 || Boolean(ac?.active);
+  const isRunning = activeAppliances.length > 0 || activeMedia.length > 0 || Boolean(gaming?.on) || Boolean(fan?.on) || hasFire || activeSpecials.length > 0 || Boolean(ac?.active);
 
   return {
     id: room.key || room.popup || room.name,
@@ -1128,6 +1155,7 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     activeTv,
     gaming,
     workstation,
+    fan,
     specials,
     activeSpecials,
     batteries,
