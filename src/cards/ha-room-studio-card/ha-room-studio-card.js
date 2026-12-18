@@ -133,7 +133,7 @@ function applySceneClasses(el, ev, hass, env = null) {
   if (appEl && titleEl) {
     if (showGaming) {
       appEl.textContent = "PLAYSTATION";
-      titleEl.textContent = ev.gaming.locked ? "Forældrelås" : "Gaming aktiv";
+      titleEl.textContent = ev.gaming.locked ? "Forældrelås" : trunc(ev.gaming.gameName || "Gaming aktiv", 18);
       if (subEl) subEl.textContent = ev.gaming.watts != null ? `${ev.gaming.watts} W` : "";
     } else if (tv) {
       appEl.textContent = trunc(tv.appName || tv.name || "TV", 13);
@@ -526,7 +526,26 @@ class HaRoomStudioModal extends HTMLElement {
     if (ev.mediaDevices.length > 0) {
       tabs.push({ id: "media", label: "Medier", icon: "mdi:television-speaker", badge: ev.activeMedia.length > 0 ? String(ev.activeMedia.length) : "" });
     }
+    if (ev.gaming?.game) {
+      tabs.push({ id: "gaming", label: "PlayStation", icon: "mdi:sony-playstation", badge: ev.gaming.on ? "Tændt" : "" });
+    }
     return tabs;
+  }
+
+  // The PlayStation card lives in its own tab. The element is kept, so switching tabs does not read the history again.
+  _playstationCard(room, ev) {
+    const g = room.gaming || {};
+    const key = `${g.game}|${g.console}`;
+    if (this._psKey !== key) {
+      this._psKey = key;
+      this._psCard = document.createElement("ha-playstation-card");
+      this._psCard.setConfig({
+        name: g.name || "PlayStation", game: ev.gaming.game, console: ev.gaming.console, active: g.active,
+        cost_today: g.cost_today, power_w: g.power_sensor, embedded: true,
+      });
+    }
+    this._psCard.hass = this._host._hass;
+    return this._psCard;
   }
 
   update() {
@@ -784,6 +803,13 @@ class HaRoomStudioModal extends HTMLElement {
     else if (this._tab === "climate") html = this._buildClimateTab(room, ev);
     else if (this._tab === "devices") html = this._buildDevicesTab(room, ev);
     else if (this._tab === "media") html = this._buildMediaTab(ev);
+    if (this._tab === "gaming" && ev.gaming?.game) {
+      this._mountedBodyKey = key;
+      this._mountedHasHist = hasHist;
+      this._el.body.replaceChildren(this._playstationCard(room, ev));
+      this._el.body.scrollTop = 0;
+      return;
+    }
     const samePane = this._mountedBodyKey === key;
     const top = samePane ? this._el.body.scrollTop : 0;
     this._mountedBodyKey = key;
@@ -975,6 +1001,11 @@ class HaRoomStudioModal extends HTMLElement {
         if (v && v.textContent !== valText) v.textContent = valText;
       });
       return true;
+    }
+
+    if (this._tab === "gaming" && ev.gaming?.game) {
+      this._playstationCard(room, ev);
+      return this._psCard.parentNode === root;
     }
 
     if (this._tab === "media") {
@@ -2483,6 +2514,7 @@ class HaRoomStudioCard extends HTMLElement {
         tvNow.style.setProperty("--tv-color", "#6366f1");
         tvNow.querySelector(".tvtxt").textContent = ev.gaming.locked
           ? "PlayStation · Forældrelås"
+          : ev.gaming.gameName ? `PlayStation · ${ev.gaming.gameName}`
           : (ev.gaming.watts != null ? `PlayStation · ${ev.gaming.watts} W` : "Gaming aktiv");
       } else if (ev.activeTv) {
         const tvText = ev.activeTv.appName && ev.activeTv.mediaTitle

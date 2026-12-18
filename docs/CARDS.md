@@ -1,6 +1,6 @@
 # Card list
 
-All 111 cards in the bundle, grouped like the [README](../README.md). Each card's own folder under `src/cards/` has its source and, for many cards, a README with every option.
+All 112 cards in the bundle, grouped like the [README](../README.md). Each card's own folder under `src/cards/` has its source and, for many cards, a README with every option.
 
 ## Home overview and people
 
@@ -18,6 +18,7 @@ All 111 cards in the bundle, grouped like the [README](../README.md). Each card'
 | TH Home Page | `custom:th-home-card` | A front page in one card: solar and battery today with a sun curve, electricity prices with a chart, climate, security (alarm, lock, doors) and a room list with lights. |
 | Pet Care Card | `custom:ha-pet-care-card` | An overview of a pet's automatic feeder and water bowl: water status and battery, feeder mode, daily amount, food container level, and a list of today's meals with status. |
 | Pet Nutrition Card | `custom:ha-pet-nutrition-card` | Works out how much food a dog should get per day from its weight, goal and food type. |
+| PlayStation Card | `custom:ha-playstation-card` | What a PlayStation is playing now, a timeline of the day, the last 7 days, a list of what has been played, and a button that puts the console in rest mode. |
 | Control Center | `custom:ha-control-center-card` | A compact status board for the house: configurable status tiles that show OK or a problem count, plus next waste collection, ambient light switch and backup status. |
 
 ## Rooms, lights and climate

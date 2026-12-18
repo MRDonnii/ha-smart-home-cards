@@ -1,5 +1,6 @@
 import { AIR_COLORS, airQuality, co2Rank, pm25Rank } from "../shared/air-quality.js";
 import { resolveApplianceState } from "../ha-appliances-card/appliances-model.js";
+import { nameOf as playingName, HOME as PS_HOME, UNKNOWN_GAME as PS_UNKNOWN } from "../ha-playstation-card/sessions.js";
 
 export const OPEN_STATES = new Set(["on", "open", "opening"]);
 export const PRESENT_STATES = new Set(["on", "home", "detected"]);
@@ -750,15 +751,23 @@ export function evaluateRoom(room, hass, now = Date.now()) {
   const activeTv = activeMedia.find((m) => m.isTv) || activeMedia[0] || null;
 
   // Gaming (prefers real power draw / active sensor over always-on smartplug switch)
-  const gaming = room.gaming && (room.gaming.power || room.gaming.power_sensor || room.gaming.active) ? (() => {
+  const gaming = room.gaming && (room.gaming.power || room.gaming.power_sensor || room.gaming.active || room.gaming.game || room.gaming.console) ? (() => {
     const powerSensor = room.gaming.power_sensor || "";
     const activeEntity = room.gaming.active || "";
     const plugEntity = room.gaming.power || "";
     const watts = powerSensor ? num(s(powerSensor)) : NaN;
     const threshold = Number.isFinite(Number(room.gaming.power_threshold)) ? Number(room.gaming.power_threshold) : 20;
     const plugOn = Boolean(plugEntity && isOn(plugEntity));
+    // A sensor with the running game (or the console's own switch) knows better than the plug's power draw.
+    const playing = room.gaming.game ? playingName(s(room.gaming.game)?.state) : undefined;
+    const consoleState = s(room.gaming.console)?.state;
+    const gameName = playing && playing !== PS_HOME && playing !== PS_UNKNOWN ? playing : "";
     let on = false;
-    if (powerSensor && Number.isFinite(watts)) {
+    if (playing !== undefined) {
+      on = Boolean(playing);
+    } else if (consoleState === "on" || consoleState === "off") {
+      on = consoleState === "on";
+    } else if (powerSensor && Number.isFinite(watts)) {
       on = watts >= threshold;
     } else if (activeEntity) {
       on = isOn(activeEntity);
@@ -772,6 +781,9 @@ export function evaluateRoom(room, hass, now = Date.now()) {
       watts: Number.isFinite(watts) ? Math.round(watts) : null,
       threshold,
       plugOn,
+      game: room.gaming.game || "",
+      console: room.gaming.console || "",
+      gameName,
       lock: room.gaming.lock || "",
       countdown: room.gaming.countdown || "",
       on,
@@ -968,7 +980,7 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     pushBadge(`ap:${ap.entity}`, `${ap.name}${suffix}`, ap.icon, "active", "spin", ap.entity);
   }
   if (gaming?.on) {
-    pushBadge("gaming", gaming.locked ? "PlayStation · låst" : "PlayStation", "mdi:sony-playstation", "active", "eq", gaming.power);
+    pushBadge("gaming", gaming.locked ? "PlayStation · låst" : gaming.gameName || "PlayStation", "mdi:sony-playstation", "active", "eq", gaming.power);
   }
   for (const m of activeMedia) {
     pushBadge(`media:${m.entity}`, m.title ? `${m.name}: ${m.title}` : m.name, m.icon, "active", m.playing ? "eq" : "", m.entity);
@@ -1024,7 +1036,7 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     insight = `${activeSpecials.map((x) => x.label).join(" og ")} er aktiv.`;
     insightTone = "active";
   } else if (gaming?.on) {
-    insight = `PlayStation er aktiv${gaming.watts != null ? ` (${gaming.watts} W)` : ""}${gaming.locked ? " · børnelås aktiv" : ""}.`;
+    insight = gaming.gameName ? `PlayStation spiller ${gaming.gameName}${gaming.locked ? " · børnelås aktiv" : ""}.` : `PlayStation er aktiv${gaming.watts != null ? ` (${gaming.watts} W)` : ""}${gaming.locked ? " · børnelås aktiv" : ""}.`;
     insightTone = "active";
   } else if (activeMedia.length) {
     const m = activeMedia[0];

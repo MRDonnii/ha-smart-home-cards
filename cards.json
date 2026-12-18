@@ -14,6 +14,13 @@
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   },
   {
+    "slug": "ha-playstation-card",
+    "name": "HA PlayStation Card",
+    "filename": "ha-playstation-card.js",
+    "category": "Home and people",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
     "slug": "ha-pool-card",
     "name": "HA Pool Card",
     "filename": "ha-pool-card.js",
