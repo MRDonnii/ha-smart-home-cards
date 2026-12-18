@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.524 */
+/* MRDonnii Smart Home Cards v0.5.525 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -1773,7 +1773,7 @@ function duration(ms) {
 }
 
 // src/cards/ha-playstation-card/ha-playstation-card.js
-var VERSION3 = "0.1.0";
+var VERSION3 = "0.1.1";
 var DARK = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef"];
 var LIGHT = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"];
 var NEUTRAL = "var(--ps-neutral)";
@@ -1854,7 +1854,7 @@ button:focus-visible{outline:2px solid var(--ps);outline-offset:2px}
 .empty{padding:12px 0;color:var(--muted);font-size:13.5px}
 @keyframes ps-wait{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@container (max-width:470px){.shapes{display:none}}
+@container (max-width:620px){.shapes{display:none}}
 @container (max-width:380px){.now strong{font-size:18px}.hero{gap:11px;padding:13px}.logo{flex-basis:44px;height:44px}}
 `;
 var SHAPES = `<svg class="shapes" viewBox="0 0 190 72" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M24 18 40 48H8Z"/><circle cx="74" cy="34" r="16"/><path d="m106 20 28 28m0-28-28 28"/><rect x="154" y="20" width="28" height="28" rx="2"/></svg>`;
