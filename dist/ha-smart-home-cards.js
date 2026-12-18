@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.525 */
+/* MRDonnii Smart Home Cards v0.5.526 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -620,6 +620,43 @@ window.shcMotion = Object.freeze({ wake, rest, get resting() {
     }
   });
 })();
+
+// src/shared/steady-view.js
+var placedConfig = /* @__PURE__ */ new WeakMap();
+function sameCardsInPlace(view) {
+  if (view.lovelace?.editMode || view._editMode) return false;
+  const root = view.shadowRoot?.querySelector("#root");
+  if (!root?.firstChild) return false;
+  const config = placedConfig.get(view);
+  if (config && config !== view._config) return false;
+  const want = view.cards.filter((card, index) => view._shouldShow(card, view._config.cards[index], index));
+  const have = [...root.childNodes];
+  return have.length === want.length && want.every((card, index) => card === have[index]);
+}
+function keepCardsInPlace(proto) {
+  if (typeof proto?._placeCards !== "function" || proto.__shcSteady) return false;
+  const place = proto._placeCards;
+  proto.__shcSteady = true;
+  proto._placeCards = function(...args) {
+    let same = false;
+    try {
+      same = sameCardsInPlace(this);
+    } catch (_) {
+    }
+    if (!same) {
+      const result = place.apply(this, args);
+      placedConfig.set(this, this._config);
+      return result;
+    }
+    if (!placedConfig.has(this)) placedConfig.set(this, this._config);
+    return void 0;
+  };
+  return true;
+}
+if (typeof window !== "undefined" && window.customElements?.whenDefined) {
+  customElements.whenDefined("grid-layout").then(() => keepCardsInPlace(customElements.get("grid-layout")?.prototype)).catch(() => {
+  });
+}
 
 // src/shared/dashboard-icicles.js
 (() => {
@@ -78793,8 +78830,37 @@ if (!window.customCards.some((card) => card.type === "ha-calefa-flow-card")) {
 }
 console.info(`%c HA CALEFA FLOW CARD %c v${CALEFA_FLOW_CARD_VERSION} `, "background:#087ea4;color:#fff;font-weight:700;padding:2px 5px", "background:#102631;color:#8fe7ff;padding:2px 5px");
 
+// src/shared/card-types-ready.js
+function builtInTypes(configs2, found2 = /* @__PURE__ */ new Map()) {
+  for (const config of configs2) {
+    if (!config || typeof config !== "object") continue;
+    const type = String(config.type || "");
+    if (/^[a-z][a-z0-9-]*$/.test(type) && !found2.has(type)) found2.set(type, config);
+    builtInTypes([config.card, ...Array.isArray(config.cards) ? config.cards : []], found2);
+  }
+  return found2;
+}
+async function cardTypesReady(helpers, configs2, timeout = 2e3) {
+  const waits = [];
+  for (const [type, config] of builtInTypes(configs2)) {
+    const tag = `hui-${type}-card`;
+    if (customElements.get(tag)) continue;
+    try {
+      helpers.createCardElement(config);
+      waits.push(customElements.whenDefined(tag));
+    } catch (_) {
+    }
+  }
+  if (!waits.length) return;
+  let timer2 = 0;
+  await Promise.race([Promise.allSettled(waits), new Promise((resolve) => {
+    timer2 = setTimeout(resolve, timeout);
+  })]);
+  clearTimeout(timer2);
+}
+
 // src/cards/ha-home-front-layout-card/ha-home-front-layout-card.js
-var VERSION57 = "0.1.12";
+var VERSION57 = "0.1.13";
 var HaHomeDesktopLayoutCard2 = class extends HTMLElement {
   constructor() {
     super();
@@ -78933,6 +78999,8 @@ var HaHomeDesktopLayoutCard2 = class extends HTMLElement {
     const token = {};
     this._buildToken = token;
     const helpers = await window.loadCardHelpers();
+    if (this._buildToken !== token) return;
+    await cardTypesReady(helpers, ["header_cards", "left_cards", "right_cards", "mobile_cards", "vertical_cards"].flatMap((key2) => this.config[key2] || []));
     if (this._buildToken !== token) return;
     const mobileBreakpoint = Math.min(2400, Math.max(600, Number(this.config.mobile_breakpoint) || 1100));
     const phoneBreakpoint = Math.min(mobileBreakpoint - 1, Math.max(360, Number(this.config.phone_breakpoint) || 700));

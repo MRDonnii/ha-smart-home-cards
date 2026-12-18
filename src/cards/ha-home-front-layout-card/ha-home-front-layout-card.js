@@ -1,4 +1,6 @@
-const VERSION = "0.1.12";
+import { cardTypesReady } from "../../shared/card-types-ready.js";
+
+const VERSION = "0.1.13";
 
 // Forsidens layout. Kortnoden og dens børn bevares ved visningsskift.
 class HaHomeDesktopLayoutCard extends HTMLElement {
@@ -91,6 +93,8 @@ class HaHomeDesktopLayoutCard extends HTMLElement {
   async _build(){
     const token={};this._buildToken=token;
     const helpers=await window.loadCardHelpers();if(this._buildToken!==token)return;
+    // 0.1.13: HA's own cards (conditional, grid) are loaded first, so every slot is drawn in one go instead of pushing the page down.
+    await cardTypesReady(helpers,["header_cards","left_cards","right_cards","mobile_cards","vertical_cards"].flatMap((key)=>this.config[key]||[]));if(this._buildToken!==token)return;
     const mobileBreakpoint=Math.min(2400,Math.max(600,Number(this.config.mobile_breakpoint)||1100));
     const phoneBreakpoint=Math.min(mobileBreakpoint-1,Math.max(360,Number(this.config.phone_breakpoint)||700));
     this._mobileBreakpoint=mobileBreakpoint;this._phoneBreakpoint=phoneBreakpoint;this._bindBreakpoints(mobileBreakpoint,phoneBreakpoint);
