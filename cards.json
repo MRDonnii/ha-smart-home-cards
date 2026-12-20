@@ -880,5 +880,12 @@
     "filename": "ha-spidslast-vagt-card.js",
     "category": "Energy and climate",
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
+    "slug": "ha-hus-helbred-card",
+    "name": "HA Husets Helbred Card",
+    "filename": "ha-hus-helbred-card.js",
+    "category": "System and operations",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   }
 ]

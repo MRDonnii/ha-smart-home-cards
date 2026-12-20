@@ -128,4 +128,5 @@ import "./cards/ha-familie-hub-card/ha-familie-hub-card.js";
 import "./cards/ha-braendeovn-assistent-card/ha-braendeovn-assistent-card.js";
 import "./cards/ha-hus-servicebog-card/ha-hus-servicebog-card.js";
 import "./cards/ha-spidslast-vagt-card/ha-spidslast-vagt-card.js";
+import "./cards/ha-hus-helbred-card/ha-hus-helbred-card.js";
 import "./cards/shared/motion-rest-end.js";
