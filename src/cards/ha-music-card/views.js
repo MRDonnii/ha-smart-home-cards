@@ -348,7 +348,7 @@ export function fullPlayerHtml(np) {
       <button class="pp" data-cmd="playpause" aria-label="${np.playing ? "Pause" : "Afspil"}">${icon(np.playing ? "pause" : "play")}</button>
       <button class="cb" data-cmd="next" aria-label="Næste" ${np.live ? "disabled" : ""}>${icon("skipNext")}</button>
       <button class="cb sidebtn${np.repeat !== "off" ? " on" : ""}" data-cmd="repeat" aria-label="Gentag" ${np.live ? "disabled" : ""}>${icon(np.repeat === "one" ? "repeatOnce" : "repeat")}</button></div>
-    <div class="fp-vol"><button class="cb" data-cmd="mute" aria-label="Lydløs" style="color:inherit">${icon(np.muted ? "volumeOff" : "volumeLow")}</button><input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(np.volume * 100)}" data-npvol aria-label="Volumen">${icon("volumeHigh")}</div>
+    <div class="fp-vol"><button class="cb" data-cmd="mute" aria-label="Lydløs" style="color:inherit">${icon(np.muted ? "volumeOff" : "volumeLow")}</button><input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(np.volume * 100)}" data-npvol aria-label="Volumen"><button class="cb fp-step" data-cmd="voldown" aria-label="Skru ned" style="color:inherit">${icon("minus")}</button><button class="cb fp-step" data-cmd="volup" aria-label="Skru op" style="color:inherit">${icon("plus")}</button></div>
     <div class="fp-foot"><button class="spk-btn" data-sheet="speakers">${icon(np.groupCount ? "speakerMultiple" : "speaker")}<span>${esc(np.speakerLabel)}</span></button>
       <button class="round" style="background:rgba(255,255,255,.12)" data-sheet="queue" aria-label="Kø">${icon("playlistPlay")}</button></div></div>`;
 }

@@ -26,6 +26,8 @@ const store = {
   set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_e) { /* private mode */ } }
 };
 
+const VOL_STEP = 5; // % per tap on − and +
+
 class HaMusicCard extends HTMLElement {
   constructor() {
     super();
@@ -1082,6 +1084,16 @@ class HaMusicCard extends HTMLElement {
     if (done) { this._favOverride.set(np.uri, on); this.api.clearCache(); this._renderNowPlaying(true); }
   }
 
+  // − and + on the full player: quick taps add up, before the speaker has reported the last one
+  _stepVolume(id, by) {
+    const p = this._volStep;
+    const from = p && p.id === id && Date.now() < p.until ? p.value : Math.round((this._np().volume || 0) * 100);
+    const value = Math.max(0, Math.min(100, Math.round((from + by) / VOL_STEP) * VOL_STEP));
+    this._volStep = { id, value, until: Date.now() + 2500 };
+    for (const el of this.shadowRoot.querySelectorAll("[data-npvol]")) { el.value = value; setP(el); }
+    this._setVolume(id, value);
+  }
+
   _cmd(cmd) {
     const id = this._active;
     if (!id) { this._openSpeakers(); return; }
@@ -1094,6 +1106,7 @@ class HaMusicCard extends HTMLElement {
       case "shuffle": call("shuffle_set", { shuffle: !np.shuffle }); break;
       case "repeat": call("repeat_set", { repeat: np.repeat === "off" ? "all" : (np.repeat === "all" ? "one" : "off") }); break;
       case "mute": call("volume_mute", { is_volume_muted: !np.muted }); break;
+      case "volup": case "voldown": this._stepVolume(id, cmd === "volup" ? VOL_STEP : -VOL_STEP); break;
       default: break;
     }
   }
