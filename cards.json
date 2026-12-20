@@ -845,5 +845,40 @@
     "filename": "ha-vandvagt-card.js",
     "category": "Energy and climate",
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
+    "slug": "ha-apparat-helbred-card",
+    "name": "HA Apparat Helbred Card",
+    "filename": "ha-apparat-helbred-card.js",
+    "category": "Devices and controls",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
+    "slug": "ha-familie-hub-card",
+    "name": "HA Familie Hub Card",
+    "filename": "ha-familie-hub-card.js",
+    "category": "Home and people",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
+    "slug": "ha-braendeovn-assistent-card",
+    "name": "HA Brændeovn Assistent Card",
+    "filename": "ha-braendeovn-assistent-card.js",
+    "category": "Energy and climate",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
+    "slug": "ha-hus-servicebog-card",
+    "name": "HA Husets Servicebog Card",
+    "filename": "ha-hus-servicebog-card.js",
+    "category": "Home and people",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
+    "slug": "ha-spidslast-vagt-card",
+    "name": "HA Spidslast Vagt Card",
+    "filename": "ha-spidslast-vagt-card.js",
+    "category": "Energy and climate",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   }
 ]

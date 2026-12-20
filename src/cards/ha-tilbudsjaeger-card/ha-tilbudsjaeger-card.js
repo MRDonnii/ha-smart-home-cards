@@ -1,4 +1,4 @@
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -42,12 +42,15 @@ class HATilbudsjaegerCard extends HTMLElement {
     this._selectedWatch = "__all__";
     this._onlyGoodDeals = false;
     this._refreshing = false;
+    this._addedKeys = new Set();
+    this._renderedOffers = [];
   }
 
   static getStubConfig() {
     return {
       title: "Tilbudsjæger",
       entity: "sensor.tilbudsjaeger_oversigt",
+      todo_entity: "",
       only_good_deals: false,
       max_offers: 12,
     };
@@ -100,6 +103,34 @@ class HATilbudsjaegerCard extends HTMLElement {
     }
   }
 
+  async _addToTodo(index) {
+    const entry = this._renderedOffers[index];
+    if (!this._hass || !entry) return;
+    const { offer, watch, key } = entry;
+    const payload = {
+      product: offer.product || watch?.name || "Tilbud",
+      chain: offer.chain || "",
+      price: offer.price,
+      unit_price: offer.unit_price,
+      unit: offer.unit || watch?.unit || "",
+      end_date: offer.end_date || "",
+    };
+    if (this._config.todo_entity) {
+      payload.todo_entity = this._config.todo_entity;
+    }
+    try {
+      await this._hass.callService("tilbudsjaeger", "add_to_todo", payload);
+      this._addedKeys.add(key);
+      this._render();
+      window.setTimeout(() => {
+        this._addedKeys.delete(key);
+        this._render();
+      }, 2400);
+    } catch (_) {
+      // Ignorér hvis service fejler eller ikke er klar
+    }
+  }
+
   _moreInfo() {
     if (!this._config.entity) return;
     this.dispatchEvent(
@@ -135,10 +166,11 @@ class HATilbudsjaegerCard extends HTMLElement {
     return `<div class="context-bar">${parts.join("")}</div>`;
   }
 
-  _renderOfferRow(offer, watch) {
+  _renderOfferRow(offer, watch, index, key) {
     const unitDisplay = watch?.unit_display || `kr/${offer.unit || watch?.unit || "kg"}`;
     const isGood = Boolean(offer.is_good_deal);
     const isUpcoming = Boolean(offer.is_upcoming);
+    const isAdded = this._addedKeys.has(key);
     const dateLabel = isUpcoming
       ? (offer.start_date ? `fra ${formatShortDate(offer.start_date)}` : "Kommende")
       : (offer.end_date ? `til ${formatShortDate(offer.end_date)}` : "");
@@ -166,31 +198,36 @@ class HATilbudsjaegerCard extends HTMLElement {
       hintBits.push(`Bund ${formatPrice(watch.lowest_seen_price)}`);
     }
 
-    const inner = `
+    const mainContent = `
+      <div class="offer-top">
+        <span class="chain">${esc(offer.chain || "Ukendt kæde")}</span>
+        ${isGood ? `<span class="mini-badge good">Godt tilbud</span>` : ""}
+        ${isUpcoming ? `<span class="mini-badge upcoming">Kommende</span>` : ""}
+        ${dateLabel ? `<span class="date">${esc(dateLabel)}</span>` : ""}
+      </div>
+      <div class="product">${esc(offer.product || watch?.name || "Tilbud")}</div>
+      <div class="meta">
+        <span>${esc(contextBits.join(" · "))}</span>
+        ${hintBits.length ? `<span class="price-hints">${esc(hintBits.join(" · "))}</span>` : ""}
+      </div>
+    `;
+
+    return `<div class="offer-row ${isGood ? "good" : ""}">
       <div class="price-pill ${isGood ? "good" : ""}">
         <strong>${esc(formatPrice(offer.unit_price))}</strong>
         <span>${esc(unitDisplay)}</span>
       </div>
-      <div class="offer-main">
-        <div class="offer-top">
-          <span class="chain">${esc(offer.chain || "Ukendt kæde")}</span>
-          ${isGood ? `<span class="mini-badge good">Godt tilbud</span>` : ""}
-          ${isUpcoming ? `<span class="mini-badge upcoming">Kommende</span>` : ""}
-          ${dateLabel ? `<span class="date">${esc(dateLabel)}</span>` : ""}
-        </div>
-        <div class="product">${esc(offer.product || watch?.name || "Tilbud")}</div>
-        <div class="meta">
-          <span>${esc(contextBits.join(" · "))}</span>
-          ${hintBits.length ? `<span class="price-hints">${esc(hintBits.join(" · "))}</span>` : ""}
-        </div>
+      ${link
+        ? `<a class="offer-main offer-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${mainContent}</a>`
+        : `<div class="offer-main">${mainContent}</div>`}
+      <div class="row-actions">
+        <button class="cart-btn ${isAdded ? "added" : ""}" data-add-idx="${index}" title="Tilføj til indkøbsliste">
+          <ha-icon icon="${isAdded ? "mdi:check" : "mdi:cart-plus"}"></ha-icon>
+          <span>${isAdded ? "Tilføjet ✓" : "+ Kurv"}</span>
+        </button>
+        ${link ? `<a class="ext" href="${esc(link)}" target="_blank" rel="noopener noreferrer" title="Åbn tilbud"><ha-icon icon="mdi:open-in-new"></ha-icon></a>` : ""}
       </div>
-      ${link ? `<span class="ext"><ha-icon icon="mdi:open-in-new"></ha-icon></span>` : ""}
-    `;
-
-    if (link) {
-      return `<a class="offer-row ${isGood ? "good" : ""}" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
-    }
-    return `<div class="offer-row ${isGood ? "good" : ""}">${inner}</div>`;
+    </div>`;
   }
 
   _render() {
@@ -234,6 +271,11 @@ class HATilbudsjaegerCard extends HTMLElement {
     const maxOffers = Number(this._config.max_offers);
     const visibleRows =
       Number.isFinite(maxOffers) && maxOffers > 0 ? rows.slice(0, maxOffers) : rows;
+    this._renderedOffers = visibleRows.map(({ offer, watch }, idx) => ({
+      offer,
+      watch,
+      key: `${watch?.id || ""}|${offer.chain || ""}|${offer.product || ""}|${offer.price ?? ""}|${idx}`,
+    }));
 
     const chainsTitle = localChains.length ? localChains.join(", ") : "Ingen lokale kæder fundet";
     const radiusText =
@@ -460,8 +502,40 @@ class HATilbudsjaegerCard extends HTMLElement {
         border-color: color-mix(in srgb, var(--good) 28%, var(--edge));
         background: linear-gradient(135deg, color-mix(in srgb, var(--good) 9%, transparent), transparent 60%);
       }
-      a.offer-row:hover {
-        border-color: color-mix(in srgb, var(--accent) 55%, var(--edge));
+      .offer-row:hover {
+        border-color: color-mix(in srgb, var(--accent) 45%, var(--edge));
+      }
+      .offer-link {
+        color: inherit;
+        text-decoration: none;
+      }
+      .row-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: 0 0 auto;
+      }
+      .cart-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 5px 9px;
+        border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--edge));
+        border-radius: 9px;
+        background: color-mix(in srgb, var(--accent) 10%, transparent);
+        color: var(--accent);
+        font-size: 10.5px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background .15s ease, border-color .15s ease, color .15s ease;
+      }
+      .cart-btn:hover { filter: brightness(1.12); }
+      .cart-btn ha-icon { --mdc-icon-size: 14px; }
+      .cart-btn.added {
+        border-color: color-mix(in srgb, var(--good) 45%, var(--edge));
+        background: color-mix(in srgb, var(--good) 18%, transparent);
+        color: var(--good);
       }
       .price-pill {
         display: flex;
@@ -548,7 +622,11 @@ class HATilbudsjaegerCard extends HTMLElement {
         color: var(--muted);
         display: grid;
         place-items: center;
+        padding: 4px;
+        border-radius: 8px;
+        text-decoration: none;
       }
+      .ext:hover { color: var(--accent); }
       .ext ha-icon { --mdc-icon-size: 16px; }
       .empty {
         padding: 22px 12px;
@@ -567,7 +645,8 @@ class HATilbudsjaegerCard extends HTMLElement {
       @keyframes spin { to { transform: rotate(360deg); } }
       @media (max-width: 520px) {
         ha-card { padding: 13px; }
-        .offer-row { gap: 9px; padding: 9px 10px; }
+        .offer-row { gap: 9px; padding: 9px 10px; grid-template-columns: auto minmax(0, 1fr); }
+        .row-actions { grid-column: 1 / -1; justify-content: flex-end; }
         .price-pill { min-width: 68px; }
       }
     </style>
@@ -612,8 +691,8 @@ class HATilbudsjaegerCard extends HTMLElement {
         ${this._renderPriceContext(activeWatch)}
 
         <div class="list">
-          ${visibleRows.length
-            ? visibleRows.map(({ offer, watch }) => this._renderOfferRow(offer, watch)).join("")
+          ${this._renderedOffers.length
+            ? this._renderedOffers.map((item, idx) => this._renderOfferRow(item.offer, item.watch, idx, item.key)).join("")
             : `<div class="empty">${this._onlyGoodDeals ? "Ingen gode tilbud matcher filteret lige nu." : "Ingen aktuelle tilbud fundet."}</div>`}
         </div>
         ${rows.length > visibleRows.length ? `<div class="more-note">Viser ${visibleRows.length} af ${rows.length} tilbud</div>` : ""}
@@ -630,6 +709,12 @@ class HATilbudsjaegerCard extends HTMLElement {
       btn.addEventListener("click", () => {
         this._selectedWatch = btn.dataset.watch;
         this._render();
+      });
+    });
+    this.shadowRoot.querySelectorAll("[data-add-idx]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        this._addToTodo(Number(btn.dataset.addIdx));
       });
     });
   }
@@ -696,6 +781,7 @@ class HATilbudsjaegerCardEditor extends HTMLElement {
         <label><span>Maks antal tilbud (0 = alle)</span><input type="number" min="0" max="100" data-key="max_offers" /></label>
       </div>
       <label><span>Oversigts-entitet</span><ha-entity-picker data-entity-key="entity" allow-custom-entity></ha-entity-picker></label>
+      <label><span>Indkøbsliste (valgfri todo-entitet)</span><ha-entity-picker data-entity-key="todo_entity" allow-custom-entity></ha-entity-picker></label>
       <label class="check"><input type="checkbox" data-bool-key="only_good_deals" /><span>Start med "Kun gode tilbud" aktiv</span></label>
     </div>`;
 
