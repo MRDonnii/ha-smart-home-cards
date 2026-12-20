@@ -1,6 +1,8 @@
 const VERSION = "0.3.0";
 
 const DEFAULT_ICONS = {
+  Hjemme: "mdi:home",
+  Ude: "mdi:home-export-outline",
   Normal: "mdi:home",
   Stille: "mdi:volume-mute",
   Nat: "mdi:weather-night",
@@ -67,7 +69,7 @@ class HAHouseModeCard extends HTMLElement {
   }
   _selectMode(option) {
     if (!this._config.mode_entity) return;
-    this._hass?.callService("input_select", "select_option", {
+    this._hass?.callService(this._config.mode_entity.split(".")[0], "select_option", {
       entity_id: this._config.mode_entity,
       option,
     });

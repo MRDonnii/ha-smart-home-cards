@@ -120,4 +120,7 @@ import "./cards/ha-dantherm-studio-card/ha-dantherm-studio-card.js";
 import "./cards/ha-light-fade-card/ha-light-fade-card.js";
 import "./cards/ha-room-studio-card/ha-room-studio-card.js";
 import "./cards/ha-front-studio-v2-card/ha-front-studio-v2-card.js";
+import "./cards/ha-tilbudsjaeger-card/ha-tilbudsjaeger-card.js";
+import "./cards/ha-enhedsvagt-card/ha-enhedsvagt-card.js";
+import "./cards/ha-vandvagt-card/ha-vandvagt-card.js";
 import "./cards/shared/motion-rest-end.js";

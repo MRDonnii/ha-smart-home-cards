@@ -824,5 +824,26 @@
     "filename": "ha-front-studio-v2-card.js",
     "category": "Home overview",
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
+    "slug": "ha-tilbudsjaeger-card",
+    "name": "HA Tilbudsjæger Card",
+    "filename": "ha-tilbudsjaeger-card.js",
+    "category": "Overview and lifestyle",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
+    "slug": "ha-enhedsvagt-card",
+    "name": "HA Enhedsvagt Card",
+    "filename": "ha-enhedsvagt-card.js",
+    "category": "System and operations",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
+    "slug": "ha-vandvagt-card",
+    "name": "HA Vandvagt Card",
+    "filename": "ha-vandvagt-card.js",
+    "category": "Energy and climate",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   }
 ]
