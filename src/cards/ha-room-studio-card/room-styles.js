@@ -242,6 +242,23 @@ const SHARED_SCENE_CSS = `
 .is-music .sc-meq .b4 { animation-duration: 0.98s; animation-delay: -0.75s; }
 .is-music .sc-meq .b5 { animation-duration: 1.22s; animation-delay: -0.45s; }
 
+/* Martin Logan Vista Electrostatic Floorstanding Speakers (Living Room) */
+.sc-ml-panel { fill: rgba(15, 21, 33, 0.36); stroke: rgba(226, 232, 240, 0.14); stroke-width: 0.55; transition: fill .55s ease, stroke .55s ease, filter .55s ease; }
+.sc-ml-stators line { stroke: rgba(226, 232, 240, 0.14); stroke-width: 0.6; transition: stroke .55s ease; }
+.sc-ml-aura { opacity: 0; mix-blend-mode: screen; transition: opacity .65s ease; pointer-events: none; transform-box: fill-box; transform-origin: center; }
+.sc-ml-wave { fill: none; stroke: var(--music-color, #d8b77a); stroke-width: 1.25; stroke-linecap: round; opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+.is-music .sc-ml-panel {
+  fill: color-mix(in srgb, var(--music-color, #d8b77a) 18%, rgba(15, 21, 33, 0.42));
+  stroke: color-mix(in srgb, var(--music-color, #d8b77a) 58%, transparent);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--music-color, #d8b77a) 40%, transparent));
+}
+.is-music .sc-ml-stators line { stroke: color-mix(in srgb, var(--music-color, #d8b77a) 44%, rgba(255, 255, 255, 0.22)); }
+.is-music .sc-ml-aura { opacity: 0.78; animation: scMusicBreathe 3.4s ease-in-out infinite; }
+.is-music .sc-ml-aura.aR { animation-delay: -1.7s; }
+.is-music .sc-ml-wave { animation: scSonosRipple 2.5s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.is-music .sc-ml-wave.w2 { animation-delay: -0.82s; stroke-width: 1; }
+.is-music .sc-ml-wave.w3 { animation-delay: -1.64s; stroke-width: 0.78; }
+
 /* Bathroom Steam */
 .sc-steam path { fill: none; stroke: rgba(148, 163, 184, 0.55); stroke-width: 2; stroke-linecap: round; opacity: 0; }
 .is-humid .sc-steam path { opacity: 0.7; animation: scWaveRise 2.8s ease-in-out infinite; }

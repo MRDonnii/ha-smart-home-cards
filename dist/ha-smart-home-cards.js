@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.531 */
+/* MRDonnii Smart Home Cards v0.5.532 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -117982,35 +117982,95 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
   }
   let body = "";
   if (kind === "living") {
+    const mlVista = (cx, side) => {
+      const x2 = cx - 7;
+      const isLeft = side === "left";
+      const wx1 = isLeft ? cx + 9 : cx - 9;
+      const wx2 = isLeft ? cx + 13 : cx - 13;
+      const wx3 = isLeft ? cx + 17 : cx - 17;
+      const ctrl1 = isLeft ? cx + 12.5 : cx - 12.5;
+      const ctrl2 = isLeft ? cx + 18 : cx - 18;
+      const ctrl3 = isLeft ? cx + 23.5 : cx - 23.5;
+      return `
+        <g class="sc-ml-unit ${side}">
+          <!-- Soft Electrostatic Acoustic Halo Behind Panel (active ONLY when music plays) -->
+          <ellipse class="sc-ml-aura ${isLeft ? "aL" : "aR"}" cx="${cx}" cy="60" rx="18" ry="34" fill="url(#music-aura-${uid})" filter="url(#music-blur-${uid})"/>
+          <!-- Floor Shadow & Isolation Spikes -->
+          <ellipse cx="${cx}" cy="114.5" rx="10" ry="2.6" fill="url(#ao-${uid})"/>
+          <line x1="${x2 + 2.5}" y1="110.5" x2="${x2 + 2.5}" y2="113.5" stroke="#64748b" stroke-width="0.9"/>
+          <line x1="${x2 + 11.5}" y1="110.5" x2="${x2 + 11.5}" y2="113.5" stroke="#64748b" stroke-width="0.9"/>
+          <!-- Compact Woofer Enclosure Base (y=82..111) -->
+          <rect x="${x2 - 0.5}" y="82" width="15" height="29" rx="2.2" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+          <rect x="${x2 - 0.5}" y="83" width="1.9" height="27" rx="0.8" fill="#4f3e2e" opacity="0.72"/>
+          <rect x="${x2 + 12.6}" y="83" width="1.9" height="27" rx="0.8" fill="#4f3e2e" opacity="0.72"/>
+          <line x1="${x2 + 1}" y1="82.8" x2="${x2 + 13}" y2="82.8" class="sc-spec-line"/>
+          <circle class="sc-sonos-driver sc-ml-woofer" cx="${cx}" cy="97.5" r="4.5"/>
+          <circle class="sc-sonos-tweeter" cx="${cx}" cy="97.5" r="1.4"/>
+          <rect x="${cx - 2.6}" y="85.2" width="5.2" height="0.9" rx="0.45" fill="rgba(226,232,240,0.34)"/>
+          <circle class="sc-sonos-led" cx="${cx}" cy="87.8" r="0.8"/>
+          <!-- Tall Semi-Transparent Curved XStat Electrostatic Panel (y=30..82) -->
+          <rect x="${x2 + 0.8}" y="30" width="12.4" height="52" rx="1.8" class="sc-ml-panel"/>
+          <!-- Anodized Aluminum Side Rails -->
+          <rect x="${x2 + 0.5}" y="30" width="1.7" height="52" rx="0.8" fill="url(#sonos-bezel-${uid})"/>
+          <rect x="${x2 + 11.8}" y="30" width="1.7" height="52" rx="0.8" fill="url(#sonos-bezel-${uid})"/>
+          <line x1="${x2 + 1.2}" y1="31" x2="${x2 + 1.2}" y2="81" stroke="rgba(255,255,255,0.22)" stroke-width="0.5"/>
+          <line x1="${x2 + 12.6}" y1="31" x2="${x2 + 12.6}" y2="81" stroke="rgba(255,255,255,0.16)" stroke-width="0.5"/>
+          <line x1="${x2 + 1}" y1="30.4" x2="${x2 + 13}" y2="30.4" class="sc-spec-line"/>
+          <!-- Horizontal Electrostatic Stator Spars + Curvilinear Sheen -->
+          <g class="sc-ml-stators">
+            <line x1="${x2 + 2.2}" y1="36.5" x2="${x2 + 11.8}" y2="36.5"/>
+            <line x1="${x2 + 2.2}" y1="43" x2="${x2 + 11.8}" y2="43"/>
+            <line x1="${x2 + 2.2}" y1="49.5" x2="${x2 + 11.8}" y2="49.5"/>
+            <line x1="${x2 + 2.2}" y1="56" x2="${x2 + 11.8}" y2="56"/>
+            <line x1="${x2 + 2.2}" y1="62.5" x2="${x2 + 11.8}" y2="62.5"/>
+            <line x1="${x2 + 2.2}" y1="69" x2="${x2 + 11.8}" y2="69"/>
+            <line x1="${x2 + 2.2}" y1="75.5" x2="${x2 + 11.8}" y2="75.5"/>
+          </g>
+          <rect x="${x2 + 2.4}" y="31" width="3.2" height="50" fill="url(#glare-${uid})" pointer-events="none"/>
+          <!-- Electrostatic Line-Source Acoustic Ripples (active ONLY when music plays) -->
+          <path class="sc-ml-wave w1" d="M${wx1},40 Q${ctrl1},56 ${wx1},72"/>
+          <path class="sc-ml-wave w2" d="M${wx2},36 Q${ctrl2},56 ${wx2},76"/>
+          <path class="sc-ml-wave w3" d="M${wx3},32 Q${ctrl3},56 ${wx3},80"/>
+        </g>`;
+    };
     body = `
-      <!-- Wall TV with Soft Ambilight Wall Halo & Glass Glare -->
-      <g class="sc-tv">
-        <ellipse class="sc-tv-ambi" cx="159" cy="56" rx="68" ry="30" fill="url(#tvambi-${uid})"/>
-        <rect x="108" y="34" width="102" height="44" rx="4.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
-        <rect x="111" y="37" width="96" height="38" rx="2.5" class="sc-tv-screen"/>
-        <polygon points="111,37 156,37 132,75 111,75" fill="url(#glare-${uid})" pointer-events="none"/>
-        <circle class="sc-tv-dot" cx="119" cy="45" r="2.4"/>
-        <text class="sc-tv-app" x="125" y="47.5"></text>
-        <text class="sc-tv-title" x="116" y="59"></text>
-        <text class="sc-tv-sub" x="116" y="68.5"></text>
-      </g>
       <!-- Sculptural Nordic Floor Lamp (Panthella Accent Zone) -->
       <g class="sc-accent-lamp">
-        <circle class="sc-zone-accent" cx="84" cy="79" r="24" fill="url(#accentglow-${uid})"/>
-        <line x1="84" y1="84" x2="84" y2="114" class="sc-furn-stroke"/>
-        <ellipse cx="84" cy="114" rx="7" ry="2.2" fill="url(#metal-${uid})"/>
-        <path d="M75,83 Q84,71 93,83 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <circle class="sc-zone-accent" cx="79" cy="79" r="22" fill="url(#accentglow-${uid})"/>
+        <line x1="79" y1="84" x2="79" y2="114" class="sc-furn-stroke"/>
+        <ellipse cx="79" cy="114" rx="6.5" ry="2.1" fill="url(#metal-${uid})"/>
+        <path d="M71,83 Q79,72 87,83 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      </g>
+      <!-- Wall TV with Soft Ambilight Wall Halo & Glass Glare -->
+      <g class="sc-tv">
+        <ellipse class="sc-tv-ambi" cx="159" cy="56" rx="64" ry="28" fill="url(#tvambi-${uid})"/>
+        <rect x="114" y="35" width="90" height="42" rx="4.2" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <rect x="117" y="38" width="84" height="36" rx="2.4" class="sc-tv-screen"/>
+        <polygon points="117,38 158,38 136,74 117,74" fill="url(#glare-${uid})" pointer-events="none"/>
+        <circle class="sc-tv-dot" cx="124" cy="45.5" r="2.2"/>
+        <text class="sc-tv-app" x="129.5" y="47.8"></text>
+        <text class="sc-tv-title" x="121.5" y="59"></text>
+        <text class="sc-tv-sub" x="121.5" y="68"></text>
+      </g>
+      <!-- Martin Logan Vista Electrostatic Tower Pair Flanking the TV -->
+      <g class="sc-ml-pair">
+        <g class="sc-ml-stage">
+          <path class="sc-mwave mw1" stroke="url(#music-ribbon-${uid})" d="M98,22 C118,15 138,29 159,22 C180,15 200,29 220,22"/>
+          <path class="sc-mwave mw2" stroke="url(#music-ribbon2-${uid})" d="M104,22 C124,28 141,16 159,22 C177,28 194,16 214,22"/>
+        </g>
+        ${mlVista(99, "left")}
+        ${mlVista(219, "right")}
       </g>
       <!-- Sculpted Modern Sofa with Floor Shadow & Cushion Highlights -->
       <g class="sc-sofa">
-        <ellipse cx="156" cy="118" rx="64" ry="7" fill="url(#ao-${uid})"/>
-        <rect x="100" y="84" width="112" height="27" rx="7" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
-        <rect x="95" y="93" width="12" height="23" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
-        <rect x="205" y="93" width="12" height="23" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
-        <rect x="108" y="97" width="46" height="15" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
-        <rect x="158" y="97" width="46" height="15" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
-        <line x1="112" y1="98.5" x2="150" y2="98.5" class="sc-spec-line"/>
-        <line x1="162" y1="98.5" x2="200" y2="98.5" class="sc-spec-line"/>
+        <ellipse cx="159" cy="118" rx="54" ry="6.5" fill="url(#ao-${uid})"/>
+        <rect x="114" y="86" width="90" height="25" rx="6.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <rect x="110" y="94" width="10" height="22" rx="4" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <rect x="198" y="94" width="10" height="22" rx="4" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <rect x="121" y="97" width="37" height="15" rx="4" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <rect x="160" y="97" width="37" height="15" rx="4" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <line x1="124" y1="98.5" x2="155" y2="98.5" class="sc-spec-line"/>
+        <line x1="163" y1="98.5" x2="194" y2="98.5" class="sc-spec-line"/>
       </g>
       <!-- Cast-Iron Wood-Burning Stove with Warm Fire Halo & Hearth Floor Firelight -->
       <g class="sc-stove">
@@ -118410,7 +118470,7 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
       <line x1="143" y1="85.5" x2="177" y2="85.5" class="sc-spec-line"/>
     `;
   }
-  return roomFrame(uid, body, { hasAc, hasRad, hasFloorHeat, hasWindow: kind !== "bath" && kind !== "wc", hasMusicAmbient: kind !== "dining", fit });
+  return roomFrame(uid, body, { hasAc, hasRad, hasFloorHeat, hasWindow: kind !== "bath" && kind !== "wc", hasMusicAmbient: kind !== "dining" && kind !== "living", fit });
 }
 function buildThermalFlowSvg(ev) {
   const acW = ev.ac?.active && Number.isFinite(ev.ac.outputW) ? Math.round(ev.ac.outputW) : 0;
@@ -118925,6 +118985,23 @@ var SHARED_SCENE_CSS = `
 .is-music .sc-meq .b3 { animation-duration: 1.28s; animation-delay: -0.30s; }
 .is-music .sc-meq .b4 { animation-duration: 0.98s; animation-delay: -0.75s; }
 .is-music .sc-meq .b5 { animation-duration: 1.22s; animation-delay: -0.45s; }
+
+/* Martin Logan Vista Electrostatic Floorstanding Speakers (Living Room) */
+.sc-ml-panel { fill: rgba(15, 21, 33, 0.36); stroke: rgba(226, 232, 240, 0.14); stroke-width: 0.55; transition: fill .55s ease, stroke .55s ease, filter .55s ease; }
+.sc-ml-stators line { stroke: rgba(226, 232, 240, 0.14); stroke-width: 0.6; transition: stroke .55s ease; }
+.sc-ml-aura { opacity: 0; mix-blend-mode: screen; transition: opacity .65s ease; pointer-events: none; transform-box: fill-box; transform-origin: center; }
+.sc-ml-wave { fill: none; stroke: var(--music-color, #d8b77a); stroke-width: 1.25; stroke-linecap: round; opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+.is-music .sc-ml-panel {
+  fill: color-mix(in srgb, var(--music-color, #d8b77a) 18%, rgba(15, 21, 33, 0.42));
+  stroke: color-mix(in srgb, var(--music-color, #d8b77a) 58%, transparent);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--music-color, #d8b77a) 40%, transparent));
+}
+.is-music .sc-ml-stators line { stroke: color-mix(in srgb, var(--music-color, #d8b77a) 44%, rgba(255, 255, 255, 0.22)); }
+.is-music .sc-ml-aura { opacity: 0.78; animation: scMusicBreathe 3.4s ease-in-out infinite; }
+.is-music .sc-ml-aura.aR { animation-delay: -1.7s; }
+.is-music .sc-ml-wave { animation: scSonosRipple 2.5s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.is-music .sc-ml-wave.w2 { animation-delay: -0.82s; stroke-width: 1; }
+.is-music .sc-ml-wave.w3 { animation-delay: -1.64s; stroke-width: 0.78; }
 
 /* Bathroom Steam */
 .sc-steam path { fill: none; stroke: rgba(148, 163, 184, 0.55); stroke-width: 2; stroke-linecap: round; opacity: 0; }
