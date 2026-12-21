@@ -259,6 +259,29 @@ const SHARED_SCENE_CSS = `
 .is-music .sc-ml-wave.w2 { animation-delay: -0.82s; stroke-width: 1; }
 .is-music .sc-ml-wave.w3 { animation-delay: -1.64s; stroke-width: 0.78; }
 
+/* Robot Vacuum & Auto-Empty Dock (Utility Room) */
+.sc-vac-dock-led { fill: rgba(52, 211, 153, 0.55); transition: fill .4s ease, filter .4s ease; }
+.sc-vac-bot { transition: transform .7s cubic-bezier(0.22, 1, 0.36, 1); }
+.sc-vac-glow { opacity: 0; mix-blend-mode: screen; transition: opacity .5s ease; pointer-events: none; }
+.sc-vac-ring { fill: none; stroke: rgba(226, 232, 240, 0.16); stroke-width: 0.7; transition: stroke .4s ease; }
+.sc-vac-lidar { fill: rgba(226, 232, 240, 0.35); transition: fill .4s ease, filter .4s ease; }
+.sc-vac-scan { fill: none; stroke: #2dd4bf; stroke-width: 1.4; stroke-linecap: round; opacity: 0; }
+
+.is-vac-cleaning .sc-vac-dock-led { fill: #2dd4bf; filter: drop-shadow(0 0 4px rgba(45, 212, 191, 0.85)); }
+.is-vac-cleaning .sc-vac-bot { animation: scVacRoam 5.4s ease-in-out infinite; }
+.is-vac-cleaning .sc-vac-glow { opacity: 0.85; --tv-color: #2dd4bf; }
+.is-vac-cleaning .sc-vac-ring { stroke: #2dd4bf; filter: drop-shadow(0 0 4px rgba(45, 212, 191, 0.75)); }
+.is-vac-cleaning .sc-vac-lidar { fill: #5eead4; filter: drop-shadow(0 0 5px #2dd4bf); animation: scTwinkle 1.1s ease-in-out infinite; }
+.is-vac-cleaning .sc-vac-scan { opacity: 0.85; animation: scTwinkle 1.3s ease-in-out infinite; }
+
+.is-vac-returning .sc-vac-dock-led { fill: #fbbf24; filter: drop-shadow(0 0 4px rgba(251, 191, 36, 0.85)); animation: scTwinkle 1.4s ease-in-out infinite; }
+.is-vac-returning .sc-vac-bot { animation: scVacReturn 3.8s ease-in-out infinite; }
+.is-vac-returning .sc-vac-ring { stroke: #fbbf24; }
+.is-vac-returning .sc-vac-lidar { fill: #fde68a; }
+
+.is-vac-error .sc-vac-dock-led, .is-vac-error .sc-vac-lidar { fill: #f87171; filter: drop-shadow(0 0 5px #ef4444); animation: scTwinkle 0.9s ease-in-out infinite; }
+.is-vac-error .sc-vac-ring { stroke: #f87171; }
+
 /* Bathroom Steam */
 .sc-steam path { fill: none; stroke: rgba(148, 163, 184, 0.55); stroke-width: 2; stroke-linecap: round; opacity: 0; }
 .is-humid .sc-steam path { opacity: 0.7; animation: scWaveRise 2.8s ease-in-out infinite; }
@@ -361,6 +384,15 @@ const SHARED_SCENE_CSS = `
   0%, 100% { transform: scaleY(0.28); opacity: 0.55; }
   42% { transform: scaleY(1); opacity: 0.95; }
   72% { transform: scaleY(0.52); opacity: 0.72; }
+}
+@keyframes scVacRoam {
+  0%, 100% { transform: translate(-8px, 6px); }
+  30% { transform: translate(-34px, 11px); }
+  65% { transform: translate(-20px, 14px); }
+}
+@keyframes scVacReturn {
+  0% { transform: translate(-22px, 10px); }
+  75%, 100% { transform: translate(0, 0); }
 }
 @keyframes scRadarPulse { 0% { transform: scale(0.35); opacity: 0.85; } 100% { transform: scale(1.7); opacity: 0; } }
 @keyframes scTwinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }

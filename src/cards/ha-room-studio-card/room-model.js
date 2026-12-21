@@ -840,6 +840,39 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     };
   })() : null;
 
+  // Robot Vacuum (explicit room.vacuum or any vacuum.* in devices/controls/specials)
+  const vacItem = [...arr(room.vacuum), ...arr(room.devices), ...arr(room.controls), ...arr(room.specials)]
+    .map(normalizeItem)
+    .find((it) => it && it.entity.startsWith("vacuum."));
+  const vacuum = vacItem ? (() => {
+    const st = s(vacItem.entity);
+    const state = String(st?.state || "docked").toLowerCase();
+    const cleaning = state === "cleaning";
+    const returning = state === "returning";
+    const error = state === "error";
+    const docked = state === "docked";
+    const active = cleaning || returning;
+    const labelMap = {
+      cleaning: "Støvsuger",
+      returning: "Vender hjem",
+      docked: "I dock",
+      paused: "Sat på pause",
+      idle: "Standby",
+      error: "Fejl",
+    };
+    return {
+      entity: vacItem.entity,
+      name: niceName(vacItem.entity, hass, vacItem.name || vacItem.label || "Robotstøvsuger"),
+      state,
+      cleaning,
+      returning,
+      docked,
+      error,
+      active,
+      label: labelMap[state] || state,
+    };
+  })() : null;
+
   // Specials & Fireplace
   const specials = arr(room.specials).map(normalizeItem).filter(Boolean).map((sp) => {
     const st = s(sp.entity);
@@ -981,6 +1014,11 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     pushBadge("opening", label, "mdi:window-open-variant", "warn", "pulse");
   }
   if (hasFire) pushBadge("fire", "Brændeovn", "mdi:fire", "heat", "flame");
+  if (vacuum?.active) {
+    pushBadge("vacuum", `${vacuum.name} · ${vacuum.label}`, "mdi:robot-vacuum", "active", "spin", vacuum.entity);
+  } else if (vacuum?.error) {
+    pushBadge("vacuum", `${vacuum.name} · Fejl`, "mdi:robot-vacuum-alert", "danger", "pulse", vacuum.entity);
+  }
   for (const ap of activeAppliances) {
     const suffix = ap.remaining ? ` · ${ap.remaining}` : (ap.progress != null ? ` · ${ap.progress}%` : "");
     pushBadge(`ap:${ap.entity}`, `${ap.name}${suffix}`, ap.icon, "active", "spin", ap.entity);
@@ -1030,6 +1068,11 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     const cop = Number.isFinite(ac.cop) && ac.cop > 0 ? ` (COP ${ac.cop.toFixed(1).replace(".", ",")})` : "";
     insight = `Varmepumpen kører ${ac.modeLabel.toLowerCase()} mod ${formatTemp(ac.target, 0)}°${pwr}${cop}.`;
     insightTone = ac.tone === "cool" ? "cool" : "heat";
+  } else if (vacuum?.active) {
+    insight = vacuum.returning
+      ? `${vacuum.name} vender tilbage til ladestationen.`
+      : `${vacuum.name} er i gang med at støvsuge.`;
+    insightTone = "active";
   } else if (activeAppliances.length) {
     const a = activeAppliances[0];
     insight = `${a.name} kører${a.progress != null ? ` (${a.progress} %)` : ""}${a.remaining ? ` · ${a.remaining} tilbage` : ""}.`;
@@ -1089,6 +1132,9 @@ export function evaluateRoom(room, hass, now = Date.now()) {
       : `${openItems.length} åbninger`;
     subtitle = openItems.length === 1 ? `${oName} åben` : oName;
     subtitleTone = "warn";
+  } else if (vacuum?.active) {
+    subtitle = `${vacuum.name} · ${vacuum.label}`;
+    subtitleTone = "live";
   } else if (activeAppliances.length) {
     const a = activeAppliances[0];
     subtitle = a.done ? `${a.name} · Færdig` : (a.remaining ? `${a.name} · ${a.remaining}` : `${a.name} kører`);
@@ -1110,8 +1156,8 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     subtitleTone = "calm";
   }
 
-  const hasAlarm = criticalItems.length > 0 || unlockedLocks.length > 0 || deadImportant.length > 0;
-  const isRunning = activeAppliances.length > 0 || activeMedia.length > 0 || Boolean(gaming?.on) || Boolean(fan?.on) || hasFire || activeSpecials.length > 0 || Boolean(ac?.active);
+  const hasAlarm = criticalItems.length > 0 || unlockedLocks.length > 0 || deadImportant.length > 0 || Boolean(vacuum?.error);
+  const isRunning = activeAppliances.length > 0 || activeMedia.length > 0 || Boolean(gaming?.on) || Boolean(fan?.on) || Boolean(vacuum?.active) || hasFire || activeSpecials.length > 0 || Boolean(ac?.active);
 
   return {
     id: room.key || room.popup || room.name,
@@ -1177,6 +1223,7 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     gaming,
     workstation,
     fan,
+    vacuum,
     specials,
     activeSpecials,
     batteries,

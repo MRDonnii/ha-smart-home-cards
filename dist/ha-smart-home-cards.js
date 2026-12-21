@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.532 */
+/* MRDonnii Smart Home Cards v0.5.533 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -117264,6 +117264,35 @@ function evaluateRoom(room, hass, now = Date.now()) {
       speed
     };
   })() : null;
+  const vacItem = [...arr2(room.vacuum), ...arr2(room.devices), ...arr2(room.controls), ...arr2(room.specials)].map(normalizeItem).find((it) => it && it.entity.startsWith("vacuum."));
+  const vacuum = vacItem ? (() => {
+    const st2 = s(vacItem.entity);
+    const state2 = String(st2?.state || "docked").toLowerCase();
+    const cleaning = state2 === "cleaning";
+    const returning = state2 === "returning";
+    const error = state2 === "error";
+    const docked = state2 === "docked";
+    const active2 = cleaning || returning;
+    const labelMap = {
+      cleaning: "St\xF8vsuger",
+      returning: "Vender hjem",
+      docked: "I dock",
+      paused: "Sat p\xE5 pause",
+      idle: "Standby",
+      error: "Fejl"
+    };
+    return {
+      entity: vacItem.entity,
+      name: niceName(vacItem.entity, hass, vacItem.name || vacItem.label || "Robotst\xF8vsuger"),
+      state: state2,
+      cleaning,
+      returning,
+      docked,
+      error,
+      active: active2,
+      label: labelMap[state2] || state2
+    };
+  })() : null;
   const specials = arr2(room.specials).map(normalizeItem).filter(Boolean).map((sp) => {
     const st2 = s(sp.entity);
     const activeStates = arr2(sp.active_states).map((x2) => String(x2).toLowerCase()).filter(Boolean);
@@ -117385,6 +117414,11 @@ function evaluateRoom(room, hass, now = Date.now()) {
     pushBadge("opening", label2, "mdi:window-open-variant", "warn", "pulse");
   }
   if (hasFire) pushBadge("fire", "Br\xE6ndeovn", "mdi:fire", "heat", "flame");
+  if (vacuum?.active) {
+    pushBadge("vacuum", `${vacuum.name} \xB7 ${vacuum.label}`, "mdi:robot-vacuum", "active", "spin", vacuum.entity);
+  } else if (vacuum?.error) {
+    pushBadge("vacuum", `${vacuum.name} \xB7 Fejl`, "mdi:robot-vacuum-alert", "danger", "pulse", vacuum.entity);
+  }
   for (const ap of activeAppliances) {
     const suffix = ap.remaining ? ` \xB7 ${ap.remaining}` : ap.progress != null ? ` \xB7 ${ap.progress}%` : "";
     pushBadge(`ap:${ap.entity}`, `${ap.name}${suffix}`, ap.icon, "active", "spin", ap.entity);
@@ -117428,6 +117462,9 @@ function evaluateRoom(room, hass, now = Date.now()) {
     const cop = Number.isFinite(ac2.cop) && ac2.cop > 0 ? ` (COP ${ac2.cop.toFixed(1).replace(".", ",")})` : "";
     insight = `Varmepumpen k\xF8rer ${ac2.modeLabel.toLowerCase()} mod ${formatTemp(ac2.target, 0)}\xB0${pwr}${cop}.`;
     insightTone = ac2.tone === "cool" ? "cool" : "heat";
+  } else if (vacuum?.active) {
+    insight = vacuum.returning ? `${vacuum.name} vender tilbage til ladestationen.` : `${vacuum.name} er i gang med at st\xF8vsuge.`;
+    insightTone = "active";
   } else if (activeAppliances.length) {
     const a = activeAppliances[0];
     insight = `${a.name} k\xF8rer${a.progress != null ? ` (${a.progress} %)` : ""}${a.remaining ? ` \xB7 ${a.remaining} tilbage` : ""}.`;
@@ -117483,6 +117520,9 @@ function evaluateRoom(room, hass, now = Date.now()) {
     const oName = openItems.length === 1 ? niceName(openItems[0].entity, hass, openItems[0].label || openItems[0].name) : `${openItems.length} \xE5bninger`;
     subtitle2 = openItems.length === 1 ? `${oName} \xE5ben` : oName;
     subtitleTone = "warn";
+  } else if (vacuum?.active) {
+    subtitle2 = `${vacuum.name} \xB7 ${vacuum.label}`;
+    subtitleTone = "live";
   } else if (activeAppliances.length) {
     const a = activeAppliances[0];
     subtitle2 = a.done ? `${a.name} \xB7 F\xE6rdig` : a.remaining ? `${a.name} \xB7 ${a.remaining}` : `${a.name} k\xF8rer`;
@@ -117503,8 +117543,8 @@ function evaluateRoom(room, hass, now = Date.now()) {
     subtitle2 = `Sidst for ${presenceAgo}`;
     subtitleTone = "calm";
   }
-  const hasAlarm = criticalItems.length > 0 || unlockedLocks.length > 0 || deadImportant.length > 0;
-  const isRunning = activeAppliances.length > 0 || activeMedia.length > 0 || Boolean(gaming?.on) || Boolean(fan?.on) || hasFire || activeSpecials.length > 0 || Boolean(ac2?.active);
+  const hasAlarm = criticalItems.length > 0 || unlockedLocks.length > 0 || deadImportant.length > 0 || Boolean(vacuum?.error);
+  const isRunning = activeAppliances.length > 0 || activeMedia.length > 0 || Boolean(gaming?.on) || Boolean(fan?.on) || Boolean(vacuum?.active) || hasFire || activeSpecials.length > 0 || Boolean(ac2?.active);
   return {
     id: room.key || room.popup || room.name,
     name: room.name || "Rum",
@@ -117569,6 +117609,7 @@ function evaluateRoom(room, hass, now = Date.now()) {
     gaming,
     workstation,
     fan,
+    vacuum,
     specials,
     activeSpecials,
     batteries,
@@ -118072,18 +118113,39 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
         <line x1="124" y1="98.5" x2="155" y2="98.5" class="sc-spec-line"/>
         <line x1="163" y1="98.5" x2="194" y2="98.5" class="sc-spec-line"/>
       </g>
-      <!-- Cast-Iron Wood-Burning Stove with Warm Fire Halo & Hearth Floor Firelight -->
+      <!-- Cast-Iron Wood-Burning Stove with Visible Flue Pipe, Glass Door, Logs & Wood Niche -->
       <g class="sc-stove">
         <ellipse class="sc-hearth-wash" cx="234" cy="123" rx="74" ry="21" fill="url(#fireglow-${uid})"/>
         <ellipse class="sc-fire-aura" cx="258" cy="86" rx="28" ry="24" fill="url(#fireglow-${uid})"/>
-        <ellipse cx="258" cy="115" rx="20" ry="4.5" fill="url(#ao-${uid})"/>
-        <rect x="255.5" y="0" width="5" height="67" fill="url(#metal-${uid})"/>
-        <rect x="242" y="66" width="32" height="47" rx="5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
-        <line x1="246" y1="67.5" x2="270" y2="67.5" class="sc-spec-line"/>
-        <rect x="248" y="74" width="20" height="21" rx="3" class="sc-firebox"/>
-        <path class="sc-flame f1" d="M258,92 C253,88 254,81 258,77 C262,81 263,88 258,92 Z"/>
-        <path class="sc-flame f2" d="M254,92 C251,89 252,84 254,82 C257,84 257,89 254,92 Z"/>
-        <path class="sc-flame f3" d="M262,92 C259,89 260,84 262,82 C265,84 265,89 262,92 Z"/>
+        <ellipse cx="258" cy="115.5" rx="22" ry="4.5" fill="url(#ao-${uid})"/>
+        <!-- Ceiling Collar & Visible Cast-Iron Flue Pipe -->
+        <rect x="252" y="0" width="12" height="3.2" rx="1.2" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <rect x="254.8" y="3" width="6.4" height="63" fill="url(#metal-${uid})" stroke="rgba(226,232,240,0.16)" stroke-width="0.6"/>
+        <line x1="256.3" y1="3.5" x2="256.3" y2="65" stroke="rgba(255,255,255,0.22)" stroke-width="0.7"/>
+        <!-- Hearth Floor Plate -->
+        <rect x="239" y="112.5" width="38" height="2.6" rx="1.3" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <!-- Main Cast-Iron Stove Body -->
+        <rect x="242" y="65" width="32" height="48" rx="4.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <rect x="241" y="64" width="34" height="3.2" rx="1.6" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <line x1="244" y1="65" x2="272" y2="65" class="sc-spec-line"/>
+        <!-- Glass Firebox Door with Metallic Handle & Stacked Firewood Inside -->
+        <rect x="247" y="71" width="22" height="23" rx="3" class="sc-firebox" stroke="rgba(226,232,240,0.26)" stroke-width="0.8"/>
+        <polygon points="248,72 259,72 252,93 248,93" fill="url(#glare-${uid})" pointer-events="none"/>
+        <line x1="270.4" y1="78" x2="270.4" y2="87" stroke="#94a3b8" stroke-width="1.2" stroke-linecap="round"/>
+        <!-- Firewood Logs Inside Chamber (always visible so stove is unmistakable when off) -->
+        <line x1="251" y1="90.5" x2="264.5" y2="87.8" stroke="#6b4b32" stroke-width="2.4" stroke-linecap="round"/>
+        <line x1="251.5" y1="87.6" x2="264.5" y2="90.8" stroke="#855d3d" stroke-width="2.2" stroke-linecap="round"/>
+        <!-- Live Flames (active ONLY when stove is on) -->
+        <path class="sc-flame f1" d="M258,90.5 C253,86.5 254,79.5 258,75.5 C262,79.5 263,86.5 258,90.5 Z"/>
+        <path class="sc-flame f2" d="M254,90.5 C251,87.5 252,82.5 254,80.5 C257,82.5 257,87.5 254,90.5 Z"/>
+        <path class="sc-flame f3" d="M262,90.5 C259,87.5 260,82.5 262,80.5 C265,82.5 265,87.5 262,90.5 Z"/>
+        <!-- Lower Firewood Storage Niche -->
+        <rect x="247.5" y="98.5" width="21" height="11" rx="2" fill="#0d1017" stroke="rgba(255,255,255,0.08)" stroke-width="0.6"/>
+        <circle cx="252.5" cy="106.2" r="2.1" fill="#7c5638" stroke="#452e1d" stroke-width="0.5"/>
+        <circle cx="257.6" cy="106.2" r="2.2" fill="#6b482e" stroke="#452e1d" stroke-width="0.5"/>
+        <circle cx="262.8" cy="106.2" r="2.1" fill="#886140" stroke="#452e1d" stroke-width="0.5"/>
+        <circle cx="255.1" cy="102.6" r="2.0" fill="#825b3b" stroke="#452e1d" stroke-width="0.5"/>
+        <circle cx="260.2" cy="102.6" r="2.0" fill="#6f4b30" stroke="#452e1d" stroke-width="0.5"/>
       </g>
     `;
   } else if (kind === "kitchen") {
@@ -118441,9 +118503,38 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
   } else if (kind === "utility") {
     body = `
       <!-- Live Miniature Studio Washer & Dryer (each animates independently when running!) -->
-      <ellipse cx="160" cy="118" rx="68" ry="6" fill="url(#ao-${uid})"/>
-      <g class="sc-mini-slot" data-ap-slot="washer" data-x="96" data-y="47" data-w="60" data-h="72" data-uid="${uid}-w"></g>
-      <g class="sc-mini-slot" data-ap-slot="dryer" data-x="164" data-y="47" data-w="60" data-h="72" data-uid="${uid}-d"></g>
+      <ellipse cx="154" cy="118" rx="68" ry="6" fill="url(#ao-${uid})"/>
+      <g class="sc-mini-slot" data-ap-slot="washer" data-x="90" data-y="47" data-w="60" data-h="72" data-uid="${uid}-w"></g>
+      <g class="sc-mini-slot" data-ap-slot="dryer" data-x="158" data-y="47" data-w="60" data-h="72" data-uid="${uid}-d"></g>
+
+      <!-- Robot Vacuum & Auto-Empty Dock Station in Utility Room -->
+      <g class="sc-vac">
+        <!-- Dock Base & Floor Shadow -->
+        <ellipse cx="264" cy="118" rx="26" ry="5" fill="url(#ao-${uid})"/>
+        <path d="M244,115 L250,109 L278,109 L284,115 Q284,117.5 281,117.5 L247,117.5 Q244,117.5 244,115 Z" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <!-- Sleek Auto-Empty Dock Tower -->
+        <rect x="250" y="72" width="28" height="38" rx="4.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <line x1="254" y1="73.2" x2="274" y2="73.2" class="sc-spec-line"/>
+        <line x1="251.5" y1="80" x2="276.5" y2="80" stroke="rgba(255,255,255,0.09)" stroke-width="0.7"/>
+        <rect x="255" y="83.5" width="18" height="19" rx="2.5" fill="#10141e" stroke="rgba(226,232,240,0.12)" stroke-width="0.6"/>
+        <polygon points="255,83.5 265,83.5 259,102.5 255,102.5" fill="url(#glare-${uid})" pointer-events="none"/>
+        <rect class="sc-vac-dock-led" x="260.5" y="75.8" width="7" height="1.6" rx="0.8"/>
+
+        <!-- Robot Vacuum Disc + LiDAR Turret (glides out when cleaning!) -->
+        <g class="sc-vac-bot">
+          <ellipse class="sc-vac-glow" cx="264" cy="115" rx="22" ry="7.5" fill="url(#tvambi-${uid})"/>
+          <ellipse cx="264" cy="116.5" rx="15.5" ry="4.6" fill="url(#ao-${uid})"/>
+          <ellipse cx="264" cy="114.2" rx="14.8" ry="5.6" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+          <ellipse cx="264" cy="113.1" rx="14.2" ry="4.9" fill="url(#matHi-${uid})" stroke="rgba(255,255,255,0.18)" stroke-width="0.65"/>
+          <ellipse class="sc-vac-ring" cx="264" cy="113.1" rx="10.8" ry="3.4"/>
+          <!-- Raised LiDAR Turret -->
+          <ellipse cx="264" cy="111.5" rx="4.8" ry="2.2" fill="#0f131d" stroke="rgba(226,232,240,0.28)" stroke-width="0.6"/>
+          <ellipse cx="264" cy="110.4" rx="4.4" ry="1.8" fill="url(#mat-${uid})" stroke="rgba(255,255,255,0.22)" stroke-width="0.5"/>
+          <circle class="sc-vac-lidar" cx="264" cy="110.4" r="1.2"/>
+          <!-- Subtle Cleaning Laser Arc when Active -->
+          <path class="sc-vac-scan" d="M249,113.5 Q243,115.5 249,118"/>
+        </g>
+      </g>
     `;
   } else if (kind === "office") {
     body = `
@@ -119003,6 +119094,29 @@ var SHARED_SCENE_CSS = `
 .is-music .sc-ml-wave.w2 { animation-delay: -0.82s; stroke-width: 1; }
 .is-music .sc-ml-wave.w3 { animation-delay: -1.64s; stroke-width: 0.78; }
 
+/* Robot Vacuum & Auto-Empty Dock (Utility Room) */
+.sc-vac-dock-led { fill: rgba(52, 211, 153, 0.55); transition: fill .4s ease, filter .4s ease; }
+.sc-vac-bot { transition: transform .7s cubic-bezier(0.22, 1, 0.36, 1); }
+.sc-vac-glow { opacity: 0; mix-blend-mode: screen; transition: opacity .5s ease; pointer-events: none; }
+.sc-vac-ring { fill: none; stroke: rgba(226, 232, 240, 0.16); stroke-width: 0.7; transition: stroke .4s ease; }
+.sc-vac-lidar { fill: rgba(226, 232, 240, 0.35); transition: fill .4s ease, filter .4s ease; }
+.sc-vac-scan { fill: none; stroke: #2dd4bf; stroke-width: 1.4; stroke-linecap: round; opacity: 0; }
+
+.is-vac-cleaning .sc-vac-dock-led { fill: #2dd4bf; filter: drop-shadow(0 0 4px rgba(45, 212, 191, 0.85)); }
+.is-vac-cleaning .sc-vac-bot { animation: scVacRoam 5.4s ease-in-out infinite; }
+.is-vac-cleaning .sc-vac-glow { opacity: 0.85; --tv-color: #2dd4bf; }
+.is-vac-cleaning .sc-vac-ring { stroke: #2dd4bf; filter: drop-shadow(0 0 4px rgba(45, 212, 191, 0.75)); }
+.is-vac-cleaning .sc-vac-lidar { fill: #5eead4; filter: drop-shadow(0 0 5px #2dd4bf); animation: scTwinkle 1.1s ease-in-out infinite; }
+.is-vac-cleaning .sc-vac-scan { opacity: 0.85; animation: scTwinkle 1.3s ease-in-out infinite; }
+
+.is-vac-returning .sc-vac-dock-led { fill: #fbbf24; filter: drop-shadow(0 0 4px rgba(251, 191, 36, 0.85)); animation: scTwinkle 1.4s ease-in-out infinite; }
+.is-vac-returning .sc-vac-bot { animation: scVacReturn 3.8s ease-in-out infinite; }
+.is-vac-returning .sc-vac-ring { stroke: #fbbf24; }
+.is-vac-returning .sc-vac-lidar { fill: #fde68a; }
+
+.is-vac-error .sc-vac-dock-led, .is-vac-error .sc-vac-lidar { fill: #f87171; filter: drop-shadow(0 0 5px #ef4444); animation: scTwinkle 0.9s ease-in-out infinite; }
+.is-vac-error .sc-vac-ring { stroke: #f87171; }
+
 /* Bathroom Steam */
 .sc-steam path { fill: none; stroke: rgba(148, 163, 184, 0.55); stroke-width: 2; stroke-linecap: round; opacity: 0; }
 .is-humid .sc-steam path { opacity: 0.7; animation: scWaveRise 2.8s ease-in-out infinite; }
@@ -119105,6 +119219,15 @@ var SHARED_SCENE_CSS = `
   0%, 100% { transform: scaleY(0.28); opacity: 0.55; }
   42% { transform: scaleY(1); opacity: 0.95; }
   72% { transform: scaleY(0.52); opacity: 0.72; }
+}
+@keyframes scVacRoam {
+  0%, 100% { transform: translate(-8px, 6px); }
+  30% { transform: translate(-34px, 11px); }
+  65% { transform: translate(-20px, 14px); }
+}
+@keyframes scVacReturn {
+  0% { transform: translate(-22px, 10px); }
+  75%, 100% { transform: translate(0, 0); }
 }
 @keyframes scRadarPulse { 0% { transform: scale(0.35); opacity: 0.85; } 100% { transform: scale(1.7); opacity: 0; } }
 @keyframes scTwinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }
@@ -120959,6 +121082,9 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.classList.toggle("is-pc", Boolean(ev.workstation?.on));
   el.classList.toggle("is-fan", Boolean(ev.fan?.on));
   el.classList.toggle("fan-fast", ev.fan?.speed === "fast");
+  el.classList.toggle("is-vac-cleaning", Boolean(ev.vacuum?.cleaning));
+  el.classList.toggle("is-vac-returning", Boolean(ev.vacuum?.returning));
+  el.classList.toggle("is-vac-error", Boolean(ev.vacuum?.error));
   const appEl = el.querySelector(".sc-tv-app");
   const titleEl = el.querySelector(".sc-tv-title");
   const subEl = el.querySelector(".sc-tv-sub");
@@ -121466,6 +121592,15 @@ var HaRoomStudioModal = class extends HTMLElement {
         icon: "mdi:ceiling-fan",
         lbl: "Bl\xE6ser",
         text: ev.fan.preset || (ev.fan.pct != null ? `${ev.fan.pct}%` : "T\xE6ndt")
+      });
+    }
+    if (ev.vacuum) {
+      hp.push({
+        k: "vac",
+        cls: `hpill ${ev.vacuum.error ? "warn" : ev.vacuum.active ? "ok" : ""}`,
+        icon: "mdi:robot-vacuum",
+        lbl: ev.vacuum.name || "St\xF8vsuger",
+        text: ev.vacuum.label
       });
     }
     if (ev.activeTv) {

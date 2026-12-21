@@ -384,4 +384,29 @@ assert.ok(livingMusicSvg.includes("sc-ml-unit right"));
 assert.ok(livingMusicSvg.includes("sc-ml-panel"));
 assert.ok(!livingMusicSvg.includes("sc-music-ambient"));
 
+// Utility room diorama: Robot vacuum + auto-empty dock & live vacuum state evaluation
+const utilCfg = {
+  name: "Utility",
+  icon: "mdi:washing-machine",
+  vacuum: { entity: "vacuum.home_robot", name: "Robotstøvsuger" },
+};
+const vacDocked = evaluateRoom(utilCfg, {
+  states: { "vacuum.home_robot": { state: "docked" } },
+}, now);
+assert.equal(vacDocked.vacuum.docked, true);
+assert.equal(vacDocked.vacuum.cleaning, false);
+assert.equal(vacDocked.vacuum.active, false);
+assert.equal(vacDocked.isRunning, false);
+
+const vacCleaning = evaluateRoom(utilCfg, {
+  states: { "vacuum.home_robot": { state: "cleaning" } },
+}, now);
+assert.equal(vacCleaning.vacuum.cleaning, true);
+assert.equal(vacCleaning.vacuum.active, true);
+assert.equal(vacCleaning.isRunning, true);
+
+const utilSvg = buildRoomDioramaSvg(utilCfg, "u1");
+assert.ok(utilSvg.includes("sc-vac-bot"));
+assert.ok(utilSvg.includes("sc-vac-dock-led"));
+
 console.log("ha-room-studio-card v4 architectural studio tests passed");

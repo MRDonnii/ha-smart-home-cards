@@ -128,6 +128,9 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.classList.toggle("is-pc", Boolean(ev.workstation?.on));
   el.classList.toggle("is-fan", Boolean(ev.fan?.on));
   el.classList.toggle("fan-fast", ev.fan?.speed === "fast");
+  el.classList.toggle("is-vac-cleaning", Boolean(ev.vacuum?.cleaning));
+  el.classList.toggle("is-vac-returning", Boolean(ev.vacuum?.returning));
+  el.classList.toggle("is-vac-error", Boolean(ev.vacuum?.error));
 
   // Update live text directly on the miniature TV screen inside the SVG diorama!
   const appEl = el.querySelector(".sc-tv-app");
@@ -642,6 +645,15 @@ class HaRoomStudioModal extends HTMLElement {
         icon: "mdi:ceiling-fan",
         lbl: "Blæser",
         text: ev.fan.preset || (ev.fan.pct != null ? `${ev.fan.pct}%` : "Tændt"),
+      });
+    }
+    if (ev.vacuum) {
+      hp.push({
+        k: "vac",
+        cls: `hpill ${ev.vacuum.error ? "warn" : (ev.vacuum.active ? "ok" : "")}`,
+        icon: "mdi:robot-vacuum",
+        lbl: ev.vacuum.name || "Støvsuger",
+        text: ev.vacuum.label,
       });
     }
     if (ev.activeTv) {
