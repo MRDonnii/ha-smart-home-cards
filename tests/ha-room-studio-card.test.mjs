@@ -408,5 +408,12 @@ assert.equal(vacCleaning.isRunning, true);
 const utilSvg = buildRoomDioramaSvg(utilCfg, "u1");
 assert.ok(utilSvg.includes("sc-vac-bot"));
 assert.ok(utilSvg.includes("sc-vac-dock-led"));
+assert.ok(utilSvg.includes("sc-rack"));
+
+// Garage diorama also includes compact network patch rack & robot vacuum station
+const garageVacSvg = buildRoomDioramaSvg(wsCfg, "gvac1");
+assert.ok(garageVacSvg.includes("sc-rack"));
+assert.ok(garageVacSvg.includes("sc-vac-bot"));
+assert.ok(garageVacSvg.includes("sc-vac-compact"));
 
 console.log("ha-room-studio-card v4 architectural studio tests passed");

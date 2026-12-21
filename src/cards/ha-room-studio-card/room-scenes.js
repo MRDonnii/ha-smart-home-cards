@@ -380,6 +380,79 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     </svg>`;
   }
 
+  const networkRack = (rx, ry) => `
+      <!-- Wall-Mounted Compact Network Patch Rack / Krydsfelt -->
+      <g class="sc-rack">
+        <rect x="${rx}" y="${ry}" width="38" height="24" rx="2.4" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <line x1="${rx + 2}" y1="${ry + 0.9}" x2="${rx + 36}" y2="${ry + 0.9}" class="sc-spec-line"/>
+        <!-- Inner Recessed Rack Bay -->
+        <rect x="${rx + 2.5}" y="${ry + 2.5}" width="33" height="19" rx="1.4" fill="#0b0f17" stroke="rgba(226,232,240,0.14)" stroke-width="0.55"/>
+        <!-- 1U Silver Gateway / Switch Bar with Mini LCM Screen -->
+        <rect x="${rx + 4}" y="${ry + 4.2}" width="30" height="4.2" rx="0.8" fill="url(#sonos-bezel-${uid})"/>
+        <rect x="${rx + 5.2}" y="${ry + 5.1}" width="3.6" height="2.4" rx="0.4" fill="#38bdf8" opacity="0.82"/>
+        <rect x="${rx + 10.5}" y="${ry + 5.4}" width="18" height="1.8" rx="0.4" fill="#111622"/>
+        <circle class="sc-rack-led l1" cx="${rx + 12}" cy="${ry + 6.3}" r="0.65"/>
+        <circle class="sc-rack-led l2" cx="${rx + 15.2}" cy="${ry + 6.3}" r="0.65"/>
+        <circle class="sc-rack-led l3" cx="${rx + 18.4}" cy="${ry + 6.3}" r="0.65"/>
+        <circle class="sc-rack-led l4" cx="${rx + 21.6}" cy="${ry + 6.3}" r="0.65"/>
+        <circle class="sc-rack-led l2" cx="${rx + 24.8}" cy="${ry + 6.3}" r="0.65"/>
+        <circle class="sc-rack-led l1" cx="${rx + 31.2}" cy="${ry + 6.3}" r="0.7"/>
+        <!-- 1U Patch Panel (Krydsfelt) with Tiny Keystone Ports & Patch Cords -->
+        <rect x="${rx + 4}" y="${ry + 9.8}" width="30" height="4.2" rx="0.8" fill="#1b2130" stroke="rgba(255,255,255,0.08)" stroke-width="0.45"/>
+        <rect x="${rx + 6}" y="${ry + 11.1}" width="2.2" height="1.6" rx="0.3" fill="#090c12"/>
+        <rect x="${rx + 9.4}" y="${ry + 11.1}" width="2.2" height="1.6" rx="0.3" fill="#090c12"/>
+        <rect x="${rx + 12.8}" y="${ry + 11.1}" width="2.2" height="1.6" rx="0.3" fill="#090c12"/>
+        <rect x="${rx + 16.2}" y="${ry + 11.1}" width="2.2" height="1.6" rx="0.3" fill="#090c12"/>
+        <rect x="${rx + 19.6}" y="${ry + 11.1}" width="2.2" height="1.6" rx="0.3" fill="#090c12"/>
+        <rect x="${rx + 23}" y="${ry + 11.1}" width="2.2" height="1.6" rx="0.3" fill="#090c12"/>
+        <rect x="${rx + 26.4}" y="${ry + 11.1}" width="2.2" height="1.6" rx="0.3" fill="#090c12"/>
+        <rect x="${rx + 29.8}" y="${ry + 11.1}" width="2.2" height="1.6" rx="0.3" fill="#090c12"/>
+        <!-- 1U Lower Switch / PoE Bar -->
+        <rect x="${rx + 4}" y="${ry + 15.4}" width="30" height="4.4" rx="0.8" fill="url(#matHi-${uid})"/>
+        <circle class="sc-rack-led l3" cx="${rx + 7}" cy="${ry + 17.6}" r="0.65"/>
+        <circle class="sc-rack-led l1" cx="${rx + 10.5}" cy="${ry + 17.6}" r="0.65"/>
+        <circle class="sc-rack-led l4" cx="${rx + 14}" cy="${ry + 17.6}" r="0.65"/>
+        <circle class="sc-rack-led l2" cx="${rx + 17.5}" cy="${ry + 17.6}" r="0.65"/>
+        <circle class="sc-rack-led l1" cx="${rx + 21}" cy="${ry + 17.6}" r="0.65"/>
+        <rect x="${rx + 25.5}" y="${ry + 16.6}" width="6.5" height="2" rx="0.5" fill="#0c1018"/>
+        <!-- Subtle Curved Patch Cords Linking Patch Panel & Switches -->
+        <path d="M${rx + 10.5},${ry + 11.9} Q${rx + 8.5},${ry + 14.8} ${rx + 10.5},${ry + 16.6}" fill="none" stroke="#38bdf8" stroke-width="0.65" opacity="0.55"/>
+        <path d="M${rx + 17.3},${ry + 11.9} Q${rx + 19.2},${ry + 14.8} ${rx + 17.5},${ry + 16.6}" fill="none" stroke="#d8b77a" stroke-width="0.65" opacity="0.55"/>
+        <path d="M${rx + 24.1},${ry + 11.9} Q${rx + 25.8},${ry + 9} ${rx + 24.8},${ry + 7.2}" fill="none" stroke="#34d399" stroke-width="0.65" opacity="0.5"/>
+        <!-- Smoked Glass Door Glare -->
+        <polygon points="${rx + 2.5},${ry + 2.5} ${rx + 19},${ry + 2.5} ${rx + 10},${ry + 21.5} ${rx + 2.5},${ry + 21.5}" fill="url(#glare-${uid})" pointer-events="none"/>
+      </g>`;
+
+  const robotVacuum = (cx, compact = false) => `
+      <!-- Robot Vacuum & Auto-Empty Dock Station -->
+      <g class="sc-vac${compact ? " sc-vac-compact" : ""}">
+        <!-- Dock Base & Floor Shadow -->
+        <ellipse cx="${cx}" cy="118" rx="${compact ? 21 : 26}" ry="${compact ? 4.2 : 5}" fill="url(#ao-${uid})"/>
+        <path d="M${cx - (compact ? 17 : 20)},115 L${cx - (compact ? 12 : 14)},109.5 L${cx + (compact ? 12 : 14)},109.5 L${cx + (compact ? 17 : 20)},115 Q${cx + (compact ? 17 : 20)},117.5 ${cx + (compact ? 14 : 17)},117.5 L${cx - (compact ? 14 : 17)},117.5 Q${cx - (compact ? 17 : 20)},117.5 ${cx - (compact ? 17 : 20)},115 Z" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <!-- Auto-Empty / Charging Dock Tower -->
+        <rect x="${cx - (compact ? 11.5 : 14)}" y="${compact ? 88 : 72}" width="${compact ? 23 : 28}" height="${compact ? 22 : 38}" rx="${compact ? 3.5 : 4.5}" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <line x1="${cx - (compact ? 8.5 : 10)}" y1="${compact ? 89 : 73.2}" x2="${cx + (compact ? 8.5 : 10)}" y2="${compact ? 89 : 73.2}" class="sc-spec-line"/>
+        ${compact ? "" : `<line x1="${cx - 12.5}" y1="80" x2="${cx + 12.5}" y2="80" stroke="rgba(255,255,255,0.09)" stroke-width="0.7"/>`}
+        <rect x="${cx - (compact ? 7.5 : 9)}" y="${compact ? 94.5 : 83.5}" width="${compact ? 15 : 18}" height="${compact ? 11.5 : 19}" rx="2.2" fill="#10141e" stroke="rgba(226,232,240,0.12)" stroke-width="0.6"/>
+        <polygon points="${cx - (compact ? 7.5 : 9)},${compact ? 94.5 : 83.5} ${cx + 1},${compact ? 94.5 : 83.5} ${cx - 4},${compact ? 106 : 102.5} ${cx - (compact ? 7.5 : 9)},${compact ? 106 : 102.5}" fill="url(#glare-${uid})" pointer-events="none"/>
+        <rect class="sc-vac-dock-led" x="${cx - 3.5}" y="${compact ? 91.2 : 75.8}" width="7" height="1.5" rx="0.75"/>
+
+        <!-- Robot Vacuum Disc + LiDAR Turret (glides out when cleaning!) -->
+        <g class="sc-vac-bot">
+          <ellipse class="sc-vac-glow" cx="${cx}" cy="115" rx="${compact ? 19 : 22}" ry="${compact ? 6.5 : 7.5}" fill="url(#tvambi-${uid})"/>
+          <ellipse cx="${cx}" cy="116.5" rx="${compact ? 13.5 : 15.5}" ry="${compact ? 4 : 4.6}" fill="url(#ao-${uid})"/>
+          <ellipse cx="${cx}" cy="114.2" rx="${compact ? 12.8 : 14.8}" ry="${compact ? 4.9 : 5.6}" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+          <ellipse cx="${cx}" cy="113.1" rx="${compact ? 12.2 : 14.2}" ry="${compact ? 4.3 : 4.9}" fill="url(#matHi-${uid})" stroke="rgba(255,255,255,0.18)" stroke-width="0.65"/>
+          <ellipse class="sc-vac-ring" cx="${cx}" cy="113.1" rx="${compact ? 9.2 : 10.8}" ry="${compact ? 3 : 3.4}"/>
+          <!-- Raised LiDAR Turret -->
+          <ellipse cx="${cx}" cy="111.5" rx="${compact ? 4.2 : 4.8}" ry="${compact ? 1.9 : 2.2}" fill="#0f131d" stroke="rgba(226,232,240,0.28)" stroke-width="0.6"/>
+          <ellipse cx="${cx}" cy="110.5" rx="${compact ? 3.8 : 4.4}" ry="${compact ? 1.6 : 1.8}" fill="url(#mat-${uid})" stroke="rgba(255,255,255,0.22)" stroke-width="0.5"/>
+          <circle class="sc-vac-lidar" cx="${cx}" cy="110.5" r="1.15"/>
+          <!-- Subtle Cleaning Laser Arc when Active -->
+          <path class="sc-vac-scan" d="M${cx - (compact ? 13 : 15)},113.5 Q${cx - (compact ? 18 : 21)},115.5 ${cx - (compact ? 13 : 15)},118"/>
+        </g>
+      </g>`;
+
   let body = "";
   if (kind === "living") {
     const mlVista = (cx, side) => {
@@ -646,6 +719,9 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   } else if (kind === "garage") {
     body = `
+      <!-- Wall-Mounted Network Patch Rack / Krydsfelt Between Overhead Studio Speakers -->
+      ${networkRack(140, 20)}
+
       <!-- Triple-Monitor Workstation Desk with Overhead Studio Speakers on Shelves -->
       <g class="sc-pc">
         <!-- Soft Wall & Desk Ambilight Glow when PC is On -->
@@ -771,16 +847,20 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
         <rect x="183" y="89.4" width="7.5" height="2" rx="0.9" fill="url(#metal-${uid})"/>
       </g>
 
-      <!-- Enclosed 3D Printer Chamber with Glass Front & Moving Toolhead -->
+      <!-- Workbench with Enclosed 3D Printer Above & Robot Vacuum Station Parked Underneath -->
       <g class="sc-printer">
-        <ellipse cx="272" cy="113" rx="24" ry="4.5" fill="url(#ao-${uid})"/>
-        <rect x="251" y="66" width="42" height="44" rx="4.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
-        <line x1="255" y1="67.5" x2="289" y2="67.5" class="sc-spec-line"/>
-        <rect x="256" y="73" width="32" height="28" rx="2.5" class="sc-firebox"/>
-        <polygon points="256,73 274,73 264,101 256,101" fill="url(#glare-${uid})"/>
-        <line x1="258" y1="84" x2="286" y2="84" class="sc-line"/>
-        <rect class="sc-printhead" x="264" y="80.5" width="8" height="7" rx="1.5"/>
+        <rect x="251" y="84" width="3.2" height="29" rx="1.2" fill="url(#metal-${uid})"/>
+        <rect x="290.8" y="84" width="3.2" height="29" rx="1.2" fill="url(#metal-${uid})"/>
+        <rect x="249" y="81.5" width="47" height="3.6" rx="1.4" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <line x1="251" y1="82.4" x2="294" y2="82.4" class="sc-spec-line"/>
+        <rect x="254" y="44" width="37" height="37.5" rx="4" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <line x1="258" y1="45.3" x2="287" y2="45.3" class="sc-spec-line"/>
+        <rect x="258.5" y="50" width="28" height="24" rx="2.2" class="sc-firebox"/>
+        <polygon points="258.5,50 274,50 265,74 258.5,74" fill="url(#glare-${uid})"/>
+        <line x1="260.5" y1="59.5" x2="284.5" y2="59.5" class="sc-line"/>
+        <rect class="sc-printhead" x="265" y="56.5" width="7" height="6" rx="1.3"/>
       </g>
+      ${robotVacuum(272.5, true)}
     `;
   } else if (kind === "bedroom") {
     body = `
@@ -861,39 +941,14 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   } else if (kind === "utility") {
     body = `
+      <!-- Wall-Mounted Network Patch Rack / Krydsfelt Above Washer -->
+      ${networkRack(96, 18)}
+
       <!-- Live Miniature Studio Washer & Dryer (each animates independently when running!) -->
       <ellipse cx="154" cy="118" rx="68" ry="6" fill="url(#ao-${uid})"/>
       <g class="sc-mini-slot" data-ap-slot="washer" data-x="90" data-y="47" data-w="60" data-h="72" data-uid="${uid}-w"></g>
       <g class="sc-mini-slot" data-ap-slot="dryer" data-x="158" data-y="47" data-w="60" data-h="72" data-uid="${uid}-d"></g>
-
-      <!-- Robot Vacuum & Auto-Empty Dock Station in Utility Room -->
-      <g class="sc-vac">
-        <!-- Dock Base & Floor Shadow -->
-        <ellipse cx="264" cy="118" rx="26" ry="5" fill="url(#ao-${uid})"/>
-        <path d="M244,115 L250,109 L278,109 L284,115 Q284,117.5 281,117.5 L247,117.5 Q244,117.5 244,115 Z" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
-        <!-- Sleek Auto-Empty Dock Tower -->
-        <rect x="250" y="72" width="28" height="38" rx="4.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
-        <line x1="254" y1="73.2" x2="274" y2="73.2" class="sc-spec-line"/>
-        <line x1="251.5" y1="80" x2="276.5" y2="80" stroke="rgba(255,255,255,0.09)" stroke-width="0.7"/>
-        <rect x="255" y="83.5" width="18" height="19" rx="2.5" fill="#10141e" stroke="rgba(226,232,240,0.12)" stroke-width="0.6"/>
-        <polygon points="255,83.5 265,83.5 259,102.5 255,102.5" fill="url(#glare-${uid})" pointer-events="none"/>
-        <rect class="sc-vac-dock-led" x="260.5" y="75.8" width="7" height="1.6" rx="0.8"/>
-
-        <!-- Robot Vacuum Disc + LiDAR Turret (glides out when cleaning!) -->
-        <g class="sc-vac-bot">
-          <ellipse class="sc-vac-glow" cx="264" cy="115" rx="22" ry="7.5" fill="url(#tvambi-${uid})"/>
-          <ellipse cx="264" cy="116.5" rx="15.5" ry="4.6" fill="url(#ao-${uid})"/>
-          <ellipse cx="264" cy="114.2" rx="14.8" ry="5.6" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
-          <ellipse cx="264" cy="113.1" rx="14.2" ry="4.9" fill="url(#matHi-${uid})" stroke="rgba(255,255,255,0.18)" stroke-width="0.65"/>
-          <ellipse class="sc-vac-ring" cx="264" cy="113.1" rx="10.8" ry="3.4"/>
-          <!-- Raised LiDAR Turret -->
-          <ellipse cx="264" cy="111.5" rx="4.8" ry="2.2" fill="#0f131d" stroke="rgba(226,232,240,0.28)" stroke-width="0.6"/>
-          <ellipse cx="264" cy="110.4" rx="4.4" ry="1.8" fill="url(#mat-${uid})" stroke="rgba(255,255,255,0.22)" stroke-width="0.5"/>
-          <circle class="sc-vac-lidar" cx="264" cy="110.4" r="1.2"/>
-          <!-- Subtle Cleaning Laser Arc when Active -->
-          <path class="sc-vac-scan" d="M249,113.5 Q243,115.5 249,118"/>
-        </g>
-      </g>
+      ${robotVacuum(264, false)}
     `;
   } else if (kind === "office") {
     body = `

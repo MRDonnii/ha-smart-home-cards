@@ -282,6 +282,12 @@ const SHARED_SCENE_CSS = `
 .is-vac-error .sc-vac-dock-led, .is-vac-error .sc-vac-lidar { fill: #f87171; filter: drop-shadow(0 0 5px #ef4444); animation: scTwinkle 0.9s ease-in-out infinite; }
 .is-vac-error .sc-vac-ring { stroke: #f87171; }
 
+/* Wall-Mounted Network Patch Rack / Krydsfelt Activity LEDs */
+.sc-rack-led { fill: #34d399; opacity: 0.72; animation: scTwinkle 2.1s ease-in-out infinite; }
+.sc-rack-led.l2 { fill: #38bdf8; animation-duration: 1.5s; animation-delay: -0.6s; }
+.sc-rack-led.l3 { fill: #34d399; animation-duration: 1.25s; animation-delay: -1.1s; }
+.sc-rack-led.l4 { fill: #fbbf24; animation-duration: 2.6s; animation-delay: -0.3s; }
+
 /* Bathroom Steam */
 .sc-steam path { fill: none; stroke: rgba(148, 163, 184, 0.55); stroke-width: 2; stroke-linecap: round; opacity: 0; }
 .is-humid .sc-steam path { opacity: 0.7; animation: scWaveRise 2.8s ease-in-out infinite; }
