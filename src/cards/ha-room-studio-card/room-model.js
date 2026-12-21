@@ -4,7 +4,8 @@ import { nameOf as playingName, HOME as PS_HOME, UNKNOWN_GAME as PS_UNKNOWN } fr
 
 export const OPEN_STATES = new Set(["on", "open", "opening"]);
 export const PRESENT_STATES = new Set(["on", "home", "detected"]);
-export const MEDIA_ACTIVE = new Set(["playing", "paused", "buffering", "on"]);
+export const MEDIA_PLAYING = new Set(["playing", "buffering"]);
+export const MEDIA_ACTIVE = MEDIA_PLAYING;
 export const DEAD_STATES = new Set(["unavailable", "unknown"]);
 
 const TONE_RANK = { critical: 0, danger: 1, warn: 2, active: 3, info: 4 };
@@ -191,7 +192,7 @@ export function normalizeItem(entry) {
 
 function isEntityActive(st) {
   if (!st) return false;
-  return ["on", "playing", "paused", "buffering", "heat", "heating", "cool", "cooling", "open", "opening", "cleaning", "running", "printing"].includes(String(st.state || "").toLowerCase());
+  return ["on", "playing", "buffering", "heat", "heating", "cool", "cooling", "open", "opening", "cleaning", "running", "printing"].includes(String(st.state || "").toLowerCase());
 }
 
 export function weatherInfo(hass, entityId = "weather.dmi_vejr") {
@@ -707,27 +708,30 @@ export function evaluateRoom(room, hass, now = Date.now()) {
   });
   const activeAppliances = appliances.filter((a) => a.running || a.done);
 
-  // Media
+  // Media (only genuinely playing/buffering devices count as active — never paused/idle/standby)
   const mediaDevices = arr(room.media).map(normalizeItem).filter(Boolean).map((m) => {
     const st = s(m.entity);
-    const state = st?.state || "off";
-    const active = MEDIA_ACTIVE.has(state);
-    const playing = state === "playing";
+    const state = String(st?.state || "off").toLowerCase();
+    const playing = MEDIA_PLAYING.has(state);
+    const active = playing;
     const attrs = st?.attributes || {};
     const appName = attrs.app_name || attrs.source || "";
     const mediaTitle = attrs.media_title || "";
     const title = mediaTitle || appName || "";
     const artist = attrs.media_artist || attrs.media_series_title || "";
     const vol = Number.isFinite(Number(attrs.volume_level)) ? Math.round(Number(attrs.volume_level) * 100) : null;
-    const isTv = String(m.entity).includes("tv") || String(m.name || "").toLowerCase().includes("tv");
+    const isTv = attrs.device_class === "tv"
+      || String(m.entity).includes("tv")
+      || String(m.name || "").toLowerCase().includes("tv");
     const appLower = `${appName} ${mediaTitle}`.toLowerCase();
-    let appColor = "#38bdf8";
+    let appColor = isTv ? "#38bdf8" : "#d8b77a";
     if (appLower.includes("youtube")) appColor = "#ef4444";
     else if (appLower.includes("netflix")) appColor = "#e50914";
     else if (appLower.includes("disney")) appColor = "#3b82f6";
     else if (appLower.includes("plex")) appColor = "#f59e0b";
     else if (appLower.includes("tv 2") || appLower.includes("tv2")) appColor = "#a855f7";
     else if (appLower.includes("spotify")) appColor = "#22c55e";
+    else if (appLower.includes("apple music")) appColor = "#fb7185";
     else if (appLower.includes("drtv") || appLower.includes("dr ")) appColor = "#06b6d4";
     return {
       entity: m.entity,
@@ -747,8 +751,10 @@ export function evaluateRoom(room, hass, now = Date.now()) {
       supportsVolume: vol != null,
     };
   });
-  const activeMedia = mediaDevices.filter((m) => m.active);
-  const activeTv = activeMedia.find((m) => m.isTv) || activeMedia[0] || null;
+  const activeMedia = mediaDevices.filter((m) => m.playing);
+  const activeTv = activeMedia.find((m) => m.isTv) || null;
+  const activeMusic = activeMedia.find((m) => !m.isTv) || null;
+  const isMusicPlaying = Boolean(activeMusic);
 
   // Gaming (prefers real power draw / active sensor over always-on smartplug switch)
   const gaming = room.gaming && (room.gaming.power || room.gaming.power_sensor || room.gaming.active || room.gaming.game || room.gaming.console) ? (() => {
@@ -1039,8 +1045,9 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     insight = gaming.gameName ? `PlayStation spiller ${gaming.gameName}${gaming.locked ? " · børnelås aktiv" : ""}.` : `PlayStation er aktiv${gaming.watts != null ? ` (${gaming.watts} W)` : ""}${gaming.locked ? " · børnelås aktiv" : ""}.`;
     insightTone = "active";
   } else if (activeMedia.length) {
-    const m = activeMedia[0];
-    insight = m.title ? `${m.name} afspiller ${m.title}.` : `${m.name} er aktiv.`;
+    const m = activeTv || activeMusic || activeMedia[0];
+    const track = m.artist && m.mediaTitle ? `${m.artist} – ${m.mediaTitle}` : m.title;
+    insight = track ? `${m.name} afspiller ${track}.` : `${m.name} spiller nu.`;
     insightTone = "active";
   } else if (occupied && activeAl) {
     insight = `Tilstedeværelse · Adaptive Lighting styrer lyset${alBrightness != null ? ` ved ${alBrightness} %` : ""}.`;
@@ -1165,6 +1172,8 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     mediaDevices,
     activeMedia,
     activeTv,
+    activeMusic,
+    isMusicPlaying,
     gaming,
     workstation,
     fan,

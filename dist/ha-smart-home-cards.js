@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.530 */
+/* MRDonnii Smart Home Cards v0.5.531 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -89295,6 +89295,7 @@ var ICONS = {
   chevronDown: "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z",
   close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
   plus: "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z",
+  minus: "M19,13H5V11H19V13Z",
   check: "M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z",
   arrowUp: "M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z",
   arrowDown: "M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z",
@@ -89960,7 +89961,7 @@ function fullPlayerHtml(np) {
       <button class="pp" data-cmd="playpause" aria-label="${np.playing ? "Pause" : "Afspil"}">${icon5(np.playing ? "pause" : "play")}</button>
       <button class="cb" data-cmd="next" aria-label="N\xE6ste" ${np.live ? "disabled" : ""}>${icon5("skipNext")}</button>
       <button class="cb sidebtn${np.repeat !== "off" ? " on" : ""}" data-cmd="repeat" aria-label="Gentag" ${np.live ? "disabled" : ""}>${icon5(np.repeat === "one" ? "repeatOnce" : "repeat")}</button></div>
-    <div class="fp-vol"><button class="cb" data-cmd="mute" aria-label="Lydl\xF8s" style="color:inherit">${icon5(np.muted ? "volumeOff" : "volumeLow")}</button><input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(np.volume * 100)}" data-npvol aria-label="Volumen">${icon5("volumeHigh")}</div>
+    <div class="fp-vol"><button class="cb" data-cmd="mute" aria-label="Lydl\xF8s" style="color:inherit">${icon5(np.muted ? "volumeOff" : "volumeLow")}</button><input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(np.volume * 100)}" data-npvol aria-label="Volumen"><button class="cb fp-step" data-cmd="voldown" aria-label="Skru ned" style="color:inherit">${icon5("minus")}</button><button class="cb fp-step" data-cmd="volup" aria-label="Skru op" style="color:inherit">${icon5("plus")}</button></div>
     <div class="fp-foot"><button class="spk-btn" data-sheet="speakers">${icon5(np.groupCount ? "speakerMultiple" : "speaker")}<span>${esc26(np.speakerLabel)}</span></button>
       <button class="round" style="background:rgba(255,255,255,.12)" data-sheet="queue" aria-label="K\xF8">${icon5("playlistPlay")}</button></div></div>`;
 }
@@ -90072,6 +90073,7 @@ var store = {
     }
   }
 };
+var VOL_STEP = 5;
 var HaMusicCard = class extends HTMLElement {
   constructor() {
     super();
@@ -91287,6 +91289,18 @@ var HaMusicCard = class extends HTMLElement {
       this._renderNowPlaying(true);
     }
   }
+  // − and + on the full player: quick taps add up, before the speaker has reported the last one
+  _stepVolume(id, by) {
+    const p = this._volStep;
+    const from = p && p.id === id && Date.now() < p.until ? p.value : Math.round((this._np().volume || 0) * 100);
+    const value = Math.max(0, Math.min(100, Math.round((from + by) / VOL_STEP) * VOL_STEP));
+    this._volStep = { id, value, until: Date.now() + 2500 };
+    for (const el of this.shadowRoot.querySelectorAll("[data-npvol]")) {
+      el.value = value;
+      setP(el);
+    }
+    this._setVolume(id, value);
+  }
   _cmd(cmd) {
     const id = this._active;
     if (!id) {
@@ -91313,6 +91327,10 @@ var HaMusicCard = class extends HTMLElement {
         break;
       case "mute":
         call("volume_mute", { is_volume_muted: !np.muted });
+        break;
+      case "volup":
+      case "voldown":
+        this._stepVolume(id, cmd === "volup" ? VOL_STEP : -VOL_STEP);
         break;
       default:
         break;
@@ -116505,7 +116523,7 @@ init_entry_anim();
 // src/cards/ha-room-studio-card/room-model.js
 var OPEN_STATES2 = /* @__PURE__ */ new Set(["on", "open", "opening"]);
 var PRESENT_STATES2 = /* @__PURE__ */ new Set(["on", "home", "detected"]);
-var MEDIA_ACTIVE = /* @__PURE__ */ new Set(["playing", "paused", "buffering", "on"]);
+var MEDIA_PLAYING = /* @__PURE__ */ new Set(["playing", "buffering"]);
 var DEAD_STATES = /* @__PURE__ */ new Set(["unavailable", "unknown"]);
 var TONE_RANK2 = { critical: 0, danger: 1, warn: 2, active: 3, info: 4 };
 var WEATHER_MAP = {
@@ -116676,7 +116694,7 @@ function normalizeItem(entry) {
 }
 function isEntityActive(st2) {
   if (!st2) return false;
-  return ["on", "playing", "paused", "buffering", "heat", "heating", "cool", "cooling", "open", "opening", "cleaning", "running", "printing"].includes(String(st2.state || "").toLowerCase());
+  return ["on", "playing", "buffering", "heat", "heating", "cool", "cooling", "open", "opening", "cleaning", "running", "printing"].includes(String(st2.state || "").toLowerCase());
 }
 function weatherInfo(hass, entityId2 = "weather.dmi_vejr") {
   const st2 = (entityId2 ? hass?.states?.[entityId2] : null) || hass?.states?.["weather.forecast_home"];
@@ -117133,24 +117151,25 @@ function evaluateRoom(room, hass, now = Date.now()) {
   const activeAppliances = appliances.filter((a) => a.running || a.done);
   const mediaDevices = arr2(room.media).map(normalizeItem).filter(Boolean).map((m) => {
     const st2 = s(m.entity);
-    const state2 = st2?.state || "off";
-    const active2 = MEDIA_ACTIVE.has(state2);
-    const playing = state2 === "playing";
+    const state2 = String(st2?.state || "off").toLowerCase();
+    const playing = MEDIA_PLAYING.has(state2);
+    const active2 = playing;
     const attrs = st2?.attributes || {};
     const appName2 = attrs.app_name || attrs.source || "";
     const mediaTitle = attrs.media_title || "";
     const title = mediaTitle || appName2 || "";
     const artist = attrs.media_artist || attrs.media_series_title || "";
     const vol = Number.isFinite(Number(attrs.volume_level)) ? Math.round(Number(attrs.volume_level) * 100) : null;
-    const isTv = String(m.entity).includes("tv") || String(m.name || "").toLowerCase().includes("tv");
+    const isTv = attrs.device_class === "tv" || String(m.entity).includes("tv") || String(m.name || "").toLowerCase().includes("tv");
     const appLower = `${appName2} ${mediaTitle}`.toLowerCase();
-    let appColor = "#38bdf8";
+    let appColor = isTv ? "#38bdf8" : "#d8b77a";
     if (appLower.includes("youtube")) appColor = "#ef4444";
     else if (appLower.includes("netflix")) appColor = "#e50914";
     else if (appLower.includes("disney")) appColor = "#3b82f6";
     else if (appLower.includes("plex")) appColor = "#f59e0b";
     else if (appLower.includes("tv 2") || appLower.includes("tv2")) appColor = "#a855f7";
     else if (appLower.includes("spotify")) appColor = "#22c55e";
+    else if (appLower.includes("apple music")) appColor = "#fb7185";
     else if (appLower.includes("drtv") || appLower.includes("dr ")) appColor = "#06b6d4";
     return {
       entity: m.entity,
@@ -117170,8 +117189,10 @@ function evaluateRoom(room, hass, now = Date.now()) {
       supportsVolume: vol != null
     };
   });
-  const activeMedia = mediaDevices.filter((m) => m.active);
-  const activeTv = activeMedia.find((m) => m.isTv) || activeMedia[0] || null;
+  const activeMedia = mediaDevices.filter((m) => m.playing);
+  const activeTv = activeMedia.find((m) => m.isTv) || null;
+  const activeMusic = activeMedia.find((m) => !m.isTv) || null;
+  const isMusicPlaying = Boolean(activeMusic);
   const gaming = room.gaming && (room.gaming.power || room.gaming.power_sensor || room.gaming.active || room.gaming.game || room.gaming.console) ? (() => {
     const powerSensor = room.gaming.power_sensor || "";
     const activeEntity = room.gaming.active || "";
@@ -117422,8 +117443,9 @@ function evaluateRoom(room, hass, now = Date.now()) {
     insight = gaming.gameName ? `PlayStation spiller ${gaming.gameName}${gaming.locked ? " \xB7 b\xF8rnel\xE5s aktiv" : ""}.` : `PlayStation er aktiv${gaming.watts != null ? ` (${gaming.watts} W)` : ""}${gaming.locked ? " \xB7 b\xF8rnel\xE5s aktiv" : ""}.`;
     insightTone = "active";
   } else if (activeMedia.length) {
-    const m = activeMedia[0];
-    insight = m.title ? `${m.name} afspiller ${m.title}.` : `${m.name} er aktiv.`;
+    const m = activeTv || activeMusic || activeMedia[0];
+    const track2 = m.artist && m.mediaTitle ? `${m.artist} \u2013 ${m.mediaTitle}` : m.title;
+    insight = track2 ? `${m.name} afspiller ${track2}.` : `${m.name} spiller nu.`;
     insightTone = "active";
   } else if (occupied && activeAl) {
     insight = `Tilstedev\xE6relse \xB7 Adaptive Lighting styrer lyset${alBrightness != null ? ` ved ${alBrightness} %` : ""}.`;
@@ -117542,6 +117564,8 @@ function evaluateRoom(room, hass, now = Date.now()) {
     mediaDevices,
     activeMedia,
     activeTv,
+    activeMusic,
+    isMusicPlaying,
     gaming,
     workstation,
     fan,
@@ -117606,7 +117630,7 @@ function inferSceneKind(room) {
   if (ic2.includes("toilet")) return "wc";
   return "living";
 }
-function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat = false, hasWindow = true, fit = "xMidYMid slice" } = {}) {
+function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat = false, hasWindow = true, hasMusicAmbient = true, fit = "xMidYMid slice" } = {}) {
   return `<svg class="diorama-svg" viewBox="0 0 320 148" preserveAspectRatio="${fit}" aria-hidden="true">
     <defs>
       <!-- Soft architectural ceiling wash & floor reflection (replaces harsh spotlight cone) -->
@@ -117696,7 +117720,38 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat =
       <linearGradient id="acg-${uid}" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="var(--ac-flow)" stop-opacity="0.72"/>
         <stop offset="100%" stop-color="var(--ac-flow)" stop-opacity="0"/>
-      </linearGradient>${hasFloorHeat ? `
+      </linearGradient>
+      <radialGradient id="music-aura-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0.46"/>
+        <stop offset="52%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0.14"/>
+        <stop offset="100%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="music-ribbon-${uid}" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0"/>
+        <stop offset="22%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0.78"/>
+        <stop offset="50%" stop-color="#f8e5be" stop-opacity="0.92"/>
+        <stop offset="78%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0.78"/>
+        <stop offset="100%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="music-ribbon2-${uid}" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0"/>
+        <stop offset="28%" stop-color="#93c5fd" stop-opacity="0.48"/>
+        <stop offset="50%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0.65"/>
+        <stop offset="72%" stop-color="#93c5fd" stop-opacity="0.48"/>
+        <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="sonos-bezel-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#6b7385"/>
+        <stop offset="48%" stop-color="#454c5c"/>
+        <stop offset="100%" stop-color="#2b303c"/>
+      </linearGradient>
+      <linearGradient id="sonos-grille-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1c202a"/>
+        <stop offset="100%" stop-color="#0d1017"/>
+      </linearGradient>
+      <filter id="music-blur-${uid}" x="-25%" y="-40%" width="150%" height="180%">
+        <feGaussianBlur stdDeviation="2.4"/>
+      </filter>${hasFloorHeat ? `
       <radialGradient id="fh-pool-${uid}" cx="50%" cy="65%" r="62%">
         <stop offset="0%" stop-color="#e5934c" stop-opacity="0.26"/>
         <stop offset="55%" stop-color="#df8d49" stop-opacity="0.12"/>
@@ -117812,6 +117867,16 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat =
 
     <!-- Room-Specific Furniture & Animated Appliances -->
     ${bodySvg}
+
+    ${hasMusicAmbient ? `
+    <!-- Refined Room-Wide Ambient Music Wave Layer (active ONLY when room audio plays) -->
+    <g class="sc-music-ambient">
+      <ellipse class="sc-ma-aura" cx="160" cy="21" rx="86" ry="13" fill="url(#music-aura-${uid})" filter="url(#music-blur-${uid})"/>
+      <path class="sc-mwave mw1" stroke="url(#music-ribbon-${uid})" d="M78,20 C104,13 130,27 160,20 C190,13 216,27 242,20"/>
+      <path class="sc-mwave mw2" stroke="url(#music-ribbon2-${uid})" d="M86,20 C112,26 134,14 160,20 C186,26 208,14 234,20"/>
+      <circle class="sc-mpulse mp1" cx="106" cy="20" r="4.5" stroke="var(--music-color, #d8b77a)"/>
+      <circle class="sc-mpulse mp2" cx="214" cy="20" r="4.5" stroke="var(--music-color, #d8b77a)"/>
+    </g>` : ""}
 
     <!-- Soft Architectural Ceiling Wash & Floor Glow (refined, non-sci-fi) -->
     <g class="sc-light-fx">
@@ -117980,23 +118045,123 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   } else if (kind === "dining") {
     body = `
-      <!-- Sculpted Pendant + Dining Table & Chairs -->
-      <path d="M142,32 Q160,20 178,32 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
-      <ellipse cx="160" cy="118" rx="68" ry="6.5" fill="url(#ao-${uid})"/>
-      <rect x="102" y="86" width="116" height="7" rx="3" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
-      <line x1="106" y1="87.2" x2="214" y2="87.2" class="sc-spec-line"/>
-      <line x1="114" y1="93" x2="114" y2="116" class="sc-furn-stroke"/>
-      <line x1="206" y1="93" x2="206" y2="116" class="sc-furn-stroke"/>
-      <rect x="118" y="96" width="18" height="18" rx="3.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
-      <rect x="151" y="96" width="18" height="18" rx="3.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
-      <rect x="184" y="96" width="18" height="18" rx="3.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
-      <g class="sc-sound">
-        <rect x="248" y="81" width="16" height="30" rx="4" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
-        <circle cx="256" cy="91" r="3" fill="rgba(255,255,255,0.12)"/>
-        <circle cx="256" cy="102" r="4" fill="rgba(255,255,255,0.10)"/>
-        <path class="sw1" d="M270,90 Q276,96 270,102"/>
-        <path class="sw2" d="M276,85 Q285,96 276,107"/>
+      <!-- Sculpted Pendant Centered Above the Two Lower Middle Shelves -->
+      <line x1="160" y1="14" x2="160" y2="21" class="sc-cord"/>
+      <path d="M145,29 Q160,19 175,29 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <line x1="148" y1="29" x2="172" y2="29" class="sc-spec-line"/>
+
+      <!-- 4 Symmetric Square Wall Shelves: 2 Outer High (32x32) + 2 Inner Low (32x32) -->
+      <g class="sc-dining-shelves">
+        <!-- Outer-Left High Square Shelf -->
+        <rect x="88" y="54" width="32" height="32" rx="1.8" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <rect x="90.2" y="56.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="105" y="56.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="90.2" y="71" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="105" y="71" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="92.5" y="61" width="2.4" height="7.5" rx="0.5" fill="#465066"/>
+        <rect x="95.5" y="62.5" width="2.2" height="6" rx="0.5" fill="#63533d"/>
+        <circle cx="111.4" cy="79.5" r="2.7" fill="#3a4254"/>
+        <line x1="89.5" y1="54.8" x2="118.5" y2="54.8" class="sc-spec-line"/>
+
+        <!-- Inner-Left Low Square Shelf -->
+        <rect x="124" y="64" width="32" height="32" rx="1.8" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <rect x="126.2" y="66.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="141" y="66.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="126.2" y="81" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="141" y="81" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="129" y="71.5" width="7" height="6.8" rx="0.8" fill="#2c3344"/>
+        <rect x="144" y="72" width="2.3" height="6.4" rx="0.5" fill="#5b667c"/>
+        <rect x="147" y="73.5" width="2.2" height="4.9" rx="0.5" fill="#756145"/>
+        <line x1="125.5" y1="64.8" x2="154.5" y2="64.8" class="sc-spec-line"/>
+
+        <!-- Inner-Right Low Square Shelf -->
+        <rect x="160" y="64" width="32" height="32" rx="1.8" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <rect x="162.2" y="66.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="177" y="66.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="162.2" y="81" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="177" y="81" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <circle cx="168.6" cy="74.5" r="2.6" fill="#465066"/>
+        <rect x="180" y="71" width="2.3" height="7.4" rx="0.5" fill="#63533d"/>
+        <rect x="183" y="72.8" width="2.2" height="5.6" rx="0.5" fill="#475569"/>
+        <line x1="161.5" y1="64.8" x2="190.5" y2="64.8" class="sc-spec-line"/>
+
+        <!-- Outer-Right High Square Shelf -->
+        <rect x="196" y="54" width="32" height="32" rx="1.8" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <rect x="198.2" y="56.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="213" y="56.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="198.2" y="71" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="213" y="71" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="200.5" y="62" width="6.5" height="6.5" rx="0.8" fill="#2c3344"/>
+        <rect x="216.5" y="61" width="2.3" height="7.5" rx="0.5" fill="#525d73"/>
+        <rect x="219.4" y="62.5" width="2.2" height="6" rx="0.5" fill="#6e5b41"/>
+        <line x1="197.5" y1="54.8" x2="226.5" y2="54.8" class="sc-spec-line"/>
       </g>
+
+      <!-- Stereo Sonos Play:5 Gen 1 Pair Atop the Two Outer High Square Shelves -->
+      <g class="sc-sonos-pair">
+        <!-- Soft Breathing Acoustic Halos Behind Both Speakers (active ONLY when playing) -->
+        <ellipse class="sc-sonos-aura aL" cx="104" cy="45" rx="28" ry="18" fill="url(#music-aura-${uid})" filter="url(#music-blur-${uid})"/>
+        <ellipse class="sc-sonos-aura aR" cx="212" cy="45" rx="28" ry="18" fill="url(#music-aura-${uid})" filter="url(#music-blur-${uid})"/>
+
+        <!-- Center Stereo Harmonic Soundstage Waves Spanning Between the Pair -->
+        <g class="sc-sonos-stage">
+          <path class="sc-mwave mw1" stroke="url(#music-ribbon-${uid})" d="M120,46 C134,37 146,55 158,46 C170,37 182,55 196,46"/>
+          <path class="sc-mwave mw2" stroke="url(#music-ribbon2-${uid})" d="M122,46 C136,54 147,38 158,46 C169,54 180,38 194,46"/>
+          <g class="sc-meq sc-meq-dining">
+            <rect class="eb b1" x="148" y="42" width="2" height="9" rx="1"/>
+            <rect class="eb b2" x="152.5" y="40" width="2" height="11" rx="1"/>
+            <rect class="eb b3" x="157" y="38" width="2" height="13" rx="1"/>
+            <rect class="eb b4" x="161.5" y="40" width="2" height="11" rx="1"/>
+            <rect class="eb b5" x="166" y="42" width="2" height="9" rx="1"/>
+          </g>
+        </g>
+
+        <!-- Left Sonos Play:5 Gen 1 (x=90.5..117.5, y=38.5..54) -->
+        <g class="sc-sonos-unit left">
+          <rect x="93" y="53" width="22" height="1.4" rx="0.7" fill="#090b10"/>
+          <rect x="90.5" y="38.5" width="27" height="14.8" rx="4.2" fill="url(#sonos-bezel-${uid})" class="sc-arch-stroke"/>
+          <line x1="94" y1="39.4" x2="114" y2="39.4" class="sc-spec-line"/>
+          <rect x="99" y="38.7" width="10" height="1.5" rx="0.7" fill="#181d27"/>
+          <rect x="92.5" y="41" width="23" height="10.4" rx="2.8" fill="url(#sonos-grille-${uid})" stroke="rgba(226,232,240,0.16)" stroke-width="0.55"/>
+          <circle class="sc-sonos-driver" cx="98.2" cy="46.2" r="3.1"/>
+          <circle class="sc-sonos-driver" cx="109.8" cy="46.2" r="3.1"/>
+          <circle class="sc-sonos-tweeter" cx="104" cy="46.2" r="1.5"/>
+          <rect x="101.6" y="50.1" width="4.8" height="0.9" rx="0.45" fill="rgba(226,232,240,0.34)"/>
+          <circle class="sc-sonos-led" cx="104" cy="39.5" r="0.85"/>
+          <!-- Silky Concentric Stereo Ripples Radiating Inward -->
+          <path class="sc-srip r1" d="M119.5,42.5 Q123.5,46 119.5,49.5"/>
+          <path class="sc-srip r2" d="M122.5,39.5 Q128.5,46 122.5,52.5"/>
+          <path class="sc-srip r3" d="M125.5,36.5 Q133.5,46 125.5,55.5"/>
+        </g>
+
+        <!-- Right Sonos Play:5 Gen 1 (x=198.5..225.5, y=38.5..54) -->
+        <g class="sc-sonos-unit right">
+          <rect x="201" y="53" width="22" height="1.4" rx="0.7" fill="#090b10"/>
+          <rect x="198.5" y="38.5" width="27" height="14.8" rx="4.2" fill="url(#sonos-bezel-${uid})" class="sc-arch-stroke"/>
+          <line x1="202" y1="39.4" x2="222" y2="39.4" class="sc-spec-line"/>
+          <rect x="207" y="38.7" width="10" height="1.5" rx="0.7" fill="#181d27"/>
+          <rect x="200.5" y="41" width="23" height="10.4" rx="2.8" fill="url(#sonos-grille-${uid})" stroke="rgba(226,232,240,0.16)" stroke-width="0.55"/>
+          <circle class="sc-sonos-driver" cx="206.2" cy="46.2" r="3.1"/>
+          <circle class="sc-sonos-driver" cx="217.8" cy="46.2" r="3.1"/>
+          <circle class="sc-sonos-tweeter" cx="212" cy="46.2" r="1.5"/>
+          <rect x="209.6" y="50.1" width="4.8" height="0.9" rx="0.45" fill="rgba(226,232,240,0.34)"/>
+          <circle class="sc-sonos-led" cx="212" cy="39.5" r="0.85"/>
+          <!-- Silky Concentric Stereo Ripples Radiating Inward -->
+          <path class="sc-srip r1" d="M196.5,42.5 Q192.5,46 196.5,49.5"/>
+          <path class="sc-srip r2" d="M193.5,39.5 Q187.5,46 193.5,52.5"/>
+          <path class="sc-srip r3" d="M190.5,36.5 Q182.5,46 190.5,55.5"/>
+        </g>
+      </g>
+
+      <!-- Architectural Dining Table & Chairs in Foreground -->
+      <ellipse cx="158" cy="123" rx="62" ry="5.5" fill="url(#ao-${uid})"/>
+      <rect x="106" y="99" width="104" height="5.5" rx="2.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <line x1="110" y1="100.2" x2="206" y2="100.2" class="sc-spec-line"/>
+      <line x1="115" y1="104.5" x2="115" y2="122" class="sc-furn-stroke"/>
+      <line x1="201" y1="104.5" x2="201" y2="122" class="sc-furn-stroke"/>
+      <rect x="120" y="106" width="17" height="15" rx="3" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <rect x="149.5" y="106" width="17" height="15" rx="3" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <rect x="179" y="106" width="17" height="15" rx="3" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
     `;
   } else if (kind === "garage") {
     body = `
@@ -118245,7 +118410,7 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
       <line x1="143" y1="85.5" x2="177" y2="85.5" class="sc-spec-line"/>
     `;
   }
-  return roomFrame(uid, body, { hasAc, hasRad, hasFloorHeat, hasWindow: kind !== "bath" && kind !== "wc", fit });
+  return roomFrame(uid, body, { hasAc, hasRad, hasFloorHeat, hasWindow: kind !== "bath" && kind !== "wc", hasMusicAmbient: kind !== "dining", fit });
 }
 function buildThermalFlowSvg(ev) {
   const acW = ev.ac?.active && Number.isFinite(ev.ac.outputW) ? Math.round(ev.ac.outputW) : 0;
@@ -118730,10 +118895,36 @@ var SHARED_SCENE_CSS = `
 .is-fan .sc-cfan-air.a2 { animation-delay: calc(var(--fan-air-dur) * -0.33); }
 .is-fan .sc-cfan-air.a3 { animation-delay: calc(var(--fan-air-dur) * -0.66); }
 
-/* Sound Waves */
-.sc-sound path { fill: none; stroke: #38bdf8; stroke-width: 1.8; stroke-linecap: round; opacity: 0; }
-.is-media .sc-sound path { opacity: 0.9; animation: scSoundPulse 1.4s ease-out infinite; }
-.is-media .sc-sound .sw2 { animation-delay: -0.5s; }
+/* Refined Music Playing Animations (Stereo Sonos Play:5 Gen 1 + Room-Wide Ambient Soundstage) */
+.sc-sonos-driver { fill: rgba(255, 255, 255, 0.05); stroke: rgba(226, 232, 240, 0.12); stroke-width: 0.6; transition: fill .4s ease, stroke .4s ease; transform-box: fill-box; transform-origin: center; }
+.sc-sonos-tweeter { fill: rgba(255, 255, 255, 0.08); transition: fill .4s ease; }
+.sc-sonos-led { fill: rgba(226, 232, 240, 0.24); transition: fill .4s ease, filter .4s ease; }
+.sc-sonos-aura, .sc-ma-aura { opacity: 0; mix-blend-mode: screen; transition: opacity .65s ease; pointer-events: none; transform-box: fill-box; transform-origin: center; }
+.sc-srip { fill: none; stroke: var(--music-color, #d8b77a); stroke-width: 1.35; stroke-linecap: round; opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+.sc-mwave { fill: none; stroke-width: 1.65; stroke-linecap: round; stroke-dasharray: 42 18; opacity: 0; transition: opacity .6s ease; pointer-events: none; }
+.sc-mwave.mw2 { stroke-width: 1.15; stroke-dasharray: 28 22; }
+.sc-mpulse { fill: none; stroke-width: 1.1; opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+.sc-meq .eb { fill: var(--music-color, #d8b77a); opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; transition: opacity .45s ease; }
+
+.is-music .sc-sonos-led { fill: var(--music-color, #d8b77a); filter: drop-shadow(0 0 4px var(--music-color, #d8b77a)); }
+.is-music .sc-sonos-driver { fill: color-mix(in srgb, var(--music-color, #d8b77a) 18%, #0e131d); stroke: color-mix(in srgb, var(--music-color, #d8b77a) 55%, transparent); animation: scWooferPulse 1.35s ease-in-out infinite; }
+.is-music .sc-sonos-tweeter { fill: color-mix(in srgb, var(--music-color, #d8b77a) 45%, #f8fafc); }
+.is-music .sc-sonos-aura { opacity: 0.85; animation: scMusicBreathe 3.2s ease-in-out infinite; }
+.is-music .sc-sonos-aura.aR { animation-delay: -1.6s; }
+.is-music .sc-ma-aura { opacity: 0.72; animation: scMusicBreathe 3.6s ease-in-out infinite; }
+.is-music .sc-srip { animation: scSonosRipple 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.is-music .sc-srip.r2 { animation-delay: -0.8s; stroke-width: 1.1; }
+.is-music .sc-srip.r3 { animation-delay: -1.6s; stroke-width: 0.85; }
+.is-music .sc-mwave.mw1 { opacity: 0.86; animation: scMusicFlow 3.4s linear infinite, scMusicSway 4.2s ease-in-out infinite; }
+.is-music .sc-mwave.mw2 { opacity: 0.64; animation: scMusicFlowRev 4.4s linear infinite, scMusicSway 5.1s ease-in-out -1.5s infinite; }
+.is-music .sc-mpulse.mp1 { animation: scMusicRing 3.2s cubic-bezier(0.18, 0.88, 0.32, 1) infinite; }
+.is-music .sc-mpulse.mp2 { animation: scMusicRing 3.2s cubic-bezier(0.18, 0.88, 0.32, 1) -1.6s infinite; }
+.is-music .sc-meq .eb { opacity: 0.82; animation: scEqDance 1.2s ease-in-out infinite; }
+.is-music .sc-meq .b1 { animation-duration: 1.15s; animation-delay: -0.15s; }
+.is-music .sc-meq .b2 { animation-duration: 0.92s; animation-delay: -0.55s; }
+.is-music .sc-meq .b3 { animation-duration: 1.28s; animation-delay: -0.30s; }
+.is-music .sc-meq .b4 { animation-duration: 0.98s; animation-delay: -0.75s; }
+.is-music .sc-meq .b5 { animation-duration: 1.22s; animation-delay: -0.45s; }
 
 /* Bathroom Steam */
 .sc-steam path { fill: none; stroke: rgba(148, 163, 184, 0.55); stroke-width: 2; stroke-linecap: round; opacity: 0; }
@@ -118808,7 +118999,36 @@ var SHARED_SCENE_CSS = `
   85% { opacity: 0.45; }
   100% { transform: translateY(10px); stroke-dashoffset: -24; opacity: 0; }
 }
-@keyframes scSoundPulse { 0% { transform: scale(0.85); opacity: 0.9; } 100% { transform: scale(1.22); opacity: 0; } }
+@keyframes scWooferPulse {
+  0%, 100% { transform: scale(1); opacity: 0.82; }
+  45% { transform: scale(1.13); opacity: 1; }
+  75% { transform: scale(0.96); opacity: 0.86; }
+}
+@keyframes scMusicBreathe {
+  0%, 100% { transform: scale(0.92); opacity: 0.52; }
+  50% { transform: scale(1.08); opacity: 0.92; }
+}
+@keyframes scSonosRipple {
+  0% { transform: scale(0.72); opacity: 0; }
+  22% { opacity: 0.85; }
+  100% { transform: scale(1.38); opacity: 0; }
+}
+@keyframes scMusicFlow { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } }
+@keyframes scMusicFlowRev { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 50; } }
+@keyframes scMusicSway {
+  0%, 100% { transform: translateY(-1.2px); }
+  50% { transform: translateY(1.4px); }
+}
+@keyframes scMusicRing {
+  0% { transform: scale(0.45); opacity: 0; }
+  24% { opacity: 0.55; }
+  100% { transform: scale(2.35); opacity: 0; }
+}
+@keyframes scEqDance {
+  0%, 100% { transform: scaleY(0.28); opacity: 0.55; }
+  42% { transform: scaleY(1); opacity: 0.95; }
+  72% { transform: scaleY(0.52); opacity: 0.72; }
+}
 @keyframes scRadarPulse { 0% { transform: scale(0.35); opacity: 0.85; } 100% { transform: scale(1.7); opacity: 0; } }
 @keyframes scTwinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }
 @keyframes scDrift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(16px); } }
@@ -119265,6 +119485,14 @@ h1 {
 }
 .tv-now.hide { display: none; }
 .tv-now .tvdot { width: 5px; height: 5px; border-radius: 50%; flex: 0 0 5px; background: var(--tv-color, var(--cyan)); }
+.tv-now .tveq { display: none; align-items: flex-end; gap: 1.5px; height: 10px; flex: 0 0 auto; }
+.tv-now .tveq i { display: block; width: 2px; height: 100%; border-radius: 1px; background: var(--tv-color, #d8b77a); transform-origin: bottom; animation: scEqDance 1.05s ease-in-out infinite; }
+.tv-now .tveq i:nth-child(1) { animation-duration: 1.05s; animation-delay: -0.1s; }
+.tv-now .tveq i:nth-child(2) { animation-duration: 0.84s; animation-delay: -0.45s; }
+.tv-now .tveq i:nth-child(3) { animation-duration: 1.18s; animation-delay: -0.25s; }
+.tv-now .tveq i:nth-child(4) { animation-duration: 0.92s; animation-delay: -0.65s; }
+.tv-now.is-music-bar .tvdot { display: none; }
+.tv-now.is-music-bar .tveq { display: inline-flex; }
 .tv-now .tvtxt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .nerd-row {
@@ -120606,9 +120834,11 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.style.setProperty("--lrgb", ev.masterRgb.join(","));
   el.style.setProperty("--level", (ev.masterBrightness / 100).toFixed(2));
   const tv = ev.activeTv;
+  const music = ev.activeMusic;
   const showGaming = Boolean(ev.gaming?.on && !tv?.playing);
   const tvColor = showGaming ? "#6366f1" : tv?.appColor || "#38bdf8";
   el.style.setProperty("--tv-color", tvColor);
+  el.style.setProperty("--music-color", music?.appColor || "#d8b77a");
   if (ev.thermal) {
     el.style.setProperty("--rad-power", ev.thermal.radPower.toFixed(2));
     el.style.setProperty("--heat-rgb", ev.thermal.rgb.join(","));
@@ -120641,8 +120871,9 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.classList.toggle("is-ac-heat", Boolean(ev.ac?.active && ev.ac.tone === "heat"));
   el.classList.toggle("is-ac-cool", Boolean(ev.ac?.active && ev.ac.tone === "cool"));
   el.classList.toggle("is-fire", ev.hasFire);
-  el.classList.toggle("is-media", ev.activeMedia.length > 0 || Boolean(ev.gaming?.on));
+  el.classList.toggle("is-media", Boolean(tv || ev.gaming?.on));
   el.classList.toggle("is-tv-playing", Boolean(tv?.playing || ev.gaming?.on));
+  el.classList.toggle("is-music", Boolean(ev.isMusicPlaying));
   el.classList.toggle("is-appliance", ev.activeAppliances.length > 0);
   el.classList.toggle("is-humid", Number.isFinite(ev.humidity) && ev.humidity >= 62);
   el.classList.toggle("is-rain", Boolean(ev.outdoorWeather && ["rainy", "pouring", "lightning-rainy", "snowy-rainy"].includes(ev.outdoorWeather.state)) || Number.isFinite(ev.rainToday) && ev.rainToday > 0.2);
@@ -121163,6 +121394,11 @@ var HaRoomStudioModal = class extends HTMLElement {
     if (ev.activeTv) {
       const tvLbl = ev.activeTv.appName && ev.activeTv.mediaTitle ? `${ev.activeTv.appName}: ${trunc(ev.activeTv.mediaTitle, 20)}` : ev.activeTv.title || ev.activeTv.name;
       hp.push({ k: "tv", cls: "hpill tv", icon: "mdi:television-play", lbl: "TV", text: tvLbl, tvColor: ev.activeTv.appColor });
+    }
+    if (ev.activeMusic) {
+      const m = ev.activeMusic;
+      const mLbl = m.artist && m.mediaTitle ? `${trunc(m.artist, 14)} \xB7 ${trunc(m.mediaTitle, 16)}` : m.title ? trunc(m.title, 22) : m.name;
+      hp.push({ k: "music", cls: "hpill tv", icon: "mdi:music-note", lbl: "Musik", text: mLbl, tvColor: m.appColor });
     }
     if (ev.ac) hp.push({ k: "ac", cls: `hpill ${ev.ac.active ? "heat" : ""}`, icon: "mdi:air-conditioner", lbl: "Varmepumpe", text: ev.ac.active ? `${ev.ac.modeLabel} ${formatTemp(ev.ac.target, 0)}\xB0` : "Standby" });
     if (ev.opt) hp.push({ k: "opt", cls: `hpill ${ev.opt.outputW > 0 || ev.opt.valve > 0 ? "heat" : ""}`, icon: "mdi:radiator", lbl: "Ventil", text: `${ev.opt.valve ?? 0}% \xB7 ${formatWatts(ev.opt.outputW || 0)}` });
@@ -122703,7 +122939,7 @@ var HaRoomStudioCard = class extends HTMLElement {
           </div>
           <div class="foot-icons" data-mtags="${idx}"></div>
         </div>
-        <div class="tv-now hide" data-tvnow="${idx}"><span class="tvdot"></span><span class="tvtxt"></span></div>
+        <div class="tv-now hide" data-tvnow="${idx}"><span class="tvdot"></span><span class="tveq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="tvtxt"></span></div>
         <div class="nerd-row" data-nerd="${idx}"></div>
         <div class="bar-row">
           ${hasLight ? `
@@ -123043,16 +123279,24 @@ var HaRoomStudioCard = class extends HTMLElement {
     if (tvNow) {
       const showGamingNow = Boolean(ev.gaming?.on && !ev.activeTv?.playing);
       if (showGamingNow) {
-        tvNow.classList.remove("hide");
+        tvNow.classList.remove("hide", "is-music-bar");
         tvNow.style.setProperty("--tv-color", "#6366f1");
         tvNow.querySelector(".tvtxt").textContent = ev.gaming.locked ? "PlayStation \xB7 For\xE6ldrel\xE5s" : ev.gaming.gameName ? `PlayStation \xB7 ${ev.gaming.gameName}` : ev.gaming.watts != null ? `PlayStation \xB7 ${ev.gaming.watts} W` : "Gaming aktiv";
       } else if (ev.activeTv) {
-        const tvText = ev.activeTv.appName && ev.activeTv.mediaTitle ? `${ev.activeTv.appName} \xB7 ${ev.activeTv.mediaTitle}` : ev.activeTv.title || `${ev.activeTv.name} aktiv`;
-        tvNow.classList.remove("hide");
+        const tvText = ev.activeTv.appName && ev.activeTv.mediaTitle ? `${ev.activeTv.appName} \xB7 ${ev.activeTv.mediaTitle}` : ev.activeTv.title || `${ev.activeTv.name} spiller`;
+        tvNow.classList.remove("hide", "is-music-bar");
         tvNow.style.setProperty("--tv-color", ev.activeTv.appColor);
         tvNow.querySelector(".tvtxt").textContent = tvText;
+      } else if (ev.activeMusic) {
+        const m = ev.activeMusic;
+        const mText = m.artist && m.mediaTitle ? `${m.artist} \xB7 ${m.mediaTitle}` : m.mediaTitle || m.appName || `${m.name} spiller`;
+        tvNow.classList.remove("hide");
+        tvNow.classList.add("is-music-bar");
+        tvNow.style.setProperty("--tv-color", m.appColor);
+        tvNow.querySelector(".tvtxt").textContent = mText;
       } else {
         tvNow.classList.add("hide");
+        tvNow.classList.remove("is-music-bar");
       }
     }
     const nerdCells = [];

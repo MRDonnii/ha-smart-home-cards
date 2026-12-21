@@ -24,7 +24,7 @@ export function inferSceneKind(room) {
 /**
  * Shared architectural room backdrop (3D recessed walls, reflective floor, soft ambient shadows & volumetric light).
  */
-function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat = false, hasWindow = true, fit = "xMidYMid slice" } = {}) {
+function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat = false, hasWindow = true, hasMusicAmbient = true, fit = "xMidYMid slice" } = {}) {
   return `<svg class="diorama-svg" viewBox="0 0 320 148" preserveAspectRatio="${fit}" aria-hidden="true">
     <defs>
       <!-- Soft architectural ceiling wash & floor reflection (replaces harsh spotlight cone) -->
@@ -114,7 +114,38 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat =
       <linearGradient id="acg-${uid}" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="var(--ac-flow)" stop-opacity="0.72"/>
         <stop offset="100%" stop-color="var(--ac-flow)" stop-opacity="0"/>
-      </linearGradient>${hasFloorHeat ? `
+      </linearGradient>
+      <radialGradient id="music-aura-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0.46"/>
+        <stop offset="52%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0.14"/>
+        <stop offset="100%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="music-ribbon-${uid}" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0"/>
+        <stop offset="22%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0.78"/>
+        <stop offset="50%" stop-color="#f8e5be" stop-opacity="0.92"/>
+        <stop offset="78%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0.78"/>
+        <stop offset="100%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="music-ribbon2-${uid}" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0"/>
+        <stop offset="28%" stop-color="#93c5fd" stop-opacity="0.48"/>
+        <stop offset="50%" stop-color="var(--music-color, #d8b77a)" stop-opacity="0.65"/>
+        <stop offset="72%" stop-color="#93c5fd" stop-opacity="0.48"/>
+        <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="sonos-bezel-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#6b7385"/>
+        <stop offset="48%" stop-color="#454c5c"/>
+        <stop offset="100%" stop-color="#2b303c"/>
+      </linearGradient>
+      <linearGradient id="sonos-grille-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1c202a"/>
+        <stop offset="100%" stop-color="#0d1017"/>
+      </linearGradient>
+      <filter id="music-blur-${uid}" x="-25%" y="-40%" width="150%" height="180%">
+        <feGaussianBlur stdDeviation="2.4"/>
+      </filter>${hasFloorHeat ? `
       <radialGradient id="fh-pool-${uid}" cx="50%" cy="65%" r="62%">
         <stop offset="0%" stop-color="#e5934c" stop-opacity="0.26"/>
         <stop offset="55%" stop-color="#df8d49" stop-opacity="0.12"/>
@@ -230,6 +261,16 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat =
 
     <!-- Room-Specific Furniture & Animated Appliances -->
     ${bodySvg}
+
+    ${hasMusicAmbient ? `
+    <!-- Refined Room-Wide Ambient Music Wave Layer (active ONLY when room audio plays) -->
+    <g class="sc-music-ambient">
+      <ellipse class="sc-ma-aura" cx="160" cy="21" rx="86" ry="13" fill="url(#music-aura-${uid})" filter="url(#music-blur-${uid})"/>
+      <path class="sc-mwave mw1" stroke="url(#music-ribbon-${uid})" d="M78,20 C104,13 130,27 160,20 C190,13 216,27 242,20"/>
+      <path class="sc-mwave mw2" stroke="url(#music-ribbon2-${uid})" d="M86,20 C112,26 134,14 160,20 C186,26 208,14 234,20"/>
+      <circle class="sc-mpulse mp1" cx="106" cy="20" r="4.5" stroke="var(--music-color, #d8b77a)"/>
+      <circle class="sc-mpulse mp2" cx="214" cy="20" r="4.5" stroke="var(--music-color, #d8b77a)"/>
+    </g>` : ""}
 
     <!-- Soft Architectural Ceiling Wash & Floor Glow (refined, non-sci-fi) -->
     <g class="sc-light-fx">
@@ -404,23 +445,123 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   } else if (kind === "dining") {
     body = `
-      <!-- Sculpted Pendant + Dining Table & Chairs -->
-      <path d="M142,32 Q160,20 178,32 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
-      <ellipse cx="160" cy="118" rx="68" ry="6.5" fill="url(#ao-${uid})"/>
-      <rect x="102" y="86" width="116" height="7" rx="3" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
-      <line x1="106" y1="87.2" x2="214" y2="87.2" class="sc-spec-line"/>
-      <line x1="114" y1="93" x2="114" y2="116" class="sc-furn-stroke"/>
-      <line x1="206" y1="93" x2="206" y2="116" class="sc-furn-stroke"/>
-      <rect x="118" y="96" width="18" height="18" rx="3.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
-      <rect x="151" y="96" width="18" height="18" rx="3.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
-      <rect x="184" y="96" width="18" height="18" rx="3.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
-      <g class="sc-sound">
-        <rect x="248" y="81" width="16" height="30" rx="4" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
-        <circle cx="256" cy="91" r="3" fill="rgba(255,255,255,0.12)"/>
-        <circle cx="256" cy="102" r="4" fill="rgba(255,255,255,0.10)"/>
-        <path class="sw1" d="M270,90 Q276,96 270,102"/>
-        <path class="sw2" d="M276,85 Q285,96 276,107"/>
+      <!-- Sculpted Pendant Centered Above the Two Lower Middle Shelves -->
+      <line x1="160" y1="14" x2="160" y2="21" class="sc-cord"/>
+      <path d="M145,29 Q160,19 175,29 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <line x1="148" y1="29" x2="172" y2="29" class="sc-spec-line"/>
+
+      <!-- 4 Symmetric Square Wall Shelves: 2 Outer High (32x32) + 2 Inner Low (32x32) -->
+      <g class="sc-dining-shelves">
+        <!-- Outer-Left High Square Shelf -->
+        <rect x="88" y="54" width="32" height="32" rx="1.8" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <rect x="90.2" y="56.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="105" y="56.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="90.2" y="71" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="105" y="71" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="92.5" y="61" width="2.4" height="7.5" rx="0.5" fill="#465066"/>
+        <rect x="95.5" y="62.5" width="2.2" height="6" rx="0.5" fill="#63533d"/>
+        <circle cx="111.4" cy="79.5" r="2.7" fill="#3a4254"/>
+        <line x1="89.5" y1="54.8" x2="118.5" y2="54.8" class="sc-spec-line"/>
+
+        <!-- Inner-Left Low Square Shelf -->
+        <rect x="124" y="64" width="32" height="32" rx="1.8" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <rect x="126.2" y="66.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="141" y="66.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="126.2" y="81" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="141" y="81" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="129" y="71.5" width="7" height="6.8" rx="0.8" fill="#2c3344"/>
+        <rect x="144" y="72" width="2.3" height="6.4" rx="0.5" fill="#5b667c"/>
+        <rect x="147" y="73.5" width="2.2" height="4.9" rx="0.5" fill="#756145"/>
+        <line x1="125.5" y1="64.8" x2="154.5" y2="64.8" class="sc-spec-line"/>
+
+        <!-- Inner-Right Low Square Shelf -->
+        <rect x="160" y="64" width="32" height="32" rx="1.8" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <rect x="162.2" y="66.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="177" y="66.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="162.2" y="81" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="177" y="81" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <circle cx="168.6" cy="74.5" r="2.6" fill="#465066"/>
+        <rect x="180" y="71" width="2.3" height="7.4" rx="0.5" fill="#63533d"/>
+        <rect x="183" y="72.8" width="2.2" height="5.6" rx="0.5" fill="#475569"/>
+        <line x1="161.5" y1="64.8" x2="190.5" y2="64.8" class="sc-spec-line"/>
+
+        <!-- Outer-Right High Square Shelf -->
+        <rect x="196" y="54" width="32" height="32" rx="1.8" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <rect x="198.2" y="56.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="213" y="56.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="198.2" y="71" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="213" y="71" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
+        <rect x="200.5" y="62" width="6.5" height="6.5" rx="0.8" fill="#2c3344"/>
+        <rect x="216.5" y="61" width="2.3" height="7.5" rx="0.5" fill="#525d73"/>
+        <rect x="219.4" y="62.5" width="2.2" height="6" rx="0.5" fill="#6e5b41"/>
+        <line x1="197.5" y1="54.8" x2="226.5" y2="54.8" class="sc-spec-line"/>
       </g>
+
+      <!-- Stereo Sonos Play:5 Gen 1 Pair Atop the Two Outer High Square Shelves -->
+      <g class="sc-sonos-pair">
+        <!-- Soft Breathing Acoustic Halos Behind Both Speakers (active ONLY when playing) -->
+        <ellipse class="sc-sonos-aura aL" cx="104" cy="45" rx="28" ry="18" fill="url(#music-aura-${uid})" filter="url(#music-blur-${uid})"/>
+        <ellipse class="sc-sonos-aura aR" cx="212" cy="45" rx="28" ry="18" fill="url(#music-aura-${uid})" filter="url(#music-blur-${uid})"/>
+
+        <!-- Center Stereo Harmonic Soundstage Waves Spanning Between the Pair -->
+        <g class="sc-sonos-stage">
+          <path class="sc-mwave mw1" stroke="url(#music-ribbon-${uid})" d="M120,46 C134,37 146,55 158,46 C170,37 182,55 196,46"/>
+          <path class="sc-mwave mw2" stroke="url(#music-ribbon2-${uid})" d="M122,46 C136,54 147,38 158,46 C169,54 180,38 194,46"/>
+          <g class="sc-meq sc-meq-dining">
+            <rect class="eb b1" x="148" y="42" width="2" height="9" rx="1"/>
+            <rect class="eb b2" x="152.5" y="40" width="2" height="11" rx="1"/>
+            <rect class="eb b3" x="157" y="38" width="2" height="13" rx="1"/>
+            <rect class="eb b4" x="161.5" y="40" width="2" height="11" rx="1"/>
+            <rect class="eb b5" x="166" y="42" width="2" height="9" rx="1"/>
+          </g>
+        </g>
+
+        <!-- Left Sonos Play:5 Gen 1 (x=90.5..117.5, y=38.5..54) -->
+        <g class="sc-sonos-unit left">
+          <rect x="93" y="53" width="22" height="1.4" rx="0.7" fill="#090b10"/>
+          <rect x="90.5" y="38.5" width="27" height="14.8" rx="4.2" fill="url(#sonos-bezel-${uid})" class="sc-arch-stroke"/>
+          <line x1="94" y1="39.4" x2="114" y2="39.4" class="sc-spec-line"/>
+          <rect x="99" y="38.7" width="10" height="1.5" rx="0.7" fill="#181d27"/>
+          <rect x="92.5" y="41" width="23" height="10.4" rx="2.8" fill="url(#sonos-grille-${uid})" stroke="rgba(226,232,240,0.16)" stroke-width="0.55"/>
+          <circle class="sc-sonos-driver" cx="98.2" cy="46.2" r="3.1"/>
+          <circle class="sc-sonos-driver" cx="109.8" cy="46.2" r="3.1"/>
+          <circle class="sc-sonos-tweeter" cx="104" cy="46.2" r="1.5"/>
+          <rect x="101.6" y="50.1" width="4.8" height="0.9" rx="0.45" fill="rgba(226,232,240,0.34)"/>
+          <circle class="sc-sonos-led" cx="104" cy="39.5" r="0.85"/>
+          <!-- Silky Concentric Stereo Ripples Radiating Inward -->
+          <path class="sc-srip r1" d="M119.5,42.5 Q123.5,46 119.5,49.5"/>
+          <path class="sc-srip r2" d="M122.5,39.5 Q128.5,46 122.5,52.5"/>
+          <path class="sc-srip r3" d="M125.5,36.5 Q133.5,46 125.5,55.5"/>
+        </g>
+
+        <!-- Right Sonos Play:5 Gen 1 (x=198.5..225.5, y=38.5..54) -->
+        <g class="sc-sonos-unit right">
+          <rect x="201" y="53" width="22" height="1.4" rx="0.7" fill="#090b10"/>
+          <rect x="198.5" y="38.5" width="27" height="14.8" rx="4.2" fill="url(#sonos-bezel-${uid})" class="sc-arch-stroke"/>
+          <line x1="202" y1="39.4" x2="222" y2="39.4" class="sc-spec-line"/>
+          <rect x="207" y="38.7" width="10" height="1.5" rx="0.7" fill="#181d27"/>
+          <rect x="200.5" y="41" width="23" height="10.4" rx="2.8" fill="url(#sonos-grille-${uid})" stroke="rgba(226,232,240,0.16)" stroke-width="0.55"/>
+          <circle class="sc-sonos-driver" cx="206.2" cy="46.2" r="3.1"/>
+          <circle class="sc-sonos-driver" cx="217.8" cy="46.2" r="3.1"/>
+          <circle class="sc-sonos-tweeter" cx="212" cy="46.2" r="1.5"/>
+          <rect x="209.6" y="50.1" width="4.8" height="0.9" rx="0.45" fill="rgba(226,232,240,0.34)"/>
+          <circle class="sc-sonos-led" cx="212" cy="39.5" r="0.85"/>
+          <!-- Silky Concentric Stereo Ripples Radiating Inward -->
+          <path class="sc-srip r1" d="M196.5,42.5 Q192.5,46 196.5,49.5"/>
+          <path class="sc-srip r2" d="M193.5,39.5 Q187.5,46 193.5,52.5"/>
+          <path class="sc-srip r3" d="M190.5,36.5 Q182.5,46 190.5,55.5"/>
+        </g>
+      </g>
+
+      <!-- Architectural Dining Table & Chairs in Foreground -->
+      <ellipse cx="158" cy="123" rx="62" ry="5.5" fill="url(#ao-${uid})"/>
+      <rect x="106" y="99" width="104" height="5.5" rx="2.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <line x1="110" y1="100.2" x2="206" y2="100.2" class="sc-spec-line"/>
+      <line x1="115" y1="104.5" x2="115" y2="122" class="sc-furn-stroke"/>
+      <line x1="201" y1="104.5" x2="201" y2="122" class="sc-furn-stroke"/>
+      <rect x="120" y="106" width="17" height="15" rx="3" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <rect x="149.5" y="106" width="17" height="15" rx="3" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+      <rect x="179" y="106" width="17" height="15" rx="3" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
     `;
   } else if (kind === "garage") {
     body = `
@@ -671,7 +812,7 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   }
 
-  return roomFrame(uid, body, { hasAc, hasRad, hasFloorHeat, hasWindow: kind !== "bath" && kind !== "wc", fit });
+  return roomFrame(uid, body, { hasAc, hasRad, hasFloorHeat, hasWindow: kind !== "bath" && kind !== "wc", hasMusicAmbient: kind !== "dining", fit });
 }
 
 /**

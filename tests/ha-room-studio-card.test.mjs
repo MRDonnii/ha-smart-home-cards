@@ -332,4 +332,49 @@ const bedSvg = buildRoomDioramaSvg(bedCfg, "fan1");
 assert.ok(bedSvg.includes("sc-cfan-blades"));
 assert.ok(bedSvg.includes("sc-cfan-air"));
 
+// Music playback state: paused/idle/on speakers must NOT count as playing or running
+const diningCfg = {
+  name: "Dining",
+  icon: "mdi:table-chair",
+  media: [{ entity: "media_player.dining_speaker", name: "Dining Speaker" }],
+};
+const diningPaused = evaluateRoom(diningCfg, {
+  states: {
+    "media_player.dining_speaker": {
+      state: "paused",
+      attributes: { device_class: "speaker", media_title: "Track One", media_artist: "Artist A", volume_level: 0.35 },
+    },
+  },
+}, now);
+assert.equal(diningPaused.activeMedia.length, 0);
+assert.equal(diningPaused.activeTv, null);
+assert.equal(diningPaused.activeMusic, null);
+assert.equal(diningPaused.isMusicPlaying, false);
+assert.equal(diningPaused.isRunning, false);
+assert.equal(diningPaused.mediaDevices.length, 1);
+
+const diningPlaying = evaluateRoom(diningCfg, {
+  states: {
+    "media_player.dining_speaker": {
+      state: "playing",
+      attributes: { device_class: "speaker", media_title: "Track One", media_artist: "Artist A", volume_level: 0.35 },
+    },
+  },
+}, now);
+assert.equal(diningPlaying.activeMedia.length, 1);
+assert.equal(diningPlaying.activeTv, null);
+assert.equal(diningPlaying.activeMusic.mediaTitle, "Track One");
+assert.equal(diningPlaying.isMusicPlaying, true);
+assert.equal(diningPlaying.isRunning, true);
+
+// Dining diorama: 4 square shelves + stereo speaker pair + refined music wave layer in other rooms
+const diningSvg = buildRoomDioramaSvg(diningCfg, "din1");
+assert.ok(diningSvg.includes("sc-dining-shelves"));
+assert.ok(diningSvg.includes("sc-sonos-unit left"));
+assert.ok(diningSvg.includes("sc-sonos-unit right"));
+assert.ok(diningSvg.includes("sc-sonos-stage"));
+assert.ok(!diningSvg.includes("sc-music-ambient"));
+const bathMusicSvg = buildRoomDioramaSvg({ name: "Bath", icon: "mdi:shower-head" }, "bm1");
+assert.ok(bathMusicSvg.includes("sc-music-ambient"));
+
 console.log("ha-room-studio-card v4 architectural studio tests passed");

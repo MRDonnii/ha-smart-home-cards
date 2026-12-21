@@ -80,9 +80,11 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.style.setProperty("--lrgb", ev.masterRgb.join(","));
   el.style.setProperty("--level", (ev.masterBrightness / 100).toFixed(2));
   const tv = ev.activeTv;
+  const music = ev.activeMusic;
   const showGaming = Boolean(ev.gaming?.on && !tv?.playing);
   const tvColor = showGaming ? "#6366f1" : (tv?.appColor || "#38bdf8");
   el.style.setProperty("--tv-color", tvColor);
+  el.style.setProperty("--music-color", music?.appColor || "#d8b77a");
   if (ev.thermal) {
     el.style.setProperty("--rad-power", ev.thermal.radPower.toFixed(2));
     el.style.setProperty("--heat-rgb", ev.thermal.rgb.join(","));
@@ -115,8 +117,9 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.classList.toggle("is-ac-heat", Boolean(ev.ac?.active && ev.ac.tone === "heat"));
   el.classList.toggle("is-ac-cool", Boolean(ev.ac?.active && ev.ac.tone === "cool"));
   el.classList.toggle("is-fire", ev.hasFire);
-  el.classList.toggle("is-media", ev.activeMedia.length > 0 || Boolean(ev.gaming?.on));
+  el.classList.toggle("is-media", Boolean(tv || ev.gaming?.on));
   el.classList.toggle("is-tv-playing", Boolean(tv?.playing || ev.gaming?.on));
+  el.classList.toggle("is-music", Boolean(ev.isMusicPlaying));
   el.classList.toggle("is-appliance", ev.activeAppliances.length > 0);
   el.classList.toggle("is-humid", Number.isFinite(ev.humidity) && ev.humidity >= 62);
   el.classList.toggle("is-rain", Boolean(ev.outdoorWeather && ["rainy", "pouring", "lightning-rainy", "snowy-rainy"].includes(ev.outdoorWeather.state)) || (Number.isFinite(ev.rainToday) && ev.rainToday > 0.2));
@@ -646,6 +649,13 @@ class HaRoomStudioModal extends HTMLElement {
         ? `${ev.activeTv.appName}: ${trunc(ev.activeTv.mediaTitle, 20)}`
         : (ev.activeTv.title || ev.activeTv.name);
       hp.push({ k: "tv", cls: "hpill tv", icon: "mdi:television-play", lbl: "TV", text: tvLbl, tvColor: ev.activeTv.appColor });
+    }
+    if (ev.activeMusic) {
+      const m = ev.activeMusic;
+      const mLbl = m.artist && m.mediaTitle
+        ? `${trunc(m.artist, 14)} · ${trunc(m.mediaTitle, 16)}`
+        : (m.title ? trunc(m.title, 22) : m.name);
+      hp.push({ k: "music", cls: "hpill tv", icon: "mdi:music-note", lbl: "Musik", text: mLbl, tvColor: m.appColor });
     }
     if (ev.ac) hp.push({ k: "ac", cls: `hpill ${ev.ac.active ? "heat" : ""}`, icon: "mdi:air-conditioner", lbl: "Varmepumpe", text: ev.ac.active ? `${ev.ac.modeLabel} ${formatTemp(ev.ac.target, 0)}°` : "Standby" });
     if (ev.opt) hp.push({ k: "opt", cls: `hpill ${ev.opt.outputW > 0 || ev.opt.valve > 0 ? "heat" : ""}`, icon: "mdi:radiator", lbl: "Ventil", text: `${ev.opt.valve ?? 0}% · ${formatWatts(ev.opt.outputW || 0)}` });
@@ -2164,7 +2174,7 @@ class HaRoomStudioCard extends HTMLElement {
           </div>
           <div class="foot-icons" data-mtags="${idx}"></div>
         </div>
-        <div class="tv-now hide" data-tvnow="${idx}"><span class="tvdot"></span><span class="tvtxt"></span></div>
+        <div class="tv-now hide" data-tvnow="${idx}"><span class="tvdot"></span><span class="tveq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="tvtxt"></span></div>
         <div class="nerd-row" data-nerd="${idx}"></div>
         <div class="bar-row">
           ${hasLight ? `
@@ -2505,12 +2515,12 @@ class HaRoomStudioCard extends HTMLElement {
       });
     }
 
-    // Live Now Playing TV Strip (shows exact App + Title on card when playing!)
+    // Live Now Playing Strip (Gaming, TV, or actively playing Music — never paused!)
     const tvNow = card.querySelector(`[data-tvnow="${idx}"]`);
     if (tvNow) {
       const showGamingNow = Boolean(ev.gaming?.on && !ev.activeTv?.playing);
       if (showGamingNow) {
-        tvNow.classList.remove("hide");
+        tvNow.classList.remove("hide", "is-music-bar");
         tvNow.style.setProperty("--tv-color", "#6366f1");
         tvNow.querySelector(".tvtxt").textContent = ev.gaming.locked
           ? "PlayStation · Forældrelås"
@@ -2519,12 +2529,22 @@ class HaRoomStudioCard extends HTMLElement {
       } else if (ev.activeTv) {
         const tvText = ev.activeTv.appName && ev.activeTv.mediaTitle
           ? `${ev.activeTv.appName} · ${ev.activeTv.mediaTitle}`
-          : (ev.activeTv.title || `${ev.activeTv.name} aktiv`);
-        tvNow.classList.remove("hide");
+          : (ev.activeTv.title || `${ev.activeTv.name} spiller`);
+        tvNow.classList.remove("hide", "is-music-bar");
         tvNow.style.setProperty("--tv-color", ev.activeTv.appColor);
         tvNow.querySelector(".tvtxt").textContent = tvText;
+      } else if (ev.activeMusic) {
+        const m = ev.activeMusic;
+        const mText = m.artist && m.mediaTitle
+          ? `${m.artist} · ${m.mediaTitle}`
+          : (m.mediaTitle || m.appName || `${m.name} spiller`);
+        tvNow.classList.remove("hide");
+        tvNow.classList.add("is-music-bar");
+        tvNow.style.setProperty("--tv-color", m.appColor);
+        tvNow.querySelector(".tvtxt").textContent = mText;
       } else {
         tvNow.classList.add("hide");
+        tvNow.classList.remove("is-music-bar");
       }
     }
 

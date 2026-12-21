@@ -211,10 +211,36 @@ const SHARED_SCENE_CSS = `
 .is-fan .sc-cfan-air.a2 { animation-delay: calc(var(--fan-air-dur) * -0.33); }
 .is-fan .sc-cfan-air.a3 { animation-delay: calc(var(--fan-air-dur) * -0.66); }
 
-/* Sound Waves */
-.sc-sound path { fill: none; stroke: #38bdf8; stroke-width: 1.8; stroke-linecap: round; opacity: 0; }
-.is-media .sc-sound path { opacity: 0.9; animation: scSoundPulse 1.4s ease-out infinite; }
-.is-media .sc-sound .sw2 { animation-delay: -0.5s; }
+/* Refined Music Playing Animations (Stereo Sonos Play:5 Gen 1 + Room-Wide Ambient Soundstage) */
+.sc-sonos-driver { fill: rgba(255, 255, 255, 0.05); stroke: rgba(226, 232, 240, 0.12); stroke-width: 0.6; transition: fill .4s ease, stroke .4s ease; transform-box: fill-box; transform-origin: center; }
+.sc-sonos-tweeter { fill: rgba(255, 255, 255, 0.08); transition: fill .4s ease; }
+.sc-sonos-led { fill: rgba(226, 232, 240, 0.24); transition: fill .4s ease, filter .4s ease; }
+.sc-sonos-aura, .sc-ma-aura { opacity: 0; mix-blend-mode: screen; transition: opacity .65s ease; pointer-events: none; transform-box: fill-box; transform-origin: center; }
+.sc-srip { fill: none; stroke: var(--music-color, #d8b77a); stroke-width: 1.35; stroke-linecap: round; opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+.sc-mwave { fill: none; stroke-width: 1.65; stroke-linecap: round; stroke-dasharray: 42 18; opacity: 0; transition: opacity .6s ease; pointer-events: none; }
+.sc-mwave.mw2 { stroke-width: 1.15; stroke-dasharray: 28 22; }
+.sc-mpulse { fill: none; stroke-width: 1.1; opacity: 0; transform-box: fill-box; transform-origin: center; pointer-events: none; }
+.sc-meq .eb { fill: var(--music-color, #d8b77a); opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; transition: opacity .45s ease; }
+
+.is-music .sc-sonos-led { fill: var(--music-color, #d8b77a); filter: drop-shadow(0 0 4px var(--music-color, #d8b77a)); }
+.is-music .sc-sonos-driver { fill: color-mix(in srgb, var(--music-color, #d8b77a) 18%, #0e131d); stroke: color-mix(in srgb, var(--music-color, #d8b77a) 55%, transparent); animation: scWooferPulse 1.35s ease-in-out infinite; }
+.is-music .sc-sonos-tweeter { fill: color-mix(in srgb, var(--music-color, #d8b77a) 45%, #f8fafc); }
+.is-music .sc-sonos-aura { opacity: 0.85; animation: scMusicBreathe 3.2s ease-in-out infinite; }
+.is-music .sc-sonos-aura.aR { animation-delay: -1.6s; }
+.is-music .sc-ma-aura { opacity: 0.72; animation: scMusicBreathe 3.6s ease-in-out infinite; }
+.is-music .sc-srip { animation: scSonosRipple 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.is-music .sc-srip.r2 { animation-delay: -0.8s; stroke-width: 1.1; }
+.is-music .sc-srip.r3 { animation-delay: -1.6s; stroke-width: 0.85; }
+.is-music .sc-mwave.mw1 { opacity: 0.86; animation: scMusicFlow 3.4s linear infinite, scMusicSway 4.2s ease-in-out infinite; }
+.is-music .sc-mwave.mw2 { opacity: 0.64; animation: scMusicFlowRev 4.4s linear infinite, scMusicSway 5.1s ease-in-out -1.5s infinite; }
+.is-music .sc-mpulse.mp1 { animation: scMusicRing 3.2s cubic-bezier(0.18, 0.88, 0.32, 1) infinite; }
+.is-music .sc-mpulse.mp2 { animation: scMusicRing 3.2s cubic-bezier(0.18, 0.88, 0.32, 1) -1.6s infinite; }
+.is-music .sc-meq .eb { opacity: 0.82; animation: scEqDance 1.2s ease-in-out infinite; }
+.is-music .sc-meq .b1 { animation-duration: 1.15s; animation-delay: -0.15s; }
+.is-music .sc-meq .b2 { animation-duration: 0.92s; animation-delay: -0.55s; }
+.is-music .sc-meq .b3 { animation-duration: 1.28s; animation-delay: -0.30s; }
+.is-music .sc-meq .b4 { animation-duration: 0.98s; animation-delay: -0.75s; }
+.is-music .sc-meq .b5 { animation-duration: 1.22s; animation-delay: -0.45s; }
 
 /* Bathroom Steam */
 .sc-steam path { fill: none; stroke: rgba(148, 163, 184, 0.55); stroke-width: 2; stroke-linecap: round; opacity: 0; }
@@ -289,7 +315,36 @@ const SHARED_SCENE_CSS = `
   85% { opacity: 0.45; }
   100% { transform: translateY(10px); stroke-dashoffset: -24; opacity: 0; }
 }
-@keyframes scSoundPulse { 0% { transform: scale(0.85); opacity: 0.9; } 100% { transform: scale(1.22); opacity: 0; } }
+@keyframes scWooferPulse {
+  0%, 100% { transform: scale(1); opacity: 0.82; }
+  45% { transform: scale(1.13); opacity: 1; }
+  75% { transform: scale(0.96); opacity: 0.86; }
+}
+@keyframes scMusicBreathe {
+  0%, 100% { transform: scale(0.92); opacity: 0.52; }
+  50% { transform: scale(1.08); opacity: 0.92; }
+}
+@keyframes scSonosRipple {
+  0% { transform: scale(0.72); opacity: 0; }
+  22% { opacity: 0.85; }
+  100% { transform: scale(1.38); opacity: 0; }
+}
+@keyframes scMusicFlow { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } }
+@keyframes scMusicFlowRev { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 50; } }
+@keyframes scMusicSway {
+  0%, 100% { transform: translateY(-1.2px); }
+  50% { transform: translateY(1.4px); }
+}
+@keyframes scMusicRing {
+  0% { transform: scale(0.45); opacity: 0; }
+  24% { opacity: 0.55; }
+  100% { transform: scale(2.35); opacity: 0; }
+}
+@keyframes scEqDance {
+  0%, 100% { transform: scaleY(0.28); opacity: 0.55; }
+  42% { transform: scaleY(1); opacity: 0.95; }
+  72% { transform: scaleY(0.52); opacity: 0.72; }
+}
 @keyframes scRadarPulse { 0% { transform: scale(0.35); opacity: 0.85; } 100% { transform: scale(1.7); opacity: 0; } }
 @keyframes scTwinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }
 @keyframes scDrift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(16px); } }
@@ -747,6 +802,14 @@ h1 {
 }
 .tv-now.hide { display: none; }
 .tv-now .tvdot { width: 5px; height: 5px; border-radius: 50%; flex: 0 0 5px; background: var(--tv-color, var(--cyan)); }
+.tv-now .tveq { display: none; align-items: flex-end; gap: 1.5px; height: 10px; flex: 0 0 auto; }
+.tv-now .tveq i { display: block; width: 2px; height: 100%; border-radius: 1px; background: var(--tv-color, #d8b77a); transform-origin: bottom; animation: scEqDance 1.05s ease-in-out infinite; }
+.tv-now .tveq i:nth-child(1) { animation-duration: 1.05s; animation-delay: -0.1s; }
+.tv-now .tveq i:nth-child(2) { animation-duration: 0.84s; animation-delay: -0.45s; }
+.tv-now .tveq i:nth-child(3) { animation-duration: 1.18s; animation-delay: -0.25s; }
+.tv-now .tveq i:nth-child(4) { animation-duration: 0.92s; animation-delay: -0.65s; }
+.tv-now.is-music-bar .tvdot { display: none; }
+.tv-now.is-music-bar .tveq { display: inline-flex; }
 .tv-now .tvtxt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .nerd-row {
