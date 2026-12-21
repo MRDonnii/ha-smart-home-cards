@@ -99,6 +99,23 @@ const SHARED_SCENE_CSS = `
 .sc-panthella-dome { stroke: rgba(255, 255, 255, 0.16); stroke-width: 0.9; transition: fill .45s ease, stroke .45s ease, filter .45s ease; }
 .sc-panthella-under { fill: rgba(226, 232, 240, 0.12); transition: fill .45s ease, filter .45s ease; }
 .sc-pendant-bulb { fill: rgba(226, 232, 240, 0.16); transition: fill .45s ease, filter .45s ease; }
+.sc-ph5-cord { stroke: rgba(226, 232, 240, 0.34); stroke-width: 0.9; }
+.sc-ph5-shade { fill: #dfe6f0; stroke: rgba(15, 23, 42, 0.42); stroke-width: 0.5; transition: fill .45s ease, filter .45s ease; }
+.sc-ph5-shade.upper { fill: #eef2f7; }
+.sc-ph5-shade.main { fill: #f4f7fb; }
+.sc-ph5-shade.mid { fill: #e4eaf3; }
+.sc-ph5-shade.bot { fill: #d6dfec; }
+.sc-ph5-slot { fill: rgba(15, 23, 42, 0.48); transition: fill .45s ease, filter .45s ease; }
+.is-pendant-lit .sc-ph5-shade.main, .is-pendant-lit .sc-ph5-shade.mid {
+  fill: color-mix(in srgb, #ffffff 88%, rgb(var(--z-pendant-rgb, var(--lrgb))));
+}
+.is-pendant-lit .sc-ph5-slot {
+  fill: color-mix(in srgb, rgb(var(--z-pendant-rgb, var(--lrgb))) 78%, #ffffff);
+  filter: drop-shadow(0 0 4px rgb(var(--z-pendant-rgb, var(--lrgb))));
+}
+.is-pendant-lit .sc-ph5 {
+  filter: drop-shadow(0 2px 5px rgba(var(--z-pendant-rgb, var(--lrgb)), 0.28));
+}
 
 .is-accent-lit .sc-zone-accent { opacity: calc(0.48 + var(--z-accent, 0.5) * 0.52); }
 .is-accent-lit .sc-desk-cone { opacity: calc(0.46 + var(--z-accent, 0.5) * 0.54); }

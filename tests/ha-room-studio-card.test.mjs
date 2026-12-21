@@ -514,6 +514,7 @@ assert.ok(diningZonesEv.zones.accent > 0);
 assert.deepEqual(diningZonesEv.zoneRgb.pendant, [255, 160, 60]);
 assert.deepEqual(diningZonesEv.zoneRgb.accent, [150, 60, 255]);
 assert.ok(diningSvg.includes("sc-dining-pendants"));
+assert.ok(diningSvg.includes("sc-ph5-pair"));
 assert.ok(diningSvg.includes("sc-mini-panthella"));
 
 // Garage diorama also includes compact network patch rack & robot vacuum station

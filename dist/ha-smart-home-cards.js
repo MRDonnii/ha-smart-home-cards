@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.538 */
+/* MRDonnii Smart Home Cards v0.5.539 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -118578,18 +118578,6 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   } else if (kind === "dining") {
     body = `
-      <!-- Twin Sculpted Dining Table Pendants (bound to pendant zone) -->
-      <g class="sc-dining-pendants">
-        ${[136, 180].map((px) => `
-        <g class="sc-pendant">
-          <polygon class="sc-pendant-cone" points="${px - 8},31 ${px + 8},31 ${px + 25},100 ${px - 25},100" fill="url(#pendantcone-${uid})"/>
-          <line x1="${px}" y1="0" x2="${px}" y2="23" class="sc-cord"/>
-          <path d="M${px - 10},31 Q${px},21 ${px + 10},31 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
-          <line x1="${px - 8}" y1="31" x2="${px + 8}" y2="31" class="sc-spec-line"/>
-          <ellipse class="sc-pendant-bulb" cx="${px}" cy="31.5" rx="5.2" ry="1.5"/>
-        </g>`).join("")}
-      </g>
-
       <!-- 4 Symmetric Square Wall Shelves: 2 Outer High (32x32) + 2 Inner Low (32x32) -->
       <g class="sc-dining-shelves">
         <!-- Outer-Left High Square Shelf -->
@@ -118607,10 +118595,10 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
         <rect x="124" y="64" width="32" height="32" rx="1.8" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
         <!-- Lille Panthella Standing Between the Two Sonos Speakers, Slightly to the Left -->
         <g class="sc-accent-lamp sc-panthella sc-mini-panthella">
-          <circle class="sc-zone-accent" cx="140" cy="56" r="19" fill="url(#accentglow-${uid})"/>
-          <path d="M136.5,64 Q139.2,62.8 139.5,58.5 L140.5,58.5 Q140.8,62.8 143.5,64 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
-          <path class="sc-panthella-dome" d="M133.5,58.5 Q133.5,51.2 140,51.2 Q146.5,51.2 146.5,58.5 Z" fill="url(#matHi-${uid})"/>
-          <ellipse class="sc-panthella-under" cx="140" cy="58.8" rx="5.4" ry="1.1"/>
+          <circle class="sc-zone-accent" cx="146" cy="56" r="19" fill="url(#accentglow-${uid})"/>
+          <path d="M142.5,64 Q145.2,62.8 145.5,58.5 L146.5,58.5 Q146.8,62.8 149.5,64 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+          <path class="sc-panthella-dome" d="M139.5,58.5 Q139.5,51.2 146,51.2 Q152.5,51.2 152.5,58.5 Z" fill="url(#matHi-${uid})"/>
+          <ellipse class="sc-panthella-under" cx="146" cy="58.8" rx="5.4" ry="1.1"/>
         </g>
         <rect x="126.2" y="66.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
         <rect x="141" y="66.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
@@ -118709,6 +118697,32 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
       <rect x="120" y="106" width="17" height="15" rx="3" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
       <rect x="149.5" y="106" width="17" height="15" rx="3" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
       <rect x="179" y="106" width="17" height="15" rx="3" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+
+      <!-- Twin White Louis Poulsen PH 5 Pendants Hanging Low Over the Dining Table -->
+      <g class="sc-dining-pendants sc-ph5-pair">
+        ${[132, 184].map((px) => `
+        <g class="sc-pendant sc-ph5">
+          <!-- Downward Light Cone & Soft Tabletop Spill -->
+          <polygon class="sc-pendant-cone" points="${px - 10},78 ${px + 10},78 ${px + 25},101 ${px - 25},101" fill="url(#pendantcone-${uid})"/>
+          <ellipse class="sc-pendant-cone" cx="${px}" cy="100" rx="21" ry="3.2" fill="url(#pendantcone-${uid})"/>
+          <!-- White Fabric Suspension Cord -->
+          <line x1="${px}" y1="0" x2="${px}" y2="65.5" class="sc-ph5-cord"/>
+          <!-- Iconic PH 5 Multi-Tier White Layered Shades -->
+          <!-- 1. Top Trumpet Collar -->
+          <path class="sc-ph5-shade top" d="M${px - 1.8},65.2 L${px + 1.8},65.2 L${px + 4.4},69.4 L${px - 4.4},69.4 Z"/>
+          <!-- 2. Upper Curved Crown -->
+          <path class="sc-ph5-shade upper" d="M${px - 6.2},69.4 Q${px},67.6 ${px + 6.2},69.4 L${px + 10.6},72.8 L${px - 10.6},72.8 Z"/>
+          <!-- 3. Signature Wide Aerodynamic Main Shade -->
+          <path class="sc-ph5-shade main" d="M${px - 13.6},74.8 Q${px},70.6 ${px + 13.6},74.8 Q${px + 12.6},76.8 ${px + 9.4},76.8 L${px - 9.4},76.8 Q${px - 12.6},76.8 ${px - 13.6},74.8 Z"/>
+          <!-- 4. Recessed Inner PH 5 Glow Slot Between Tiers -->
+          <rect class="sc-ph5-slot" x="${px - 8.6}" y="76.3" width="17.2" height="1.5" rx="0.7"/>
+          <!-- 5. Middle Flared Reflector Shade -->
+          <path class="sc-ph5-shade mid" d="M${px - 8.2},77.4 L${px + 8.2},77.4 L${px + 6.6},79.4 L${px - 6.6},79.4 Z"/>
+          <!-- 6. Lower Diffuser Bowl & Glowing Bottom Rim -->
+          <ellipse class="sc-pendant-bulb" cx="${px}" cy="79.9" rx="5.4" ry="1.3"/>
+          <path class="sc-ph5-shade bot" d="M${px - 4.4},79.6 L${px + 4.4},79.6 Q${px},81.5 ${px - 4.4},79.6 Z"/>
+        </g>`).join("")}
+      </g>
     `;
   } else if (kind === "garage") {
     body = `
@@ -119495,6 +119509,23 @@ var SHARED_SCENE_CSS = `
 .sc-panthella-dome { stroke: rgba(255, 255, 255, 0.16); stroke-width: 0.9; transition: fill .45s ease, stroke .45s ease, filter .45s ease; }
 .sc-panthella-under { fill: rgba(226, 232, 240, 0.12); transition: fill .45s ease, filter .45s ease; }
 .sc-pendant-bulb { fill: rgba(226, 232, 240, 0.16); transition: fill .45s ease, filter .45s ease; }
+.sc-ph5-cord { stroke: rgba(226, 232, 240, 0.34); stroke-width: 0.9; }
+.sc-ph5-shade { fill: #dfe6f0; stroke: rgba(15, 23, 42, 0.42); stroke-width: 0.5; transition: fill .45s ease, filter .45s ease; }
+.sc-ph5-shade.upper { fill: #eef2f7; }
+.sc-ph5-shade.main { fill: #f4f7fb; }
+.sc-ph5-shade.mid { fill: #e4eaf3; }
+.sc-ph5-shade.bot { fill: #d6dfec; }
+.sc-ph5-slot { fill: rgba(15, 23, 42, 0.48); transition: fill .45s ease, filter .45s ease; }
+.is-pendant-lit .sc-ph5-shade.main, .is-pendant-lit .sc-ph5-shade.mid {
+  fill: color-mix(in srgb, #ffffff 88%, rgb(var(--z-pendant-rgb, var(--lrgb))));
+}
+.is-pendant-lit .sc-ph5-slot {
+  fill: color-mix(in srgb, rgb(var(--z-pendant-rgb, var(--lrgb))) 78%, #ffffff);
+  filter: drop-shadow(0 0 4px rgb(var(--z-pendant-rgb, var(--lrgb))));
+}
+.is-pendant-lit .sc-ph5 {
+  filter: drop-shadow(0 2px 5px rgba(var(--z-pendant-rgb, var(--lrgb)), 0.28));
+}
 
 .is-accent-lit .sc-zone-accent { opacity: calc(0.48 + var(--z-accent, 0.5) * 0.52); }
 .is-accent-lit .sc-desk-cone { opacity: calc(0.46 + var(--z-accent, 0.5) * 0.54); }
