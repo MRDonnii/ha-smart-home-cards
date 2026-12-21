@@ -288,11 +288,42 @@ const SHARED_SCENE_CSS = `
 .sc-rack-led.l3 { fill: #34d399; animation-duration: 1.25s; animation-delay: -1.1s; }
 .sc-rack-led.l4 { fill: #fbbf24; animation-duration: 2.6s; animation-delay: -0.3s; }
 
-/* Bathroom Steam, Corner Spa Water & Rain Shower */
+/* Bathroom Steam, Corner Spa Water, Mirror Up/Down Sconces & Rain Shower */
+.sc-mirror-plain { stroke: rgba(255, 255, 255, 0.22); stroke-width: 1.15; }
+.sc-sconce-up, .sc-sconce-dn, .sc-sconce-halo {
+  opacity: 0;
+  mix-blend-mode: screen;
+  transform-box: fill-box;
+  transition: opacity .55s ease, transform .65s cubic-bezier(.16, 1, .3, 1);
+  pointer-events: none;
+}
+.sc-sconce-up { transform-origin: 50% 100%; transform: scaleY(0.35); }
+.sc-sconce-dn { transform-origin: 50% 0%; transform: scaleY(0.35); }
+.sc-sconce-bulb { fill: rgba(226, 232, 240, 0.16); transition: fill .45s ease, filter .45s ease; }
+.is-mirror-lit .sc-sconce-up, .is-mirror-lit .sc-sconce-dn {
+  opacity: calc(0.46 + var(--z-mirror, 0.5) * 0.54);
+  transform: scaleY(calc(0.72 + var(--z-mirror, 0.5) * 0.30));
+}
+.is-mirror-lit .sc-sconce-up.core, .is-mirror-lit .sc-sconce-dn.core {
+  opacity: calc(0.38 + var(--z-mirror, 0.5) * 0.52);
+}
+.is-mirror-lit .sc-sconce-halo {
+  opacity: calc(0.35 + var(--z-mirror, 0.5) * 0.55);
+}
+.is-mirror-lit .sc-sconce-bulb {
+  fill: color-mix(in srgb, rgb(var(--z-mirror-rgb, var(--lrgb))) 74%, #ffffff);
+  filter: drop-shadow(0 0 calc(2.5px + var(--z-mirror, 0.5) * 4px) rgb(var(--z-mirror-rgb, var(--lrgb))));
+}
 .sc-spa-water { fill: rgba(21, 133, 171, 0.52); stroke: rgba(125, 211, 252, 0.42); stroke-width: 0.65; transition: fill .5s ease; }
 .sc-spa-jet { fill: none; stroke: rgba(186, 230, 253, 0.36); stroke-width: 0.7; animation: scPoolShimmer 4.2s ease-in-out infinite; }
 .sc-spa-jet.j2 { animation-delay: -1.6s; }
 .sc-spa-light { mix-blend-mode: screen; pointer-events: none; }
+.is-strip-lit .sc-spa .sc-spa-light { opacity: calc(0.36 + var(--z-strip, 0.5) * 0.64); }
+.is-strip-lit .sc-spa .sc-ledstrip {
+  opacity: calc(0.45 + var(--z-strip, 0.5) * 0.55);
+  stroke: rgb(var(--z-strip-rgb, var(--lrgb)));
+  filter: drop-shadow(0 0 7px rgb(var(--z-strip-rgb, var(--lrgb))));
+}
 .sc-shower-rain line { stroke: rgba(125, 211, 252, 0.58); stroke-width: 0.9; stroke-linecap: round; stroke-dasharray: 4 7; opacity: 0; transition: opacity .6s ease; }
 .is-humid .sc-shower-rain line { opacity: 0.72; animation: scDashFlow 0.95s linear infinite; }
 .is-humid .sc-shower-rain .sr2 { animation-delay: -0.25s; }

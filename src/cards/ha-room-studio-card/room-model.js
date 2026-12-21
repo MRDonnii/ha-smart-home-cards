@@ -503,17 +503,35 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     masterRgb = [r, g, b];
   }
 
-  // Per-zone brightness for zone-reactive diorama lighting
+  // Per-zone brightness & RGB color for zone-reactive diorama lighting
   const zones = { ceiling: 0, accent: 0, underbed: 0, mirror: 0, strip: 0 };
+  const zoneRgbAccum = {};
   if (individualLights.length) {
     for (const l of individualLights) {
       if (!l.on) continue;
       const lvl = clamp(l.pct / 100, 0.12, 1);
       zones[l.zone] = Math.max(zones[l.zone] || 0, lvl);
+      if (!zoneRgbAccum[l.zone]) zoneRgbAccum[l.zone] = [0, 0, 0, 0];
+      zoneRgbAccum[l.zone][0] += l.rgb[0];
+      zoneRgbAccum[l.zone][1] += l.rgb[1];
+      zoneRgbAccum[l.zone][2] += l.rgb[2];
+      zoneRgbAccum[l.zone][3] += 1;
     }
   } else if (anyLightOn) {
     zones.ceiling = clamp(masterBrightness / 100, 0.2, 1);
   }
+  const avgZoneRgb = (key) => {
+    const acc = zoneRgbAccum[key];
+    if (!acc || !acc[3]) return masterRgb;
+    return [Math.round(acc[0] / acc[3]), Math.round(acc[1] / acc[3]), Math.round(acc[2] / acc[3])];
+  };
+  const zoneRgb = {
+    ceiling: avgZoneRgb("ceiling"),
+    accent: avgZoneRgb("accent"),
+    underbed: avgZoneRgb("underbed"),
+    mirror: avgZoneRgb("mirror"),
+    strip: avgZoneRgb("strip"),
+  };
 
   // Thermal profile for live radiator waves, AC flow speed & Varmekort overlay
   const valvePct = opt?.valve ?? (isHeating ? 40 : 0);
@@ -1228,6 +1246,7 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     masterBrightness,
     masterRgb,
     zones,
+    zoneRgb,
     thermal,
     occupied,
     presenceAgo,

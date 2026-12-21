@@ -24,7 +24,7 @@ export function inferSceneKind(room) {
 /**
  * Shared architectural room backdrop (3D recessed walls, reflective floor, soft ambient shadows & volumetric light).
  */
-function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat = false, hasWindow = true, hasMusicAmbient = true, fit = "xMidYMid slice" } = {}) {
+function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat = false, hasWindow = true, hasMusicAmbient = true, hasBathLights = false, fit = "xMidYMid slice" } = {}) {
   return `<svg class="diorama-svg" viewBox="0 0 320 148" preserveAspectRatio="${fit}" aria-hidden="true">
     <defs>
       <!-- Soft architectural ceiling wash & floor reflection (replaces harsh spotlight cone) -->
@@ -170,7 +170,29 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat =
       </radialGradient>
       <filter id="fh-blur-${uid}" x="-18%" y="-30%" width="136%" height="160%">
         <feGaussianBlur stdDeviation="2.6"/>
-      </filter>` : ""}
+      </filter>` : ""}${hasBathLights ? `
+      <linearGradient id="sconce-up-${uid}" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.92"/>
+        <stop offset="30%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.48"/>
+        <stop offset="72%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="sconce-dn-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.92"/>
+        <stop offset="30%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.48"/>
+        <stop offset="72%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0"/>
+      </linearGradient>
+      <radialGradient id="sconce-halo-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.54"/>
+        <stop offset="52%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="spaglow-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0.62"/>
+        <stop offset="55%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0"/>
+      </radialGradient>` : ""}
       <linearGradient id="fadebot-${uid}" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#0f1219" stop-opacity="0"/>
         <stop offset="100%" stop-color="#0f1219" stop-opacity="0.72"/>
@@ -1083,8 +1105,8 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
         <!-- Subtle Spa Hydro-Jet Ripples -->
         <ellipse class="sc-spa-jet j1" cx="44" cy="87.8" rx="6" ry="1.4"/>
         <ellipse class="sc-spa-jet j2" cx="68" cy="87.2" rx="7" ry="1.5"/>
-        <!-- Soft Bath-Tub Light Glow + Under-Rim LED Strip (light.badekar -> --z-strip) -->
-        <ellipse class="sc-spa-light sc-zone-strip" cx="58" cy="88" rx="34" ry="11" fill="url(#accentglow-${uid})"/>
+        <!-- Soft Bath-Tub Light Glow + Under-Rim LED Strip (strip zone -> --z-strip & --z-strip-rgb) -->
+        <ellipse class="sc-spa-light sc-zone-strip" cx="58" cy="88" rx="34" ry="11" fill="url(#spaglow-${uid})"/>
         <path class="sc-ledstrip sc-zone-strip" d="M23,112.5 L90,112.5" fill="none"/>
         <!-- Front Apron Specular Highlight -->
         <path d="M24,95.5 Q62,96.5 93,92.5" fill="none" class="sc-spec-line"/>
@@ -1095,11 +1117,24 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
         </g>
       </g>
 
-      <!-- Backlit Architectural Mirror, Basin & Floating Vanity (Center-Left) -->
+      <!-- Architectural Mirror Flanked by Twin Up/Down Wall Sconces, Basin & Floating Vanity (Center-Left) -->
       <g class="sc-vanity">
-        <rect x="115" y="29" width="70" height="44" rx="11" class="sc-zone-mirror" fill="url(#accentglow-${uid})"/>
-        <rect x="119" y="33" width="62" height="36" rx="8.5" fill="url(#glass-${uid})" class="sc-mirror"/>
-        <polygon points="122,34.5 152,34.5 137,68 122,68" fill="url(#glare-${uid})"/>
+        <!-- Left & Right Up/Down Wall Sconces (mirror zone -> --z-mirror & --z-mirror-rgb) -->
+        ${[114, 186].map((cx, i) => `
+        <g class="sc-sconce ${i === 0 ? "left" : "right"}">
+          <ellipse class="sc-sconce-halo" cx="${cx}" cy="51" rx="14" ry="26" fill="url(#sconce-halo-${uid})"/>
+          <polygon class="sc-sconce-up" points="${cx - 2.4},45.2 ${cx + 2.4},45.2 ${cx + 12.5},14.5 ${cx - 12.5},14.5" fill="url(#sconce-up-${uid})"/>
+          <polygon class="sc-sconce-up core" points="${cx - 1.5},45.2 ${cx + 1.5},45.2 ${cx + 6.2},20.5 ${cx - 6.2},20.5" fill="url(#sconce-up-${uid})"/>
+          <polygon class="sc-sconce-dn" points="${cx - 2.4},56.8 ${cx + 2.4},56.8 ${cx + 12.5},84 ${cx - 12.5},84" fill="url(#sconce-dn-${uid})"/>
+          <polygon class="sc-sconce-dn core" points="${cx - 1.5},56.8 ${cx + 1.5},56.8 ${cx + 6.2},78.5 ${cx - 6.2},78.5" fill="url(#sconce-dn-${uid})"/>
+          <rect x="${cx - 2.7}" y="45" width="5.4" height="12" rx="1.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+          <line x1="${cx - 2.1}" y1="51" x2="${cx + 2.1}" y2="51" stroke="rgba(226,232,240,0.22)" stroke-width="0.65"/>
+          <ellipse class="sc-sconce-bulb top" cx="${cx}" cy="45.2" rx="2.2" ry="0.95"/>
+          <ellipse class="sc-sconce-bulb bot" cx="${cx}" cy="56.8" rx="2.2" ry="0.95"/>
+        </g>`).join("")}
+        <!-- Unlit Clean Architectural Mirror -->
+        <rect x="124" y="33" width="52" height="36" rx="6.5" fill="url(#glass-${uid})" class="sc-mirror-plain"/>
+        <polygon points="126.5,34.5 151,34.5 138,67.5 126.5,67.5" fill="url(#glare-${uid})"/>
         <!-- Chrome Basin Faucet & Countertop Sink -->
         <path d="M150,79 L150,73.5 Q150,71.5 153,71.5 L155,71.5" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-linecap="round"/>
         <rect x="137" y="77.5" width="26" height="3.2" rx="1.5" fill="#cbd5e1" opacity="0.82"/>
@@ -1192,7 +1227,7 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   }
 
-  return roomFrame(uid, body, { hasAc, hasRad, hasFloorHeat, hasWindow: kind !== "bath" && kind !== "wc", hasMusicAmbient: kind !== "dining" && kind !== "living", fit });
+  return roomFrame(uid, body, { hasAc, hasRad, hasFloorHeat, hasWindow: kind !== "bath" && kind !== "wc", hasMusicAmbient: kind !== "dining" && kind !== "living", hasBathLights: kind === "bath", fit });
 }
 
 /**

@@ -97,6 +97,14 @@ function applySceneClasses(el, ev, hass, env = null) {
     el.style.setProperty("--z-underbed", (ev.zones.underbed || 0).toFixed(2));
     el.style.setProperty("--z-strip", (ev.zones.strip || 0).toFixed(2));
     el.style.setProperty("--z-mirror", (ev.zones.mirror || 0).toFixed(2));
+    el.classList.toggle("is-mirror-lit", (ev.zones.mirror || 0) > 0);
+    el.classList.toggle("is-strip-lit", (ev.zones.strip || 0) > 0);
+  }
+  if (ev.zoneRgb) {
+    el.style.setProperty("--z-mirror-rgb", ev.zoneRgb.mirror.join(","));
+    el.style.setProperty("--z-strip-rgb", ev.zoneRgb.strip.join(","));
+    el.style.setProperty("--z-accent-rgb", ev.zoneRgb.accent.join(","));
+    el.style.setProperty("--z-underbed-rgb", ev.zoneRgb.underbed.join(","));
   }
   if (env) {
     el.classList.toggle("env-night", env.phase === "night");
@@ -1970,7 +1978,11 @@ class HaRoomStudioModal extends HTMLElement {
       // Zone-reactive live preview directly on the top Diorama stage while dragging!
       this._el.heroStage.classList.add("is-lit");
       if (zone === "ceiling") this._el.heroStage.style.setProperty("--level", (pct / 100).toFixed(2));
-      else this._el.heroStage.style.setProperty(`--z-${zone}`, (pct / 100).toFixed(2));
+      else {
+        this._el.heroStage.style.setProperty(`--z-${zone}`, (pct / 100).toFixed(2));
+        if (zone === "mirror") this._el.heroStage.classList.add("is-mirror-lit");
+        if (zone === "strip") this._el.heroStage.classList.add("is-strip-lit");
+      }
     };
     const onUp = (ev) => {
       cleanup();

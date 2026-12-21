@@ -379,6 +379,32 @@ assert.ok(bathMusicSvg.includes("sc-music-ambient"));
 assert.ok(bathMusicSvg.includes("sc-spa"));
 assert.ok(bathMusicSvg.includes("sc-toilet"));
 assert.ok(bathMusicSvg.includes("sc-shower"));
+assert.ok(bathMusicSvg.includes("sc-sconce left"));
+assert.ok(bathMusicSvg.includes("sc-sconce right"));
+assert.ok(bathMusicSvg.includes("sc-sconce-up"));
+assert.ok(bathMusicSvg.includes("sc-sconce-dn"));
+assert.ok(bathMusicSvg.includes("sc-mirror-plain"));
+assert.ok(!bathMusicSvg.includes("class=\"sc-mirror\""));
+
+// Per-zone RGB color tracking: mirror sconces & spa tub retain their own live RGB independent of ceiling lights
+const bathZonesEv = evaluateRoom({
+  name: "Bath",
+  icon: "mdi:shower-head",
+  lights: [
+    { entity: "light.bath_ceiling", name: "Ceiling" },
+    { entity: "light.bath_mirror", name: "Spejl" },
+    { entity: "light.bath_tub", name: "Badekar" },
+  ],
+}, {
+  states: {
+    "light.bath_ceiling": { state: "on", attributes: { brightness: 200, color_temp_kelvin: 2700 } },
+    "light.bath_mirror": { state: "on", attributes: { brightness: 10, rgb_color: [150, 60, 255] } },
+    "light.bath_tub": { state: "on", attributes: { brightness: 20, rgb_color: [60, 180, 255] } },
+  },
+}, now);
+assert.ok(bathZonesEv.zones.mirror > 0);
+assert.deepEqual(bathZonesEv.zoneRgb.mirror, [150, 60, 255]);
+assert.deepEqual(bathZonesEv.zoneRgb.strip, [60, 180, 255]);
 
 // Living room diorama: Martin Logan Vista electrostatic speakers flanking TV
 const livingMusicSvg = buildRoomDioramaSvg(livingCfg, "ml1");
