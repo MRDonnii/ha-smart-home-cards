@@ -178,6 +178,89 @@ assert.match(speakers, /data-group="media_player.office"[^>]*aria-label="Fjern f
 assert.match(speakers, /data-group="media_player.garden" disabled/);
 assert.match(speakers, /data-transfer="media_player.garden"/);
 assert.doesNotMatch(speakers, /data-transfer="media_player.office"/, "a grouped speaker already plays the music");
+// A group shows the volume of each speaker (mute, slider, − and +, value) plus the whole group on top.
+const grp = { volume: 0.3, muted: false, players: [
+  { entity_id: "media_player.kitchen", name: "Kitchen", icon: "speaker", available: true, volume: 0.4, muted: false },
+  { entity_id: "media_player.office", name: "Office <2>", icon: "speaker", available: true, volume: 0.2, muted: true },
+  { entity_id: "media_player.porch", name: "Porch", icon: "speaker", available: false, volume: 0, muted: false }
+] };
+const gv = views.groupVolHtml(grp);
+assert.match(gv, /Hele gruppen/);
+assert.match(gv, /data-gvol[^>]*style="--p:30%"/);
+assert.match(gv, /data-vstep="@group" data-by="-5"/);
+assert.match(gv, /data-gmute/);
+for (const id of ["media_player.kitchen", "media_player.office"]) {
+  assert.match(gv, new RegExp(`data-vol="${id}"`));
+  assert.match(gv, new RegExp(`data-mute="${id}"`));
+  assert.match(gv, new RegExp(`data-vstep="${id}" data-by="-5"`));
+  assert.match(gv, new RegExp(`data-vstep="${id}" data-by="5"`));
+}
+assert.match(gv, /data-volv="media_player.kitchen">40</);
+assert.match(gv, /Office &lt;2&gt;/);
+assert.doesNotMatch(gv, /data-vol="media_player.porch"/, "a speaker that is off gets no slider");
+assert.match(gv, /Ikke tilgængelig/);
+assert.doesNotMatch(views.groupVolHtml(grp, { all: false }), /data-gvol/);
+assert.equal(views.groupVolHtml(null), "");
+// The full player and the bar: the main slider is the group's, the speakers follow below or in a popover.
+const npBase = { title: "Song", playing: true, volume: 0.3, muted: false, repeat: "off", speakerLabel: "Kitchen +2", position: 0, duration: 100 };
+const fpGroup = views.fullPlayerHtml({ ...npBase, group: grp });
+assert.match(fpGroup, /data-gvol/);
+assert.doesNotMatch(fpGroup, /data-npvol/);
+assert.match(fpGroup, /data-vol="media_player.office"/);
+assert.match(fpGroup, /Lydstyrke pr. højttaler/);
+assert.doesNotMatch(views.fullPlayerHtml(npBase), /data-gvol|data-vol=/);
+assert.match(views.barHtml({ ...npBase, group: grp }), /data-volmenu/);
+assert.doesNotMatch(views.barHtml(npBase), /data-volmenu/);
+// The speakers panel: the group's speakers are in the "Styrer nu" box, the rest keep their own line.
+const grpSpeakers = views.speakersPanel(ctx, { active: "media_player.kitchen", group: grp, canTransfer: true, players: [
+  { ...grp.players[0], canGroup: true, status: "Spiller", groupedWithActive: true },
+  { ...grp.players[1], canGroup: true, status: "Klar", groupedWithActive: true },
+  { entity_id: "media_player.garden", name: "Garden", icon: "speaker", available: true, volume: 0.2, canGroup: true, status: "Klar" }
+] });
+assert.equal(grpSpeakers.match(/data-vol="media_player.office"/g).length, 1, "a grouped speaker has one slider");
+assert.match(grpSpeakers, /data-vol="media_player.garden"/);
+assert.match(grpSpeakers, /data-vstep="media_player.garden"/);
+
+// Card logic: the group's members, the leader, steps that add up and the group slider without mass_queue.
+const svc = [];
+const states = {
+  "media_player.kitchen": { state: "playing", attributes: { friendly_name: "Kitchen", volume_level: 0.4, is_volume_muted: false, group_members: ["media_player.kitchen", "media_player.office"], supported_features: 524288 } },
+  "media_player.office": { state: "playing", attributes: { friendly_name: "Office", volume_level: 0.2, is_volume_muted: true, group_members: [], supported_features: 524288 } },
+  "media_player.garden": { state: "idle", attributes: { friendly_name: "Garden", volume_level: 0.5, group_members: [] } }
+};
+const card = new Card();
+card.setConfig({ entities: Object.keys(states) });
+card._hass = { states, services: {}, callService: async (domain, service, data) => { svc.push([domain, service, data]); } };
+card.api = { hasMassQueue: false };
+card._svc = async (fn) => { await fn(); return true; };
+card._active = "media_player.kitchen";
+let g = card._groupVol();
+assert.deepEqual(g.players.map((p) => p.entity_id), ["media_player.kitchen", "media_player.office"]);
+assert.equal(g.leader, "media_player.kitchen");
+assert.ok(Math.abs(g.volume - 0.3) < 1e-9);
+assert.equal(g.muted, false);
+card._active = "media_player.office";
+g = card._groupVol();
+assert.deepEqual(g.players.map((p) => p.entity_id), ["media_player.office", "media_player.kitchen"], "a member sees the group it plays in");
+assert.equal(g.leader, "media_player.kitchen");
+card._active = "media_player.garden";
+assert.equal(card._groupVol(), null, "a speaker on its own has no group volume");
+card._active = "media_player.kitchen";
+card._stepVolume("media_player.office", 5);
+card._stepVolume("media_player.office", 5);
+assert.deepEqual(svc.map((c) => c[2].volume_level), [0.25, 0.3], "quick taps on + add up");
+svc.length = 0;
+await card._setGroupVolume(60);
+assert.deepEqual(svc.map((c) => [c[1], c[2].entity_id, c[2].volume_level]), [["volume_set", "media_player.kitchen", 0.8], ["volume_set", "media_player.office", 0.4]], "the group slider keeps the balance");
+svc.length = 0;
+card.api = { hasMassQueue: true, call: async (...args) => svc.push(args) };
+card._active = "media_player.office";
+await card._setGroupVolume(50);
+assert.deepEqual(svc[0].slice(0, 3), ["mass_queue", "set_group_volume", { entity: "media_player.kitchen", volume_level: 50 }], "mass_queue sets the group on its leader");
+svc.length = 0;
+await card._muteGroup();
+assert.deepEqual(svc.map((c) => [c[1], c[2].entity_id, c[2].is_volume_muted]), [["volume_mute", "media_player.office", true], ["volume_mute", "media_player.kitchen", true]]);
+
 assert.equal(views.fmtTime(3725), "1:02:05");
 assert.equal(views.esc('<a href="x">'), "&lt;a href=&quot;x&quot;&gt;");
 

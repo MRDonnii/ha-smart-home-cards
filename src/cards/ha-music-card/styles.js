@@ -323,6 +323,31 @@ div.art .ic, span.art .ic { width: 42%; height: 42%; }
 .sp-move { margin: 8px 0 0 54px; font-size: 12.5px; padding: 6px 12px; }
 .sp-badge { font-size: 11px; font-weight: 700; color: var(--mc-dim); border: 1px solid rgba(255,255,255,.2); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; }
 
+/* Volume lines (mute, slider, − and +, value) and the volume of each speaker in a group */
+.vl { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1; }
+.vl .rng { flex: 1; min-width: 60px; }
+.vl .mini-btn { width: 30px; height: 30px; flex: none; }
+.vl .mini-btn .ic { width: 19px; height: 19px; }
+.touch .vl .mini-btn { width: 38px; height: 38px; }
+.vl-v { min-width: 28px; text-align: right; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--mc-dim); flex: none; }
+.gv { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; }
+.gv-h { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mc-dim); padding: 2px 4px 0; }
+.gv-row { padding: 7px 8px 3px 10px; border-radius: 10px; background: rgba(255,255,255,.05); }
+.gv-all { background: rgba(var(--mc-accent-rgb), .16); }
+.gv-nm { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; min-width: 0; }
+.gv-nm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gv-nm .ic { width: 16px; height: 16px; flex: none; color: var(--mc-accent); }
+.gv-off { font-size: 12.5px; color: var(--mc-faint); padding: 6px 0 6px 24px; }
+.menu.vol-menu { width: 340px; min-width: 0; max-width: calc(100% - 16px); padding: 8px 10px 10px; }
+.layer.sheetlike .menu.vol-menu { width: auto; max-width: none; padding: 10px 12px max(14px, env(safe-area-inset-bottom, 0px)); }
+.vol.grouped { width: 176px; }
+.medium .vol.grouped { width: 132px; }
+.vol-each .ic { width: 20px; height: 20px; }
+.fp .gv { padding-top: 0; }
+.fp .gv-row { background: rgba(0,0,0,.22); }
+.fp .gv .mini-btn, .fp .vl-v, .fp .gv-h { color: rgba(255,255,255,.75); }
+.fp.grouped .fp-art { max-width: min(100%, max(150px, calc(var(--mc-height, 800px) - 450px - var(--gv-n, 0) * 62px))); }
+
 /* Sliders */
 .rng { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; background: transparent; cursor: pointer; margin: 0; --p: 0%; touch-action: none; }
 .rng::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--mc-text) var(--p), rgba(255,255,255,.22) var(--p)); }

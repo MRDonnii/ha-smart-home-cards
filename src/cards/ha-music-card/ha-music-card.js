@@ -9,12 +9,12 @@ import { icon, ICONS } from "./icons.js";
 import { MusicApi, fixImageUrl, mediaTypeFromUri } from "./api.js";
 import {
   esc, fmtTime, homeView, libraryView, libraryItems, searchView, detailView, queuePanel, speakersPanel,
-  barHtml, miniHtml, fullPlayerHtml, menuHtml, LIB_TYPES, artistNames
+  barHtml, miniHtml, fullPlayerHtml, menuHtml, groupVolHtml, volIconName, LIB_TYPES, artistNames
 } from "./views.js";
 import { sampleColor, tone } from "./color.js";
 import { withEntry } from "../../shared/entry-auto.js"; // entry animation on every view entry (Claude AI, 2026-12-05)
 
-const VERSION = "0.1.6";
+const VERSION = "0.1.7";
 const GROUPING = 524288;
 const PAGE = 50;
 const RECENT_KEY = "ha-music-card:recent-searches";
@@ -27,6 +27,7 @@ const store = {
 };
 
 const VOL_STEP = 5; // % per tap on − and +
+const GROUP_KEY = "@group"; // volume key of the whole group (the others are entity ids)
 
 class HaMusicCard extends HTMLElement {
   constructor() {
@@ -47,6 +48,7 @@ class HaMusicCard extends HTMLElement {
     this._favOverride = new Map();
     this._mode = "wide";
     this._dragging = null;
+    this._volPending = new Map(); // key -> { value, until }: what was just asked for, shown until the speaker reports it
     this._timers = new Set();
     this._visible = true;
     this._built = false;
@@ -266,9 +268,33 @@ class HaMusicCard extends HTMLElement {
     const active = this._player(this._active);
     const ids = new Set(active.members.filter((m) => m !== this._active));
     for (const id of this._playerIds()) {
-      if (id !== this._active && this._player(id).members.includes(this._active)) ids.add(id);
+      const p = this._player(id);
+      if (id === this._active || !p.members.includes(this._active)) continue;
+      ids.add(id);
+      // The active speaker plays along on another's group: the other speakers in that group are in it too.
+      if (!p.isGroup) for (const m of p.members) if (m !== this._active) ids.add(m);
     }
     return [...ids];
+  }
+
+  // The speaker that leads the active speaker's group (the active one itself when it leads or plays alone).
+  _groupLeader() {
+    const id = this._active;
+    if (this._player(id).members.some((m) => m !== id)) return id;
+    return this._playerIds().find((pid) => pid !== id && !this._player(pid).isGroup && this._player(pid).members.includes(id)) || id;
+  }
+
+  // The active speaker's group for the volume controls: every speaker in it (the active one first) and the group
+  // volume (the average of the speakers that are on, as Music Assistant shows it). Null when it plays alone.
+  _groupVol() {
+    const id = this._active;
+    if (!id) return null;
+    const players = [id, ...this._groupMembers().filter((m) => !this._player(m).isGroup)].map((m) => this._player(m));
+    if (players.length < 2) return null;
+    const on = players.filter((p) => p.available);
+    const volume = on.length ? on.reduce((n, p) => n + p.volume, 0) / on.length : 0;
+    return { volume, muted: on.length > 0 && on.every((p) => p.muted), players, leader: this._groupLeader(),
+      key: players.map((p) => `${p.entity_id}:${p.available ? 1 : 0}:${p.name}`).join("|") };
   }
 
   // ---------- Now playing ----------
@@ -288,6 +314,7 @@ class HaMusicCard extends HTMLElement {
     if (duration) position = Math.min(position, duration);
     const live = Boolean(title) && (item?.media_type === "radio" || (!duration && playing));
     const members = this._groupMembers();
+    const group = this._groupVol();
     const name = this._playerName(id || "");
     const uri = item?.uri || a.media_content_id || "";
     const favorite = this._favOverride.has(uri) ? this._favOverride.get(uri) : Boolean(item?.favorite);
@@ -298,7 +325,7 @@ class HaMusicCard extends HTMLElement {
       entity: id, playerName: name, title, artist: a.media_artist || artistNames(item), album: a.media_album_name || item?.album?.name || "",
       item: item ? { ...item, image, image_large: imageLarge } : (title ? { media_type: "track", image, image_large: imageLarge } : null),
       image, imageLarge, playing, state: s?.state, duration, position: Math.max(0, position), live, shuffle: Boolean(a.shuffle), repeat: a.repeat || "off",
-      volume: Number(a.volume_level) || 0, muted: Boolean(a.is_volume_muted), favorite, uri,
+      volume: group ? group.volume : Number(a.volume_level) || 0, muted: group ? group.muted : Boolean(a.is_volume_muted), favorite, uri, group,
       canFav: Boolean(uri) && (this.api.hasMassQueue || Boolean(this._favButton(id))), groupCount: members.length,
       speakerLabel: id ? `${name}${members.length ? ` +${members.length}` : ""}` : "Vælg højttaler", panel: this._panel
     };
@@ -314,12 +341,13 @@ class HaMusicCard extends HTMLElement {
   _renderNowPlaying(force = false) {
     if (!this._built || !this._hass) return;
     const np = this._np();
-    const sig = JSON.stringify([np.entity, np.title, np.artist, np.image, np.playing, np.shuffle, np.repeat, np.muted, np.live, np.favorite, np.speakerLabel,
-      np.panel, np.canFav, Math.round(np.duration), this._mode, Math.round(np.volume * 100)]);
-    if (force || sig !== this._npSig) {
-      const volChanged = !force && this._npSig && JSON.parse(this._npSig)[15] !== Math.round(np.volume * 100);
-      const onlyVol = volChanged && this._npSig && JSON.stringify(JSON.parse(this._npSig).slice(0, 15)) === JSON.stringify(JSON.parse(sig).slice(0, 15));
-      this._npSig = sig;
+    const base = JSON.stringify([np.entity, np.title, np.artist, np.image, np.playing, np.shuffle, np.repeat, np.muted, np.live, np.favorite, np.speakerLabel,
+      np.panel, np.canFav, Math.round(np.duration), this._mode, np.group?.key || ""]);
+    const vol = Math.round(np.volume * 100);
+    if (force || base !== this._npBase || vol !== this._npVol) {
+      const onlyVol = !force && base === this._npBase;
+      this._npBase = base;
+      this._npVol = vol;
       if (onlyVol) { this._syncRanges(np); }
       else {
         this.$.shell.classList.toggle("idle-np", !np.title);
@@ -345,7 +373,36 @@ class HaMusicCard extends HTMLElement {
     for (const el of root.querySelectorAll("[data-pos]")) el.textContent = np.live ? "" : fmtTime(np.position);
     for (const el of root.querySelectorAll(".fp [data-dur]")) el.textContent = `-${fmtTime(Math.max(0, np.duration - np.position))}`;
     for (const el of root.querySelectorAll("[data-miniprog]")) el.style.width = `${np.duration ? Math.min(100, (np.position / np.duration) * 100) : 0}%`;
-    for (const el of root.querySelectorAll("[data-npvol]")) { if (this._dragging !== el) { el.value = Math.round(np.volume * 100); setP(el); } }
+    this._syncVolumes(root);
+  }
+
+  // Volume shown for a speaker (entity id) or the whole group (GROUP_KEY): what was just asked for until the speaker
+  // reports it (quick taps on − and + add up, a slider does not jump back), else what Home Assistant says.
+  _shownVol(key, g = this._groupVol()) {
+    const actual = Math.round(((key === GROUP_KEY ? g?.volume : this._player(key).volume) || 0) * 100);
+    const pend = this._volPending.get(key);
+    if (pend && Date.now() < pend.until && pend.value !== actual) return pend.value;
+    if (pend) this._volPending.delete(key);
+    return actual;
+  }
+
+  // Volume sliders, numbers and mute icons are kept in place (a slider that is being dragged is left alone).
+  _syncVolumes(root = this.shadowRoot) {
+    if (!root || !this._hass || !this._active) return;
+    const g = this._groupVol();
+    const val = (key) => this._shownVol(key, g);
+    const set = (el, v) => { if (this._dragging === el) return; if (Number(el.value) !== v) el.value = v; setP(el); };
+    for (const el of root.querySelectorAll("[data-npvol]")) set(el, val(this._active));
+    for (const el of root.querySelectorAll("[data-gvol]")) set(el, val(GROUP_KEY));
+    for (const el of root.querySelectorAll("[data-vol]")) set(el, val(el.dataset.vol));
+    for (const el of root.querySelectorAll("[data-volv]")) {
+      if (this._dragging && el.closest(".vl")?.contains(this._dragging)) continue;
+      const t = String(val(el.dataset.volv));
+      if (el.textContent !== t) el.textContent = t;
+    }
+    const setIcon = (el, name) => { if (el.dataset.ic !== name) { el.dataset.ic = name; el.innerHTML = icon(name); } };
+    for (const el of root.querySelectorAll("[data-mute]")) { const p = this._player(el.dataset.mute); setIcon(el, volIconName(p.volume, p.muted)); }
+    if (g) for (const el of root.querySelectorAll("[data-gmute]")) setIcon(el, volIconName(g.volume, g.muted));
   }
 
   _syncTicker() {
@@ -406,6 +463,8 @@ class HaMusicCard extends HTMLElement {
     if (trackKey !== this._trackKey) { this._trackKey = trackKey; this._refreshQueue(); }
     this._renderNowPlaying();
     this._renderPanels();
+    this._refreshVolMenu();
+    this._syncVolumes();
     if (this._mode === "narrow") this._renderTopChip();
   }
 
@@ -815,10 +874,8 @@ class HaMusicCard extends HTMLElement {
     const players = this._playerIds().map((id) => this._player(id));
     const members = new Set(this._groupMembers());
     for (const p of players) p.groupedWithActive = members.has(p.entity_id) || p.entity_id === this._active && members.size > 0;
-    const grouped = players.filter((p) => p.groupedWithActive);
-    const groupVolume = grouped.length ? grouped.reduce((n, p) => n + p.volume, 0) / grouped.length : 0;
     const np = this._np();
-    return speakersPanel(ctx, { players, active: this._active, groupVolume, canTransfer: Boolean(np.title) && ["playing", "paused"].includes(np.state) });
+    return speakersPanel(ctx, { players, active: this._active, group: np.group, canTransfer: Boolean(np.title) && ["playing", "paused"].includes(np.state) });
   }
 
   _renderPanel(force) {
@@ -841,6 +898,7 @@ class HaMusicCard extends HTMLElement {
     keepScroll(this, () => { pb.innerHTML = body; });
     pb.scrollTop = top;
     this._syncAllRanges(pb);
+    this._syncVolumes(pb);
   }
 
   _togglePanel(kind) {
@@ -907,6 +965,7 @@ class HaMusicCard extends HTMLElement {
     const sb = sh.querySelector(".sheet-body");
     sb.scrollTop = top;
     this._syncAllRanges(sb);
+    this._syncVolumes(sb);
   }
 
   _syncAllRanges(root) { for (const el of root.querySelectorAll(".rng")) setP(el); }
@@ -951,9 +1010,15 @@ class HaMusicCard extends HTMLElement {
     if (item.album?.uri && item.media_type === "track") actions.push({ id: "album", label: "Gå til album", icon: "album", sep: !actions.some((a) => a.sep) });
     if (isContainer && extra.openable !== false && this._view.item?.uri !== item.uri && item.media_type !== "radio") actions.push({ id: "open", label: "Åbn", icon: "chevronRight", sep: !actions.some((a) => a.sep) });
     if (this.api.hasMassQueue && /^[^:]+:\/\//.test(item.uri || "")) actions.push({ id: "fav", label: item.favorite ? "Fjern fra favoritter" : "Føj til favoritter", icon: item.favorite ? "heart" : "heartOutline", sep: !actions.some((a) => a.sep) });
+    this._volMenuKey = null;
+    this.$.menu.classList.remove("vol-menu");
+    this.$.menu.innerHTML = menuHtml(item, actions);
+    this._placeMenu(anchor);
+  }
+
+  _placeMenu(anchor) {
     const layer = this.$.layer;
     const menu = this.$.menu;
-    menu.innerHTML = menuHtml(item, actions);
     const sheetlike = this._mode === "narrow" || this._touch && !anchor;
     layer.classList.toggle("sheetlike", sheetlike);
     layer.classList.add("open");
@@ -971,7 +1036,29 @@ class HaMusicCard extends HTMLElement {
     } else { menu.style.left = ""; menu.style.top = ""; }
   }
 
-  _closeMenu() { this.$.layer?.classList.remove("open"); this._menuItem = null; }
+  _closeMenu() { this.$.layer?.classList.remove("open"); this._menuItem = null; this._volMenuKey = null; }
+
+  // The volume of each speaker in the group, over the bar's volume (a sheet from the bottom on a phone).
+  _openVolMenu(anchor) {
+    const g = this._groupVol();
+    if (!g) return;
+    this._menuItem = null;
+    this._volMenuKey = g.key;
+    this.$.menu.classList.add("vol-menu");
+    this.$.menu.innerHTML = groupVolHtml(g, { title: "Lydstyrke" });
+    this._syncVolumes(this.$.menu);
+    this._placeMenu(anchor);
+  }
+
+  _refreshVolMenu() {
+    if (!this._volMenuKey || !this.$.layer.classList.contains("open")) return;
+    const g = this._groupVol();
+    if (!g) { this._closeMenu(); return; }
+    if (g.key === this._volMenuKey || (this._dragging && this.$.menu.contains(this._dragging))) return;
+    this._volMenuKey = g.key;
+    this.$.menu.innerHTML = groupVolHtml(g, { title: "Lydstyrke" });
+    this._syncVolumes(this.$.menu);
+  }
 
   async _menuAction(id) {
     const item = this._menuItem;
@@ -1084,14 +1171,28 @@ class HaMusicCard extends HTMLElement {
     if (done) { this._favOverride.set(np.uri, on); this.api.clearCache(); this._renderNowPlaying(true); }
   }
 
-  // − and + on the full player: quick taps add up, before the speaker has reported the last one
-  _stepVolume(id, by) {
-    const p = this._volStep;
-    const from = p && p.id === id && Date.now() < p.until ? p.value : Math.round((this._np().volume || 0) * 100);
-    const value = Math.max(0, Math.min(100, Math.round((from + by) / VOL_STEP) * VOL_STEP));
-    this._volStep = { id, value, until: Date.now() + 2500 };
-    for (const el of this.shadowRoot.querySelectorAll("[data-npvol]")) { el.value = value; setP(el); }
-    this._setVolume(id, value);
+  // − and + (a speaker or the whole group): quick taps add up, before the speaker has reported the last one
+  _stepVolume(key, by) {
+    const g = this._groupVol();
+    if (key === GROUP_KEY && !g) key = this._active;
+    if (!key) return;
+    const value = Math.max(0, Math.min(100, Math.round((this._shownVol(key, g) + by) / VOL_STEP) * VOL_STEP));
+    this._pendVolume(key, value);
+    if (key === GROUP_KEY) this._setGroupVolume(value);
+    else this._setVolume(key, value);
+  }
+
+  _pendVolume(key, value) {
+    this._volPending.set(key, { value: Math.round(value), until: Date.now() + 2500 });
+    this._syncVolumes();
+  }
+
+  _muteGroup() {
+    const g = this._groupVol();
+    if (!g) return undefined;
+    const mute = !g.muted;
+    return Promise.all(g.players.filter((p) => p.available).map((p) =>
+      this._svc(() => this._hass.callService("media_player", "volume_mute", { entity_id: p.entity_id, is_volume_muted: mute }))));
   }
 
   _cmd(cmd) {
@@ -1105,8 +1206,8 @@ class HaMusicCard extends HTMLElement {
       case "prev": call("media_previous_track"); break;
       case "shuffle": call("shuffle_set", { shuffle: !np.shuffle }); break;
       case "repeat": call("repeat_set", { repeat: np.repeat === "off" ? "all" : (np.repeat === "all" ? "one" : "off") }); break;
-      case "mute": call("volume_mute", { is_volume_muted: !np.muted }); break;
-      case "volup": case "voldown": this._stepVolume(id, cmd === "volup" ? VOL_STEP : -VOL_STEP); break;
+      case "mute": if (np.group) this._muteGroup(); else call("volume_mute", { is_volume_muted: !np.muted }); break;
+      case "volup": case "voldown": this._stepVolume(np.group ? GROUP_KEY : id, cmd === "volup" ? VOL_STEP : -VOL_STEP); break;
       default: break;
     }
   }
@@ -1130,10 +1231,17 @@ class HaMusicCard extends HTMLElement {
     return this._svc(() => this._hass.callService("media_player", "volume_set", { entity_id: id, volume_level: Math.max(0, Math.min(1, value / 100)) }));
   }
 
+  // The group slider: Music Assistant's own group volume through mass_queue (on the group's leader). Without it, a
+  // Music Assistant group player scales its speakers itself; otherwise each speaker is scaled the same way here, so
+  // the balance between them stays.
   _setGroupVolume(value) {
-    if (this.api.hasMassQueue) return this._svc(() => this.api.call("mass_queue", "set_group_volume", { entity: this._active, volume_level: Math.max(1, Math.round(value)) }, undefined, false));
-    const ids = [this._active, ...this._groupMembers()];
-    return Promise.all(ids.map((id) => this._setVolume(id, value)));
+    const g = this._groupVol();
+    if (!g) return this._setVolume(this._active, value);
+    if (this.api.hasMassQueue) return this._svc(() => this.api.call("mass_queue", "set_group_volume", { entity: g.leader, volume_level: Math.max(1, Math.round(value)) }, undefined, false));
+    if (this._player(g.leader).isGroup) return this._setVolume(g.leader, value);
+    const on = g.players.filter((p) => p.available);
+    const avg = g.volume * 100;
+    return Promise.all(on.map((p) => this._setVolume(p.entity_id, avg > 0.5 ? Math.max(0, Math.min(100, Math.round(p.volume * 100 * value / avg))) : value)));
   }
 
   _toast(msg, err = false) {
@@ -1151,7 +1259,7 @@ class HaMusicCard extends HTMLElement {
   _onClick(e) {
     if (this._suppressClick) { this._suppressClick = false; e.preventDefault(); e.stopPropagation(); return; }
     const t = e.target;
-    const el = t.closest("[data-mact],[data-closemenu],[data-unrecent],[data-searchclear],[data-play],[data-shuffleplay],[data-menu],[data-fav],[data-goto],[data-qact],[data-qclear],[data-qplay],[data-group],[data-mute],[data-transfer],[data-select],[data-npfav],[data-npopen],[data-npmenu],[data-cmd],[data-panel],[data-closepanel],[data-sheet],[data-closesheet],[data-back],[data-fwd],[data-sidetoggle],[data-nav],[data-libtype],[data-favfilter],[data-recent],[data-retry],[data-showall],[data-open],[data-track]");
+    const el = t.closest("[data-mact],[data-closemenu],[data-unrecent],[data-searchclear],[data-play],[data-shuffleplay],[data-menu],[data-fav],[data-goto],[data-qact],[data-qclear],[data-qplay],[data-group],[data-vstep],[data-gmute],[data-volmenu],[data-mute],[data-transfer],[data-select],[data-npfav],[data-npopen],[data-npmenu],[data-cmd],[data-panel],[data-closepanel],[data-sheet],[data-closesheet],[data-back],[data-fwd],[data-sidetoggle],[data-nav],[data-libtype],[data-favfilter],[data-recent],[data-retry],[data-showall],[data-open],[data-track]");
     if (!el) return;
     const d = el.dataset;
     if (el.disabled) return;
@@ -1193,6 +1301,9 @@ class HaMusicCard extends HTMLElement {
       return void this._svc(() => this.api.queueAction("play_queue_item", this._active, d.qplay)).then(() => this._refreshQueue());
     }
     if ("group" in d) return void this._toggleGroup(d.group);
+    if ("vstep" in d) return void this._stepVolume(d.vstep, Number(d.by) || 0);
+    if ("gmute" in d) return void this._muteGroup();
+    if ("volmenu" in d) return void this._openVolMenu(el);
     if ("mute" in d) { const p = this._player(d.mute); return void this._svc(() => this._hass.callService("media_player", "volume_mute", { entity_id: d.mute, is_volume_muted: !p.muted })); }
     if ("transfer" in d) return void this._transfer(d.transfer);
     if ("select" in d) {
@@ -1250,6 +1361,8 @@ class HaMusicCard extends HTMLElement {
     const el = e.target;
     if (el.classList?.contains("rng")) {
       setP(el);
+      const num = el.closest(".vl")?.querySelector("[data-volv]");
+      if (num) num.textContent = String(Math.round(Number(el.value)));
       if ("seek" in el.dataset) {
         const pos = el.closest(".seek, .fp-seek")?.querySelector("[data-pos]");
         if (pos) pos.textContent = fmtTime(el.value);
@@ -1275,9 +1388,9 @@ class HaMusicCard extends HTMLElement {
     const d = el.dataset || {};
     if ("sort" in d) { const v = this._view; return void this._navigate({ ...v, sort: el.value, scroll: 0 }, true); }
     if ("seek" in d) { this._dragging = null; return void this._svc(() => this._hass.callService("media_player", "media_seek", { entity_id: this._active, seek_position: Number(el.value) })); }
-    if ("npvol" in d) { this._dragging = null; return void this._setVolume(this._active, Number(el.value)); }
-    if ("vol" in d) { this._dragging = null; return void this._setVolume(d.vol, Number(el.value)); }
-    if ("gvol" in d) { this._dragging = null; return void this._setGroupVolume(Number(el.value)); }
+    if ("npvol" in d) { this._dragging = null; this._pendVolume(this._active, Number(el.value)); return void this._setVolume(this._active, Number(el.value)); }
+    if ("vol" in d) { this._dragging = null; this._pendVolume(d.vol, Number(el.value)); return void this._setVolume(d.vol, Number(el.value)); }
+    if ("gvol" in d) { this._dragging = null; this._pendVolume(GROUP_KEY, Number(el.value)); return void this._setGroupVolume(Number(el.value)); }
   }
 
   _onKey(e) {

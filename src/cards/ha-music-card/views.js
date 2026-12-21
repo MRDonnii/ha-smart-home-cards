@@ -280,14 +280,50 @@ function queueRow(ctx, item, current, editable) {
       <button class="mini-btn" data-qact="remove_queue_item" data-qid="${esc(item.queue_item_id)}" title="Fjern" aria-label="Fjern fra kø">${icon("close")}</button></div>` : `<button class="mini-btn" data-menu="${key}" aria-label="Flere valg">${icon("dotsHorizontal")}</button>`}</div>`;
 }
 
+export const volIconName = (volume, muted) => (muted ? "volumeOff" : (volume < 0.35 ? "volumeLow" : "volumeHigh"));
+export const volIcon = (volume, muted) => icon(volIconName(volume, muted));
+const pct = (v) => Math.max(0, Math.min(100, Math.round((Number(v) || 0) * 100)));
+
+// One volume line: mute, slider, − and +, value. `p` is a speaker ({ entity_id, name, volume, muted }) or, with
+// `group`, the whole group. The card keeps the values in place through the data-* hooks (data-volv = the number).
+export function volLine(p, group = false) {
+  const key = group ? "@group" : p.entity_id;
+  const v = pct(p.volume);
+  const who = group ? "hele gruppen" : p.name;
+  return `<div class="vl"><button class="mini-btn vl-mute" ${group ? "data-gmute" : `data-mute="${esc(key)}"`} aria-label="Lydløs: ${esc(who)}">${volIcon(p.volume, p.muted)}</button>
+    <input class="rng" type="range" min="0" max="100" step="1" value="${v}" ${group ? "data-gvol" : `data-vol="${esc(key)}"`} aria-label="Lydstyrke: ${esc(who)}" style="--p:${v}%">
+    <button class="mini-btn vl-step" data-vstep="${esc(key)}" data-by="-5" aria-label="Skru ned: ${esc(who)}">${icon("minus")}</button><button class="mini-btn vl-step" data-vstep="${esc(key)}" data-by="5" aria-label="Skru op: ${esc(who)}">${icon("plus")}</button>
+    <span class="vl-v" data-volv="${esc(key)}">${v}</span></div>`;
+}
+
+// Volume of each speaker in a group, with the whole group on top (opts.all). `g` = { volume, muted, players: [...] }.
+export function groupVolHtml(g, opts = {}) {
+  if (!g?.players?.length) return "";
+  let html = `<div class="gv">`;
+  if (opts.title) html += `<div class="gv-h">${esc(opts.title)}</div>`;
+  if (opts.all !== false) html += `<div class="gv-row gv-all"><div class="gv-nm">${icon("speakerMultiple")}<span>Hele gruppen</span></div>${volLine(g, true)}</div>`;
+  for (const p of g.players) {
+    html += `<div class="gv-row" data-gvrow="${esc(p.entity_id)}"><div class="gv-nm">${icon(p.icon || "speaker")}<span>${esc(p.name)}</span></div>
+      ${p.available ? volLine(p) : '<div class="gv-off">Ikke tilgængelig</div>'}</div>`;
+  }
+  return `${html}</div>`;
+}
+
 export function speakersPanel(ctx, sp) {
   const active = sp.players.find((p) => p.entity_id === sp.active);
   let html = "";
+  const groupedIds = new Set(sp.group?.players?.map((p) => p.entity_id) || []);
   if (active) {
     const members = sp.players.filter((p) => p.groupedWithActive && p.entity_id !== active.entity_id);
+    let group = sp.group;
+    if (group === undefined && members.length) {
+      const ps = [active, ...members];
+      group = { volume: sp.groupVolume ?? ps.reduce((n, p) => n + p.volume, 0) / ps.length, muted: ps.every((p) => p.muted), players: ps };
+      for (const p of ps) groupedIds.add(p.entity_id);
+    }
     html += `<div class="sp-cur"><div class="lbl">Styrer nu</div><div class="nm">${icon(active.icon)}${esc(active.name)}${members.length ? ` <span style="color:var(--mc-dim);font-weight:700">+${members.length}</span>` : ""}</div>
       <div class="sub">${esc(active.status)}</div>
-      ${members.length ? `<div class="sp-vol" style="padding:10px 0 0">${icon("speakerMultiple")}<input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(sp.groupVolume * 100)}" data-gvol aria-label="Gruppevolumen" style="--p:${Math.round(sp.groupVolume * 100)}%"><span style="font-size:12px;color:var(--mc-dim);min-width:30px">Alle</span></div>` : ""}</div>`;
+      ${group ? groupVolHtml(group) : ""}</div>`;
   }
   html += `<div class="sub-h"><span>Højttalere</span></div><div class="sp-hint">Tryk på en højttaler for at styre den · ${icon("plus")} spiller med på ${esc(active?.name || "den valgte")}</div>`;
   for (const p of sp.players) {
@@ -297,8 +333,7 @@ export function speakersPanel(ctx, sp) {
       <div class="sp-row"><button class="sp-main" data-select="${esc(p.entity_id)}"><span class="sp-ic">${icon(p.icon)}${p.playing ? eq(true) : ""}</span>
         <span class="sp-tx"><div class="sp-nm">${esc(p.name)}${p.isGroup ? '<span class="sp-badge">Gruppe</span>' : ""}</div><div class="sp-st">${esc(p.status)}</div></span></button>
         ${isActive ? "" : `<button class="grp${p.groupedWithActive ? " on" : ""}" data-group="${esc(p.entity_id)}" ${canGroup ? "" : "disabled"} aria-label="${p.groupedWithActive ? "Fjern fra gruppen" : "Spil sammen med den valgte"}" title="${canGroup ? (p.groupedWithActive ? "Fjern fra gruppen" : `Spil sammen med ${esc(active?.name || "")}`) : "Kan ikke grupperes"}">${icon(p.groupedWithActive ? "check" : "plus")}</button>`}</div>
-      ${p.available ? `<div class="sp-vol"><button class="mini-btn" data-mute="${esc(p.entity_id)}" aria-label="Lydløs">${icon(p.muted ? "volumeOff" : (p.volume < 0.35 ? "volumeLow" : "volumeHigh"))}</button>
-        <input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(p.volume * 100)}" data-vol="${esc(p.entity_id)}" aria-label="Volumen ${esc(p.name)}" style="--p:${Math.round(p.volume * 100)}%"></div>` : ""}
+      ${p.available && !groupedIds.has(p.entity_id) ? `<div class="sp-vol">${volLine(p)}</div>` : ""}
       ${!isActive && sp.canTransfer && p.available && !p.groupedWithActive ? `<button class="pill sp-move" data-transfer="${esc(p.entity_id)}">${icon("swapHorizontal")}Flyt musikken hertil</button>` : ""}</div>`;
   }
   return html;
@@ -325,8 +360,9 @@ export function barHtml(np) {
       <div class="seek"><span class="tm" data-pos>${np.live ? "" : fmtTime(np.position)}</span>${np.live ? '<span class="live">LIVE</span>' : `<input class="rng" type="range" min="0" max="${Math.max(1, Math.round(np.duration))}" step="1" value="${Math.round(np.position)}" data-seek aria-label="Spoleposition" ${np.duration ? "" : "disabled"}>`}<span class="tm" data-dur>${np.live ? "" : fmtTime(np.duration)}</span></div></div>
     <div class="np-right"><button class="cb${np.panel === "queue" ? " on act-p" : ""}" data-panel="queue" aria-label="Kø" title="Kø">${icon("playlistPlay")}</button>
       <button class="spk-btn" data-panel="speakers" title="Højttalere">${icon(np.groupCount ? "speakerMultiple" : "speaker")}<span>${esc(np.speakerLabel)}</span></button>
-      <div class="vol"><button class="cb" data-cmd="mute" aria-label="Lydløs">${icon(np.muted ? "volumeOff" : (np.volume < 0.35 ? "volumeLow" : "volumeHigh"))}</button>
-      <input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(np.volume * 100)}" data-npvol aria-label="Volumen"></div></div>`;
+      <div class="vol${np.group ? " grouped" : ""}"><button class="cb" data-cmd="mute" aria-label="${np.group ? "Lydløs: hele gruppen" : "Lydløs"}">${volIcon(np.volume, np.muted)}</button>
+      <input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(np.volume * 100)}" ${np.group ? 'data-gvol aria-label="Lydstyrke: hele gruppen"' : 'data-npvol aria-label="Volumen"'}>
+      ${np.group ? `<button class="cb vol-each" data-volmenu aria-label="Lydstyrke pr. højttaler" title="Lydstyrke pr. højttaler">${icon("tuneVertical")}</button>` : ""}</div></div>`;
 }
 
 export function miniHtml(np) {
@@ -338,7 +374,7 @@ export function miniHtml(np) {
 }
 
 export function fullPlayerHtml(np) {
-  return `<div class="fp">${np.title ? art(np.item || { image: np.image, image_large: np.imageLarge, media_type: "track" }, `fp-art art ${np.playing ? "playing" : "paused"}`, true) : `<div class="fp-art art art-ph">${icon("musicNote")}</div>`}
+  return `<div class="fp${np.group ? " grouped" : ""}"${np.group ? ` style="--gv-n:${np.group.players.length}"` : ""}>${np.title ? art(np.item || { image: np.image, image_large: np.imageLarge, media_type: "track" }, `fp-art art ${np.playing ? "playing" : "paused"}`, true) : `<div class="fp-art art art-ph">${icon("musicNote")}</div>`}
     <div><div class="fp-row"><div class="fp-tx"><button class="fp-t" data-npopen="album">${esc(np.title || "Intet spiller")}</button><div class="fp-artists">${nowPlayingArtists(np, "fp-a")}</div></div>
       ${np.title && np.canFav ? `<button class="heart${np.favorite ? " on" : ""}" data-npfav aria-label="Favorit">${icon(np.favorite ? "heart" : "heartOutline")}</button>` : ""}</div></div>
     <div class="fp-seek">${np.live ? '<div style="display:flex;justify-content:center;padding:8px 0"><span class="live">LIVE</span></div>' : `<input class="rng" type="range" min="0" max="${Math.max(1, Math.round(np.duration))}" step="1" value="${Math.round(np.position)}" data-seek aria-label="Spoleposition" ${np.duration ? "" : "disabled"}>
@@ -348,7 +384,8 @@ export function fullPlayerHtml(np) {
       <button class="pp" data-cmd="playpause" aria-label="${np.playing ? "Pause" : "Afspil"}">${icon(np.playing ? "pause" : "play")}</button>
       <button class="cb" data-cmd="next" aria-label="Næste" ${np.live ? "disabled" : ""}>${icon("skipNext")}</button>
       <button class="cb sidebtn${np.repeat !== "off" ? " on" : ""}" data-cmd="repeat" aria-label="Gentag" ${np.live ? "disabled" : ""}>${icon(np.repeat === "one" ? "repeatOnce" : "repeat")}</button></div>
-    <div class="fp-vol"><button class="cb" data-cmd="mute" aria-label="Lydløs" style="color:inherit">${icon(np.muted ? "volumeOff" : "volumeLow")}</button><input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(np.volume * 100)}" data-npvol aria-label="Volumen"><button class="cb fp-step" data-cmd="voldown" aria-label="Skru ned" style="color:inherit">${icon("minus")}</button><button class="cb fp-step" data-cmd="volup" aria-label="Skru op" style="color:inherit">${icon("plus")}</button></div>
+    <div class="fp-vol"><button class="cb" data-cmd="mute" aria-label="${np.group ? "Lydløs: hele gruppen" : "Lydløs"}" style="color:inherit">${icon(np.muted ? "volumeOff" : "volumeLow")}</button><input class="rng" type="range" min="0" max="100" step="1" value="${Math.round(np.volume * 100)}" ${np.group ? 'data-gvol aria-label="Lydstyrke: hele gruppen"' : 'data-npvol aria-label="Volumen"'}><button class="cb fp-step" data-cmd="voldown" aria-label="Skru ned" style="color:inherit">${icon("minus")}</button><button class="cb fp-step" data-cmd="volup" aria-label="Skru op" style="color:inherit">${icon("plus")}</button></div>
+    ${np.group ? groupVolHtml(np.group, { all: false, title: "Lydstyrke pr. højttaler" }) : ""}
     <div class="fp-foot"><button class="spk-btn" data-sheet="speakers">${icon(np.groupCount ? "speakerMultiple" : "speaker")}<span>${esc(np.speakerLabel)}</span></button>
       <button class="round" style="background:rgba(255,255,255,.12)" data-sheet="queue" aria-label="Kø">${icon("playlistPlay")}</button></div></div>`;
 }
