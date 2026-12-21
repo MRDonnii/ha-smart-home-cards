@@ -288,7 +288,16 @@ const SHARED_SCENE_CSS = `
 .sc-rack-led.l3 { fill: #34d399; animation-duration: 1.25s; animation-delay: -1.1s; }
 .sc-rack-led.l4 { fill: #fbbf24; animation-duration: 2.6s; animation-delay: -0.3s; }
 
-/* Bathroom Steam */
+/* Bathroom Steam, Corner Spa Water & Rain Shower */
+.sc-spa-water { fill: rgba(21, 133, 171, 0.52); stroke: rgba(125, 211, 252, 0.42); stroke-width: 0.65; transition: fill .5s ease; }
+.sc-spa-jet { fill: none; stroke: rgba(186, 230, 253, 0.36); stroke-width: 0.7; animation: scPoolShimmer 4.2s ease-in-out infinite; }
+.sc-spa-jet.j2 { animation-delay: -1.6s; }
+.sc-spa-light { mix-blend-mode: screen; pointer-events: none; }
+.sc-shower-rain line { stroke: rgba(125, 211, 252, 0.58); stroke-width: 0.9; stroke-linecap: round; stroke-dasharray: 4 7; opacity: 0; transition: opacity .6s ease; }
+.is-humid .sc-shower-rain line { opacity: 0.72; animation: scDashFlow 0.95s linear infinite; }
+.is-humid .sc-shower-rain .sr2 { animation-delay: -0.25s; }
+.is-humid .sc-shower-rain .sr3 { animation-delay: -0.5s; }
+.is-humid .sc-shower-rain .sr4 { animation-delay: -0.75s; }
 .sc-steam path { fill: none; stroke: rgba(148, 163, 184, 0.55); stroke-width: 2; stroke-linecap: round; opacity: 0; }
 .is-humid .sc-steam path { opacity: 0.7; animation: scWaveRise 2.8s ease-in-out infinite; }
 .is-humid .sc-steam .st2 { animation-delay: -0.9s; }

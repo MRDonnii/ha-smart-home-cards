@@ -376,6 +376,9 @@ assert.ok(diningSvg.includes("sc-sonos-stage"));
 assert.ok(!diningSvg.includes("sc-music-ambient"));
 const bathMusicSvg = buildRoomDioramaSvg({ name: "Bath", icon: "mdi:shower-head" }, "bm1");
 assert.ok(bathMusicSvg.includes("sc-music-ambient"));
+assert.ok(bathMusicSvg.includes("sc-spa"));
+assert.ok(bathMusicSvg.includes("sc-toilet"));
+assert.ok(bathMusicSvg.includes("sc-shower"));
 
 // Living room diorama: Martin Logan Vista electrostatic speakers flanking TV
 const livingMusicSvg = buildRoomDioramaSvg(livingCfg, "ml1");

@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.535 */
+/* MRDonnii Smart Home Cards v0.5.536 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -118763,17 +118763,88 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   } else if (kind === "bath") {
     body = `
-      <!-- Backlit Architectural Mirror with Glass Sheen + Floating Vanity -->
-      <rect x="116" y="24" width="88" height="52" rx="13" class="sc-zone-mirror" fill="url(#accentglow-${uid})"/>
-      <rect x="120" y="28" width="80" height="44" rx="10" fill="url(#glass-${uid})" class="sc-mirror"/>
-      <polygon points="124,30 162,30 142,70 124,70" fill="url(#glare-${uid})"/>
-      <ellipse cx="160" cy="114" rx="52" ry="5.5" fill="url(#ao-${uid})"/>
-      <rect x="114" y="80" width="92" height="29" rx="4.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
-      <line x1="118" y1="81.5" x2="202" y2="81.5" class="sc-spec-line"/>
-      <g class="sc-steam">
-        <path class="st1" d="M244,96 Q238,80 246,64"/>
-        <path class="st2" d="M258,98 Q252,78 260,60"/>
-        <path class="st3" d="M272,94 Q266,80 274,66"/>
+      <!-- Corner Spa Bathtub (Left Corner) with Curved Front, Water Glow & Zone-Reactive Tub LED -->
+      <g class="sc-spa">
+        <ellipse cx="58" cy="115" rx="42" ry="5.5" fill="url(#ao-${uid})"/>
+        <!-- Corner Chrome Mixer Tap -->
+        <path d="M31,80 L31,73 Q31,70 35,70 L39,70" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round"/>
+        <!-- Outer Corner Spa Shell (curved corner apron) -->
+        <path d="M20,84 L82,80 Q98,81 98,90 L96,109 Q95,113 88,113 L24,113 Q20,113 20,109 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <!-- Top Spa Rim + Curved Inner Water Basin -->
+        <path d="M20,84 L82,80 Q98,81 98,89 Q92,94 64,95 L20,94 Z" fill="url(#mat-${uid})" stroke="rgba(255,255,255,0.22)" stroke-width="0.7"/>
+        <path class="sc-spa-water" d="M25,85.5 L78,82.4 Q91,83.2 91,88.2 Q85,91.8 62,92.4 L25,91.6 Z"/>
+        <!-- Subtle Spa Hydro-Jet Ripples -->
+        <ellipse class="sc-spa-jet j1" cx="44" cy="87.8" rx="6" ry="1.4"/>
+        <ellipse class="sc-spa-jet j2" cx="68" cy="87.2" rx="7" ry="1.5"/>
+        <!-- Soft Bath-Tub Light Glow + Under-Rim LED Strip (light.badekar -> --z-strip) -->
+        <ellipse class="sc-spa-light sc-zone-strip" cx="58" cy="88" rx="34" ry="11" fill="url(#accentglow-${uid})"/>
+        <path class="sc-ledstrip sc-zone-strip" d="M23,112.5 L90,112.5" fill="none"/>
+        <!-- Front Apron Specular Highlight -->
+        <path d="M24,95.5 Q62,96.5 93,92.5" fill="none" class="sc-spec-line"/>
+        <!-- Gentle Spa Steam when Humid -->
+        <g class="sc-steam">
+          <path class="st1" d="M40,81 Q36,70 42,60"/>
+          <path class="st2" d="M62,79 Q58,67 64,56"/>
+        </g>
+      </g>
+
+      <!-- Backlit Architectural Mirror, Basin & Floating Vanity (Center-Left) -->
+      <g class="sc-vanity">
+        <rect x="115" y="29" width="70" height="44" rx="11" class="sc-zone-mirror" fill="url(#accentglow-${uid})"/>
+        <rect x="119" y="33" width="62" height="36" rx="8.5" fill="url(#glass-${uid})" class="sc-mirror"/>
+        <polygon points="122,34.5 152,34.5 137,68 122,68" fill="url(#glare-${uid})"/>
+        <!-- Chrome Basin Faucet & Countertop Sink -->
+        <path d="M150,79 L150,73.5 Q150,71.5 153,71.5 L155,71.5" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-linecap="round"/>
+        <rect x="137" y="77.5" width="26" height="3.2" rx="1.5" fill="#cbd5e1" opacity="0.82"/>
+        <!-- Floating Vanity Cabinet -->
+        <ellipse cx="150" cy="112" rx="38" ry="4.5" fill="url(#ao-${uid})"/>
+        <rect x="115" y="80" width="70" height="24" rx="3.8" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <line x1="118" y1="81.2" x2="182" y2="81.2" class="sc-spec-line"/>
+        <line x1="117" y1="92" x2="183" y2="92" stroke="rgba(255,255,255,0.08)" stroke-width="0.7"/>
+        <line x1="143" y1="86" x2="157" y2="86" stroke="rgba(226,232,240,0.28)" stroke-width="1" stroke-linecap="round"/>
+        <line x1="143" y1="98" x2="157" y2="98" stroke="rgba(226,232,240,0.28)" stroke-width="1" stroke-linecap="round"/>
+      </g>
+
+      <!-- Wall-Hung Modern Toilet with Concealed Flush Plate (Center-Right) -->
+      <g class="sc-toilet">
+        <!-- Recessed Dual-Flush Wall Plate -->
+        <rect x="204" y="68" width="14" height="8" rx="1.4" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <rect x="206.5" y="70.2" width="3.5" height="3.6" rx="0.7" fill="rgba(226,232,240,0.34)"/>
+        <rect x="211.2" y="70.2" width="4.4" height="3.6" rx="0.7" fill="rgba(226,232,240,0.26)"/>
+        <!-- Wall-Hung Ceramic Bowl & Soft Seat Lid -->
+        <ellipse cx="211" cy="112.5" rx="13" ry="3.4" fill="url(#ao-${uid})"/>
+        <path d="M199,86 L223,86 L221.5,99 Q220.5,105.5 211,105.5 Q201.5,105.5 200.5,99 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <rect x="198" y="83.5" width="26" height="3.2" rx="1.6" fill="#cbd5e1" opacity="0.78"/>
+        <line x1="200.5" y1="84.4" x2="221.5" y2="84.4" class="sc-spec-line"/>
+      </g>
+
+      <!-- Walk-In Glass Shower Niche with Overhead Rain Shower & Steam (Right) -->
+      <g class="sc-shower">
+        <!-- Shower Floor Tray & Linear Drain -->
+        <rect x="237" y="109.5" width="58" height="3.8" rx="1.2" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <line x1="254" y1="111.2" x2="282" y2="111.2" stroke="rgba(226,232,240,0.34)" stroke-width="1" stroke-linecap="round"/>
+        <!-- Overhead Rain Showerhead & Wall Mixer Bar -->
+        <line x1="266" y1="38" x2="266" y2="43.5" stroke="#94a3b8" stroke-width="1.4"/>
+        <rect x="256" y="43.5" width="20" height="2.4" rx="1.2" fill="#cbd5e1" opacity="0.82"/>
+        <line x1="284" y1="54" x2="284" y2="84" stroke="rgba(148,163,184,0.52)" stroke-width="1.1"/>
+        <rect x="280.5" y="75" width="7" height="3.2" rx="1.1" fill="#94a3b8"/>
+        <!-- Rain Shower Water Streams (active when humid) -->
+        <g class="sc-shower-rain">
+          <line class="sr1" x1="259" y1="48" x2="259" y2="106"/>
+          <line class="sr2" x1="264" y1="48" x2="264" y2="106"/>
+          <line class="sr3" x1="269" y1="48" x2="269" y2="106"/>
+          <line class="sr4" x1="274" y1="48" x2="274" y2="106"/>
+        </g>
+        <!-- Framed Smoked-Glass Shower Screen -->
+        <rect x="237" y="38" width="58" height="72" rx="2" fill="rgba(125, 211, 252, 0.05)" stroke="rgba(226,232,240,0.22)" stroke-width="0.9"/>
+        <line x1="237" y1="38" x2="237" y2="113" stroke="#475569" stroke-width="1.8"/>
+        <polygon points="238,39 264,39 248,109 238,109" fill="url(#glare-${uid})" pointer-events="none"/>
+        <!-- Shower Steam when Humid -->
+        <g class="sc-steam">
+          <path class="st1" d="M252,96 Q247,80 254,64"/>
+          <path class="st2" d="M266,98 Q261,78 268,60"/>
+          <path class="st3" d="M280,94 Q275,80 282,66"/>
+        </g>
       </g>
     `;
   } else if (kind === "utility") {
@@ -119374,7 +119445,16 @@ var SHARED_SCENE_CSS = `
 .sc-rack-led.l3 { fill: #34d399; animation-duration: 1.25s; animation-delay: -1.1s; }
 .sc-rack-led.l4 { fill: #fbbf24; animation-duration: 2.6s; animation-delay: -0.3s; }
 
-/* Bathroom Steam */
+/* Bathroom Steam, Corner Spa Water & Rain Shower */
+.sc-spa-water { fill: rgba(21, 133, 171, 0.52); stroke: rgba(125, 211, 252, 0.42); stroke-width: 0.65; transition: fill .5s ease; }
+.sc-spa-jet { fill: none; stroke: rgba(186, 230, 253, 0.36); stroke-width: 0.7; animation: scPoolShimmer 4.2s ease-in-out infinite; }
+.sc-spa-jet.j2 { animation-delay: -1.6s; }
+.sc-spa-light { mix-blend-mode: screen; pointer-events: none; }
+.sc-shower-rain line { stroke: rgba(125, 211, 252, 0.58); stroke-width: 0.9; stroke-linecap: round; stroke-dasharray: 4 7; opacity: 0; transition: opacity .6s ease; }
+.is-humid .sc-shower-rain line { opacity: 0.72; animation: scDashFlow 0.95s linear infinite; }
+.is-humid .sc-shower-rain .sr2 { animation-delay: -0.25s; }
+.is-humid .sc-shower-rain .sr3 { animation-delay: -0.5s; }
+.is-humid .sc-shower-rain .sr4 { animation-delay: -0.75s; }
 .sc-steam path { fill: none; stroke: rgba(148, 163, 184, 0.55); stroke-width: 2; stroke-linecap: round; opacity: 0; }
 .is-humid .sc-steam path { opacity: 0.7; animation: scWaveRise 2.8s ease-in-out infinite; }
 .is-humid .sc-steam .st2 { animation-delay: -0.9s; }
