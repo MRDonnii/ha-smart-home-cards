@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.534 */
+/* MRDonnii Smart Home Cards v0.5.535 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -117318,6 +117318,40 @@ function evaluateRoom(room, hass, now = Date.now()) {
     const st2 = s(id);
     return !st2 || DEAD_STATES.has(st2.state);
   });
+  const xmasItem = [
+    ...arr2(room.christmas_lights),
+    ...arr2(room.controls),
+    ...arr2(room.lights),
+    ...arr2(room.actions)
+  ].map(normalizeItem).find((it) => it && /jule|christmas|xmas/i.test(`${it.entity} ${it.name || ""} ${it.label || ""}`));
+  const christmasLightsOn = Boolean(xmasItem && isOn2(xmasItem.entity));
+  const facadeLightState = primaryLightState || (individualLights[0] ? s(individualLights[0].entity) : null);
+  const facadeLevel = facadeLightState?.state === "on" ? clamp9(lightBrightnessPct(facadeLightState) / 100, 0.08, 1) : anyLightOn ? clamp9(masterBrightness / 100, 0.08, 1) : 0;
+  const evCfg = room.ev;
+  const ev = evCfg ? (() => {
+    const trackerSt = evCfg.tracker ? s(evCfg.tracker) : null;
+    const charging = Boolean(evCfg.charging && isOn2(evCfg.charging));
+    const pluggedIn = Boolean(evCfg.plugged_in && isOn2(evCfg.plugged_in) || charging);
+    const home = trackerSt ? trackerSt.state === "home" || pluggedIn : true;
+    const battery = evCfg.battery ? num14(s(evCfg.battery)) : NaN;
+    const climateSt = evCfg.climate ? s(evCfg.climate) : null;
+    const climateOn = Boolean(climateSt && !DEAD_STATES.has(climateSt.state) && climateSt.state !== "off");
+    return {
+      name: evCfg.name || "Elbil",
+      home,
+      charging,
+      pluggedIn,
+      climateOn,
+      battery: Number.isFinite(battery) ? clamp9(Math.round(battery), 0, 100) : null
+    };
+  })() : null;
+  const poolCfg = room.pool;
+  const pool = poolCfg ? (() => {
+    const pump = Boolean(poolCfg.pump && isOn2(poolCfg.pump));
+    const heating = Boolean(poolCfg.heating && isOn2(poolCfg.heating));
+    const winter = Boolean(poolCfg.winter_lock && isOn2(poolCfg.winter_lock));
+    return { pump, heating, winter, active: pump || heating };
+  })() : null;
   const outdoorWeather = room.outdoor ? weatherInfo(hass, room.weather || "weather.dmi_vejr") : null;
   const rainToday = room.rain_today ? num14(s(room.rain_today)) : NaN;
   const observedWeather = room.observed ? s(room.observed)?.state || "" : "";
@@ -117617,6 +117651,10 @@ function evaluateRoom(room, hass, now = Date.now()) {
     deadImportant,
     outdoorWeather,
     rainToday,
+    christmasLightsOn,
+    facadeLevel,
+    ev,
+    pool,
     telemetry,
     badges,
     chips: badges,
@@ -117949,6 +117987,40 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
   const hasRad = Boolean(room.climate || room.optimization);
   const hasFloorHeat = Boolean(room.floor_heating);
   if (kind === "outdoor") {
+    const xmasPts = [
+      // Left-to-peak gable roof edge (98,81 -> 159,55)
+      [101, 80],
+      [111, 75.5],
+      [121, 71.2],
+      [131, 67],
+      [141, 62.7],
+      [150, 58.8],
+      [159, 55.2],
+      // Peak-to-right gable roof edge (159,55 -> 220,81)
+      [168, 58.8],
+      [177, 62.7],
+      [187, 67],
+      [197, 71.2],
+      [207, 75.5],
+      [217, 80],
+      // Horizontal front eave edge (104,82 -> 214,82)
+      [114, 82.2],
+      [130, 82.2],
+      [146, 82.2],
+      [172, 82.2],
+      [188, 82.2],
+      [204, 82.2]
+    ];
+    const xmasSvg = xmasPts.map(
+      ([cx, cy], idx) => `<circle class="sc-xl xl${idx % 3 + 1}" cx="${cx}" cy="${cy}" r="1.45"/>`
+    ).join("");
+    const facadeSpots = [112, 146, 172, 206].map((fx) => `
+      <g class="sc-flamp">
+        <polygon class="sc-fl-up" points="${fx - 2.2},94 ${fx + 2.2},94 ${fx + 8.5},82.5 ${fx - 8.5},82.5" fill="url(#facade-up-${uid})"/>
+        <polygon class="sc-fl-dn" points="${fx - 2.2},97 ${fx + 2.2},97 ${fx + 10.5},115 ${fx - 10.5},115" fill="url(#facade-dn-${uid})"/>
+        <rect x="${fx - 1.7}" y="93.5" width="3.4" height="4.2" rx="0.9" fill="#0d1320" stroke="rgba(226,232,240,0.3)" stroke-width="0.45"/>
+        <circle class="sc-fl-core" cx="${fx}" cy="95.6" r="1"/>
+      </g>`).join("");
     return `<svg class="diorama-svg outdoor-svg" viewBox="0 0 320 148" preserveAspectRatio="${fit}" aria-hidden="true">
       <defs>
         <linearGradient id="sky-${uid}" x1="0" y1="0" x2="0" y2="1">
@@ -117971,6 +118043,16 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
           <stop offset="55%" stop-color="rgb(var(--lrgb))" stop-opacity="0.2"/>
           <stop offset="100%" stop-color="rgb(var(--lrgb))" stop-opacity="0"/>
         </radialGradient>
+        <linearGradient id="facade-up-${uid}" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stop-color="rgb(var(--lrgb))" stop-opacity="0.82"/>
+          <stop offset="55%" stop-color="rgb(var(--lrgb))" stop-opacity="0.24"/>
+          <stop offset="100%" stop-color="rgb(var(--lrgb))" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="facade-dn-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="rgb(var(--lrgb))" stop-opacity="0.88"/>
+          <stop offset="52%" stop-color="rgb(var(--lrgb))" stop-opacity="0.30"/>
+          <stop offset="100%" stop-color="rgb(var(--lrgb))" stop-opacity="0"/>
+        </linearGradient>
         <linearGradient id="housew-${uid}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#22324d"/>
           <stop offset="100%" stop-color="#111a2c"/>
@@ -117983,41 +118065,157 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
           <stop offset="0%" stop-color="#0f1c2e"/>
           <stop offset="100%" stop-color="#070c16"/>
         </linearGradient>
+        <linearGradient id="drive-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#172234"/>
+          <stop offset="100%" stop-color="#0b111d"/>
+        </linearGradient>
+        <linearGradient id="m3body-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#dce4f2"/>
+          <stop offset="48%" stop-color="#9aa8bf"/>
+          <stop offset="100%" stop-color="#5d6a80"/>
+        </linearGradient>
+        <linearGradient id="m3glass-${uid}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#2b3f5e"/>
+          <stop offset="55%" stop-color="#121b2c"/>
+          <stop offset="100%" stop-color="#090e18"/>
+        </linearGradient>
+        <radialGradient id="evchg-${uid}" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#22c55e" stop-opacity="0.55"/>
+          <stop offset="60%" stop-color="#22c55e" stop-opacity="0.16"/>
+          <stop offset="100%" stop-color="#22c55e" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="poolw-${uid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0e5b7d"/>
+          <stop offset="45%" stop-color="#1585ab"/>
+          <stop offset="100%" stop-color="#0b4a68"/>
+        </linearGradient>
+        <radialGradient id="poolglow-${uid}" cx="50%" cy="50%" r="55%">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.48"/>
+          <stop offset="65%" stop-color="#0ea5e9" stop-opacity="0.16"/>
+          <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="ao-${uid}" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#000000" stop-opacity="0.62"/>
+          <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+        </radialGradient>
       </defs>
+
+      <!-- Circadian Sky, Stars, Moon/Sun, Clouds & Rain -->
       <rect width="320" height="148" fill="url(#sky-${uid})"/>
-      <circle class="sc-star s1" cx="46" cy="24" r="1.1"/>
-      <circle class="sc-star s2" cx="102" cy="16" r="1.4"/>
-      <circle class="sc-star s3" cx="196" cy="22" r="1.0"/>
-      <circle class="sc-star s4" cx="272" cy="30" r="1.3"/>
+      <circle class="sc-star s1" cx="42" cy="22" r="1.1"/>
+      <circle class="sc-star s2" cx="98" cy="15" r="1.35"/>
+      <circle class="sc-star s3" cx="182" cy="20" r="1.0"/>
+      <circle class="sc-star s4" cx="242" cy="18" r="1.2"/>
       <g class="sc-moon-orb">
-        <circle cx="256" cy="34" r="32" fill="url(#moon-${uid})"/>
-        <circle cx="256" cy="34" r="8.5" fill="#fef3c7" opacity="0.92"/>
+        <circle cx="228" cy="30" r="28" fill="url(#moon-${uid})"/>
+        <circle cx="228" cy="30" r="7.5" fill="#fef3c7" opacity="0.92"/>
       </g>
       <g class="sc-sun-orb">
-        <circle cx="248" cy="36" r="40" fill="url(#sunorb-${uid})"/>
-        <circle cx="248" cy="36" r="11" fill="#fff3c4" opacity="0.95"/>
+        <circle cx="224" cy="32" r="36" fill="url(#sunorb-${uid})"/>
+        <circle cx="224" cy="32" r="10" fill="#fff3c4" opacity="0.95"/>
       </g>
-      <g class="sc-cloud c1"><path d="M38,46 Q50,34 66,38 Q78,28 96,35 Q108,35 112,46 Z" class="sc-cloud-fill"/></g>
-      <g class="sc-cloud c2"><path d="M176,54 Q190,42 208,46 Q218,38 236,45 Q248,45 250,54 Z" class="sc-cloud-fill"/></g>
+      <g class="sc-cloud c1"><path d="M28,44 Q40,32 56,36 Q68,26 86,33 Q98,33 102,44 Z" class="sc-cloud-fill"/></g>
+      <g class="sc-cloud c2"><path d="M168,46 Q182,35 200,39 Q210,31 228,38 Q238,38 240,46 Z" class="sc-cloud-fill"/></g>
       <g class="sc-rain">
-        <line class="r1" x1="60" y1="44" x2="54" y2="70"/>
-        <line class="r2" x1="120" y1="36" x2="114" y2="64"/>
-        <line class="r3" x1="184" y1="42" x2="178" y2="68"/>
-        <line class="r4" x1="238" y1="48" x2="232" y2="74"/>
+        <line class="r1" x1="56" y1="42" x2="50" y2="68"/>
+        <line class="r2" x1="118" y1="34" x2="112" y2="62"/>
+        <line class="r3" x1="184" y1="40" x2="178" y2="66"/>
+        <line class="r4" x1="238" y1="46" x2="232" y2="72"/>
       </g>
-      <!-- Distant hills + modern Nordic house silhouette -->
-      <path d="M0,118 Q85,108 165,116 T320,113 L320,148 L0,148 Z" fill="url(#gnd-${uid})"/>
+
+      <!-- Garden Lawn & Paved Driveway -->
+      <path d="M0,113 Q85,105 165,112 T320,109 L320,148 L0,148 Z" fill="url(#gnd-${uid})"/>
+      <polygon points="0,115 112,115 104,148 0,148" fill="url(#drive-${uid})"/>
+      <line x1="112" y1="115" x2="104" y2="148" stroke="rgba(255,255,255,0.08)" stroke-width="0.9"/>
+
+      <!-- Modern Nordic House with Dimmer-Reactive Up/Down Facade Lights & Roofline Christmas Lights -->
       <g class="sc-house">
-        <polygon points="92,117 92,82 146,63 200,82 200,117" fill="url(#housew-${uid})" class="sc-arch-stroke"/>
-        <polyline points="88,83 146,62 204,83" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.6" stroke-linecap="round"/>
-        <rect x="108" y="88" width="24" height="16" rx="1.8" fill="url(#winwarm-${uid})" class="sc-out-win"/>
-        <rect x="160" y="88" width="24" height="16" rx="1.8" fill="url(#winwarm-${uid})" class="sc-out-win"/>
-        <rect x="140" y="94" width="12" height="23" rx="1.5" fill="#0b1220" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>
+        <!-- Chimney + House Wall Silhouette -->
+        <rect x="184" y="57" width="8.5" height="14" rx="1" fill="#1b283f" class="sc-arch-stroke"/>
+        <polygon points="104,116 104,81 159,56 214,81 214,116" fill="url(#housew-${uid})" class="sc-arch-stroke"/>
+        <!-- Dimmer-Reactive Architectural Up/Down Facade Wall Spots -->
+        <g class="sc-facade-lights">
+          ${facadeSpots}
+        </g>
+        <!-- Warm Interior Windows & Entrance Door -->
+        <rect x="119" y="88" width="21" height="15" rx="1.6" fill="url(#winwarm-${uid})" class="sc-out-win"/>
+        <line x1="129.5" y1="88" x2="129.5" y2="103" stroke="#182234" stroke-width="0.9"/>
+        <rect x="178" y="88" width="21" height="15" rx="1.6" fill="url(#winwarm-${uid})" class="sc-out-win"/>
+        <line x1="188.5" y1="88" x2="188.5" y2="103" stroke="#182234" stroke-width="0.9"/>
+        <rect x="152.5" y="93" width="13" height="23" rx="1.4" fill="#0b1220" stroke="rgba(255,255,255,0.14)" stroke-width="0.8"/>
+        <circle cx="163" cy="105" r="0.9" fill="#d8b77a"/>
+        <!-- Wallbox EV Charger Mounted on Left House Wall -->
+        <rect x="100.5" y="97" width="4.8" height="7.5" rx="1.1" fill="#cbd5e1" stroke="#334155" stroke-width="0.6"/>
+        <rect class="sc-ev-wb-led" x="102" y="99" width="1.8" height="3.2" rx="0.7"/>
+        <!-- Roof Overhang & Eave Line -->
+        <polyline points="98,81 159,55 220,81" fill="none" stroke="rgba(255,255,255,0.24)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="102" y1="82" x2="216" y2="82" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+        <!-- Roofline & Eave Christmas String Lights (active when Julelys is on) -->
+        <g class="sc-xmas">
+          <polyline class="sc-xmas-glow" points="99,80.5 159,55 219,80.5"/>
+          <line class="sc-xmas-glow" x1="103" y1="82.2" x2="215" y2="82.2"/>
+          ${xmasSvg}
+        </g>
       </g>
+
+      <!-- Garden Tree / Lystr\xE6 Between House & Pool -->
       <g class="sc-tree">
-        <line x1="246" y1="118" x2="246" y2="93" class="sc-furn-stroke"/>
-        <circle cx="246" cy="85" r="14" fill="url(#housew-${uid})" class="sc-arch-stroke"/>
-        <circle class="sc-out-lamp" cx="246" cy="96" r="28" fill="url(#outglow-${uid})"/>
+        <circle class="sc-out-lamp" cx="226" cy="94" r="24" fill="url(#outglow-${uid})"/>
+        <line x1="226" y1="113" x2="226" y2="96" class="sc-furn-stroke"/>
+        <circle cx="226" cy="89" r="10.5" fill="url(#housew-${uid})" class="sc-arch-stroke"/>
+      </g>
+
+      <!-- Swimming Pool in the Garden with Decking, Water Ripples & Underwater Glow -->
+      <g class="sc-pool">
+        <ellipse class="sc-pool-glow" cx="266" cy="123" rx="44" ry="16" fill="url(#poolglow-${uid})"/>
+        <!-- Perspective Pool Coping / Wooden Deck -->
+        <polygon points="234,113 296,113 306,133 224,133" fill="#232c3d" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>
+        <polygon points="238,115.2 292,115.2 300,130.5 230,130.5" fill="url(#poolw-${uid})" stroke="rgba(125,211,252,0.34)" stroke-width="0.7"/>
+        <!-- Water Depth Rim + Subtle Animated Water Ripples -->
+        <line x1="238.5" y1="116.5" x2="291.5" y2="116.5" stroke="#08334a" stroke-width="1.3" opacity="0.65"/>
+        <path class="sc-pool-wave pw1" d="M242,120.5 Q256,118.8 270,120.5 T292,120.5"/>
+        <path class="sc-pool-wave pw2" d="M236,124.8 Q252,123.2 268,124.8 T295,124.8"/>
+        <path class="sc-pool-wave pw3" d="M244,128.2 Q262,126.8 282,128.2"/>
+        <!-- Stainless Pool Ladder Accent -->
+        <path d="M286,111.5 L286,117 M290,111.5 L290,117 M286,112 Q288,110 290,112" fill="none" stroke="rgba(226,232,240,0.48)" stroke-width="0.8" stroke-linecap="round"/>
+        <!-- Warm Pool Steam when Heating -->
+        <g class="sc-pool-steam">
+          <path class="ps1" d="M254,115 Q250,106 255,98"/>
+          <path class="ps2" d="M268,115 Q264,104 269,96"/>
+          <path class="ps3" d="M280,115 Q276,106 281,99"/>
+        </g>
+      </g>
+
+      <!-- Tesla Model 3 Silhouette Parked in Driveway (hides when away, animates when charging/preheating) -->
+      <g class="sc-ev">
+        <!-- Charging Aura Under Car & Cable from Wallbox to Rear-Left Charge Port -->
+        <ellipse class="sc-ev-chg-aura" cx="55" cy="126" rx="44" ry="8" fill="url(#evchg-${uid})"/>
+        <path class="sc-ev-cable" d="M102,104 C102,115 95,115 89,112.5"/>
+        <path class="sc-ev-cable-flow" d="M102,104 C102,115 95,115 89,112.5"/>
+        <!-- Ground Shadow -->
+        <ellipse cx="53" cy="127" rx="41" ry="4.5" fill="url(#ao-${uid})"/>
+        <!-- Model 3 Fastback Body Silhouette (front left x=13, fastback rear right x=92) -->
+        <path d="M14,121.5 L14,116.5 Q14.5,113 21,111.5 L33,109.5 C40,103.8 49,101.2 60,101.4 C70,101.6 78,104.8 86,109.6 L90.8,110.5 Q92.5,111.4 92.2,115.5 L91.5,121.5 Q91,123 88,123 L17,123 Q14.2,123 14,121.5 Z" fill="url(#m3body-${uid})" stroke="rgba(255,255,255,0.28)" stroke-width="0.65"/>
+        <!-- Panoramic Glass Roof & Cabin Windows -->
+        <path class="sc-ev-cabin" d="M35.5,109.6 C42,104.6 50,102.6 59.5,102.8 C68.5,103 75.5,105.6 82.5,109.8 Z" fill="url(#m3glass-${uid})" stroke="rgba(148,163,184,0.3)" stroke-width="0.5"/>
+        <line x1="57" y1="103" x2="55.5" y2="109.7" stroke="#0c1220" stroke-width="1.1"/>
+        <!-- Model 3 Sleek Shoulder Crease & Flush Door Handles -->
+        <path d="M21,114.5 Q54,112.6 88,113.5" fill="none" stroke="rgba(255,255,255,0.32)" stroke-width="0.6"/>
+        <line x1="48" y1="113.8" x2="51.5" y2="113.8" stroke="#1e293b" stroke-width="0.9" stroke-linecap="round"/>
+        <line x1="65" y1="113.8" x2="68.5" y2="113.8" stroke="#1e293b" stroke-width="0.9" stroke-linecap="round"/>
+        <!-- Iconic Model 3 Headlight & Taillight Signature + Charge Port LED -->
+        <path d="M14.8,115.2 L21.2,113.8 L20,116.2 Z" fill="#f8fafc" opacity="0.88"/>
+        <path d="M88.2,112.2 L91.8,112.5 L91.5,114.6 L88.2,114.2 Z" fill="#ef4444" opacity="0.82"/>
+        <circle class="sc-ev-port-led" cx="87.8" cy="112.2" r="1.25"/>
+        <!-- Aero Wheels (Front & Rear) -->
+        <g class="sc-ev-wheel">
+          <circle cx="29.5" cy="122.5" r="5.6" fill="#0b0f18" stroke="#334155" stroke-width="0.8"/>
+          <circle cx="29.5" cy="122.5" r="3.4" fill="#334155" stroke="#94a3b8" stroke-width="0.55"/>
+          <circle cx="29.5" cy="122.5" r="1.1" fill="#cbd5e1"/>
+          <circle cx="76.5" cy="122.5" r="5.6" fill="#0b0f18" stroke="#334155" stroke-width="0.8"/>
+          <circle cx="76.5" cy="122.5" r="3.4" fill="#334155" stroke="#94a3b8" stroke-width="0.55"/>
+          <circle cx="76.5" cy="122.5" r="1.1" fill="#cbd5e1"/>
+        </g>
       </g>
     </svg>`;
   }
@@ -119204,7 +119402,65 @@ var SHARED_SCENE_CSS = `
 .sc-ground { fill: #0d1726; }
 .sc-out-win { fill: rgba(251, 191, 36, 0.55); filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.5)); }
 .sc-out-lamp { opacity: 0; transition: opacity .6s; }
-.is-lit .sc-out-lamp { opacity: calc(0.35 + var(--level) * 0.65); }
+.is-lit .sc-out-lamp { opacity: calc(0.28 + var(--facade-level, var(--level, 0.5)) * 0.72); }
+
+/* Outdoor Facade Up/Down Dimmer Lights (smoothly scales brightness with outdoor light level) */
+.sc-fl-up, .sc-fl-dn {
+  opacity: 0;
+  mix-blend-mode: screen;
+  transform-box: fill-box;
+  transition: opacity .85s ease, transform .85s ease;
+  pointer-events: none;
+}
+.sc-fl-up { transform-origin: 50% 100%; transform: scaleY(0.35); }
+.sc-fl-dn { transform-origin: 50% 0%; transform: scaleY(0.35); }
+.sc-fl-core { fill: rgba(255, 255, 255, 0.14); transition: fill .6s ease, filter .6s ease; }
+.is-lit .sc-fl-up, .is-lit .sc-fl-dn {
+  opacity: calc(0.22 + var(--facade-level, var(--level, 0.5)) * 0.78);
+  transform: scaleY(calc(0.45 + var(--facade-level, var(--level, 0.5)) * 0.58));
+}
+.is-lit .sc-fl-core {
+  fill: rgb(var(--lrgb));
+  filter: drop-shadow(0 0 calc(2px + var(--facade-level, var(--level, 0.5)) * 4px) rgb(var(--lrgb)));
+}
+
+/* Outdoor Roofline Christmas String Lights */
+.sc-xmas { opacity: 0; transition: opacity .7s ease; pointer-events: none; }
+.sc-xmas-glow { fill: none; stroke: #fde68a; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.28; filter: blur(1.4px); }
+.sc-xl { fill: #fef08a; filter: drop-shadow(0 0 3px #f59e0b); transform-box: fill-box; transform-origin: center; }
+.is-xmas .sc-xmas { opacity: 1; }
+.is-xmas .sc-xl.xl1 { animation: scXmasTwinkle 2.6s ease-in-out infinite; }
+.is-xmas .sc-xl.xl2 { fill: #fde68a; animation: scXmasTwinkle 3.1s ease-in-out -1.1s infinite; }
+.is-xmas .sc-xl.xl3 { fill: #fffbeb; animation: scXmasTwinkle 2.2s ease-in-out -0.6s infinite; }
+
+/* Outdoor Tesla Model 3 & Wallbox Charging */
+.sc-ev { transition: opacity .65s ease, transform .8s cubic-bezier(0.22, 1, 0.36, 1); }
+.is-ev-away .sc-ev { opacity: 0; transform: translateX(-28px); pointer-events: none; }
+.sc-ev-wb-led { fill: rgba(148, 163, 184, 0.45); transition: fill .4s ease, filter .4s ease; }
+.sc-ev-cable { fill: none; stroke: #1e293b; stroke-width: 1.5; stroke-linecap: round; opacity: 0; transition: opacity .5s ease; }
+.sc-ev-cable-flow { fill: none; stroke: #4ade80; stroke-width: 1.2; stroke-linecap: round; stroke-dasharray: 4 10; opacity: 0; transition: opacity .5s ease; }
+.sc-ev-chg-aura { opacity: 0; mix-blend-mode: screen; transition: opacity .6s ease; pointer-events: none; }
+.sc-ev-port-led { fill: rgba(148, 163, 184, 0.25); opacity: 0; transition: opacity .4s ease, fill .4s ease; }
+.is-ev-plugged .sc-ev-cable { opacity: 0.92; }
+.is-ev-plugged .sc-ev-wb-led { fill: #38bdf8; filter: drop-shadow(0 0 3px #38bdf8); }
+.is-ev-plugged .sc-ev-port-led { opacity: 0.9; fill: #38bdf8; }
+.is-ev-charging .sc-ev-cable { opacity: 0.95; }
+.is-ev-charging .sc-ev-cable-flow { opacity: 0.95; animation: scEvCableFlow 1.15s linear infinite; }
+.is-ev-charging .sc-ev-chg-aura { opacity: 0.9; animation: scMusicBreathe 2.4s ease-in-out infinite; }
+.is-ev-charging .sc-ev-wb-led, .is-ev-charging .sc-ev-port-led { opacity: 1; fill: #4ade80; filter: drop-shadow(0 0 4px #22c55e); animation: scTwinkle 1.4s ease-in-out infinite; }
+.is-ev-climate .sc-ev-cabin { fill: rgba(251, 146, 60, 0.55); filter: drop-shadow(0 0 6px rgba(251, 146, 60, 0.6)); }
+
+/* Outdoor Garden Swimming Pool */
+.sc-pool-glow { opacity: 0.35; mix-blend-mode: screen; transition: opacity .6s ease; pointer-events: none; }
+.is-lit .sc-pool-glow, .is-pool-pump .sc-pool-glow { opacity: 0.78; }
+.sc-pool-wave { fill: none; stroke: rgba(186, 230, 253, 0.42); stroke-width: 0.95; stroke-linecap: round; animation: scPoolShimmer 4.8s ease-in-out infinite; }
+.sc-pool-wave.pw2 { stroke: rgba(125, 211, 252, 0.34); animation-duration: 5.6s; animation-delay: -1.8s; }
+.sc-pool-wave.pw3 { stroke: rgba(224, 242, 254, 0.32); animation-duration: 4.2s; animation-delay: -0.9s; }
+.is-pool-pump .sc-pool-wave { stroke: rgba(186, 230, 253, 0.72); animation-duration: 2.2s; }
+.sc-pool-steam path { fill: none; stroke: rgba(224, 242, 254, 0.52); stroke-width: 1.4; stroke-linecap: round; opacity: 0; }
+.is-pool-heat .sc-pool-steam path { opacity: 0.65; animation: scWaveRise 3s ease-in-out infinite; }
+.is-pool-heat .sc-pool-steam .ps2 { animation-delay: -1s; }
+.is-pool-heat .sc-pool-steam .ps3 { animation-delay: -2s; }
 .sc-rain line { stroke: #7dd3fc; stroke-width: 1.3; stroke-linecap: round; opacity: 0; }
 .is-rain .sc-rain line, .is-env-rain .sc-rain line { opacity: 0.7; animation: scRainFall 1.1s linear infinite; }
 .is-rain .sc-rain .r2, .is-env-rain .sc-rain .r2 { animation-delay: -0.3s; }
@@ -119287,6 +119543,15 @@ var SHARED_SCENE_CSS = `
 @keyframes scVacReturn {
   0% { transform: translate(-22px, 10px); }
   75%, 100% { transform: translate(0, 0); }
+}
+@keyframes scXmasTwinkle {
+  0%, 100% { opacity: 0.52; transform: scale(0.88); }
+  50% { opacity: 1; transform: scale(1.16); }
+}
+@keyframes scEvCableFlow { from { stroke-dashoffset: 14; } to { stroke-dashoffset: 0; } }
+@keyframes scPoolShimmer {
+  0%, 100% { transform: translateX(-2.5px); opacity: 0.34; }
+  50% { transform: translateX(2.5px); opacity: 0.68; }
 }
 @keyframes scRadarPulse { 0% { transform: scale(0.35); opacity: 0.85; } 100% { transform: scale(1.7); opacity: 0; } }
 @keyframes scTwinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }
@@ -121144,6 +121409,14 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.classList.toggle("is-vac-cleaning", Boolean(ev.vacuum?.cleaning));
   el.classList.toggle("is-vac-returning", Boolean(ev.vacuum?.returning));
   el.classList.toggle("is-vac-error", Boolean(ev.vacuum?.error));
+  el.classList.toggle("is-xmas", Boolean(ev.christmasLightsOn));
+  el.style.setProperty("--facade-level", (ev.facadeLevel ?? 0).toFixed(2));
+  el.classList.toggle("is-ev-away", Boolean(ev.ev && !ev.ev.home));
+  el.classList.toggle("is-ev-plugged", Boolean(ev.ev?.pluggedIn));
+  el.classList.toggle("is-ev-charging", Boolean(ev.ev?.charging));
+  el.classList.toggle("is-ev-climate", Boolean(ev.ev?.climateOn));
+  el.classList.toggle("is-pool-pump", Boolean(ev.pool?.pump));
+  el.classList.toggle("is-pool-heat", Boolean(ev.pool?.heating));
   const appEl = el.querySelector(".sc-tv-app");
   const titleEl = el.querySelector(".sc-tv-title");
   const subEl = el.querySelector(".sc-tv-sub");
@@ -121660,6 +121933,17 @@ var HaRoomStudioModal = class extends HTMLElement {
         icon: "mdi:robot-vacuum",
         lbl: ev.vacuum.name || "St\xF8vsuger",
         text: ev.vacuum.label
+      });
+    }
+    if (ev.ev) {
+      const e = ev.ev;
+      const eTxt = e.charging ? `Lader${e.battery != null ? ` \xB7 ${e.battery}%` : ""}` : !e.home ? `Ude${e.battery != null ? ` \xB7 ${e.battery}%` : ""}` : `${e.pluggedIn ? "Tilsluttet" : "Hjemme"}${e.battery != null ? ` \xB7 ${e.battery}%` : ""}`;
+      hp.push({
+        k: "ev",
+        cls: `hpill ${e.charging ? "ok" : ""}`,
+        icon: "mdi:car-electric",
+        lbl: e.name || "Elbil",
+        text: eTxt
       });
     }
     if (ev.activeTv) {

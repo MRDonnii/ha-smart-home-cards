@@ -131,6 +131,14 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.classList.toggle("is-vac-cleaning", Boolean(ev.vacuum?.cleaning));
   el.classList.toggle("is-vac-returning", Boolean(ev.vacuum?.returning));
   el.classList.toggle("is-vac-error", Boolean(ev.vacuum?.error));
+  el.classList.toggle("is-xmas", Boolean(ev.christmasLightsOn));
+  el.style.setProperty("--facade-level", (ev.facadeLevel ?? 0).toFixed(2));
+  el.classList.toggle("is-ev-away", Boolean(ev.ev && !ev.ev.home));
+  el.classList.toggle("is-ev-plugged", Boolean(ev.ev?.pluggedIn));
+  el.classList.toggle("is-ev-charging", Boolean(ev.ev?.charging));
+  el.classList.toggle("is-ev-climate", Boolean(ev.ev?.climateOn));
+  el.classList.toggle("is-pool-pump", Boolean(ev.pool?.pump));
+  el.classList.toggle("is-pool-heat", Boolean(ev.pool?.heating));
 
   // Update live text directly on the miniature TV screen inside the SVG diorama!
   const appEl = el.querySelector(".sc-tv-app");
@@ -654,6 +662,21 @@ class HaRoomStudioModal extends HTMLElement {
         icon: "mdi:robot-vacuum",
         lbl: ev.vacuum.name || "Støvsuger",
         text: ev.vacuum.label,
+      });
+    }
+    if (ev.ev) {
+      const e = ev.ev;
+      const eTxt = e.charging
+        ? `Lader${e.battery != null ? ` · ${e.battery}%` : ""}`
+        : !e.home
+          ? `Ude${e.battery != null ? ` · ${e.battery}%` : ""}`
+          : `${e.pluggedIn ? "Tilsluttet" : "Hjemme"}${e.battery != null ? ` · ${e.battery}%` : ""}`;
+      hp.push({
+        k: "ev",
+        cls: `hpill ${e.charging ? "ok" : ""}`,
+        icon: "mdi:car-electric",
+        lbl: e.name || "Elbil",
+        text: eTxt,
       });
     }
     if (ev.activeTv) {

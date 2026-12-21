@@ -316,7 +316,65 @@ const SHARED_SCENE_CSS = `
 .sc-ground { fill: #0d1726; }
 .sc-out-win { fill: rgba(251, 191, 36, 0.55); filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.5)); }
 .sc-out-lamp { opacity: 0; transition: opacity .6s; }
-.is-lit .sc-out-lamp { opacity: calc(0.35 + var(--level) * 0.65); }
+.is-lit .sc-out-lamp { opacity: calc(0.28 + var(--facade-level, var(--level, 0.5)) * 0.72); }
+
+/* Outdoor Facade Up/Down Dimmer Lights (smoothly scales brightness with outdoor light level) */
+.sc-fl-up, .sc-fl-dn {
+  opacity: 0;
+  mix-blend-mode: screen;
+  transform-box: fill-box;
+  transition: opacity .85s ease, transform .85s ease;
+  pointer-events: none;
+}
+.sc-fl-up { transform-origin: 50% 100%; transform: scaleY(0.35); }
+.sc-fl-dn { transform-origin: 50% 0%; transform: scaleY(0.35); }
+.sc-fl-core { fill: rgba(255, 255, 255, 0.14); transition: fill .6s ease, filter .6s ease; }
+.is-lit .sc-fl-up, .is-lit .sc-fl-dn {
+  opacity: calc(0.22 + var(--facade-level, var(--level, 0.5)) * 0.78);
+  transform: scaleY(calc(0.45 + var(--facade-level, var(--level, 0.5)) * 0.58));
+}
+.is-lit .sc-fl-core {
+  fill: rgb(var(--lrgb));
+  filter: drop-shadow(0 0 calc(2px + var(--facade-level, var(--level, 0.5)) * 4px) rgb(var(--lrgb)));
+}
+
+/* Outdoor Roofline Christmas String Lights */
+.sc-xmas { opacity: 0; transition: opacity .7s ease; pointer-events: none; }
+.sc-xmas-glow { fill: none; stroke: #fde68a; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0.28; filter: blur(1.4px); }
+.sc-xl { fill: #fef08a; filter: drop-shadow(0 0 3px #f59e0b); transform-box: fill-box; transform-origin: center; }
+.is-xmas .sc-xmas { opacity: 1; }
+.is-xmas .sc-xl.xl1 { animation: scXmasTwinkle 2.6s ease-in-out infinite; }
+.is-xmas .sc-xl.xl2 { fill: #fde68a; animation: scXmasTwinkle 3.1s ease-in-out -1.1s infinite; }
+.is-xmas .sc-xl.xl3 { fill: #fffbeb; animation: scXmasTwinkle 2.2s ease-in-out -0.6s infinite; }
+
+/* Outdoor Tesla Model 3 & Wallbox Charging */
+.sc-ev { transition: opacity .65s ease, transform .8s cubic-bezier(0.22, 1, 0.36, 1); }
+.is-ev-away .sc-ev { opacity: 0; transform: translateX(-28px); pointer-events: none; }
+.sc-ev-wb-led { fill: rgba(148, 163, 184, 0.45); transition: fill .4s ease, filter .4s ease; }
+.sc-ev-cable { fill: none; stroke: #1e293b; stroke-width: 1.5; stroke-linecap: round; opacity: 0; transition: opacity .5s ease; }
+.sc-ev-cable-flow { fill: none; stroke: #4ade80; stroke-width: 1.2; stroke-linecap: round; stroke-dasharray: 4 10; opacity: 0; transition: opacity .5s ease; }
+.sc-ev-chg-aura { opacity: 0; mix-blend-mode: screen; transition: opacity .6s ease; pointer-events: none; }
+.sc-ev-port-led { fill: rgba(148, 163, 184, 0.25); opacity: 0; transition: opacity .4s ease, fill .4s ease; }
+.is-ev-plugged .sc-ev-cable { opacity: 0.92; }
+.is-ev-plugged .sc-ev-wb-led { fill: #38bdf8; filter: drop-shadow(0 0 3px #38bdf8); }
+.is-ev-plugged .sc-ev-port-led { opacity: 0.9; fill: #38bdf8; }
+.is-ev-charging .sc-ev-cable { opacity: 0.95; }
+.is-ev-charging .sc-ev-cable-flow { opacity: 0.95; animation: scEvCableFlow 1.15s linear infinite; }
+.is-ev-charging .sc-ev-chg-aura { opacity: 0.9; animation: scMusicBreathe 2.4s ease-in-out infinite; }
+.is-ev-charging .sc-ev-wb-led, .is-ev-charging .sc-ev-port-led { opacity: 1; fill: #4ade80; filter: drop-shadow(0 0 4px #22c55e); animation: scTwinkle 1.4s ease-in-out infinite; }
+.is-ev-climate .sc-ev-cabin { fill: rgba(251, 146, 60, 0.55); filter: drop-shadow(0 0 6px rgba(251, 146, 60, 0.6)); }
+
+/* Outdoor Garden Swimming Pool */
+.sc-pool-glow { opacity: 0.35; mix-blend-mode: screen; transition: opacity .6s ease; pointer-events: none; }
+.is-lit .sc-pool-glow, .is-pool-pump .sc-pool-glow { opacity: 0.78; }
+.sc-pool-wave { fill: none; stroke: rgba(186, 230, 253, 0.42); stroke-width: 0.95; stroke-linecap: round; animation: scPoolShimmer 4.8s ease-in-out infinite; }
+.sc-pool-wave.pw2 { stroke: rgba(125, 211, 252, 0.34); animation-duration: 5.6s; animation-delay: -1.8s; }
+.sc-pool-wave.pw3 { stroke: rgba(224, 242, 254, 0.32); animation-duration: 4.2s; animation-delay: -0.9s; }
+.is-pool-pump .sc-pool-wave { stroke: rgba(186, 230, 253, 0.72); animation-duration: 2.2s; }
+.sc-pool-steam path { fill: none; stroke: rgba(224, 242, 254, 0.52); stroke-width: 1.4; stroke-linecap: round; opacity: 0; }
+.is-pool-heat .sc-pool-steam path { opacity: 0.65; animation: scWaveRise 3s ease-in-out infinite; }
+.is-pool-heat .sc-pool-steam .ps2 { animation-delay: -1s; }
+.is-pool-heat .sc-pool-steam .ps3 { animation-delay: -2s; }
 .sc-rain line { stroke: #7dd3fc; stroke-width: 1.3; stroke-linecap: round; opacity: 0; }
 .is-rain .sc-rain line, .is-env-rain .sc-rain line { opacity: 0.7; animation: scRainFall 1.1s linear infinite; }
 .is-rain .sc-rain .r2, .is-env-rain .sc-rain .r2 { animation-delay: -0.3s; }
@@ -399,6 +457,15 @@ const SHARED_SCENE_CSS = `
 @keyframes scVacReturn {
   0% { transform: translate(-22px, 10px); }
   75%, 100% { transform: translate(0, 0); }
+}
+@keyframes scXmasTwinkle {
+  0%, 100% { opacity: 0.52; transform: scale(0.88); }
+  50% { opacity: 1; transform: scale(1.16); }
+}
+@keyframes scEvCableFlow { from { stroke-dashoffset: 14; } to { stroke-dashoffset: 0; } }
+@keyframes scPoolShimmer {
+  0%, 100% { transform: translateX(-2.5px); opacity: 0.34; }
+  50% { transform: translateX(2.5px); opacity: 0.68; }
 }
 @keyframes scRadarPulse { 0% { transform: scale(0.35); opacity: 0.85; } 100% { transform: scale(1.7); opacity: 0; } }
 @keyframes scTwinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.95; } }

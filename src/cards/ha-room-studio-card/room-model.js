@@ -910,6 +910,49 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     return !st || DEAD_STATES.has(st.state);
   });
 
+  // Outdoor extras: Christmas lights, Facade dimmer level, EV (Tesla), and Pool
+  const xmasItem = [
+    ...arr(room.christmas_lights),
+    ...arr(room.controls),
+    ...arr(room.lights),
+    ...arr(room.actions),
+  ]
+    .map(normalizeItem)
+    .find((it) => it && /jule|christmas|xmas/i.test(`${it.entity} ${it.name || ""} ${it.label || ""}`));
+  const christmasLightsOn = Boolean(xmasItem && isOn(xmasItem.entity));
+
+  const facadeLightState = primaryLightState || (individualLights[0] ? s(individualLights[0].entity) : null);
+  const facadeLevel = facadeLightState?.state === "on"
+    ? clamp(lightBrightnessPct(facadeLightState) / 100, 0.08, 1)
+    : (anyLightOn ? clamp(masterBrightness / 100, 0.08, 1) : 0);
+
+  const evCfg = room.ev;
+  const ev = evCfg ? (() => {
+    const trackerSt = evCfg.tracker ? s(evCfg.tracker) : null;
+    const charging = Boolean(evCfg.charging && isOn(evCfg.charging));
+    const pluggedIn = Boolean((evCfg.plugged_in && isOn(evCfg.plugged_in)) || charging);
+    const home = trackerSt ? trackerSt.state === "home" || pluggedIn : true;
+    const battery = evCfg.battery ? num(s(evCfg.battery)) : NaN;
+    const climateSt = evCfg.climate ? s(evCfg.climate) : null;
+    const climateOn = Boolean(climateSt && !DEAD_STATES.has(climateSt.state) && climateSt.state !== "off");
+    return {
+      name: evCfg.name || "Elbil",
+      home,
+      charging,
+      pluggedIn,
+      climateOn,
+      battery: Number.isFinite(battery) ? clamp(Math.round(battery), 0, 100) : null,
+    };
+  })() : null;
+
+  const poolCfg = room.pool;
+  const pool = poolCfg ? (() => {
+    const pump = Boolean(poolCfg.pump && isOn(poolCfg.pump));
+    const heating = Boolean(poolCfg.heating && isOn(poolCfg.heating));
+    const winter = Boolean(poolCfg.winter_lock && isOn(poolCfg.winter_lock));
+    return { pump, heating, winter, active: pump || heating };
+  })() : null;
+
   // Outdoor weather + rain
   const outdoorWeather = room.outdoor ? weatherInfo(hass, room.weather || "weather.dmi_vejr") : null;
   const rainToday = room.rain_today ? num(s(room.rain_today)) : NaN;
@@ -1231,6 +1274,10 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     deadImportant,
     outdoorWeather,
     rainToday,
+    christmasLightsOn,
+    facadeLevel,
+    ev,
+    pool,
     telemetry,
     badges,
     chips: badges, // alias for backward test compatibility

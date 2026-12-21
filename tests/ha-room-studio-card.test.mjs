@@ -416,4 +416,47 @@ assert.ok(garageVacSvg.includes("sc-rack"));
 assert.ok(garageVacSvg.includes("sc-vac-bot"));
 assert.ok(garageVacSvg.includes("sc-vac-compact"));
 
+// Outdoor diorama: Tesla Model 3, roofline Christmas lights, dimmer-reactive facade spots & pool
+const outCfg = {
+  name: "Outdoor",
+  outdoor: true,
+  light: "light.driveway",
+  controls: [{ entity: "switch.outdoor_christmas", name: "Julelys" }],
+  ev: {
+    name: "EV",
+    tracker: "device_tracker.ev_location",
+    charging: "binary_sensor.ev_charging",
+    plugged_in: "binary_sensor.ev_plugged_in",
+    battery: "sensor.ev_battery",
+    climate: "climate.ev_climate",
+  },
+  pool: { pump: "binary_sensor.pool_pump", heating: "binary_sensor.pool_heat" },
+};
+const outEv = evaluateRoom(outCfg, {
+  states: {
+    "light.driveway": { state: "on", attributes: { brightness: 128 } },
+    "switch.outdoor_christmas": { state: "on" },
+    "device_tracker.ev_location": { state: "home" },
+    "binary_sensor.ev_charging": { state: "on" },
+    "binary_sensor.ev_plugged_in": { state: "on" },
+    "sensor.ev_battery": { state: "84" },
+    "climate.ev_climate": { state: "heat" },
+    "binary_sensor.pool_pump": { state: "on" },
+    "binary_sensor.pool_heat": { state: "on" },
+  },
+}, now);
+assert.equal(outEv.christmasLightsOn, true);
+assert.ok(outEv.facadeLevel > 0.45 && outEv.facadeLevel < 0.55);
+assert.equal(outEv.ev.home, true);
+assert.equal(outEv.ev.charging, true);
+assert.equal(outEv.ev.battery, 84);
+assert.equal(outEv.ev.climateOn, true);
+assert.equal(outEv.pool.pump, true);
+assert.equal(outEv.pool.heating, true);
+const outSvg = buildRoomDioramaSvg(outCfg, "out1");
+assert.ok(outSvg.includes("sc-ev"));
+assert.ok(outSvg.includes("sc-xmas"));
+assert.ok(outSvg.includes("sc-facade-lights"));
+assert.ok(outSvg.includes("sc-pool"));
+
 console.log("ha-room-studio-card v4 architectural studio tests passed");
