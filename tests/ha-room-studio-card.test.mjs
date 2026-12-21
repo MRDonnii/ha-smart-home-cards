@@ -438,6 +438,83 @@ const utilSvg = buildRoomDioramaSvg(utilCfg, "u1");
 assert.ok(utilSvg.includes("sc-vac-bot"));
 assert.ok(utilSvg.includes("sc-vac-dock-led"));
 assert.ok(utilSvg.includes("sc-rack"));
+assert.ok(utilSvg.includes("sc-oven"));
+assert.ok(utilSvg.includes("sc-oven-fan"));
+
+// Combi steam oven state evaluation (idle vs active cooking with steam)
+const ovenCfg = {
+  ...utilCfg,
+  oven: {
+    name: "Steam Oven",
+    climate: "climate.test_oven",
+    mode: "sensor.test_oven_mode",
+    temperature: "sensor.test_oven_temp",
+    target_temperature: "sensor.test_oven_target",
+    humidity_setpoint: "sensor.test_oven_hum_set",
+    power: "sensor.test_oven_power",
+  },
+};
+const ovenIdle = evaluateRoom(ovenCfg, {
+  states: {
+    "climate.test_oven": { state: "off", attributes: { current_temperature: 24, temperature: 180 } },
+    "sensor.test_oven_mode": { state: "idle" },
+    "sensor.test_oven_power": { state: "0" },
+  },
+}, now);
+assert.equal(ovenIdle.oven.active, false);
+assert.equal(ovenIdle.oven.steaming, false);
+
+const ovenCooking = evaluateRoom(ovenCfg, {
+  states: {
+    "climate.test_oven": { state: "heat", attributes: { current_temperature: 178, temperature: 180, temperature_mode: "wet" } },
+    "sensor.test_oven_mode": { state: "cook" },
+    "sensor.test_oven_hum_set": { state: "60" },
+    "sensor.test_oven_power": { state: "1450" },
+  },
+}, now);
+assert.equal(ovenCooking.oven.active, true);
+assert.equal(ovenCooking.oven.steaming, true);
+assert.equal(ovenCooking.oven.hot, true);
+assert.equal(ovenCooking.isRunning, true);
+
+// Zone-isolated ambient lighting: office desk lamp & living sofa/Panthella keep ceiling off, dining has twin pendants + mini Panthella
+const officeAmbientEv = evaluateRoom({
+  name: "Office",
+  icon: "mdi:desk",
+  lights: [
+    { entity: "light.office_ceiling", name: "Loftlampe" },
+    { entity: "light.office_desk_lamp", name: "Bordlampe" },
+  ],
+}, {
+  states: {
+    "light.office_ceiling": { state: "off" },
+    "light.office_desk_lamp": { state: "on", attributes: { brightness: 15, rgb_color: [255, 146, 39] } },
+  },
+}, now);
+assert.equal(officeAmbientEv.zones.ceiling, 0);
+assert.ok(officeAmbientEv.zones.accent > 0);
+assert.deepEqual(officeAmbientEv.zoneRgb.accent, [255, 146, 39]);
+
+const diningZonesEv = evaluateRoom({
+  name: "Dining",
+  icon: "mdi:table-chair",
+  lights: [
+    { entity: "light.dining_table", name: "Spisebord" },
+    { entity: "light.mini_panthella", name: "Lille Panthella" },
+  ],
+}, {
+  states: {
+    "light.dining_table": { state: "on", attributes: { brightness: 20, rgb_color: [255, 160, 60] } },
+    "light.mini_panthella": { state: "on", attributes: { brightness: 20, rgb_color: [150, 60, 255] } },
+  },
+}, now);
+assert.equal(diningZonesEv.zones.ceiling, 0);
+assert.ok(diningZonesEv.zones.pendant > 0);
+assert.ok(diningZonesEv.zones.accent > 0);
+assert.deepEqual(diningZonesEv.zoneRgb.pendant, [255, 160, 60]);
+assert.deepEqual(diningZonesEv.zoneRgb.accent, [150, 60, 255]);
+assert.ok(diningSvg.includes("sc-dining-pendants"));
+assert.ok(diningSvg.includes("sc-mini-panthella"));
 
 // Garage diorama also includes compact network patch rack & robot vacuum station
 const garageVacSvg = buildRoomDioramaSvg(wsCfg, "gvac1");

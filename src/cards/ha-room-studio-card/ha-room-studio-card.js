@@ -93,14 +93,22 @@ function applySceneClasses(el, ev, hass, env = null) {
     el.classList.toggle("ac-fast", ev.thermal.acSpeed === "fast");
   }
   if (ev.zones) {
+    el.style.setProperty("--z-ceiling", (ev.zones.ceiling || 0).toFixed(2));
+    el.style.setProperty("--z-pendant", (ev.zones.pendant || 0).toFixed(2));
     el.style.setProperty("--z-accent", (ev.zones.accent || 0).toFixed(2));
     el.style.setProperty("--z-underbed", (ev.zones.underbed || 0).toFixed(2));
     el.style.setProperty("--z-strip", (ev.zones.strip || 0).toFixed(2));
     el.style.setProperty("--z-mirror", (ev.zones.mirror || 0).toFixed(2));
+    el.classList.toggle("is-ceiling-lit", (ev.zones.ceiling || 0) > 0);
+    el.classList.toggle("is-pendant-lit", (ev.zones.pendant || 0) > 0);
+    el.classList.toggle("is-accent-lit", (ev.zones.accent || 0) > 0);
+    el.classList.toggle("is-underbed-lit", (ev.zones.underbed || 0) > 0);
     el.classList.toggle("is-mirror-lit", (ev.zones.mirror || 0) > 0);
     el.classList.toggle("is-strip-lit", (ev.zones.strip || 0) > 0);
   }
   if (ev.zoneRgb) {
+    el.style.setProperty("--z-ceiling-rgb", ev.zoneRgb.ceiling.join(","));
+    el.style.setProperty("--z-pendant-rgb", ev.zoneRgb.pendant.join(","));
     el.style.setProperty("--z-mirror-rgb", ev.zoneRgb.mirror.join(","));
     el.style.setProperty("--z-strip-rgb", ev.zoneRgb.strip.join(","));
     el.style.setProperty("--z-accent-rgb", ev.zoneRgb.accent.join(","));
@@ -139,6 +147,11 @@ function applySceneClasses(el, ev, hass, env = null) {
   el.classList.toggle("is-vac-cleaning", Boolean(ev.vacuum?.cleaning));
   el.classList.toggle("is-vac-returning", Boolean(ev.vacuum?.returning));
   el.classList.toggle("is-vac-error", Boolean(ev.vacuum?.error));
+  el.classList.toggle("is-oven-active", Boolean(ev.oven?.active));
+  el.classList.toggle("is-oven-hot", Boolean(ev.oven?.hot));
+  el.classList.toggle("is-oven-lamp", Boolean(ev.oven?.lampOn || ev.oven?.active));
+  el.classList.toggle("is-oven-steam", Boolean(ev.oven?.steaming));
+  el.classList.toggle("is-oven-door", Boolean(ev.oven?.doorOpen));
   el.classList.toggle("is-xmas", Boolean(ev.christmasLightsOn));
   el.style.setProperty("--facade-level", (ev.facadeLevel ?? 0).toFixed(2));
   el.classList.toggle("is-ev-away", Boolean(ev.ev && !ev.ev.home));
@@ -525,11 +538,11 @@ class HaRoomStudioModal extends HTMLElement {
     const ev = this._host?._evaluated?.[this._roomIndex];
     if (!room || !ev) return [];
     const tabs = [];
-    if (ev.appliances.length > 0) {
-      const runningCnt = ev.appliances.filter((a) => a.running).length;
+    if (ev.appliances.length > 0 || ev.oven) {
+      const runningCnt = ev.appliances.filter((a) => a.running).length + (ev.oven?.active ? 1 : 0);
       const doneCnt = ev.appliances.filter((a) => a.done).length;
       const badge = runningCnt > 0 ? `${runningCnt} kører` : doneCnt > 0 ? "Færdig" : "";
-      const apIcon = ev.appliances.length === 1 ? ev.appliances[0].icon : "mdi:washing-machine";
+      const apIcon = ev.appliances.length === 1 && !ev.oven ? ev.appliances[0].icon : (ev.appliances.length === 0 && ev.oven ? "mdi:stove" : "mdi:washing-machine");
       tabs.push({ id: "appliances", label: "Hvidevarer", icon: apIcon, badge });
     }
     if (ev.totalLights > 0 || ev.profileOptions.length > 0 || arr(room.controls).length > 0 || ev.gaming) {
@@ -1497,9 +1510,77 @@ class HaRoomStudioModal extends HTMLElement {
       </div>`;
     }).join("");
 
+    let ovenCard = "";
+    if (ev.oven) {
+      const ov = ev.oven;
+      const ovMode = ov.active ? "running" : (ov.hot ? "paused" : "idle");
+      const ovPillCls = ov.active ? "running" : (ov.hot ? "warn" : "");
+      const ovTempTxt = ov.temp != null ? `${formatTemp(ov.temp, 0)}°` : "—";
+      const ovTargetTxt = ov.targetTemp != null ? `${formatTemp(ov.targetTemp, 0)}°` : "—";
+      const ovProg = ov.active && ov.temp != null && ov.targetTemp > 25
+        ? clamp(Math.round(((ov.temp - 20) / Math.max(1, ov.targetTemp - 20)) * 100), 8, 100)
+        : 0;
+      const ovSubLine = ov.active
+        ? `${ov.steaming ? "Damp · " : ""}${ov.recipe || `Mål ${ovTargetTxt}`}`
+        : (ov.recipe ? `Valgt: ${ov.recipe}` : "Klar til tilberedning");
+      const ovActions = [];
+      if (ov.lampEntity) {
+        ovActions.push(`<button class="ap-st-btn ${ov.lampOn ? "ok" : ""}" type="button" data-ctrl-entity="${esc(ov.lampEntity)}"><ha-icon icon="mdi:lightbulb-outline"></ha-icon>${ov.lampOn ? "Lys tændt" : "Ovnlys"}</button>`);
+      }
+      if (ov.active && ov.stopEntity) {
+        ovActions.push(`<button class="ap-st-btn" type="button" data-press-entity="${esc(ov.stopEntity)}"><ha-icon icon="mdi:stop"></ha-icon>Stop</button>`);
+      }
+      if (ov.entity) {
+        ovActions.push(`<button class="ap-st-btn" type="button" data-more-info="${esc(ov.entity)}"><ha-icon icon="mdi:information-outline"></ha-icon>Detaljer</button>`);
+      }
+      ovenCard = `<div class="ap-studio-card mode-${ovMode}" style="--ap-accent:#f59e0b">
+        <div class="ap-studio-visual ap-oven-visual ${ov.active ? "is-oven-active" : ""} ${ov.hot ? "is-oven-hot" : ""} ${ov.lampOn || ov.active ? "is-oven-lamp" : ""} ${ov.steaming ? "is-oven-steam" : ""}">
+          <svg viewBox="0 0 110 88" aria-hidden="true">
+            <rect x="8" y="14" width="94" height="62" rx="7" fill="#1b202b" stroke="rgba(226,232,240,0.22)" stroke-width="1.3"/>
+            <rect x="86" y="21" width="11" height="48" rx="3" fill="rgba(56,189,248,0.14)" stroke="rgba(125,211,252,0.34)" stroke-width="1"/>
+            <rect x="87.5" y="34" width="8" height="33.5" rx="2" fill="rgba(56,189,248,0.44)"/>
+            <rect x="16" y="21" width="64" height="4.5" rx="2" fill="#64748b"/>
+            <rect x="16" y="28" width="64" height="39" rx="4" class="sc-oven-glass"/>
+            <ellipse class="sc-oven-glow" cx="48" cy="48" rx="28" ry="16" fill="#f59e0b"/>
+            <line class="sc-oven-coil" x1="22" y1="32.5" x2="74" y2="32.5"/>
+            <g class="sc-oven-fan" transform="translate(48 48)">
+              <circle r="8" fill="none" stroke="rgba(226,232,240,0.2)" stroke-width="1"/>
+              <line x1="-6.5" y1="0" x2="6.5" y2="0" stroke="rgba(226,232,240,0.45)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="0" y1="-6.5" x2="0" y2="6.5" stroke="rgba(226,232,240,0.45)" stroke-width="1.5" stroke-linecap="round"/>
+            </g>
+            <line x1="20" y1="45" x2="76" y2="45" stroke="rgba(226,232,240,0.22)" stroke-width="1.1"/>
+            <line x1="20" y1="56" x2="76" y2="56" stroke="rgba(226,232,240,0.22)" stroke-width="1.1"/>
+          </svg>
+        </div>
+        <div class="ap-studio-info">
+          <div class="ap-st-head">
+            <div class="ap-st-title">
+              <b>${esc(ov.name)}</b>
+              <small>${esc(ov.subtitle)}</small>
+            </div>
+            <span class="ap-st-pill ${ovPillCls}"><span class="dot"></span><span>${esc(ov.modeLabel)}</span></span>
+          </div>
+          <div>
+            <div class="ap-st-prog-row">
+              <span class="ap-st-prog-name">${esc(ovSubLine)}</span>
+              <span class="ap-st-eta">${esc(ov.timerText || (ov.active ? `${ovTempTxt} / ${ovTargetTxt}` : ovTempTxt))}</span>
+            </div>
+            <div class="ap-st-bar" style="margin-top:6px"><i style="width:${ovProg}%"></i></div>
+          </div>
+          <div class="ap-st-metrics">
+            <div class="ap-st-m"><small>Temperatur</small><b>${esc(ovTempTxt)}${ov.targetTemp != null ? ` / ${esc(ovTargetTxt)}` : ""}</b></div>
+            <div class="ap-st-m"><small>Effekt</small><b>${esc(ov.watts != null ? formatPower(ov.watts) : "—")}</b></div>
+            <div class="ap-st-m"><small>Fugtighed</small><b>${esc(ov.humidity != null ? `${ov.humidity} %` : "—")}</b></div>
+          </div>
+          ${ovActions.length ? `<div class="ap-st-actions">${ovActions.join("")}</div>` : ""}
+        </div>
+      </div>`;
+    }
+
+    const totalActive = ev.activeAppliances.length + (ev.oven?.active ? 1 : 0);
     return `<div>
-      <div class="sec-title"><span>Hvidevarer · Live Studio</span><span>${ev.activeAppliances.length ? `${ev.activeAppliances.length} aktiv` : "Alle klar"}</span></div>
-      <div class="ap-studio-grid">${cards}</div>
+      <div class="sec-title"><span>Hvidevarer · Live Studio</span><span>${totalActive ? `${totalActive} aktiv` : "Alle klar"}</span></div>
+      <div class="ap-studio-grid">${cards}${ovenCard}</div>
     </div>`;
   }
 
@@ -1977,12 +2058,9 @@ class HaRoomStudioModal extends HTMLElement {
       if (stateEl) stateEl.textContent = `${pct} %`;
       // Zone-reactive live preview directly on the top Diorama stage while dragging!
       this._el.heroStage.classList.add("is-lit");
+      this._el.heroStage.style.setProperty(`--z-${zone}`, (pct / 100).toFixed(2));
+      this._el.heroStage.classList.add(`is-${zone}-lit`);
       if (zone === "ceiling") this._el.heroStage.style.setProperty("--level", (pct / 100).toFixed(2));
-      else {
-        this._el.heroStage.style.setProperty(`--z-${zone}`, (pct / 100).toFixed(2));
-        if (zone === "mirror") this._el.heroStage.classList.add("is-mirror-lit");
-        if (zone === "strip") this._el.heroStage.classList.add("is-strip-lit");
-      }
     };
     const onUp = (ev) => {
       cleanup();

@@ -24,20 +24,20 @@ export function inferSceneKind(room) {
 /**
  * Shared architectural room backdrop (3D recessed walls, reflective floor, soft ambient shadows & volumetric light).
  */
-function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat = false, hasWindow = true, hasMusicAmbient = true, hasBathLights = false, fit = "xMidYMid slice" } = {}) {
+function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat = false, hasWindow = true, hasMusicAmbient = true, hasBathLights = false, hasCeilingFixture = true, fit = "xMidYMid slice" } = {}) {
   return `<svg class="diorama-svg" viewBox="0 0 320 148" preserveAspectRatio="${fit}" aria-hidden="true">
     <defs>
-      <!-- Soft architectural ceiling wash & floor reflection (replaces harsh spotlight cone) -->
+      <!-- Soft architectural ceiling wash & floor reflection (follows ceiling zone only!) -->
       <radialGradient id="cone-${uid}" cx="50%" cy="6%" r="72%" fx="50%" fy="4%">
-        <stop offset="0%" stop-color="rgb(var(--lrgb))" stop-opacity="0.52"/>
-        <stop offset="38%" stop-color="rgb(var(--lrgb))" stop-opacity="0.20"/>
-        <stop offset="76%" stop-color="rgb(var(--lrgb))" stop-opacity="0.05"/>
-        <stop offset="100%" stop-color="rgb(var(--lrgb))" stop-opacity="0"/>
+        <stop offset="0%" stop-color="rgb(var(--z-ceiling-rgb, var(--lrgb)))" stop-opacity="0.52"/>
+        <stop offset="38%" stop-color="rgb(var(--z-ceiling-rgb, var(--lrgb)))" stop-opacity="0.20"/>
+        <stop offset="76%" stop-color="rgb(var(--z-ceiling-rgb, var(--lrgb)))" stop-opacity="0.05"/>
+        <stop offset="100%" stop-color="rgb(var(--z-ceiling-rgb, var(--lrgb)))" stop-opacity="0"/>
       </radialGradient>
       <radialGradient id="floorglow-${uid}" cx="50%" cy="50%" r="52%">
-        <stop offset="0%" stop-color="rgb(var(--lrgb))" stop-opacity="0.26"/>
-        <stop offset="60%" stop-color="rgb(var(--lrgb))" stop-opacity="0.07"/>
-        <stop offset="100%" stop-color="rgb(var(--lrgb))" stop-opacity="0"/>
+        <stop offset="0%" stop-color="rgb(var(--z-ceiling-rgb, var(--lrgb)))" stop-opacity="0.26"/>
+        <stop offset="60%" stop-color="rgb(var(--z-ceiling-rgb, var(--lrgb)))" stop-opacity="0.07"/>
+        <stop offset="100%" stop-color="rgb(var(--z-ceiling-rgb, var(--lrgb)))" stop-opacity="0"/>
       </radialGradient>
       <!-- Warm Nordic charcoal/slate architectural palette -->
       <linearGradient id="wall-${uid}" x1="0" y1="0" x2="0" y2="1">
@@ -81,10 +81,40 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat =
         <stop offset="100%" stop-color="rgb(var(--sun-rgb, 245, 212, 148))" stop-opacity="0"/>
       </linearGradient>
       <radialGradient id="accentglow-${uid}" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="rgb(var(--lrgb))" stop-opacity="0.62"/>
-        <stop offset="55%" stop-color="rgb(var(--lrgb))" stop-opacity="0.18"/>
-        <stop offset="100%" stop-color="rgb(var(--lrgb))" stop-opacity="0"/>
+        <stop offset="0%" stop-color="rgb(var(--z-accent-rgb, var(--lrgb)))" stop-opacity="0.78"/>
+        <stop offset="52%" stop-color="rgb(var(--z-accent-rgb, var(--lrgb)))" stop-opacity="0.26"/>
+        <stop offset="100%" stop-color="rgb(var(--z-accent-rgb, var(--lrgb)))" stop-opacity="0"/>
       </radialGradient>
+      <radialGradient id="stripglow-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0.72"/>
+        <stop offset="55%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0.24"/>
+        <stop offset="100%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="underbedglow-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="rgb(var(--z-underbed-rgb, var(--lrgb)))" stop-opacity="0.74"/>
+        <stop offset="55%" stop-color="rgb(var(--z-underbed-rgb, var(--lrgb)))" stop-opacity="0.24"/>
+        <stop offset="100%" stop-color="rgb(var(--z-underbed-rgb, var(--lrgb)))" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="pendantcone-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="rgb(var(--z-pendant-rgb, var(--lrgb)))" stop-opacity="0.76"/>
+        <stop offset="45%" stop-color="rgb(var(--z-pendant-rgb, var(--lrgb)))" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="rgb(var(--z-pendant-rgb, var(--lrgb)))" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="deskcone-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="rgb(var(--z-accent-rgb, var(--lrgb)))" stop-opacity="0.82"/>
+        <stop offset="55%" stop-color="rgb(var(--z-accent-rgb, var(--lrgb)))" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="rgb(var(--z-accent-rgb, var(--lrgb)))" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="cabwash-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0.74"/>
+        <stop offset="52%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0.24"/>
+        <stop offset="100%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="backwash-${uid}" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0.78"/>
+        <stop offset="48%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0"/>
+      </linearGradient>
       <linearGradient id="glare-${uid}" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0%" stop-color="#ffffff" stop-opacity="0.14"/>
         <stop offset="45%" stop-color="#ffffff" stop-opacity="0.02"/>
@@ -294,13 +324,13 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat =
       <circle class="sc-mpulse mp2" cx="214" cy="20" r="4.5" stroke="var(--music-color, #d8b77a)"/>
     </g>` : ""}
 
-    <!-- Soft Architectural Ceiling Wash & Floor Glow (refined, non-sci-fi) -->
+    <!-- Soft Architectural Ceiling Wash & Floor Glow (ONLY when ceiling light is on) -->
     <g class="sc-light-fx">
       <rect class="sc-cone" x="0" y="0" width="320" height="148" fill="url(#cone-${uid})"/>
       <ellipse class="sc-pool" cx="160" cy="126" rx="116" ry="20" fill="url(#floorglow-${uid})"/>
-      <line x1="160" y1="0" x2="160" y2="9" class="sc-cord"/>
+      ${hasCeilingFixture ? `<line x1="160" y1="0" x2="160" y2="9" class="sc-cord"/>
       <path d="M150,13 Q160,7.5 170,13 Z" fill="url(#metal-${uid})"/>
-      <ellipse class="sc-bulb" cx="160" cy="13.5" rx="5.5" ry="2"/>
+      <ellipse class="sc-bulb" cx="160" cy="13.5" rx="5.5" ry="2"/>` : ""}
     </g>
 
     <!-- Seamless Bottom Vignette into Card Surface -->
@@ -673,12 +703,13 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
         </g>`;
     };
     body = `
-      <!-- Sculptural Nordic Floor Lamp (Panthella Accent Zone) -->
-      <g class="sc-accent-lamp">
-        <circle class="sc-zone-accent" cx="79" cy="79" r="22" fill="url(#accentglow-${uid})"/>
-        <line x1="79" y1="84" x2="79" y2="114" class="sc-furn-stroke"/>
-        <ellipse cx="79" cy="114" rx="6.5" ry="2.1" fill="url(#metal-${uid})"/>
-        <path d="M71,83 Q79,72 87,83 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+      <!-- Sculptural Nordic Floor Lamp (Stor Panthella Accent Zone) -->
+      <g class="sc-accent-lamp sc-panthella">
+        <circle class="sc-zone-accent" cx="79" cy="79" r="24" fill="url(#accentglow-${uid})"/>
+        <ellipse cx="79" cy="115" rx="7.5" ry="2.2" fill="url(#ao-${uid})"/>
+        <path d="M72.5,114 Q77.5,112 78.2,107 L78.4,83 L79.6,83 L79.8,107 Q80.5,112 85.5,114 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <path class="sc-panthella-dome" d="M69,83 Q69,71 79,71 Q89,71 89,83 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <ellipse class="sc-panthella-under" cx="79" cy="83.4" rx="8.2" ry="1.6"/>
       </g>
       <!-- Wall TV with Soft Ambilight Wall Halo & Glass Glare -->
       <g class="sc-tv">
@@ -700,9 +731,11 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
         ${mlVista(99, "left")}
         ${mlVista(219, "right")}
       </g>
-      <!-- Sculpted Modern Sofa with Floor Shadow & Cushion Highlights -->
+      <!-- Sculpted Modern Sofa with Floor Shadow, Cushion Highlights & Under-Sofa Ambient LED -->
       <g class="sc-sofa">
         <ellipse cx="159" cy="118" rx="54" ry="6.5" fill="url(#ao-${uid})"/>
+        <ellipse class="sc-strip-wash" cx="159" cy="117.5" rx="55" ry="8.5" fill="url(#stripglow-${uid})"/>
+        <line x1="115" y1="115.5" x2="203" y2="115.5" class="sc-ledstrip sc-zone-strip"/>
         <rect x="114" y="86" width="90" height="25" rx="6.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
         <rect x="110" y="94" width="10" height="22" rx="4" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
         <rect x="198" y="94" width="10" height="22" rx="4" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
@@ -748,7 +781,8 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   } else if (kind === "kitchen") {
     body = `
-      <!-- Recessed Upper Cabinets + Warm Under-Cabinet LED -->
+      <!-- Recessed Upper Cabinets + Under-Cabinet LED Strip & Downward Backsplash Wash -->
+      <polygon class="sc-strip-wash" points="105,53 213,53 221,71 97,71" fill="url(#cabwash-${uid})"/>
       <rect x="104" y="28" width="110" height="24" rx="3" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
       <line x1="106" y1="29.5" x2="212" y2="29.5" class="sc-spec-line"/>
       <line x1="106" y1="53" x2="212" y2="53" class="sc-ledstrip sc-zone-strip"/>
@@ -765,10 +799,17 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   } else if (kind === "dining") {
     body = `
-      <!-- Sculpted Pendant Centered Above the Two Lower Middle Shelves -->
-      <line x1="160" y1="14" x2="160" y2="21" class="sc-cord"/>
-      <path d="M145,29 Q160,19 175,29 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
-      <line x1="148" y1="29" x2="172" y2="29" class="sc-spec-line"/>
+      <!-- Twin Sculpted Dining Table Pendants (bound to pendant zone) -->
+      <g class="sc-dining-pendants">
+        ${[136, 180].map((px) => `
+        <g class="sc-pendant">
+          <polygon class="sc-pendant-cone" points="${px - 8},31 ${px + 8},31 ${px + 25},100 ${px - 25},100" fill="url(#pendantcone-${uid})"/>
+          <line x1="${px}" y1="0" x2="${px}" y2="23" class="sc-cord"/>
+          <path d="M${px - 10},31 Q${px},21 ${px + 10},31 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+          <line x1="${px - 8}" y1="31" x2="${px + 8}" y2="31" class="sc-spec-line"/>
+          <ellipse class="sc-pendant-bulb" cx="${px}" cy="31.5" rx="5.2" ry="1.5"/>
+        </g>`).join("")}
+      </g>
 
       <!-- 4 Symmetric Square Wall Shelves: 2 Outer High (32x32) + 2 Inner Low (32x32) -->
       <g class="sc-dining-shelves">
@@ -785,6 +826,13 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
 
         <!-- Inner-Left Low Square Shelf -->
         <rect x="124" y="64" width="32" height="32" rx="1.8" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <!-- Lille Panthella Standing Between the Two Sonos Speakers, Slightly to the Left -->
+        <g class="sc-accent-lamp sc-panthella sc-mini-panthella">
+          <circle class="sc-zone-accent" cx="140" cy="56" r="19" fill="url(#accentglow-${uid})"/>
+          <path d="M136.5,64 Q139.2,62.8 139.5,58.5 L140.5,58.5 Q140.8,62.8 143.5,64 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+          <path class="sc-panthella-dome" d="M133.5,58.5 Q133.5,51.2 140,51.2 Q146.5,51.2 146.5,58.5 Z" fill="url(#matHi-${uid})"/>
+          <ellipse class="sc-panthella-under" cx="140" cy="58.8" rx="5.4" ry="1.1"/>
+        </g>
         <rect x="126.2" y="66.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
         <rect x="141" y="66.2" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
         <rect x="126.2" y="81" width="12.8" height="12.8" rx="0.8" fill="#10131b" stroke="rgba(255,255,255,0.06)" stroke-width="0.6"/>
@@ -888,8 +936,14 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
       <!-- Wall-Mounted Network Patch Rack / Krydsfelt Between Overhead Studio Speakers -->
       ${networkRack(140, 20)}
 
-      <!-- Triple-Monitor Workstation Desk with Overhead Studio Speakers on Shelves -->
+      <!-- Triple-Monitor Workstation Desk with Behind-Desk Ambient LED & Overhead Studio Speakers -->
       <g class="sc-pc">
+        <!-- Ambient LED Strip & Upward Wall Glow Behind the Desk (strip zone -> --z-strip-rgb) -->
+        <g class="sc-desk-backlight">
+          <polygon class="sc-strip-wash" points="82,91 236,91 244,60 74,60" fill="url(#backwash-${uid})"/>
+          <ellipse class="sc-strip-wash" cx="159" cy="95" rx="76" ry="9" fill="url(#stripglow-${uid})"/>
+          <line x1="82" y1="90.6" x2="236" y2="90.6" class="sc-ledstrip sc-zone-strip"/>
+        </g>
         <!-- Soft Wall & Desk Ambilight Glow when PC is On -->
         <ellipse class="sc-pc-glow" cx="159" cy="68" rx="82" ry="30" fill="url(#tvambi-${uid})"/>
 
@@ -1059,25 +1113,36 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
         <text class="sc-tv-title" x="204" y="83"></text>
         <text class="sc-tv-sub" x="204" y="93"></text>
       </g>
-      <!-- Upholstered King Bed with Soft Pillows & Under-Bed LED -->
+      <!-- Upholstered King Bed with Soft Pillows, Bedside Accent Lamp & Under-Bed LED -->
       <ellipse cx="122" cy="118" rx="68" ry="6.5" fill="url(#ao-${uid})"/>
+      <ellipse class="sc-underbed-wash" cx="122" cy="116" rx="68" ry="9" fill="url(#underbedglow-${uid})"/>
       <rect x="64" y="70" width="116" height="30" rx="6" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
       <rect x="73" y="76" width="44" height="13" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
       <rect x="127" y="76" width="44" height="13" rx="4.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
       <rect x="60" y="88" width="124" height="24" rx="5.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
       <line x1="66" y1="90" x2="178" y2="90" class="sc-spec-line"/>
-      <line x1="66" y1="114" x2="178" y2="114" class="sc-ledstrip sc-zone-underbed"/>
-      <circle class="sc-zone-accent" cx="56" cy="96" r="18" fill="url(#accentglow-${uid})"/>
+      <line x1="66" y1="113.2" x2="178" y2="113.2" class="sc-ledstrip sc-zone-underbed"/>
+      <g class="sc-accent-lamp sc-bedside">
+        <circle class="sc-zone-accent" cx="48" cy="94" r="18" fill="url(#accentglow-${uid})"/>
+        <rect x="44" y="101" width="8" height="12" rx="1.8" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
+        <path class="sc-panthella-dome" d="M43.5,99 Q43.5,92.5 48,92.5 Q52.5,92.5 52.5,99 Z" fill="url(#matHi-${uid})"/>
+      </g>
     `;
   } else if (kind === "kids") {
     body = `
-      <!-- Accent RGB Wall Strip + Single Bed + Gaming/TV Display (zero overlap!) -->
-      <line x1="88" y1="26" x2="196" y2="26" class="sc-ledstrip sc-zone-strip"/>
-      <circle class="sc-zone-accent" cx="182" cy="96" r="18" fill="url(#accentglow-${uid})"/>
+      <!-- Single Bed with Under-Bed Ambient LED Strip, Hue Go Accent Lamp & Gaming/TV Display -->
       <ellipse cx="127" cy="115" rx="50" ry="5.5" fill="url(#ao-${uid})"/>
+      <ellipse class="sc-strip-wash" cx="127" cy="114.5" rx="48" ry="8" fill="url(#stripglow-${uid})"/>
       <rect x="82" y="86" width="90" height="26" rx="5.5" fill="url(#mat-${uid})" class="sc-arch-stroke"/>
       <rect x="86" y="78" width="26" height="12" rx="4" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
       <line x1="88" y1="88" x2="166" y2="88" class="sc-spec-line"/>
+      <line x1="85" y1="112.4" x2="169" y2="112.4" class="sc-ledstrip sc-zone-strip"/>
+      <!-- Portable Accent Lamp (Hue Go) Beside the Bed -->
+      <g class="sc-accent-lamp sc-huego">
+        <circle class="sc-zone-accent" cx="182" cy="107" r="16" fill="url(#accentglow-${uid})"/>
+        <path class="sc-panthella-dome" d="M177,111 Q177,104 182,104 Q187,104 187,111 Z" fill="url(#matHi-${uid})"/>
+        <ellipse cx="182" cy="111.3" rx="5" ry="1.1" fill="url(#metal-${uid})"/>
+      </g>
       <g class="sc-tv">
         <ellipse class="sc-tv-ambi" cx="247" cy="80" rx="64" ry="28" fill="url(#tvambi-${uid})"/>
         <rect x="192" y="56" width="110" height="48" rx="4.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
@@ -1105,8 +1170,9 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
         <!-- Subtle Spa Hydro-Jet Ripples -->
         <ellipse class="sc-spa-jet j1" cx="44" cy="87.8" rx="6" ry="1.4"/>
         <ellipse class="sc-spa-jet j2" cx="68" cy="87.2" rx="7" ry="1.5"/>
-        <!-- Soft Bath-Tub Light Glow + Under-Rim LED Strip (strip zone -> --z-strip & --z-strip-rgb) -->
+        <!-- Soft Bath-Tub Light Glow + Under-Spa Floor Wash & LED Strip (strip zone -> --z-strip & --z-strip-rgb) -->
         <ellipse class="sc-spa-light sc-zone-strip" cx="58" cy="88" rx="34" ry="11" fill="url(#spaglow-${uid})"/>
+        <ellipse class="sc-spa-under sc-zone-strip" cx="56" cy="114.5" rx="40" ry="7" fill="url(#spaglow-${uid})"/>
         <path class="sc-ledstrip sc-zone-strip" d="M23,112.5 L90,112.5" fill="none"/>
         <!-- Front Apron Specular Highlight -->
         <path d="M24,95.5 Q62,96.5 93,92.5" fill="none" class="sc-spec-line"/>
@@ -1192,17 +1258,64 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
   } else if (kind === "utility") {
     body = `
       <!-- Wall-Mounted Network Patch Rack / Krydsfelt Above Washer -->
-      ${networkRack(96, 18)}
+      ${networkRack(90, 16)}
 
       <!-- Live Miniature Studio Washer & Dryer (each animates independently when running!) -->
-      <ellipse cx="154" cy="118" rx="68" ry="6" fill="url(#ao-${uid})"/>
-      <g class="sc-mini-slot" data-ap-slot="washer" data-x="90" data-y="47" data-w="60" data-h="72" data-uid="${uid}-w"></g>
-      <g class="sc-mini-slot" data-ap-slot="dryer" data-x="158" data-y="47" data-w="60" data-h="72" data-uid="${uid}-d"></g>
-      ${robotVacuum(264, false)}
+      <ellipse cx="146" cy="118" rx="64" ry="5.8" fill="url(#ao-${uid})"/>
+      <g class="sc-mini-slot" data-ap-slot="washer" data-x="86" data-y="48" data-w="58" data-h="70" data-uid="${uid}-w"></g>
+      <g class="sc-mini-slot" data-ap-slot="dryer" data-x="148" data-y="48" data-w="58" data-h="70" data-uid="${uid}-d"></g>
+
+      <!-- Utility Countertop with Anova Precision Combi Steam Oven Above & Robot Vacuum Underneath -->
+      <g class="sc-oven">
+        <!-- Countertop Workbench -->
+        <rect x="218" y="84" width="3.2" height="30" rx="1.2" fill="url(#metal-${uid})"/>
+        <rect x="286.8" y="84" width="3.2" height="30" rx="1.2" fill="url(#metal-${uid})"/>
+        <rect x="215" y="81" width="78" height="3.8" rx="1.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
+        <line x1="217" y1="82" x2="291" y2="82" class="sc-spec-line"/>
+        <!-- Soft Ambient Heat Aura Around Oven when Cooking -->
+        <ellipse class="sc-oven-aura" cx="254" cy="65" rx="36" ry="20" fill="url(#fireglow-${uid})"/>
+        <!-- Anova Precision Oven Matte Obsidian Chassis (x=224..284, y=48..81) -->
+        <rect x="224" y="48" width="60" height="33" rx="3.4" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+        <line x1="227" y1="49.2" x2="281" y2="49.2" class="sc-spec-line"/>
+        <!-- Top Steam Vent Slot -->
+        <rect x="235" y="47.4" width="18" height="1.2" rx="0.6" fill="#0d111a"/>
+        <!-- Signature Right-Side Transparent Water Tank with Blue Water Level -->
+        <rect x="275.5" y="51.5" width="6.2" height="26.5" rx="1.5" fill="rgba(56,189,248,0.12)" stroke="rgba(125,211,252,0.34)" stroke-width="0.65"/>
+        <rect x="276.4" y="59" width="4.4" height="18.2" rx="0.9" fill="rgba(56,189,248,0.44)"/>
+        <circle class="sc-oven-bub b1" cx="278.2" cy="72" r="0.7"/>
+        <circle class="sc-oven-bub b2" cx="279.3" cy="66" r="0.65"/>
+        <!-- Brushed-Steel Touch-Control Door Handle Bar & Micro Display -->
+        <rect x="228.5" y="51.5" width="43.5" height="2.8" rx="1.2" fill="url(#sonos-bezel-${uid})"/>
+        <circle class="sc-oven-led" cx="268.2" cy="52.9" r="0.8"/>
+        <rect x="256" y="52.3" width="9.5" height="1.2" rx="0.5" fill="rgba(226,232,240,0.38)"/>
+        <!-- Wide Glass Oven Door & Interior Cavity -->
+        <rect x="228.5" y="55.5" width="43.5" height="22.5" rx="2.2" class="sc-oven-glass"/>
+        <ellipse class="sc-oven-glow" cx="250" cy="66.5" rx="19" ry="9.5" fill="url(#fireglow-${uid})"/>
+        <!-- Upper Heating Element Coil -->
+        <line class="sc-oven-coil" x1="232.5" y1="58" x2="268" y2="58"/>
+        <!-- Rear Convection Fan Turbine (spins when active) -->
+        <g class="sc-oven-fan" transform="translate(250.2 66.8)">
+          <circle r="5" fill="none" stroke="rgba(226,232,240,0.18)" stroke-width="0.65"/>
+          <line x1="-4.1" y1="0" x2="4.1" y2="0" stroke="rgba(226,232,240,0.42)" stroke-width="1" stroke-linecap="round"/>
+          <line x1="0" y1="-4.1" x2="0" y2="4.1" stroke="rgba(226,232,240,0.42)" stroke-width="1" stroke-linecap="round"/>
+        </g>
+        <!-- Interior Wire Racks -->
+        <line x1="231" y1="64.5" x2="269.5" y2="64.5" stroke="rgba(226,232,240,0.22)" stroke-width="0.7"/>
+        <line x1="231" y1="71.8" x2="269.5" y2="71.8" stroke="rgba(226,232,240,0.22)" stroke-width="0.7"/>
+        <!-- Steam Wisps Inside Cavity & Vent (active when steaming) -->
+        <g class="sc-oven-steam">
+          <path class="os1" d="M239,74 Q236,66 240,59"/>
+          <path class="os2" d="M250,74 Q247,65 251,58"/>
+          <path class="os3" d="M261,74 Q258,66 262,59"/>
+          <path class="os4" d="M244,47 Q241,41 245,36"/>
+        </g>
+        <polygon points="229,56 248,56 239,77.5 229,77.5" fill="url(#glare-${uid})" pointer-events="none"/>
+      </g>
+      ${robotVacuum(254, true)}
     `;
   } else if (kind === "office") {
     body = `
-      <!-- Architect Desk + Ultrawide Monitor -->
+      <!-- Architect Desk + Ultrawide Monitor + Desk Lamp (accent zone, ceiling stays OFF in ambient mode!) -->
       <ellipse cx="163" cy="118" rx="64" ry="5.5" fill="url(#ao-${uid})"/>
       <rect x="104" y="84" width="118" height="7.5" rx="2.5" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
       <line x1="108" y1="85.2" x2="218" y2="85.2" class="sc-spec-line"/>
@@ -1212,9 +1325,14 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
       <rect x="133" y="49" width="58" height="28" rx="2" class="sc-tv-screen"/>
       <polygon points="133,49 162,49 148,77 133,77" fill="url(#glare-${uid})"/>
       <line x1="162" y1="80" x2="162" y2="84" class="sc-furn-stroke"/>
-      <circle class="sc-zone-accent" cx="114" cy="70" r="20" fill="url(#accentglow-${uid})"/>
-      <path d="M108,72 Q114,64 120,72 Z" fill="url(#matHi-${uid})" class="sc-arch-stroke"/>
-      <line x1="114" y1="72" x2="114" y2="84" class="sc-furn-stroke"/>
+      <g class="sc-accent-lamp sc-desk-lamp">
+        <circle class="sc-zone-accent" cx="114" cy="70" r="24" fill="url(#accentglow-${uid})"/>
+        <polygon class="sc-desk-cone" points="108.5,72 119.5,72 130,84.5 98,84.5" fill="url(#deskcone-${uid})"/>
+        <line x1="114" y1="72" x2="114" y2="84" class="sc-furn-stroke"/>
+        <ellipse cx="114" cy="83.8" rx="5.5" ry="1.2" fill="url(#metal-${uid})"/>
+        <path class="sc-panthella-dome" d="M107,72 Q114,62.5 121,72 Z" fill="url(#matHi-${uid})"/>
+        <ellipse class="sc-panthella-under" cx="114" cy="72.4" rx="5.6" ry="1.3"/>
+      </g>
     `;
   } else {
     // WC
@@ -1227,7 +1345,7 @@ export function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
     `;
   }
 
-  return roomFrame(uid, body, { hasAc, hasRad, hasFloorHeat, hasWindow: kind !== "bath" && kind !== "wc", hasMusicAmbient: kind !== "dining" && kind !== "living", hasBathLights: kind === "bath", fit });
+  return roomFrame(uid, body, { hasAc, hasRad, hasFloorHeat, hasWindow: kind !== "bath" && kind !== "wc", hasMusicAmbient: kind !== "dining" && kind !== "living", hasBathLights: kind === "bath", hasCeilingFixture: kind !== "dining", fit });
 }
 
 /**

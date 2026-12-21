@@ -407,10 +407,11 @@ export function evaluateEnvironment(hass, now = Date.now(), weatherEntity = null
 
 function inferLightZone(entry, name) {
   const hay = `${entry.entity || ""} ${name || ""} ${entry.icon || ""}`.toLowerCase();
-  if (/seng|bed/.test(hay)) return "underbed";
+  if (/under.?seng|seng|bed/.test(hay)) return "underbed";
   if (/spejl|mirror/.test(hay)) return "mirror";
-  if (/led|strip|badekar|tub|ambient/.test(hay)) return "strip";
-  if (/pantella|panthella|sofa|bord|desk|floor|hue_go|hue go|mr_p|mr\.?\s*p/.test(hay)) return "accent";
+  if (/spisebord|dining.?table|pendel|pendant/.test(hay)) return "pendant";
+  if (/led|strip|badekar|tub|sofa|couch|bag.?bord|arbejdsbord|behind.?desk|ambient/.test(hay)) return "strip";
+  if (/pantella|panthella|bordlampe|desk.?lamp|table.?lamp|floor.?lamp|hue_go|hue go|mr_p|mr\.?\s*p|mrp|natlampe|bedside/.test(hay)) return "accent";
   return "ceiling";
 }
 
@@ -504,7 +505,7 @@ export function evaluateRoom(room, hass, now = Date.now()) {
   }
 
   // Per-zone brightness & RGB color for zone-reactive diorama lighting
-  const zones = { ceiling: 0, accent: 0, underbed: 0, mirror: 0, strip: 0 };
+  const zones = { ceiling: 0, pendant: 0, accent: 0, underbed: 0, mirror: 0, strip: 0 };
   const zoneRgbAccum = {};
   if (individualLights.length) {
     for (const l of individualLights) {
@@ -527,6 +528,7 @@ export function evaluateRoom(room, hass, now = Date.now()) {
   };
   const zoneRgb = {
     ceiling: avgZoneRgb("ceiling"),
+    pendant: avgZoneRgb("pendant"),
     accent: avgZoneRgb("accent"),
     underbed: avgZoneRgb("underbed"),
     mirror: avgZoneRgb("mirror"),
@@ -928,6 +930,66 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     return !st || DEAD_STATES.has(st.state);
   });
 
+  // Combi Steam / Countertop Oven (e.g., Anova Precision Oven in utility room)
+  const ovenCfg = room.oven;
+  const oven = ovenCfg ? (() => {
+    const climSt = ovenCfg.climate ? s(ovenCfg.climate) : null;
+    const modeSt = ovenCfg.mode ? s(ovenCfg.mode) : null;
+    const rawMode = String(modeSt?.state || climSt?.state || "idle").toLowerCase();
+    const climOn = Boolean(climSt && !DEAD_STATES.has(climSt.state) && climSt.state !== "off");
+    const modeActive = !["idle", "off", "standby", "unknown", "unavailable", "none", ""].includes(rawMode);
+    const tempVal = Number.isFinite(num(s(ovenCfg.temperature))) ? num(s(ovenCfg.temperature)) : num(climSt, "current_temperature");
+    const targetVal = Number.isFinite(num(s(ovenCfg.target_temperature))) ? num(s(ovenCfg.target_temperature)) : num(climSt, "temperature");
+    const humVal = Number.isFinite(num(s(ovenCfg.humidity))) ? num(s(ovenCfg.humidity)) : num(climSt, "humidity");
+    const humTarget = num(s(ovenCfg.humidity_setpoint));
+    const timerSec = num(s(ovenCfg.timer));
+    const watts = ovenCfg.power ? num(s(ovenCfg.power)) : NaN;
+    const doorOpen = Boolean(ovenCfg.door && isOn(ovenCfg.door));
+    const lampOn = Boolean(ovenCfg.lamp && isOn(ovenCfg.lamp));
+    const preheated = Boolean(ovenCfg.preheated && isOn(ovenCfg.preheated));
+    const recipeRaw = ovenCfg.recipe ? s(ovenCfg.recipe)?.state : "";
+    const recipe = recipeRaw && !DEAD_STATES.has(recipeRaw) ? recipeRaw : "";
+    const active = Boolean(modeActive || climOn || (Number.isFinite(watts) && watts >= 50));
+    const hot = Boolean(Number.isFinite(tempVal) && tempVal >= 50);
+    const steaming = Boolean(active && (
+      (Number.isFinite(humTarget) && humTarget > 0)
+      || String(climSt?.attributes?.temperature_mode || modeSt?.attributes?.temperature_mode || "").toLowerCase() === "wet"
+      || /steam|damp|sous/i.test(rawMode)
+    ));
+    let timerText = "";
+    if (Number.isFinite(timerSec) && timerSec > 0) {
+      const m = Math.floor(timerSec / 60);
+      const h = Math.floor(m / 60);
+      timerText = h > 0 ? `${h} t ${m % 60} m` : `${Math.max(1, m)} min`;
+    }
+    const modeLabel = active
+      ? (preheated ? "Klar / Tilbereder" : (rawMode.includes("preheat") ? "Forvarmer" : "Tilbereder"))
+      : (hot ? "Varm" : "Standby");
+    return {
+      name: ovenCfg.name || "Ovn",
+      subtitle: ovenCfg.subtitle || "Precision Oven",
+      entity: ovenCfg.climate || ovenCfg.mode || "",
+      lampEntity: ovenCfg.lamp || "",
+      stopEntity: ovenCfg.stop_button || "",
+      mode: rawMode,
+      modeLabel,
+      active,
+      hot,
+      steaming,
+      doorOpen,
+      lampOn,
+      preheated,
+      temp: Number.isFinite(tempVal) ? tempVal : null,
+      targetTemp: Number.isFinite(targetVal) ? targetVal : null,
+      humidity: Number.isFinite(humVal) ? Math.round(humVal) : null,
+      humidityTarget: Number.isFinite(humTarget) ? Math.round(humTarget) : null,
+      watts: Number.isFinite(watts) ? Math.round(watts) : null,
+      timerSec: Number.isFinite(timerSec) ? Math.round(timerSec) : 0,
+      timerText,
+      recipe,
+    };
+  })() : null;
+
   // Outdoor extras: Christmas lights, Facade dimmer level, EV (Tesla), and Pool
   const xmasItem = [
     ...arr(room.christmas_lights),
@@ -1075,6 +1137,10 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     pushBadge("opening", label, "mdi:window-open-variant", "warn", "pulse");
   }
   if (hasFire) pushBadge("fire", "Brændeovn", "mdi:fire", "heat", "flame");
+  if (oven?.active) {
+    const tStr = oven.temp != null ? ` · ${Math.round(oven.temp)}°` : "";
+    pushBadge("oven", `${oven.name}${tStr}`, "mdi:stove", "heat", "flame", oven.entity);
+  }
   if (vacuum?.active) {
     pushBadge("vacuum", `${vacuum.name} · ${vacuum.label}`, "mdi:robot-vacuum", "active", "spin", vacuum.entity);
   } else if (vacuum?.error) {
@@ -1129,6 +1195,12 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     const cop = Number.isFinite(ac.cop) && ac.cop > 0 ? ` (COP ${ac.cop.toFixed(1).replace(".", ",")})` : "";
     insight = `Varmepumpen kører ${ac.modeLabel.toLowerCase()} mod ${formatTemp(ac.target, 0)}°${pwr}${cop}.`;
     insightTone = ac.tone === "cool" ? "cool" : "heat";
+  } else if (oven?.active) {
+    const tPart = oven.temp != null && oven.targetTemp != null
+      ? ` (${Math.round(oven.temp)}° / ${Math.round(oven.targetTemp)}°)`
+      : (oven.temp != null ? ` (${Math.round(oven.temp)}°)` : "");
+    insight = `${oven.name} ${oven.modeLabel.toLowerCase()}${tPart}${oven.timerText ? ` · ${oven.timerText} tilbage` : ""}.`;
+    insightTone = "heat";
   } else if (vacuum?.active) {
     insight = vacuum.returning
       ? `${vacuum.name} vender tilbage til ladestationen.`
@@ -1193,6 +1265,10 @@ export function evaluateRoom(room, hass, now = Date.now()) {
       : `${openItems.length} åbninger`;
     subtitle = openItems.length === 1 ? `${oName} åben` : oName;
     subtitleTone = "warn";
+  } else if (oven?.active) {
+    const tPart = oven.temp != null ? ` · ${Math.round(oven.temp)}°` : "";
+    subtitle = `${oven.name}${tPart}${oven.timerText ? ` · ${oven.timerText}` : ""}`;
+    subtitleTone = "heat";
   } else if (vacuum?.active) {
     subtitle = `${vacuum.name} · ${vacuum.label}`;
     subtitleTone = "live";
@@ -1218,7 +1294,7 @@ export function evaluateRoom(room, hass, now = Date.now()) {
   }
 
   const hasAlarm = criticalItems.length > 0 || unlockedLocks.length > 0 || deadImportant.length > 0 || Boolean(vacuum?.error);
-  const isRunning = activeAppliances.length > 0 || activeMedia.length > 0 || Boolean(gaming?.on) || Boolean(fan?.on) || Boolean(vacuum?.active) || hasFire || activeSpecials.length > 0 || Boolean(ac?.active);
+  const isRunning = activeAppliances.length > 0 || activeMedia.length > 0 || Boolean(gaming?.on) || Boolean(fan?.on) || Boolean(vacuum?.active) || Boolean(oven?.active) || hasFire || activeSpecials.length > 0 || Boolean(ac?.active);
 
   return {
     id: room.key || room.popup || room.name,
@@ -1286,6 +1362,7 @@ export function evaluateRoom(room, hass, now = Date.now()) {
     workstation,
     fan,
     vacuum,
+    oven,
     specials,
     activeSpecials,
     batteries,

@@ -33,12 +33,11 @@ const SHARED_SCENE_CSS = `
 /* Volumetric Light Cone (driven by --level & --lrgb!) */
 .sc-cord { stroke: color-mix(in srgb, var(--ink) 26%, transparent); stroke-width: 1.5; }
 .sc-bulb { fill: color-mix(in srgb, var(--ink) 28%, transparent); transition: fill .4s, filter .4s; }
-.sc-cone, .sc-pool { opacity: 0; transition: opacity .65s cubic-bezier(.16, 1, .3, 1); mix-blend-mode: screen; }
-.is-lit .sc-bulb { fill: rgb(var(--lrgb)); filter: drop-shadow(0 0 8px rgb(var(--lrgb))); }
-.is-lit .sc-cone { opacity: calc(0.25 + var(--level) * 0.75); animation: scConeBreathe 6.5s ease-in-out infinite; }
-.is-lit .sc-pool { opacity: calc(0.22 + var(--level) * 0.75); }
-.sc-ledstrip { stroke: color-mix(in srgb, var(--ink) 18%, transparent); stroke-width: 2.5; stroke-linecap: round; transition: stroke .4s, filter .4s; }
-.is-lit .sc-ledstrip { stroke: rgb(var(--lrgb)); filter: drop-shadow(0 0 7px rgb(var(--lrgb))); }
+.sc-cone, .sc-pool { opacity: 0; transition: opacity .65s cubic-bezier(.16, 1, .3, 1); mix-blend-mode: screen; pointer-events: none; }
+.is-ceiling-lit .sc-bulb { fill: rgb(var(--z-ceiling-rgb, var(--lrgb))); filter: drop-shadow(0 0 8px rgb(var(--z-ceiling-rgb, var(--lrgb)))); }
+.is-ceiling-lit .sc-cone { opacity: calc(0.24 + var(--z-ceiling, var(--level, 0.5)) * 0.76); animation: scConeBreathe 6.5s ease-in-out infinite; }
+.is-ceiling-lit .sc-pool { opacity: calc(0.20 + var(--z-ceiling, var(--level, 0.5)) * 0.76); }
+.sc-ledstrip { stroke: color-mix(in srgb, var(--ink) 16%, transparent); stroke-width: 2.5; stroke-linecap: round; transition: stroke .4s, filter .4s, opacity .45s ease; }
 .sc-mirror { stroke: rgba(255, 255, 255, 0.20); stroke-width: 1.3; transition: stroke .4s, filter .4s; }
 .is-lit .sc-mirror { stroke: rgb(var(--lrgb)); filter: drop-shadow(0 0 10px rgba(var(--lrgb), .75)); }
 
@@ -89,11 +88,50 @@ const SHARED_SCENE_CSS = `
 .is-env-rain .sc-win-rain .wr3 { animation-delay: -0.7s; }
 .is-env-rain .sc-win-rain .wr4 { animation-delay: -1.0s; }
 
-/* Zone-Reactive Architectural Lamps */
-.sc-zone-accent { opacity: calc(var(--z-accent, 0) * 0.92); transition: opacity .45s ease; pointer-events: none; }
-.sc-zone-mirror { opacity: calc(var(--z-mirror, 0) * 0.85); transition: opacity .45s ease; pointer-events: none; }
-.sc-zone-underbed { opacity: calc(var(--z-underbed, 0) * 0.95); transition: opacity .45s ease; }
-.sc-zone-strip { opacity: calc(var(--z-strip, 0) * 0.95); transition: opacity .45s ease; }
+/* Zone-Reactive Architectural Lamps, Pendants & Ambient LED Strips (independent per-zone RGB!) */
+.sc-zone-accent, .sc-zone-mirror, .sc-strip-wash, .sc-underbed-wash, .sc-pendant-cone, .sc-desk-cone {
+  opacity: 0;
+  mix-blend-mode: screen;
+  transition: opacity .5s ease;
+  pointer-events: none;
+}
+.sc-zone-underbed, .sc-zone-strip { opacity: 0.14; transition: opacity .45s ease, stroke .45s ease, filter .45s ease; }
+.sc-panthella-dome { stroke: rgba(255, 255, 255, 0.16); stroke-width: 0.9; transition: fill .45s ease, stroke .45s ease, filter .45s ease; }
+.sc-panthella-under { fill: rgba(226, 232, 240, 0.12); transition: fill .45s ease, filter .45s ease; }
+.sc-pendant-bulb { fill: rgba(226, 232, 240, 0.16); transition: fill .45s ease, filter .45s ease; }
+
+.is-accent-lit .sc-zone-accent { opacity: calc(0.48 + var(--z-accent, 0.5) * 0.52); }
+.is-accent-lit .sc-desk-cone { opacity: calc(0.46 + var(--z-accent, 0.5) * 0.54); }
+.is-accent-lit .sc-panthella-dome {
+  fill: color-mix(in srgb, rgb(var(--z-accent-rgb, var(--lrgb))) 62%, #f8fafc);
+  stroke: color-mix(in srgb, rgb(var(--z-accent-rgb, var(--lrgb))) 85%, #ffffff);
+  filter: drop-shadow(0 0 calc(4px + var(--z-accent, 0.5) * 6px) rgb(var(--z-accent-rgb, var(--lrgb))));
+}
+.is-accent-lit .sc-panthella-under {
+  fill: color-mix(in srgb, rgb(var(--z-accent-rgb, var(--lrgb))) 76%, #ffffff);
+  filter: drop-shadow(0 0 5px rgb(var(--z-accent-rgb, var(--lrgb))));
+}
+
+.is-pendant-lit .sc-pendant-cone { opacity: calc(0.44 + var(--z-pendant, 0.5) * 0.56); }
+.is-pendant-lit .sc-pendant-bulb {
+  fill: color-mix(in srgb, rgb(var(--z-pendant-rgb, var(--lrgb))) 75%, #ffffff);
+  filter: drop-shadow(0 0 calc(4px + var(--z-pendant, 0.5) * 5px) rgb(var(--z-pendant-rgb, var(--lrgb))));
+}
+
+.is-strip-lit .sc-ledstrip.sc-zone-strip {
+  opacity: calc(0.55 + var(--z-strip, 0.5) * 0.45);
+  stroke: rgb(var(--z-strip-rgb, var(--lrgb)));
+  filter: drop-shadow(0 0 calc(4px + var(--z-strip, 0.5) * 5px) rgb(var(--z-strip-rgb, var(--lrgb))));
+}
+.is-strip-lit .sc-strip-wash { opacity: calc(0.48 + var(--z-strip, 0.5) * 0.52); }
+
+.is-underbed-lit .sc-zone-underbed {
+  opacity: calc(0.58 + var(--z-underbed, 0.5) * 0.42);
+  stroke: rgb(var(--z-underbed-rgb, var(--lrgb)));
+  filter: drop-shadow(0 0 calc(5px + var(--z-underbed, 0.5) * 6px) rgb(var(--z-underbed-rgb, var(--lrgb))));
+}
+.is-underbed-lit .sc-underbed-wash { opacity: calc(0.50 + var(--z-underbed, 0.5) * 0.50); }
+.is-mirror-lit .sc-zone-mirror { opacity: calc(0.45 + var(--z-mirror, 0.5) * 0.50); }
 
 /* Radiator Thermal Plumes (Proportional to Valve %) */
 .sc-rad-aura { opacity: calc(var(--rad-power, 0) * 0.95); transition: opacity .5s ease; }
@@ -288,6 +326,32 @@ const SHARED_SCENE_CSS = `
 .sc-rack-led.l3 { fill: #34d399; animation-duration: 1.25s; animation-delay: -1.1s; }
 .sc-rack-led.l4 { fill: #fbbf24; animation-duration: 2.6s; animation-delay: -0.3s; }
 
+/* Anova Precision Combi Steam Oven (Utility Room Diorama + Popup Card) */
+.sc-oven-glass { fill: #0c1018; stroke: rgba(226, 232, 240, 0.22); stroke-width: 0.8; transition: fill .5s ease, stroke .5s ease; }
+.sc-oven-glow, .sc-oven-aura { opacity: 0; mix-blend-mode: screen; transition: opacity .6s ease; pointer-events: none; }
+.sc-oven-coil { stroke: rgba(148, 163, 184, 0.22); stroke-width: 1.3; stroke-linecap: round; transition: stroke .5s ease, filter .5s ease; }
+.sc-oven-led { fill: rgba(148, 163, 184, 0.28); transition: fill .4s ease, filter .4s ease; }
+.sc-oven-fan { transform-box: fill-box; transform-origin: center; }
+.sc-oven-steam path { fill: none; stroke: rgba(224, 242, 254, 0.62); stroke-width: 1.15; stroke-linecap: round; opacity: 0; transition: opacity .5s ease; }
+.sc-oven-bub { fill: rgba(224, 242, 254, 0.78); opacity: 0; }
+.is-oven-lamp .sc-oven-glass { fill: #251a0f; stroke: rgba(251, 191, 36, 0.42); }
+.is-oven-lamp .sc-oven-glow { opacity: 0.46; }
+.is-oven-hot .sc-oven-coil { stroke: rgba(245, 158, 11, 0.52); }
+.is-oven-active .sc-oven-glass { fill: #2d180b; stroke: rgba(249, 115, 22, 0.72); }
+.is-oven-active .sc-oven-glow { opacity: 0.88; animation: scAmbiBreathe 2.8s ease-in-out infinite; }
+.is-oven-active .sc-oven-aura { opacity: 0.72; animation: scAmbiBreathe 3.2s ease-in-out infinite; }
+.is-oven-active .sc-oven-coil { stroke: #fb923c; filter: drop-shadow(0 0 4px rgba(249, 115, 22, 0.95)); }
+.is-oven-active .sc-oven-led { fill: #fb923c; filter: drop-shadow(0 0 4px #f97316); }
+.is-oven-active .sc-oven-fan { animation: apSpin 1.1s linear infinite; }
+.is-oven-steam .sc-oven-steam path { opacity: 0.72; animation: scWaveRise 2.4s ease-in-out infinite; }
+.is-oven-steam .sc-oven-steam .os2 { animation-delay: -0.7s; }
+.is-oven-steam .sc-oven-steam .os3 { animation-delay: -1.4s; }
+.is-oven-steam .sc-oven-steam .os4 { animation-delay: -0.4s; }
+.is-oven-steam .sc-oven-bub { opacity: 0.82; animation: scWaveRise 1.8s ease-in-out infinite; }
+.is-oven-steam .sc-oven-bub.b2 { animation-delay: -0.8s; }
+.is-oven-door .sc-oven-glass { stroke: #fbbf24; filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.55)); }
+.ap-oven-visual svg { width: 100%; height: 100%; display: block; }
+
 /* Bathroom Steam, Corner Spa Water, Mirror Up/Down Sconces & Rain Shower */
 .sc-mirror-plain { stroke: rgba(255, 255, 255, 0.22); stroke-width: 1.15; }
 .sc-sconce-up, .sc-sconce-dn, .sc-sconce-halo {
@@ -317,10 +381,11 @@ const SHARED_SCENE_CSS = `
 .sc-spa-water { fill: rgba(21, 133, 171, 0.52); stroke: rgba(125, 211, 252, 0.42); stroke-width: 0.65; transition: fill .5s ease; }
 .sc-spa-jet { fill: none; stroke: rgba(186, 230, 253, 0.36); stroke-width: 0.7; animation: scPoolShimmer 4.2s ease-in-out infinite; }
 .sc-spa-jet.j2 { animation-delay: -1.6s; }
-.sc-spa-light { mix-blend-mode: screen; pointer-events: none; }
-.is-strip-lit .sc-spa .sc-spa-light { opacity: calc(0.36 + var(--z-strip, 0.5) * 0.64); }
+.sc-spa-light, .sc-spa-under { mix-blend-mode: screen; pointer-events: none; opacity: 0; transition: opacity .5s ease; }
+.is-strip-lit .sc-spa .sc-spa-light { opacity: calc(0.42 + var(--z-strip, 0.5) * 0.58); }
+.is-strip-lit .sc-spa .sc-spa-under { opacity: calc(0.55 + var(--z-strip, 0.5) * 0.45); }
 .is-strip-lit .sc-spa .sc-ledstrip {
-  opacity: calc(0.45 + var(--z-strip, 0.5) * 0.55);
+  opacity: calc(0.55 + var(--z-strip, 0.5) * 0.45);
   stroke: rgb(var(--z-strip-rgb, var(--lrgb)));
   filter: drop-shadow(0 0 7px rgb(var(--z-strip-rgb, var(--lrgb))));
 }
