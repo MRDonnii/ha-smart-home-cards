@@ -90435,8 +90435,9 @@ var HaMusicCard = class extends HTMLElement {
   _groupVol() {
     const id = this._active;
     if (!id) return null;
-    const players = [id, ...this._groupMembers().filter((m) => !this._player(m).isGroup)].map((m) => this._player(m));
-    if (players.length < 2) return null;
+    const lead = this._player(id).isGroup ? [] : [id];
+    const players = [...lead, ...this._groupMembers().filter((m) => !this._player(m).isGroup)].map((m) => this._player(m));
+    if (players.length < (lead.length ? 2 : 1)) return null;
     const on = players.filter((p) => p.available);
     const volume = on.length ? on.reduce((n2, p) => n2 + p.volume, 0) / on.length : 0;
     return {

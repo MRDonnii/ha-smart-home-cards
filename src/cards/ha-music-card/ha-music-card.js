@@ -289,8 +289,10 @@ class HaMusicCard extends HTMLElement {
   _groupVol() {
     const id = this._active;
     if (!id) return null;
-    const players = [id, ...this._groupMembers().filter((m) => !this._player(m).isGroup)].map((m) => this._player(m));
-    if (players.length < 2) return null;
+    // A Music Assistant group player is the group itself: its speakers get the rows, not the group player too.
+    const lead = this._player(id).isGroup ? [] : [id];
+    const players = [...lead, ...this._groupMembers().filter((m) => !this._player(m).isGroup)].map((m) => this._player(m));
+    if (players.length < (lead.length ? 2 : 1)) return null;
     const on = players.filter((p) => p.available);
     const volume = on.length ? on.reduce((n, p) => n + p.volume, 0) / on.length : 0;
     return { volume, muted: on.length > 0 && on.every((p) => p.muted), players, leader: this._groupLeader(),
