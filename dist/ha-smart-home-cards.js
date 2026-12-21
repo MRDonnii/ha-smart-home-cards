@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.536 */
+/* MRDonnii Smart Home Cards v0.5.537 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -116984,15 +116984,33 @@ function evaluateRoom(room, hass, now = Date.now()) {
     masterRgb = [r, g, b];
   }
   const zones = { ceiling: 0, accent: 0, underbed: 0, mirror: 0, strip: 0 };
+  const zoneRgbAccum = {};
   if (individualLights.length) {
     for (const l of individualLights) {
       if (!l.on) continue;
       const lvl = clamp9(l.pct / 100, 0.12, 1);
       zones[l.zone] = Math.max(zones[l.zone] || 0, lvl);
+      if (!zoneRgbAccum[l.zone]) zoneRgbAccum[l.zone] = [0, 0, 0, 0];
+      zoneRgbAccum[l.zone][0] += l.rgb[0];
+      zoneRgbAccum[l.zone][1] += l.rgb[1];
+      zoneRgbAccum[l.zone][2] += l.rgb[2];
+      zoneRgbAccum[l.zone][3] += 1;
     }
   } else if (anyLightOn) {
     zones.ceiling = clamp9(masterBrightness / 100, 0.2, 1);
   }
+  const avgZoneRgb = (key2) => {
+    const acc = zoneRgbAccum[key2];
+    if (!acc || !acc[3]) return masterRgb;
+    return [Math.round(acc[0] / acc[3]), Math.round(acc[1] / acc[3]), Math.round(acc[2] / acc[3])];
+  };
+  const zoneRgb = {
+    ceiling: avgZoneRgb("ceiling"),
+    accent: avgZoneRgb("accent"),
+    underbed: avgZoneRgb("underbed"),
+    mirror: avgZoneRgb("mirror"),
+    strip: avgZoneRgb("strip")
+  };
   const valvePct = opt?.valve ?? (isHeating ? 40 : 0);
   const radPower = clamp9((opt?.valve != null ? opt.valve : isHeating ? 35 : 0) / 100, 0, 1);
   const heatW = Math.round((opt?.outputW || 0) + (ac2?.active && ac2.tone === "heat" ? ac2.outputW || ac2.inputW || 0 : 0));
@@ -117605,6 +117623,7 @@ function evaluateRoom(room, hass, now = Date.now()) {
     masterBrightness,
     masterRgb,
     zones,
+    zoneRgb,
     thermal,
     occupied,
     presenceAgo,
@@ -117709,7 +117728,7 @@ function inferSceneKind(room) {
   if (ic2.includes("toilet")) return "wc";
   return "living";
 }
-function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat = false, hasWindow = true, hasMusicAmbient = true, fit = "xMidYMid slice" } = {}) {
+function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat = false, hasWindow = true, hasMusicAmbient = true, hasBathLights = false, fit = "xMidYMid slice" } = {}) {
   return `<svg class="diorama-svg" viewBox="0 0 320 148" preserveAspectRatio="${fit}" aria-hidden="true">
     <defs>
       <!-- Soft architectural ceiling wash & floor reflection (replaces harsh spotlight cone) -->
@@ -117855,7 +117874,29 @@ function roomFrame(uid, bodySvg, { hasAc = false, hasRad = false, hasFloorHeat =
       </radialGradient>
       <filter id="fh-blur-${uid}" x="-18%" y="-30%" width="136%" height="160%">
         <feGaussianBlur stdDeviation="2.6"/>
-      </filter>` : ""}
+      </filter>` : ""}${hasBathLights ? `
+      <linearGradient id="sconce-up-${uid}" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.92"/>
+        <stop offset="30%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.48"/>
+        <stop offset="72%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="sconce-dn-${uid}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.92"/>
+        <stop offset="30%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.48"/>
+        <stop offset="72%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0"/>
+      </linearGradient>
+      <radialGradient id="sconce-halo-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.54"/>
+        <stop offset="52%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="rgb(var(--z-mirror-rgb, var(--lrgb)))" stop-opacity="0"/>
+      </radialGradient>
+      <radialGradient id="spaglow-${uid}" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0.62"/>
+        <stop offset="55%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0.18"/>
+        <stop offset="100%" stop-color="rgb(var(--z-strip-rgb, var(--lrgb)))" stop-opacity="0"/>
+      </radialGradient>` : ""}
       <linearGradient id="fadebot-${uid}" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#0f1219" stop-opacity="0"/>
         <stop offset="100%" stop-color="#0f1219" stop-opacity="0.72"/>
@@ -118776,8 +118817,8 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
         <!-- Subtle Spa Hydro-Jet Ripples -->
         <ellipse class="sc-spa-jet j1" cx="44" cy="87.8" rx="6" ry="1.4"/>
         <ellipse class="sc-spa-jet j2" cx="68" cy="87.2" rx="7" ry="1.5"/>
-        <!-- Soft Bath-Tub Light Glow + Under-Rim LED Strip (light.badekar -> --z-strip) -->
-        <ellipse class="sc-spa-light sc-zone-strip" cx="58" cy="88" rx="34" ry="11" fill="url(#accentglow-${uid})"/>
+        <!-- Soft Bath-Tub Light Glow + Under-Rim LED Strip (strip zone -> --z-strip & --z-strip-rgb) -->
+        <ellipse class="sc-spa-light sc-zone-strip" cx="58" cy="88" rx="34" ry="11" fill="url(#spaglow-${uid})"/>
         <path class="sc-ledstrip sc-zone-strip" d="M23,112.5 L90,112.5" fill="none"/>
         <!-- Front Apron Specular Highlight -->
         <path d="M24,95.5 Q62,96.5 93,92.5" fill="none" class="sc-spec-line"/>
@@ -118788,11 +118829,24 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
         </g>
       </g>
 
-      <!-- Backlit Architectural Mirror, Basin & Floating Vanity (Center-Left) -->
+      <!-- Architectural Mirror Flanked by Twin Up/Down Wall Sconces, Basin & Floating Vanity (Center-Left) -->
       <g class="sc-vanity">
-        <rect x="115" y="29" width="70" height="44" rx="11" class="sc-zone-mirror" fill="url(#accentglow-${uid})"/>
-        <rect x="119" y="33" width="62" height="36" rx="8.5" fill="url(#glass-${uid})" class="sc-mirror"/>
-        <polygon points="122,34.5 152,34.5 137,68 122,68" fill="url(#glare-${uid})"/>
+        <!-- Left & Right Up/Down Wall Sconces (mirror zone -> --z-mirror & --z-mirror-rgb) -->
+        ${[114, 186].map((cx, i) => `
+        <g class="sc-sconce ${i === 0 ? "left" : "right"}">
+          <ellipse class="sc-sconce-halo" cx="${cx}" cy="51" rx="14" ry="26" fill="url(#sconce-halo-${uid})"/>
+          <polygon class="sc-sconce-up" points="${cx - 2.4},45.2 ${cx + 2.4},45.2 ${cx + 12.5},14.5 ${cx - 12.5},14.5" fill="url(#sconce-up-${uid})"/>
+          <polygon class="sc-sconce-up core" points="${cx - 1.5},45.2 ${cx + 1.5},45.2 ${cx + 6.2},20.5 ${cx - 6.2},20.5" fill="url(#sconce-up-${uid})"/>
+          <polygon class="sc-sconce-dn" points="${cx - 2.4},56.8 ${cx + 2.4},56.8 ${cx + 12.5},84 ${cx - 12.5},84" fill="url(#sconce-dn-${uid})"/>
+          <polygon class="sc-sconce-dn core" points="${cx - 1.5},56.8 ${cx + 1.5},56.8 ${cx + 6.2},78.5 ${cx - 6.2},78.5" fill="url(#sconce-dn-${uid})"/>
+          <rect x="${cx - 2.7}" y="45" width="5.4" height="12" rx="1.5" fill="url(#metal-${uid})" class="sc-arch-stroke"/>
+          <line x1="${cx - 2.1}" y1="51" x2="${cx + 2.1}" y2="51" stroke="rgba(226,232,240,0.22)" stroke-width="0.65"/>
+          <ellipse class="sc-sconce-bulb top" cx="${cx}" cy="45.2" rx="2.2" ry="0.95"/>
+          <ellipse class="sc-sconce-bulb bot" cx="${cx}" cy="56.8" rx="2.2" ry="0.95"/>
+        </g>`).join("")}
+        <!-- Unlit Clean Architectural Mirror -->
+        <rect x="124" y="33" width="52" height="36" rx="6.5" fill="url(#glass-${uid})" class="sc-mirror-plain"/>
+        <polygon points="126.5,34.5 151,34.5 138,67.5 126.5,67.5" fill="url(#glare-${uid})"/>
         <!-- Chrome Basin Faucet & Countertop Sink -->
         <path d="M150,79 L150,73.5 Q150,71.5 153,71.5 L155,71.5" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-linecap="round"/>
         <rect x="137" y="77.5" width="26" height="3.2" rx="1.5" fill="#cbd5e1" opacity="0.82"/>
@@ -118883,7 +118937,7 @@ function buildRoomDioramaSvg(room, uid, fit = "xMidYMid slice") {
       <line x1="143" y1="85.5" x2="177" y2="85.5" class="sc-spec-line"/>
     `;
   }
-  return roomFrame(uid, body, { hasAc, hasRad, hasFloorHeat, hasWindow: kind !== "bath" && kind !== "wc", hasMusicAmbient: kind !== "dining" && kind !== "living", fit });
+  return roomFrame(uid, body, { hasAc, hasRad, hasFloorHeat, hasWindow: kind !== "bath" && kind !== "wc", hasMusicAmbient: kind !== "dining" && kind !== "living", hasBathLights: kind === "bath", fit });
 }
 function buildThermalFlowSvg(ev) {
   const acW = ev.ac?.active && Number.isFinite(ev.ac.outputW) ? Math.round(ev.ac.outputW) : 0;
@@ -119445,11 +119499,42 @@ var SHARED_SCENE_CSS = `
 .sc-rack-led.l3 { fill: #34d399; animation-duration: 1.25s; animation-delay: -1.1s; }
 .sc-rack-led.l4 { fill: #fbbf24; animation-duration: 2.6s; animation-delay: -0.3s; }
 
-/* Bathroom Steam, Corner Spa Water & Rain Shower */
+/* Bathroom Steam, Corner Spa Water, Mirror Up/Down Sconces & Rain Shower */
+.sc-mirror-plain { stroke: rgba(255, 255, 255, 0.22); stroke-width: 1.15; }
+.sc-sconce-up, .sc-sconce-dn, .sc-sconce-halo {
+  opacity: 0;
+  mix-blend-mode: screen;
+  transform-box: fill-box;
+  transition: opacity .55s ease, transform .65s cubic-bezier(.16, 1, .3, 1);
+  pointer-events: none;
+}
+.sc-sconce-up { transform-origin: 50% 100%; transform: scaleY(0.35); }
+.sc-sconce-dn { transform-origin: 50% 0%; transform: scaleY(0.35); }
+.sc-sconce-bulb { fill: rgba(226, 232, 240, 0.16); transition: fill .45s ease, filter .45s ease; }
+.is-mirror-lit .sc-sconce-up, .is-mirror-lit .sc-sconce-dn {
+  opacity: calc(0.46 + var(--z-mirror, 0.5) * 0.54);
+  transform: scaleY(calc(0.72 + var(--z-mirror, 0.5) * 0.30));
+}
+.is-mirror-lit .sc-sconce-up.core, .is-mirror-lit .sc-sconce-dn.core {
+  opacity: calc(0.38 + var(--z-mirror, 0.5) * 0.52);
+}
+.is-mirror-lit .sc-sconce-halo {
+  opacity: calc(0.35 + var(--z-mirror, 0.5) * 0.55);
+}
+.is-mirror-lit .sc-sconce-bulb {
+  fill: color-mix(in srgb, rgb(var(--z-mirror-rgb, var(--lrgb))) 74%, #ffffff);
+  filter: drop-shadow(0 0 calc(2.5px + var(--z-mirror, 0.5) * 4px) rgb(var(--z-mirror-rgb, var(--lrgb))));
+}
 .sc-spa-water { fill: rgba(21, 133, 171, 0.52); stroke: rgba(125, 211, 252, 0.42); stroke-width: 0.65; transition: fill .5s ease; }
 .sc-spa-jet { fill: none; stroke: rgba(186, 230, 253, 0.36); stroke-width: 0.7; animation: scPoolShimmer 4.2s ease-in-out infinite; }
 .sc-spa-jet.j2 { animation-delay: -1.6s; }
 .sc-spa-light { mix-blend-mode: screen; pointer-events: none; }
+.is-strip-lit .sc-spa .sc-spa-light { opacity: calc(0.36 + var(--z-strip, 0.5) * 0.64); }
+.is-strip-lit .sc-spa .sc-ledstrip {
+  opacity: calc(0.45 + var(--z-strip, 0.5) * 0.55);
+  stroke: rgb(var(--z-strip-rgb, var(--lrgb)));
+  filter: drop-shadow(0 0 7px rgb(var(--z-strip-rgb, var(--lrgb))));
+}
 .sc-shower-rain line { stroke: rgba(125, 211, 252, 0.58); stroke-width: 0.9; stroke-linecap: round; stroke-dasharray: 4 7; opacity: 0; transition: opacity .6s ease; }
 .is-humid .sc-shower-rain line { opacity: 0.72; animation: scDashFlow 0.95s linear infinite; }
 .is-humid .sc-shower-rain .sr2 { animation-delay: -0.25s; }
@@ -121455,6 +121540,14 @@ function applySceneClasses(el, ev, hass, env = null) {
     el.style.setProperty("--z-underbed", (ev.zones.underbed || 0).toFixed(2));
     el.style.setProperty("--z-strip", (ev.zones.strip || 0).toFixed(2));
     el.style.setProperty("--z-mirror", (ev.zones.mirror || 0).toFixed(2));
+    el.classList.toggle("is-mirror-lit", (ev.zones.mirror || 0) > 0);
+    el.classList.toggle("is-strip-lit", (ev.zones.strip || 0) > 0);
+  }
+  if (ev.zoneRgb) {
+    el.style.setProperty("--z-mirror-rgb", ev.zoneRgb.mirror.join(","));
+    el.style.setProperty("--z-strip-rgb", ev.zoneRgb.strip.join(","));
+    el.style.setProperty("--z-accent-rgb", ev.zoneRgb.accent.join(","));
+    el.style.setProperty("--z-underbed-rgb", ev.zoneRgb.underbed.join(","));
   }
   if (env) {
     el.classList.toggle("env-night", env.phase === "night");
@@ -123326,7 +123419,11 @@ var HaRoomStudioModal = class extends HTMLElement {
       if (stateEl) stateEl.textContent = `${pct7} %`;
       this._el.heroStage.classList.add("is-lit");
       if (zone === "ceiling") this._el.heroStage.style.setProperty("--level", (pct7 / 100).toFixed(2));
-      else this._el.heroStage.style.setProperty(`--z-${zone}`, (pct7 / 100).toFixed(2));
+      else {
+        this._el.heroStage.style.setProperty(`--z-${zone}`, (pct7 / 100).toFixed(2));
+        if (zone === "mirror") this._el.heroStage.classList.add("is-mirror-lit");
+        if (zone === "strip") this._el.heroStage.classList.add("is-strip-lit");
+      }
     };
     const onUp = (ev) => {
       cleanup();
