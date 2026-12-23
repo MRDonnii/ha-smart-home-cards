@@ -1,7 +1,7 @@
 import "../ha-ai-usage-card/ha-card-list-editor.js";
 import { keepScroll } from "../shared/keep-scroll.js";
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 
 // 0.1.0 (Claude AI, 2026-12-23): overblik over hjemmesimuleringen. Læser historikken på én input_text, hvor
 // automationerne skriver en linje pr. hændelse: "type|nøgle|navn|lysstyrke|minutter|tidspunkt(sek)".
@@ -10,6 +10,12 @@ const VERSION = "0.3.0";
 // plan_entity (attributten plan: [{t: sek, r: nøgle, l: lys, p: %, m: min}]), som automationen følger.
 // 0.3.0 (Claude AI, 2026-12-23; bruger: "designet lidt mere à la mit"): samme stil som Sparetilstand og Sikkerhed:
 // farvet topfelt med døgnring, paneler, ikon og samlet tid pr. rum. Bjælkens styrke viser lysstyrken.
+// 0.4.0 (Claude AI, 2026-12-23; bruger: "en tidslinje man kan trække i ... med vores 3D-husrendering ... opfra"): et punkt i
+// tiden kan trækkes hen over tidslinjen eller afspilles, både for det der skete og for planen. Med `house` vises et husbillede,
+// der følger med. house: { dashboard, type, options, height } finder et andet korts opsætning på et dashboard (så den ikke skal
+// skrives to gange). Kortet skal have metoden setReplay({ at: ms, lights: { "light.x": 0..1 } }).
+// lamps: { "light.gruppe": ["light.pære", ...] } når husbilledet kender pærerne og ikke gruppen. Logbogens linje må slutte med
+// "|light.a,light.b" (det der blev tændt).
 
 const DAY = 864e5;
 const SHIFT = 5 * 3600e3; // natten indtil kl. 05 hører til aftenen før
@@ -28,17 +34,17 @@ const dayName = (key, now) => {
 const mins = (ms) => { const m = Math.max(1, Math.round(ms / 60e3)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} t ${m % 60 ? `${m % 60} min` : ""}`.trim(); };
 
 export function parseSimLine(value) {
-  const [type, key, name, pct, min, stamp] = String(value || "").split("|");
+  const [type, key, name, pct, min, stamp, lights] = String(value || "").split("|");
   const t = Number(stamp) * 1000;
   if (!["start", "stop", "on", "off"].includes(type) || !Number.isFinite(t) || t <= 0) return null;
-  return { type, key, name, pct: Number(pct) || 0, min: Number(min) || 0, t };
+  return { type, key, name, pct: Number(pct) || 0, min: Number(min) || 0, t, lights: String(lights || "").split(",").filter(Boolean) };
 }
 
 // Planlagte perioder, der ikke er forbi endnu.
 export function planSpans(plan, rooms, now) {
   const names = new Map((rooms || []).map((r) => [r.key, r.name]));
   return (Array.isArray(plan) ? plan : [])
-    .map((e) => ({ key: e.r, name: names.get(e.r) || e.r, pct: Number(e.p) || 0, min: Number(e.m) || 0, start: Number(e.t) * 1000, end: Number(e.t) * 1000 + (Number(e.m) || 0) * 60e3 }))
+    .map((e) => ({ key: e.r, name: names.get(e.r) || e.r, pct: Number(e.p) || 0, min: Number(e.m) || 0, lights: [].concat(e.l || []), start: Number(e.t) * 1000, end: Number(e.t) * 1000 + (Number(e.m) || 0) * 60e3 }))
     .filter((s) => s.key && s.min > 0 && s.end > now)
     .sort((a, b) => a.start - b.start);
 }
@@ -51,7 +57,7 @@ export function buildSpans(events, now, running) {
     if (e.type === "on") {
       const prev = open.get(e.key);
       if (prev) prev.end = Math.min(e.t, prev.start + prev.min * 60e3 || e.t);
-      const span = { key: e.key, name: e.name, pct: e.pct, min: e.min, start: e.t, end: null };
+      const span = { key: e.key, name: e.name, pct: e.pct, min: e.min, lights: e.lights || [], start: e.t, end: null };
       open.set(e.key, span); spans.push(span);
     } else if (e.type === "off") {
       const span = open.get(e.key);
@@ -77,8 +83,16 @@ export function mergeSpans(spans) {
   return out;
 }
 
+// Hvad der er tændt på et tidspunkt: perioderne og lysene med styrke 0..1 (grupper foldes ud med lamps).
+export function litAt(spans, t, lamps = {}) {
+  const on = spans.filter((s) => s.start <= t && t < s.end);
+  const lights = {};
+  for (const s of on) for (const id of s.lights || []) for (const lamp of lamps[id] || [id]) lights[lamp] = Math.max(lights[lamp] || 0, (s.pct || 60) / 100);
+  return { on, lights };
+}
+
 class HAPresenceSimCard extends HTMLElement {
-  constructor() { super(); this.attachShadow({ mode: "open" }); this._events = null; this._sel = null; this._all = false; this._pick = null; this._sig = ""; this._stamp = ""; this._error = false; this._tab = null; this._next = null; this._busy = ""; }
+  constructor() { super(); this.attachShadow({ mode: "open" }); this._events = null; this._sel = null; this._all = false; this._pick = null; this._sig = ""; this._stamp = ""; this._error = false; this._tab = null; this._next = null; this._busy = ""; this._cur = null; this._range = null; this._house = null; this._houseState = ""; }
 
   static getStubConfig() {
     return { title: "Hjemmesimulering", log_entity: "input_text.hjemmesimulering_log", switch_entity: "input_boolean.hjemmesimulering", alarm_entity: "alarm_control_panel.alarm", plan_entity: "sensor.hjemmesimulering_plan", plan_script: "script.hjemmesimulering_lav_plan", days: 7, rooms: [], plan: [] };
@@ -107,6 +121,8 @@ class HAPresenceSimCard extends HTMLElement {
     const c = { ...HAPresenceSimCard.getStubConfig(), ...config };
     c.rooms = (Array.isArray(c.rooms) ? c.rooms : []).filter((r) => r?.key);
     c.plan = Array.isArray(c.plan) ? c.plan : [];
+    c.lamps = c.lamps && typeof c.lamps === "object" ? c.lamps : {};
+    if (JSON.stringify(c.house) !== JSON.stringify(this._config?.house)) { this._stop(); this._house = null; this._houseState = ""; this._root = null; }
     this._config = c; this._events = null; this._stamp = ""; this._sig = "";
     if (this._hass) this.hass = this._hass;
   }
@@ -114,6 +130,7 @@ class HAPresenceSimCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     const c = this._config; if (!c) return;
+    if (this._house) this._house.hass = this._quietHass();
     const log = hass.states[c.log_entity];
     const stamp = `${log?.last_updated}`;
     if (stamp !== this._stamp) { this._stamp = stamp; this._queueLoad(this._events ? 900 : 0); }
@@ -129,7 +146,7 @@ class HAPresenceSimCard extends HTMLElement {
     this._reload = setInterval(() => this._queueLoad(0), 5 * 60e3);
   }
 
-  disconnectedCallback() { clearInterval(this._tick); clearInterval(this._reload); clearTimeout(this._later); }
+  disconnectedCallback() { clearInterval(this._tick); clearInterval(this._reload); clearTimeout(this._later); this._stop(); }
 
   _above() { return (this._hass?.states["sun.sun"]?.attributes?.elevation ?? -1) >= 3; }
 
@@ -164,6 +181,7 @@ class HAPresenceSimCard extends HTMLElement {
 
   _render() {
     if (!this._hass || !this._config) return;
+    if (this._drag) { this._late = true; return; } // tegn først om, når fingeren er sluppet
     keepScroll(this, () => this._paint());
   }
 
@@ -206,8 +224,14 @@ class HAPresenceSimCard extends HTMLElement {
         ${this._timeline(shown, fc ? [] : dayEvents, now)}
       </section>`;
 
-    this.shadowRoot.innerHTML = `<style>${HAPresenceSimCard.css}</style>
-      <ha-card lang="da">
+    // Husbilledet må ikke flyttes eller tegnes om (så starter det forfra), så kun det over og under skiftes ud.
+    if (!this._root) {
+      this.shadowRoot.innerHTML = `<style>${HAPresenceSimCard.css}</style><ha-card lang="da"><div class="part" data-part="top"></div><section class="panel see" hidden>${this._playerHtml()}</section><div class="part" data-part="rest"></div></ha-card>`;
+      this._root = this.shadowRoot.querySelector("ha-card");
+      this._bindPlayer();
+    }
+    const part = (name, html) => { this._root.querySelector(`[data-part="${name}"]`).innerHTML = html; };
+    part("top", `
         <section class="hero ${state}">
           <div class="h-top">
             <div class="h-txt">
@@ -221,14 +245,18 @@ class HAPresenceSimCard extends HTMLElement {
           ${coming ? `<div class="h-next"><ha-icon icon="${this._icon(coming.key)}"></ha-icon><div><small>${state === "off" ? "Næste i planen" : "Næste"}</small><b>${esc(coming.name)}</b></div><em>${esc(when(coming.start))}</em></div>` : ""}
           ${shown.length ? this._tiles(shown) : ""}
         </section>
-        ${tabs}
+        ${tabs}`);
+    part("rest", `
         ${main}
         <div class="cols${shown.length && c.plan.length ? " two" : ""}">
           ${shown.length ? `<section class="panel${fc ? " fc" : ""}"><div class="ph"><h3>${fc ? "Planen" : "Logbog"}</h3>${newPlan}</div>${this._list(shown, fc ? [] : dayEvents)}
             ${fc ? `<p class="lead">Ser et kamera en person i haven, tændes der også lys. Det kan planen ikke vide på forhånd.</p>` : ""}</section>` : ""}
           ${c.plan.length ? `<section class="panel"><h3>Sådan fordeler den døgnet</h3><ul class="plan">${c.plan.map((p) => `<li><b>${esc(p.when)}</b><span>${esc(p.text)}</span></li>`).join("")}</ul></section>` : ""}
-        </div>
-      </ha-card>`;
+        </div>`);
+    const see = this._root.querySelector(".see");
+    see.hidden = !shown.length; see.classList.toggle("fc", fc);
+    this._setMoment(shown, fc, fc ? nextSel : sel, now);
+    this._bindDrag();
 
     this.shadowRoot.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { this._tab = b.dataset.tab; this._all = false; this._pick = null; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-next]").forEach((b) => b.addEventListener("click", () => { this._next = b.dataset.next; this._all = false; this._pick = null; this._render(); }));
@@ -243,6 +271,139 @@ class HAPresenceSimCard extends HTMLElement {
     this._busy = `${this._hass.states[c.plan_entity]?.last_updated}`; this._pick = null; this._render();
     try { await this._hass.callService(domain, name, { ny: true }); }
     catch (err) { this._busy = ""; this._render(); }
+  }
+
+  // ---- Punktet i tiden: skyder, afspilning, tidslinje og husbillede følges ad ----
+  _playerHtml() {
+    return `<div class="ph"><h3 data-clock></h3><span class="lit" data-lit></span></div>
+      ${this._config.house ? `<div class="house" style="--hh:${Number(this._config.house.height) || 560}px"><span class="wait">Henter huset …</span></div>` : ""}
+      <div class="play"><button class="btn round" data-play aria-label="Afspil"><ha-icon icon="mdi:play"></ha-icon></button>
+        <div class="slide"><canvas aria-hidden="true"></canvas><input type="range" min="0" max="1000" step="1" aria-label="Tidspunkt"><div class="ends"><span data-from></span><span data-to></span></div></div></div>`;
+  }
+
+  _bindPlayer() {
+    const see = this._root.querySelector(".see"), input = see.querySelector("input");
+    input.addEventListener("input", () => { this._stop(); this._moveTo(this._range.from + (Number(input.value) / 1000) * (this._range.to - this._range.from)); });
+    see.querySelector("[data-play]").addEventListener("click", () => (this._playing ? this._stop() : this._play()));
+  }
+
+  // Kan også trækkes direkte på tidslinjen. Et tryk på en bjælke viser stadig bjælkens detaljer.
+  _bindDrag() {
+    const rows = this._root.querySelector(".rows"), track = rows?.querySelector(".track"); if (!track) return;
+    const at = (e) => { const r = track.getBoundingClientRect(); return this._range.from + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (this._range.to - this._range.from); };
+    let start = null;
+    rows.addEventListener("pointerdown", (e) => { const r = track.getBoundingClientRect(); if (e.button || e.clientX < r.left - 6 || e.clientX > r.right + 6) return; start = { x: e.clientX, id: e.pointerId, moved: false }; });
+    rows.addEventListener("pointermove", (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      if (!start.moved && Math.abs(e.clientX - start.x) < 5) return;
+      if (!start.moved) { start.moved = true; this._drag = true; this._stop(); try { rows.setPointerCapture(e.pointerId); } catch { /* slap allerede */ } }
+      this._moveTo(at(e));
+    });
+    const end = (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      const moved = start.moved; start = null; this._drag = false;
+      if (this._late) { this._late = false; this._render(); }
+      if (e.type !== "pointerup") return;
+      if (!moved) { this._stop(); this._moveTo(at(e)); }
+    };
+    rows.addEventListener("pointerup", end); rows.addEventListener("pointercancel", end);
+  }
+
+  _setMoment(spans, fc, day, now) {
+    if (!spans.length || !this._range) { this._stop(); this._spans = []; return; }
+    const { from, to } = this._range;
+    const view = `${fc}|${day}`;
+    this._spans = spans;
+    // En ny dag eller fane: stå på nu, hvis nu er på tidslinjen, ellers der hvor flest lys er tændt.
+    if (view !== this._view || this._cur === null) {
+      this._view = view; this._stop();
+      const best = spans.reduce((a, s) => { const n = spans.filter((x) => x.start <= s.start && s.start < x.end).length; return n > a.n ? { n, t: s.start + 30e3 } : a; }, { n: 0, t: from }).t;
+      this._cur = now >= from && now <= to && litAt(spans, now).on.length ? now : best;
+    }
+    this._root.querySelector("[data-from]").textContent = clock(from); this._root.querySelector("[data-to]").textContent = clock(to);
+    this._strip(); this._mountHouse();
+    this._moveTo(Math.min(to, Math.max(from, this._cur)));
+  }
+
+  // Den lille stribe bag skyderen: jo flere lys, jo kraftigere.
+  _strip() {
+    const cv = this._root.querySelector(".slide canvas"), { from, to } = this._range; const w = 480;
+    cv.width = w; cv.height = 1; const g = cv.getContext("2d"); if (!g) return;
+    g.fillStyle = getComputedStyle(this._root.querySelector(".see")).getPropertyValue("--strip").trim() || "#fbbf24";
+    for (let x = 0; x < w; x++) { const n = litAt(this._spans, from + ((x + 0.5) / w) * (to - from)).on.length; if (n) { g.globalAlpha = Math.min(1, 0.35 + 0.22 * n); g.fillRect(x, 0, 1, 1); } }
+  }
+
+  _moveTo(t) {
+    if (!this._range) return;
+    this._cur = t;
+    const { from, to } = this._range, see = this._root.querySelector(".see"), f = (t - from) / (to - from);
+    const { on, lights } = litAt(this._spans, t, this._config.lamps);
+    const input = see.querySelector("input"); if (Math.abs(Number(input.value) - f * 1000) >= 0.5) input.value = String(Math.round(f * 1000));
+    input.setAttribute("aria-valuetext", `kl. ${clock(t)}`);
+    see.style.setProperty("--f", String(f));
+    see.querySelector("[data-clock]").textContent = `Kl. ${clock(t)}`;
+    const key = on.map((s) => `${s.key}${s.start}`).join();
+    const lit = see.querySelector("[data-lit]");
+    if (lit._key !== key || !lit.firstChild) { lit._key = key; lit.innerHTML = on.length ? on.map((s) => `<b><ha-icon icon="${this._icon(s.key)}"></ha-icon>${esc(s.name)}${s.pct ? ` <i>${s.pct} %</i>` : ""}</b>`).join("") : "<em>Alt er slukket</em>"; }
+    const line = this._root.querySelector(".rows .cursor u"); if (line) line.style.left = `${f * 100}%`;
+    this._showHouse(t, lights);
+  }
+
+  _play() {
+    const R = this._range; if (!R) return;
+    if (this._cur >= R.to - 30e3) this._cur = R.from;
+    this._playing = true; this._playIcon();
+    const speed = (R.to - R.from) / 45e3; // hele tidslinjen på højst 45 sekunder; mørke huller går fire gange så hurtigt
+    let last = performance.now();
+    const step = (n) => {
+      if (!this._playing) return;
+      const dt = Math.min(100, n - last); last = n;
+      const lit = this._spans.some((s) => s.start <= this._cur && this._cur < s.end);
+      const t = this._cur + dt * speed * (lit ? 1 : 4);
+      this._moveTo(Math.min(this._range.to, t));
+      if (t >= this._range.to) { this._stop(); return; }
+      this._raf = requestAnimationFrame(step);
+    };
+    this._raf = requestAnimationFrame(step);
+  }
+
+  _stop() { cancelAnimationFrame(this._raf); if (!this._playing) return; this._playing = false; this._playIcon(); }
+
+  _playIcon() { const b = this._root?.querySelector("[data-play]"); if (!b) return; b.firstElementChild.setAttribute("icon", this._playing ? "mdi:pause" : "mdi:play"); b.setAttribute("aria-label", this._playing ? "Pause" : "Afspil"); }
+
+  // Husbilledet får de rigtige tilstande at læse, men kan ikke styre noget.
+  _quietHass() { return Object.assign(Object.create(Object.getPrototypeOf(this._hass)), this._hass, { callService: async () => {} }); }
+
+  async _mountHouse() {
+    const h = this._config.house; if (!h || this._houseState) return;
+    this._houseState = "wait";
+    const box = this._root.querySelector(".house");
+    const fail = (why) => { this._houseState = "fail"; console.warn("[ha-presence-sim-card] husbillede:", why); box.hidden = true; };
+    try {
+      let config = h.card || null;
+      if (!config && h.dashboard) {
+        const found = await this._hass.callWS({ type: "lovelace/config", url_path: h.dashboard === "lovelace" ? null : h.dashboard, force: false });
+        const look = (o) => { if (!o || typeof o !== "object") return null; if (o.type === h.type) return o; for (const v of Object.values(o)) { const r = look(v); if (r) return r; } return null; };
+        config = look(found);
+      }
+      const tag = String(h.type || config?.type || "").replace(/^custom:/, "");
+      if (!config || !tag.includes("-")) return fail("fandt ikke kortet");
+      await Promise.race([customElements.whenDefined(tag), new Promise((_, no) => setTimeout(() => no(new Error("kortet er ikke indlæst")), 20e3))]);
+      if (this._config.house !== h) return;
+      const el = document.createElement(tag);
+      if (typeof el.setReplay !== "function") return fail("kortet kan ikke vise en afspilning");
+      el.setConfig({ ...config, ...(h.options || {}) });
+      el.hass = this._quietHass();
+      this._house = el; this._houseState = "ok"; box.append(el); box.classList.add("ok");
+      this._houseKey = ""; this._moveTo(this._cur);
+    } catch (err) { fail(err?.message || err); }
+  }
+
+  _showHouse(t, lights) {
+    if (!this._house) return;
+    const key = `${Math.round(t / 3e5)}|${JSON.stringify(lights)}`;
+    if (key === this._houseKey) return;
+    this._houseKey = key; this._house.setReplay({ at: t, lights });
   }
 
   _icon(key) { return esc(this._config.rooms.find((r) => r.key === key)?.icon || (key === "have" ? "mdi:account-alert-outline" : "mdi:lightbulb-outline")); }
@@ -283,6 +444,7 @@ class HAPresenceSimCard extends HTMLElement {
     const step = Math.max(1, Math.ceil(span / HOUR / 6));
     const ticks = [];
     for (let t = from, i = 0; t <= to; t += HOUR, i++) if (i % step === 0) ticks.push(t);
+    this._range = { from, to };
     const left = (t) => ((t - from) / span) * 100;
     const grid = ticks.map((t) => `<i style="left:${left(t)}%"></i>`).join("");
 
@@ -302,12 +464,13 @@ class HAPresenceSimCard extends HTMLElement {
     const picked = spans.find((s) => `${s.key}-${s.start}` === this._pick);
     const info = picked
       ? `<b>${esc(picked.name)}</b> ${clock(picked.start)}–${picked.live ? "nu" : clock(picked.end)} · ${mins(picked.end - picked.start)}${picked.pct ? ` · ${picked.pct} % lys` : ""}`
-      : "Tryk på en bjælke for at se hvornår og hvor kraftigt.";
+      : "Træk hen over tidslinjen for at flytte tiden, eller tryk på en bjælke for detaljer.";
+    const cursor = `<div class="row nowrow cursor"><span class="rn"></span><div class="track"><u></u></div><span class="rs"></span></div>`;
     const nowLine = now >= from && now <= to ? `<div class="row nowrow"><span class="rn"></span><div class="track"><u style="left:${left(now)}%"></u></div><span class="rs"></span></div>` : "";
 
     return `<div class="tl">
         <div class="row axis"><span class="rn"></span><div class="track">${ticks.map((t) => `<em${left(t) > 97 ? ` class="end"` : ""} style="left:${left(t)}%">${p2(new Date(t).getHours())}</em>`).join("")}</div><span class="rs"></span></div>
-        <div class="rows">${rows}${nowLine}</div>
+        <div class="rows">${rows}${nowLine}${cursor}</div>
       </div>
       <div class="info">${info}</div>`;
   }
@@ -348,7 +511,8 @@ ha-card{display:flex;flex-direction:column;gap:16px;padding:16px;color:var(--pri
 .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:5px;border-radius:16px;background:var(--in);border:1px solid var(--l)}
 .sg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:52px;padding:8px 6px;border:0;border-radius:12px;background:transparent;cursor:pointer;text-align:center;transition:background-color .18s}
 .sg b{font-size:14.5px;font-weight:800}.sg small{font-size:12px;color:var(--m)}.sg.on{background:color-mix(in srgb,var(--ra) 22%,transparent);box-shadow:inset 0 0 0 1.5px var(--ra)}.sg.on small{color:var(--primary-text-color)}.sg:active{transform:scale(.98)}
-.panel{--bar:var(--lys);display:block;min-width:0;padding:18px;border-radius:20px;background:var(--s);border:1px solid var(--l)}.panel.fc{--bar:var(--ra)}
+.part{display:contents}[hidden]{display:none!important}
+.panel{--bar:var(--lys);--strip:#fbbf24;display:block;min-width:0;padding:18px;border-radius:20px;background:var(--s);border:1px solid var(--l)}.panel.fc{--bar:var(--ra)}
 h3{margin:0 0 10px;font-size:17px;font-weight:850}.ph{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}.ph h3{margin:0}
 .lead{margin:12px 0 0;font-size:13px;line-height:1.45;color:var(--m)}
 .chips{display:flex;gap:7px;min-width:0;overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
@@ -365,7 +529,20 @@ h3{margin:0 0 10px;font-size:17px;font-weight:850}.ph{display:flex;align-items:c
 .bar.sel{outline:2px solid var(--primary-text-color);outline-offset:2px}
 .bar.liv{animation:simPulse 2s ease-in-out infinite}@keyframes simPulse{50%{opacity:.55}}
 .row.nowrow{position:absolute;inset:0;pointer-events:none;border:0!important}
-.nowrow u{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;border-radius:2px;background:var(--primary-text-color);opacity:.75}
+.nowrow u{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;border-radius:2px;background:var(--primary-text-color);opacity:.35}
+.cursor u{background:var(--ra);opacity:1;box-shadow:0 0 8px color-mix(in srgb,var(--ra) 70%,transparent)}.cursor u::before{content:"";position:absolute;top:-6px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--ra);border:2px solid var(--card-background-color,#191919)}
+.rows{touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+.see.fc{--strip:#38bdf8}.see .ph{min-height:34px}.see h3{font-size:24px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.lit{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;min-width:0}.lit b{display:inline-flex;align-items:center;gap:5px;padding:4px 11px 4px 8px;border-radius:999px;font-size:13px;font-weight:750;background:color-mix(in srgb,var(--bar) 18%,transparent);border:1px solid color-mix(in srgb,var(--bar) 50%,transparent)}.lit ha-icon{--mdc-icon-size:16px;color:var(--bar)}.lit i{font-style:normal;font-weight:650;color:var(--m)}.lit em{font-style:normal;font-size:13.5px;color:var(--m)}
+.house{position:relative;height:min(84cqw,var(--hh));overflow:hidden;border-radius:16px;background:#0b0f14;border:1px solid var(--l)}
+.house>:not(.wait){position:absolute;inset:0;display:block;opacity:0;transition:opacity .6s}.house.ok>:not(.wait){opacity:1}.house .wait{position:absolute;inset:0;display:grid;place-items:center;font-size:13.5px;color:#9fb0c0}
+.play{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;margin-top:14px}.btn.round{width:50px;height:50px;padding:0;border-radius:50%;background:color-mix(in srgb,var(--ra) 20%,transparent);border-color:color-mix(in srgb,var(--ra) 60%,transparent)}.btn.round ha-icon{--mdc-icon-size:26px;color:var(--primary-text-color)}
+.slide{position:relative;padding-top:2px}.slide canvas{position:absolute;left:12px;top:14px;width:calc(100% - 24px);height:10px;border-radius:5px;background:color-mix(in srgb,var(--primary-text-color) 11%,transparent)}
+.slide input{position:relative;display:block;width:100%;height:34px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:ew-resize;touch-action:pan-y}
+.slide input::-webkit-slider-runnable-track{height:34px;background:none}.slide input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:5px;border-radius:50%;border:3px solid var(--ra);background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.slide input::-moz-range-track{height:34px;background:none}.slide input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;border:3px solid var(--ra);background:#fff}
+.slide input:focus-visible{outline:2px solid var(--ra);outline-offset:2px;border-radius:8px}
+.ends{display:flex;justify-content:space-between;padding:0 6px;font-size:12px;font-weight:650;color:var(--m);font-variant-numeric:tabular-nums}
 .info{margin-top:12px;padding:10px 14px;border-radius:14px;font-size:13px;line-height:1.4;background:var(--in);border:1px solid var(--l);color:var(--m)}.info b{color:var(--primary-text-color)}
 .cols{display:grid;gap:16px;align-items:start}@container(min-width:820px){.cols.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
 ul{list-style:none;margin:0;padding:0}
