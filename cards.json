@@ -574,6 +574,13 @@
     "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
   },
   {
+    "slug": "ha-presence-sim-card",
+    "name": "HA Presence Sim Card",
+    "filename": "ha-presence-sim-card.js",
+    "category": "People and home",
+    "repository": "https://github.com/MRDonnii/ha-smart-home-cards"
+  },
+  {
     "slug": "ha-calefa-flow-card",
     "name": "HA Calefa Flow Card",
     "filename": "ha-calefa-flow-card.js",
