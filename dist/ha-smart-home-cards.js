@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.540 */
+/* MRDonnii Smart Home Cards v0.5.541 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -53357,6 +53357,7 @@ var HAHomeHeaderCard = class extends HTMLElement {
   _updateClock() {
     const root = this.shadowRoot;
     if (!root) return;
+    this._fitStatus();
     const now = /* @__PURE__ */ new Date(), clock7 = root.querySelector(".clock"), date3 = root.querySelector(".date");
     const ct3 = now.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
     if (clock7 && clock7.textContent !== ct3) clock7.textContent = ct3;
@@ -53516,7 +53517,7 @@ var HAHomeHeaderCard = class extends HTMLElement {
         textWrap.appendChild(small);
       }
       if (small) {
-        small.textContent = smallText;
+        if (small.textContent !== smallText) small.textContent = smallText;
         small.classList.toggle("note", !!note);
         if (note && this._noteColor) small.style.setProperty("--note-c", this._noteColor);
         else small.style.removeProperty("--note-c");
@@ -53537,6 +53538,33 @@ var HAHomeHeaderCard = class extends HTMLElement {
     } else if (counter) {
       counter.remove();
     }
+    this._fitStatus();
+  }
+  // Midterfeltet får al den plads, der er fri mellem uret og vejret; først derefter ruller teksten (Claude AI, 2026-12-23;
+  // bruger: "der er masser af plads … lav sådan, at den ikke korter teksten af, så længe der er plads").
+  _fitStatus() {
+    const root = this.shadowRoot, sg = root?.querySelector(".status-group"), card = root?.querySelector("ha-card");
+    if (!sg || !card) return;
+    const cr = card.getBoundingClientRect();
+    if (!cr.width) return;
+    const scale2 = card.offsetWidth ? cr.width / card.offsetWidth : 1, mid = cr.left + cr.width / 2;
+    let left2 = cr.left, right = cr.right;
+    for (const el of root.querySelectorAll(".time .date,.time .clock")) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const r = range.getBoundingClientRect();
+      if (r.width) left2 = Math.max(left2, r.right);
+    }
+    for (const sel of [".content .weather", ".hours6"]) {
+      const r = root.querySelector(sel)?.getBoundingClientRect();
+      if (r?.width && r.left > mid) right = Math.min(right, r.left);
+    }
+    const room = Math.max(150, Math.floor(2 * Math.min(mid - left2, right - mid) / scale2) - 24);
+    if (sg.classList.contains("sg-fit") && Math.abs(room - (this._sgRoom || 0)) < 2) return;
+    this._sgRoom = room;
+    sg.style.setProperty("--sg-room", `${room}px`);
+    sg.classList.add("sg-fit");
+    this._autoMarquee?.run();
   }
   _more(id) {
     if (id) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
@@ -53716,6 +53744,7 @@ var HAHomeHeaderCard = class extends HTMLElement {
     .menu.quick.qb-top[data-quick="2"]{left:112px}
     ha-card.has-qb-top .content{padding-left:10px;padding-top:34px}
   }
+  @media(min-width:431px){.status-group.sg-fit:not(.has-alert){width:max-content;max-width:var(--sg-room);padding-inline:4px}.status-group.sg-fit:not(.has-alert) small{max-width:100%}}
   ha-card{container-type:inline-size}${INSIGHT_CSS}${NEXT_CSS}</style><ha-card class="${cardClass}${this._config.quick_buttons_position === "top" ? " has-qb-top" : ""}" style="--robot-icon-size:${robotSize}px;--robot-opacity:${robotOpacity};${v3InkVars((this._v3InkShown || this._v3Ink || {}).main || "light", (this._v3InkShown || this._v3Ink || {}).weather || "light")}">${backdropHtml}<div class="runway"></div><div class="status-group${v3 ? " v3-active" : ""}"><ha-icon></ha-icon><div><span></span><strong></strong></div><em class="nx" hidden><ha-icon></ha-icon><i></i></em></div><div class="hours6"></div><div class="insights"></div><div class="content"><button class="menu" title="\xC5bn sidemenu"><ha-icon icon="mdi:menu"></ha-icon><i class="upd" hidden></i></button>${(Array.isArray(this._config.quick_buttons) ? this._config.quick_buttons : []).slice(0, 3).map((b, i) => `<button class="menu quick${this._config.quick_buttons_position === "top" ? " qb-top" : ""}" data-quick="${i}" title="${this._esc(b?.title || b?.name || "")}" aria-label="${this._esc(b?.title || b?.name || "")}"><ha-icon icon="${this._esc(b?.icon || "mdi:arrow-right")}"></ha-icon></button>`).join("")}<div class="time"><div class="date"></div><div class="clock"></div></div><div class="weather${weatherClass}"></div></div></ha-card>`;
       this._built = true;
       this._mediaSig = null;
