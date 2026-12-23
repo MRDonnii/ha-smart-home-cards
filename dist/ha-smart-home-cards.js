@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.542 */
+/* MRDonnii Smart Home Cards v0.5.543 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -76487,7 +76487,7 @@ window.customCards.push({ type: "ha-aula-card", name: "HA Aula Card", descriptio
 console.info(`%c HA AULA CARD %c v${VERSION56} `, "background:#4f8cff;color:#fff;font-weight:700", "");
 
 // src/cards/ha-presence-sim-card/ha-presence-sim-card.js
-var VERSION57 = "0.1.0";
+var VERSION57 = "0.2.0";
 var DAY5 = 864e5;
 var SHIFT = 5 * 36e5;
 var WD2 = ["s\xF8n", "man", "tir", "ons", "tor", "fre", "l\xF8r"];
@@ -76504,6 +76504,7 @@ var dayKey4 = (t) => {
 var dayName = (key2, now) => {
   if (key2 === dayKey4(now)) return "I dag";
   if (key2 === dayKey4(now - DAY5)) return "I g\xE5r";
+  if (key2 === dayKey4(now + DAY5)) return "I morgen";
   const [y, m, d] = key2.split("-").map(Number);
   return `${WD2[new Date(y, m - 1, d).getDay()]} ${d}/${m}`;
 };
@@ -76516,6 +76517,10 @@ function parseSimLine(value) {
   const t = Number(stamp3) * 1e3;
   if (!["start", "stop", "on", "off"].includes(type) || !Number.isFinite(t) || t <= 0) return null;
   return { type, key: key2, name, pct: Number(pct8) || 0, min: Number(min) || 0, t };
+}
+function planSpans(plan, rooms, now) {
+  const names2 = new Map((rooms || []).map((r) => [r.key, r.name]));
+  return (Array.isArray(plan) ? plan : []).map((e) => ({ key: e.r, name: names2.get(e.r) || e.r, pct: Number(e.p) || 0, min: Number(e.m) || 0, start: Number(e.t) * 1e3, end: Number(e.t) * 1e3 + (Number(e.m) || 0) * 6e4 })).filter((s) => s.key && s.min > 0 && s.end > now).sort((a, b) => a.start - b.start);
 }
 function buildSpans(events2, now, running) {
   const spans = [];
@@ -76555,9 +76560,12 @@ var HAPresenceSimCard = class _HAPresenceSimCard extends HTMLElement {
     this._sig = "";
     this._stamp = "";
     this._error = false;
+    this._tab = null;
+    this._next = null;
+    this._busy = "";
   }
   static getStubConfig() {
-    return { title: "Hjemmesimulering", log_entity: "input_text.hjemmesimulering_log", switch_entity: "input_boolean.hjemmesimulering", alarm_entity: "alarm_control_panel.alarm", days: 7, rooms: [], plan: [] };
+    return { title: "Hjemmesimulering", log_entity: "input_text.hjemmesimulering_log", switch_entity: "input_boolean.hjemmesimulering", alarm_entity: "alarm_control_panel.alarm", plan_entity: "sensor.hjemmesimulering_plan", plan_script: "script.hjemmesimulering_lav_plan", days: 7, rooms: [], plan: [] };
   }
   static getConfigElement() {
     const e = document.createElement("ha-card-list-editor");
@@ -76566,7 +76574,9 @@ var HAPresenceSimCard = class _HAPresenceSimCard extends HTMLElement {
         { key: "title", label: "Titel" },
         { key: "log_entity", label: "Logbog (input_text)", type: "entity" },
         { key: "switch_entity", label: "Kontakt for simuleringen", type: "entity" },
-        { key: "alarm_entity", label: "Alarm", type: "entity" }
+        { key: "alarm_entity", label: "Alarm", type: "entity" },
+        { key: "plan_entity", label: "Plan-sensor (forudsigelse)", type: "entity" },
+        { key: "plan_script", label: "Script der laver en ny plan", type: "entity" }
       ],
       collections: [
         { key: "rooms", label: "Rum (r\xE6kkef\xF8lge p\xE5 tidslinjen)", itemLabel: "rum", defaults: { key: "", name: "Rum" }, fields: [{ key: "key", label: "N\xF8gle i logbogen" }, { key: "name", label: "Navn" }] },
@@ -76595,7 +76605,7 @@ var HAPresenceSimCard = class _HAPresenceSimCard extends HTMLElement {
       this._stamp = stamp3;
       this._queueLoad(this._events ? 900 : 0);
     }
-    const sig = `${hass.states[c2.switch_entity]?.state}|${hass.states[c2.alarm_entity]?.state}|${this._above()}`;
+    const sig = `${hass.states[c2.switch_entity]?.state}|${hass.states[c2.alarm_entity]?.state}|${this._above()}|${hass.states[c2.plan_entity]?.last_updated}`;
     if (sig !== this._sig) {
       this._sig = sig;
       this._render();
@@ -76658,8 +76668,12 @@ var HAPresenceSimCard = class _HAPresenceSimCard extends HTMLElement {
     const dayEvents = events2.filter((e) => dayKey4(e.t) === sel);
     const daySpans = spans.filter((s) => dayKey4(s.start) === sel);
     const live3 = spans.filter((s) => s.live);
+    const plan = this._hass.states[c2.plan_entity];
+    const tab = this._tab || (days.length ? "past" : "next");
+    const tabs = c2.plan_entity ? `<div class="tabs">${[["past", "Det der skete"], ["next", "Forudsigelse"]].map(([k, t]) => `<button class="tab${tab === k ? " on" : ""}" data-tab="${k}">${t}</button>`).join("")}</div>` : "";
     let body;
-    if (!this._events) body = `<p class="mut">Henter logbogen \u2026</p>`;
+    if (tab === "next") body = this._forecast(plan, state2, now);
+    else if (!this._events) body = `<p class="mut">Henter logbogen \u2026</p>`;
     else if (!days.length) body = `<div class="empty"><ha-icon icon="mdi:home-clock-outline"></ha-icon><b>${this._error ? "Logbogen kunne ikke hentes" : "Ingen k\xF8rsler endnu"}</b><span>${this._error ? "Pr\xF8v at genindl\xE6se siden." : `N\xE5r simuleringen har k\xF8rt, kan du se her, hvad der blev t\xE6ndt og hvorn\xE5r. Der vises ${Number(c2.days) || 7} dage.`}</span></div>`;
     else body = `<div class="chips">${days.map((d) => `<button class="chip${d === sel ? " on" : ""}" data-day="${d}">${esc25(dayName(d, now))}</button>`).join("")}</div>
       ${this._tiles(daySpans)}
@@ -76673,9 +76687,23 @@ var HAPresenceSimCard = class _HAPresenceSimCard extends HTMLElement {
           <em class="pill ${state2}">${label2}</em>
         </div>
         ${live3.length ? `<div class="live"><span>T\xE6ndt lige nu</span>${live3.map((s) => `<b>${esc25(s.name)}</b>`).join("")}</div>` : ""}
+        ${tabs}
         ${body}
         ${c2.plan.length ? `<div class="sec">S\xE5dan fordeler den d\xF8gnet</div><ul class="plan">${c2.plan.map((p) => `<li><b>${esc25(p.when)}</b><span>${esc25(p.text)}</span></li>`).join("")}</ul>` : ""}
       </ha-card>`;
+    this.shadowRoot.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
+      this._tab = b.dataset.tab;
+      this._all = false;
+      this._pick = null;
+      this._render();
+    }));
+    this.shadowRoot.querySelectorAll("[data-next]").forEach((b) => b.addEventListener("click", () => {
+      this._next = b.dataset.next;
+      this._all = false;
+      this._pick = null;
+      this._render();
+    }));
+    this.shadowRoot.querySelector("[data-new]")?.addEventListener("click", () => this._newPlan());
     this.shadowRoot.querySelectorAll("[data-day]").forEach((b) => b.addEventListener("click", () => {
       this._sel = b.dataset.day;
       this._all = false;
@@ -76690,6 +76718,39 @@ var HAPresenceSimCard = class _HAPresenceSimCard extends HTMLElement {
       this._all = !this._all;
       this._render();
     });
+  }
+  async _newPlan() {
+    const c2 = this._config, [domain, name] = String(c2.plan_script).split(".");
+    this._busy = `${this._hass.states[c2.plan_entity]?.last_updated}`;
+    this._pick = null;
+    this._render();
+    try {
+      await this._hass.callService(domain, name, { ny: true });
+    } catch (err) {
+      this._busy = "";
+      this._render();
+    }
+  }
+  _forecast(plan, state2, now) {
+    const c2 = this._config;
+    if (this._busy && this._busy !== `${plan?.last_updated}`) this._busy = "";
+    const button = c2.plan_script ? `<button class="more" data-new="1"${this._busy ? " disabled" : ""}>${this._busy ? "Laver ny plan \u2026" : "Lav en ny plan"}</button>` : "";
+    const spans = planSpans(plan?.attributes?.plan, c2.rooms, now);
+    if (!spans.length) return `<div class="empty"><ha-icon icon="mdi:calendar-clock"></ha-icon><b>Ingen plan endnu</b><span>Planen laves automatisk hver time. Du kan ogs\xE5 lave en nu.</span></div>${button}`;
+    const days = [...new Set(spans.map((s) => dayKey4(s.start)))].sort();
+    const sel = days.includes(this._next) ? this._next : days[0];
+    const day2 = spans.filter((s) => dayKey4(s.start) === sel);
+    const coming = spans.find((s) => s.start > now);
+    const note = state2 === "off" ? "S\xE5dan vil den g\xF8re, hvis du sl\xE5r hjemmesimulering til." : "Det her har den t\xE6nkt sig at g\xF8re.";
+    const rows2 = day2.map((s) => `<li class="on"><time>${clock6(s.start)}</time><ha-icon icon="mdi:lightbulb-outline"></ha-icon><b>${esc25(s.name)}</b><span>${s.pct} % \xB7 ${mins(s.end - s.start)}</span></li>`);
+    const shown2 = this._all ? rows2 : rows2.slice(0, 12);
+    return `<p class="note">${note} Lys ved person i haven kan ikke forudses.</p>
+      ${coming ? `<div class="next"><ha-icon icon="mdi:clock-fast"></ha-icon><span>N\xE6ste</span><b>${esc25(coming.name)}</b><em>${dayKey4(coming.start) === dayKey4(now) ? "" : `${esc25(dayName(dayKey4(coming.start), now).toLowerCase())} `}kl. ${clock6(coming.start)}</em></div>` : ""}
+      <div class="chips">${days.map((d) => `<button class="chip${d === sel ? " on" : ""}" data-next="${d}">${esc25(dayName(d, now))}</button>`).join("")}</div>
+      ${this._tiles(day2)}
+      <div class="fc">${this._timeline(day2, [], now)}</div>
+      <div class="sec">Planen time for time</div><ul class="log">${shown2.join("")}</ul>${rows2.length > 12 ? `<button class="more" data-more="1">${this._all ? "Vis f\xE6rre" : `Vis alle ${rows2.length}`}</button>` : ""}
+      ${button}`;
   }
   _tiles(spans) {
     const rooms = new Set(spans.map((s) => s.key)).size;
@@ -76816,6 +76877,16 @@ ul{list-style:none;margin:0;padding:0}
 .empty b{color:var(--primary-text-color)}
 .empty span{font-size:13.5px;color:var(--secondary-text-color);line-height:1.45;max-width:360px}
 .mut{font-size:13.5px;color:var(--secondary-text-color)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:14px;padding:4px;border-radius:14px;background:var(--line)}
+.tab{font:inherit;font-size:14px;font-weight:700;padding:9px;border:0;border-radius:11px;background:none;color:var(--secondary-text-color);cursor:pointer}
+.tab.on{background:color-mix(in srgb,var(--primary-text-color) 14%,transparent);color:var(--primary-text-color)}
+.note{margin:12px 0 0;font-size:13.5px;line-height:1.45;color:var(--secondary-text-color)}
+.next{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#3b82f6 14%,transparent);color:var(--primary-text-color);font-size:14px}
+.next ha-icon{--mdc-icon-size:18px;color:color-mix(in srgb,#3b82f6 70%,var(--primary-text-color))}
+.next span{color:var(--secondary-text-color)}
+.next em{margin-left:auto;font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.fc .bar{background:color-mix(in srgb,#3b82f6 78%,var(--primary-text-color))}
+.more[disabled]{opacity:.6;cursor:default}
 `;
 if (!customElements.get("ha-presence-sim-card")) customElements.define("ha-presence-sim-card", HAPresenceSimCard);
 window.customCards = window.customCards || [];

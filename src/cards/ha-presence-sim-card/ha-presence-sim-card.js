@@ -1,11 +1,13 @@
 import "../ha-ai-usage-card/ha-card-list-editor.js";
 import { keepScroll } from "../shared/keep-scroll.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
 // 0.1.0 (Claude AI, 2026-12-23): overblik over hjemmesimuleringen. Læser historikken på én input_text, hvor
 // automationerne skriver en linje pr. hændelse: "type|nøgle|navn|lysstyrke|minutter|tidspunkt(sek)".
 // type = start, stop, on, off. Linjer med andre typer (fx prøvekørsler) springes over.
+// 0.2.0 (Claude AI, 2026-12-23; bruger: "man kan se en forudsigelse"): fanen Forudsigelse viser planen fra
+// plan_entity (attributten plan: [{t: sek, r: nøgle, l: lys, p: %, m: min}]), som automationen følger.
 
 const DAY = 864e5;
 const SHIFT = 5 * 3600e3; // natten indtil kl. 05 hører til aftenen før
@@ -17,6 +19,7 @@ const dayKey = (t) => { const d = new Date(t - SHIFT); return `${d.getFullYear()
 const dayName = (key, now) => {
   if (key === dayKey(now)) return "I dag";
   if (key === dayKey(now - DAY)) return "I går";
+  if (key === dayKey(now + DAY)) return "I morgen";
   const [y, m, d] = key.split("-").map(Number);
   return `${WD[new Date(y, m - 1, d).getDay()]} ${d}/${m}`;
 };
@@ -27,6 +30,15 @@ export function parseSimLine(value) {
   const t = Number(stamp) * 1000;
   if (!["start", "stop", "on", "off"].includes(type) || !Number.isFinite(t) || t <= 0) return null;
   return { type, key, name, pct: Number(pct) || 0, min: Number(min) || 0, t };
+}
+
+// Planlagte perioder, der ikke er forbi endnu.
+export function planSpans(plan, rooms, now) {
+  const names = new Map((rooms || []).map((r) => [r.key, r.name]));
+  return (Array.isArray(plan) ? plan : [])
+    .map((e) => ({ key: e.r, name: names.get(e.r) || e.r, pct: Number(e.p) || 0, min: Number(e.m) || 0, start: Number(e.t) * 1000, end: Number(e.t) * 1000 + (Number(e.m) || 0) * 60e3 }))
+    .filter((s) => s.key && s.min > 0 && s.end > now)
+    .sort((a, b) => a.start - b.start);
 }
 
 // Parrer tændt/slukket til perioder. En periode uden slutning er stadig i gang, hvis simuleringen kører.
@@ -53,10 +65,10 @@ export function buildSpans(events, now, running) {
 }
 
 class HAPresenceSimCard extends HTMLElement {
-  constructor() { super(); this.attachShadow({ mode: "open" }); this._events = null; this._sel = null; this._all = false; this._pick = null; this._sig = ""; this._stamp = ""; this._error = false; }
+  constructor() { super(); this.attachShadow({ mode: "open" }); this._events = null; this._sel = null; this._all = false; this._pick = null; this._sig = ""; this._stamp = ""; this._error = false; this._tab = null; this._next = null; this._busy = ""; }
 
   static getStubConfig() {
-    return { title: "Hjemmesimulering", log_entity: "input_text.hjemmesimulering_log", switch_entity: "input_boolean.hjemmesimulering", alarm_entity: "alarm_control_panel.alarm", days: 7, rooms: [], plan: [] };
+    return { title: "Hjemmesimulering", log_entity: "input_text.hjemmesimulering_log", switch_entity: "input_boolean.hjemmesimulering", alarm_entity: "alarm_control_panel.alarm", plan_entity: "sensor.hjemmesimulering_plan", plan_script: "script.hjemmesimulering_lav_plan", days: 7, rooms: [], plan: [] };
   }
 
   static getConfigElement() {
@@ -67,6 +79,8 @@ class HAPresenceSimCard extends HTMLElement {
         { key: "log_entity", label: "Logbog (input_text)", type: "entity" },
         { key: "switch_entity", label: "Kontakt for simuleringen", type: "entity" },
         { key: "alarm_entity", label: "Alarm", type: "entity" },
+        { key: "plan_entity", label: "Plan-sensor (forudsigelse)", type: "entity" },
+        { key: "plan_script", label: "Script der laver en ny plan", type: "entity" },
       ],
       collections: [
         { key: "rooms", label: "Rum (rækkefølge på tidslinjen)", itemLabel: "rum", defaults: { key: "", name: "Rum" }, fields: [{ key: "key", label: "Nøgle i logbogen" }, { key: "name", label: "Navn" }] },
@@ -90,7 +104,7 @@ class HAPresenceSimCard extends HTMLElement {
     const log = hass.states[c.log_entity];
     const stamp = `${log?.last_updated}`;
     if (stamp !== this._stamp) { this._stamp = stamp; this._queueLoad(this._events ? 900 : 0); }
-    const sig = `${hass.states[c.switch_entity]?.state}|${hass.states[c.alarm_entity]?.state}|${this._above()}`;
+    const sig = `${hass.states[c.switch_entity]?.state}|${hass.states[c.alarm_entity]?.state}|${this._above()}|${hass.states[c.plan_entity]?.last_updated}`;
     if (sig !== this._sig) { this._sig = sig; this._render(); }
   }
 
@@ -151,8 +165,13 @@ class HAPresenceSimCard extends HTMLElement {
     const daySpans = spans.filter((s) => dayKey(s.start) === sel);
     const live = spans.filter((s) => s.live);
 
+    const plan = this._hass.states[c.plan_entity];
+    const tab = this._tab || (days.length ? "past" : "next");
+    const tabs = c.plan_entity ? `<div class="tabs">${[["past", "Det der skete"], ["next", "Forudsigelse"]].map(([k, t]) => `<button class="tab${tab === k ? " on" : ""}" data-tab="${k}">${t}</button>`).join("")}</div>` : "";
+
     let body;
-    if (!this._events) body = `<p class="mut">Henter logbogen …</p>`;
+    if (tab === "next") body = this._forecast(plan, state, now);
+    else if (!this._events) body = `<p class="mut">Henter logbogen …</p>`;
     else if (!days.length) body = `<div class="empty"><ha-icon icon="mdi:home-clock-outline"></ha-icon><b>${this._error ? "Logbogen kunne ikke hentes" : "Ingen kørsler endnu"}</b><span>${this._error ? "Prøv at genindlæse siden." : `Når simuleringen har kørt, kan du se her, hvad der blev tændt og hvornår. Der vises ${Number(c.days) || 7} dage.`}</span></div>`;
     else body = `<div class="chips">${days.map((d) => `<button class="chip${d === sel ? " on" : ""}" data-day="${d}">${esc(dayName(d, now))}</button>`).join("")}</div>
       ${this._tiles(daySpans)}
@@ -167,13 +186,46 @@ class HAPresenceSimCard extends HTMLElement {
           <em class="pill ${state}">${label}</em>
         </div>
         ${live.length ? `<div class="live"><span>Tændt lige nu</span>${live.map((s) => `<b>${esc(s.name)}</b>`).join("")}</div>` : ""}
+        ${tabs}
         ${body}
         ${c.plan.length ? `<div class="sec">Sådan fordeler den døgnet</div><ul class="plan">${c.plan.map((p) => `<li><b>${esc(p.when)}</b><span>${esc(p.text)}</span></li>`).join("")}</ul>` : ""}
       </ha-card>`;
 
+    this.shadowRoot.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { this._tab = b.dataset.tab; this._all = false; this._pick = null; this._render(); }));
+    this.shadowRoot.querySelectorAll("[data-next]").forEach((b) => b.addEventListener("click", () => { this._next = b.dataset.next; this._all = false; this._pick = null; this._render(); }));
+    this.shadowRoot.querySelector("[data-new]")?.addEventListener("click", () => this._newPlan());
     this.shadowRoot.querySelectorAll("[data-day]").forEach((b) => b.addEventListener("click", () => { this._sel = b.dataset.day; this._all = false; this._pick = null; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-span]").forEach((b) => b.addEventListener("click", () => { this._pick = b.dataset.span; this._render(); }));
     this.shadowRoot.querySelector("[data-more]")?.addEventListener("click", () => { this._all = !this._all; this._render(); });
+  }
+
+  async _newPlan() {
+    const c = this._config, [domain, name] = String(c.plan_script).split(".");
+    this._busy = `${this._hass.states[c.plan_entity]?.last_updated}`; this._pick = null; this._render();
+    try { await this._hass.callService(domain, name, { ny: true }); }
+    catch (err) { this._busy = ""; this._render(); }
+  }
+
+  _forecast(plan, state, now) {
+    const c = this._config;
+    if (this._busy && this._busy !== `${plan?.last_updated}`) this._busy = "";
+    const button = c.plan_script ? `<button class="more" data-new="1"${this._busy ? " disabled" : ""}>${this._busy ? "Laver ny plan …" : "Lav en ny plan"}</button>` : "";
+    const spans = planSpans(plan?.attributes?.plan, c.rooms, now);
+    if (!spans.length) return `<div class="empty"><ha-icon icon="mdi:calendar-clock"></ha-icon><b>Ingen plan endnu</b><span>Planen laves automatisk hver time. Du kan også lave en nu.</span></div>${button}`;
+    const days = [...new Set(spans.map((s) => dayKey(s.start)))].sort();
+    const sel = days.includes(this._next) ? this._next : days[0];
+    const day = spans.filter((s) => dayKey(s.start) === sel);
+    const coming = spans.find((s) => s.start > now);
+    const note = state === "off" ? "Sådan vil den gøre, hvis du slår hjemmesimulering til." : "Det her har den tænkt sig at gøre.";
+    const rows = day.map((s) => `<li class="on"><time>${clock(s.start)}</time><ha-icon icon="mdi:lightbulb-outline"></ha-icon><b>${esc(s.name)}</b><span>${s.pct} % · ${mins(s.end - s.start)}</span></li>`);
+    const shown = this._all ? rows : rows.slice(0, 12);
+    return `<p class="note">${note} Lys ved person i haven kan ikke forudses.</p>
+      ${coming ? `<div class="next"><ha-icon icon="mdi:clock-fast"></ha-icon><span>Næste</span><b>${esc(coming.name)}</b><em>${dayKey(coming.start) === dayKey(now) ? "" : `${esc(dayName(dayKey(coming.start), now).toLowerCase())} `}kl. ${clock(coming.start)}</em></div>` : ""}
+      <div class="chips">${days.map((d) => `<button class="chip${d === sel ? " on" : ""}" data-next="${d}">${esc(dayName(d, now))}</button>`).join("")}</div>
+      ${this._tiles(day)}
+      <div class="fc">${this._timeline(day, [], now)}</div>
+      <div class="sec">Planen time for time</div><ul class="log">${shown.join("")}</ul>${rows.length > 12 ? `<button class="more" data-more="1">${this._all ? "Vis færre" : `Vis alle ${rows.length}`}</button>` : ""}
+      ${button}`;
   }
 
   _tiles(spans) {
@@ -306,6 +358,16 @@ ul{list-style:none;margin:0;padding:0}
 .empty b{color:var(--primary-text-color)}
 .empty span{font-size:13.5px;color:var(--secondary-text-color);line-height:1.45;max-width:360px}
 .mut{font-size:13.5px;color:var(--secondary-text-color)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:14px;padding:4px;border-radius:14px;background:var(--line)}
+.tab{font:inherit;font-size:14px;font-weight:700;padding:9px;border:0;border-radius:11px;background:none;color:var(--secondary-text-color);cursor:pointer}
+.tab.on{background:color-mix(in srgb,var(--primary-text-color) 14%,transparent);color:var(--primary-text-color)}
+.note{margin:12px 0 0;font-size:13.5px;line-height:1.45;color:var(--secondary-text-color)}
+.next{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#3b82f6 14%,transparent);color:var(--primary-text-color);font-size:14px}
+.next ha-icon{--mdc-icon-size:18px;color:color-mix(in srgb,#3b82f6 70%,var(--primary-text-color))}
+.next span{color:var(--secondary-text-color)}
+.next em{margin-left:auto;font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.fc .bar{background:color-mix(in srgb,#3b82f6 78%,var(--primary-text-color))}
+.more[disabled]{opacity:.6;cursor:default}
 `;
 
 if (!customElements.get("ha-presence-sim-card")) customElements.define("ha-presence-sim-card", HAPresenceSimCard);
