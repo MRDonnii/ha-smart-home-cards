@@ -1,7 +1,16 @@
 import "../ha-ai-usage-card/ha-card-list-editor.js";
 import { keepScroll } from "../shared/keep-scroll.js";
 
-const VERSION = "0.4.0";
+const VERSION = "0.6.0";
+// 0.6.0 (Claude AI, 2026-12-25; bruger: "tænde og slukke for musikken ... styring af tv'er ... max lydniveauer ... lyset er standard,
+// men lyd og tv kan tilføjes"): panelet "Hvad skal være med?" med kontakt, højeste lyd og rum for Musik og TV samt en kort prøve.
+// media: { plan_entity, active_entity, message_entity, deny_entity, videos_entity, script,
+//   lyd: { switch, max, rooms: ["kokken", ...], test: { content, title } },
+//   tv: { switch, max, rooms: ["vaerelse", { key: "stue", note: "..." }], kids: ["vaerelse"] } }
+// Logbogen har også linjerne lyd_on/lyd_off og tv_on/tv_off; deres 7. felt er titlen i stedet for lysene, og 8. felt er YouTube-id.
+// Bruger: "vise både live og i tidslinjen, hvad der er blevet vist på fjernsynene": tv_nu|rum|navn|||tid|titel skrives, når TV'et
+// selv går videre til en ny video. tv.players: { vaerelse: "media_player.x" } giver titel og billede live.
+// 0.5.0 (Antigravity, 2026-12-24): live-tilstand som standard (3D-hus viser rigtigt live-lys), tager styring ved slider/tidslinje og vender automatisk tilbage til live efter 1 min.
 
 // 0.1.0 (Claude AI, 2026-12-23): overblik over hjemmesimuleringen. Læser historikken på én input_text, hvor
 // automationerne skriver en linje pr. hændelse: "type|nøgle|navn|lysstyrke|minutter|tidspunkt(sek)".
@@ -33,18 +42,41 @@ const dayName = (key, now) => {
 };
 const mins = (ms) => { const m = Math.max(1, Math.round(ms / 60e3)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} t ${m % 60 ? `${m % 60} min` : ""}`.trim(); };
 
+const videoId = (v) => (/^[\w-]{11}$/.test(v || "") ? v : "");
+const sameTitle = (a, b) => { const n = (x) => String(x || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "").slice(0, 24); return n(a) === n(b); };
+
 export function parseSimLine(value) {
-  const [type, key, name, pct, min, stamp, lights] = String(value || "").split("|");
+  const [raw, key, name, pct, min, stamp, last, video] = String(value || "").split("|");
+  const media = /^(lyd|tv)_(on|off|nu)$/.exec(raw);
+  const type = media ? media[2] : raw, kind = media ? media[1] : "lys";
   const t = Number(stamp) * 1000;
-  if (!["start", "stop", "on", "off"].includes(type) || !Number.isFinite(t) || t <= 0) return null;
-  return { type, key, name, pct: Number(pct) || 0, min: Number(min) || 0, t, lights: String(lights || "").split(",").filter(Boolean) };
+  if (!["start", "stop", "on", "off", ...(media ? ["nu"] : [])].includes(type) || !Number.isFinite(t) || t <= 0) return null;
+  return { type, kind, key, name, pct: Number(pct) || 0, min: Number(min) || 0, t, title: media ? String(last || "") : "", video: kind === "tv" ? videoId(video) : "", lights: media ? [] : String(last || "").split(",").filter(Boolean) };
+}
+
+const KINDS = { lys: { name: "Lys", icon: "mdi:lightbulb-outline" }, lyd: { name: "Musik", icon: "mdi:music" }, tv: { name: "TV", icon: "mdi:television-play" } };
+const isLight = (s) => !s.kind || s.kind === "lys";
+const spanId = (s) => `${s.kind || "lys"}-${s.key}-${s.start}`;
+
+// Det, der er på skærmen på et tidspunkt.
+export function showAt(span, t) { return (span.shows || []).filter((x) => x.t <= t + 999).pop() || span.shows?.[0] || null; }
+
+// Hvad der er i gang lige nu ifølge hukommelsen "lyd.kokken:start:før:prøve;tv.vaerelse:...".
+export function parseActive(value) {
+  return String(value || "").split(";").map((x) => /^(lyd|tv)\.([a-z_]+):(\d+):\d*:([01])$/.exec(x)).filter(Boolean).map((m) => ({ kind: m[1], key: m[2], t: Number(m[3]) * 1000, test: m[4] === "1" }));
+}
+
+// Valgt fra: "tv.stue,lyd.vaerelse". Slår ét rum til eller fra og giver den nye tekst.
+export function toggleDeny(value, id) {
+  const list = String(value || "").split(",").map((x) => x.trim()).filter((x) => /^(lyd|tv)\.[a-z_]+$/.test(x));
+  return (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]).join(",");
 }
 
 // Planlagte perioder, der ikke er forbi endnu.
 export function planSpans(plan, rooms, now) {
   const names = new Map((rooms || []).map((r) => [r.key, r.name]));
   return (Array.isArray(plan) ? plan : [])
-    .map((e) => ({ key: e.r, name: names.get(e.r) || e.r, pct: Number(e.p) || 0, min: Number(e.m) || 0, lights: [].concat(e.l || []), start: Number(e.t) * 1000, end: Number(e.t) * 1000 + (Number(e.m) || 0) * 60e3 }))
+    .map((e) => ({ kind: KINDS[e.s] ? e.s : "lys", title: String(e.n || ""), shows: e.s === "tv" ? [{ t: Number(e.t) * 1000, title: String(e.n || ""), video: videoId(e.v) }] : [], key: e.r, name: names.get(e.r) || e.r, pct: Number(e.p) || 0, min: Number(e.m) || 0, lights: [].concat(e.l || []), start: Number(e.t) * 1000, end: Number(e.t) * 1000 + (Number(e.m) || 0) * 60e3 }))
     .filter((s) => s.key && s.min > 0 && s.end > now)
     .sort((a, b) => a.start - b.start);
 }
@@ -54,14 +86,18 @@ export function buildSpans(events, now, running) {
   const spans = [];
   const open = new Map();
   for (const e of events) {
+    const id = `${e.kind || "lys"}|${e.key}`;
     if (e.type === "on") {
-      const prev = open.get(e.key);
+      const prev = open.get(id);
       if (prev) prev.end = Math.min(e.t, prev.start + prev.min * 60e3 || e.t);
-      const span = { key: e.key, name: e.name, pct: e.pct, min: e.min, lights: e.lights || [], start: e.t, end: null };
-      open.set(e.key, span); spans.push(span);
+      const span = { kind: e.kind || "lys", title: e.title || "", shows: e.kind === "tv" ? [{ t: e.t, title: e.title, video: e.video || "" }] : [], key: e.key, name: e.name, pct: e.pct, min: e.min, lights: e.lights || [], start: e.t, end: null };
+      open.set(id, span); spans.push(span);
+    } else if (e.type === "nu") {
+      const span = open.get(id), last = span?.shows?.[span.shows.length - 1];
+      if (last && e.title && !sameTitle(last.title, e.title)) span.shows.push({ t: e.t, title: e.title, video: "" });
     } else if (e.type === "off") {
-      const span = open.get(e.key);
-      if (span) { span.end = e.t; open.delete(e.key); }
+      const span = open.get(id);
+      if (span) { span.end = e.t; open.delete(id); }
     }
   }
   for (const span of open.values()) {
@@ -85,14 +121,14 @@ export function mergeSpans(spans) {
 
 // Hvad der er tændt på et tidspunkt: perioderne og lysene med styrke 0..1 (grupper foldes ud med lamps).
 export function litAt(spans, t, lamps = {}) {
-  const on = spans.filter((s) => s.start <= t && t < s.end);
+  const on = spans.filter((s) => s.start <= t && t < s.end + (s.live ? 30e3 : 0)); // live: slutter "nu", så nu skal tælle med
   const lights = {};
   for (const s of on) for (const id of s.lights || []) for (const lamp of lamps[id] || [id]) lights[lamp] = Math.max(lights[lamp] || 0, (s.pct || 60) / 100);
   return { on, lights };
 }
 
 class HAPresenceSimCard extends HTMLElement {
-  constructor() { super(); this.attachShadow({ mode: "open" }); this._events = null; this._sel = null; this._all = false; this._pick = null; this._sig = ""; this._stamp = ""; this._error = false; this._tab = null; this._next = null; this._busy = ""; this._cur = null; this._range = null; this._house = null; this._houseState = ""; }
+  constructor() { super(); this.attachShadow({ mode: "open" }); this._events = null; this._sel = null; this._all = false; this._pick = null; this._sig = ""; this._stamp = ""; this._error = false; this._tab = null; this._next = null; this._busy = ""; this._cur = null; this._range = null; this._house = null; this._houseState = ""; this._live = true; this._liveBack = 0; this._day = null; }
 
   static getStubConfig() {
     return { title: "Hjemmesimulering", log_entity: "input_text.hjemmesimulering_log", switch_entity: "input_boolean.hjemmesimulering", alarm_entity: "alarm_control_panel.alarm", plan_entity: "sensor.hjemmesimulering_plan", plan_script: "script.hjemmesimulering_lav_plan", days: 7, rooms: [], plan: [] };
@@ -134,7 +170,7 @@ class HAPresenceSimCard extends HTMLElement {
     const log = hass.states[c.log_entity];
     const stamp = `${log?.last_updated}`;
     if (stamp !== this._stamp) { this._stamp = stamp; this._queueLoad(this._events ? 900 : 0); }
-    const sig = `${hass.states[c.switch_entity]?.state}|${hass.states[c.alarm_entity]?.state}|${this._above()}|${hass.states[c.plan_entity]?.last_updated}`;
+    const sig = `${this._mediaSig()}|${hass.states[c.switch_entity]?.state}|${hass.states[c.alarm_entity]?.state}|${this._above()}|${hass.states[c.plan_entity]?.last_updated}`;
     if (sig !== this._sig) { this._sig = sig; this._render(); }
   }
 
@@ -142,11 +178,11 @@ class HAPresenceSimCard extends HTMLElement {
 
   connectedCallback() {
     // Tidslinjen rykker sig, mens noget er tændt; hent også igen af og til, hvis en opdatering blev overset.
-    this._tick = setInterval(() => this._render(), 60e3);
+    this._tick = setInterval(() => this._render(), 15e3);
     this._reload = setInterval(() => this._queueLoad(0), 5 * 60e3);
   }
 
-  disconnectedCallback() { clearInterval(this._tick); clearInterval(this._reload); clearTimeout(this._later); this._stop(); }
+  disconnectedCallback() { clearInterval(this._tick); clearInterval(this._reload); clearTimeout(this._later); clearTimeout(this._tryLate); clearTimeout(this._volLate); this._volDrag = false; clearTimeout(this._liveBack); this._stop(); }
 
   _above() { return (this._hass?.states["sun.sun"]?.attributes?.elevation ?? -1) >= 3; }
 
@@ -174,6 +210,7 @@ class HAPresenceSimCard extends HTMLElement {
     const c = this._config, st = this._hass.states;
     const on = st[c.switch_entity]?.state === "on";
     const armed = st[c.alarm_entity]?.state === "armed_away";
+    if (on && armed && this._above() && ["lyd", "tv"].some((k) => this._kindOn(k))) return ["run", "Kører nu", "Lyset går i gang, når det bliver mørkt."];
     if (on && armed) return this._above() ? ["wait", "Venter på mørke", "Den går i gang, når det bliver mørkt."] : ["run", "Kører nu", "Huset ser beboet ud."];
     if (on) return ["wait", "Klar", "Den går i gang, når alarmen er slået til."];
     return ["off", "Slået fra", "Vælg hjemmesimulering, når I kører hjemmefra."];
@@ -198,7 +235,9 @@ class HAPresenceSimCard extends HTMLElement {
 
     const plan = this._hass.states[c.plan_entity];
     if (this._busy && this._busy !== `${plan?.last_updated}`) this._busy = "";
-    const next = planSpans(plan?.attributes?.plan, c.rooms, now);
+    const deny = this._deny();
+    const mediaPlan = (this._hass.states[c.media?.plan_entity]?.attributes?.plan || []).filter((e) => this._kindOn(e.s) && !deny.includes(`${e.s}.${e.r}`));
+    const next = planSpans([...(plan?.attributes?.plan || []), ...mediaPlan], c.rooms, now);
     const nextDays = [...new Set(next.map((s) => dayKey(s.start)))].sort();
     const nextSel = nextDays.includes(this._next) ? this._next : nextDays[0];
     const tab = this._tab || (days.length ? "past" : "next");
@@ -226,7 +265,7 @@ class HAPresenceSimCard extends HTMLElement {
 
     // Husbilledet må ikke flyttes eller tegnes om (så starter det forfra), så kun det over og under skiftes ud.
     if (!this._root) {
-      this.shadowRoot.innerHTML = `<style>${HAPresenceSimCard.css}</style><ha-card lang="da"><div class="part" data-part="top"></div><section class="panel see" hidden>${this._playerHtml()}</section><div class="part" data-part="rest"></div></ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${HAPresenceSimCard.css}</style><ha-card lang="da"><div class="part" data-part="top"></div><div class="part" data-part="media"></div><div class="part" data-part="tabs"></div><section class="panel see" hidden>${this._playerHtml()}</section><div class="part" data-part="rest"></div></ha-card>`;
       this._root = this.shadowRoot.querySelector("ha-card");
       this._bindPlayer();
     }
@@ -239,13 +278,14 @@ class HAPresenceSimCard extends HTMLElement {
               <div class="h-big">${label}</div>
               <div class="h-sub">${esc(sub)}</div>
             </div>
-            ${this._dial(shown, fc, now)}
+            ${this._dial(shown.filter(isLight), fc, now)}
           </div>
-          ${live.length ? `<div class="live"><span>Tændt lige nu</span>${live.map((s) => `<b><ha-icon icon="${this._icon(s.key)}"></ha-icon>${esc(s.name)}</b>`).join("")}</div>` : ""}
-          ${coming ? `<div class="h-next"><ha-icon icon="${this._icon(coming.key)}"></ha-icon><div><small>${state === "off" ? "Næste i planen" : "Næste"}</small><b>${esc(coming.name)}</b></div><em>${esc(when(coming.start))}</em></div>` : ""}
-          ${shown.length ? this._tiles(shown) : ""}
-        </section>
-        ${tabs}`);
+          ${live.length ? `<div class="live"><span>Tændt lige nu</span>${live.map((s) => `<b class="k-${s.kind}"><ha-icon icon="${this._kindIcon(s)}"></ha-icon>${esc(s.name)}</b>`).join("")}</div>` : ""}
+          ${coming ? `<div class="h-next"><ha-icon icon="${this._kindIcon(coming)}"></ha-icon><div><small>${state === "off" ? "Næste i planen" : "Næste"}</small><b>${esc(coming.name)}${isLight(coming) ? "" : `: ${KINDS[coming.kind].name}`}</b></div><em>${esc(when(coming.start))}</em></div>` : ""}
+          ${shown.some(isLight) ? this._tiles(shown.filter(isLight)) : ""}
+        </section>`);
+    if (!this._volDrag) { part("media", this._mediaHtml(now)); this._bindMedia(); }
+    part("tabs", tabs);
     part("rest", `
         ${main}
         <div class="cols${shown.length && c.plan.length ? " two" : ""}">
@@ -253,6 +293,7 @@ class HAPresenceSimCard extends HTMLElement {
             ${fc ? `<p class="lead">Ser et kamera en person i haven, tændes der også lys. Det kan planen ikke vide på forhånd.</p>` : ""}</section>` : ""}
           ${c.plan.length ? `<section class="panel"><h3>Sådan fordeler den døgnet</h3><ul class="plan">${c.plan.map((p) => `<li><b>${esc(p.when)}</b><span>${esc(p.text)}</span></li>`).join("")}</ul></section>` : ""}
         </div>`);
+    this._bindPics(this._root.querySelector('[data-part="rest"]'));
     const see = this._root.querySelector(".see");
     see.hidden = !shown.length; see.classList.toggle("fc", fc);
     this._setMoment(shown, fc, fc ? nextSel : sel, now);
@@ -275,7 +316,8 @@ class HAPresenceSimCard extends HTMLElement {
 
   // ---- Punktet i tiden: skyder, afspilning, tidslinje og husbillede følges ad ----
   _playerHtml() {
-    return `<div class="ph"><h3 data-clock></h3><span class="lit" data-lit></span></div>
+    return `<div class="ph"><div class="clk"><h3 data-clock></h3><button type="button" class="live-btn" data-live hidden></button></div><span class="lit" data-lit></span></div>
+      <div class="scr" data-scr hidden></div>
       ${this._config.house ? `<div class="house" style="--hh:${Number(this._config.house.height) || 560}px"><span class="wait">Henter huset …</span></div>` : ""}
       <div class="play"><button class="btn round" data-play aria-label="Afspil"><ha-icon icon="mdi:play"></ha-icon></button>
         <div class="slide"><canvas aria-hidden="true"></canvas><input type="range" min="0" max="1000" step="1" aria-label="Tidspunkt"><div class="ends"><span data-from></span><span data-to></span></div></div></div>`;
@@ -283,8 +325,43 @@ class HAPresenceSimCard extends HTMLElement {
 
   _bindPlayer() {
     const see = this._root.querySelector(".see"), input = see.querySelector("input");
-    input.addEventListener("input", () => { this._stop(); this._moveTo(this._range.from + (Number(input.value) / 1000) * (this._range.to - this._range.from)); });
-    see.querySelector("[data-play]").addEventListener("click", () => (this._playing ? this._stop() : this._play()));
+    input.addEventListener("input", () => { this._stop(false); this._takeControl(); this._moveTo(this._range.from + (Number(input.value) / 1000) * (this._range.to - this._range.from)); });
+    see.querySelector("[data-play]").addEventListener("click", () => (this._playing ? this._stop(true) : this._play()));
+    see.querySelector("[data-live]").addEventListener("click", () => { if (!this._live) this._returnLive(); });
+  }
+
+  _canLive(now = Date.now()) { return !!(this._range && this._day === dayKey(now)); }
+
+  _armLiveReturn() {
+    clearTimeout(this._liveBack);
+    if (!this._playing && this._canLive()) this._liveBack = setTimeout(() => this._returnLive(), 60e3);
+  }
+
+  _takeControl() {
+    this._live = false;
+    this._updateLiveUi();
+    this._armLiveReturn();
+  }
+
+  _returnLive() {
+    clearTimeout(this._liveBack);
+    this._stop(false);
+    if (!this._canLive()) return;
+    this._live = true;
+    const now = Date.now();
+    this._moveTo(Math.min(this._range.to, Math.max(this._range.from, now)));
+    if (this._house) this._house.hass = this._quietHass();
+  }
+
+  _updateLiveUi() {
+    const btn = this._root?.querySelector("[data-live]");
+    if (!btn) return;
+    const can = this._canLive();
+    btn.hidden = !can;
+    if (!can) return;
+    btn.classList.toggle("is-live", this._live);
+    btn.textContent = this._live ? "Live" : "Tilbage til live";
+    btn.setAttribute("aria-label", this._live ? "Viser live lige nu" : "Gå tilbage til live med det samme");
   }
 
   // Kan også trækkes direkte på tidslinjen. Et tryk på en bjælke viser stadig bjælkens detaljer.
@@ -296,7 +373,8 @@ class HAPresenceSimCard extends HTMLElement {
     rows.addEventListener("pointermove", (e) => {
       if (!start || e.pointerId !== start.id) return;
       if (!start.moved && Math.abs(e.clientX - start.x) < 5) return;
-      if (!start.moved) { start.moved = true; this._drag = true; this._stop(); try { rows.setPointerCapture(e.pointerId); } catch { /* slap allerede */ } }
+      if (!start.moved) { start.moved = true; this._drag = true; this._stop(false); this._takeControl(); try { rows.setPointerCapture(e.pointerId); } catch { /* slap allerede */ } }
+      this._armLiveReturn();
       this._moveTo(at(e));
     });
     const end = (e) => {
@@ -304,21 +382,31 @@ class HAPresenceSimCard extends HTMLElement {
       const moved = start.moved; start = null; this._drag = false;
       if (this._late) { this._late = false; this._render(); }
       if (e.type !== "pointerup") return;
-      if (!moved) { this._stop(); this._moveTo(at(e)); }
+      if (!moved) { this._stop(false); this._takeControl(); this._moveTo(at(e)); }
     };
     rows.addEventListener("pointerup", end); rows.addEventListener("pointercancel", end);
   }
 
   _setMoment(spans, fc, day, now) {
-    if (!spans.length || !this._range) { this._stop(); this._spans = []; return; }
+    if (!spans.length || !this._range) { this._stop(false); clearTimeout(this._liveBack); this._spans = []; return; }
     const { from, to } = this._range;
     const view = `${fc}|${day}`;
+    const isToday = day === dayKey(now);
     this._spans = spans;
-    // En ny dag eller fane: stå på nu, hvis nu er på tidslinjen, ellers der hvor flest lys er tændt.
+    this._day = day;
+    // En ny dag eller fane: på i dag startes i live-tilstand, ellers der hvor flest lys er tændt.
     if (view !== this._view || this._cur === null) {
-      this._view = view; this._stop();
-      const best = spans.reduce((a, s) => { const n = spans.filter((x) => x.start <= s.start && s.start < x.end).length; return n > a.n ? { n, t: s.start + 30e3 } : a; }, { n: 0, t: from }).t;
-      this._cur = now >= from && now <= to && litAt(spans, now).on.length ? now : best;
+      this._view = view; this._stop(false); clearTimeout(this._liveBack);
+      if (isToday) {
+        this._live = true;
+        this._cur = Math.min(to, Math.max(from, now));
+      } else {
+        this._live = false;
+        const best = spans.reduce((a, s) => { const n = spans.filter((x) => x.start <= s.start && s.start < x.end).length; return n > a.n ? { n, t: s.start + 30e3 } : a; }, { n: 0, t: from }).t;
+        this._cur = best;
+      }
+    } else if (this._live && isToday) {
+      this._cur = Math.min(to, Math.max(from, now));
     }
     this._root.querySelector("[data-from]").textContent = clock(from); this._root.querySelector("[data-to]").textContent = clock(to);
     this._strip(); this._mountHouse();
@@ -330,7 +418,7 @@ class HAPresenceSimCard extends HTMLElement {
     const cv = this._root.querySelector(".slide canvas"), { from, to } = this._range; const w = 480;
     cv.width = w; cv.height = 1; const g = cv.getContext("2d"); if (!g) return;
     g.fillStyle = getComputedStyle(this._root.querySelector(".see")).getPropertyValue("--strip").trim() || "#fbbf24";
-    for (let x = 0; x < w; x++) { const n = litAt(this._spans, from + ((x + 0.5) / w) * (to - from)).on.length; if (n) { g.globalAlpha = Math.min(1, 0.35 + 0.22 * n); g.fillRect(x, 0, 1, 1); } }
+    for (let x = 0; x < w; x++) { const n = litAt(this._spans.filter(isLight), from + ((x + 0.5) / w) * (to - from)).on.length; if (n) { g.globalAlpha = Math.min(1, 0.35 + 0.22 * n); g.fillRect(x, 0, 1, 1); } }
   }
 
   _moveTo(t) {
@@ -341,16 +429,45 @@ class HAPresenceSimCard extends HTMLElement {
     const input = see.querySelector("input"); if (Math.abs(Number(input.value) - f * 1000) >= 0.5) input.value = String(Math.round(f * 1000));
     input.setAttribute("aria-valuetext", `kl. ${clock(t)}`);
     see.style.setProperty("--f", String(f));
-    see.querySelector("[data-clock]").textContent = `Kl. ${clock(t)}`;
-    const key = on.map((s) => `${s.key}${s.start}`).join();
+    see.querySelector("[data-clock]").textContent = `Kl. ${clock(this._live && this._canLive() ? Date.now() : t)}`;
+    this._updateLiveUi();
+    const key = on.map(spanId).join();
     const lit = see.querySelector("[data-lit]");
-    if (lit._key !== key || !lit.firstChild) { lit._key = key; lit.innerHTML = on.length ? on.map((s) => `<b><ha-icon icon="${this._icon(s.key)}"></ha-icon>${esc(s.name)}${s.pct ? ` <i>${s.pct} %</i>` : ""}</b>`).join("") : "<em>Alt er slukket</em>"; }
+    if (lit._key !== key || !lit.firstChild) { lit._key = key; lit.innerHTML = on.length ? on.map((s) => `<b class="k-${s.kind}"><ha-icon icon="${this._kindIcon(s)}"></ha-icon>${esc(s.name)}${s.pct && isLight(s) ? ` <i>${s.pct} %</i>` : ""}</b>`).join("") : "<em>Alt er slukket</em>"; }
+    this._screens(on, t);
     const line = this._root.querySelector(".rows .cursor u"); if (line) line.style.left = `${f * 100}%`;
     this._showHouse(t, lights);
   }
 
+  // Det, TV'erne viser på det valgte tidspunkt. Live læses titel og billede fra selve afspilleren.
+  _screens(on, t) {
+    const box = this._root.querySelector("[data-scr]"), live = this._live && this._canLive();
+    const players = this._config.media?.tv?.players || {}, st = this._hass.states;
+    const list = on.filter((s) => s.kind === "tv").map((s) => {
+      const show = showAt(s, live ? Date.now() : t) || { title: s.title, video: "" };
+      const p = live && s.live ? st[players[s.key]] : null;
+      const real = p && ["playing", "paused", "buffering"].includes(p.state) ? p.attributes : null;
+      const title = real?.media_title || show.title;
+      const known = show.video && (!real?.media_title || sameTitle(show.title, title)) ? show.video : this._videos().find((v) => title && sameTitle(v.n, title))?.v;
+      const pic = known ? this._thumb(known) : real?.entity_picture ? this._hass.hassUrl?.(real.entity_picture) || real.entity_picture : "";
+      return { name: s.name, title, pic, sub: real ? [real.media_artist, real.app_name].filter(Boolean).join(" · ") : this._channel(show.video) };
+    });
+    const key = JSON.stringify([live, list]);
+    if (box._key === key) return;
+    box._key = key; box.hidden = !list.length;
+    box.innerHTML = list.map((x) => `<div class="tvc">${this._pic(x.pic)}<div><small>${live ? "På TV'et nu" : "På TV'et"} · ${esc(x.name)}</small><b>${esc(x.title || "Ukendt video")}</b>${x.sub ? `<em>${esc(x.sub)}</em>` : ""}</div></div>`).join("");
+    this._bindPics(box);
+  }
+
+  _thumb(id) { return `https://i.ytimg.com/vi/${id}/mqdefault.jpg`; }
+  _videos() { return this._hass.states[this._config.media?.videos_entity]?.attributes?.videoer || []; }
+  _channel(id) { return id ? this._videos().find((v) => v.v === id)?.k || "" : ""; }
+  _pic(url) { return `<span class="tvp"><ha-icon icon="mdi:television-play"></ha-icon>${url ? `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</span>`; }
+  _bindPics(box) { box.querySelectorAll(".tvp img").forEach((i) => i.addEventListener("error", () => i.remove())); }
+
   _play() {
     const R = this._range; if (!R) return;
+    this._live = false; clearTimeout(this._liveBack); this._updateLiveUi();
     if (this._cur >= R.to - 30e3) this._cur = R.from;
     this._playing = true; this._playIcon();
     const speed = (R.to - R.from) / 45e3; // hele tidslinjen på højst 45 sekunder; mørke huller går fire gange så hurtigt
@@ -361,13 +478,13 @@ class HAPresenceSimCard extends HTMLElement {
       const lit = this._spans.some((s) => s.start <= this._cur && this._cur < s.end);
       const t = this._cur + dt * speed * (lit ? 1 : 4);
       this._moveTo(Math.min(this._range.to, t));
-      if (t >= this._range.to) { this._stop(); return; }
+      if (t >= this._range.to) { this._stop(true); return; }
       this._raf = requestAnimationFrame(step);
     };
     this._raf = requestAnimationFrame(step);
   }
 
-  _stop() { cancelAnimationFrame(this._raf); if (!this._playing) return; this._playing = false; this._playIcon(); }
+  _stop(armReturn = false) { cancelAnimationFrame(this._raf); const was = this._playing; this._playing = false; if (was) this._playIcon(); if (armReturn && !this._live) this._armLiveReturn(); }
 
   _playIcon() { const b = this._root?.querySelector("[data-play]"); if (!b) return; b.firstElementChild.setAttribute("icon", this._playing ? "mdi:pause" : "mdi:play"); b.setAttribute("aria-label", this._playing ? "Pause" : "Afspil"); }
 
@@ -401,9 +518,99 @@ class HAPresenceSimCard extends HTMLElement {
 
   _showHouse(t, lights) {
     if (!this._house) return;
+    if (this._live && this._canLive()) {
+      if (this._houseKey === "LIVE") return;
+      this._houseKey = "LIVE";
+      this._house.setReplay(null);
+      return;
+    }
     const key = `${Math.round(t / 3e5)}|${JSON.stringify(lights)}`;
     if (key === this._houseKey) return;
     this._houseKey = key; this._house.setReplay({ at: t, lights });
+  }
+
+  _kindIcon(s) { return isLight(s) ? this._icon(s.key) : KINDS[s.kind].icon; }
+
+  // ---- Musik og TV: til/fra, højeste lyd, rum og en kort prøve ----
+  _st(id) { const o = this._opt?.[id]; return o && Date.now() - o.t < 4000 ? o.v : this._hass?.states[id]?.state; }
+  _kindOn(kind) { return this._st(this._config.media?.[kind]?.switch) === "on"; }
+  _deny() { return String(this._st(this._config.media?.deny_entity) || "").split(",").map((x) => x.trim()); }
+  _mediaSig() {
+    const m = this._config.media; if (!m) return "";
+    return [m.lyd?.switch, m.lyd?.max, m.tv?.switch, m.tv?.max, m.active_entity, m.message_entity, m.deny_entity].map((id) => this._hass.states[id]?.state).join("|") + Object.values(m.tv?.players || {}).map((id) => { const p = this._hass.states[id]; return `|${p?.state}${p?.attributes?.media_title || ""}`; }).join("") + `|${this._hass.states[m.plan_entity]?.last_updated}`;
+  }
+  _roomName(key) { return this._config.rooms.find((r) => r.key === key)?.name || key; }
+
+  async _set(domain, service, id, data, value) {
+    if (value !== undefined) { (this._opt ||= {})[id] = { v: value, t: Date.now() }; this._render(); }
+    try { await this._hass.callService(domain, service, { entity_id: id, ...data }); }
+    catch (err) { if (this._opt) delete this._opt[id]; this._render(); }
+  }
+
+  _mediaHtml(now) {
+    const m = this._config.media; if (!m) return "";
+    const deny = this._deny(), st = this._hass.states;
+    const active = parseActive(st[m.active_entity]?.state);
+    const test = active.find((a) => a.test);
+    const [mid, mres, mtext, mstamp] = String(st[m.message_entity]?.state || "").split("|");
+    const fresh = !test && Number(mstamp) * 1000 > now - 120e3 && Number(mstamp) * 1000 >= (this._tryAt || 0) - 5000;
+    const cell = (kind) => {
+      const k = m[kind]; if (!k) return "";
+      const on = this._kindOn(kind), max = st[k.max], vol = Math.round(Number(max?.state) || 0);
+      const lo = Number(max?.attributes?.min ?? 5), hi = Number(max?.attributes?.max ?? 40);
+      const rooms = (k.rooms || []).map((r) => (typeof r === "string" ? { key: r } : r)).filter((r) => r?.key);
+      const trying = this._try === kind;
+      const busy = test?.kind === kind || (this._tryKind === kind && this._tryAt > now - 6000 && this._tryMsg === st[m.message_entity]?.state);
+      const note = rooms.filter((r) => r.note && deny.includes(`${kind}.${r.key}`) === !!r.note_off).map((r) => r.note)[0] || "";
+      const status = busy ? `<p class="mm"><b>${esc(this._roomName(test?.key || this._tryRoom))}:</b> prøver nu …</p>`
+        : fresh && mid.startsWith(`${kind}.`) ? `<p class="mm ${mres === "ok" ? "ok" : "bad"}"><b>${esc(this._roomName(mid.split(".")[1]))}:</b> ${esc(mtext)}</p>` : "";
+      return `<div class="mc k-${kind}${on ? " on" : ""}">
+        <div class="mh"><span class="pi"><ha-icon icon="${KINDS[kind].icon}"></ha-icon></span><div><b>${KINDS[kind].name}</b><small>${kind === "lyd" ? "Radio i rummene" : "YouTube på TV'erne"}</small></div>
+          <button type="button" class="sw" role="switch" aria-checked="${on}" aria-label="${KINDS[kind].name} i simuleringen" data-sw="${kind}"><i></i></button></div>
+        <label class="mv"><span>Højeste lyd</span><output>${vol} %</output><input type="range" min="${lo}" max="${hi}" step="1" value="${vol}" data-vol="${kind}" aria-label="Højeste lyd for ${KINDS[kind].name}" style="--p:${((vol - lo) / Math.max(1, hi - lo)) * 100}%"></label>
+        <div class="mr"><span>${trying ? "Hvor vil du prøve?" : "Rum"}</span><button type="button" class="lk" data-try="${kind}"${busy ? " disabled" : ""}>${trying ? "Fortryd" : "Prøv 40 sek."}</button></div>
+        <div class="mrooms">${rooms.map((r) => { const id = `${kind}.${r.key}`, yes = !deny.includes(id); return trying
+          ? `<button type="button" class="chip go" data-run="${esc(id)}"><ha-icon icon="mdi:play"></ha-icon>${esc(this._roomName(r.key))}</button>`
+          : `<button type="button" class="chip${yes ? " on" : ""}" data-room="${esc(id)}" aria-pressed="${yes}">${yes ? `<ha-icon icon="mdi:check"></ha-icon>` : ""}${esc(this._roomName(r.key))}</button>`; }).join("")}</div>
+        ${status}${note && !status ? `<p class="mm">${esc(note)}</p>` : ""}</div>`;
+    };
+    return `<section class="panel med"><div class="ph"><h3>Hvad skal være med?</h3></div><div class="mg">
+      <div class="mc k-lys on fix"><div class="mh"><span class="pi"><ha-icon icon="${KINDS.lys.icon}"></ha-icon></span><div><b>Lys</b><small>Er altid med, når det er mørkt</small></div><ha-icon class="ck" icon="mdi:check-circle"></ha-icon></div></div>
+      ${cell("lyd")}${cell("tv")}</div></section>`;
+  }
+
+  _bindMedia() {
+    const m = this._config.media, box = this._root.querySelector('[data-part="media"]'); if (!m) return;
+    const each = (name, fn) => box.querySelectorAll(`[data-${name}]`).forEach((el) => fn(el, el.dataset[name]));
+    each("sw", (b, kind) => b.addEventListener("click", () => { const id = m[kind].switch, on = !this._kindOn(kind); this._set("input_boolean", on ? "turn_on" : "turn_off", id, {}, on ? "on" : "off"); }));
+    each("room", (b, id) => b.addEventListener("click", () => { const v = toggleDeny(this._st(m.deny_entity), id); this._set("input_text", "set_value", m.deny_entity, { value: v }, v); }));
+    each("try", (b, kind) => b.addEventListener("click", () => { this._try = this._try === kind ? null : kind; this._render(); }));
+    each("run", (b, id) => b.addEventListener("click", () => this._runTest(id)));
+    each("vol", (el, kind) => {
+      const done = () => { clearTimeout(this._volLate); this._volDrag = false; };
+      el.addEventListener("input", () => {
+        this._volDrag = true; clearTimeout(this._volLate); this._volLate = setTimeout(() => { done(); this._render(); }, 5000);
+        el.parentElement.querySelector("output").textContent = `${el.value} %`;
+        el.style.setProperty("--p", `${((el.value - el.min) / Math.max(1, el.max - el.min)) * 100}%`);
+      });
+      el.addEventListener("change", () => { done(); this._set("input_number", "set_value", m[kind].max, { value: Number(el.value) }); });
+    });
+  }
+
+  async _runTest(id) {
+    const m = this._config.media, [kind, rum] = id.split("."), [domain, name] = String(m.script).split(".");
+    let content = m[kind].test?.content || "", title = m[kind].test?.title || "";
+    if (kind === "tv") {
+      const group = (m.tv.kids || []).includes(rum) ? "boern" : "voksne";
+      const list = this._videos().filter((v) => v.g === group);
+      const pick = list[Math.floor(Math.random() * list.length)]; if (pick) { content = pick.v; title = pick.n; }
+    }
+    this._tryMsg = this._hass.states[m.message_entity]?.state;
+    clearTimeout(this._tryLate); this._tryLate = setTimeout(() => this._render(), 6200);
+    this._try = null; this._tryKind = kind; this._tryRoom = rum; this._tryAt = Date.now(); this._render();
+    // script.turn_on venter ikke på, at prøven er færdig.
+    try { await this._hass.callService("script", "turn_on", { entity_id: `${domain}.${name}`, variables: { handling: "start", slags: kind, rum, indhold: content, titel: title, proeve: true } }); }
+    catch (err) { this._tryAt = 0; this._render(); }
   }
 
   _icon(key) { return esc(this._config.rooms.find((r) => r.key === key)?.icon || (key === "have" ? "mdi:account-alert-outline" : "mdi:lightbulb-outline")); }
@@ -453,30 +660,34 @@ class HAPresenceSimCard extends HTMLElement {
 
     const rows = order.map((room) => {
       const bars = spans.filter((s) => s.key === room.key).map((s) => {
-        const id = `${s.key}-${s.start}`;
-        const text = `${s.name}: ${clock(s.start)}–${s.live ? "nu" : clock(s.end)}`;
-        return `<button class="bar${s.live ? " liv" : ""}${this._pick === id ? " sel" : ""}" data-span="${esc(id)}" style="--b:${Math.round(45 + Math.min(100, s.pct || 60) * 0.55)}%;left:${left(s.start)}%;width:${Math.max(0.8, left(s.end) - left(s.start))}%" title="${esc(text)}" aria-label="${esc(text)}"></button>`;
+        const id = spanId(s);
+        const text = `${s.name}${isLight(s) ? "" : `, ${KINDS[s.kind].name}`}: ${clock(s.start)}–${s.live ? "nu" : clock(s.end)}`;
+        return `<button class="bar k-${s.kind}${s.live ? " liv" : ""}${this._pick === id ? " sel" : ""}" data-span="${esc(id)}" style="--b:${Math.round(45 + Math.min(100, s.pct || 60) * 0.55)}%;left:${left(s.start)}%;width:${Math.max(0.8, left(s.end) - left(s.start))}%" title="${esc(text)}" aria-label="${esc(text)}">${(s.shows || []).slice(1).map((x) => `<i style="left:${((x.t - s.start) / Math.max(1, s.end - s.start)) * 100}%"></i>`).join("")}</button>`;
       }).join("");
-      const sum = spans.filter((s) => s.key === room.key).reduce((n, s) => n + s.end - s.start, 0);
+      const sum = spans.filter((s) => s.key === room.key && isLight(s)).reduce((n, s) => n + s.end - s.start, 0);
       return `<div class="row${bars ? "" : " none"}"><span class="rn"><ha-icon icon="${this._icon(room.key)}"></ha-icon><b>${esc(room.name)}</b></span><div class="track">${grid}${bars}</div><span class="rs">${sum ? this._short(sum) : "–"}</span></div>`;
     }).join("");
 
-    const picked = spans.find((s) => `${s.key}-${s.start}` === this._pick);
+    const mix = spans.some((s) => !isLight(s));
+    const legend = mix ? `<div class="leg">${Object.entries(KINDS).map(([k, v]) => `<span class="k-${k}"><i></i>${v.name}</span>`).join("")}</div>` : "";
+    const picked = spans.find((s) => spanId(s) === this._pick);
     const info = picked
-      ? `<b>${esc(picked.name)}</b> ${clock(picked.start)}–${picked.live ? "nu" : clock(picked.end)} · ${mins(picked.end - picked.start)}${picked.pct ? ` · ${picked.pct} % lys` : ""}`
+      ? `<b>${esc(picked.name)}</b> ${clock(picked.start)}–${picked.live ? "nu" : clock(picked.end)} · ${mins(picked.end - picked.start)}${this._extra(picked).map((x) => ` · ${esc(x)}`).join("")}${(picked.shows || []).slice(1).map((x) => `<br>kl. ${clock(x.t)}: ${esc(x.title)}`).join("")}`
       : "Træk hen over tidslinjen for at flytte tiden, eller tryk på en bjælke for detaljer.";
     const cursor = `<div class="row nowrow cursor"><span class="rn"></span><div class="track"><u></u></div><span class="rs"></span></div>`;
     const nowLine = now >= from && now <= to ? `<div class="row nowrow"><span class="rn"></span><div class="track"><u style="left:${left(now)}%"></u></div><span class="rs"></span></div>` : "";
 
-    return `<div class="tl">
+    return `${legend}<div class="tl${mix ? " mix" : ""}">
         <div class="row axis"><span class="rn"></span><div class="track">${ticks.map((t) => `<em${left(t) > 97 ? ` class="end"` : ""} style="left:${left(t)}%">${p2(new Date(t).getHours())}</em>`).join("")}</div><span class="rs"></span></div>
         <div class="rows">${rows}${nowLine}${cursor}</div>
       </div>
       <div class="info">${info}</div>`;
   }
 
+  _extra(s) { return isLight(s) ? [s.pct ? `${s.pct} % lys` : ""].filter(Boolean) : [KINDS[s.kind].name + (s.title ? `: ${s.title}` : ""), s.pct ? `${s.pct} % lyd` : ""].filter(Boolean); }
+
   _list(spans, events) {
-    const items = spans.map((s) => ({ t: s.start, html: `<li${s.live ? ` class="liv"` : ""}><span class="pi"><ha-icon icon="${this._icon(s.key)}"></ha-icon></span><div><b>${esc(s.name)}</b><small>${[mins(s.end - s.start), s.pct ? `${s.pct} % lys` : ""].filter(Boolean).join(" · ")}</small></div><time>${clock(s.start)}–${s.live ? "nu" : clock(s.end)}</time></li>` }));
+    const items = spans.map((s) => ({ t: s.start, html: `<li class="k-${s.kind}${s.live ? " liv" : ""}">${s.shows?.[0]?.video ? this._pic(this._thumb(s.shows[0].video)) : `<span class="pi"><ha-icon icon="${this._kindIcon(s)}"></ha-icon></span>`}<div><b>${esc(s.name)}</b><small>${[mins(s.end - s.start), ...this._extra(s)].map(esc).join(" · ")}</small>${(s.shows || []).slice(1).map((x) => `<small class="nx">kl. ${clock(x.t)}: ${esc(x.title)}</small>`).join("")}</div><time>${clock(s.start)}–${s.live ? "nu" : clock(s.end)}</time></li>` }));
     for (const e of events) if (e.type === "start" || e.type === "stop") items.push({ t: e.t, html: `<li class="ev"><span class="pi"><ha-icon icon="mdi:${e.type === "start" ? "play" : "stop"}"></ha-icon></span><div><b>Simuleringen ${e.type === "start" ? "startede" : "stoppede"}</b></div><time>${clock(e.t)}</time></li>` });
     items.sort((a, b) => a.t - b.t);
     const shown = this._all ? items : items.slice(0, 8);
@@ -485,7 +696,7 @@ class HAPresenceSimCard extends HTMLElement {
 }
 
 HAPresenceSimCard.css = `
-:host{display:block;container-type:inline-size;--ra:var(--dashboard-accent,var(--primary-color,#38bdf8));--rok:var(--dashboard-success,var(--success-color,#20e3a2));--rwarn:var(--dashboard-warning,var(--warning-color,#f59e0b));--l:var(--divider-color,rgba(255,255,255,.12));--s:color-mix(in srgb,var(--primary-text-color) 4%,transparent);--in:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);--m:var(--secondary-text-color);--lys:#fbbf24}
+:host{display:block;container-type:inline-size;--ra:var(--dashboard-accent,var(--primary-color,#38bdf8));--rok:var(--dashboard-success,var(--success-color,#20e3a2));--rwarn:var(--dashboard-warning,var(--warning-color,#f59e0b));--l:var(--divider-color,rgba(255,255,255,.12));--s:color-mix(in srgb,var(--primary-text-color) 4%,transparent);--in:color-mix(in srgb,var(--card-background-color,#191919) 55%,transparent);--m:var(--secondary-text-color);--lys:#fbbf24;--lyd:#e879a6;--tvf:#a78bfa}
 *{box-sizing:border-box}button{font:inherit;color:inherit;margin:0}
 ha-card{display:flex;flex-direction:column;gap:16px;padding:16px;color:var(--primary-text-color);background:var(--dashboard-card-bg,var(--ha-card-background,var(--card-background-color)));border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--l));border-radius:var(--ha-card-border-radius,18px);box-shadow:var(--ha-card-box-shadow,none);overflow:hidden}
 .hero{--rt:var(--m);display:grid;gap:14px;padding:20px;border-radius:20px;border:1px solid color-mix(in srgb,var(--rt) 30%,var(--l));background:linear-gradient(160deg,color-mix(in srgb,var(--rt) 16%,transparent),color-mix(in srgb,var(--primary-text-color) 4%,transparent) 50%,color-mix(in srgb,var(--rt) 8%,transparent))}
@@ -533,6 +744,7 @@ h3{margin:0 0 10px;font-size:17px;font-weight:850}.ph{display:flex;align-items:c
 .cursor u{background:var(--ra);opacity:1;box-shadow:0 0 8px color-mix(in srgb,var(--ra) 70%,transparent)}.cursor u::before{content:"";position:absolute;top:-6px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--ra);border:2px solid var(--card-background-color,#191919)}
 .rows{touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}
 .see.fc{--strip:#38bdf8}.see .ph{min-height:34px}.see h3{font-size:24px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.clk{display:flex;align-items:center;gap:10px;min-width:0}.live-btn{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:12.5px;font-weight:800;border:1px solid color-mix(in srgb,var(--ra) 55%,transparent);background:color-mix(in srgb,var(--ra) 16%,transparent);color:var(--primary-text-color);cursor:pointer;white-space:nowrap}.live-btn:active{transform:scale(.97)}.live-btn.is-live{border-color:color-mix(in srgb,var(--rok) 55%,transparent);background:color-mix(in srgb,var(--rok) 16%,transparent);color:var(--rok);cursor:default}.live-btn.is-live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--rok);box-shadow:0 0 8px var(--rok);animation:simPulse 1.8s ease-in-out infinite}
 .lit{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;min-width:0}.lit b{display:inline-flex;align-items:center;gap:5px;padding:4px 11px 4px 8px;border-radius:999px;font-size:13px;font-weight:750;background:color-mix(in srgb,var(--bar) 18%,transparent);border:1px solid color-mix(in srgb,var(--bar) 50%,transparent)}.lit ha-icon{--mdc-icon-size:16px;color:var(--bar)}.lit i{font-style:normal;font-weight:650;color:var(--m)}.lit em{font-style:normal;font-size:13.5px;color:var(--m)}
 .house{position:relative;height:min(84cqw,var(--hh));overflow:hidden;border-radius:16px;background:#0b0f14;border:1px solid var(--l)}
 .house>:not(.wait){position:absolute;inset:0;display:block;opacity:0;transition:opacity .6s}.house.ok>:not(.wait){opacity:1}.house .wait{position:absolute;inset:0;display:grid;place-items:center;font-size:13.5px;color:#9fb0c0}
@@ -553,9 +765,31 @@ ul{list-style:none;margin:0;padding:0}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:8px 15px;border-radius:13px;border:1px solid var(--l);background:var(--s);font-weight:750;font-size:13.5px;cursor:pointer}.btn ha-icon{--mdc-icon-size:18px;color:var(--ra)}.btn:active{transform:scale(.98)}.btn[disabled]{opacity:.6;cursor:default}.btn.wide{width:100%;margin-top:8px}
 .plan li{display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px;padding:9px 0;border-top:1px solid var(--l);font-size:13.5px;line-height:1.4}.plan li:first-child{border-top:0;padding-top:0}.plan b{font-weight:750;font-variant-numeric:tabular-nums}.plan span{color:var(--m)}
 .empty{display:flex;flex-direction:column;align-items:center;gap:7px;padding:18px 8px;text-align:center}.empty>ha-icon{--mdc-icon-size:36px;color:var(--m)}.empty b{font-size:16px;font-weight:800}.empty span{max-width:380px;font-size:13.5px;line-height:1.45;color:var(--m)}.empty .btn{margin-top:8px}
+.k-lyd{--bar:var(--lyd)!important}.k-tv{--bar:var(--tvf)!important}.panel:not(.fc) .k-lys,.live .k-lys{--bar:var(--lys)}
+.live b.k-lyd,.live b.k-tv{background:color-mix(in srgb,var(--bar) 18%,transparent);border-color:color-mix(in srgb,var(--bar) 55%,transparent)}.live b.k-lyd ha-icon,.live b.k-tv ha-icon{color:var(--bar)}
+.mix .row:not(.nowrow):not(.axis){min-height:44px}.mix .bar.k-lys{top:15px}.mix .bar.k-lyd,.mix .bar.k-tv{top:33px;height:9px;margin-top:-4.5px;border-radius:5px}.mix .bar.k-lys::after{inset:-8px -4px -2px}.mix .bar.k-lyd::after,.mix .bar.k-tv::after{inset:-4px -4px -8px}
+.bar i{position:absolute;top:0;bottom:0;width:2px;background:var(--card-background-color,#191919)}
+.scr{display:grid;gap:10px;margin:0 0 14px}@container(min-width:720px){.scr{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tvc{display:grid;grid-template-columns:128px minmax(0,1fr);gap:14px;align-items:center;min-width:0;padding:10px;border-radius:15px;background:color-mix(in srgb,var(--tvf) 12%,transparent);border:1px solid color-mix(in srgb,var(--tvf) 42%,transparent)}
+.tvc small{display:block;font-size:12.5px;color:var(--m)}.tvc b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:15px;line-height:1.3;font-weight:800}.tvc em{display:block;margin-top:2px;font-style:normal;font-size:12.5px;color:var(--m)}
+.tvp{position:relative;display:grid;place-items:center;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:color-mix(in srgb,var(--tvf) 18%,#0b0f14);color:var(--tvf)}.tvp ha-icon{--mdc-icon-size:22px}.tvp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.log li:has(.tvp){grid-template-columns:72px minmax(0,1fr) auto}.log small.nx{margin-top:3px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 10px;font-size:13px;font-weight:650;color:var(--m)}.leg span{display:inline-flex;align-items:center;gap:7px}.leg i{width:18px;height:8px;border-radius:4px;background:var(--bar)}
+.mg{display:grid;gap:12px}.mc{--bar:var(--lys);min-width:0;padding:14px;border-radius:16px;background:var(--in);border:1px solid var(--l)}.mc.on{border-color:color-mix(in srgb,var(--bar) 48%,transparent)}
+.mh{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center}.mh b{display:block;font-size:15.5px;font-weight:800}.mh small{display:block;margin-top:1px;font-size:12.5px;line-height:1.3;color:var(--m)}.ck{--mdc-icon-size:26px;color:var(--rok)}
+.sw{position:relative;width:56px;height:44px;padding:0;border:0;background:none;cursor:pointer}.sw::before{content:"";position:absolute;inset:7px 1px;border-radius:15px;background:color-mix(in srgb,var(--primary-text-color) 18%,transparent);transition:background-color .18s}.sw i{position:absolute;top:10px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4);transition:transform .18s}.sw[aria-checked=true]::before{background:var(--bar)}.sw[aria-checked=true] i{transform:translateX(24px)}
+.mv{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;margin-top:12px;font-size:13px;color:var(--m)}.mv output{font-size:15px;font-weight:800;color:var(--primary-text-color);font-variant-numeric:tabular-nums}
+.mv input{grid-column:1/-1;width:100%;height:40px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:pan-y}
+.mv input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--bar) var(--p),color-mix(in srgb,var(--primary-text-color) 14%,transparent) var(--p))}.mv input::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-8px;border-radius:50%;border:0;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.45)}
+.mv input::-moz-range-track{height:8px;border-radius:4px;background:color-mix(in srgb,var(--primary-text-color) 14%,transparent)}.mv input::-moz-range-progress{height:8px;border-radius:4px;background:var(--bar)}.mv input::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:#fff}
+.sw:focus-visible,.mv input:focus-visible,.chip:focus-visible,.lk:focus-visible{outline:2px solid var(--ra);outline-offset:2px;border-radius:10px}
+.mr{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--m)}.lk{min-height:44px;padding:0 4px;border:0;background:none;font-size:13px;font-weight:750;color:var(--ra);cursor:pointer}.lk[disabled]{opacity:.5;cursor:default}
+.mrooms{display:flex;flex-wrap:wrap;gap:8px}.mrooms .chip{display:inline-flex;align-items:center;gap:5px;min-height:40px}.mrooms .chip ha-icon{--mdc-icon-size:16px;color:var(--bar)}.mrooms .chip.on{border-color:color-mix(in srgb,var(--bar) 60%,transparent);background:color-mix(in srgb,var(--bar) 16%,transparent)}.mrooms .chip.go{color:var(--primary-text-color)}
+.mm{margin:12px 0 0;font-size:13px;line-height:1.4;color:var(--m)}.mm.ok b{color:var(--rok)}.mm.bad b{color:var(--rwarn)}
+@container(min-width:820px){.mg{grid-template-columns:repeat(2,minmax(0,1fr))}.mc.fix{grid-column:1/-1}}
 @container(max-width:620px){.row{grid-template-columns:146px minmax(0,1fr) 52px;gap:8px}.rs{font-size:12px}}
-@container(max-width:470px){ha-card{padding:12px;gap:12px}.hero{padding:16px}.panel{padding:14px}.h-stats{gap:6px}.h-stat{padding:9px 10px}.h-stat b{font-size:14.5px}.h-txt{display:contents}.h-top{gap:4px 12px}.h-eye{grid-column:1/-1}.h-big{align-self:end}.h-sub{align-self:start;margin:0}.dial{grid-column:2;grid-row:2/span 2}.row{grid-template-columns:122px minmax(0,1fr)}.rs{display:none}.rn{gap:6px;font-size:12px}.rn b{white-space:normal;line-height:1.2}.rn ha-icon{--mdc-icon-size:18px}}
-@media(prefers-reduced-motion:reduce){.hero.run .leaf,.bar.liv{animation:none}}
+@container(max-width:470px){.tvc{grid-template-columns:104px minmax(0,1fr);gap:11px}ha-card{padding:12px;gap:12px}.hero{padding:16px}.panel{padding:14px}.h-stats{gap:6px}.h-stat{padding:9px 10px}.h-stat b{font-size:14.5px}.h-txt{display:contents}.h-top{gap:4px 12px}.h-eye{grid-column:1/-1}.h-big{align-self:end}.h-sub{align-self:start;margin:0}.dial{grid-column:2;grid-row:2/span 2}.row{grid-template-columns:122px minmax(0,1fr)}.rs{display:none}.rn{gap:6px;font-size:12px}.rn b{white-space:normal;line-height:1.2}.rn ha-icon{--mdc-icon-size:18px}}
+@media(prefers-reduced-motion:reduce){.hero.run .leaf,.bar.liv{animation:none}.sw i,.sw::before{transition:none}}
 `;
 
 if (!customElements.get("ha-presence-sim-card")) customElements.define("ha-presence-sim-card", HAPresenceSimCard);
