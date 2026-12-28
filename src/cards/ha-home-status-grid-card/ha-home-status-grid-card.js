@@ -7,11 +7,12 @@ import { roomComfort } from "../shared/comfort.js";
 import { psIds, psNow, clock as psClock, sameDay as psSameDay, moneyRound, daySummary, levelName, levelNames, levelColor, pauseWhen } from "../shared/power-save.js";
 import { openChargeSheet, sheetConfig } from "../../shared/ev-charge-sheet.js";
 import { onEnter } from "../../shared/entry-anim.js";
+import { evStatusText } from "../../shared/ev-words.js";
 import { enterStatus, enterSummary, lateSummary, redrawSummary } from "./entry.js";
 
 const AC_MODES = { off: ["Fra", "mdi:power"], heat: ["Varme", "mdi:heat-pump-outline"], cool: ["Køl", "mdi:snowflake"], heat_cool: ["Auto", "mdi:sun-snowflake-variant"], auto: ["Auto", "mdi:thermostat-auto"], dry: ["Tør", "mdi:water-percent"], fan_only: ["Blæs", "mdi:fan"] };
 const AC_FANS = { auto: "Auto", low: "Lav", medium: "Mellem", high: "Høj", silent: "Stille", turbo: "Turbo", quiet: "Stille" };
-const VERSION = "1.9.3";
+const VERSION = "1.9.4";
 
 const PRESETS = {
   "home_energy": {
@@ -447,6 +448,8 @@ class HaHomeStatusCard extends HTMLElement {
     const status = this.text(ids.status, "");
     // Not plugged in: the plan is only what would happen IF it is plugged in – never "Lader kl. …" here.
     if (!(power > 0) && this.evUnplugged(item, ids, status)) return "";
+    const said = evStatusText(this.state(ids.status));
+    if (said) return said;
     const clock = (id) => {
       const date = new Date(this.text(id, ""));
       return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
@@ -463,7 +466,7 @@ class HaHomeStatusCard extends HTMLElement {
       return [`${this.fmt(power, 1)} kW`, Number.isFinite(session) && session > 0 ? `${this.fmt(session, 1)} kWh ladet` : "",
         end ? `færdig ${end}` : "", need, price ? `${price} i alt` : ""].filter(Boolean).join(" · ");
     }
-    const fixed = { done: "Mål nået", paused: "På pause", awaiting_confirmation: "Venter på bekræftelse",
+    const fixed = { done: "Mål nået", paused: "Stoppet", awaiting_confirmation: "Venter på bekræftelse",
       stopped_externally: "Stoppet af bil/app", not_responding: "Laderen svarer ikke", other_car: "Anden bil i laderen" };
     if (fixed[status]) return [fixed[status], status === "done" ? "" : need].filter(Boolean).join(" · ");
     if (["waiting", "starting"].includes(status) && start) {

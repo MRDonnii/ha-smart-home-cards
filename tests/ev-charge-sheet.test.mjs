@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 
 const filename = new URL("../src/shared/ev-charge-sheet.js", import.meta.url);
-const source = (await readFile(filename, "utf8")).replace(/^export /gm, "");
+const words = await readFile(new URL("../src/shared/ev-words.js", import.meta.url), "utf8");
+const source = `${words}\n${(await readFile(filename, "utf8")).replace(/^import .*$/gm, "")}`.replace(/^export /gm, "");
 const registry = new Map();
 const timers = [];
 class HTMLElement { dispatchEvent() { return true; } }
@@ -33,12 +34,12 @@ assert.equal(conf.navigation_path, "/tesla");
 
 // --- hold wording (same as th-tesla-dashboard-card) ---
 const hold = sheetHoldInfo({ manual_hold: "now", hold_until: "unplug", hold_return_mode: "smart" });
-assert.equal(sheetHoldLine(hold), "Lad nu gælder, til bilen tages fra · derefter Billigst");
+assert.equal(sheetHoldLine(hold), "Lad nu gælder, til bilen tages fra · derefter Smart");
 const ask = sheetHoldAsk(hold, "fixed");
 assert.equal(ask.ask, "Vil du stoppe og lade EV Ledger styre efter Fast tid?");
 assert.equal(ask.no, "Nej, fortsæt ladningen");
 assert.equal(sheetHoldInfo({ manual_hold: null }), null);
-assert.equal(sheetHoldAsk(sheetHoldInfo({ manual_hold: "off" }), "smart").ask, "Vil du lade EV Ledger styre efter Billigst i stedet?");
+assert.equal(sheetHoldAsk(sheetHoldInfo({ manual_hold: "off" }), "smart").ask, "Vil du lade EV Ledger styre efter Smart i stedet?");
 
 // --- time words ---
 const evening = new Date(2026, 11, 4, 21, 0).getTime();
@@ -118,7 +119,7 @@ t = make(base(held, "now"));
 t.card.choose("smart");
 assert.equal(t.calls.length, 0);
 assert.equal(t.card._r.ask.hidden, false);
-assert.match(t.card._r.ask.innerHTML, /Vil du stoppe og lade EV Ledger styre efter Billigst\?/);
+assert.match(t.card._r.ask.innerHTML, /Vil du stoppe og lade EV Ledger styre efter Smart\?/);
 assert.match(t.card._r.ask.innerHTML, /Nej, fortsæt ladningen/);
 t.card._answer(false);
 assert.equal(t.calls.length, 0, "Nej sends nothing");
@@ -129,7 +130,7 @@ assert.deepEqual(JSON.parse(JSON.stringify(t.calls)), [["select", "select_option
 // Stop during a Lad nu hold asks too; Escape closes the question, not the sheet.
 t = make(base(held, "now"));
 t.card.press("off");
-assert.match(t.card._r.ask.innerHTML, /Vil du sætte ladningen på pause\?/);
+assert.match(t.card._r.ask.innerHTML, /Vil du stoppe ladningen\?/);
 assert.equal(t.card.escape(), true);
 assert.equal(t.calls.length, 0);
 assert.equal(t.card.escape(), false);

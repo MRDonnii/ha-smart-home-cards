@@ -12,12 +12,14 @@
  * the sheet is built once and updated in place (no innerHTML redraw of tapped controls: WebKit scroll jump).
  */
 
+import { EV_MODE_NAMES, evErrorText, evMode, evOption, evStatusText } from "./ev-words.js";
+
 export const SHEET_ARM_MS = 4000;
 const SHEET_PENDING_MS = 8000;
 const SHEET_CLOSE_MS = 200;
 
 const MODE_LABELS = {
-  smart: "Billigst", fixed: "Fast tid", now: "Lad nu", price_cap: "Prisloft", off: "Pause", manual: "Manuel",
+  ...EV_MODE_NAMES, fixed: "Fast tid",
   weekly: "Ugeplan", week_plan: "Ugeplan", schedule: "Ugeplan", solar: "Solstrøm",
 };
 const MODE_ICONS = {
@@ -25,7 +27,7 @@ const MODE_ICONS = {
   fixed: "mdi:clock-time-four-outline",
   now: "mdi:lightning-bolt",
   price_cap: "mdi:cash-lock",
-  off: "mdi:pause",
+  off: "mdi:stop",
   manual: "mdi:hand-back-right-outline",
   weekly: "mdi:calendar-clock",
   week_plan: "mdi:calendar-clock",
@@ -34,13 +36,14 @@ const MODE_ICONS = {
 };
 const MODE_ORDER = ["smart", "fixed", "now", "price_cap", "off", "manual"];
 const STATUS = {
-  charging: ["Lader", "ok"], waiting: ["Venter på billig strøm", "info"], starting: ["Starter", "info"], paused: ["På pause", "warn"],
+  charging: ["Lader", "ok"], waiting: ["Venter på billig strøm", "info"], starting: ["Starter", "info"], paused: ["Stoppet", "warn"],
   done: ["Fyldt til målet", "ok"], awaiting_confirmation: ["Venter på din godkendelse", "warn"], manual: ["Du styrer selv", "muted"],
   plan_only: ["Kun plan", "muted"], disconnected: ["Ikke sat til", "warn"], other_car: ["Anden bil i laderen", "muted"],
   stopped_externally: ["Stoppet fra bilen eller appen", "warn"], not_responding: ["Laderen svarer ikke", "crit"], unknown: ["Ukendt", "muted"],
   // EV Ledger Server's own status names (sensor.<car>_charge_status).
   not_plugged: ["Ikke sat til", "warn"], waiting_cheap: ["Venter på billig strøm", "info"], waiting_cheap_or_solar: ["Venter på sol eller billig strøm", "info"],
   waiting_solar: ["Venter på solstrøm", "info"], target_reached: ["Fyldt til målet", "ok"], user_started: ["Lader", "ok"],
+  scheduled_charging: ["Lader", "ok"], deadline_guard: ["Lader", "ok"], charging_now: ["Lader", "ok"], idle: ["Venter", "muted"],
 };
 // Statuses that mean the cable is out (EV Ledger Server 0.25.47+ "not_plugged", the older integration's "disconnected").
 const UNPLUGGED_STATUS = new Set(["not_plugged", "disconnected"]);
@@ -50,7 +53,7 @@ export const sheetModeLabel = (mode) => MODE_LABELS[mode]
 
 /** EV Ledger 0.17's hold (Lad nu / Pause until the car is unplugged): { mode, label, unplug, back } or null. */
 export function sheetHoldInfo(attrs) {
-  const held = attrs?.manual_hold;
+  const held = evMode(attrs?.manual_hold);
   if (held !== "now" && held !== "off") return null;
   return { mode: held, label: sheetModeLabel(held), unplug: attrs.hold_until === "unplug", back: attrs.hold_return_mode ? String(attrs.hold_return_mode) : "" };
 }
@@ -66,13 +69,13 @@ export function sheetHoldLine(hold) {
 export function sheetHoldAsk(hold, option) {
   const name = sheetModeLabel(option);
   const charging = hold.mode === "now";
-  const why = charging ? "Bilen lader nu, fordi du trykkede Lad nu." : "Laderen holder pause, fordi du trykkede Pause.";
+  const why = charging ? "Bilen lader nu, fordi du trykkede Lad nu." : "Ladningen er stoppet, fordi du trykkede Stop.";
   let ask; let yes = `Ja, skift til ${name}`;
   if (option === "now") { ask = "Vil du starte ladningen nu?"; yes = "Ja, lad nu"; }
-  else if (option === "off") { ask = "Vil du sætte ladningen på pause?"; yes = "Ja, sæt på pause"; }
+  else if (option === "off") { ask = "Vil du stoppe ladningen?"; yes = "Ja, stop ladningen"; }
   else if (option === "manual") ask = charging ? "Vil du stoppe og styre laderen selv?" : "Vil du styre laderen selv i stedet?";
   else ask = charging ? `Vil du stoppe og lade EV Ledger styre efter ${name}?` : `Vil du lade EV Ledger styre efter ${name} i stedet?`;
-  return { why, ask, yes, no: charging ? "Nej, fortsæt ladningen" : "Nej, behold pausen", note: hold.unplug ? `Trykker du nej, gælder ${hold.label} stadig, til bilen tages fra.` : "" };
+  return { why, ask, yes, no: charging ? "Nej, fortsæt ladningen" : "Nej, lad den være stoppet", note: hold.unplug ? `Trykker du nej, gælder ${hold.label} stadig, til bilen tages fra.` : "" };
 }
 
 /** The ids EV Ledger names after its plan select (English entity ids). */
@@ -292,7 +295,7 @@ header{display:flex;align-items:center;gap:10px;position:relative}
   font:inherit;font-size:13.5px;font-weight:600;color:#dfe5ee;border:1px solid var(--line);background:rgba(255,255,255,.05);--b:var(--info);
   transition:transform .14s ease,background .25s,border-color .25s,color .25s}
 .mode ha-icon{--mdc-icon-size:18px;flex:none;opacity:.88}
-.mode span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mode span{overflow:hidden;text-overflow:ellipsis;line-height:1.15;text-align:center}
 .mode svg{width:17px;height:17px;flex:none;opacity:.85}
 .mode:active{transform:scale(.96)}
 .mode[aria-checked=true]{color:#fff;background:color-mix(in srgb,var(--b) 24%,transparent);border-color:color-mix(in srgb,var(--b) 65%,transparent);box-shadow:0 0 16px -6px var(--b)}
@@ -438,8 +441,9 @@ export class HaEvChargeSheet extends HTMLElement {
     const statusObj = this._st(ids.status); const sa = statusObj?.attributes || {};
     const status = this._val(ids.status);
     const modeObj = this._st(ids.mode);
-    const mode = this._val(ids.mode);
-    const rawOpts = Array.isArray(modeObj?.attributes?.options) ? modeObj.attributes.options.map(String) : [];
+    const mode = evMode(this._val(ids.mode));
+    // "pause" and "off" are both Stop: one chip.
+    const rawOpts = Array.isArray(modeObj?.attributes?.options) ? [...new Set(modeObj.attributes.options.map((o) => evMode(String(o))))] : [];
     const options = [...rawOpts].sort((a, b) => {
       const ia = MODE_ORDER.indexOf(a); const ib = MODE_ORDER.indexOf(b);
       if (ia !== -1 && ib !== -1) return ia - ib;
@@ -474,7 +478,8 @@ export class HaEvChargeSheet extends HTMLElement {
     const hold = sheetHoldInfo(sa);
     // Charging on the plan already: nothing to compare. Lad nu: what the plan would have saved.
     const ownNow = mode === "now" || hold?.mode === "now";
-    const saving = (charging && !ownNow) || unplugged ? null : sheetSaving({ plan, costState: this._st(ids.cost), energy: this._val(ids.energy), now, kw: Number.isFinite(power) && power > 0.5 ? power : c.max_kw,
+    const stopped = mode === "off" || mode === "manual";
+    const saving = (charging && !ownNow) || unplugged || stopped ? null : sheetSaving({ plan, costState: this._st(ids.cost), energy: this._val(ids.energy), now, kw: Number.isFinite(power) && power > 0.5 ? power : c.max_kw,
       mode, charging: charging && ownNow });
     // The quick glance and choices (EV Ledger's plan attributes and its switches).
     const pa = plan?.attributes || {};
@@ -482,7 +487,7 @@ export class HaEvChargeSheet extends HTMLElement {
     const tgtObj = this._st(ids.targetSoc);
     const trip = Date.parse(this._val(ids.trip));
     return { status, mode, options, soc, est, target, power, charging, unplugged, next, startT, endT, finishT, cost, hold, saving, range: num(this._val(c.range)),
-      limit: unplugged || status === "disconnected" ? null : sheetLimit(pa, { soc, mode, wait: this._val(ids.wait), limit: this._val(ids.limit), now }),
+      said: evStatusText(statusObj), limit: unplugged || stopped || status === "disconnected" ? null : sheetLimit(pa, { soc, mode, wait: this._val(ids.wait), limit: this._val(ids.limit), now }),
       wait: this._val(ids.wait), energy: num(this._val(ids.energy)), periods: future.length, future, lastEnd: future.length ? Math.max(...future.map((b) => b.e)) : NaN,
       deadline: Date.parse(pa.deadline), goal: pa.deadline_target != null && Number.isFinite(num(pa.deadline_target)) ? num(pa.deadline_target) : target,
       trip: Number.isFinite(trip) && trip > now ? trip : NaN, shortfall: num(pa.shortfall_kwh),
@@ -507,13 +512,14 @@ export class HaEvChargeSheet extends HTMLElement {
         ? `Sæt den til – så lader den ${sheetWhen(t, now)}${Number.isFinite(e) && e > t ? `–${hm(e)}` : ""}${cheap}`
         : "Sæt den til for at lade";
       if (planName) sub2 = `Plan: ${esc(planName)}`;
+      if (m.said) { big = ""; sub = m.said; }
       return { chip: "Ikke sat til", tone: "warn", big, sub, sub2 };
     }
     if (m.charging) {
       big = `Lader nu${Number.isFinite(m.power) && m.power > 0 ? ` · <em>${tw("power", m.power, 1)} kW</em>` : ""}`;
       sub = Number.isFinite(endAt) ? `Færdig ${sheetWhen(endAt, now)}${aim}` : aim ? `Lader${aim}` : "";
     } else if (m.mode === "off" || m.status === "paused") {
-      big = "Ladningen holder pause";
+      big = "Ladningen er stoppet";
       sub = m.next && m.next.t > now ? `Planen ville starte ${sheetWhen(m.next.t, now)}` : "Tryk Lad nu for at starte";
     } else if (m.status === "done") {
       big = "Batteriet er fyldt til målet";
@@ -533,6 +539,8 @@ export class HaEvChargeSheet extends HTMLElement {
       sub = aim.replace(" · ", "");
     }
     if (planName) sub2 = `Plan: ${esc(planName)}`;
+    // The server's own sentence replaces the card's.
+    if (m.said) { big = ""; sub = m.said; }
     return { chip: chip || (m.charging ? "Lader" : "Sat i"), tone: m.charging ? "ok" : tone, big, sub, sub2 };
   }
 
@@ -644,7 +652,7 @@ export class HaEvChargeSheet extends HTMLElement {
   saveWait() {
     const id = this._ids?.mode;
     if (!id || this._busy) return;
-    const was = this._val(id);
+    const was = evMode(this._val(id));
     const hold = sheetHoldInfo(this._st(this._ids.status)?.attributes);
     const back = hold?.back || this._st(id)?.attributes?.default_mode || "smart";
     if (!was || back === was) return;
@@ -658,7 +666,7 @@ export class HaEvChargeSheet extends HTMLElement {
   /** "Lad som før": the plan the wait replaced, with a second tap (it can start the charger). */
   undoWait() {
     const u = this._undo; const id = this._ids?.mode;
-    if (!u || !id || this._busy || this._val(id) === u.mode) return;
+    if (!u || !id || this._busy || evMode(this._val(id)) === u.mode) return;
     if (this._armed !== "undo") { this._arm("undo"); return; }
     this._disarm();
     this._undo = null;
@@ -712,8 +720,8 @@ export class HaEvChargeSheet extends HTMLElement {
     clearTimeout(this._sendTimer);
     this._sendTimer = setTimeout(() => { this._sending = null; this._render(); }, SHEET_PENDING_MS);
     this._render();
-    return this._call(domain, service, data).catch(() => {
-      clearTimeout(this._sendTimer); this._sending = null; this._err = true; this._render();
+    return this._call(domain, service, data).catch((err) => {
+      clearTimeout(this._sendTimer); this._sending = null; this._err = evErrorText(err); this._render();
     });
   }
 
@@ -722,7 +730,7 @@ export class HaEvChargeSheet extends HTMLElement {
   /** Lad nu ("now") or Stop ("off"): the first tap arms, the second within a few seconds sends. */
   press(option) {
     if (!this._ids?.mode || this._busy) return;
-    if (this._val(this._ids.mode) === option) return;
+    if (evMode(this._val(this._ids.mode)) === option) return;
     const send = () => this._select(option);
     if (this._guard(option, send)) return;
     if (this._armed !== option) { this._arm(option); return; }
@@ -732,7 +740,7 @@ export class HaEvChargeSheet extends HTMLElement {
 
   /** Another plan: the same two taps; during a hold the question instead. */
   choose(option) {
-    if (!this._ids?.mode || this._busy || this._val(this._ids.mode) === option) return;
+    if (!this._ids?.mode || this._busy || evMode(this._val(this._ids.mode)) === option) return;
     const send = () => this._select(option);
     if (this._guard(option, send)) return;
     const key = `mode:${option}`;
@@ -755,8 +763,9 @@ export class HaEvChargeSheet extends HTMLElement {
     clearTimeout(this._pendingTimer);
     this._pendingTimer = setTimeout(() => { this._busy = null; this._render(); }, SHEET_PENDING_MS);
     this._render();
-    return this._call("select", "select_option", { entity_id: this._ids.mode, option }).catch(() => {
-      clearTimeout(this._pendingTimer); this._busy = null; this._err = true; this._render();
+    const send = evOption(option, this._st(this._ids.mode)?.attributes?.options);
+    return this._call("select", "select_option", { entity_id: this._ids.mode, option: send }).catch((err) => {
+      clearTimeout(this._pendingTimer); this._busy = null; this._err = evErrorText(err); this._render();
     });
   }
 
@@ -831,7 +840,7 @@ export class HaEvChargeSheet extends HTMLElement {
     this._set("name", this._cfg.name);
     this._set("chipT", tx.chip);
     r.chip.dataset.tone = tx.tone;
-    this._html("big", tx.big);
+    this._html("big", tx.big); r.big.hidden = !tx.big;
     this._set("sub", tx.sub); r.sub.hidden = !tx.sub;
     this._html("sub2", tx.sub2); r.sub2.hidden = !tx.sub2;
     // Battery ring: drawn from empty on open, then follows the level.
@@ -889,8 +898,8 @@ export class HaEvChargeSheet extends HTMLElement {
       const span = btn.querySelector("span"); if (span && span.textContent !== label) span.textContent = label;
     });
     // One line under the buttons: what is armed, on its way or went wrong.
-    const hint = this._err ? "Det lykkedes ikke. Prøv igen." : this._busy ? `Skifter til ${sheetModeLabel(this._busy)} …` : this._sending ? "Sender …"
-      : this._armed?.startsWith("mode:") ? `Tryk igen for at lade efter ${sheetModeLabel(this._armed.slice(5))}` : "";
+    const hint = this._err ? this._err : this._busy ? `Skifter til ${sheetModeLabel(this._busy)} …` : this._sending ? "Sender …"
+      : this._armed?.startsWith("mode:") ? `Tryk igen for at vælge ${sheetModeLabel(this._armed.slice(5))}` : "";
     this._set("hint", hint); r.hint.dataset.tone = this._err ? "err" : "";
     const more = this.shadowRoot.querySelector("[data-more]");
     if (more) more.hidden = !this._cfg.navigation_path || this._cfg.navigation_path === this._cfg.car_page;
@@ -979,7 +988,8 @@ export class HaEvChargeSheet extends HTMLElement {
       this._set("readyS", [day(readyT), Number.isFinite(m.goal) ? `${Math.round(m.goal)} %` : ""].filter(Boolean).join(" · "));
       r.tReady.setAttribute("aria-label", `${tripFirst ? "Afgang" : "Klar"} ${sheetWhen(readyT, now)}${Number.isFinite(m.goal) ? `, ${Math.round(m.goal)} %` : ""}. Tryk for at ændre`);
     }
-    const nextShown = m.charging || (!!m.next && m.status !== "done" && m.mode !== "off");
+    const stopped = m.mode === "off" || m.mode === "manual";
+    const nextShown = m.charging || (!!m.next && m.status !== "done" && !stopped);
     r.tNext.hidden = !nextShown;
     if (nextShown) {
       shown.push(r.tNext);
@@ -990,7 +1000,7 @@ export class HaEvChargeSheet extends HTMLElement {
       this._timeline(m, now);
       this._set("nextS", [inNow ? "" : day(m.next.t), Number.isFinite(endAt) ? `til ${hm(endAt)}` : "", m.periods > 1 ? `${m.periods} perioder` : ""].filter(Boolean).join(" · "));
     }
-    const costShown = (Number.isFinite(m.cost) && m.cost > 0) || (Number.isFinite(m.energy) && m.energy > 0);
+    const costShown = !(stopped && !m.charging) && ((Number.isFinite(m.cost) && m.cost > 0) || (Number.isFinite(m.energy) && m.energy > 0));
     r.tCost.hidden = !costShown;
     if (costShown) {
       shown.push(r.tCost);

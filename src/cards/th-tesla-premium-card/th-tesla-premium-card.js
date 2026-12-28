@@ -11,7 +11,7 @@ import { overlay, mountTick } from "../shared/price-plan.js";
 import { crReportId, crModel, crHtml, crDetailHtml } from "./charge-report.js";
 
 const TPV_TAG = "th-tesla-premium-card";
-const TPV_VERSION = "0.1.0";
+const TPV_VERSION = "0.1.1";
 const TPV_BASE_TAG = "th-tesla-dashboard-card";
 // Numbers that count up from zero when the page is entered and glide to new values afterwards (like th-energy-card).
 const TPV_COUNT_REFS = new Set(["soc", "range", "power", "rate", "chargeSoc", "odometer", "inside", "outside", "month", "totalDist", "tripCount",
@@ -968,13 +968,14 @@ function definePremium(Base) {
           waiting: "Venter på billig strøm",
           waiting_solar: "Venter på solstrøm",
           waiting_cheap_or_solar: "Venter på sol/billig strøm",
-          paused: "Sat på pause",
-          manual: "Manuel styring",
+          paused: "Stoppet",
+          manual: "Styr selv",
           target_reached: "Mål nået",
           done: "Mål nået",
           fuse_overload_protection: "Afventer sikring",
         };
-        const txt = isStarting ? "Starter laderen…" : mapTxt[csState];
+        const said = typeof csa.status_text === "string" ? csa.status_text.trim() : "";
+        const txt = said || (isStarting ? "Starter laderen…" : mapTxt[csState]);
         if (txt) {
           r.statusText.textContent = txt;
           if (r.pill) r.pill.dataset.tone = isStarting ? "warn" : "info";

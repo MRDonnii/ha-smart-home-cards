@@ -107,7 +107,11 @@ assert.equal(v.info.full, "Lad nu gælder, til bilen tages fra · derefter Fast 
 v = view(states({ "select.car_charge_mode": s("off"), "sensor.car_charge_status": s("paused") }));
 assert.equal(v.m.state, "paused");
 eqJ([...v.acts], ["now", "follow", "plan"]);
-assert.equal(v.t.title, "Ladningen holder pause");
+assert.equal(v.t.title, "Ladningen er stoppet");
+// "pause" is Stop too, and the server's sentence replaces the card's.
+v = view(states({ "select.car_charge_mode": s("pause"), "sensor.car_charge_status": s("paused", { status_text: "Du har stoppet ladningen." }) }));
+assert.equal(v.m.mode, "off");
+assert.equal(v.t.sub, "Du har stoppet ladningen.");
 
 // --- the price limit asks: the card points to the sheet, it never answers itself ---
 v = view(states({ "sensor.car_next_charge_start": { attributes: { above_limit_kwh: 12, limit_soc: 62, limit_ask: true, limit_saving: 21, limit_cheaper: [{ start: iso(now + 50 * H), saving: 21 }] } } }));
@@ -238,7 +242,7 @@ card._hass.callService = () => Promise.reject(new Error("nope"));
 card.press("now"); card.press("now");
 await new Promise((r) => setImmediate(r));
 assert.equal(card._busy, null);
-assert.equal(card._err, true);
+assert.equal(card._err, "Det lykkedes ikke: nope");
 // A tap on the card: the sheet while plugged in at home, else the car's page.
 ({ card } = make(states()));
 opened = 0; card.openSheet = () => { opened++; };

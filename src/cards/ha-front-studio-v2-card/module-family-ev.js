@@ -1,5 +1,6 @@
 // V2 Family Avatars (with animated SVG battery rings + Waze travel time)
 // & V2 EV / Vehicle Cockpit (animated charging cable power pulses + live 1-tap controls).
+import { EV_MODE_NAMES } from "../../shared/ev-words.js";
 
 const esc = (v) =>
   String(v ?? "")
@@ -292,7 +293,7 @@ export class EvCockpitV2Controller {
     const isCharging = charging || (Number.isFinite(powerKw) && powerKw > 0.15);
     const tempIn = num(hass, e.temperature_inside);
     const smartRaw = str(hass, this.cfg.smart_charge);
-    const smartMap = { smart: "Smart", manual: "Manuel", now: "Straks", off: "Fra", schedule: "Planlagt" };
+    const smartMap = { ...EV_MODE_NAMES, schedule: "Planlagt" };
     const smartMode = smartMap[smartRaw.toLowerCase()] || smartRaw;
     const readyOn = this.cfg.ready_schedule?.weekly && str(hass, this.cfg.ready_schedule.weekly) === "on";
     const readyTime = this.cfg.ready_schedule?.time ? str(hass, this.cfg.ready_schedule.time).slice(0, 5) : "";

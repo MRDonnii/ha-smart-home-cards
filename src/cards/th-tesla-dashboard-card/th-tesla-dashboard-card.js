@@ -19,9 +19,10 @@ import { CTL_CSS, ctlBattery, ctlLine, ctlParts, ctlStatus, ctlSummary, ctlTips,
 import { chartHover } from "../../shared/chart-hover.js";
 import { onEnter, paint } from "../../shared/entry-anim.js";
 import { collectPlans, overlay, mountTick, keepInside, legendHtml, plugId, plugOn, PLAN_CSS } from "../shared/price-plan.js";
+import { EV_MODE_NAMES, evMode, evOption, evStatusText } from "../../shared/ev-words.js";
 import { rsClock, rsDateInput, rsDays, rsEpoch, rsLabel, rsNearestAt, rsNext, rsOnceAt, rsQuickDate, rsTime } from "../../shared/ready-schedule.js";
 
-const TTD_VERSION = "1.23.2";
+const TTD_VERSION = "1.24.0";
 // The smart charge plan comes from the user's own template sensors; without any of them the panel is left out.
 const TTD_PLAN_ENTITY_KEYS = ["best_charge_start", "best_charge_end", "best_charge_price", "missing_wall_kwh", "charge_minutes_needed"];
 const TTD_PLAN_CONTROL_KEYS = ["apply_plan", "target_soc", "deadline"];
@@ -170,7 +171,7 @@ const TTD_SC_OPTIONS = [
   ["wait_cheaper_day", "Vent på billigere dag", "mdi:calendar-arrow-right"], ["learn_departure", "Lær køretider", "mdi:clock-start"],
   ["prefer_green", "Grøn strøm", "mdi:leaf"], ["ask_public_price", "Spørg om pris ude", "mdi:message-reply-text-outline"],
   ["morning_check", "Morgentjek", "mdi:alarm-check"], ["low_price_alert", "Billig strøm-besked", "mdi:cash-check"],
-  ["quiet_night", "Lydløs om natten", "mdi:bell-sleep"], ["manual_hold", "Lad nu/Pause til bilen tages fra", "mdi:power-plug-off-outline"],
+  ["quiet_night", "Lydløs om natten", "mdi:bell-sleep"], ["manual_hold", "Lad nu/Stop til bilen tages fra", "mdi:power-plug-off-outline"],
 ];
 // ev_ledger: the card's entities from EV Ledger alone. Card key -> EV Ledger role ...
 const TTD_LEDGER_KEYS = {
@@ -200,18 +201,18 @@ const TTD_CAR_KEYS = {
   location: ["device_tracker", ["location"], ["_location_tracker", "_location"]],
 };
 const TTD_SC_MODES = [
-  ["smart", "Billigst", "mdi:piggy-bank-outline"], ["fixed", "Fast tid", "mdi:clock-time-four-outline"],
-  ["now", "Lad nu", "mdi:lightning-bolt"], ["price_cap", "Prisloft", "mdi:cash-lock"],
-  ["off", "Pause", "mdi:pause"], ["manual", "Manuel", "mdi:hand-back-right-outline"],
+  ["smart", "Smart", "mdi:piggy-bank-outline"], ["fixed", "Fast tid", "mdi:clock-time-four-outline"],
+  ["now", "Lad nu", "mdi:lightning-bolt"], ["price_cap", "Lad kun under pris", "mdi:cash-lock"],
+  ["off", "Stop", "mdi:stop"], ["manual", "Styr selv", "mdi:hand-back-right-outline"],
 ];
 // Plans that can be the default (used when the cable goes in, and returned to after another plan has run).
 const TTD_SC_DEFAULTS = ["smart", "fixed", "price_cap", "now", "manual"];
 const ttdScLabel = (mode) => TTD_SC_MODES.find(([key]) => key === mode)?.[1] || ttdHumanize(mode || "");
 
-/** EV Ledger 0.17: Charge now ("now") or Pause ("off") chosen while plugged in holds until the car is unplugged, shown on
+/** EV Ledger 0.17: Charge now ("now") or Stop ("off") chosen while plugged in holds until the car is unplugged, shown on
  * the charge status. Returns { mode, label, unplug, back } or null (no hold, or an older EV Ledger). */
 function ttdHoldInfo(attrs) {
-  const held = attrs?.manual_hold;
+  const held = evMode(attrs?.manual_hold);
   if (held !== "now" && held !== "off") return null;
   return { mode: held, label: ttdScLabel(held), unplug: attrs.hold_until === "unplug", back: attrs.hold_return_mode ? String(attrs.hold_return_mode) : "" };
 }
@@ -227,13 +228,13 @@ function ttdHoldLine(hold) {
 function ttdHoldAsk(hold, option) {
   const name = ttdScLabel(option);
   const charging = hold.mode === "now";
-  const why = charging ? "Bilen lader nu, fordi du trykkede Lad nu." : "Laderen holder pause, fordi du trykkede Pause.";
+  const why = charging ? "Bilen lader nu, fordi du trykkede Lad nu." : "Ladningen er stoppet, fordi du trykkede Stop.";
   let ask; let yes = `Ja, skift til ${name}`;
   if (option === "now") { ask = "Vil du starte ladningen nu?"; yes = "Ja, lad nu"; }
-  else if (option === "off") { ask = "Vil du sætte ladningen på pause?"; yes = "Ja, sæt på pause"; }
+  else if (option === "off") { ask = "Vil du stoppe ladningen?"; yes = "Ja, stop ladningen"; }
   else if (option === "manual") ask = charging ? "Vil du stoppe og styre laderen selv?" : "Vil du styre laderen selv i stedet?";
   else ask = charging ? `Vil du stoppe og lade EV Ledger styre efter ${name}?` : `Vil du lade EV Ledger styre efter ${name} i stedet?`;
-  return { why, ask, yes, no: charging ? "Nej, fortsæt ladningen" : "Nej, behold pausen", note: hold.unplug ? `Trykker du nej, gælder ${hold.label} stadig, til bilen tages fra.` : "" };
+  return { why, ask, yes, no: charging ? "Nej, fortsæt ladningen" : "Nej, lad den være stoppet", note: hold.unplug ? `Trykker du nej, gælder ${hold.label} stadig, til bilen tages fra.` : "" };
 }
 
 /** "sidst målt for 12 min siden" from minutes ("" when unknown). */
@@ -245,14 +246,15 @@ function ttdMeasured(age) {
   return `sidst målt for ${Math.floor(m / 60)} t${m % 60 ? ` ${m % 60} min` : ""} siden`;
 }
 const TTD_SC_STATUS = {
-  plan_only: ["Kun plan", "muted"], manual: ["Manuel", "muted"], disconnected: ["Ikke sat til", "warn"],
+  plan_only: ["Kun plan", "muted"], manual: ["Styr selv", "muted"], disconnected: ["Ikke sat til", "warn"],
   other_car: ["Anden bil i laderen", "muted"], unknown: ["Ukendt", "muted"], charging: ["Lader", "ok"],
-  stopped_externally: ["Stoppet af bil/app", "warn"], not_responding: ["Laderen svarer ikke", "crit"], paused: ["På pause", "warn"],
+  stopped_externally: ["Stoppet af bil/app", "warn"], not_responding: ["Laderen svarer ikke", "crit"], paused: ["Stoppet", "warn"],
   starting: ["Starter", "info"], done: ["Mål nået", "ok"], waiting: ["Venter på billig strøm", "info"],
   awaiting_confirmation: ["Venter på bekræftelse", "warn"],
   // EV Ledger Server's own names ("not_plugged" is shown as "disconnected", see _scModel).
   waiting_cheap: ["Venter på billig strøm", "info"], waiting_cheap_or_solar: ["Venter på sol eller billig strøm", "info"],
   waiting_solar: ["Venter på solstrøm", "info"], target_reached: ["Mål nået", "ok"],
+  scheduled_charging: ["Lader", "ok"], deadline_guard: ["Lader", "ok"], charging_now: ["Lader", "ok"], user_started: ["Lader", "ok"], idle: ["Venter", "muted"],
 };
 
 // Original side views of every Tesla body (no third-party assets), front to the left, painted from TTD_PAINTS.
@@ -725,8 +727,8 @@ ${cfg.smart_charge ? `<section class="panel plan sc" data-r="plan" aria-label="S
     <label class="ctl" data-r="dlCtl" hidden>${ttdIcon("mdi:calendar-clock", "ic blue")}<span>Klar senest</span><input type="time" data-r="dlInput" aria-label="Klar senest"></label>
     <button type="button" class="ctl rb-open" data-rbopen data-r="rbOpen" aria-haspopup="dialog" hidden>${ttdIcon("mdi:calendar-clock", "ic blue")}<span class="rb-open-t"><span>Klar senest</span><small data-r="rbSrc"></small></span><b data-r="rbVal">${TTD_DASH}</b>${ttdIcon("mdi:chevron-right", "rb-chev")}</button>
     <div class="ctl2" data-r="scFixed" hidden>${ttdIcon("mdi:clock-time-four-outline", "ic blue")}<span>Fast tid</span><input type="time" data-r="scFixedStart" aria-label="Fast ladestart"><span>–</span><input type="time" data-r="scFixedEnd" aria-label="Fast ladeslut"></div>
-    <div class="ctl2" data-r="scCap" hidden>${ttdIcon("mdi:cash-lock", "ic amber")}<span>Prisloft</span><input type="number" step="0.05" inputmode="decimal" data-r="scCapInput" aria-label="Prisloft"><small data-r="scCapUnit"></small><span>min.</span><input type="number" step="5" min="0" max="100" inputmode="numeric" data-r="scMinInput" aria-label="Minimum-SOC"><small>%</small></div>
-    <div class="ctl2" data-r="scLimit" hidden><button type="button" class="chip" data-sclimit data-r="scLimitChip" aria-pressed="false">${ttdIcon("mdi:cash-lock")}<span>Spørg før dyr ladning</span></button><span class="sc-grp" data-r="scMax" hidden><span>maks.</span><input type="number" step="0.05" min="0" inputmode="decimal" placeholder="auto" data-r="scMaxInput" aria-label="Fast prisgrænse (tom eller 0 = kun besparelsen tæller)" title="Kvarterer op til denne pris lades altid i nat. Tom (0) = kun besparelsen tæller."><small data-r="scMaxUnit"></small></span><span data-r="scLimitPre">spar mindst</span><input type="number" step="0.05" inputmode="decimal" data-r="scLimitInput" aria-label="Maks. pris i Billigst"><small data-r="scLimitUnit"></small><span>behold</span><input type="number" step="5" min="0" max="100" inputmode="numeric" data-r="scFloorInput" aria-label="Lad altid op til"><small>%</small><span class="sc-info" data-r="scLimitInfo"></span></div>
+    <div class="ctl2" data-r="scCap" hidden>${ttdIcon("mdi:cash-lock", "ic amber")}<span>Lad kun under pris</span><input type="number" step="0.05" inputmode="decimal" data-r="scCapInput" aria-label="Lad kun under pris"><small data-r="scCapUnit"></small><span>min.</span><input type="number" step="5" min="0" max="100" inputmode="numeric" data-r="scMinInput" aria-label="Minimum-SOC"><small>%</small></div>
+    <div class="ctl2" data-r="scLimit" hidden><button type="button" class="chip" data-sclimit data-r="scLimitChip" aria-pressed="false">${ttdIcon("mdi:cash-lock")}<span>Spørg før dyr ladning</span></button><span class="sc-grp" data-r="scMax" hidden><span>maks.</span><input type="number" step="0.05" min="0" inputmode="decimal" placeholder="auto" data-r="scMaxInput" aria-label="Fast prisgrænse (tom eller 0 = kun besparelsen tæller)" title="Kvarterer op til denne pris lades altid i nat. Tom (0) = kun besparelsen tæller."><small data-r="scMaxUnit"></small></span><span data-r="scLimitPre">spar mindst</span><input type="number" step="0.05" inputmode="decimal" data-r="scLimitInput" aria-label="Maks. pris i Smart"><small data-r="scLimitUnit"></small><span>behold</span><input type="number" step="5" min="0" max="100" inputmode="numeric" data-r="scFloorInput" aria-label="Lad altid op til"><small>%</small><span class="sc-info" data-r="scLimitInfo"></span></div>
     <div class="sc-row" data-r="scCapX" hidden><button type="button" class="chip" data-sccapx data-r="scCapXChip" aria-pressed="false">${ttdIcon("mdi:cash-lock-open")}<span>Overskrid ved behov</span></button><span class="sc-info" data-r="scCapXInfo"></span></div>
     <div class="sc-row sc-res" data-r="scRes" role="radiogroup" aria-label="Priser i kvarterer eller timer" hidden>${ttdIcon("mdi:timer-cog-outline", "ic blue")}<span class="sc-res-l">Priser i</span><button type="button" class="chip" role="radio" data-scres="quarter" aria-checked="false">Kvarter</button><button type="button" class="chip" role="radio" data-scres="hour" aria-checked="false">Time</button></div>
     <div class="sc-top" data-r="scTop" hidden><button type="button" class="chip" data-sctopup data-r="scTopChip" aria-pressed="false">${ttdIcon("mdi:battery-clock-outline")}<span>Lad det sidste op lige før afgang</span></button><p class="sc-note" data-r="scTopNote"></p>
@@ -1087,7 +1089,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .dash.charge-layout [data-scmode="price_cap"]:not([aria-checked="true"]),.dash.charge-layout [data-scmode="manual"]:not([aria-checked="true"]){display:none}
 .sc-modes button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:40px;padding:0 8px;border-radius:10px;
   border:1px solid var(--tdc-line);background:var(--tdc-tile);font-size:14px;font-weight:600;white-space:nowrap}
-.sc-modes button span{overflow:hidden;text-overflow:ellipsis}
+.sc-modes button span{overflow:hidden;text-overflow:ellipsis;white-space:normal;line-height:1.15}
 .sc-modes button ha-icon{--mdc-icon-size:18px}
 .sc-modes button:hover{background:var(--tdc-hover)}
 .sc-modes button[aria-checked=true]{background:color-mix(in srgb,var(--tdc-blue) 24%,transparent);border-color:color-mix(in srgb,var(--tdc-blue) 65%,transparent)}
@@ -1863,14 +1865,17 @@ class ThTeslaDashboardCard extends HTMLElement {
         if (entry.device_id === own.device_id && entry.platform === own.platform && TTD_SC_ROLES[entry.translation_key]) map[entry.translation_key] = entry.entity_id;
       }
     }
-    if (!Object.keys(map).length) {
-      // No entity registry (or an older frontend): derive the siblings from the English entity id suffixes.
+    const registered = Object.keys(map).length;
+    {
+      // No entity registry (or an older frontend), or an integration that only names some of them: derive the missing
+      // roles from the English entity id suffixes (with a registry only those that exist).
       const object = anchor.split(".")[1] || "";
       const suffix = Object.values(TTD_SC_ROLES).map((pattern) => pattern.split("._")[1]).find((end) => object.endsWith(`_${end}`));
       const prefix = suffix ? object.slice(0, -suffix.length - 1) : object;
       for (const [role, pattern] of Object.entries(TTD_SC_ROLES)) {
         const [domain, end] = pattern.split("._");
-        map[role] = `${domain}.${prefix}_${end}`;
+        const id = `${domain}.${prefix}_${end}`;
+        if (!map[role] && (!registered || this._hass?.states?.[id])) map[role] = id;
       }
     }
     this._scMap = map;
@@ -1880,7 +1885,12 @@ class ThTeslaDashboardCard extends HTMLElement {
 
   _sc(role) {
     const id = this._scIds()[role];
-    return id ? this._hass?.states?.[id] : undefined;
+    const obj = id ? this._hass?.states?.[id] : undefined;
+    if (!obj || (role !== "charge_mode" && role !== "default_charge_mode")) return obj;
+    // "pause" (EV Ledger's web app) and "off" (Home Assistant) are both Stop; _scCall sends the word the select takes.
+    const options = obj.attributes?.options;
+    if (obj.state !== "pause" && !options?.includes?.("pause")) return obj;
+    return { ...obj, state: evMode(obj.state), attributes: { ...obj.attributes, options: options && [...new Set(options.map(evMode))] } };
   }
 
   /** EV Ledger 0.17's estimated battery level (moved forward between late car readings): { value, age } or null. */
@@ -1912,7 +1922,7 @@ class ThTeslaDashboardCard extends HTMLElement {
     if (!dlg || !body) return;
     const q = ttdHoldAsk(hold, this._holdQ.option);
     const tone = hold.mode === "now" ? "var(--tdc-amber)" : "var(--tdc-red)";
-    body.innerHTML = `<span class="hold-i" style="--hc:${tone}">${ttdIcon(hold.mode === "now" ? "mdi:lightning-bolt" : "mdi:pause")}</span>
+    body.innerHTML = `<span class="hold-i" style="--hc:${tone}">${ttdIcon(hold.mode === "now" ? "mdi:lightning-bolt" : "mdi:stop")}</span>
       <p class="why">${ttdEsc(q.why)}</p><h3 id="hold-q" tabindex="-1">${ttdEsc(q.ask)}</h3>${q.note ? `<p class="nt">${ttdEsc(q.note)}</p>` : ""}
       <div class="bt"><button type="button" class="btn go" data-holdans="yes">${ttdEsc(q.yes)}</button><button type="button" class="btn no" data-holdans="no">${ttdEsc(q.no)}</button></div>`;
     if (!dlg.open) {
@@ -1939,7 +1949,10 @@ class ThTeslaDashboardCard extends HTMLElement {
 
   _scCall(role, domain, service, data = {}) {
     const id = this._scIds()[role];
-    if (id && this._hass?.states?.[id]) this._call(domain, service, { entity_id: id, ...data });
+    const state = id ? this._hass?.states?.[id] : undefined;
+    if (!state) return;
+    if (data.option != null && (role === "charge_mode" || role === "default_charge_mode")) data = { ...data, option: evOption(data.option, state.attributes?.options) };
+    this._call(domain, service, { entity_id: id, ...data });
   }
 
   _targetSoc() {
@@ -2043,7 +2056,7 @@ class ThTeslaDashboardCard extends HTMLElement {
     const finish = finishRaw == null ? TTD_DASH : ttdIsClock(finishRaw) ? ttdClock(finishRaw) : ttdToDate(finishRaw) ? f.time(finishRaw) : finishRaw;
     const start = this._control("start_charge");
     const stop = this._control("stop_charge");
-    // Without own start/stop controls the buttons switch the EV Smart Charge plan: "Lad nu", or "Pause".
+    // Without own start/stop controls the buttons switch the EV Smart Charge plan: "Lad nu", or "Stop".
     const scMode = this._cfg.smart_charge && ttdHasValue(this._sc("charge_mode")) ? this._sc("charge_mode") : null;
     const scheduled = montaKey === "busy-scheduled";
     const estimate = this._num("charging_price_estimate");
@@ -2071,7 +2084,7 @@ class ThTeslaDashboardCard extends HTMLElement {
       targetPercent: target == null ? null : ttdClamp(target, 0, 100),
       power: this._value("charger_power", 1), rate: rateText, finish, remaining,
       // The charger line says where in the plan it is ("Pause til 02:30 (periode 3 af 5)"); the plan box has the rest.
-      monta: montaLabel ?? (mode ? (planTl?.status ? planTl.status.split(" · ")[0] : this._chargerText(mode)) : TTD_DASH),
+      monta: montaLabel ?? (mode ? (planTl?.status && !planTl.said ? planTl.status.split(" · ")[0] : this._chargerText(mode)) : TTD_DASH),
       plan: planTl,
       startLabel: planTl?.goal != null ? `Lad nu til ${f.number(planTl.goal, 0)} %` : "Lad nu",
       montaTone: montaKey ? TTD_MONTA_TONES[montaKey] || "muted" : { connected_charging: "ok", connected_requesting: "info", connected_finished: "info" }[mode] || "muted",
@@ -2098,7 +2111,7 @@ class ThTeslaDashboardCard extends HTMLElement {
     const mode = this._sc("charge_mode")?.state;
     const now = ttdToNumber(alternatives.now?.cost);
     const clock = (role) => (ttdIsClock(this._sc(role)?.state) ? ttdClock(this._sc(role).state) : null);
-    const items = [["now", "Lad nu"], ["smart", "Billigst"], ["fixed", "Fast tid"]].map(([key, name]) => {
+    const items = [["now", "Lad nu"], ["smart", "Smart"], ["fixed", "Fast tid"]].map(([key, name]) => {
       let label = name;
       const plan = alternatives[key] || {};
       const cost = ttdToNumber(plan.cost);
@@ -2428,7 +2441,7 @@ class ThTeslaDashboardCard extends HTMLElement {
           : a.active ? `Lader nu og holder ${target}`
           : { not_plugged_in: "Kun når bilen er sat til laderen", climate_off: `Holder ${target}, når klimaet kører`,
             too_expensive: `Venter: strømmen koster ${kr(a.price_now)} (højst ${kr(a.price_limit)})`,
-            at_target: `Batteriet er på målet (${target})`, paused: "Ladeplanen står på pause",
+            at_target: `Batteriet er på målet (${target})`, paused: "Ladningen er stoppet",
             no_price: "Venter på elprisen", no_battery_level: "Venter på bilens batteriniveau" }[a.reason] || "";
         const holdSub = pop.querySelector('[data-qcp="holdsub"]');
         if (holdSub && holdSub.textContent !== why) holdSub.textContent = why;
@@ -2795,11 +2808,13 @@ class ThTeslaDashboardCard extends HTMLElement {
       dear: (p) => !waiting && a.limit_ask === true && Number.isFinite(limitPrice) && p.price > limitPrice + 1e-6,
     }) : "";
     const status_ = charge ? ctlStatus(parts, { now, charging: status.charging }) : "";
+    const said = evStatusText(this._sc("charge_status"));
     const wait = waiting ? ` · venter med ${f.number(above, 1)} kWh${laterAt ? ` til ${f.dayTime(laterAt)}` : ""}` : "";
     return {
       title: `Ladeplan · ${ttdScLabel(mode)}`,
-      status: status_ || (mode === "off" ? "På pause – planen er stoppet" : ""),
-      line: charge ? `${ctlLine(parts, now)}${wait}` : "",
+      said: !!said,
+      status: said || (mode === "off" ? "Stoppet – planen venter" : status_),
+      line: charge && !said ? `${ctlLine(parts, now)}${wait}` : "",
       track, acts, goal, end: charge ? ctlSummary(parts).end : NaN, hold: hold ? { line: ttdHoldLine(hold), mode: hold.mode } : null,
       // Waiting with the dear rest, tonight's level is what the plan aims for.
       aim: waiting && a.limit_soc != null && Number(a.limit_soc) > (soc ?? 0) ? Number(a.limit_soc) : null,
@@ -2811,7 +2826,7 @@ class ThTeslaDashboardCard extends HTMLElement {
   _chargerText(mode) {
     const plan = this._cfg.smart_charge ? this._sc("charge_status")?.state : null;
     if (["connected_finished", "connected_requesting"].includes(mode) && plan) {
-      const waiting = { waiting: "Venter på planen", starting: "Starter", awaiting_confirmation: "Venter på bekræftelse", paused: "På pause", done: "Færdig – mål nået" }[plan];
+      const waiting = { waiting: "Venter på planen", starting: "Starter", awaiting_confirmation: "Venter på bekræftelse", paused: "Stoppet", done: "Færdig – mål nået" }[plan];
       if (waiting) return waiting;
     }
     return TTD_TEXT.mode[mode] ?? ttdHumanize(mode);
@@ -2989,8 +3004,8 @@ class ThTeslaDashboardCard extends HTMLElement {
       const def = this._sc("default_charge_mode")?.state || "smart";
       sub.push(def === "now" ? "Lader nu til målet" : `Lader nu til målet, derefter ${ttdScLabel(def).toLowerCase()}`);
     }
-    else if (mode === "off") sub.push("Laderen holdes på pause");
-    else if (mode === "manual") sub.push("Laderen styres ikke");
+    else if (mode === "off") sub.push("Ladningen er stoppet");
+    else if (mode === "manual") sub.push("Du styrer selv laderen");
     else if (deadline) sub.push(`Klar ${f.dayTime(trip && trip < deadline ? trip : deadline)}`);
     if (target != null && mode !== "now" && mode !== "off") sub.push(`mål ${f.number(target, 0)} %`);
     const time = (role) => {
@@ -3031,11 +3046,11 @@ class ThTeslaDashboardCard extends HTMLElement {
       } else if (option.role === "wait_cheaper_day" && !waiting) {
         notes.push(option.attrs.daily_use_kwh == null ? "Venter på mindst en uges ture for at kende dagligt forbrug" : `Ingen billigere dag lige nu · forbrug ca. ${f.number(Number(option.attrs.daily_use_kwh), 1)} kWh/dag`);
       } else if (option.role === "prefer_green" && !option.attrs.price_area) notes.push("Grøn strøm: CO₂-prognosen findes kun for Danmark");
-      else if (option.role === "manual_hold") notes.push("Lad nu og Pause gælder, til bilen tages fra. Vælger du selv en anden plan, slutter det med det samme");
+      else if (option.role === "manual_hold") notes.push("Lad nu og Stop gælder, til bilen tages fra. Vælger du selv en anden plan, slutter det med det samme");
       else if (option.role === "quiet_night" && option.attrs.from && option.attrs.until) notes.push(`Ladestart, færdig og planbeskeder kommer uden lyd ${option.attrs.from}–${option.attrs.until}${option.attrs.silent_now ? " (lydløs nu)" : ""}`);
     }
     return {
-      badge: { text: label, tone }, sub: sub.join(" · ") || TTD_DASH,
+      badge: { text: label, tone }, sub: evStatusText(status) || sub.join(" · ") || TTD_DASH,
       hold: (() => { const h = ttdHoldInfo(status?.attributes); return h ? { line: ttdHoldLine(h), mode: h.mode } : null; })(),
       mode, modes: Array.isArray(modeObj?.attributes?.options) ? modeObj.attributes.options.map(String) : TTD_SC_MODES.map(([key]) => key),
       segments, marks, chart, late,
@@ -3129,7 +3144,7 @@ class ThTeslaDashboardCard extends HTMLElement {
         const value = obj.state;
         const label = ttdScLabel(value);
         let summary = label;
-        if (mode === "manual" && value !== "manual") summary = `${label} · Manuel er valgt, indtil du skifter`;
+        if (mode === "manual" && value !== "manual") summary = `${label} · Styr selv er valgt, indtil du skifter`;
         else if (mode && mode !== value) summary = `${label} · går tilbage hertil efter ${ttdScLabel(mode)}`;
         const options = Array.isArray(obj.attributes?.options) ? obj.attributes.options.map(String) : TTD_SC_DEFAULTS;
         return { mode: value, label, summary, options };
@@ -4240,7 +4255,7 @@ class ThTeslaDashboardCard extends HTMLElement {
       if (active !== r.scLimitInput && r.scLimitInput.value !== sc.limit.value) r.scLimitInput.value = sc.limit.value;
       this._t("scLimitUnit", sc.limit.unit);
       this._t("scLimitPre", sc.limit.saving ? "spar mindst" : "maks.");
-      if (r.scLimitInput) { r.scLimitInput.step = sc.limit.saving ? "1" : "0.05"; r.scLimitInput.setAttribute("aria-label", sc.limit.saving ? "Spørg når det sparer mindst" : "Maks. pris i Billigst"); }
+      if (r.scLimitInput) { r.scLimitInput.step = sc.limit.saving ? "1" : "0.05"; r.scLimitInput.setAttribute("aria-label", sc.limit.saving ? "Spørg når det sparer mindst" : "Maks. pris i Smart"); }
       this._hide("scMax", !sc.limit.max);
       if (sc.limit.max) {
         if (active !== r.scMaxInput && r.scMaxInput.value !== sc.limit.max.value) r.scMaxInput.value = sc.limit.max.value;
@@ -5139,7 +5154,7 @@ class ThTeslaDashboardCard extends HTMLElement {
     if (!control && (name === "start_charge" || name === "stop_charge") && this._cfg.smart_charge) {
       const id = this._scIds().charge_mode;
       const stateObj = id ? this._hass?.states?.[id] : undefined;
-      if (stateObj && stateObj.state !== "unavailable") control = { id, stateObj, domain: "select", option: name === "start_charge" ? "now" : "off" };
+      if (stateObj && stateObj.state !== "unavailable") control = { id, stateObj, domain: "select", option: name === "start_charge" ? "now" : evOption("off", stateObj.attributes?.options) };
     }
     if (!control || this._busy(name, control)) return;
     // EV Ledger 0.17: Lad nu / Pause on the plan's select during a hold asks in the big popup instead of the second tap.

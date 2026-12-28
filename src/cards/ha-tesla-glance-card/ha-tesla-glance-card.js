@@ -11,7 +11,7 @@ import { CTL_CSS, ctlBattery, ctlParts, ctlTips, ctlTrack } from "../../shared/c
 import { openChargeSheet, sheetConfig } from "../../shared/ev-charge-sheet.js";
 import { animOn, countText, EASE, onEnter, popIn, reveal, waveDelay } from "../../shared/entry-anim.js";
 
-const VERSION = "0.8.7";
+const VERSION = "0.8.8";
 
 const DEAD = new Set(["unavailable", "unknown", "none", ""]);
 const CHARGING = new Set(["charging", "on", "true", "starting"]);
@@ -433,7 +433,7 @@ class HATeslaGlanceCard extends HTMLElement {
       ask: pa.limit_ask == null ? true : pa.limit_ask === true, saving: Number(pa.limit_saving),
       cheaper: (Array.isArray(pa.limit_cheaper) ? pa.limit_cheaper : []).map((w) => ({ ...w, t: Date.parse(w.start) })).filter((w) => Number.isFinite(w.t)),
       slots: (Array.isArray(pa.prices) ? pa.prices : []).map((x) => ({ t: Date.parse(x?.t), p: Number(x?.p) })).filter((x) => Number.isFinite(x.t) && Number.isFinite(x.p)), minutes: Number(pa.slot_minutes) || 15 } : null;
-    if (!(plugged && mode && !["off", "manual"].includes(mode) && (blocks.length || (limit && above >= 0.5)))) return null;
+    if (!(plugged && mode && !["off", "pause", "manual"].includes(mode) && (blocks.length || (limit && above >= 0.5)))) return null;
     const n = (id) => { const v = Number.parseFloat(st(id)); return Number.isFinite(v) ? v : NaN; };
     const kwh = Number.isFinite(n(c.energy)) ? n(c.energy) : blocks.reduce((a, b) => a + (b.kwh || 0), 0);
     const cost = Number.isFinite(n(c.cost)) ? n(c.cost) : blocks.reduce((a, b) => a + (b.cost || 0), 0);
@@ -445,7 +445,7 @@ class HATeslaGlanceCard extends HTMLElement {
   }
   // Plan and charging overlays, v2 (Claude AI, 2026-10-13; user: "arbejd videre på ladeplan og ladning så det bliver endnu federe").
   _planHtml(p) {
-    const MODE = { smart: "Smart", fixed: "Fast tid", now: "Lad nu", price_cap: "Prisloft" };
+    const MODE = { smart: "Smart", fixed: "Fast tid", now: "Lad nu", price_cap: "Lad kun under pris" };
     const hm = (t) => new Date(t).toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
     const now = Date.now(); const soc = Number.isFinite(p.soc) ? p.soc : 0; const tg = Number.isFinite(p.target) ? p.target : 100;
     const first = p.blocks[0]; const avg = p.kwh ? p.cost / p.kwh : NaN; const running = !!first && first.t <= now;

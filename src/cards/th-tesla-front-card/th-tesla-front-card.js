@@ -27,9 +27,10 @@
 import { openChargeSheet, sheetConfig, sheetHoldAsk, sheetHoldInfo, sheetHoldLine, sheetIds, sheetLimit, sheetModeLabel, sheetSaving, sheetWhen, SHEET_ARM_MS } from "../../shared/ev-charge-sheet.js";
 import { animOn, EASE, onEnter, paint, popIn, reveal, waveDelay } from "../../shared/entry-anim.js";
 import { rsEpoch, rsNext } from "../../shared/ready-schedule.js";
+import { evErrorText, evMode, evOption, evStatusText } from "../../shared/ev-words.js";
 
 const TF_TAG = "th-tesla-front-card";
-const TF_VERSION = "0.1.0";
+const TF_VERSION = "0.2.0";
 const TF_PENDING_MS = 8000;
 const TF_HOLD_MS = 550;
 const H = 3600000;
@@ -212,7 +213,7 @@ export function tfModel(hass, cfg, now = Date.now()) {
   const ids = cfg.ids || {};
   const statusObj = S(ids.status); const sa = statusObj?.attributes || {};
   const status = V(ids.status);
-  const mode = V(ids.mode);
+  const mode = evMode(V(ids.mode));
   const modeAttrs = S(ids.mode)?.attributes || {};
   // EV Ledger's level whenever it has one (the car's reading while fresh, moved forward while charging), the range scaled
   // to it. A CSS dash pattern on the arc for "anslået" used to replace the arc's length: the ring looked full (Claude AI).
@@ -243,7 +244,7 @@ export function tfModel(hass, cfg, now = Date.now()) {
   if (!Number.isFinite(target)) target = Number.isFinite(num(cfg.target_soc)) ? num(cfg.target_soc) : N(cfg.target_soc);
   const hold = sheetHoldInfo(sa);
   const atHome = home && plugged;
-  const limit = atHome ? sheetLimit(pa, { soc, mode, wait: V(ids.wait), limit: V(ids.limit), now }) : null;
+  const limit = atHome && mode !== "off" && mode !== "manual" ? sheetLimit(pa, { soc, mode, wait: V(ids.wait), limit: V(ids.limit), now }) : null;
   const aim = limit?.waiting && Number.isFinite(limit.reach) && limit.reach > soc ? limit.reach : target;
   const ownNow = mode === "now" || hold?.mode === "now";
   const saving = !atHome || (charging && !ownNow) ? null
@@ -268,9 +269,9 @@ export function tfModel(hass, cfg, now = Date.now()) {
   else if (mode === "off" || status === "paused") state = "paused";
   else if (status === "done" || (!blocks.length && !limit && Number.isFinite(soc) && Number.isFinite(target) && soc >= target - 0.5)) state = "done";
   else state = "waiting";
-  const followTo = hold?.back || (modeAttrs.default_mode && !["now", "off"].includes(modeAttrs.default_mode) ? modeAttrs.default_mode : "") || "smart";
+  const followTo = hold?.back || (modeAttrs.default_mode && !["now", "off", "pause"].includes(modeAttrs.default_mode) ? modeAttrs.default_mode : "") || "smart";
   return {
-    state, status, mode, hold, home, plugged, charging, driving, gear, soc, est, range, rangeUnit: S(cfg.range)?.attributes?.unit_of_measurement || "km",
+    said: evStatusText(statusObj), state, status, mode, hold, home, plugged, charging, driving, gear, soc, est, range, rangeUnit: S(cfg.range)?.attributes?.unit_of_measurement || "km",
     kw, added, target, aim, limit, saving, blocks, prices, minutes, priceLimit: num(pa.price_limit), cost: N(ids.cost), energy: N(ids.energy),
     next: blocks.find((b) => b.t > now) || null, running: blocks.find((b) => b.t <= now && b.e > now) || null, finishT, readyT,
     readyKind: tripFirst ? "Afgang" : "Klar", goal, placeName, followTo, hasPlan: !!ids.mode && !!S(ids.mode),
@@ -408,12 +409,12 @@ export function tfTexts(m, now = Date.now()) {
       const asks = m.status === "awaiting_confirmation"; const manual = m.mode === "manual";
       const title = asks ? "Planen venter på dig" : manual ? "Du styrer laderen selv" : m.next ? `Lader om ${tfDuration(m.next.t - now)}` : m.limit?.waiting ? "Venter med resten" : "Venter på planen";
       const n = m.blocks.length; const until = Number.isFinite(m.finishT) ? `til ${hm(m.finishT)}` : "";
-      o = { chip: asks ? "Venter på dig" : manual ? "Manuel" : "Venter på billig strøm", tone: asks ? "warn" : "info", title, sub: line(toAim, range, goalNote, m.next && m.cost > 0 ? `ca. ${fmt(m.cost)} kr` : ""),
+      o = { chip: asks ? "Venter på dig" : manual ? "Styr selv" : "Venter på billig strøm", tone: asks ? "warn" : "info", title, sub: line(toAim, range, goalNote, m.next && m.cost > 0 ? `ca. ${fmt(m.cost)} kr` : ""),
         time: (m.next && time("Starter", m.next.t, line(tfDay(m.next.t, now), n > 1 ? `${n} perioder` : until))) || ready };
       break;
     }
     case "paused":
-      o = { chip: "På pause", tone: "warn", title: "Ladningen holder pause", sub: m.hold ? sheetHoldLine(m.hold) : line(range, m.next ? `planen ville starte ${sheetWhen(m.next.t, now)}` : "tryk Lad nu for at starte"),
+      o = { chip: "Stoppet", tone: "warn", title: "Ladningen er stoppet", sub: m.hold ? sheetHoldLine(m.hold) : line(range, m.next ? `planen ville starte ${sheetWhen(m.next.t, now)}` : "tryk Lad nu for at starte"),
         time: (m.next && time("Plan", m.next.t)) || ready };
       break;
     case "done":
@@ -444,11 +445,15 @@ export function tfTexts(m, now = Date.now()) {
       o = { chip: "Ude", tone: "idle", title: m.placeName && m.placeName !== "Ude" ? m.placeName : "Parkeret ude", sub: line(range, seen), time: warm || outside };
   }
   if (Number.isFinite(m.soc) && m.soc < 20 && !["charging", "away_charging"].includes(m.state)) o.tone = "crit";
+  // The server's own sentence replaces the card's (driving and charging away keep their facts).
+  if (m.said && ["charging", "waiting", "paused", "done", "unplugged"].includes(m.state)) o.sub = m.said;
   return o;
 }
 
 /** The line under the timeline (one sentence, the most useful first) and its tone. */
 export function tfInfo(m) {
+  // The sentence already says what happens if the car is plugged in.
+  if (m.state === "unplugged" && m.said) return null;
   if (m.state === "unplugged") {
     // The plan's energy and cost are only what would happen if the car is plugged in: say that, not "x kWh i nat".
     if (m.next) return { tone: "warn", icon: "mdi:power-plug-off-outline", text: tfIfPlugged(m) };
@@ -459,7 +464,7 @@ export function tfInfo(m) {
     const kwh = `${fmt(m.limit.above, m.limit.above < 10 ? 1 : 0)} kWh`; const save = Number.isFinite(m.limit.saving) && m.limit.saving >= 1 ? ` · spar ca. ${fmt(m.limit.saving)} kr` : "";
     return { tone: "warn", icon: "mdi:timer-sand", text: m.limit.waiting ? `Venter med ${kwh} til ${m.limit.when}${save}` : `Vent med de sidste ${kwh}?${save}`, full: m.limit.text, sheet: true };
   }
-  if (m.hold) return { tone: "info", icon: m.hold.mode === "now" ? "mdi:lightning-bolt" : "mdi:pause", text: m.hold.unplug ? `${m.hold.label}, til bilen tages fra` : `${m.hold.label} er valgt af dig`, full: sheetHoldLine(m.hold), sheet: true };
+  if (m.hold) return { tone: "info", icon: m.hold.mode === "now" ? "mdi:lightning-bolt" : "mdi:stop", text: m.hold.unplug ? `${m.hold.label}, til bilen tages fra` : `${m.hold.label} er valgt af dig`, full: sheetHoldLine(m.hold), sheet: true };
   if (m.saving) return { tone: "good", icon: "mdi:piggy-bank-outline", text: m.saving.text, sheet: true };
   if (m.state === "charging" && Number.isFinite(m.added)) return { tone: "chg", icon: "mdi:battery-charging", text: [`+${fmt(m.added, 1)} kWh ladet`, Number.isFinite(m.cost) && m.cost > 0 ? `${fmt(m.cost)} kr i planen` : ""].filter(Boolean).join(" · ") };
   if (m.blocks.length && Number.isFinite(m.energy) && m.energy > 0) return { tone: "idle", icon: "mdi:calendar-clock", text: [`${fmt(m.energy, 1)} kWh`, Number.isFinite(m.cost) && m.cost > 0 ? `ca. ${fmt(m.cost)} kr` : "", m.cost > 0 ? `snit ${fmt(m.cost / m.energy, 2)} kr/kWh` : ""].filter(Boolean).join(" · ") };
@@ -536,7 +541,7 @@ export function tfTimeline(m, now = Date.now()) {
 const ICON = {
   now: "mdi:lightning-bolt", off: "mdi:stop", follow: "mdi:calendar-sync", plan: "mdi:tune-variant",
 };
-const LABEL = { now: "Lad nu", off: "Stop", follow: "Følg planen", plan: "Plan" };
+const LABEL = { now: "Lad nu", off: "Stop", follow: "Smart", plan: "Plan" };
 
 const TF_CSS = `
 :host{display:block;container-type:inline-size;--tf-h:130px;
@@ -1107,12 +1112,12 @@ class ThTeslaFrontCard extends HTMLElement {
       }
       this._planSig = g.sig;
     }
-    const info = tfInfo(m);
+    const info = tfInfo(m) || (this._err ? { tone: "warn", icon: "mdi:alert-circle-outline", text: "" } : null);
     r.info.hidden = !info;
     if (info) {
       this._attr(r.info, "data-tone", info.tone); this._attr(r.info, "data-sheet", info.sheet ? "" : null);
       this._attr(r.infoI, "icon", info.icon);
-      const text = this._err ? "Det lykkedes ikke. Prøv igen." : info.text;
+      const text = this._err || info.text;
       this._set("infoT", text); r.info.title = info.full || text;
     }
     const acts = tfActions(m);
@@ -1124,7 +1129,7 @@ class ThTeslaFrontCard extends HTMLElement {
       this._attr(b, "data-armed", armed || null); this._attr(b, "data-busy", busy || null);
       const label = busy ? "Sender …" : armed ? "Tryk igen" : LABEL[k];
       const span = b.lastElementChild; if (span.textContent !== label) span.textContent = label;
-      b.title = k === "follow" ? `Følg planen (${sheetModeLabel(option)})` : k === "plan" ? "Åbn ladeplanen" : label;
+      b.title = k === "follow" ? `${sheetModeLabel(option)}: følg planen` : k === "plan" ? "Åbn ladeplanen" : label;
     }
   }
 
@@ -1400,7 +1405,7 @@ class ThTeslaFrontCard extends HTMLElement {
     if (key === "plan") { this.openSheet(); return; }
     const id = this._cfg.ids?.mode; const option = this._option(key);
     if (!id || !option || this._busy) return;
-    const cur = this._hass?.states?.[id]?.state;
+    const cur = evMode(this._hass?.states?.[id]?.state);
     if (cur === option) return;
     if (this._guard(option, () => this._select(option))) return;
     if (this._armed !== key) { this._arm(key); return; }
@@ -1423,8 +1428,8 @@ class ThTeslaFrontCard extends HTMLElement {
     this._busyTimer = setTimeout(() => { this._busy = null; this._update(); }, TF_PENDING_MS);
     this._update();
     let p;
-    try { p = Promise.resolve(this._hass?.callService?.("select", "select_option", { entity_id: this._cfg.ids.mode, option })); } catch (err) { p = Promise.reject(err); }
-    return p.catch(() => { clearTimeout(this._busyTimer); this._busy = null; this._err = true; this._update(); });
+    try { p = Promise.resolve(this._hass?.callService?.("select", "select_option", { entity_id: this._cfg.ids.mode, option: evOption(option, this._hass?.states?.[this._cfg.ids.mode]?.attributes?.options) })); } catch (err) { p = Promise.reject(err); }
+    return p.catch((err) => { clearTimeout(this._busyTimer); this._busy = null; this._err = evErrorText(err); this._update(); });
   }
 
   /** During an EV Ledger hold another plan asks first (the sheet's words). True when it asked. */

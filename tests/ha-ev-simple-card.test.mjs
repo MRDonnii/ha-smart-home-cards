@@ -3,7 +3,9 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 
 const filename = new URL("../src/cards/ha-ev-simple-card/ha-ev-simple-card.js", import.meta.url);
-const source = (await readFile(filename, "utf8")).replace(/^export /gm, "").replace(/^import .*$/gm, "const onEnter = () => ({ armed: false, poke() {}, dispose() {} }), paint = () => {};");
+const words = await readFile(new URL("../src/shared/ev-words.js", import.meta.url), "utf8");
+const card = (await readFile(filename, "utf8")).replace(/^import .*$/gm, "");
+const source = `const onEnter = () => ({ armed: false, poke() {}, dispose() {} }), paint = () => {};\n${words}\n${card}`.replace(/^export /gm, "");
 const registry = new Map();
 class HTMLElement {
   attachShadow() { this.shadowRoot = { innerHTML: "", addEventListener() {} }; }
@@ -61,9 +63,27 @@ st = base(); st["select.m"] = s("off"); assert.equal(info(st).text, "Sat til –
 let m = make(base());
 assert.match(m.html(), /data-mode="smart"/); assert.match(m.html(), /data-mode="now"/); assert.match(m.html(), /data-mode="off"/);
 assert.match(m.html(), /class="b smart on"/, "active mode highlighted");
+// A refused choice: the error is shown, no confirmation, and the lit button stays where the select is.
+{
+  const f = make(base());
+  f.card.hass = { states: base(), callService: () => Promise.reject({ message: "Vent lidt" }) };
+  await f.card._pickMode("off");
+  assert.match(f.html(), /Det lykkedes ikke: Vent lidt/);
+  assert.ok(!f.html().includes("✓ Valgt"));
+  assert.match(f.html(), /class="b smart on"/);
+  // "pause" is Stop, and a select that only offers "pause" gets that word.
+  const p = make({ ...base(), "select.m": s("smart", { options: ["smart", "now", "pause"] }) });
+  p.card._pickMode("off");
+  assert.equal(p.calls[0][2].option, "pause");
+  assert.match(make({ ...base(), "select.m": s("pause") }).html(), /class="b stop on"/);
+  assert.match(make({ ...base(), "sensor.cs": s("waiting_cheap", { status_text: "Venter på billig strøm. Lader kl. 01:00." }) }).html(), /Venter på billig strøm\. Lader kl\. 01:00\./);
+}
 for (const o of ["smart", "now", "off"]) {
-  m = make(base()); m.card._pickMode(o);
+  m = make(base()); const sent = m.card._pickMode(o);
   assert.equal(JSON.stringify(m.calls), JSON.stringify([["select", "select_option", { entity_id: "select.m", option: o }]]));
+  assert.ok(!m.html().includes("✓ Valgt"), "nothing is confirmed before Home Assistant answers");
+  await sent;
+  m.card.hass = { states: { ...base(), "select.m": s(o) }, callService: () => Promise.resolve() };
   assert.match(m.html(), /✓ Valgt/);
 }
 
@@ -161,7 +181,9 @@ assert.match(m.html(), /Hvem styrer laderen\?/); assert.match(m.html(), /data-ct
 m.card._pickControl("ev"); assert.equal(m.calls.length, 0, "already on");
 m.card._pickControl("app");
 assert.equal(JSON.stringify(m.calls), JSON.stringify([["select", "select_option", { entity_id: "select.m", option: "manual" }]]));
-assert.match(m.html(), /EV Ledger er slået fra/, "banner at once");
+assert.doesNotMatch(m.html(), /EV Ledger er slået fra/, "not before the select says so");
+m.card.hass = { states: manualSt(), callService: () => Promise.resolve() };
+assert.match(m.html(), /EV Ledger er slået fra/);
 m = make({ ...base(), "select.m": s("smart", { options: ["smart", "now", "off"] }) });
 assert.doesNotMatch(m.html(), /Hvem styrer/, "no app choice when the select has no manual option");
 m = make(manualSt()); assert.match(m.html(), /Laderens app styrer laderen/, "plain default name");
@@ -365,8 +387,8 @@ assert.doesNotMatch(make(wk({}), { ready_by: "time.rb", week_plan: "switch.wp" }
   assert.equal(m.calls.length, 0, "nothing sent before the answer");
   let h = m.html();
   assert.match(h, /Bilen lader nu, fordi du trykkede Lad nu\./);
-  assert.match(h, /Vil du stoppe og lade EV Ledger styre efter Billigst\?/);
-  assert.match(h, /data-ask="yes">Ja, skift til Billigst</); assert.match(h, /data-ask="no">Nej, fortsæt ladningen</);
+  assert.match(h, /Vil du stoppe og lade EV Ledger styre efter Smart\?/);
+  assert.match(h, /data-ask="yes">Ja, skift til Smart</); assert.match(h, /data-ask="no">Nej, fortsæt ladningen</);
   m.card._answer(false);
   assert.equal(m.calls.length, 0, "Nej sends nothing"); assert.doesNotMatch(m.html(), /class="ask/);
   m.card._pickMode("smart"); m.card._answer(true);
@@ -382,7 +404,7 @@ assert.doesNotMatch(make(wk({}), { ready_by: "time.rb", week_plan: "switch.wp" }
   m.card._pickMode("now"); h = m.html();
   assert.match(h, /Laderen er stoppet, fordi du trykkede Stop\./); assert.match(h, /Vil du starte ladningen nu\?/);
   assert.match(h, />Ja, lad nu</); assert.match(h, />Nej, lad den være stoppet</);
-  assert.equal(context.holdAsk({ mode: "off", label: "Stop", unplug: true }, "smart", {}).ask, "Vil du lade EV Ledger styre efter Billigst i stedet?");
+  assert.equal(context.holdAsk({ mode: "off", label: "Stop", unplug: true }, "smart", {}).ask, "Vil du lade EV Ledger styre efter Smart i stedet?");
   // The sheet goes away when the hold ends by itself (the car unplugged).
   m = make(held("now")); m.card._pickMode("smart");
   const gone = base(); m.card.hass = { states: gone, callService: () => Promise.resolve() };

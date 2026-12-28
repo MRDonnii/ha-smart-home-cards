@@ -439,7 +439,7 @@ console.log("th-tesla-dashboard-card tests passed");
   assert.equal(r.charge.startVisible, true, "plugged in and waiting: Lad nu switches the plan");
   assert.match(r.charge.monta, /^Starter (?:i morgen |\S+ )?\d\d:\d\d$/, "a finished charger that waits for the plan says when it starts");
   // The plan box of the charging panel (2026-10-16): the timeline with its parts and a tooltip each, the plan in words.
-  assert.equal(r.charge.plan.title, "Ladeplan · Billigst");
+  assert.equal(r.charge.plan.title, "Ladeplan · Smart");
   assert.match(r.charge.plan.status, /^Starter (?:i morgen |\S+ )?\d\d:\d\d · færdig ca\. (?:i morgen |\S+ )?\d\d:\d\d$/);
   assert.match(r.charge.plan.line, /^1 periode · lader .* · færdig ca\. /);
   assert.match(r.charge.plan.track, /class="ctl-p ctl-wait"[^>]*data-tip="Venter /);
@@ -502,8 +502,8 @@ console.log("th-tesla-dashboard-card tests passed");
   st["select.bil_charge_mode"] = s("now", { options: ["smart", "fixed", "now", "price_cap", "off", "manual"] });
   assert.equal(model(st, scConfig).sc.def.summary, "Fast tid · går tilbage hertil efter Lad nu");
   st["select.bil_charge_mode"] = s("manual", { options: ["smart", "fixed", "now", "price_cap", "off", "manual"] });
-  assert.equal(model(st, scConfig).sc.def.summary, "Fast tid · Manuel er valgt, indtil du skifter");
-  assert.equal(model(st, scConfig).sc.confirmLabel, "Bekræft manuel");
+  assert.equal(model(st, scConfig).sc.def.summary, "Fast tid · Styr selv er valgt, indtil du skifter");
+  assert.equal(model(st, scConfig).sc.confirmLabel, "Bekræft styr selv");
 
   // Waiting for an answer on the phone.
   st = scStates();
@@ -1140,8 +1140,8 @@ console.log("th-tesla-dashboard-card tests passed");
   assert.equal(t.dlg.open, true, "the popup opens during a hold");
   assert.equal(t.calls.length, 0);
   assert.match(t.body.innerHTML, /Bilen lader nu, fordi du trykkede Lad nu\./);
-  assert.match(t.body.innerHTML, /Vil du stoppe og lade EV Ledger styre efter Billigst\?/);
-  assert.match(t.body.innerHTML, /data-holdans="yes">Ja, skift til Billigst</);
+  assert.match(t.body.innerHTML, /Vil du stoppe og lade EV Ledger styre efter Smart\?/);
+  assert.match(t.body.innerHTML, /data-holdans="yes">Ja, skift til Smart</);
   assert.match(t.body.innerHTML, /data-holdans="no">Nej, fortsæt ladningen</);
   tap(t.c, { holdans: "no" });
   assert.equal(t.dlg.open, false); assert.equal(t.calls.length, 0, "Nej sends nothing");
@@ -1155,7 +1155,7 @@ console.log("th-tesla-dashboard-card tests passed");
   t.c._onClick({ target: t.dlg }); assert.equal(t.dlg.open, false); assert.equal(t.calls.length, 0);
   // Pause through the charge panel's Stop button (the plan's select) asks too, once, without the second tap.
   t = setup(states(holdNow)); t.c._action("stop_charge");
-  assert.equal(t.dlg.open, true); assert.match(t.body.innerHTML, /Vil du sætte ladningen på pause\?/);
+  assert.equal(t.dlg.open, true); assert.match(t.body.innerHTML, /Vil du stoppe ladningen\?/);
   tap(t.c, { holdans: "yes" });
   assert.deepEqual(sent(t.calls), [["select", "select_option", { entity_id: "select.bil_charge_mode", option: "off" }]]);
   // The held plan itself needs no question.
@@ -1163,17 +1163,17 @@ console.log("th-tesla-dashboard-card tests passed");
   // Hold "off": its own words; "Følg planen" goes back to the plan the hold returns to.
   t = setup(states({ manual_hold: "off", hold_until: "unplug", hold_return_mode: "price_cap" }, "off"));
   t.c._chooseMode("smart");
-  assert.match(t.body.innerHTML, /Laderen holder pause, fordi du trykkede Pause\./);
-  assert.match(t.body.innerHTML, /Vil du lade EV Ledger styre efter Billigst i stedet\?/);
-  assert.match(t.body.innerHTML, />Nej, behold pausen</);
+  assert.match(t.body.innerHTML, /Ladningen er stoppet, fordi du trykkede Stop\./);
+  assert.match(t.body.innerHTML, /Vil du lade EV Ledger styre efter Smart i stedet\?/);
+  assert.match(t.body.innerHTML, />Nej, lad den være stoppet</);
   tap(t.c, { holdans: "no" });
   t.c._planAct("back");
-  assert.match(t.body.innerHTML, /Ja, skift til Prisloft/);
+  assert.match(t.body.innerHTML, /Ja, skift til Lad kun under pris/);
   tap(t.c, { holdans: "yes" });
   assert.deepEqual(sent(t.calls), [["select", "select_option", { entity_id: "select.bil_charge_mode", option: "price_cap" }]]);
   // The hold line on the Smart opladning panel.
   let r = setup(states(holdNow)).c._model();
-  assert.deepEqual({ ...r.sc.hold }, { line: "Lad nu gælder, til bilen tages fra · derefter Billigst", mode: "now" });
+  assert.deepEqual({ ...r.sc.hold }, { line: "Lad nu gælder, til bilen tages fra · derefter Smart", mode: "now" });
   assert.equal(setup(states({})).c._model().sc.hold, null, "no line without a hold");
   // The estimated battery level: "ca." and "anslået" with when the car measured it.
   r = setup(states({ battery_level: 61.6, battery_level_estimated: true, battery_level_age_minutes: 14 })).c._model();
@@ -1188,9 +1188,26 @@ console.log("th-tesla-dashboard-card tests passed");
   t = setup(st);
   const opt = t.c._model().sc.options;
   assert.ok(opt.list.some((o) => o.role === "manual_hold" && o.on), "the hold switch is a smarter choice");
-  assert.match(opt.note, /Lad nu og Pause gælder, til bilen tages fra/);
-  assert.match(context.ttdTemplate(context.ttdNormalizeConfig({ name: "Bil", ev_ledger: "select.bil_charge_mode" })), /data-scoptrole="manual_hold"[^>]*>.*Lad nu\/Pause til bilen tages fra/);
+  assert.match(opt.note, /Lad nu og Stop gælder, til bilen tages fra/);
+  assert.match(context.ttdTemplate(context.ttdNormalizeConfig({ name: "Bil", ev_ledger: "select.bil_charge_mode" })), /data-scoptrole="manual_hold"[^>]*>.*Lad nu\/Stop til bilen tages fra/);
   t.c._onClick({ target: { closest: () => ({ dataset: { scoptrole: "manual_hold" } }) } });
   assert.deepEqual(sent(t.calls), [["switch", "toggle", { entity_id: "switch.bil_charge_now_stop_holds_until_the_car_is_unplugged" }]]);
 }
 console.log("th-tesla-dashboard-card smart charge tests passed");
+
+// Stop is "off" or "pause"; only the missing entity roles are filled from the id endings; status_text is shown as it is.
+{
+  const card = new (registry.get("th-tesla-dashboard-card"))();
+  card._cfg = { smart_charge: "sensor.bil_charge_status" };
+  const calls = [];
+  card._call = (domain, service, data) => calls.push(data);
+  card._hass = {
+    entities: { "sensor.bil_charge_status": { entity_id: "sensor.bil_charge_status", device_id: "d", platform: "p", translation_key: "charge_status" } },
+    states: { "sensor.bil_charge_status": { state: "paused", attributes: {} }, "select.bil_charge_mode": { state: "pause", attributes: { options: ["smart", "now", "pause"] } } },
+  };
+  assert.equal(card._scIds().charge_mode, "select.bil_charge_mode");
+  assert.equal(card._scIds().target_soc, undefined, "an entity that does not exist is not made up");
+  assert.equal(card._sc("charge_mode").state, "off");
+  card._scCall("charge_mode", "select", "select_option", { option: "off" });
+  assert.equal(calls[0].option, "pause");
+}
