@@ -19,7 +19,7 @@ import { CTL_CSS, ctlBattery, ctlLine, ctlParts, ctlStatus, ctlSummary, ctlTips,
 import { chartHover } from "../../shared/chart-hover.js";
 import { onEnter, paint } from "../../shared/entry-anim.js";
 import { collectPlans, overlay, mountTick, keepInside, legendHtml, plugId, plugOn, PLAN_CSS } from "../shared/price-plan.js";
-import { EV_MODE_NAMES, evMode, evOption, evStatusText } from "../../shared/ev-words.js";
+import { EV_MODE_NAMES, evDoubleTap, evLit, evMode, evOption, evSmartMode, evStatusText } from "../../shared/ev-words.js";
 import { rsClock, rsDateInput, rsDays, rsEpoch, rsLabel, rsNearestAt, rsNext, rsOnceAt, rsQuickDate, rsTime } from "../../shared/ready-schedule.js";
 
 const TTD_VERSION = "1.24.0";
@@ -1956,6 +1956,11 @@ class ThTeslaDashboardCard extends HTMLElement {
     const state = id ? this._hass?.states?.[id] : undefined;
     if (!state) return;
     if (data.option != null && (role === "charge_mode" || role === "default_charge_mode")) data = { ...data, option: evOption(data.option, state.attributes?.options) };
+    if (role === "charge_mode" && data.option != null) {
+      const key = `${id}:${data.option}`;
+      if (evDoubleTap(this._sent, key)) return;
+      this._sent = { key, at: Date.now() };
+    }
     this._call(domain, service, { entity_id: id, ...data });
   }
 
@@ -3056,7 +3061,7 @@ class ThTeslaDashboardCard extends HTMLElement {
     return {
       badge: { text: label, tone }, sub: evStatusText(status) || sub.join(" · ") || TTD_DASH,
       hold: (() => { const h = ttdHoldInfo(status?.attributes); return h ? { line: ttdHoldLine(h), mode: h.mode } : null; })(),
-      mode, modes: Array.isArray(modeObj?.attributes?.options) ? modeObj.attributes.options.map(String) : TTD_SC_MODES.map(([key]) => key),
+      mode, lit: evLit(mode, status), modes: Array.isArray(modeObj?.attributes?.options) ? modeObj.attributes.options.map(String) : TTD_SC_MODES.map(([key]) => key),
       segments, marks, chart, late,
       // Shared plan layer (sparetilstand etc.) over the price bars; the car itself is the green bars, never a second time.
       plans: collectPlans(this._hass, { power_save: this._cfg.power_save, planned: this._cfg.planned }).filter((p) => !p.car), win: { t0: now, t1: until },
@@ -4130,7 +4135,7 @@ class ThTeslaDashboardCard extends HTMLElement {
     if (sc.hold) { this._t("scHoldLineT", sc.hold.line); this._attrSet("scHoldLine", "data-mode", sc.hold.mode); }
     for (const button of this.shadowRoot.querySelectorAll(".sc-modes [data-scmode]")) {
       const armed = this._armed === `mode:${button.dataset.scmode}`;
-      this._attrSet(button, "aria-checked", String(button.dataset.scmode === sc.mode));
+      this._attrSet(button, "aria-checked", String(button.dataset.scmode === sc.lit));
       this._attrSet(button, "data-armed", armed);
       button.hidden = !sc.modes.includes(button.dataset.scmode);
       const label = button.querySelector("span");
@@ -5197,8 +5202,13 @@ class ThTeslaDashboardCard extends HTMLElement {
 
   /** Switching plan can start or stop the charger, so it takes a second tap within a few seconds. */
   _chooseMode(mode) {
-    if (this._sc("charge_mode")?.state === mode) { if (this._armed) this._disarm(true); return; }
-    if (this._holdGuard(mode, () => this._scCall("charge_mode", "select", "select_option", { option: mode }))) return;
+    // Smart and Lad nu are sent also when the select already says so (that press clears a stop or a failed start).
+    const modeObj = this._sc("charge_mode");
+    const status = this._sc("charge_status");
+    const chosen = modeObj?.state === mode && (mode === "off" || (mode !== "smart" && mode !== "now" && evLit(mode, status) === mode));
+    if (chosen) { if (this._armed) this._disarm(true); return; }
+    const option = mode === "smart" ? evSmartMode(modeObj, status) : mode;
+    if (this._holdGuard(option, () => this._scCall("charge_mode", "select", "select_option", { option }))) return;
     const key = `mode:${mode}`;
     if (this._cfg.confirm_mode_change && this._armed !== key) {
       this._disarm(false);
@@ -5208,7 +5218,7 @@ class ThTeslaDashboardCard extends HTMLElement {
       return;
     }
     this._disarm(true);
-    this._scCall("charge_mode", "select", "select_option", { option: mode });
+    this._scCall("charge_mode", "select", "select_option", { option });
   }
 
   /** Over the price limit: wait with the rest (only below the limit this plug-in) or charge to the target; second tap confirms. */

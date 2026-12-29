@@ -78,6 +78,13 @@ assert.match(m.html(), /class="b smart on"/, "active mode highlighted");
   assert.match(make({ ...base(), "select.m": s("pause") }).html(), /class="b stop on"/);
   assert.match(make({ ...base(), "sensor.cs": s("waiting_cheap", { status_text: "Venter på billig strøm. Lader kl. 01:00." }) }).html(), /Venter på billig strøm\. Lader kl\. 01:00\./);
 }
+// Stopped while the select says Smart: Stop is lit, and Smart is sent once even on a double tap.
+{
+  const f = make({ ...base(), "sensor.cs": s("paused") });
+  assert.match(f.html(), /class="b stop on"/);
+  f.card._pickMode("smart"); f.card._pickMode("smart");
+  assert.equal(f.calls.length, 1);
+}
 for (const o of ["smart", "now", "off"]) {
   m = make(base()); const sent = m.card._pickMode(o);
   assert.equal(JSON.stringify(m.calls), JSON.stringify([["select", "select_option", { entity_id: "select.m", option: o }]]));

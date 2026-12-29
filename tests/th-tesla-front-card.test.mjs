@@ -209,10 +209,16 @@ assert.equal(calls.length, 0);
 ({ card, calls } = make(states({ "sensor.car_charge_status": s("charging") })));
 card.press("off"); card.press("off");
 eqJ(calls, [["select", "select_option", { entity_id: "select.car_charge_mode", option: "off" }]]);
-// Lad nu when it already is Lad nu: nothing.
+// Lad nu when the select already says so (a failed start): sent, and a double tap right after is not sent again.
 ({ card, calls } = make(states({ "select.car_charge_mode": s("now") })));
 card.press("now"); card.press("now");
-assert.equal(calls.length, 0);
+await new Promise((r) => setImmediate(r));
+card.press("now"); card.press("now");
+eqJ(calls, [["select", "select_option", { entity_id: "select.car_charge_mode", option: "now" }]]);
+// Stopped elsewhere while the select says Smart: the Smart button (follow) sends it again.
+({ card, calls } = make(states({ "sensor.car_charge_status": s("paused") })));
+card.press("follow"); card.press("follow");
+eqJ(calls, [["select", "select_option", { entity_id: "select.car_charge_mode", option: "smart" }]]);
 // During EV Ledger's hold, another plan asks first: Nej sends nothing, Ja sends the plan from before.
 const held = states({ "select.car_charge_mode": s("now"), "sensor.car_charge_status": s("charging", { manual_hold: "now", hold_until: "unplug", hold_return_mode: "smart" }) });
 ({ card, calls } = make(held));

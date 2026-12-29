@@ -1171,6 +1171,11 @@ console.log("th-tesla-dashboard-card tests passed");
   assert.match(t.body.innerHTML, /Ja, skift til Lad kun under pris/);
   tap(t.c, { holdans: "yes" });
   assert.deepEqual(sent(t.calls), [["select", "select_option", { entity_id: "select.bil_charge_mode", option: "price_cap" }]]);
+  // The same choice again (stopped elsewhere, select = Smart): two taps send it, a double tap right after does not.
+  t = setup({ ...states({}, "smart"), "sensor.bil_charge_status": s("paused") });
+  assert.equal(t.c._model().sc.lit, "off", "stopped: Stop is lit, not Smart");
+  for (let i = 0; i < 4; i += 1) t.c._chooseMode("smart");
+  assert.deepEqual(sent(t.calls), [["select", "select_option", { entity_id: "select.bil_charge_mode", option: "smart" }]]);
   // The hold line on the Smart opladning panel.
   let r = setup(states(holdNow)).c._model();
   assert.deepEqual({ ...r.sc.hold }, { line: "Lad nu gælder, til bilen tages fra · derefter Smart", mode: "now" });

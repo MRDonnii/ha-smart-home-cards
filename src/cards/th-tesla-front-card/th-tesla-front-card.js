@@ -27,7 +27,7 @@
 import { openChargeSheet, sheetConfig, sheetHoldAsk, sheetHoldInfo, sheetHoldLine, sheetIds, sheetLimit, sheetModeLabel, sheetSaving, sheetWhen, SHEET_ARM_MS } from "../../shared/ev-charge-sheet.js";
 import { animOn, EASE, onEnter, paint, popIn, reveal, waveDelay } from "../../shared/entry-anim.js";
 import { rsEpoch, rsNext } from "../../shared/ready-schedule.js";
-import { evErrorText, evMode, evOption } from "../../shared/ev-words.js";
+import { evDoubleTap, evErrorText, evMode, evOption } from "../../shared/ev-words.js";
 
 const TF_TAG = "th-tesla-front-card";
 const TF_VERSION = "0.2.0";
@@ -269,7 +269,7 @@ export function tfModel(hass, cfg, now = Date.now()) {
   else if (mode === "off" || status === "paused") state = "paused";
   else if (status === "done" || (!blocks.length && !limit && Number.isFinite(soc) && Number.isFinite(target) && soc >= target - 0.5)) state = "done";
   else state = "waiting";
-  const followTo = hold?.back || (modeAttrs.default_mode && !["now", "off", "pause"].includes(modeAttrs.default_mode) ? modeAttrs.default_mode : "") || "smart";
+  const followTo = hold?.back || (modeAttrs.default_mode && !["now", "off", "pause"].includes(modeAttrs.default_mode) ? modeAttrs.default_mode : "") || (mode === "price_cap" ? "price_cap" : "smart");
   return {
     state, status, mode, hold, home, plugged, charging, driving, gear, soc, est, range, rangeUnit: S(cfg.range)?.attributes?.unit_of_measurement || "km",
     kw, added, target, aim, limit, saving, blocks, prices, minutes, priceLimit: num(pa.price_limit), cost: N(ids.cost), energy: N(ids.energy),
@@ -959,7 +959,7 @@ class ThTeslaFrontCard extends HTMLElement {
     this.toggleAttribute("calm", !animOn());
     this.toggleAttribute("dark", !!this._hass.themes?.darkMode);
     // A tapped choice arrived: done waiting.
-    if (this._busy && m.mode === this._busy) { clearTimeout(this._busyTimer); this._busy = null; }
+    if (this._busy && !this._again && m.mode === this._busy) { clearTimeout(this._busyTimer); this._busy = null; }
     if (this._q && !m.hold) this._answer(false);
     const tf = r.tf;
     const prevState = tf.dataset.state;
@@ -1401,8 +1401,9 @@ class ThTeslaFrontCard extends HTMLElement {
     if (key === "plan") { this.openSheet(); return; }
     const id = this._cfg.ids?.mode; const option = this._option(key);
     if (!id || !option || this._busy) return;
-    const cur = evMode(this._hass?.states?.[id]?.state);
-    if (cur === option) return;
+    // Smart and Lad nu are sent also when the select already says so (that press clears a stop or a failed start).
+    if (option === "off" && evMode(this._hass?.states?.[id]?.state) === "off") return;
+    if (evDoubleTap(this._sent, `${id}:${evOption(option, this._hass?.states?.[id]?.attributes?.options)}`)) return;
     if (this._guard(option, () => this._select(option))) return;
     if (this._armed !== key) { this._arm(key); return; }
     this._disarm();
@@ -1419,13 +1420,22 @@ class ThTeslaFrontCard extends HTMLElement {
   _disarm() { clearTimeout(this._armTimer); this._armed = null; }
 
   _select(option) {
-    this._busy = option; this._err = false;
+    const id = this._cfg.ids.mode;
+    const send = evOption(option, this._hass?.states?.[id]?.attributes?.options);
+    if (evDoubleTap(this._sent, `${id}:${send}`)) return Promise.resolve();
+    this._sent = { key: `${id}:${send}`, at: Date.now() };
+    // The same choice again: the select will not change, so the wait ends when Home Assistant has taken the call.
+    const again = evMode(this._hass?.states?.[id]?.state) === option;
+    this._busy = option; this._again = again; this._err = false;
     clearTimeout(this._busyTimer);
     this._busyTimer = setTimeout(() => { this._busy = null; this._update(); }, TF_PENDING_MS);
     this._update();
     let p;
-    try { p = Promise.resolve(this._hass?.callService?.("select", "select_option", { entity_id: this._cfg.ids.mode, option: evOption(option, this._hass?.states?.[this._cfg.ids.mode]?.attributes?.options) })); } catch (err) { p = Promise.reject(err); }
-    return p.catch((err) => { clearTimeout(this._busyTimer); this._busy = null; this._err = evErrorText(err); this._update(); });
+    try { p = Promise.resolve(this._hass?.callService?.("select", "select_option", { entity_id: this._cfg.ids.mode, option: send })); } catch (err) { p = Promise.reject(err); }
+    return p.then(() => {
+      if (!again || this._busy !== option) return;
+      clearTimeout(this._busyTimer); this._busy = null; this._update();
+    }, (err) => { clearTimeout(this._busyTimer); this._busy = null; this._sent = null; this._err = evErrorText(err); this._update(); });
   }
 
   /** During an EV Ledger hold another plan asks first (the sheet's words). True when it asked. */

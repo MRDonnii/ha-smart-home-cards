@@ -96,10 +96,11 @@ t.card.press("now"); t.card.press("off");
 assert.equal(t.calls.length, 0);
 t.card.press("off");
 assert.equal(t.calls[0][2].option, "off");
-// The plan that runs already: nothing.
+// Lad nu when the select already says so: two taps and it is sent (that press clears a failed start).
 t = make(base({}, "now"));
-t.card.press("now"); t.card.press("now");
-assert.equal(t.calls.length, 0);
+t.card.press("now"); assert.equal(t.calls.length, 0);
+t.card.press("now");
+assert.equal(t.calls[0][2].option, "now");
 // Another plan: two taps.
 t = make(base());
 t.card.choose("fixed");

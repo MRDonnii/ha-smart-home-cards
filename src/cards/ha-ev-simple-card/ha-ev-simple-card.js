@@ -8,7 +8,7 @@
 //         vindue; batteriet vises som "ca." med "anslået" når EV Ledger regner det frem mellem bilens sene målinger.
 
 import { onEnter, paint } from "../../shared/entry-anim.js";
-import { evErrorText, evMode, evOption, evStatusText } from "../../shared/ev-words.js";
+import { evDoubleTap, evErrorText, evLit, evMode, evOption, evSmartMode, evStatusText } from "../../shared/ev-words.js";
 
 const VERSION = "0.3.0";
 void VERSION;
@@ -882,7 +882,12 @@ class HAEvSimpleCard extends HTMLElement {
     this._ask = ""; this._error = "";
     this._pendingMode = option;
     this._flash = { ...this._flash, mode: false };
-    const send = evOption(option, this._st("charge_mode")?.attributes?.options);
+    // Smart sends the car's normal mode (the price limit when it is on).
+    const wanted = option === "smart" ? evSmartMode(this._st("charge_mode"), this._st("charge_status")) : option;
+    const send = evOption(wanted, this._st("charge_mode")?.attributes?.options);
+    const sent = `${this._cfg.charge_mode}:${send}`;
+    if (evDoubleTap(this._sent, sent)) { this._render(true); return; }
+    this._sent = { key: sent, at: Date.now() };
     let call;
     try { call = Promise.resolve(this._hass?.callService("select", "select_option", { entity_id: this._cfg.charge_mode, option: send })); }
     catch (err) { call = Promise.reject(err); }
@@ -893,7 +898,7 @@ class HAEvSimpleCard extends HTMLElement {
       this._flashMode = option; this._flashOn("mode"); this._render(true);
     }, (err) => {
       if (this._pendingMode !== option) return;
-      this._pendingMode = ""; this._error = evErrorText(err); this._render(true);
+      this._pendingMode = ""; this._sent = null; this._error = evErrorText(err); this._render(true);
     });
   }
 
@@ -1241,8 +1246,9 @@ class HAEvSimpleCard extends HTMLElement {
         : ["rgba(142,209,255,.26)", "rgba(183,164,255,.3)", "rgba(107,227,168,.14)"];
 
     const modeSt = this._st("charge_mode");
-    // The lit button follows the select itself, never a choice still on its way.
+    // The lit button follows the charge status and the select, never a choice still on its way.
     const cur = live(modeSt) ? evMode(String(modeSt.state)) : "";
+    const lit = cur ? evLit(cur, this._st("charge_status")) : "";
     const opts = modeSt?.attributes?.options;
     const canManual = !Array.isArray(opts) || opts.includes("manual");
     const manual = cur === "manual";
@@ -1253,7 +1259,7 @@ class HAEvSimpleCard extends HTMLElement {
     const holdShown = hold && (!this._pendingMode || this._pendingMode === hold.mode);
     const holdHtml = holdShown ? `<p class="hold" style="--c:${hold.mode === "now" ? "var(--gold)" : "var(--red)"}">${ico("lock", 20, 1.9)}<span>${esc(holdLine(hold))}</span></p>` : "";
     const modes = c.charge_mode ? `<section class="blk s-modes"><div class="bh"><div class="k">Opladning</div></div>${holdHtml}${manual ? `<p class="help top">Tryk på en knap for at lade EV Ledger styre igen</p>` : ""}<div class="modes${manual ? " dim" : ""}">${MODES.map((m) => {
-      const on = cur === m.option;
+      const on = lit === m.option;
       const sub = this._flash.mode && this._flashMode === m.option && on ? "✓ Valgt" : this._pendingMode === m.option && !on ? "Sender …" : m.hint;
       return `<button class="b ${m.key}${on ? " on" : ""}" style="--c:${m.c}" data-mode="${m.option}" aria-pressed="${on}"><span class="ic">${ico(m.icon, 24, 1.9)}</span><span class="bl">${m.label}</span><span class="s">${sub}</span></button>`;
     }).join("")}</div>${this._error ? `<p class="help" role="alert">${esc(this._error)}</p>` : ""}${who}</section>` : "";

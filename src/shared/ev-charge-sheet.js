@@ -12,7 +12,7 @@
  * the sheet is built once and updated in place (no innerHTML redraw of tapped controls: WebKit scroll jump).
  */
 
-import { EV_MODE_NAMES, evErrorText, evMode, evOption, evStatusText } from "./ev-words.js";
+import { EV_MODE_NAMES, evDoubleTap, evErrorText, evLit, evMode, evOption, evSmartMode, evStatusText } from "./ev-words.js";
 
 export const SHEET_ARM_MS = 4000;
 const SHEET_PENDING_MS = 8000;
@@ -43,7 +43,7 @@ const STATUS = {
   // EV Ledger Server's own status names (sensor.<car>_charge_status).
   not_plugged: ["Ikke sat til", "warn"], waiting_cheap: ["Venter på billig strøm", "info"], waiting_cheap_or_solar: ["Venter på sol eller billig strøm", "info"],
   waiting_solar: ["Venter på solstrøm", "info"], target_reached: ["Færdig", "ok"], user_started: ["Lader", "ok"],
-  scheduled_charging: ["Lader", "ok"], deadline_guard: ["Lader", "ok"], charging_now: ["Lader", "ok"], idle: ["Venter", "muted"],
+  scheduled_charging: ["Lader", "ok"], deadline_guard: ["Lader", "ok"], charging_now: ["Lader", "ok"],
 };
 // Statuses that mean the cable is out (EV Ledger Server 0.25.47+ "not_plugged", the older integration's "disconnected").
 const UNPLUGGED_STATUS = new Set(["not_plugged", "disconnected"]);
@@ -266,6 +266,7 @@ header{display:flex;align-items:center;gap:10px;position:relative}
 .act[data-armed]{background:color-mix(in srgb,var(--b,#fff) 34%,rgba(0,0,0,.2));border-color:var(--b,#fff)}
 .act[data-armed]::after,.mode[data-armed]::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--b,#fff);transform-origin:left;animation:drain ${SHEET_ARM_MS}ms linear forwards}
 .act[data-busy]{opacity:.7;cursor:progress}
+.act:disabled{opacity:.45;cursor:default}.act:disabled:active{transform:none}
 .save{display:flex;align-items:center;gap:8px;margin:10px 2px 0;font-size:13.5px;line-height:1.35;color:#d7f5e8}
 .save svg{flex:none;width:17px;height:17px;color:var(--ok)}
 .save[data-kind=now]{color:#fde7b0}.save[data-kind=now] svg{color:var(--warn)}
@@ -488,7 +489,9 @@ export class HaEvChargeSheet extends HTMLElement {
     const future = blocks.filter((b) => b.e > now);
     const tgtObj = this._st(ids.targetSoc);
     const trip = Date.parse(this._val(ids.trip));
-    return { status, mode, options, soc, est, target, power, charging, unplugged, next, startT, endT, finishT, cost, hold, saving, range: num(this._val(c.range)),
+    // No answer from Home Assistant's plan select: nothing can be chosen.
+    const down = !!ids.mode && (!modeObj || modeObj.state === "unavailable");
+    return { down, lit: down ? "" : evLit(mode, statusObj), status, mode, options, soc, est, target, power, charging, unplugged, next, startT, endT, finishT, cost, hold, saving, range: num(this._val(c.range)),
       said: evStatusText(statusObj), limit: unplugged || stopped || status === "disconnected" ? null : sheetLimit(pa, { soc, mode, wait: this._val(ids.wait), limit: this._val(ids.limit), now }),
       wait: this._val(ids.wait), energy: num(this._val(ids.energy)), periods: future.length, future, lastEnd: future.length ? Math.max(...future.map((b) => b.e)) : NaN,
       deadline: Date.parse(pa.deadline), goal: pa.deadline_target != null && Number.isFinite(num(pa.deadline_target)) ? num(pa.deadline_target) : target,
@@ -499,7 +502,10 @@ export class HaEvChargeSheet extends HTMLElement {
   }
 
   _texts(m, now = Date.now()) {
-    const [chip, tone] = STATUS[m.status] || (m.charging ? STATUS.charging : ["", "muted"]);
+    if (m.down) return { chip: "Ingen forbindelse", tone: "warn", big: "Ingen forbindelse", sub: "", sub2: "" };
+    // "idle" covers many things (a failed start, no answer from the charger …): the badge only says what the car does.
+    const [chip, tone] = m.status === "idle" ? (m.charging ? STATUS.charging : ["Sat i", "muted"])
+      : STATUS[m.status] || (m.charging ? STATUS.charging : ["", "muted"]);
     const aim = Number.isFinite(m.target) ? ` · til ${Math.round(m.target)} %` : "";
     const endAt = Number.isFinite(m.finishT) && m.finishT > now ? m.finishT : Number.isFinite(m.endT) && m.endT > now ? m.endT : NaN;
     const planName = m.mode && m.mode !== "now" && m.mode !== "off" ? sheetModeLabel(m.mode) : "";
@@ -537,7 +543,7 @@ export class HaEvChargeSheet extends HTMLElement {
       big = "Planen venter på dig";
       sub = "Godkend den på telefonen eller på Tesla-siden";
     } else {
-      big = chip || "Bilen er sat i";
+      big = (m.status !== "idle" && chip) || "Bilen er sat i";
       sub = aim.replace(" · ", "");
     }
     if (planName) sub2 = `Plan: ${esc(planName)}`;
@@ -640,7 +646,7 @@ export class HaEvChargeSheet extends HTMLElement {
    */
   chooseWait(on) {
     const id = this._ids?.wait;
-    if (!id || this._sending || (this._val(id) === "on") === on) return;
+    if (!id || this._sending || this._down() || (this._val(id) === "on") === on) return;
     const key = `wait:${on}`;
     if (this._armed !== key) { this._arm(key); return; }
     this._disarm();
@@ -730,20 +736,36 @@ export class HaEvChargeSheet extends HTMLElement {
 
   _emitClose() { this.dispatchEvent(new CustomEvent("tesla-popup-close", { bubbles: true, composed: true })); }
 
-  /** Smart, Lad nu ("now") or Stop ("off"): the first tap arms, the second within a few seconds sends. */
-  press(option) {
-    if (!this._ids?.mode || this._busy) return;
-    if (evMode(this._val(this._ids.mode)) === option) { if (this._armed) { this._disarm(); this._render(); } return; }
-    const send = () => this._select(option);
+  _down() { const s = this._st(this._ids?.mode); return !s || s.state === "unavailable"; }
+
+  _doubleTap(option) {
+    const id = this._ids?.mode;
+    return evDoubleTap(this._sent, `${id}:${evOption(option, this._st(id)?.attributes?.options)}`);
+  }
+
+  /**
+   * Smart, Lad nu ("now") or Stop ("off"): the first tap arms, the second within a few seconds sends. Smart and Lad nu
+   * are sent also when the select already says so (that press clears a stop or a failed start).
+   */
+  press(key) {
+    const id = this._ids?.mode;
+    if (!id || this._busy || this._down()) return;
+    if (key === "off" && evMode(this._val(id)) === "off") { if (this._armed) { this._disarm(); this._render(); } return; }
+    const option = key === "smart" ? evSmartMode(this._st(id), this._st(this._ids.status)) : key;
+    if (this._doubleTap(option)) return;
+    const send = () => this._select(option, key);
     if (this._guard(option, send)) return;
-    if (this._armed !== option) { this._arm(option); return; }
+    if (this._armed !== key) { this._arm(key); return; }
     this._disarm();
     send();
   }
 
   /** Another plan: the same two taps; during a hold the question instead. */
   choose(option) {
-    if (!this._ids?.mode || this._busy || evMode(this._val(this._ids.mode)) === option) return;
+    const id = this._ids?.mode;
+    if (!id || this._busy || this._down()) return;
+    if (evMode(this._val(id)) === option && evLit(this._val(id), this._st(this._ids.status)) === option) return;
+    if (this._doubleTap(option)) return;
     const send = () => this._select(option);
     if (this._guard(option, send)) return;
     const key = `mode:${option}`;
@@ -761,14 +783,22 @@ export class HaEvChargeSheet extends HTMLElement {
 
   _disarm() { clearTimeout(this._armTimer); this._armed = null; }
 
-  _select(option) {
-    this._busy = option; this._err = false;
+  _select(option, key = option) {
+    const send = evOption(option, this._st(this._ids.mode)?.attributes?.options);
+    const sent = `${this._ids.mode}:${send}`;
+    if (evDoubleTap(this._sent, sent)) return Promise.resolve();
+    this._sent = { key: sent, at: Date.now() };
+    // The same choice again: the select will not change, so the wait ends when Home Assistant has taken the call.
+    const again = evMode(this._val(this._ids.mode)) === option;
+    this._busy = option; this._busyKey = key; this._again = again; this._err = false;
     clearTimeout(this._pendingTimer);
     this._pendingTimer = setTimeout(() => { this._busy = null; this._render(); }, SHEET_PENDING_MS);
     this._render();
-    const send = evOption(option, this._st(this._ids.mode)?.attributes?.options);
-    return this._call("select", "select_option", { entity_id: this._ids.mode, option: send }).catch((err) => {
-      clearTimeout(this._pendingTimer); this._busy = null; this._err = evErrorText(err); this._render();
+    return this._call("select", "select_option", { entity_id: this._ids.mode, option: send }).then(() => {
+      if (!again || this._busy !== option) return;
+      clearTimeout(this._pendingTimer); this._busy = null; this._render();
+    }, (err) => {
+      clearTimeout(this._pendingTimer); this._busy = null; this._sent = null; this._err = evErrorText(err); this._render();
     });
   }
 
@@ -832,7 +862,7 @@ export class HaEvChargeSheet extends HTMLElement {
     const m = this._model(now);
     const tx = this._texts(m, now);
     // The tapped control's plan arrived: the wait is over.
-    if (this._busy && m.mode === this._busy) { clearTimeout(this._pendingTimer); this._busy = null; }
+    if (this._busy && !this._again && m.mode === this._busy) { clearTimeout(this._pendingTimer); this._busy = null; }
     if (this._sending && this._sending.done()) { clearTimeout(this._sendTimer); this._sending = null; }
     // The hold ended by itself (the car was unplugged) while its question was open: nothing left to ask.
     if (this._q && !m.hold) this._answer(false);
@@ -872,16 +902,18 @@ export class HaEvChargeSheet extends HTMLElement {
     // Lad nu / Stop.
     const actText = { smart: ["Smart", "Smart", "Tryk igen"], now: ["Lad nu", "Lader nu", "Tryk igen"], off: ["Stop", "Stoppet", "Tryk igen"] };
     // The three main buttons stand once; every other plan the server offers is a chip under "Andre valg".
-    r.smartB.hidden = !m.options.includes("smart");
+    r.smartB.hidden = !m.down && !m.options.includes("smart");
     const others = m.options.filter((o) => !["smart", "now", "off"].includes(o));
     for (const key of ["smart", "now", "off"]) {
       const btn = this.shadowRoot.querySelector(`[data-act="${key}"]`);
-      const on = m.mode === key;
+      const on = m.lit === key;
+      btn.disabled = m.down;
       const armed = this._armed === key;
       btn.setAttribute("aria-pressed", String(on));
       btn.toggleAttribute("data-armed", armed);
-      btn.toggleAttribute("data-busy", this._busy === key);
-      this._set(`${key}T`, this._busy === key ? "Sender …" : armed ? actText[key][2] : on ? actText[key][1] : actText[key][0]);
+      const busy = !!this._busy && this._busyKey === key;
+      btn.toggleAttribute("data-busy", busy);
+      this._set(`${key}T`, busy ? "Sender …" : armed ? actText[key][2] : on && (key !== "now" || m.charging) ? actText[key][1] : actText[key][0]);
     }
     // What waiting saves, next to Lad nu (hidden when Lad nu runs already, or under 2 kr).
     // (The price limit question says the same as a "wait" line, so that line gives way to it.)
@@ -898,7 +930,7 @@ export class HaEvChargeSheet extends HTMLElement {
     }
     r.modes.querySelectorAll?.("[data-mode]").forEach((btn) => {
       const o = btn.dataset.mode; const armed = this._armed === `mode:${o}`;
-      btn.setAttribute("aria-checked", String(m.mode === o));
+      btn.setAttribute("aria-checked", String(m.lit === o));
       btn.toggleAttribute("data-armed", armed);
       const label = this._busy === o ? "Sender …" : armed ? "Bekræft" : sheetModeLabel(o);
       const span = btn.querySelector("span"); if (span && span.textContent !== label) span.textContent = label;
