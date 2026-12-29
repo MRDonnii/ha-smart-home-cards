@@ -967,7 +967,7 @@ ${CTL_CSS}
 .ptl-h{display:flex;align-items:center;gap:10px;margin-bottom:10px;min-width:0}
 .ptl-bat{flex:none;display:flex}.ptl-bat .ctl-bat{width:36px;height:18px;margin-right:4px}
 .ptl-t{display:grid;min-width:0}.ptl-t b{font-size:15px;font-weight:650}
-.ptl-t small{font-size:13px;color:var(--tdc-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptl-t small{font-size:13px;color:var(--tdc-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ptl-t small[data-said]{white-space:normal;line-height:1.3}
 .ptl-line{margin:6px 0 0;font-size:12.5px;color:var(--tdc-muted)}
 .ptl-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 /* EV Ledger 0.17: Lad nu / Pause holds until the car is unplugged (line), the question before it is ended, the estimated level. */
@@ -1087,7 +1087,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .dash.charge-layout .sc-def,.dash.charge-layout .sc-opt,.dash.charge-layout .sc-top,.dash.charge-layout .charge-art{display:none!important}
 .dash.charge-layout .sc-modes{grid-template-columns:repeat(2,minmax(0,1fr))}
 .dash.charge-layout [data-scmode="price_cap"]:not([aria-checked="true"]),.dash.charge-layout [data-scmode="manual"]:not([aria-checked="true"]){display:none}
-.sc-modes button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:40px;padding:0 8px;border-radius:10px;
+.sc-modes button{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:40px;padding:0 4px;border-radius:10px;
   border:1px solid var(--tdc-line);background:var(--tdc-tile);font-size:14px;font-weight:600;white-space:nowrap}
 .sc-modes button span{overflow:hidden;text-overflow:ellipsis;white-space:normal;line-height:1.15}
 .sc-modes button ha-icon{--mdc-icon-size:18px}
@@ -3846,6 +3846,7 @@ class ThTeslaDashboardCard extends HTMLElement {
       this._t("ptlTitle", c.plan.title);
       if (r.ptlBat && r.ptlBat.dataset.sig !== c.plan.battery) { r.ptlBat.dataset.sig = c.plan.battery; r.ptlBat.innerHTML = c.plan.battery; }
       this._t("ptlStatus", c.plan.status);
+      this._attrSet("ptlStatus", "data-said", c.plan.said ? "" : null);
       this._t("ptlLine", c.plan.line);
       this._hide("ptlHold", !c.plan.hold);
       if (c.plan.hold) { this._t("ptlHoldT", c.plan.hold.line); this._attrSet("ptlHold", "data-mode", c.plan.hold.mode); }

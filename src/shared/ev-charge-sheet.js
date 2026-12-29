@@ -539,8 +539,8 @@ export class HaEvChargeSheet extends HTMLElement {
       sub = aim.replace(" · ", "");
     }
     if (planName) sub2 = `Plan: ${esc(planName)}`;
-    // The server's own sentence replaces the card's.
-    if (m.said) { big = ""; sub = m.said; }
+    // The server's own sentence replaces the card's; while charging the power stays in the big line.
+    if (m.said) { if (!m.charging) big = ""; sub = m.said; }
     return { chip: chip || (m.charging ? "Lader" : "Sat i"), tone: m.charging ? "ok" : tone, big, sub, sub2 };
   }
 
