@@ -7,7 +7,6 @@ import { roomComfort } from "../shared/comfort.js";
 import { psIds, psNow, clock as psClock, sameDay as psSameDay, moneyRound, daySummary, levelName, levelNames, levelColor, pauseWhen } from "../shared/power-save.js";
 import { openChargeSheet, sheetConfig } from "../../shared/ev-charge-sheet.js";
 import { onEnter } from "../../shared/entry-anim.js";
-import { evStatusText } from "../../shared/ev-words.js";
 import { enterStatus, enterSummary, lateSummary, redrawSummary } from "./entry.js";
 
 const AC_MODES = { off: ["Fra", "mdi:power"], heat: ["Varme", "mdi:heat-pump-outline"], cool: ["Køl", "mdi:snowflake"], heat_cool: ["Auto", "mdi:sun-snowflake-variant"], auto: ["Auto", "mdi:thermostat-auto"], dry: ["Tør", "mdi:water-percent"], fan_only: ["Blæs", "mdi:fan"] };
@@ -448,8 +447,6 @@ class HaHomeStatusCard extends HTMLElement {
     const status = this.text(ids.status, "");
     // Not plugged in: the plan is only what would happen IF it is plugged in – never "Lader kl. …" here.
     if (!(power > 0) && this.evUnplugged(item, ids, status)) return "";
-    const said = evStatusText(this.state(ids.status));
-    if (said) return said;
     const clock = (id) => {
       const date = new Date(this.text(id, ""));
       return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });

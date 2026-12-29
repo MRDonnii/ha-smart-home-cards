@@ -27,7 +27,7 @@
 import { openChargeSheet, sheetConfig, sheetHoldAsk, sheetHoldInfo, sheetHoldLine, sheetIds, sheetLimit, sheetModeLabel, sheetSaving, sheetWhen, SHEET_ARM_MS } from "../../shared/ev-charge-sheet.js";
 import { animOn, EASE, onEnter, paint, popIn, reveal, waveDelay } from "../../shared/entry-anim.js";
 import { rsEpoch, rsNext } from "../../shared/ready-schedule.js";
-import { evErrorText, evMode, evOption, evStatusText } from "../../shared/ev-words.js";
+import { evErrorText, evMode, evOption } from "../../shared/ev-words.js";
 
 const TF_TAG = "th-tesla-front-card";
 const TF_VERSION = "0.2.0";
@@ -271,7 +271,7 @@ export function tfModel(hass, cfg, now = Date.now()) {
   else state = "waiting";
   const followTo = hold?.back || (modeAttrs.default_mode && !["now", "off", "pause"].includes(modeAttrs.default_mode) ? modeAttrs.default_mode : "") || "smart";
   return {
-    said: evStatusText(statusObj), state, status, mode, hold, home, plugged, charging, driving, gear, soc, est, range, rangeUnit: S(cfg.range)?.attributes?.unit_of_measurement || "km",
+    state, status, mode, hold, home, plugged, charging, driving, gear, soc, est, range, rangeUnit: S(cfg.range)?.attributes?.unit_of_measurement || "km",
     kw, added, target, aim, limit, saving, blocks, prices, minutes, priceLimit: num(pa.price_limit), cost: N(ids.cost), energy: N(ids.energy),
     next: blocks.find((b) => b.t > now) || null, running: blocks.find((b) => b.t <= now && b.e > now) || null, finishT, readyT,
     readyKind: tripFirst ? "Afgang" : "Klar", goal, placeName, followTo, hasPlan: !!ids.mode && !!S(ids.mode),
@@ -445,15 +445,11 @@ export function tfTexts(m, now = Date.now()) {
       o = { chip: "Ude", tone: "idle", title: m.placeName && m.placeName !== "Ude" ? m.placeName : "Parkeret ude", sub: line(range, seen), time: warm || outside };
   }
   if (Number.isFinite(m.soc) && m.soc < 20 && !["charging", "away_charging"].includes(m.state)) o.tone = "crit";
-  // The server's own sentence replaces the card's (driving and charging away keep their facts).
-  if (m.said && ["charging", "waiting", "paused", "done", "unplugged"].includes(m.state)) o.sub = m.said;
   return o;
 }
 
 /** The line under the timeline (one sentence, the most useful first) and its tone. */
 export function tfInfo(m) {
-  // The sentence already says what happens if the car is plugged in.
-  if (m.state === "unplugged" && m.said) return null;
   if (m.state === "unplugged") {
     // The plan's energy and cost are only what would happen if the car is plugged in: say that, not "x kWh i nat".
     if (m.next) return { tone: "warn", icon: "mdi:power-plug-off-outline", text: tfIfPlugged(m) };

@@ -108,10 +108,10 @@ v = view(states({ "select.car_charge_mode": s("off"), "sensor.car_charge_status"
 assert.equal(v.m.state, "paused");
 eqJ([...v.acts], ["now", "follow", "plan"]);
 assert.equal(v.t.title, "Ladningen er stoppet");
-// "pause" is Stop too, and the server's sentence replaces the card's.
+// "pause" is Stop too. The front card keeps its own short line; the full sentence is in the charge sheet.
 v = view(states({ "select.car_charge_mode": s("pause"), "sensor.car_charge_status": s("paused", { status_text: "Du har stoppet ladningen." }) }));
 assert.equal(v.m.mode, "off");
-assert.equal(v.t.sub, "Du har stoppet ladningen.");
+assert.notEqual(v.t.sub, "Du har stoppet ladningen.");
 
 // --- the price limit asks: the card points to the sheet, it never answers itself ---
 v = view(states({ "sensor.car_next_charge_start": { attributes: { above_limit_kwh: 12, limit_soc: 62, limit_ask: true, limit_saving: 21, limit_cheaper: [{ start: iso(now + 50 * H), saving: 21 }] } } }));

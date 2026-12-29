@@ -16171,7 +16171,6 @@ function tfModel(hass, cfg, now = Date.now()) {
   else state2 = "waiting";
   const followTo = hold?.back || (modeAttrs.default_mode && !["now", "off", "pause"].includes(modeAttrs.default_mode) ? modeAttrs.default_mode : "") || "smart";
   return {
-    said: evStatusText(statusObj),
     state: state2,
     status,
     mode,
@@ -16443,11 +16442,9 @@ function tfTexts(m, now = Date.now()) {
       o = { chip: "Ude", tone: "idle", title: m.placeName && m.placeName !== "Ude" ? m.placeName : "Parkeret ude", sub: line(range, seen), time: warm || outside };
   }
   if (Number.isFinite(m.soc) && m.soc < 20 && !["charging", "away_charging"].includes(m.state)) o.tone = "crit";
-  if (m.said && ["charging", "waiting", "paused", "done", "unplugged"].includes(m.state)) o.sub = m.said;
   return o;
 }
 function tfInfo(m) {
-  if (m.state === "unplugged" && m.said) return null;
   if (m.state === "unplugged") {
     if (m.next) return { tone: "warn", icon: "mdi:power-plug-off-outline", text: tfIfPlugged(m) };
     if (m.cheap) return { tone: "idle", icon: "mdi:power-plug-outline", text: `S\xE6t bilen til \u2013 billigst ${sheetWhen(m.cheap.t)} til ${hm3(m.cheap.e)}` };
@@ -54586,8 +54583,6 @@ var HaHomeStatusCard = class extends HTMLElement {
     if (!ids) return "";
     const status = this.text(ids.status, "");
     if (!(power2 > 0) && this.evUnplugged(item2, ids, status)) return "";
-    const said = evStatusText(this.state(ids.status));
-    if (said) return said;
     const clock8 = (id) => {
       const date3 = new Date(this.text(id, ""));
       return Number.isNaN(date3.getTime()) ? "" : date3.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
