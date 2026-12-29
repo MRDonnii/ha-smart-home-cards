@@ -5194,7 +5194,7 @@ class ThTeslaDashboardCard extends HTMLElement {
 
   /** Switching plan can start or stop the charger, so it takes a second tap within a few seconds. */
   _chooseMode(mode) {
-    if (this._sc("charge_mode")?.state === mode) return;
+    if (this._sc("charge_mode")?.state === mode) { if (this._armed) this._disarm(true); return; }
     if (this._holdGuard(mode, () => this._scCall("charge_mode", "select", "select_option", { option: mode }))) return;
     const key = `mode:${mode}`;
     if (this._cfg.confirm_mode_change && this._armed !== key) {

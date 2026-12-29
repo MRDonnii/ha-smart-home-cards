@@ -1078,7 +1078,7 @@ function definePremium(Base) {
       };
       // EV Ledger 2.x: the three main buttons stand once, right under the car. The section below keeps the plan itself.
       const v2 = evIsV2(this._hass, cs);
-      const onTop = v2 && plugged && !!customElements.get("evledger-commute-card");
+      const onTop = v2 && !!pv.commuteCompactEl?.shadowRoot?.querySelector?.(".mode-btn");
       if (pv.dash.classList.contains("pv-onebar") !== onTop) pv.dash.classList.toggle("pv-onebar", onTop);
       for (const [key, sec] of Object.entries(pv.folds)) {
         const hidden = key === "tyres" ? !!r.tyres?.hidden : key === "map" ? !this._loc() : key === "charge" ? !(plugged || charging || hold || tripActive) : key === "commute" ? v2 : false;

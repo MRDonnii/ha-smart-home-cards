@@ -1123,7 +1123,7 @@ class ThTeslaFrontCard extends HTMLElement {
       const option = this._option(k);
       const armed = this._armed === k; const busy = !!this._busy && this._busy === option;
       this._attr(b, "data-armed", armed || null); this._attr(b, "data-busy", busy || null);
-      const label = busy ? "Sender …" : armed ? "Tryk igen" : LABEL[k];
+      const label = busy ? "Sender …" : armed ? "Tryk igen" : k === "follow" && this._option(k) !== "smart" ? "Følg planen" : LABEL[k];
       const span = b.lastElementChild; if (span.textContent !== label) span.textContent = label;
       b.title = k === "follow" ? `${sheetModeLabel(option)}: følg planen` : k === "plan" ? "Åbn ladeplanen" : label;
     }

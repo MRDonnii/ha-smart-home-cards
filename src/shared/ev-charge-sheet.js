@@ -733,7 +733,7 @@ export class HaEvChargeSheet extends HTMLElement {
   /** Smart, Lad nu ("now") or Stop ("off"): the first tap arms, the second within a few seconds sends. */
   press(option) {
     if (!this._ids?.mode || this._busy) return;
-    if (evMode(this._val(this._ids.mode)) === option) return;
+    if (evMode(this._val(this._ids.mode)) === option) { if (this._armed) { this._disarm(); this._render(); } return; }
     const send = () => this._select(option);
     if (this._guard(option, send)) return;
     if (this._armed !== option) { this._arm(option); return; }

@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.550 */
+/* MRDonnii Smart Home Cards v0.5.551 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -11923,7 +11923,10 @@ var ThTeslaDashboardCard = class extends HTMLElement {
   }
   /** Switching plan can start or stop the charger, so it takes a second tap within a few seconds. */
   _chooseMode(mode) {
-    if (this._sc("charge_mode")?.state === mode) return;
+    if (this._sc("charge_mode")?.state === mode) {
+      if (this._armed) this._disarm(true);
+      return;
+    }
     if (this._holdGuard(mode, () => this._scCall("charge_mode", "select", "select_option", { option: mode }))) return;
     const key2 = `mode:${mode}`;
     if (this._cfg.confirm_mode_change && this._armed !== key2) {
@@ -13387,7 +13390,7 @@ function definePremium(Base) {
         history: [fin(r.month) && fin(r.month) !== "\u2014" ? `${fin(r.month)} denne m\xE5ned` : null, fin(r.lcPrice) && fin(r.lcPrice) !== "\u2014" ? `seneste opladning ${fin(r.lcPrice)}` : null].filter(Boolean).join(" \xB7 ")
       };
       const v2 = evIsV2(this._hass, cs);
-      const onTop = v2 && plugged && !!customElements.get("evledger-commute-card");
+      const onTop = v2 && !!pv.commuteCompactEl?.shadowRoot?.querySelector?.(".mode-btn");
       if (pv.dash.classList.contains("pv-onebar") !== onTop) pv.dash.classList.toggle("pv-onebar", onTop);
       for (const [key2, sec] of Object.entries(pv.folds)) {
         const hidden = key2 === "tyres" ? !!r.tyres?.hidden : key2 === "map" ? !this._loc() : key2 === "charge" ? !(plugged || charging || hold || tripActive) : key2 === "commute" ? v2 : false;
@@ -14566,7 +14569,13 @@ var HaEvChargeSheet = class extends HTMLElement {
   /** Smart, Lad nu ("now") or Stop ("off"): the first tap arms, the second within a few seconds sends. */
   press(option) {
     if (!this._ids?.mode || this._busy) return;
-    if (evMode(this._val(this._ids.mode)) === option) return;
+    if (evMode(this._val(this._ids.mode)) === option) {
+      if (this._armed) {
+        this._disarm();
+        this._render();
+      }
+      return;
+    }
     const send = () => this._select(option);
     if (this._guard(option, send)) return;
     if (this._armed !== option) {
@@ -17320,7 +17329,7 @@ var ThTeslaFrontCard = class extends HTMLElement {
       const busy = !!this._busy && this._busy === option;
       this._attr(b, "data-armed", armed || null);
       this._attr(b, "data-busy", busy || null);
-      const label2 = busy ? "Sender \u2026" : armed ? "Tryk igen" : LABEL[k];
+      const label2 = busy ? "Sender \u2026" : armed ? "Tryk igen" : k === "follow" && this._option(k) !== "smart" ? "F\xF8lg planen" : LABEL[k];
       const span2 = b.lastElementChild;
       if (span2.textContent !== label2) span2.textContent = label2;
       b.title = k === "follow" ? `${sheetModeLabel(option)}: f\xF8lg planen` : k === "plan" ? "\xC5bn ladeplanen" : label2;
