@@ -128,7 +128,7 @@ const TPV_FOLDS = [
 ];
 
 const TPV_STYLES = `
-.wrap .pv-onebar .sc-modes [data-scmode="smart"],.wrap .pv-onebar .sc-modes [data-scmode="now"],.wrap .pv-onebar .sc-modes [data-scmode="off"],.wrap .pv-onebar .monta .acts{display:none}
+.wrap .pv-onebar .sc-modes [data-scmode="smart"],.wrap .pv-onebar .sc-modes [data-scmode="now"],.wrap .pv-onebar .sc-modes [data-scmode="off"]{display:none}
 .wrap .pv-onebar .sc-modes::before{content:"Andre valg";grid-column:1/-1;flex-basis:100%;font-size:12px;opacity:.7;text-align:left}
 /* ---------- one surface ---------- */
 .wrap .pv-dash{display:block;position:relative;isolation:isolate;max-width:1220px;margin-left:auto;margin-right:auto;padding:18px 24px 12px;border-radius:22px;overflow:hidden;

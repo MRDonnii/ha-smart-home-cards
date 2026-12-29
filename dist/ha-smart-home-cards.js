@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.549 */
+/* MRDonnii Smart Home Cards v0.5.550 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -7260,7 +7260,7 @@ function ttdTemplate(cfg) {
   <div class="box monta">
     <button class="monta-main" data-more="${cfg.entities.monta_state ? "monta_state" : "charger_mode"}"><i class="mdot" data-r="montaDot"></i><span><b>${e(cfg.charger_label || (cfg.entities.monta_state ? "Monta" : "Lader"))}</b><small data-r="montaState">${TTD_DASH}</small></span></button>
     <div class="monta-mode" data-r="modeBox"><small>Ladertilstand</small><button class="mode-v" data-more="charger_mode" data-r="chargerMode">${TTD_DASH}</button><select class="mode-sel" data-r="modeSelect" aria-label="Ladertilstand" hidden></select></div>
-    <div class="acts"><button type="button" class="btn go" data-action="start_charge" data-r="startBtn" hidden>Lad nu</button><button type="button" class="btn stop" data-action="stop_charge" data-r="stopBtn" hidden>Stop</button></div>
+    <div class="acts${cfg.smart_charge ? " dup" : ""}"><button type="button" class="btn go" data-action="start_charge" data-r="startBtn" hidden>Lad nu</button><button type="button" class="btn stop" data-action="stop_charge" data-r="stopBtn" hidden>Stop</button></div>
   </div>
   <div class="cmp" data-r="cmp" role="radiogroup" aria-label="Pris pr. ladeplan" hidden></div>
   <button class="foot" data-more="charging_price_estimate" data-r="estimate" hidden></button>
@@ -7632,6 +7632,8 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid var(--tdc-blue);cursor:pointer}
 input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#fff;border:4px solid var(--tdc-blue);cursor:pointer}
 /* smart charging (EV Smart Charge) */
+/* The plan buttons below say the same: Lad nu and Stop stand once. */
+.monta .acts.dup{display:none}
 .sc-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}
 /* The compact charge layout (the front page's popup while the car is plugged in) keeps what is used quickly: status,
    the four everyday plans, the plan's times and price, the target and "Klar senest" (with the one-time time). The
@@ -12431,7 +12433,7 @@ var TPV_FOLDS = [
   ["history", "mdi:chart-timeline-variant", "K\xF8rsel og \xF8konomi"]
 ];
 var TPV_STYLES = `
-.wrap .pv-onebar .sc-modes [data-scmode="smart"],.wrap .pv-onebar .sc-modes [data-scmode="now"],.wrap .pv-onebar .sc-modes [data-scmode="off"],.wrap .pv-onebar .monta .acts{display:none}
+.wrap .pv-onebar .sc-modes [data-scmode="smart"],.wrap .pv-onebar .sc-modes [data-scmode="now"],.wrap .pv-onebar .sc-modes [data-scmode="off"]{display:none}
 .wrap .pv-onebar .sc-modes::before{content:"Andre valg";grid-column:1/-1;flex-basis:100%;font-size:12px;opacity:.7;text-align:left}
 /* ---------- one surface ---------- */
 .wrap .pv-dash{display:block;position:relative;isolation:isolate;max-width:1220px;margin-left:auto;margin-right:auto;padding:18px 24px 12px;border-radius:22px;overflow:hidden;
@@ -13978,13 +13980,15 @@ header{display:flex;align-items:center;gap:10px;position:relative}
   --hc:var(--warn);background:color-mix(in srgb,var(--hc) 12%,transparent);border:1px solid color-mix(in srgb,var(--hc) 34%,transparent)}
 .hold[data-mode=off]{--hc:var(--crit)}
 .hold svg{flex:none;width:17px;height:17px;color:var(--hc)}
-.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.acts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:16px}
+.act[hidden]{display:none}
 .act{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:10px 12px;border-radius:17px;cursor:pointer;
   font:inherit;font-size:16px;font-weight:700;color:#fff;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.08);transition:transform .14s ease,background .25s,border-color .25s,box-shadow .25s}
 .act svg{flex:none;width:20px;height:20px}
 .act:active{transform:scale(.97)}
-.act[data-act=now]{--b:var(--ok);background:linear-gradient(180deg,color-mix(in srgb,var(--b) 30%,transparent),color-mix(in srgb,var(--b) 14%,transparent));border-color:color-mix(in srgb,var(--b) 45%,transparent)}
+.act[data-act=now]{--b:var(--ok)}.act[data-act=smart]{--b:var(--info,#60a5fa)}
+.act[data-act][aria-pressed=true]{background:linear-gradient(180deg,color-mix(in srgb,var(--b) 30%,transparent),color-mix(in srgb,var(--b) 14%,transparent));border-color:color-mix(in srgb,var(--b) 45%,transparent)}
 .act[data-act=off]{--b:var(--crit)}
 .act[aria-pressed=true]{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 2px color-mix(in srgb,var(--b,#fff) 55%,transparent),0 0 22px -6px var(--b,#fff);cursor:default}
 .act[aria-pressed=true]:active{transform:none}
@@ -14326,6 +14330,7 @@ var HaEvChargeSheet = class extends HTMLElement {
         <div class="lb"><button type="button" class="act" data-wait="off" aria-pressed="true"><span data-r="waitOffT">F\xF8lg planen</span></button>
           <button type="button" class="act" data-wait="on" aria-pressed="false"><span data-r="waitOnT">Vent med resten</span></button></div></div>
       <div class="acts">
+        <button type="button" class="act" data-act="smart" data-r="smartB" aria-pressed="false">${ICON.piggy}<span data-r="smartT">Smart</span></button>
         <button type="button" class="act" data-act="now" aria-pressed="false">${ICON.bolt}<span data-r="nowT">Lad nu</span></button>
         <button type="button" class="act" data-act="off" aria-pressed="false">${ICON.stop}<span data-r="offT">Stop</span></button>
       </div>
@@ -14333,18 +14338,18 @@ var HaEvChargeSheet = class extends HTMLElement {
         <button type="button" class="sb" data-saveact data-r="saveB" hidden></button></div>
       <p class="warnl" data-r="short" hidden>${ICON.alert}<span data-r="shortT"></span></p>
       <div class="gl" data-r="gl">
-        <button type="button" class="tl rv" style="--i:0" data-r="tReady" data-ready><span class="tk" data-r="readyK">Klar kl.</span><b data-r="readyV"></b><small data-r="readyS"></small><span class="go">${ICON.arrow}</span></button>
+        <button type="button" class="tl rv" style="--i:0" data-r="tReady" data-ready><span class="tk" data-r="readyK">Klar senest</span><b data-r="readyV"></b><small data-r="readyS"></small><span class="go">${ICON.arrow}</span></button>
         <div class="tl rv" style="--i:1" data-r="tNext"><span class="tk" data-r="nextK">N\xE6ste ladning</span><b data-r="nextV"></b><small data-r="nextS"></small><span class="tlb" data-r="tlb" aria-hidden="true"></span></div>
         <div class="tl rv" style="--i:2" data-r="tCost"><span class="tk" data-r="costK">Planlagt</span><b data-r="costV"></b><small data-r="costS"></small></div>
-        <div class="tl rv" style="--i:3" data-r="tTgt"><span class="tk">Ladegr\xE6nse</span><div class="st"><button type="button" data-step="-1" aria-label="Lavere ladegr\xE6nse">\u2212</button><b data-r="tgtV"></b><button type="button" data-step="1" aria-label="H\xF8jere ladegr\xE6nse">+</button></div></div>
+        <div class="tl rv" style="--i:3" data-r="tTgt"><span class="tk">M\xE5l</span><div class="st"><button type="button" data-step="-1" aria-label="Lavere m\xE5l">\u2212</button><b data-r="tgtV"></b><button type="button" data-step="1" aria-label="H\xF8jere m\xE5l">+</button></div></div>
       </div>
-      <div class="ok" data-r="tgtOk" hidden role="group" aria-label="Bekr\xE6ft ny ladegr\xE6nse"><span data-r="tgtOkT"></span><button type="button" class="no" data-tgt="undo">Fortryd</button><button type="button" class="go" data-tgt="save">Gem</button></div>
+      <div class="ok" data-r="tgtOk" hidden role="group" aria-label="Bekr\xE6ft nyt m\xE5l"><span data-r="tgtOkT"></span><button type="button" class="no" data-tgt="undo">Fortryd</button><button type="button" class="go" data-tgt="save">Gem</button></div>
       <div class="cd rv" style="--i:4" data-r="cd" hidden>${ICON.cal}<span class="cdt"><b>Vent p\xE5 billigere dag</b><small data-r="cdS"></small></span>
         <span class="okc" data-r="cdOk" hidden>${ICON.check}<span data-r="cdOkT"></span></span>
         <button type="button" class="sb" data-back data-cheapback data-r="cdBack" hidden>Lad som f\xF8r</button>
         <button type="button" class="sw" role="switch" data-cheap aria-checked="false" aria-label="Vent p\xE5 billigere dag"><i></i></button></div>
       <p class="hint" data-r="hint" aria-live="polite"></p>
-      <div data-r="modesBox"><p class="mh">Lad efter</p><div class="modes" role="radiogroup" aria-label="Lad efter" data-r="modes"></div></div>
+      <div data-r="modesBox"><p class="mh">Andre valg</p><div class="modes" role="radiogroup" aria-label="Andre valg" data-r="modes"></div></div>
       <div class="links"><button type="button" class="more" data-more hidden>Se hele planen ${ICON.arrow}</button>
         <button type="button" class="more" data-carpage hidden>Bilens side ${ICON.arrow}</button></div>
       <div class="ask" data-r="ask" hidden role="alertdialog" aria-modal="true" aria-labelledby="evs-q"></div>
@@ -14558,7 +14563,7 @@ var HaEvChargeSheet = class extends HTMLElement {
   _emitClose() {
     this.dispatchEvent(new CustomEvent("tesla-popup-close", { bubbles: true, composed: true }));
   }
-  /** Lad nu ("now") or Stop ("off"): the first tap arms, the second within a few seconds sends. */
+  /** Smart, Lad nu ("now") or Stop ("off"): the first tap arms, the second within a few seconds sends. */
   press(option) {
     if (!this._ids?.mode || this._busy) return;
     if (evMode(this._val(this._ids.mode)) === option) return;
@@ -14747,8 +14752,10 @@ var HaEvChargeSheet = class extends HTMLElement {
       this._set("holdT", sheetHoldLine(m.hold));
       r.hold.dataset.mode = m.hold.mode;
     }
-    const actText = { now: ["Lad nu", "Lader nu", "Tryk igen for at lade nu"], off: ["Stop", "Stoppet", "Tryk igen for at stoppe"] };
-    for (const key2 of ["now", "off"]) {
+    const actText = { smart: ["Smart", "Smart", "Tryk igen"], now: ["Lad nu", "Lader nu", "Tryk igen"], off: ["Stop", "Stoppet", "Tryk igen"] };
+    r.smartB.hidden = !m.options.includes("smart");
+    const others = m.options.filter((o) => !["smart", "now", "off"].includes(o));
+    for (const key2 of ["smart", "now", "off"]) {
       const btn = this.shadowRoot.querySelector(`[data-act="${key2}"]`);
       const on = m.mode === key2;
       const armed = this._armed === key2;
@@ -14761,11 +14768,11 @@ var HaEvChargeSheet = class extends HTMLElement {
     r.save.hidden = !save;
     if (save) this._saveLine(m, save, now);
     this._quick(m, now);
-    r.modesBox.hidden = !m.options.length;
-    const sig = m.options.join("|");
+    r.modesBox.hidden = !others.length;
+    const sig = others.join("|");
     if (this._modesSig !== sig) {
       this._modesSig = sig;
-      r.modes.innerHTML = m.options.map((o) => `<button type="button" class="mode" role="radio" data-mode="${esc7(o)}" aria-checked="false"><ha-icon icon="${esc7(MODE_ICONS[o] || "mdi:lightning-bolt")}"></ha-icon><span>${esc7(sheetModeLabel(o))}</span></button>`).join("");
+      r.modes.innerHTML = others.map((o) => `<button type="button" class="mode" role="radio" data-mode="${esc7(o)}" aria-checked="false"><ha-icon icon="${esc7(MODE_ICONS[o] || "mdi:lightning-bolt")}"></ha-icon><span>${esc7(sheetModeLabel(o))}</span></button>`).join("");
     }
     r.modes.querySelectorAll?.("[data-mode]").forEach((btn) => {
       const o = btn.dataset.mode;
@@ -14776,7 +14783,7 @@ var HaEvChargeSheet = class extends HTMLElement {
       const span2 = btn.querySelector("span");
       if (span2 && span2.textContent !== label2) span2.textContent = label2;
     });
-    const hint = this._err ? this._err : this._busy ? `Skifter til ${sheetModeLabel(this._busy)} \u2026` : this._sending ? "Sender \u2026" : this._armed?.startsWith("mode:") ? `Tryk igen for at v\xE6lge ${sheetModeLabel(this._armed.slice(5))}` : "";
+    const hint = this._err ? this._err : this._busy ? `Skifter til ${sheetModeLabel(this._busy)} \u2026` : this._sending ? "Sender \u2026" : ["smart", "now", "off"].includes(this._armed) ? { smart: "Tryk igen for at f\xF8lge planen", now: "Tryk igen for at lade med det samme", off: "Tryk igen for at stoppe" }[this._armed] : this._armed?.startsWith("mode:") ? `Tryk igen for at v\xE6lge ${sheetModeLabel(this._armed.slice(5))}` : "";
     this._set("hint", hint);
     r.hint.dataset.tone = this._err ? "err" : "";
     const more = this.shadowRoot.querySelector("[data-more]");
@@ -14860,7 +14867,7 @@ var HaEvChargeSheet = class extends HTMLElement {
     r.tReady.hidden = !Number.isFinite(readyT) || readyT <= now;
     if (!r.tReady.hidden) {
       shown2.push(r.tReady);
-      this._set("readyK", tripFirst ? "Afgang" : "Klar kl.");
+      this._set("readyK", tripFirst ? "Afgang" : "Klar senest");
       this._set("readyV", hm2(readyT));
       this._set("readyS", [day2(readyT), Number.isFinite(m.goal) ? `${Math.round(m.goal)} %` : ""].filter(Boolean).join(" \xB7 "));
       r.tReady.setAttribute("aria-label", `${tripFirst ? "Afgang" : "Klar"} ${sheetWhen(readyT, now)}${Number.isFinite(m.goal) ? `, ${Math.round(m.goal)} %` : ""}. Tryk for at \xE6ndre`);
@@ -14898,7 +14905,7 @@ var HaEvChargeSheet = class extends HTMLElement {
     [r.tReady, r.tNext, r.tCost, r.tTgt].forEach((el) => el.classList.toggle("wide", shown2.length % 2 === 1 && el === shown2[shown2.length - 1]));
     r.gl.hidden = !shown2.length;
     r.tgtOk.hidden = this._tgtPending == null;
-    if (this._tgtPending != null) this._set("tgtOkT", `Ny ladegr\xE6nse ${Math.round(this._tgtPending)} %`);
+    if (this._tgtPending != null) this._set("tgtOkT", `Nyt m\xE5l ${Math.round(this._tgtPending)} %`);
     const cd = m.mode === "smart" && !!m.cheapDay && m.status !== "disconnected";
     r.cd.hidden = !cd;
     if (cd) {
