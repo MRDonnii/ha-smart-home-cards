@@ -9,6 +9,7 @@ import "../th-tesla-dashboard-card/th-tesla-dashboard-card.js";
 import { growBars } from "../../shared/entry-anim.js";
 import { overlay, mountTick } from "../shared/price-plan.js";
 import { crReportId, crModel, crHtml, crDetailHtml } from "./charge-report.js";
+import { evIsV2 } from "../../shared/ev-words.js";
 
 const TPV_TAG = "th-tesla-premium-card";
 const TPV_VERSION = "0.1.1";
@@ -127,6 +128,8 @@ const TPV_FOLDS = [
 ];
 
 const TPV_STYLES = `
+.wrap .pv-onebar .sc-modes [data-scmode="smart"],.wrap .pv-onebar .sc-modes [data-scmode="now"],.wrap .pv-onebar .sc-modes [data-scmode="off"],.wrap .pv-onebar .monta .acts{display:none}
+.wrap .pv-onebar .sc-modes::before{content:"Andre valg";grid-column:1/-1;flex-basis:100%;font-size:12px;opacity:.7;text-align:left}
 /* ---------- one surface ---------- */
 .wrap .pv-dash{display:block;position:relative;isolation:isolate;max-width:1220px;margin-left:auto;margin-right:auto;padding:18px 24px 12px;border-radius:22px;overflow:hidden;
   --pv-glass:linear-gradient(155deg,rgba(16,26,48,.94),rgba(9,15,29,.97));--pv-hair:rgba(148,163,184,.14);
@@ -1073,8 +1076,12 @@ function definePremium(Base) {
         tyres: tyreSum2,
         history: [fin(r.month) && fin(r.month) !== "—" ? `${fin(r.month)} denne måned` : null, fin(r.lcPrice) && fin(r.lcPrice) !== "—" ? `seneste opladning ${fin(r.lcPrice)}` : null].filter(Boolean).join(" · "),
       };
+      // EV Ledger 2.x: the three main buttons stand once, right under the car. The section below keeps the plan itself.
+      const v2 = evIsV2(this._hass, cs);
+      const onTop = v2 && plugged && !!customElements.get("evledger-commute-card");
+      if (pv.dash.classList.contains("pv-onebar") !== onTop) pv.dash.classList.toggle("pv-onebar", onTop);
       for (const [key, sec] of Object.entries(pv.folds)) {
-        const hidden = key === "tyres" ? !!r.tyres?.hidden : key === "map" ? !this._loc() : key === "charge" ? !(plugged || charging || hold || tripActive) : false;
+        const hidden = key === "tyres" ? !!r.tyres?.hidden : key === "map" ? !this._loc() : key === "charge" ? !(plugged || charging || hold || tripActive) : key === "commute" ? v2 : false;
         if (sec.hidden !== hidden) sec.hidden = hidden;
         const el = pv.sums[key];
         if (el && el.textContent !== (sums[key] || "")) el.textContent = sums[key] || "";

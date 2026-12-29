@@ -19,3 +19,9 @@ export const evErrorText = (err) => {
   const why = err?.message || (typeof err === "string" ? err : "");
   return why ? `Det lykkedes ikke: ${why}` : "Det lykkedes ikke. Prøv igen.";
 };
+/** True when the car is run by EV Ledger 2.x: one plan, no route adviser and no extra strategies. */
+export const evIsV2 = (hass, chargeStatus) => {
+  const states = hass?.states || {};
+  const version = chargeStatus?.attributes?.server_version || states["update.ev_ledger_server_ev_ledger_server_docker"]?.attributes?.installed_version || "";
+  return String(version).startsWith("2.");
+};

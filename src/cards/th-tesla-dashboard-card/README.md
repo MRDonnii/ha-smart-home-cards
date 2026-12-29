@@ -309,11 +309,11 @@ Popuppen er en rigtig dialog over hele siden (Esc eller tryk udenfor lukker), og
 laderen holder batteriet på målet, mens bilen varmes og er sat til laderen, og et felt sætter den højeste pris pr. kWh.
 Linjen under fortæller, om den lader nu, eller hvorfor ikke (fx "Venter: strømmen koster 2,42 kr (højst 2,00 kr)").
 
-**Mål SOC skal bekræftes:** Når skyderen slippes, sendes det nye mål først efter **Bekræft** ("Nyt mål 85 % (nu 80 %)",
+**Mål skal bekræftes:** Når skyderen slippes, sendes det nye mål først efter **Bekræft** ("Nyt mål 85 % (nu 80 %)",
 med Fortryd). Uden svar glemmes det efter 20 sekunder.
 
 **Kompakt visning (`layout: charge`):** Forsidens popup, når bilen er sat til, viser kun det, man hurtigt bruger:
-status, bilstyringen (`car_controls`, med klima-popuppen), opladning, Billigst / Fast tid / Lad nu / Pause, tidslinjen, næste start, slut og pris, Mål SOC og Klar senest.
+status, bilstyringen (`car_controls`, med klima-popuppen), opladning, Billigst / Fast tid / Lad nu / Pause, tidslinjen, næste start, slut og pris, Mål og Klar senest.
 Telefonvalg, prisloft, manuel, kvarter/time, midlertidig plan, standardplan og smarte valg ligger på Tesla-siden; med
 `navigation_path` vises "Flere indstillinger på Tesla-siden" nederst.
 

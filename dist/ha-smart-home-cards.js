@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.548 */
+/* MRDonnii Smart Home Cards v0.5.549 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -6354,6 +6354,11 @@ var evErrorText = (err) => {
   const why = err?.message || (typeof err === "string" ? err : "");
   return why ? `Det lykkedes ikke: ${why}` : "Det lykkedes ikke. Pr\xF8v igen.";
 };
+var evIsV2 = (hass, chargeStatus) => {
+  const states = hass?.states || {};
+  const version = chargeStatus?.attributes?.server_version || states["update.ev_ledger_server_ev_ledger_server_docker"]?.attributes?.installed_version || "";
+  return String(version).startsWith("2.");
+};
 
 // src/shared/ready-schedule.js
 var RS_COLLISION_S = 3 * 3600;
@@ -7272,7 +7277,7 @@ ${cfg.smart_charge ? `<section class="panel plan sc" data-r="plan" aria-label="S
     <div class="sc-choice" role="radiogroup" aria-label="Ladning over prisgr\xE6nsen"><button type="button" role="radio" aria-checked="false" data-scwait="on" data-r="scWaitOn">Vent med resten</button><button type="button" role="radio" aria-checked="false" data-scwait="off" data-r="scWaitOff">Lad til m\xE5let</button></div></div>
   <div class="box plan-top">${cell("sc:next_charge_start", "mdi:clock-start", "blue", "scStart", "N\xE6ste start", `<em data-r="scStartDay"></em>`)}${cell("sc:next_charge_end", "mdi:check-circle-outline", "green", "scEnd", "Forventet slut", `<em data-r="scEndDay"></em>`)}${cell("sc:planned_cost", "mdi:cash", "amber", "scCost", "Planlagt pris", `<em data-r="scKwh"></em>`)}</div>
   <div class="plan-ctl" data-r="planCtl">
-    <label class="ctl" data-r="socCtl" hidden>${ttdIcon("mdi:target", "ic green")}<span>M\xE5l SOC</span><b data-r="socCtlVal">${TTD_DASH}</b><input type="range" data-r="socRange" aria-label="M\xE5l SOC"></label>
+    <label class="ctl" data-r="socCtl" hidden>${ttdIcon("mdi:target", "ic green")}<span>M\xE5l</span><b data-r="socCtlVal">${TTD_DASH}</b><input type="range" data-r="socRange" aria-label="M\xE5l"></label>
     <div class="soc-ok" data-r="socOk" role="group" aria-label="Bekr\xE6ft nyt m\xE5l" hidden>${ttdIcon("mdi:target", "ic amber")}<span data-r="socOkText"></span><button type="button" class="btn" data-socundo>Fortryd</button><button type="button" class="btn go" data-socok>Bekr\xE6ft</button></div>
     <label class="ctl" data-r="dlCtl" hidden>${ttdIcon("mdi:calendar-clock", "ic blue")}<span>Klar senest</span><input type="time" data-r="dlInput" aria-label="Klar senest"></label>
     <button type="button" class="ctl rb-open" data-rbopen data-r="rbOpen" aria-haspopup="dialog" hidden>${ttdIcon("mdi:calendar-clock", "ic blue")}<span class="rb-open-t"><span>Klar senest</span><small data-r="rbSrc"></small></span><b data-r="rbVal">${TTD_DASH}</b>${ttdIcon("mdi:chevron-right", "rb-chev")}</button>
@@ -7314,7 +7319,7 @@ ${cfg.smart_charge ? `<section class="panel plan sc" data-r="plan" aria-label="S
   <div class="box plan-mid">${cell("missing_wall_kwh", "mdi:alarm", "orange", "missing", "Mangler for m\xE5l")}${cell("charge_minutes_needed", "mdi:timer-outline", "green", "minutes", "Ladetid (est.)")}</div>
   <button type="button" class="btn go wide" data-action="apply_plan" data-r="applyBtn" hidden>Brug ladeplan</button>
   <div class="plan-ctl" data-r="planCtl" hidden>
-    <label class="ctl" data-r="socCtl" hidden>${ttdIcon("mdi:target", "ic green")}<span>M\xE5l SOC</span><b data-r="socCtlVal">${TTD_DASH}</b><input type="range" data-r="socRange" aria-label="M\xE5l SOC"></label>
+    <label class="ctl" data-r="socCtl" hidden>${ttdIcon("mdi:target", "ic green")}<span>M\xE5l</span><b data-r="socCtlVal">${TTD_DASH}</b><input type="range" data-r="socRange" aria-label="M\xE5l"></label>
     <div class="soc-ok" data-r="socOk" role="group" aria-label="Bekr\xE6ft nyt m\xE5l" hidden>${ttdIcon("mdi:target", "ic amber")}<span data-r="socOkText"></span><button type="button" class="btn" data-socundo>Fortryd</button><button type="button" class="btn go" data-socok>Bekr\xE6ft</button></div>
     <label class="ctl" data-r="dlCtl" hidden>${ttdIcon("mdi:calendar-clock", "ic blue")}<span>Klar senest</span><input type="time" data-r="dlInput" aria-label="Klar senest"></label>
   </div>
@@ -10028,6 +10033,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     const week = this._sc("week_plan");
     if (!week) return null;
     const a = week.attributes || {};
+    if (!("next_ready_by" in a) && !("days" in a)) return null;
     const next = ttdToDate(a.next_ready_by);
     const normal = ttdToNumber(a.normal_target);
     const target2 = ttdToNumber(a.next_target);
@@ -10137,7 +10143,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
             <button type="button" class="rb-tog" data-rbweekend aria-pressed="${d.weekendOn}">${ttdIcon(d.weekendOn ? "mdi:checkbox-marked-circle" : "mdi:checkbox-blank-circle-outline")}<span>Anden tid i weekenden</span></button>
             <input type="time" step="60" data-rbin="weekend" value="${ttdEsc(d.weekend)}" ${d.weekendOn ? "" : "disabled"} aria-label="Weekend">
           </div>
-          <p class="rb-note">M\xE5let er ${Math.round(normal)} % (M\xE5l SOC). Med ugeplanen kan hver dag f\xE5 sin egen tid og sit eget m\xE5l, og dage uden k\xF8rsel kan springes over.</p>` : `
+          <p class="rb-note">M\xE5let er ${Math.round(normal)} %. Med ugeplanen kan hver dag f\xE5 sin egen tid og sit eget m\xE5l, og dage uden k\xF8rsel kan springes over.</p>` : `
           <div class="rb-week">${TTD_RB_DAYS.map(([key2, name]) => {
       const day2 = d.days[key2];
       return `<div class="rb-wd${day2.on ? "" : " off"}">
@@ -10991,6 +10997,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     }
     const trip = sc2.trip;
     this._t("scTripSum", trip.summary);
+    this._hide("scTrip", !this._sc("trip_departure"));
     this._attrSet("scTrip", "data-active", trip.active);
     this._attrSet("scTripHead", "aria-expanded", String(!!this._tripOpen));
     this._hide("scTripBody", !this._tripOpen);
@@ -12424,6 +12431,8 @@ var TPV_FOLDS = [
   ["history", "mdi:chart-timeline-variant", "K\xF8rsel og \xF8konomi"]
 ];
 var TPV_STYLES = `
+.wrap .pv-onebar .sc-modes [data-scmode="smart"],.wrap .pv-onebar .sc-modes [data-scmode="now"],.wrap .pv-onebar .sc-modes [data-scmode="off"],.wrap .pv-onebar .monta .acts{display:none}
+.wrap .pv-onebar .sc-modes::before{content:"Andre valg";grid-column:1/-1;flex-basis:100%;font-size:12px;opacity:.7;text-align:left}
 /* ---------- one surface ---------- */
 .wrap .pv-dash{display:block;position:relative;isolation:isolate;max-width:1220px;margin-left:auto;margin-right:auto;padding:18px 24px 12px;border-radius:22px;overflow:hidden;
   --pv-glass:linear-gradient(155deg,rgba(16,26,48,.94),rgba(9,15,29,.97));--pv-hair:rgba(148,163,184,.14);
@@ -13375,8 +13384,11 @@ function definePremium(Base) {
         tyres: tyreSum2,
         history: [fin(r.month) && fin(r.month) !== "\u2014" ? `${fin(r.month)} denne m\xE5ned` : null, fin(r.lcPrice) && fin(r.lcPrice) !== "\u2014" ? `seneste opladning ${fin(r.lcPrice)}` : null].filter(Boolean).join(" \xB7 ")
       };
+      const v2 = evIsV2(this._hass, cs);
+      const onTop = v2 && plugged && !!customElements.get("evledger-commute-card");
+      if (pv.dash.classList.contains("pv-onebar") !== onTop) pv.dash.classList.toggle("pv-onebar", onTop);
       for (const [key2, sec] of Object.entries(pv.folds)) {
-        const hidden = key2 === "tyres" ? !!r.tyres?.hidden : key2 === "map" ? !this._loc() : key2 === "charge" ? !(plugged || charging || hold || tripActive) : false;
+        const hidden = key2 === "tyres" ? !!r.tyres?.hidden : key2 === "map" ? !this._loc() : key2 === "charge" ? !(plugged || charging || hold || tripActive) : key2 === "commute" ? v2 : false;
         if (sec.hidden !== hidden) sec.hidden = hidden;
         const el = pv.sums[key2];
         if (el && el.textContent !== (sums[key2] || "")) el.textContent = sums[key2] || "";

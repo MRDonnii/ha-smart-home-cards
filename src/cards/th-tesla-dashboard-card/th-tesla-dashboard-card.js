@@ -722,7 +722,7 @@ ${cfg.smart_charge ? `<section class="panel plan sc" data-r="plan" aria-label="S
     <div class="sc-choice" role="radiogroup" aria-label="Ladning over prisgrænsen"><button type="button" role="radio" aria-checked="false" data-scwait="on" data-r="scWaitOn">Vent med resten</button><button type="button" role="radio" aria-checked="false" data-scwait="off" data-r="scWaitOff">Lad til målet</button></div></div>
   <div class="box plan-top">${cell("sc:next_charge_start", "mdi:clock-start", "blue", "scStart", "Næste start", `<em data-r="scStartDay"></em>`)}${cell("sc:next_charge_end", "mdi:check-circle-outline", "green", "scEnd", "Forventet slut", `<em data-r="scEndDay"></em>`)}${cell("sc:planned_cost", "mdi:cash", "amber", "scCost", "Planlagt pris", `<em data-r="scKwh"></em>`)}</div>
   <div class="plan-ctl" data-r="planCtl">
-    <label class="ctl" data-r="socCtl" hidden>${ttdIcon("mdi:target", "ic green")}<span>Mål SOC</span><b data-r="socCtlVal">${TTD_DASH}</b><input type="range" data-r="socRange" aria-label="Mål SOC"></label>
+    <label class="ctl" data-r="socCtl" hidden>${ttdIcon("mdi:target", "ic green")}<span>Mål</span><b data-r="socCtlVal">${TTD_DASH}</b><input type="range" data-r="socRange" aria-label="Mål"></label>
     <div class="soc-ok" data-r="socOk" role="group" aria-label="Bekræft nyt mål" hidden>${ttdIcon("mdi:target", "ic amber")}<span data-r="socOkText"></span><button type="button" class="btn" data-socundo>Fortryd</button><button type="button" class="btn go" data-socok>Bekræft</button></div>
     <label class="ctl" data-r="dlCtl" hidden>${ttdIcon("mdi:calendar-clock", "ic blue")}<span>Klar senest</span><input type="time" data-r="dlInput" aria-label="Klar senest"></label>
     <button type="button" class="ctl rb-open" data-rbopen data-r="rbOpen" aria-haspopup="dialog" hidden>${ttdIcon("mdi:calendar-clock", "ic blue")}<span class="rb-open-t"><span>Klar senest</span><small data-r="rbSrc"></small></span><b data-r="rbVal">${TTD_DASH}</b>${ttdIcon("mdi:chevron-right", "rb-chev")}</button>
@@ -764,7 +764,7 @@ ${cfg.smart_charge ? `<section class="panel plan sc" data-r="plan" aria-label="S
   <div class="box plan-mid">${cell("missing_wall_kwh", "mdi:alarm", "orange", "missing", "Mangler for mål")}${cell("charge_minutes_needed", "mdi:timer-outline", "green", "minutes", "Ladetid (est.)")}</div>
   <button type="button" class="btn go wide" data-action="apply_plan" data-r="applyBtn" hidden>Brug ladeplan</button>
   <div class="plan-ctl" data-r="planCtl" hidden>
-    <label class="ctl" data-r="socCtl" hidden>${ttdIcon("mdi:target", "ic green")}<span>Mål SOC</span><b data-r="socCtlVal">${TTD_DASH}</b><input type="range" data-r="socRange" aria-label="Mål SOC"></label>
+    <label class="ctl" data-r="socCtl" hidden>${ttdIcon("mdi:target", "ic green")}<span>Mål</span><b data-r="socCtlVal">${TTD_DASH}</b><input type="range" data-r="socRange" aria-label="Mål"></label>
     <div class="soc-ok" data-r="socOk" role="group" aria-label="Bekræft nyt mål" hidden>${ttdIcon("mdi:target", "ic amber")}<span data-r="socOkText"></span><button type="button" class="btn" data-socundo>Fortryd</button><button type="button" class="btn go" data-socok>Bekræft</button></div>
     <label class="ctl" data-r="dlCtl" hidden>${ttdIcon("mdi:calendar-clock", "ic blue")}<span>Klar senest</span><input type="time" data-r="dlInput" aria-label="Klar senest"></label>
   </div>
@@ -3373,6 +3373,8 @@ class ThTeslaDashboardCard extends HTMLElement {
     const week = this._sc("week_plan");
     if (!week) return null;
     const a = week.attributes || {};
+    // EV Ledger 2.x only sends the switch: then the plain "Klar senest" field is the one that works.
+    if (!("next_ready_by" in a) && !("days" in a)) return null;
     const next = ttdToDate(a.next_ready_by);
     const normal = ttdToNumber(a.normal_target);
     const target = ttdToNumber(a.next_target);
@@ -3482,7 +3484,7 @@ class ThTeslaDashboardCard extends HTMLElement {
             <button type="button" class="rb-tog" data-rbweekend aria-pressed="${d.weekendOn}">${ttdIcon(d.weekendOn ? "mdi:checkbox-marked-circle" : "mdi:checkbox-blank-circle-outline")}<span>Anden tid i weekenden</span></button>
             <input type="time" step="60" data-rbin="weekend" value="${ttdEsc(d.weekend)}" ${d.weekendOn ? "" : "disabled"} aria-label="Weekend">
           </div>
-          <p class="rb-note">Målet er ${Math.round(normal)} % (Mål SOC). Med ugeplanen kan hver dag få sin egen tid og sit eget mål, og dage uden kørsel kan springes over.</p>`
+          <p class="rb-note">Målet er ${Math.round(normal)} %. Med ugeplanen kan hver dag få sin egen tid og sit eget mål, og dage uden kørsel kan springes over.</p>`
         : `
           <div class="rb-week">${TTD_RB_DAYS.map(([key, name]) => {
             const day = d.days[key];
@@ -4297,6 +4299,7 @@ class ThTeslaDashboardCard extends HTMLElement {
     }
     const trip = sc.trip;
     this._t("scTripSum", trip.summary);
+    this._hide("scTrip", !this._sc("trip_departure"));
     this._attrSet("scTrip", "data-active", trip.active);
     this._attrSet("scTripHead", "aria-expanded", String(!!this._tripOpen));
     this._hide("scTripBody", !this._tripOpen);
