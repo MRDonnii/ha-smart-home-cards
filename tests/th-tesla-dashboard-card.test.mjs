@@ -272,7 +272,7 @@ states["binary_sensor.cable"] = s("on");
 states["binary_sensor.charger"] = s("on", { charging_state: "Complete" });
 states["sensor.mode"] = s("connected_finished");
 states["sensor.battery"] = s("80", { unit_of_measurement: "%" });
-assert.equal(model(states).status.label, "Opladning færdig");
+assert.equal(model(states).status.label, "Færdig");
 
 // Monta unavailable.
 states = baseStates();

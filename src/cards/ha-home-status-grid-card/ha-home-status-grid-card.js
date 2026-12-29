@@ -463,7 +463,7 @@ class HaHomeStatusCard extends HTMLElement {
       return [`${this.fmt(power, 1)} kW`, Number.isFinite(session) && session > 0 ? `${this.fmt(session, 1)} kWh ladet` : "",
         end ? `færdig ${end}` : "", need, price ? `${price} i alt` : ""].filter(Boolean).join(" · ");
     }
-    const fixed = { done: "Mål nået", paused: "Stoppet", awaiting_confirmation: "Venter på bekræftelse",
+    const fixed = { done: "Færdig", paused: "Stoppet", awaiting_confirmation: "Venter på bekræftelse",
       stopped_externally: "Stoppet af bil/app", not_responding: "Laderen svarer ikke", other_car: "Anden bil i laderen" };
     if (fixed[status]) return [fixed[status], status === "done" ? "" : need].filter(Boolean).join(" · ");
     if (["waiting", "starting"].includes(status) && start) {

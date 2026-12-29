@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.551 */
+/* MRDonnii Smart Home Cards v0.5.552 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -6519,7 +6519,7 @@ var TTD_PRESSURE_TO_BAR = { bar: 1, psi: 0.0689476, kpa: 0.01, pa: 1e-5, hpa: 1e
 var TTD_TEXT = {
   status: {
     charging: "Lader",
-    complete: "Opladning f\xE6rdig",
+    complete: "F\xE6rdig",
     waiting: "Venter p\xE5 opladning",
     ready: "Klar til opladning",
     plugged: "Tilsluttet",
@@ -6716,12 +6716,13 @@ var TTD_CAR_KEYS = {
 };
 var TTD_SC_MODES = [
   ["smart", "Smart", "mdi:piggy-bank-outline"],
-  ["fixed", "Fast tid", "mdi:clock-time-four-outline"],
   ["now", "Lad nu", "mdi:lightning-bolt"],
-  ["price_cap", "Lad kun under pris", "mdi:cash-lock"],
   ["off", "Stop", "mdi:stop"],
+  ["fixed", "Fast tid", "mdi:clock-time-four-outline"],
+  ["price_cap", "Lad kun under pris", "mdi:cash-lock"],
   ["manual", "Styr selv", "mdi:hand-back-right-outline"]
 ];
+var TTD_SC_MAIN = 3;
 var TTD_SC_DEFAULTS = ["smart", "fixed", "price_cap", "now", "manual"];
 var ttdScLabel = (mode) => TTD_SC_MODES.find(([key2]) => key2 === mode)?.[1] || ttdHumanize(mode || "");
 function ttdHoldInfo(attrs) {
@@ -6768,14 +6769,14 @@ var TTD_SC_STATUS = {
   not_responding: ["Laderen svarer ikke", "crit"],
   paused: ["Stoppet", "warn"],
   starting: ["Starter", "info"],
-  done: ["M\xE5l n\xE5et", "ok"],
+  done: ["F\xE6rdig", "ok"],
   waiting: ["Venter p\xE5 billig str\xF8m", "info"],
   awaiting_confirmation: ["Venter p\xE5 bekr\xE6ftelse", "warn"],
   // EV Ledger Server's own names ("not_plugged" is shown as "disconnected", see _scModel).
   waiting_cheap: ["Venter p\xE5 billig str\xF8m", "info"],
   waiting_cheap_or_solar: ["Venter p\xE5 sol eller billig str\xF8m", "info"],
   waiting_solar: ["Venter p\xE5 solstr\xF8m", "info"],
-  target_reached: ["M\xE5l n\xE5et", "ok"],
+  target_reached: ["F\xE6rdig", "ok"],
   scheduled_charging: ["Lader", "ok"],
   deadline_guard: ["Lader", "ok"],
   charging_now: ["Lader", "ok"],
@@ -7269,7 +7270,7 @@ function ttdTemplate(cfg) {
 </section>
 ${cfg.smart_charge ? `<section class="panel plan sc" data-r="plan" aria-label="Smart opladning">
   <header class="ph">${ttdIcon("mdi:clock-outline", "ph-i")}<div class="ph-t"><h3>Smart opladning</h3><p data-r="scSub">${TTD_DASH}</p></div><span class="badge" data-r="scBadge"><span data-r="scBadgeText">${TTD_DASH}</span></span></header>
-  <div class="sc-modes" role="radiogroup" aria-label="Ladeplan">${TTD_SC_MODES.map(([key2, label2, icon7]) => `<button type="button" role="radio" aria-checked="false" data-scmode="${key2}">${ttdIcon(icon7)}<span>${label2}</span>${ttdIcon("mdi:star", "sc-star")}</button>`).join("")}</div>
+  <div class="sc-modes" role="radiogroup" aria-label="Ladeplan">${TTD_SC_MODES.map(([key2, label2, icon7], i) => `${i === TTD_SC_MAIN ? '<small class="sc-more" data-r="scMore">Andre valg</small>' : ""}<button type="button" role="radio" aria-checked="false" data-scmode="${key2}">${ttdIcon(icon7)}<span>${label2}</span>${ttdIcon("mdi:star", "sc-star")}</button>`).join("")}</div>
   <p class="mhold sc-mhold" data-r="scHoldLine" hidden>${ttdIcon("mdi:lock-outline")}<span data-r="scHoldLineT"></span></p>
   <button type="button" class="btn go wide sc-confirm" data-scconfirm data-r="scConfirm" hidden>Bekr\xE6ft billigst</button>
   <div class="sc-time" data-r="scTime"><div class="sc-chart" data-r="scChart" hidden></div><div class="sc-track" data-r="scTrack"></div><div class="sc-axis"><span data-r="scAxisL">Nu</span><span data-r="scAxisM"></span><span data-r="scAxisR"></span></div><div class="ppo-lg" data-r="scPlans"></div><p class="sc-hint" data-r="scHint" hidden></p><p class="sc-hint sc-wait" data-r="scWait" hidden></p><p class="sc-hint sc-late" data-r="scLate" hidden></p></div>
@@ -7651,6 +7652,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .sc-modes button[aria-checked=true]{background:color-mix(in srgb,var(--tdc-blue) 24%,transparent);border-color:color-mix(in srgb,var(--tdc-blue) 65%,transparent)}
 .sc-modes button[aria-checked=true] ha-icon{color:var(--tdc-blue)}
 .sc-modes button{position:relative}
+.sc-more{grid-column:1/-1;margin:4px 0 -2px;font-size:12px;font-weight:600;color:var(--tdc-muted)}
 .sc-modes .sc-star{display:none;position:absolute;top:3px;right:4px;--mdc-icon-size:13px;color:var(--tdc-amber)}
 .sc-modes button[data-default] .sc-star{display:block}
 .sc-modes button[aria-checked=true] .sc-star{color:var(--tdc-amber)}
@@ -8654,7 +8656,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     const endText = this._text("best_charge_end");
     const validStart = ttdIsClock(startText2);
     let badge = null;
-    if (reached) badge = { text: "M\xE5l n\xE5et", tone: "ok" };
+    if (reached) badge = { text: "F\xE6rdig", tone: "ok" };
     else if (validStart) badge = { text: "Aktivt forslag", tone: "info" };
     else if (startText2) badge = { text: "Ingen gyldig plan", tone: "warn" };
     else if (this._id("best_charge_start")) badge = { text: TTD_TEXT.status.unknown, tone: "muted" };
@@ -10824,6 +10826,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       this._attrSet(button, "data-default", isDefault);
       this._attrSet(button, "title", isDefault ? "Standardplan" : null);
     }
+    this._hide("scMore", !TTD_SC_MODES.slice(TTD_SC_MAIN).some(([key2]) => sc2.modes.includes(key2)));
     this._hide("scDef", !sc2.def);
     if (sc2.def) {
       this._t("scDefSum", sc2.def.summary);
@@ -13291,8 +13294,8 @@ function definePremium(Base) {
           waiting_cheap_or_solar: "Venter p\xE5 sol/billig str\xF8m",
           paused: "Stoppet",
           manual: "Styr selv",
-          target_reached: "M\xE5l n\xE5et",
-          done: "M\xE5l n\xE5et",
+          target_reached: "F\xE6rdig",
+          done: "F\xE6rdig",
           fuse_overload_protection: "Afventer sikring"
         };
         const said = typeof csa.status_text === "string" ? csa.status_text.trim() : "";
@@ -13774,7 +13777,7 @@ var STATUS = {
   waiting: ["Venter p\xE5 billig str\xF8m", "info"],
   starting: ["Starter", "info"],
   paused: ["Stoppet", "warn"],
-  done: ["Fyldt til m\xE5let", "ok"],
+  done: ["F\xE6rdig", "ok"],
   awaiting_confirmation: ["Venter p\xE5 din godkendelse", "warn"],
   manual: ["Du styrer selv", "muted"],
   plan_only: ["Kun plan", "muted"],
@@ -13788,7 +13791,7 @@ var STATUS = {
   waiting_cheap: ["Venter p\xE5 billig str\xF8m", "info"],
   waiting_cheap_or_solar: ["Venter p\xE5 sol eller billig str\xF8m", "info"],
   waiting_solar: ["Venter p\xE5 solstr\xF8m", "info"],
-  target_reached: ["Fyldt til m\xE5let", "ok"],
+  target_reached: ["F\xE6rdig", "ok"],
   user_started: ["Lader", "ok"],
   scheduled_charging: ["Lader", "ok"],
   deadline_guard: ["Lader", "ok"],
@@ -14173,7 +14176,8 @@ var HaEvChargeSheet = class extends HTMLElement {
     const ids = this._ids || {};
     const statusObj = this._st(ids.status);
     const sa = statusObj?.attributes || {};
-    const status = this._val(ids.status);
+    const told = this._val(ids.status);
+    const status = told === "target_reached" ? "done" : told;
     const modeObj = this._st(ids.mode);
     const mode = evMode(this._val(ids.mode));
     const rawOpts = Array.isArray(modeObj?.attributes?.options) ? [...new Set(modeObj.attributes.options.map((o) => evMode(String(o))))] : [];
@@ -14285,10 +14289,10 @@ var HaEvChargeSheet = class extends HTMLElement {
       sub2 = Number.isFinite(endAt) ? `F\xE6rdig ${sheetWhen(endAt, now)}${aim}` : aim ? `Lader${aim}` : "";
     } else if (m.mode === "off" || m.status === "paused") {
       big = "Ladningen er stoppet";
-      sub2 = m.next && m.next.t > now ? `Planen ville starte ${sheetWhen(m.next.t, now)}` : "Tryk Lad nu for at starte";
+      sub2 = "Tryk Smart for at f\xF8lge planen igen";
     } else if (m.status === "done") {
-      big = "Batteriet er fyldt til m\xE5let";
-      sub2 = Number.isFinite(m.target) ? `M\xE5let er ${Math.round(m.target)} %` : "";
+      big = "F\xE6rdig";
+      sub2 = Number.isFinite(m.soc) ? `Bilen er p\xE5 ${Math.round(m.soc)} %` : "";
     } else if (m.mode === "manual") {
       big = "Du styrer laderen selv";
       sub2 = "EV Ledger starter og stopper ikke";
@@ -54633,7 +54637,7 @@ var HaHomeStatusCard = class extends HTMLElement {
       ].filter(Boolean).join(" \xB7 ");
     }
     const fixed = {
-      done: "M\xE5l n\xE5et",
+      done: "F\xE6rdig",
       paused: "Stoppet",
       awaiting_confirmation: "Venter p\xE5 bekr\xE6ftelse",
       stopped_externally: "Stoppet af bil/app",

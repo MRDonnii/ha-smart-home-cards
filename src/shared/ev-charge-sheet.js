@@ -37,12 +37,12 @@ const MODE_ICONS = {
 const MODE_ORDER = ["smart", "fixed", "now", "price_cap", "off", "manual"];
 const STATUS = {
   charging: ["Lader", "ok"], waiting: ["Venter på billig strøm", "info"], starting: ["Starter", "info"], paused: ["Stoppet", "warn"],
-  done: ["Fyldt til målet", "ok"], awaiting_confirmation: ["Venter på din godkendelse", "warn"], manual: ["Du styrer selv", "muted"],
+  done: ["Færdig", "ok"], awaiting_confirmation: ["Venter på din godkendelse", "warn"], manual: ["Du styrer selv", "muted"],
   plan_only: ["Kun plan", "muted"], disconnected: ["Ikke sat til", "warn"], other_car: ["Anden bil i laderen", "muted"],
   stopped_externally: ["Stoppet fra bilen eller appen", "warn"], not_responding: ["Laderen svarer ikke", "crit"], unknown: ["Ukendt", "muted"],
   // EV Ledger Server's own status names (sensor.<car>_charge_status).
   not_plugged: ["Ikke sat til", "warn"], waiting_cheap: ["Venter på billig strøm", "info"], waiting_cheap_or_solar: ["Venter på sol eller billig strøm", "info"],
-  waiting_solar: ["Venter på solstrøm", "info"], target_reached: ["Fyldt til målet", "ok"], user_started: ["Lader", "ok"],
+  waiting_solar: ["Venter på solstrøm", "info"], target_reached: ["Færdig", "ok"], user_started: ["Lader", "ok"],
   scheduled_charging: ["Lader", "ok"], deadline_guard: ["Lader", "ok"], charging_now: ["Lader", "ok"], idle: ["Venter", "muted"],
 };
 // Statuses that mean the cable is out (EV Ledger Server 0.25.47+ "not_plugged", the older integration's "disconnected").
@@ -441,7 +441,7 @@ export class HaEvChargeSheet extends HTMLElement {
   _model(now = Date.now()) {
     const c = this._cfg; const ids = this._ids || {};
     const statusObj = this._st(ids.status); const sa = statusObj?.attributes || {};
-    const status = this._val(ids.status);
+    const told = this._val(ids.status); const status = told === "target_reached" ? "done" : told; // EV Ledger 2.x and 0.x say the same with two names
     const modeObj = this._st(ids.mode);
     const mode = evMode(this._val(ids.mode));
     // "pause" and "off" are both Stop: one chip.
@@ -522,10 +522,10 @@ export class HaEvChargeSheet extends HTMLElement {
       sub = Number.isFinite(endAt) ? `Færdig ${sheetWhen(endAt, now)}${aim}` : aim ? `Lader${aim}` : "";
     } else if (m.mode === "off" || m.status === "paused") {
       big = "Ladningen er stoppet";
-      sub = m.next && m.next.t > now ? `Planen ville starte ${sheetWhen(m.next.t, now)}` : "Tryk Lad nu for at starte";
+      sub = "Tryk Smart for at følge planen igen";
     } else if (m.status === "done") {
-      big = "Batteriet er fyldt til målet";
-      sub = Number.isFinite(m.target) ? `Målet er ${Math.round(m.target)} %` : "";
+      big = "Færdig";
+      sub = Number.isFinite(m.soc) ? `Bilen er på ${Math.round(m.soc)} %` : "";
     } else if (m.mode === "manual") {
       big = "Du styrer laderen selv";
       sub = "EV Ledger starter og stopper ikke";

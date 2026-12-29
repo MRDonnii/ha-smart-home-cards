@@ -973,8 +973,8 @@ function definePremium(Base) {
           waiting_cheap_or_solar: "Venter på sol/billig strøm",
           paused: "Stoppet",
           manual: "Styr selv",
-          target_reached: "Mål nået",
-          done: "Mål nået",
+          target_reached: "Færdig",
+          done: "Færdig",
           fuse_overload_protection: "Afventer sikring",
         };
         const said = typeof csa.status_text === "string" ? csa.status_text.trim() : "";

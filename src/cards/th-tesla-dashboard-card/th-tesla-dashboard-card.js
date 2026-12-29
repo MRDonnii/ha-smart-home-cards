@@ -90,7 +90,7 @@ const TTD_PRESSURE_TO_BAR = { bar: 1, psi: 0.0689476, kpa: 0.01, pa: 0.00001, hp
 
 const TTD_TEXT = {
   status: {
-    charging: "Lader", complete: "Opladning færdig", waiting: "Venter på opladning", ready: "Klar til opladning",
+    charging: "Lader", complete: "Færdig", waiting: "Venter på opladning", ready: "Klar til opladning",
     plugged: "Tilsluttet", online: "Online", asleep: "Sover", offline: "Offline", unknown: "Ukendt", unplugged: "Ikke tilsluttet",
   },
   monta: {
@@ -201,10 +201,11 @@ const TTD_CAR_KEYS = {
   location: ["device_tracker", ["location"], ["_location_tracker", "_location"]],
 };
 const TTD_SC_MODES = [
-  ["smart", "Smart", "mdi:piggy-bank-outline"], ["fixed", "Fast tid", "mdi:clock-time-four-outline"],
-  ["now", "Lad nu", "mdi:lightning-bolt"], ["price_cap", "Lad kun under pris", "mdi:cash-lock"],
-  ["off", "Stop", "mdi:stop"], ["manual", "Styr selv", "mdi:hand-back-right-outline"],
+  ["smart", "Smart", "mdi:piggy-bank-outline"], ["now", "Lad nu", "mdi:lightning-bolt"], ["off", "Stop", "mdi:stop"],
+  ["fixed", "Fast tid", "mdi:clock-time-four-outline"], ["price_cap", "Lad kun under pris", "mdi:cash-lock"], ["manual", "Styr selv", "mdi:hand-back-right-outline"],
 ];
+// The three everyday buttons; the rest stand below under "Andre valg", as in the front page popup and in EV Ledger itself.
+const TTD_SC_MAIN = 3;
 // Plans that can be the default (used when the cable goes in, and returned to after another plan has run).
 const TTD_SC_DEFAULTS = ["smart", "fixed", "price_cap", "now", "manual"];
 const ttdScLabel = (mode) => TTD_SC_MODES.find(([key]) => key === mode)?.[1] || ttdHumanize(mode || "");
@@ -249,11 +250,11 @@ const TTD_SC_STATUS = {
   plan_only: ["Kun plan", "muted"], manual: ["Styr selv", "muted"], disconnected: ["Ikke sat til", "warn"],
   other_car: ["Anden bil i laderen", "muted"], unknown: ["Ukendt", "muted"], charging: ["Lader", "ok"],
   stopped_externally: ["Stoppet af bil/app", "warn"], not_responding: ["Laderen svarer ikke", "crit"], paused: ["Stoppet", "warn"],
-  starting: ["Starter", "info"], done: ["Mål nået", "ok"], waiting: ["Venter på billig strøm", "info"],
+  starting: ["Starter", "info"], done: ["Færdig", "ok"], waiting: ["Venter på billig strøm", "info"],
   awaiting_confirmation: ["Venter på bekræftelse", "warn"],
   // EV Ledger Server's own names ("not_plugged" is shown as "disconnected", see _scModel).
   waiting_cheap: ["Venter på billig strøm", "info"], waiting_cheap_or_solar: ["Venter på sol eller billig strøm", "info"],
-  waiting_solar: ["Venter på solstrøm", "info"], target_reached: ["Mål nået", "ok"],
+  waiting_solar: ["Venter på solstrøm", "info"], target_reached: ["Færdig", "ok"],
   scheduled_charging: ["Lader", "ok"], deadline_guard: ["Lader", "ok"], charging_now: ["Lader", "ok"], user_started: ["Lader", "ok"], idle: ["Venter", "muted"],
 };
 
@@ -714,7 +715,7 @@ function ttdTemplate(cfg) {
 </section>
 ${cfg.smart_charge ? `<section class="panel plan sc" data-r="plan" aria-label="Smart opladning">
   <header class="ph">${ttdIcon("mdi:clock-outline", "ph-i")}<div class="ph-t"><h3>Smart opladning</h3><p data-r="scSub">${TTD_DASH}</p></div><span class="badge" data-r="scBadge"><span data-r="scBadgeText">${TTD_DASH}</span></span></header>
-  <div class="sc-modes" role="radiogroup" aria-label="Ladeplan">${TTD_SC_MODES.map(([key, label, icon]) => `<button type="button" role="radio" aria-checked="false" data-scmode="${key}">${ttdIcon(icon)}<span>${label}</span>${ttdIcon("mdi:star", "sc-star")}</button>`).join("")}</div>
+  <div class="sc-modes" role="radiogroup" aria-label="Ladeplan">${TTD_SC_MODES.map(([key, label, icon], i) => `${i === TTD_SC_MAIN ? '<small class="sc-more" data-r="scMore">Andre valg</small>' : ""}<button type="button" role="radio" aria-checked="false" data-scmode="${key}">${ttdIcon(icon)}<span>${label}</span>${ttdIcon("mdi:star", "sc-star")}</button>`).join("")}</div>
   <p class="mhold sc-mhold" data-r="scHoldLine" hidden>${ttdIcon("mdi:lock-outline")}<span data-r="scHoldLineT"></span></p>
   <button type="button" class="btn go wide sc-confirm" data-scconfirm data-r="scConfirm" hidden>Bekræft billigst</button>
   <div class="sc-time" data-r="scTime"><div class="sc-chart" data-r="scChart" hidden></div><div class="sc-track" data-r="scTrack"></div><div class="sc-axis"><span data-r="scAxisL">Nu</span><span data-r="scAxisM"></span><span data-r="scAxisR"></span></div><div class="ppo-lg" data-r="scPlans"></div><p class="sc-hint" data-r="scHint" hidden></p><p class="sc-hint sc-wait" data-r="scWait" hidden></p><p class="sc-hint sc-late" data-r="scLate" hidden></p></div>
@@ -1097,6 +1098,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .sc-modes button[aria-checked=true]{background:color-mix(in srgb,var(--tdc-blue) 24%,transparent);border-color:color-mix(in srgb,var(--tdc-blue) 65%,transparent)}
 .sc-modes button[aria-checked=true] ha-icon{color:var(--tdc-blue)}
 .sc-modes button{position:relative}
+.sc-more{grid-column:1/-1;margin:4px 0 -2px;font-size:12px;font-weight:600;color:var(--tdc-muted)}
 .sc-modes .sc-star{display:none;position:absolute;top:3px;right:4px;--mdc-icon-size:13px;color:var(--tdc-amber)}
 .sc-modes button[data-default] .sc-star{display:block}
 .sc-modes button[aria-checked=true] .sc-star{color:var(--tdc-amber)}
@@ -2147,7 +2149,7 @@ class ThTeslaDashboardCard extends HTMLElement {
     const endText = this._text("best_charge_end");
     const validStart = ttdIsClock(startText);
     let badge = null;
-    if (reached) badge = { text: "Mål nået", tone: "ok" };
+    if (reached) badge = { text: "Færdig", tone: "ok" };
     else if (validStart) badge = { text: "Aktivt forslag", tone: "info" };
     else if (startText) badge = { text: "Ingen gyldig plan", tone: "warn" };
     else if (this._id("best_charge_start")) badge = { text: TTD_TEXT.status.unknown, tone: "muted" };
@@ -4138,6 +4140,7 @@ class ThTeslaDashboardCard extends HTMLElement {
       this._attrSet(button, "data-default", isDefault);
       this._attrSet(button, "title", isDefault ? "Standardplan" : null);
     }
+    this._hide("scMore", !TTD_SC_MODES.slice(TTD_SC_MAIN).some(([key]) => sc.modes.includes(key)));
     this._hide("scDef", !sc.def);
     if (sc.def) {
       this._t("scDefSum", sc.def.summary);
