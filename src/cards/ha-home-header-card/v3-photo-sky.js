@@ -40,7 +40,7 @@ function currentSeason(now = new Date()) {
   } catch (_) {}
   const m = now.getMonth() + 1, d = now.getDate();
   if (m === 12 && d >= 1 && d <= 26) return "jul";
-  if ((m === 12 && d >= 30) || (m === 1 && d <= 2)) return "nytaar";
+  if ((m === 12 && d === 31) || (m === 1 && d === 1 && now.getHours() < 8)) return "nytaar";
   if (m === 10 && d >= 28 && d <= 31) return "halloween";
   const diff = Math.round((new Date(now.getFullYear(), now.getMonth(), d) - easterSunday(now.getFullYear())) / 86400000);
   if (diff >= -7 && diff <= 1) return "paaske";

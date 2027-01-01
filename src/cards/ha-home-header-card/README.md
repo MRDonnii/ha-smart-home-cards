@@ -17,14 +17,14 @@ weather: weather.home
 
 Preview without changing the card: add `?jul=1` (Christmas), `?jul=nytaar` (New Year's Eve) or `?jul=YYYY-MM-DD` to the dashboard URL (only while it is in the address).
 
-Optional helpers: `input_boolean.dashboard_juletema` turns the decoration off when `off`; `input_datetime.dashboard_juletema_start` / `input_datetime.dashboard_juletema_slut` (date only) set the Christmas period (month and day repeat every year and may cross New Year). Without them it is 1–30 December. 31 December and 1 January are always New Year.
+Optional helpers: `input_boolean.dashboard_juletema` turns the decoration off when `off`; `input_datetime.dashboard_juletema_start` / `input_datetime.dashboard_juletema_slut` (date only) set the Christmas period (month and day repeat every year and may cross New Year). Without them it is 1–30 December. 31 December and 1 January until 08:00 are always New Year.
 
 The decoration follows the browser's local date and changes by itself at midnight, without a page reload:
 
 - **1–30 December**: a garland of small twinkling lights along the top edge, a star with a holly sprig and a few
   hanging baubles. Light snowfall is added only when the weather effect is not already showing rain, snow, sleet or hail.
 - **31 December**: small fireworks in the background corners, confetti and serpentines.
-- **1 January**: the same, plus a small sparkling "Godt nytår" at the top.
+- **1 January (until 08:00)**: the same, plus a small sparkling "Godt nytår" at the top.
 - **All other days**: nothing is added at all – no elements, styles, listeners or animations.
 
 The decoration sits behind the text, alerts, clock and weather and never takes clicks. It is drawn with CSS and SVG

@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.553 */
+/* MRDonnii Smart Home Cards v0.5.554 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -51365,7 +51365,7 @@ var monthDay = (v) => {
 function seasonOf(date3, range) {
   const k = (date3.getMonth() + 1) * 100 + date3.getDate();
   if (k === 1231) return "nye";
-  if (k === 101) return "newyear";
+  if (k === 101 && date3.getHours() < 8) return "newyear";
   let a = 1201, b = 1230;
   const s = monthDay(range?.start), e = monthDay(range?.end);
   if (Number.isFinite(s) && Number.isFinite(e)) {
@@ -51376,7 +51376,7 @@ function seasonOf(date3, range) {
 }
 function seasonalDate(forced, now = /* @__PURE__ */ new Date()) {
   const m = typeof forced === "string" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(forced.trim());
-  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12) : now;
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 6) : now;
 }
 function urlSeasonPreview(search = globalThis.location?.search || "") {
   const v = new URLSearchParams(search).get("jul");
@@ -51505,7 +51505,7 @@ function currentSeason(now = /* @__PURE__ */ new Date()) {
   }
   const m = now.getMonth() + 1, d = now.getDate();
   if (m === 12 && d >= 1 && d <= 26) return "jul";
-  if (m === 12 && d >= 30 || m === 1 && d <= 2) return "nytaar";
+  if (m === 12 && d === 31 || m === 1 && d === 1 && now.getHours() < 8) return "nytaar";
   if (m === 10 && d >= 28 && d <= 31) return "halloween";
   const diff = Math.round((new Date(now.getFullYear(), now.getMonth(), d) - easterSunday(now.getFullYear())) / 864e5);
   if (diff >= -7 && diff <= 1) return "paaske";
@@ -52161,7 +52161,7 @@ ha-card .status-group>.nx.t-warn{--nx-c:#fbbf24}ha-card .status-group>.nx.t-rain
 
 // src/cards/ha-home-header-card/ha-home-header-card.js
 init_entry_anim();
-var VERSION32 = "0.11.0";
+var VERSION32 = "0.11.1";
 var V3_BG = {
   sunny: { day: ["#29b6f6", "#0288d1"], twilight: ["#7986cb", "#e1bee7", "#ffe0b2"], night: ["#080c16", "#162032"] },
   partly: { day: ["#4fc3f7", "#1976d2"], twilight: ["#5c6bc0", "#ce93d8", "#ffccbc"], night: ["#111827", "#1e293b"] },
@@ -52989,7 +52989,7 @@ var HAHomeHeaderCard = class extends HTMLElement {
       { key: "mode_entity", label: "Hustilstand", type: "entity" },
       { key: "animation", label: "Animation", type: "boolean" },
       { key: "show_weather_fx", label: "Vejroverlag p\xE5 kortet", type: "boolean" },
-      { key: "seasonal_decor", label: "Julepynt i december og nyt\xE5rspynt 31/12\u20131/1", type: "boolean" },
+      { key: "seasonal_decor", label: "Julepynt i december og nyt\xE5rspynt 31/12\u20131/1 kl. 08", type: "boolean" },
       { key: "weather_fx_intensity", label: "Vejrstyrke (0.1\u20131)", type: "number", min: 0.1, max: 1, step: 0.01 },
       { key: "weather_fx_density", label: "Vejrm\xE6ngde (0.2\u20131.5)", type: "number", min: 0.2, max: 1.5, step: 0.01 },
       { key: "weather_style_v3", label: "Animeret V3-vejrstil (himmel-baggrund i stedet for det klassiske overlag)", type: "boolean" },
