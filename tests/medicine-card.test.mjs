@@ -38,33 +38,62 @@ const missing = await renderCard("ha-medicine-card", { entity: "sensor.example_n
 assert.match(missing.shadowRoot.innerHTML, /Kan ikke finde/);
 disconnect(missing);
 const I = await import("../src/cards/ha-medicine-card/intake.js");
+const D = await import("../src/cards/ha-medicine-card/day.js");
 assert.deepEqual(I.related("sensor.example_medicine_log"), { intake: "sensor.example_medicine_indtag", list: "sensor.example_medicine_liste", script: "script.example_medicine_registrer" });
-const meds = I.cleanMedicines([{ id: "1", name: "Vitamin D", dose: "20 µg", per_day: 1 }, { id: "2", name: "Example", count: 2 }, { name: "no id" }]);
-assert.equal(meds.length, 2);
-assert.deepEqual(I.parsePick("1:1,2:2,bad,3:0"), [["1", 1], ["2", 2]]);
-assert.equal(I.formatPick(new Map([["1", 1], ["2", 2]])), "1:1,2:2");
-const day = I.intakesOf({ "2027-01-05": { "19:00": "2:1", "07:12": "1:1,2:2" } }, "2027-01-05");
-assert.equal(day[0].time, "07:12");
-assert.equal(I.totals(day).get("2"), 3);
-assert.equal(I.itemText(day[0].items, meds), "Vitamin D, Example ×2");
-assert.equal(I.defaultTime(["07:12"], new Date(2027, 0, 5, 8, 0)), "07:12");
-assert.equal(I.defaultTime(["07:12"], new Date(2027, 0, 5, 15, 5)), "15:05");
+const meds = I.cleanMedicines([{ id: "1", name: "Painkiller", slots: ["morgen", "aften"], max: 3 }, { id: "2", name: "Vitamin D", slots: ["morgen"] }, { id: "3", name: "Iron", slots: ["aften"] }, { id: "4", name: "Calming" }, { name: "no id" }]);
+assert.equal(meds.length, 4);
+assert.deepEqual(I.countable(meds).map((m) => m.id), ["1", "4"]);
+const [M, A] = I.SLOTS;
+let d = I.setSlot({}, M, ["1", "2"], true, "07:12");
+assert.deepEqual(d, { "07:12": "1:1,2:1" });
+d = I.setSlot(d, A, ["1", "3"], true, "19:00");
+assert.equal(I.progress(d, meds).complete, true);
+assert.deepEqual(I.setSlot(d, M, ["2"], false), { "07:12": "1:1", "19:00": "1:1,3:1" });
+assert.equal(I.qtyInDay(I.addOne(d, "21:00", "1"), "1"), 3);
+assert.deepEqual(I.removeOne(I.addOne(d, "21:00", "4"), "4"), d);
+assert.deepEqual(I.changes(d, I.setSlot(d, M, ["1", "2"], false)), [{ time: "07:12", value: "" }]);
+const at = new Date(2027, 0, 5, 9, 30);
+assert.equal(I.slotTime(M, { day: {}, openings: ["07:05"], now: at, isToday: true }), "07:05");
+assert.equal(I.slotTime(M, { day: {}, openings: [], now: at, isToday: true }), "09:30");
+assert.equal(I.slotTime(A, { day: {}, openings: [], now: at, isToday: true }), "19:00");
+assert.equal(I.slotTime(M, { day: { "08:00": "1:1" }, openings: ["07:05"], now: at, isToday: false }), "08:00");
 
+const dc = { log: { "2027-01-03": ["07:00"] }, start: "2027-01-01", today: "2027-01-05", medicines: meds, taken: { "2027-01-01": d, "2027-01-02": { "07:00": "1:1" }, "2027-01-05": I.setSlot({}, M, ["1", "2"], true, "07:00") } };
+assert.deepEqual(["2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06"].map((k) => D.dayState(k, dc)), ["full", "part", "opened", "missed", "part", "off"]);
+assert.deepEqual(D.tally(S.monthKeys(2027, 0), dc), { days: 5, taken: 4, full: 1 });
+assert.equal(D.todayHeadline(new Date(2027, 0, 5, 9), dc).title, "Morgenmedicin taget");
+assert.equal(D.todayHeadline(new Date(2027, 0, 5, 20), dc).title, "Aftenmedicin mangler");
+assert.equal(D.todayHeadline(new Date(2027, 0, 5, 9), { ...dc, taken: {} }).title, "Morgenmedicin mangler");
+
+const sent = [];
 const full = mockHass({ states: {
   "sensor.example_medicine_log": { state: "1", attributes: { log: { [today]: ["07:12"] }, start: today } },
-  "sensor.example_medicine_liste": { state: "1", attributes: { medicines: [{ id: "1", name: "Vitamin D" }] } },
-  "sensor.example_medicine_indtag": { state: "1", attributes: { taken: { [today]: { "07:12": "1:2" } } } },
+  "sensor.example_medicine_liste": { state: "4", attributes: { medicines: meds } },
+  "sensor.example_medicine_indtag": { state: "0", attributes: { taken: {} } },
 } });
 const withList = await renderCard("ha-medicine-card", { entity: "sensor.example_medicine_log" }, full);
-assert.match(withList.shadowRoot.innerHTML, /Hvad har du taget/);
-assert.match(withList.shadowRoot.innerHTML, /Vitamin D ×2/);
-withList._takeClick({ dataset: { med: "1" } });
-withList._takeClick({ dataset: { save: "" } });
+assert.match(withList.shadowRoot.innerHTML, /Tag alle/);
+withList._editClick({ dataset: { all: "morgen" } });
 await new Promise((r) => setTimeout(r, 20));
-const call = full.calls.find((c) => c.service === "example_medicine_registrer");
+let call = full.calls.filter((c) => c.service === "example_medicine_registrer").at(-1);
+assert.deepEqual(call.data, { dag: today, tid: "07:12", valg: "1:1,2:1", erstat: true });
+assert.match(withList.shadowRoot.innerHTML, /aria-checked="true"/, "the tick shows before the sensor answers");
+withList._editClick({ dataset: { tick: "2", slot: "morgen" } });
+await new Promise((r) => setTimeout(r, 20));
+call = full.calls.filter((c) => c.service === "example_medicine_registrer").at(-1);
 assert.equal(call.data.valg, "1:1");
-assert.equal(call.data.dag, today);
-withList._takeClick({ dataset: { del: "07:12" } });
-assert.match(withList.shadowRoot.innerHTML, /Slet\?/);
+withList._editClick({ dataset: { more: "4" } });
+await new Promise((r) => setTimeout(r, 20));
+assert.equal(full.calls.filter((c) => c.service === "example_medicine_registrer").at(-1).data.valg.includes("4:1"), true);
 disconnect(withList);
+
+const { isPhoneApp } = await import("../src/cards/ha-medicine-card/phone.js");
+const phone = { webkit: { messageHandlers: { getExternalAuth: {} } }, screen: { width: 430, height: 932 }, navigator: { userAgent: "" } };
+assert.equal(isPhoneApp({}, phone), true);
+assert.equal(isPhoneApp({ auth: { external: {} } }, { screen: { width: 390, height: 844 } }), true);
+assert.equal(isPhoneApp({}, { ...phone, screen: { width: 1080, height: 1920 } }), false, "a large screen is not a phone");
+assert.equal(isPhoneApp({}, { screen: { width: 430, height: 932 }, navigator: { userAgent: "Mozilla/5.0 Safari" } }), false, "a browser is not the app");
+const hidden = await renderCard("ha-medicine-card", { entity: "sensor.example_medicine_log", mobile_only: true }, full);
+assert.equal(hidden.shadowRoot.innerHTML, "");
+disconnect(hidden);
 console.log("medicine-card: ok");

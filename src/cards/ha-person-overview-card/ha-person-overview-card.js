@@ -5,6 +5,7 @@ import { directionId, events, fmtKm, fmtMin, fmtSince, kmOf, presence, since, ti
 import { openPersonPopup } from "./popup.js";
 import "../ha-medicine-card/ha-medicine-card.js";
 import { related as medicineIds } from "../ha-medicine-card/intake.js";
+import { isPhoneApp } from "../ha-medicine-card/phone.js";
 // The presence ring's fill is a registered number so it can glide between states (and draw on entry).
 try { CSS.registerProperty({ name: "--ppr", syntax: "<number>", inherits: false, initialValue: "100" }); } catch (e) { /* already registered / unsupported */ }
 const VERSION = "0.6.2";
@@ -114,9 +115,10 @@ class HAPersonOverviewCard extends HTMLElement {
   }
   _openPopup(p) {
     this._pop?.close();
-    // persons[].medicine: a medicine log sensor; adds the "Medicin" tab, shown first.
+    // persons[].medicine: a medicine log sensor; adds the "Medicin" tab, shown first. With medicine_mobile_only the
+    // tab is only there in the phone app.
     let med = null;
-    if (p.medicine) { med = document.createElement("ha-medicine-card"); med.setConfig({ entity: p.medicine, embedded: true }); med.hass = this._hass; }
+    if (p.medicine && (p.medicine_mobile_only !== true || isPhoneApp(this._hass))) { med = document.createElement("ha-medicine-card"); med.setConfig({ entity: p.medicine, embedded: true }); med.hass = this._hass; }
     const pop = openPersonPopup(this._model(p), {
       medicine: med,
       themeFrom: this.shadowRoot.querySelector("ha-card") || this,
