@@ -4,6 +4,7 @@ import { animOn, countText, drawRing, EASE, growBars, onEnter, reveal, waveDelay
 import { directionId, events, fmtKm, fmtMin, fmtSince, kmOf, presence, since, timeline } from "./presence.js";
 import { openPersonPopup } from "./popup.js";
 import "../ha-medicine-card/ha-medicine-card.js";
+import { related as medicineIds } from "../ha-medicine-card/intake.js";
 // The presence ring's fill is a registered number so it can glide between states (and draw on entry).
 try { CSS.registerProperty({ name: "--ppr", syntax: "<number>", inherits: false, initialValue: "100" }); } catch (e) { /* already registered / unsupported */ }
 const VERSION = "0.6.2";
@@ -53,6 +54,7 @@ class HAPersonOverviewCard extends HTMLElement {
           directionId(p),
           this._geoId(p),
           p.medicine,
+          ...(p.medicine ? [medicineIds(p.medicine).intake, medicineIds(p.medicine).list] : []),
         ])
         .concat([].concat(this._config?.trip_calendar || []))
         .concat(this._config?.style_entity || [])

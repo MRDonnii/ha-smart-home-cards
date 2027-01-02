@@ -1,4 +1,4 @@
-/* MRDonnii Smart Home Cards v0.5.556 */
+/* MRDonnii Smart Home Cards v0.5.557 */
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __esm = (fn2, res) => function __init() {
@@ -996,10 +996,10 @@ function scanRuleMatches(states, rules) {
   return matches;
 }
 function ruleHeld(rule, entity, now = Date.now()) {
-  const minutes2 = Number(rule?.for_minutes);
-  if (!Number.isFinite(minutes2) || minutes2 <= 0) return true;
+  const minutes3 = Number(rule?.for_minutes);
+  if (!Number.isFinite(minutes3) || minutes3 <= 0) return true;
   const changed = Date.parse(entity?.last_changed || "");
-  return Number.isFinite(changed) && now - changed >= minutes2 * 6e4;
+  return Number.isFinite(changed) && now - changed >= minutes3 * 6e4;
 }
 function matchSignature(states, rules, matches) {
   const timed = rules.filter((rule) => isFilterRule(rule) && Number(rule.for_minutes) > 0);
@@ -1287,9 +1287,9 @@ var HABatteryStatusCard = class _HABatteryStatusCard extends HTMLElement {
   _ago(iso3) {
     const time2 = Date.parse(iso3 || "");
     if (!Number.isFinite(time2)) return "";
-    const minutes2 = Math.max(0, Math.round((Date.now() - time2) / 6e4));
-    if (minutes2 < 60) return minutes2 < 2 ? "lige nu" : `for ${minutes2} min siden`;
-    const hours = Math.round(minutes2 / 60);
+    const minutes3 = Math.max(0, Math.round((Date.now() - time2) / 6e4));
+    if (minutes3 < 60) return minutes3 < 2 ? "lige nu" : `for ${minutes3} min siden`;
+    const hours = Math.round(minutes3 / 60);
     if (hours < 36) return `for ${hours} t siden`;
     return `for ${Math.round(hours / 24)} dage siden`;
   }
@@ -5639,9 +5639,9 @@ var HaTeslaChargePopupCard = class extends HTMLElement {
     this._set("start", this._txt("bestStart"));
     this._set("end", this._txt("bestEnd"));
     this._set("price", `${this._fmt(this._n("estimate"), 2)} kr`);
-    const minutes2 = this._n("minutes");
-    this._set("duration", minutes2 == null ? "\u2014" : `${this._fmt(minutes2)} min`);
-    const finish = minutes2 == null ? null : new Date(Date.now() + minutes2 * 6e4);
+    const minutes3 = this._n("minutes");
+    this._set("duration", minutes3 == null ? "\u2014" : `${this._fmt(minutes3)} min`);
+    const finish = minutes3 == null ? null : new Date(Date.now() + minutes3 * 6e4);
     this._set("finishNow", finish ? finish.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" }) : "\u2014");
     this._set("hint", state2 === "busy-scheduled" ? "Lad nu tilsides\xE6tter Montas nuv\xE6rende ladeplan." : "Styringen sendes direkte til Monta-laderen.");
     const start = this.shadowRoot.querySelector('[data-action="start"]'), stop = this.shadowRoot.querySelector('[data-action="stop"]');
@@ -5690,9 +5690,9 @@ function dayWord(t, now) {
   if (days <= 0) return "";
   return days === 1 ? "i morgen " : `${new Date(t).toLocaleDateString("da-DK", { weekday: "short" }).replace(".", "")} `;
 }
-function meanPrice(prices, minutes2, t, e) {
+function meanPrice(prices, minutes3, t, e) {
   if (!Array.isArray(prices) || !prices.length) return NaN;
-  const len = (minutes2 || 15) * 6e4;
+  const len = (minutes3 || 15) * 6e4;
   let sum2 = 0;
   let n2 = 0;
   for (const x2 of prices) {
@@ -5702,7 +5702,7 @@ function meanPrice(prices, minutes2, t, e) {
   }
   return n2 ? sum2 / n2 : NaN;
 }
-function ctlParts({ now = Date.now(), blocks = [], deadline = NaN, prices = [], minutes: minutes2 = 15 }) {
+function ctlParts({ now = Date.now(), blocks = [], deadline = NaN, prices = [], minutes: minutes3 = 15 }) {
   const list = blocks.filter((b) => Number.isFinite(b.t) && Number.isFinite(b.e) && b.e > now).sort((a, b) => a.t - b.t);
   const runs = [];
   for (const b of list) {
@@ -5717,7 +5717,7 @@ function ctlParts({ now = Date.now(), blocks = [], deadline = NaN, prices = [], 
   let cursor = now;
   runs.forEach((b, i) => {
     const t = Math.max(b.t, now);
-    if (t - cursor >= 6e4) parts.push({ kind: i === 0 ? "wait" : "pause", t: cursor, e: t, price: meanPrice(prices, minutes2, cursor, t) });
+    if (t - cursor >= 6e4) parts.push({ kind: i === 0 ? "wait" : "pause", t: cursor, e: t, price: meanPrice(prices, minutes3, cursor, t) });
     parts.push({ kind: "charge", t, e: b.e, kwh: b.kwh, cost: b.cost, n: i + 1, of: runs.length, price: b.kwh > 0 ? b.cost / b.kwh : NaN, running: b.t <= now });
     cursor = b.e;
   });
@@ -6968,8 +6968,8 @@ function ttdIsClock(text2) {
   return typeof text2 === "string" && /^\d{1,2}[:.]\d{2}(?::\d{2})?$/.test(text2.trim());
 }
 function ttdClock(text2) {
-  const [hours, minutes2] = String(text2).trim().split(/[:.]/);
-  return `${hours.padStart(2, "0")}:${minutes2}`;
+  const [hours, minutes3] = String(text2).trim().split(/[:.]/);
+  return `${hours.padStart(2, "0")}:${minutes3}`;
 }
 function ttdHumanize(value) {
   const text2 = String(value ?? "").replace(/[_-]+/g, " ").trim();
@@ -7077,9 +7077,9 @@ var TtdFormat = class {
     const date3 = ttdToDate(value);
     return date3 ? `${this.relativeDay(date3)} ${TTD_TEXT.at} ${this.time(date3)}` : TTD_DASH;
   }
-  duration(minutes2) {
-    if (minutes2 == null || !Number.isFinite(minutes2) || minutes2 < 0) return TTD_DASH;
-    const total = Math.round(minutes2);
+  duration(minutes3) {
+    if (minutes3 == null || !Number.isFinite(minutes3) || minutes3 < 0) return TTD_DASH;
+    const total = Math.round(minutes3);
     const days = Math.floor(total / 1440);
     const hours = Math.floor(total % 1440 / 60);
     const mins2 = total % 60;
@@ -8682,7 +8682,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     const price = this._num("best_charge_price");
     const priceUnit = this._unit("best_charge_price", "kr.");
     const minutesRaw = this._num("charge_minutes_needed");
-    const minutes2 = minutesRaw == null ? null : String(this._attr("charge_minutes_needed", "unit_of_measurement")) === "h" ? minutesRaw * 60 : minutesRaw;
+    const minutes3 = minutesRaw == null ? null : String(this._attr("charge_minutes_needed", "unit_of_measurement")) === "h" ? minutesRaw * 60 : minutesRaw;
     const deadline = this._deadlineModel(f);
     const targetId = this._targetEntity();
     const targetControl = this._control("target_soc");
@@ -8702,7 +8702,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       bestPrice: !reached && price != null ? ttdJoin(f.number(price, 2), priceUnit) : TTD_DASH,
       bestPriceKwh: !reached && price != null && price > 0 && missing != null && missing > 0 ? `\u2248 ${f.number(price / missing, 2)} ${ttdPerKwh(priceUnit)}` : "",
       missing: missing == null ? TTD_DASH : ttdJoin(f.number(Math.max(0, missing), 1), this._unit("missing_wall_kwh", "kWh")),
-      minutes: minutes2 == null ? TTD_DASH : f.duration(Math.max(0, minutes2)),
+      minutes: minutes3 == null ? TTD_DASH : f.duration(Math.max(0, minutes3)),
       applyVisible: !!this._control("apply_plan") && !reached,
       soc,
       targetKnown: !!targetId,
@@ -9618,8 +9618,8 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     })();
     const marks = [deadline && deadline.getTime() <= until2 ? { left: at2(deadline), kind: "deadline" } : null, trip && trip.getTime() <= until2 ? { left: at2(trip), kind: "trip" } : null].filter(Boolean);
     const next = blocks[0];
-    const minutes2 = Number(plan.slot_minutes) || 15;
-    const slots = (Array.isArray(plan.prices) ? plan.prices : []).map((x2) => ({ s: Date.parse(x2?.t), p: Number(x2?.p), est: !!x2?.e })).map((x2) => ({ ...x2, e: x2.s + minutes2 * 6e4 })).filter((x2) => Number.isFinite(x2.s) && Number.isFinite(x2.p) && x2.e > now && x2.s < until2);
+    const minutes3 = Number(plan.slot_minutes) || 15;
+    const slots = (Array.isArray(plan.prices) ? plan.prices : []).map((x2) => ({ s: Date.parse(x2?.t), p: Number(x2?.p), est: !!x2?.e })).map((x2) => ({ ...x2, e: x2.s + minutes3 * 6e4 })).filter((x2) => Number.isFinite(x2.s) && Number.isFinite(x2.p) && x2.e > now && x2.s < until2);
     const lo = Math.min(...slots.map((x2) => x2.p)), hi2 = Math.max(...slots.map((x2) => x2.p));
     const limitOn = mode === "smart" && this._sc("smart_price_limit")?.state === "on" && (plan.limit_ask == null || plan.limit_ask === true || this._sc("price_limit_wait")?.state === "on");
     const limitP = limitOn && plan.price_limit != null && Number.isFinite(Number(plan.price_limit)) ? Number(plan.price_limit) : null;
@@ -10380,7 +10380,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     const currency = ttdUnit(useLedger ? a.price_currency || ledger.attributes?.unit_of_measurement : a.currency?.identifier?.toUpperCase());
     const start = ttdToDate(useLedger ? a.started_at : a.startedAt);
     const end = ttdToDate(useLedger ? a.ended_at : a.stoppedAt);
-    const minutes2 = start && end ? (end - start) / 6e4 : null;
+    const minutes3 = start && end ? (end - start) / 6e4 : null;
     const fromSoc = ttdToNumber(useLedger ? a.start_battery_pct : null);
     const toSoc = ttdToNumber(useLedger ? a.end_battery_pct : a.soc?.percentage);
     const foot = source ? [
@@ -10402,7 +10402,7 @@ var ThTeslaDashboardCard = class extends HTMLElement {
       kwh: kwh3 == null ? TTD_DASH : `${f.number(kwh3, 2)} kWh`,
       price: price == null ? TTD_DASH : ttdJoin(f.number(price, 2), currency || "kr."),
       start: start ? `${f.date(start)} ${f.time(start)}` : TTD_DASH,
-      duration: minutes2 == null || minutes2 < 0 ? TTD_DASH : f.duration(minutes2),
+      duration: minutes3 == null || minutes3 < 0 ? TTD_DASH : f.duration(minutes3),
       foot,
       montaLine
     };
@@ -11536,14 +11536,14 @@ var ThTeslaDashboardCard = class extends HTMLElement {
     this._hide("chartEmpty", !empty);
     this._t("chartEmpty", empty);
     const period = TTD_CHART_RANGES[data.range].label.toLowerCase();
-    const totals = [
+    const totals2 = [
       data.hasDrive ? `${f.number(data.range === "today" && this._num("daily_energy") != null ? this._num("daily_energy") : sum2("d"), 1)} ${dUnit}` : null,
       data.hasEnergy ? `${f.number(sum2("e"), 1)} ${eUnit}` : null
     ].filter(Boolean);
     const daily = this._value("daily_energy", 1);
-    this._t("dailySub", totals.length ? `${totals.join(" \xB7 ")} ${period}` : daily === TTD_DASH ? "" : `${daily} k\xF8rt i dag`);
+    this._t("dailySub", totals2.length ? `${totals2.join(" \xB7 ")} ${period}` : daily === TTD_DASH ? "" : `${daily} k\xF8rt i dag`);
     const peak = data.hasDrive && drive.max > 0 ? data.slots.find((slot) => slot.d === drive.max) : null;
-    const spoken = [totals[0] && data.hasDrive ? `${totals[0]} k\xF8rt` : null, data.hasEnergy ? `${totals[totals.length - 1]} ladet` : null].filter(Boolean);
+    const spoken = [totals2[0] && data.hasDrive ? `${totals2[0]} k\xF8rt` : null, data.hasEnergy ? `${totals2[totals2.length - 1]} ladet` : null].filter(Boolean);
     this._attrSet("chart", "aria-label", `Dagligt forbrug ${period}. ${spoken.join(", ") || "Ingen data"}${peak ? `. Mest k\xF8rsel ${peak.tip}: ${f.number(drive.max, 1)} ${dUnit}` : ""}.`);
     this._hi = -1;
     this._hide("tip", true);
@@ -12136,9 +12136,9 @@ var crMs = (v) => {
 var crEsc = (value) => String(value ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
 var crIcon = (icon7) => `<ha-icon icon="${icon7}"></ha-icon>`;
 var CR_DASH = "\u2014";
-function crDuration(minutes2) {
-  if (minutes2 == null || !Number.isFinite(minutes2) || minutes2 < 0) return CR_DASH;
-  const total = Math.round(minutes2);
+function crDuration(minutes3) {
+  if (minutes3 == null || !Number.isFinite(minutes3) || minutes3 < 0) return CR_DASH;
+  const total = Math.round(minutes3);
   const h = Math.floor(total / 60);
   const m = total % 60;
   return h ? m ? `${h} t ${m} min` : `${h} t` : `${m} min`;
@@ -13903,9 +13903,9 @@ function sheetSaving({ plan, costState, energy, now = Date.now(), kw: kw3 = 11, 
   let nowCost = num4(costState?.attributes?.alternatives?.now?.cost);
   if (!Number.isFinite(nowCost)) {
     const slots = (Array.isArray(pa.prices) ? pa.prices : []).map((x2) => ({ t: Date.parse(x2?.t ?? x2?.start), p: num4(x2?.p ?? x2?.price) })).filter((x2) => Number.isFinite(x2.t) && Number.isFinite(x2.p)).sort((a, b) => a.t - b.t);
-    const minutes2 = num4(pa.slot_minutes) || 15;
+    const minutes3 = num4(pa.slot_minutes) || 15;
     const until2 = now + kwh3 / Math.max(1, kw3) * 36e5;
-    const used = slots.filter((s) => s.t + minutes2 * 6e4 > now && s.t < until2);
+    const used = slots.filter((s) => s.t + minutes3 * 6e4 > now && s.t < until2);
     if (used.length) nowCost = kwh3 * (used.reduce((a, s) => a + s.p, 0) / used.length);
   }
   if (!Number.isFinite(nowCost)) return null;
@@ -16123,8 +16123,8 @@ function tfNextFace(faces, cur, dir) {
   const i = Math.max(0, faces.indexOf(cur));
   return faces[((i + (dir < 0 ? -1 : 1)) % n2 + n2) % n2];
 }
-function tfCheapest(prices, minutes2 = 15, now = Date.now(), hours = 3) {
-  const slot = minutes2 * 6e4;
+function tfCheapest(prices, minutes3 = 15, now = Date.now(), hours = 3) {
+  const slot = minutes3 * 6e4;
   const list = prices.filter((x2) => x2.t + slot > now);
   const n2 = Math.max(1, Math.round(hours * H / slot));
   if (list.length < n2) return null;
@@ -16231,7 +16231,7 @@ function tfModel(hass, cfg, now = Date.now()) {
   const pa = plan?.attributes || {};
   const blocks = (Array.isArray(pa.blocks) ? pa.blocks : []).map((b) => ({ t: Date.parse(b.start), e: Date.parse(b.end), kwh: num5(b.kwh), cost: num5(b.cost) })).filter((b) => Number.isFinite(b.t) && Number.isFinite(b.e) && b.e > now).sort((a, b) => a.t - b.t);
   const prices = (Array.isArray(pa.prices) ? pa.prices : []).map((x2) => ({ t: Date.parse(x2?.t ?? x2?.start), p: num5(x2?.p ?? x2?.price) })).filter((x2) => Number.isFinite(x2.t) && Number.isFinite(x2.p)).sort((a, b) => a.t - b.t);
-  const minutes2 = num5(pa.slot_minutes) || 15;
+  const minutes3 = num5(pa.slot_minutes) || 15;
   let target2 = N2(ids.target);
   if (!Number.isFinite(target2)) target2 = Number.isFinite(num5(cfg.target_soc)) ? num5(cfg.target_soc) : N2(cfg.target_soc);
   const hold = sheetHoldInfo(sa);
@@ -16283,7 +16283,7 @@ function tfModel(hass, cfg, now = Date.now()) {
     saving,
     blocks,
     prices,
-    minutes: minutes2,
+    minutes: minutes3,
     priceLimit: num5(pa.price_limit),
     cost: N2(ids.cost),
     energy: N2(ids.energy),
@@ -16304,7 +16304,7 @@ function tfModel(hass, cfg, now = Date.now()) {
     month: N2(cfg.energy_month),
     costKm: N2(cfg.cost_per_km),
     eff: N2(cfg.efficiency),
-    cheap: state2 === "unplugged" ? tfCheapest(prices, minutes2, now) : null,
+    cheap: state2 === "unplugged" ? tfCheapest(prices, minutes3, now) : null,
     planFirst: charging || home && plugged && (blocks.length > 0 || !!limit),
     cap: Number.isFinite(num5(sa.battery_capacity_kwh)) ? num5(sa.battery_capacity_kwh) : num5(cfg.battery_capacity),
     speed: (() => {
@@ -26184,15 +26184,15 @@ var HAElectricityPriceCard = class _HAElectricityPriceCard extends HTMLElement {
     return map;
   }
   /** Quarters or whole hours from the card: EV Ledger's select when there is one (the plans follow), else only this view. */
-  _setResolution(minutes2) {
-    if (minutes2 === 15 && !this._hasQuarters && this._source() === "stromligning") {
+  _setResolution(minutes3) {
+    if (minutes3 === 15 && !this._hasQuarters && this._source() === "stromligning") {
       this._enableStromligningQuarters();
       return;
     }
     const id = this._resolutionEntity();
     const entity = this._entity(id);
     if (entity && ["select", "input_select"].includes(id.split(".")[0])) {
-      const wanted = minutes2 === 60 ? ["hour", "time", "60", "1h", "hourly"] : ["quarter", "kvarter", "15", "15m"];
+      const wanted = minutes3 === 60 ? ["hour", "time", "60", "1h", "hourly"] : ["quarter", "kvarter", "15", "15m"];
       const option = (entity.attributes?.options || []).find((o) => wanted.includes(String(o).toLowerCase()));
       if (option) {
         this._hass.callService(id.split(".")[0], "select_option", { entity_id: id, option });
@@ -26200,7 +26200,7 @@ var HAElectricityPriceCard = class _HAElectricityPriceCard extends HTMLElement {
       }
     }
     try {
-      localStorage.setItem("ha-electricity-price-card:resolution", minutes2 === 60 ? "hour" : "quarter");
+      localStorage.setItem("ha-electricity-price-card:resolution", minutes3 === 60 ? "hour" : "quarter");
     } catch (_err) {
     }
     this._render();
@@ -26303,9 +26303,9 @@ var HAElectricityPriceCard = class _HAElectricityPriceCard extends HTMLElement {
       const key2 = hour.getTime();
       if (!hours.has(key2)) hours.set(key2, { start: key2, end: key2 + 36e5, sum: 0, minutes: 0 });
       const slot = hours.get(key2);
-      const minutes2 = (p.end - p.start) / 6e4;
-      slot.sum += p.price * minutes2;
-      slot.minutes += minutes2;
+      const minutes3 = (p.end - p.start) / 6e4;
+      slot.sum += p.price * minutes3;
+      slot.minutes += minutes3;
     });
     return [...hours.values()].map((h) => ({ start: h.start, end: h.end, price: h.sum / h.minutes }));
   }
@@ -42096,10 +42096,10 @@ var HAHeatingDiagnosticsCard = class extends HTMLElement {
     return Math.min(240, Math.max(6, hours));
   }
   _duration(ms) {
-    const minutes2 = Math.round(ms / 6e4);
-    if (minutes2 < 1) return "under 1 min";
-    if (minutes2 < 60) return `${minutes2} min`;
-    const hours = Math.floor(minutes2 / 60), rest2 = minutes2 % 60;
+    const minutes3 = Math.round(ms / 6e4);
+    if (minutes3 < 1) return "under 1 min";
+    if (minutes3 < 60) return `${minutes3} min`;
+    const hours = Math.floor(minutes3 / 60), rest2 = minutes3 % 60;
     return rest2 ? `${hours} t ${rest2} min` : `${hours} t`;
   }
   // Tæller perioder med tilstanden "on" i historikken og deres samlede varighed inden for vinduet.
@@ -46399,9 +46399,9 @@ var HAAirQualityCard = class extends HTMLElement {
     return new Date(time2).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
   }
   _duration(ms) {
-    const minutes2 = Math.round(ms / 6e4);
-    if (minutes2 < 60) return `${minutes2} min`;
-    const hours = Math.floor(minutes2 / 60), rest2 = minutes2 % 60;
+    const minutes3 = Math.round(ms / 6e4);
+    if (minutes3 < 60) return `${minutes3} min`;
+    const hours = Math.floor(minutes3 / 60), rest2 = minutes3 % 60;
     return rest2 ? `${hours} t ${rest2} min` : `${hours} t`;
   }
   _escape(value) {
@@ -57646,6 +57646,43 @@ function openPersonPopup(v, { onClose, onNavigate, themeFrom, medicine } = {}) {
   }, close, el: back };
 }
 
+// src/cards/ha-medicine-card/intake.js
+var minutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+var TIME = /^\d{2}:\d{2}$/;
+function related(entity, config = {}) {
+  const base = String(entity || "").replace(/_log$/, "");
+  return {
+    intake: config.intake_entity || `${base}_indtag`,
+    list: config.list_entity || `${base}_liste`,
+    script: config.script || `script.${base.split(".")[1] || ""}_registrer`
+  };
+}
+function cleanMedicines(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((m) => m && m.name && m.id !== void 0 && /^[\w-]+$/.test(String(m.id))).map((m) => ({ id: String(m.id), name: String(m.name), dose: m.dose ? String(m.dose) : "", count: Number(m.count) > 0 ? Number(m.count) : 1, perDay: Number(m.per_day) > 0 ? Number(m.per_day) : 0 }));
+}
+function parsePick(s) {
+  return String(s || "").split(",").map((p) => p.split(":")).filter((p) => p.length === 2 && p[0] && Number(p[1]) > 0).map(([id, q]) => [id, Number(q)]);
+}
+var formatPick = (picks) => [...picks].map(([id, q]) => `${id}:${q}`).join(",");
+function intakesOf(taken, day2) {
+  return Object.entries(taken?.[day2] || {}).filter(([t]) => TIME.test(t)).sort(([a], [b]) => a.localeCompare(b)).map(([time2, s]) => ({ time: time2, items: parsePick(s) })).filter((x2) => x2.items.length);
+}
+function totals(intakes) {
+  const out = /* @__PURE__ */ new Map();
+  for (const x2 of intakes) for (const [id, q] of x2.items) out.set(id, (out.get(id) || 0) + q);
+  return out;
+}
+function itemText(items, medicines) {
+  return items.map(([id, q]) => `${medicines.find((m) => m.id === id)?.name || "Ukendt"}${q > 1 ? ` \xD7${q}` : ""}`).join(", ");
+}
+function defaultTime(times, now) {
+  const mins2 = now.getHours() * 60 + now.getMinutes();
+  const last = [...times || []].filter((t) => TIME.test(t) && minutes(t) <= mins2).sort().pop();
+  if (last && mins2 - minutes(last) <= 180) return last;
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
+
 // src/cards/ha-medicine-card/stats.js
 var WEEKDAYS3 = ["s\xF8ndag", "mandag", "tirsdag", "onsdag", "torsdag", "fredag", "l\xF8rdag"];
 var MONTHS5 = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august", "september", "oktober", "november", "december"];
@@ -57768,6 +57805,22 @@ h4{margin:16px 0 8px;font-size:11px;font-weight:800;letter-spacing:.06em;text-tr
 .detail{margin-top:8px;padding:9px 12px;border-radius:12px;font-size:12.5px;background:color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)}
 .legend{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:12px;font-size:11px;color:var(--secondary-text-color,#a7b2c2)}
 .legend span{display:inline-flex;align-items:center;gap:5px}.legend i{width:10px;height:10px;border-radius:4px;background:var(--ok)}.legend i.l{background:var(--later)}.legend i.m{background:none;box-shadow:inset 0 0 0 1.5px var(--miss)}
+.take{margin-top:12px;padding:12px;border-radius:18px;background:color-mix(in srgb,var(--primary-text-color,#fff) 5%,transparent)}
+.take .th{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.take h4,.given h4{margin:0}
+.link{padding:2px 0;border:0;background:none;font-size:12px;font-weight:800;color:var(--later)}
+.med{display:flex;align-items:center;gap:8px;margin-top:6px;border-radius:14px;background:color-mix(in srgb,var(--primary-text-color,#fff) 5%,transparent)}.med.on{background:color-mix(in srgb,var(--ok) 18%,transparent)}
+.med .chk{flex:1;display:flex;align-items:center;gap:10px;min-width:0;min-height:48px;padding:6px 10px;border:0;background:none;text-align:left}
+.med .box{flex:none;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--primary-text-color,#fff) 35%,transparent)}.med.on .box{background:var(--ok);box-shadow:none;color:#0b1620}.med .box ha-icon{--mdc-icon-size:18px;display:flex}
+.med .nm{min-width:0;display:flex;flex-direction:column;gap:1px}.med .nm b{font-size:14.5px;font-weight:800;overflow-wrap:anywhere}.med .nm small{font-size:11.5px;color:var(--secondary-text-color,#a7b2c2)}
+.qty{flex:none;display:flex;align-items:center;gap:6px;margin-right:8px;font-weight:800;font-variant-numeric:tabular-nums}.qty button{width:32px;height:32px;padding:0;border:0;border-radius:50%;font-size:18px;font-weight:800;line-height:1;background:color-mix(in srgb,var(--primary-text-color,#fff) 12%,transparent)}
+.save{display:flex;gap:8px;margin-top:10px}.save label{display:flex;align-items:center;gap:6px;padding:0 10px;border-radius:14px;font-size:12px;font-weight:700;background:color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)}
+.save input{font:inherit;font-size:16px;font-weight:800;width:5.6em;padding:0;border:0;background:none;color:inherit;color-scheme:light dark}
+.save .go{flex:1;min-height:46px;border:0;border-radius:14px;font-size:14.5px;font-weight:800;background:var(--ok);color:#0b1620}.save .go[disabled]{opacity:.4;cursor:default}
+.err{margin-top:8px;font-size:12px;color:var(--miss)}
+.given{margin-top:12px}.given h4{margin-bottom:8px}
+.sum{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.sum span{padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:800;background:color-mix(in srgb,var(--ok) 16%,transparent)}.sum span.more{background:color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)}
+.in{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px}.in time{flex:none;font-weight:800;font-variant-numeric:tabular-nums}.in span{flex:1;min-width:0;overflow-wrap:anywhere}
+.in button{flex:none;min-width:30px;height:30px;padding:0 8px;border:0;border-radius:999px;font-size:12px;font-weight:800;background:color-mix(in srgb,var(--primary-text-color,#fff) 8%,transparent)}.in button.armed{background:var(--miss);color:#0b1620}
 .missing{font-size:13px;color:var(--secondary-text-color,#a7b2c2)}
 @container (min-width:680px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cols>div:last-child .mhead{margin-top:0}}`;
 var esc18 = (v) => String(v ?? "").replace(/[&<>"']/g, (c2) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c2]);
@@ -57785,7 +57838,15 @@ var HAMedicineCard = class extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this._sel = null;
     this._month = null;
+    this._pick = /* @__PURE__ */ new Map();
+    this._time = null;
+    this._arm = null;
+    this._busy = false;
+    this._error = "";
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
+    this.shadowRoot.addEventListener("change", (e) => {
+      if (e.target?.dataset?.time !== void 0) this._time = e.target.value || null;
+    });
   }
   setConfig(c2) {
     if (!c2?.entity) throw new Error("entity mangler");
@@ -57812,7 +57873,69 @@ var HAMedicineCard = class extends HTMLElement {
     const today2 = dayKey3(now);
     return { st: st2, log, today: today2, start: startDay(log, st2?.attributes?.start, today2), from: Number(this._config.morning_from), until: Number(this._config.morning_until) };
   }
+  _medicines() {
+    const st2 = this._hass.states[related(this._config.entity, this._config).list];
+    return st2 ? cleanMedicines(st2.attributes?.medicines) : null;
+  }
+  async _send(data) {
+    if (this._busy) return false;
+    this._busy = true;
+    this._error = "";
+    this._redraw();
+    let ok = true;
+    try {
+      await this._hass.callService("script", related(this._config.entity, this._config).script.split(".")[1], data);
+    } catch (err) {
+      ok = false;
+      this._error = "Kunne ikke gemme. Pr\xF8v igen.";
+    }
+    this._busy = false;
+    this._redraw();
+    return ok;
+  }
+  _redraw() {
+    this._sig = null;
+    this._render();
+  }
+  _takeClick(b) {
+    const d = b.dataset;
+    if (d.med !== void 0) {
+      if (this._pick.has(d.med)) this._pick.delete(d.med);
+      else this._pick.set(d.med, this._medicines().find((m) => m.id === d.med)?.count || 1);
+    } else if (d.step !== void 0) {
+      const q = (this._pick.get(d.id) || 1) + Number(d.step);
+      if (q < 1) this._pick.delete(d.id);
+      else this._pick.set(d.id, Math.min(20, q));
+    } else if (d.all !== void 0) {
+      for (const m of this._medicines()) if (!this._pick.has(m.id)) this._pick.set(m.id, m.count);
+    } else if (d.save !== void 0) {
+      const now = this._now();
+      const ctx = this._ctx(now);
+      const tid = this.shadowRoot.querySelector?.("[data-time]")?.value || this._time || defaultTime(ctx.log[ctx.today], now);
+      this._send({ dag: ctx.today, tid, valg: formatPick(this._pick) }).then((ok) => {
+        if (ok) {
+          this._pick.clear();
+          this._time = null;
+          this._redraw();
+        }
+      });
+      return;
+    } else if (d.del !== void 0) {
+      if (this._arm !== d.del) this._arm = d.del;
+      else {
+        this._arm = null;
+        this._send({ dag: dayKey3(this._now()), tid: d.del, fjern: true });
+        return;
+      }
+    }
+    this._redraw();
+  }
   _click(e) {
+    const act = e.target.closest?.("[data-med],[data-step],[data-all],[data-save],[data-del]");
+    if (act) {
+      if (!act.disabled) this._takeClick(act);
+      return;
+    }
     const b = e.target.closest?.("[data-day],[data-month]");
     if (!b || b.disabled) return;
     if (b.dataset.month) {
@@ -57830,7 +57953,10 @@ var HAMedicineCard = class extends HTMLElement {
     if (!this._config || !this._hass) return;
     const now = this._now();
     const ctx = this._ctx(now);
-    const sig = JSON.stringify([ctx.st?.state, ctx.st?.attributes?.log, ctx.st?.attributes?.start, ctx.today, now.getHours()]);
+    const ids = related(this._config.entity, this._config);
+    const taken = this._hass.states[ids.intake]?.attributes?.taken || {};
+    const medicines = this._medicines();
+    const sig = JSON.stringify([ctx.st?.state, ctx.st?.attributes?.log, ctx.st?.attributes?.start, ctx.today, now.getHours(), taken, medicines]);
     if (sig === this._sig) return;
     this._sig = sig;
     const c2 = this._config;
@@ -57865,15 +57991,32 @@ var HAMedicineCard = class extends HTMLElement {
       const d = fromKey(this._sel.day);
       const t = ctx.log[this._sel.day] || [];
       const what = t.length ? `taget ${t.map((x2) => `kl. ${x2}`).join(" og ")}` : this._sel.day === ctx.today ? "ikke taget endnu" : "ikke taget";
-      return `<div class="detail"><b>${cap(WEEKDAYS3[d.getDay()])} ${d.getDate()}. ${MONTHS5[d.getMonth()]}</b>: ${what}</div>`;
+      const meds = intakesOf(taken, this._sel.day).map((x2) => `<br>${x2.time}: ${esc18(itemText(x2.items, medicines || []))}`).join("");
+      return `<div class="detail"><b>${cap(WEEKDAYS3[d.getDay()])} ${d.getDate()}. ${MONTHS5[d.getMonth()]}</b>: ${what}${meds}</div>`;
     };
+    let take = "", given = "";
+    if (medicines) {
+      const rows2 = medicines.map((m) => {
+        const on = this._pick.has(m.id);
+        return `<div class="med${on ? " on" : ""}"><button class="chk" data-med="${esc18(m.id)}" role="checkbox" aria-checked="${on}"><span class="box">${on ? '<ha-icon icon="mdi:check-bold"></ha-icon>' : ""}</span><span class="nm"><b>${esc18(m.name)}</b>${m.dose ? `<small>${esc18(m.dose)}</small>` : ""}</span></button>${on ? `<span class="qty"><button data-step="-1" data-id="${esc18(m.id)}" aria-label="F\xE6rre">\u2212</button>${this._pick.get(m.id)}<button data-step="1" data-id="${esc18(m.id)}" aria-label="Flere">+</button></span>` : ""}</div>`;
+      }).join("");
+      take = `<div class="take"><div class="th"><h4>Hvad har du taget?</h4>${medicines.length > 1 ? '<button class="link" data-all>V\xE6lg alle</button>' : ""}</div>${medicines.length ? `${rows2}<div class="save"><label>Kl. <input type="time" data-time value="${esc18(this._time || defaultTime(times, now))}"></label><button class="go" data-save${this._pick.size && !this._busy ? "" : " disabled"}>${this._busy ? "Gemmer \u2026" : "Registr\xE9r"}</button></div>` : '<div class="missing">Ingen mediciner lagt ind endnu.</div>'}${this._error ? `<div class="err">${esc18(this._error)}</div>` : ""}</div>`;
+      const intakes = intakesOf(taken, ctx.today);
+      if (intakes.length) {
+        const sumChips = [...totals(intakes)].map(([id, q]) => {
+          const m = medicines.find((x2) => x2.id === id);
+          return `<span${m?.perDay && q < m.perDay ? ' class="more"' : ""}>${esc18(m?.name || "Ukendt")}: ${q}${m?.perDay ? ` af ${m.perDay}` : ""}</span>`;
+        }).join("");
+        given = `<div class="given"><h4>Taget i dag</h4><div class="sum">${sumChips}</div>${intakes.map((x2) => `<div class="in"><time>${x2.time}</time><span>${esc18(itemText(x2.items, medicines))}</span><button data-del="${x2.time}"${this._arm === x2.time ? ' class="armed"' : ""} aria-label="Slet registreringen kl. ${x2.time}">${this._arm === x2.time ? "Slet?" : "\u2715"}</button></div>`).join("")}</div>`;
+      }
+    }
     const num19 = (s) => s.days ? `${s.taken}/${s.days}` : "\u2013";
     const sub2 = (s) => s.days ? `dage \xB7 ${s.morning} morgener` : "ingen dage endnu";
     const first = fromKey(ctx.start);
     const atFirst = view.getFullYear() * 12 + view.getMonth() <= first.getFullYear() * 12 + first.getMonth();
     const atLast = view.getFullYear() * 12 + view.getMonth() >= now.getFullYear() * 12 + now.getMonth();
     this.shadowRoot.innerHTML = `<style>${CSS8}</style><div class="card${embedded}">${title}<div class="cols"><div>
-      <div class="hero ${h.tone}"><span class="ic"><ha-icon icon="${h.icon}"></ha-icon></span><span class="tx"><b>${esc18(h.title)}</b><small>${esc18(h.sub)}</small>${streak > 1 ? `<span class="streak"><ha-icon icon="mdi:fire"></ha-icon>${streak} morgener i tr\xE6k</span>` : ""}</span></div>
+      <div class="hero ${h.tone}"><span class="ic"><ha-icon icon="${h.icon}"></ha-icon></span><span class="tx"><b>${esc18(h.title)}</b><small>${esc18(h.sub)}</small>${streak > 1 ? `<span class="streak"><ha-icon icon="mdi:fire"></ha-icon>${streak} morgener i tr\xE6k</span>` : ""}</span></div>${take}${given}
       <div class="day"><div class="bar"><span class="zone" style="left:${ctx.from / 24 * 100}%;width:${(ctx.until - ctx.from) / 24 * 100}%"></span><span class="now" style="left:${pos(`${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`)}%"></span>${times.map((t) => `<span class="dot${late(t)}" style="left:${pos(t)}%" title="${t}"><ha-icon icon="mdi:pill"></ha-icon></span>`).join("")}</div>
       <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
       ${times.length ? `<div class="times">${times.map((t) => `<span class="${late(t).trim()}">${t}</span>`).join("")}</div>` : ""}</div>
@@ -57944,7 +58087,8 @@ var HAPersonOverviewCard = class extends HTMLElement {
       p.travel_time,
       directionId(p),
       this._geoId(p),
-      p.medicine
+      p.medicine,
+      ...p.medicine ? [related(p.medicine).intake, related(p.medicine).list] : []
     ]).concat([].concat(this._config?.trip_calendar || [])).concat(this._config?.style_entity || []).filter(Boolean) || [];
     const sig = JSON.stringify(
       ids.map((id) => [id, h.states[id]?.state, h.states[id]?.last_updated])
@@ -58491,7 +58635,7 @@ var MEAL_COLORS = { done: "var(--pp-good)", pending: "var(--pp-food)", missed: "
 var DAY_START = 6 * 60;
 var DAY_END = 22 * 60;
 var pawSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.35 3c1.18-.17 2.43 1.12 2.79 2.9.36 1.77-.29 3.35-1.47 3.53-1.17.18-2.43-1.11-2.8-2.89C6.5 4.77 7.17 3.19 8.35 3m7.15 0c1.19.19 1.85 1.77 1.5 3.54-.38 1.78-1.63 3.07-2.81 2.89-1.19-.18-1.84-1.76-1.47-3.53.36-1.78 1.61-3.07 2.78-2.9M3 7.6c1.14-.49 2.69.4 3.5 1.95.76 1.58.5 3.24-.63 3.73-1.13.49-2.67-.39-3.46-1.96C1.62 9.75 1.9 8.08 3 7.6m18 0c1.1.48 1.38 2.15.59 3.72-.79 1.57-2.33 2.45-3.46 1.96-1.13-.49-1.39-2.15-.63-3.73C18.31 8 19.86 7.11 21 7.6m-1.67 10.78c.04.94-.68 1.98-1.54 2.37-1.79.82-3.91-.88-5.9-.88-1.99 0-4.13 1.77-5.89.88-1-.49-1.69-1.79-1.56-2.87.18-1.49 1.95-2.29 3.01-3.38 1.41-1.41 2.41-4.06 4.44-4.06 2.02 0 3.08 2.61 4.44 4.06 1.12 1.23 2.99 2.27 3 3.88"/></svg>';
-var minutes = (hhmm5) => {
+var minutes2 = (hhmm5) => {
   const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm5 || ""));
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 };
@@ -58501,7 +58645,7 @@ var nowMinutes = () => {
 };
 var pct3 = (m) => Math.max(0, Math.min(100, (m - DAY_START) / (DAY_END - DAY_START) * 100));
 function premiumCountdown(meal) {
-  const t = minutes(meal?.time);
+  const t = minutes2(meal?.time);
   if (t == null) return "";
   const left2 = t - nowMinutes();
   if (left2 <= 0) return "nu";
@@ -58627,7 +58771,7 @@ function premiumHtml(card) {
     const enabled = card._on(meal.enabled);
     const status = card._state(meal.status);
     const tone3 = !enabled ? "disabled" : skipped ? "skipped" : status === "done" ? "done" : status === "missed" ? "missed" : "pending";
-    return { meal, i, skipped, enabled, tone: tone3, t: minutes(meal.time) };
+    return { meal, i, skipped, enabled, tone: tone3, t: minutes2(meal.time) };
   });
   const planned = info.filter((m) => m.enabled && !m.skipped);
   const done = planned.filter((m) => m.tone === "done").length;
@@ -62680,9 +62824,9 @@ var HaHomeRoomOverviewCard2 = class extends HTMLElement {
     if (value == null || !Number.isFinite(value)) return "\u2013";
     return value.toLocaleString(this._lang || "da", { minimumFractionDigits: digits, maximumFractionDigits: digits });
   }
-  _dur(minutes2) {
-    if (minutes2 == null || !Number.isFinite(minutes2)) return "";
-    const m = Math.max(0, Math.round(minutes2));
+  _dur(minutes3) {
+    if (minutes3 == null || !Number.isFinite(minutes3)) return "";
+    const m = Math.max(0, Math.round(minutes3));
     if (m < 60) return `${m} min`;
     const h = Math.floor(m / 60), rest2 = m % 60;
     if (h < 24) return rest2 && h < 10 ? `${h} t ${rest2} min` : `${h} t`;
@@ -72012,10 +72156,10 @@ var HAAIUsageCard = class extends HTMLElement {
     if (!state2 || ["unknown", "unavailable"].includes(state2)) return "Ingen nulstillingstid";
     const difference = new Date(state2).getTime() - Date.now();
     if (!Number.isFinite(difference) || difference <= 0) return "Nulstiller snart";
-    const minutes2 = Math.ceil(difference / 6e4);
-    if (minutes2 < 60) return `Om ${minutes2} min`;
-    const hours = Math.floor(minutes2 / 60);
-    const rest2 = minutes2 % 60;
+    const minutes3 = Math.ceil(difference / 6e4);
+    if (minutes3 < 60) return `Om ${minutes3} min`;
+    const hours = Math.floor(minutes3 / 60);
+    const rest2 = minutes3 % 60;
     if (hours < 24) return `Om ${hours} t${rest2 ? ` ${rest2} min` : ""}`;
     const days = Math.floor(hours / 24);
     return `Om ${days} d ${hours % 24} t`;
@@ -72023,11 +72167,11 @@ var HAAIUsageCard = class extends HTMLElement {
   _age(id) {
     const state2 = this._state(id);
     if (!state2 || ["unknown", "unavailable"].includes(state2)) return "Ukendt";
-    const minutes2 = Math.max(0, Math.round((Date.now() - new Date(state2).getTime()) / 6e4));
-    if (!Number.isFinite(minutes2)) return "Ukendt";
-    if (minutes2 < 1) return "Lige nu";
-    if (minutes2 < 60) return `${minutes2} min siden`;
-    return `${Math.floor(minutes2 / 60)} t siden`;
+    const minutes3 = Math.max(0, Math.round((Date.now() - new Date(state2).getTime()) / 6e4));
+    if (!Number.isFinite(minutes3)) return "Ukendt";
+    if (minutes3 < 1) return "Lige nu";
+    if (minutes3 < 60) return `${minutes3} min siden`;
+    return `${Math.floor(minutes3 / 60)} t siden`;
   }
   _tone(remaining, connected, reached, unit, max) {
     if (!connected || reached) return "danger";
@@ -73612,13 +73756,13 @@ var HAOpsStatusCard = class extends HTMLElement {
   }
   _kioskInfo() {
     if (!this._config.kiosk_uptime) return null;
-    const minutes2 = Number(this._e(this._config.kiosk_uptime)?.state);
+    const minutes3 = Number(this._e(this._config.kiosk_uptime)?.state);
     const cpu = this._e(this._config.kiosk_cpu)?.state ?? "N/A";
     const mem = this._e(this._config.kiosk_memory)?.state ?? "N/A";
     let uptimeTxt = "N/A";
-    if (Number.isFinite(minutes2)) {
-      const days = Math.floor(minutes2 / (60 * 24));
-      const hours = Math.floor(minutes2 % (60 * 24) / 60);
+    if (Number.isFinite(minutes3)) {
+      const days = Math.floor(minutes3 / (60 * 24));
+      const hours = Math.floor(minutes3 % (60 * 24) / 60);
       uptimeTxt = `${days}d ${hours}t`;
     }
     return { name: "Kiosk", icon: "mdi:tablet-dashboard", line1: `Oppetid: ${uptimeTxt}`, line2: `CPU: ${cpu}% \xB7 RAM: ${mem}%` };
@@ -82682,12 +82826,12 @@ var HARoborockRoomMapCard = class extends HTMLElement {
         if (sameEntry && vname && d.id !== vacDev.id && name.startsWith(vname)) devIds.add(d.id);
       }
     }
-    const related = Object.values(all).filter((e) => devIds.has(e.device_id) && !e.hidden);
-    const find = (domain, test) => related.find((e) => e.entity_id.startsWith(`${domain}.`) && test(e))?.entity_id;
+    const related2 = Object.values(all).filter((e) => devIds.has(e.device_id) && !e.hidden);
+    const find = (domain, test) => related2.find((e) => e.entity_id.startsWith(`${domain}.`) && test(e))?.entity_id;
     const tk = (domain, key2) => find(domain, (e) => e.translation_key === key2);
     const pick2 = (name, auto) => cfg[name] === false ? void 0 : cfg[name] || auto;
     const mapName = this._s(tk("select", "selected_map"));
-    const images = related.filter((e) => e.entity_id.startsWith("image."));
+    const images = related2.filter((e) => e.entity_id.startsWith("image."));
     const autoMap = (images.find((e) => mapName && (hass.states[e.entity_id]?.attributes?.friendly_name || "").endsWith(mapName)) || images[0])?.entity_id;
     this._ent = {
       map: pick2("map", autoMap),
@@ -82708,7 +82852,7 @@ var HARoborockRoomMapCard = class extends HTMLElement {
       water_amount: pick2("water_amount", tk("select", "mop_intensity")),
       empty_mode: pick2("empty_mode", tk("select", "dust_collection_mode")),
       empty_dust: pick2("empty_dust", tk("switch", "dust_emptying")),
-      routines: cfg.routines === false ? [] : cfg.routines || related.filter((e) => e.entity_id.startsWith("button.") && !e.translation_key && !e.entity_category && e.device_id === vacDev?.id).map((e) => e.entity_id),
+      routines: cfg.routines === false ? [] : cfg.routines || related2.filter((e) => e.entity_id.startsWith("button.") && !e.translation_key && !e.entity_category && e.device_id === vacDev?.id).map((e) => e.entity_id),
       vacuum: cfg.entity
     };
     this._entFor = cfg.entity;
@@ -83441,8 +83585,8 @@ var HARoborockRoomMapCard = class extends HTMLElement {
     }).filter(Boolean);
     const f = (n2, d = 0) => n2.toLocaleString("da-DK", { maximumFractionDigits: d });
     const area = this._num(m.total_area), count2 = this._num(m.total_count), time2 = hours(m.total_time);
-    const totals = [Number.isFinite(count2) && ["Ture i alt", f(count2)], Number.isFinite(area) && ["Gjort rent i alt", `${f(area)} m\xB2`], Number.isFinite(time2) && ["Tid i alt", `${f(time2)} t`]].filter(Boolean);
-    return `${rows2.length ? `<section class="box"><h3>Slid og vedligehold</h3>${wearRows(rows2)}</section>` : ""}${totals.length ? `<section class="box"><h3>I alt</h3><div class="rh-stats n${totals.length}">${totals.map(([l, v]) => `<div class="rh-stat"><small>${l}</small><b>${v}</b></div>`).join("")}</div></section>` : ""}`;
+    const totals2 = [Number.isFinite(count2) && ["Ture i alt", f(count2)], Number.isFinite(area) && ["Gjort rent i alt", `${f(area)} m\xB2`], Number.isFinite(time2) && ["Tid i alt", `${f(time2)} t`]].filter(Boolean);
+    return `${rows2.length ? `<section class="box"><h3>Slid og vedligehold</h3>${wearRows(rows2)}</section>` : ""}${totals2.length ? `<section class="box"><h3>I alt</h3><div class="rh-stats n${totals2.length}">${totals2.map(([l, v]) => `<div class="rh-stat"><small>${l}</small><b>${v}</b></div>`).join("")}</div></section>` : ""}`;
   }
   _premium() {
     return this._config.layout === "premium";
@@ -83613,7 +83757,7 @@ var safe = (value) => String(value ?? "\u2014").replace(/[&<>"']/g, (char) => ({
 var pct4 = (value) => value == null ? "\u2014" : `${Math.round(value)} %`;
 var duration3 = (seconds) => {
   if (seconds == null || seconds < 0) return "\u2014";
-  const minutes2 = Math.ceil(seconds / 60), days = Math.floor(minutes2 / 1440), hours = Math.floor(minutes2 % 1440 / 60), rest2 = minutes2 % 60;
+  const minutes3 = Math.ceil(seconds / 60), days = Math.floor(minutes3 / 1440), hours = Math.floor(minutes3 % 1440 / 60), rest2 = minutes3 % 60;
   return days ? `${days} dage ${hours} t` : hours ? `${hours} t ${rest2} min` : `${rest2} min`;
 };
 var date2 = (value) => {
@@ -106117,7 +106261,7 @@ var WIND = (value, unit) => {
   return unit === "m/s" ? n2 : unit === "km/h" ? n2 / 3.6 : unit === "mph" ? n2 * 0.44704 : unit === "kn" || unit === "kt" ? n2 * 0.514444 : null;
 };
 var COMPASS2 = (value) => N(value) === null ? "" : ["N", "NN\xD8", "N\xD8", "\xD8N\xD8", "\xD8", "\xD8S\xD8", "S\xD8", "SS\xD8", "S", "SSV", "SV", "VSV", "V", "VNV", "NV", "NNV"][Math.round((Number(value) % 360 + 360) % 360 / 22.5) % 16];
-function TIME(date3) {
+function TIME2(date3) {
   const d = new Date(date3);
   return Number.isFinite(d.getTime()) ? d.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Copenhagen" }) : "\u2014";
 }
@@ -106347,7 +106491,7 @@ var MRWeatherStudioCard = class extends HTMLElement {
   _sun() {
     const state2 = this._state(this._c.sun_entity);
     const night = state2?.state === "below_horizon";
-    return { night, valid: validState(state2), label: night ? "N\xE6ste solopgang" : "Solnedgang i dag", time: TIME(state2?.attributes?.[night ? "next_rising" : "next_setting"]), rising: state2?.attributes?.next_rising, setting: state2?.attributes?.next_setting, elevation: N(state2?.attributes?.elevation) };
+    return { night, valid: validState(state2), label: night ? "N\xE6ste solopgang" : "Solnedgang i dag", time: TIME2(state2?.attributes?.[night ? "next_rising" : "next_setting"]), rising: state2?.attributes?.next_rising, setting: state2?.attributes?.next_setting, elevation: N(state2?.attributes?.elevation) };
   }
   async _fetchForecasts(force = false) {
     if (!this.isConnected || !this._c?.weather_entity || !this._hass?.callWS || this._fetching || !force && Date.now() - this._lastFetched < 20 * 60 * 1e3) return;
@@ -106384,7 +106528,7 @@ var MRWeatherStudioCard = class extends HTMLElement {
   _displaySensor(key2) {
     const s = this._sensor(key2);
     if (!validState(s)) return "Afventer data";
-    if (s.attributes?.device_class === "timestamp") return `${DATE(s.state)} ${TIME(s.state)}`;
+    if (s.attributes?.device_class === "timestamp") return `${DATE(s.state)} ${TIME2(s.state)}`;
     const n2 = N(s.state), unit = s.attributes?.unit_of_measurement || "";
     return n2 === null ? E(s.state) : `${F(n2, Number.isInteger(n2) ? 0 : 1)}${unit ? " " + E(unit) : ""}`;
   }
@@ -106433,13 +106577,13 @@ var MRWeatherStudioCard = class extends HTMLElement {
     const line = segments.map((points) => `<polyline class="chart-line" points="${points.map((p) => p.join(",")).join(" ")}"/>`).join(""), area = segments.filter((s) => s.length > 1).map((points) => `<polygon class="area" points="${points[0][0]},185 ${points.map((p) => p.join(",")).join(" ")} ${points.at(-1)[0]},185"/>`).join("");
     const x2 = this._hour / (hours.length - 1) * 640, y = values[this._hour] === null ? null : xy(values[this._hour], this._hour)[1];
     const ticks2 = [0, Math.round((hours.length - 1) * 0.25), Math.round((hours.length - 1) * 0.5), Math.round((hours.length - 1) * 0.75), hours.length - 1];
-    return `<div class="chart-wrap"><div class="axis"><span>${F(max, this._metric === "temperature" ? 0 : 1)}</span><span>${F((max + min) / 2, this._metric === "temperature" ? 0 : 1)}</span><span>${F(min, this._metric === "temperature" ? 0 : 1)}</span></div><div class="chart-content"><svg class="chart-svg" viewBox="0 0 640 200" preserveAspectRatio="none" role="img" aria-label="Prognose for ${this._metric === "temperature" ? "temperatur" : this._metric === "rain" ? "nedb\xF8r" : "vind"} over de n\xE6ste 24 timer"><path class="grid-line" d="M0 10H640M0 97.5H640M0 185H640"/>${area}${line}<line class="cursor" x1="${x2}" y1="10" x2="${x2}" y2="185"/><circle class="point" cx="${x2}" cy="${y ?? 10}" r="5" ${y === null ? 'visibility="hidden"' : ""}/></svg><div class="ticks">${ticks2.map((i) => `<span>${TIME(hours[i].datetime)}</span>`).join("")}</div></div></div><div class="chart-description" aria-live="polite">${this._hourDescription(this._hour)}</div><input class="slider" data-focus="hour-slider" type="range" min="0" max="${hours.length - 1}" value="${this._hour}" aria-label="V\xE6lg tidspunkt i prognosen"><div class="slider-help">Tr\xE6k skyderen, eller tryk p\xE5 grafen, for at se en bestemt time.</div>`;
+    return `<div class="chart-wrap"><div class="axis"><span>${F(max, this._metric === "temperature" ? 0 : 1)}</span><span>${F((max + min) / 2, this._metric === "temperature" ? 0 : 1)}</span><span>${F(min, this._metric === "temperature" ? 0 : 1)}</span></div><div class="chart-content"><svg class="chart-svg" viewBox="0 0 640 200" preserveAspectRatio="none" role="img" aria-label="Prognose for ${this._metric === "temperature" ? "temperatur" : this._metric === "rain" ? "nedb\xF8r" : "vind"} over de n\xE6ste 24 timer"><path class="grid-line" d="M0 10H640M0 97.5H640M0 185H640"/>${area}${line}<line class="cursor" x1="${x2}" y1="10" x2="${x2}" y2="185"/><circle class="point" cx="${x2}" cy="${y ?? 10}" r="5" ${y === null ? 'visibility="hidden"' : ""}/></svg><div class="ticks">${ticks2.map((i) => `<span>${TIME2(hours[i].datetime)}</span>`).join("")}</div></div></div><div class="chart-description" aria-live="polite">${this._hourDescription(this._hour)}</div><input class="slider" data-focus="hour-slider" type="range" min="0" max="${hours.length - 1}" value="${this._hour}" aria-label="V\xE6lg tidspunkt i prognosen"><div class="slider-help">Tr\xE6k skyderen, eller tryk p\xE5 grafen, for at se en bestemt time.</div>`;
   }
   _hourDescription(i) {
     const hours = this._chartData?.hours || this._hours(24), h = hours[i];
     if (!h) return "Afventer prognose";
     const c2 = this._current(), value = this._chartValue(h), unit = this._metric === "temperature" ? "\xB0C" : this._metric === "rain" ? "mm regn" : "m/s vind";
-    return `${DATE(h.datetime, { weekday: "long" })} kl. ${TIME(h.datetime)} \xB7 ${F(value, 1)} ${unit}<br><span style="font-size:14px;color:var(--wx-muted);font-weight:400">${CONDITION(h.condition)} \xB7 ${F(N(h.precipitation_probability), 0)} % regnrisiko</span>`;
+    return `${DATE(h.datetime, { weekday: "long" })} kl. ${TIME2(h.datetime)} \xB7 ${F(value, 1)} ${unit}<br><span style="font-size:14px;color:var(--wx-muted);font-weight:400">${CONDITION(h.condition)} \xB7 ${F(N(h.precipitation_probability), 0)} % regnrisiko</span>`;
   }
   _setHour(i) {
     if (!this._chartData) return;
@@ -106459,7 +106603,7 @@ var MRWeatherStudioCard = class extends HTMLElement {
     const input = this._shell.querySelector(".slider");
     if (input) {
       input.value = String(this._hour);
-      input.setAttribute("aria-valuetext", `${DATE(hours[this._hour].datetime, { weekday: "long" })} ${TIME(hours[this._hour].datetime)}`);
+      input.setAttribute("aria-valuetext", `${DATE(hours[this._hour].datetime, { weekday: "long" })} ${TIME2(hours[this._hour].datetime)}`);
     }
     this._shell.querySelectorAll(".hour").forEach((h, j2) => {
       h.classList.toggle("selected", j2 === this._hour);
@@ -106471,7 +106615,7 @@ var MRWeatherStudioCard = class extends HTMLElement {
   }
   _hourStrip() {
     const c2 = this._current();
-    return `<div class="forecast-strip" aria-label="Timeprognose. Tr\xE6k vandret for flere timer.">${this._hours(24).map((h, i) => `<button class="hour ${i === this._hour ? "selected" : ""}" data-hour="${i}" aria-pressed="${i === this._hour}"><span>${i === 0 ? "Nu" : TIME(h.datetime)}</span>${ICON4(CONDITIONS[h.condition]?.[1] || "weather-cloudy")}<strong>${F(temperature(h.temperature, c2.temperatureUnit), 0)}\xB0</strong><small>${F(rain(h.precipitation, c2.precipitationUnit), 1)} mm</small></button>`).join("")}</div>`;
+    return `<div class="forecast-strip" aria-label="Timeprognose. Tr\xE6k vandret for flere timer.">${this._hours(24).map((h, i) => `<button class="hour ${i === this._hour ? "selected" : ""}" data-hour="${i}" aria-pressed="${i === this._hour}"><span>${i === 0 ? "Nu" : TIME2(h.datetime)}</span>${ICON4(CONDITIONS[h.condition]?.[1] || "weather-cloudy")}<strong>${F(temperature(h.temperature, c2.temperatureUnit), 0)}\xB0</strong><small>${F(rain(h.precipitation, c2.precipitationUnit), 1)} mm</small></button>`).join("")}</div>`;
   }
   _days() {
     const daily = (this._daily || []).slice(0, 7), c2 = this._current();
@@ -106488,12 +106632,12 @@ var MRWeatherStudioCard = class extends HTMLElement {
   }
   _hourlyPanel() {
     const c2 = this._current(), hours = this._hours(48);
-    return `${this._chartHead()}${this._chart()}${this._hourStrip()}<details class="details" data-details="hour-table"><summary>${ICON4("table")} Alle timer i en tabel</summary><div class="details-body"><p class="table-help">Tr\xE6k tabellen til siden p\xE5 en lille sk\xE6rm.</p><div class="table-wrap"><table class="forecast-table"><thead><tr><th>Tid</th><th>Vejr</th><th>Temperatur</th><th>Regn</th><th>Regnrisiko</th><th>Vind</th></tr></thead><tbody>${hours.map((h) => `<tr><td>${DATE(h.datetime)} ${TIME(h.datetime)}</td><td>${CONDITION(h.condition)}</td><td>${F(temperature(h.temperature, c2.temperatureUnit), 1)}\xB0</td><td>${F(rain(h.precipitation, c2.precipitationUnit), 1)} mm</td><td>${F(N(h.precipitation_probability), 0)} %</td><td>${F(WIND(h.wind_speed, c2.windUnit), 1)} m/s</td></tr>`).join("")}</tbody></table></div></div></details>`;
+    return `${this._chartHead()}${this._chart()}${this._hourStrip()}<details class="details" data-details="hour-table"><summary>${ICON4("table")} Alle timer i en tabel</summary><div class="details-body"><p class="table-help">Tr\xE6k tabellen til siden p\xE5 en lille sk\xE6rm.</p><div class="table-wrap"><table class="forecast-table"><thead><tr><th>Tid</th><th>Vejr</th><th>Temperatur</th><th>Regn</th><th>Regnrisiko</th><th>Vind</th></tr></thead><tbody>${hours.map((h) => `<tr><td>${DATE(h.datetime)} ${TIME2(h.datetime)}</td><td>${CONDITION(h.condition)}</td><td>${F(temperature(h.temperature, c2.temperatureUnit), 1)}\xB0</td><td>${F(rain(h.precipitation, c2.precipitationUnit), 1)} mm</td><td>${F(N(h.precipitation_probability), 0)} %</td><td>${F(WIND(h.wind_speed, c2.windUnit), 1)} m/s</td></tr>`).join("")}</tbody></table></div></div></details>`;
   }
   _radarPanel() {
     const wind = this._map === "wind", satellite = this._map === "satellite", entity = satellite ? this._c.satellite_image_entity : this._c.radar_image_entity, url = this._imageUrl(entity), lat = N(this._c.radar_lat) ?? N(this._hass?.config?.latitude), lon = N(this._c.radar_lon) ?? N(this._hass?.config?.longitude), windUrl = lat === null || lon === null ? "" : `https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=%C2%B0C&metricWind=m/s&zoom=10&overlay=wind&product=ecmwf&level=surface&lat=${lat}&lon=${lon}&detailLat=${lat}&detailLon=${lon}&marker=true`;
     const renderMap = wind ? windUrl ? `<iframe class="map-iframe" src="${E(windUrl)}" title="Vindkort fra Windy" loading="lazy" referrerpolicy="no-referrer"></iframe>` : '<div class="empty">Vindkortet mangler en placering.</div>' : url ? `<div class="map-viewport"><div class="map-inner" style="--wx-zoom:${this._zoom}"><img class="map-image" src="${E(url)}" alt="${satellite ? "EUMETSAT-satellitkort" : "Animeret DMI-regnradar for husets omr\xE5de"}"><canvas class="map-canvas" aria-label="Kortet med animationen standset"></canvas></div></div>` : entity ? '<div class="empty">Billedet er endnu ikke tilg\xE6ngeligt. Kortet opdateres, n\xE5r datakilden svarer.</div>' : '<div class="empty">Der er ikke valgt et kortbillede i kortets indstillinger.</div>';
-    return `<div class="section-head"><div><h3>${satellite ? "Skyerne set fra satellitten" : wind ? "Vind over omr\xE5det" : "Regnen set p\xE5 radaren"}</h3><span>${satellite ? "Satellit fra EUMETSAT" : wind ? "Vindprognose fra Windy \xB7 ECMWF" : "DMI-radar \xB7 markeringen viser husets placering"}</span></div></div><div class="map-grid"><section><div class="map-controls">${[["rain", "Nedb\xF8r", "weather-rainy"], ["satellite", "Satellit", "satellite-variant"], ["wind", "Vind", "weather-windy"]].map(([id, label2, mdi]) => `<button class="action ${this._map === id ? "active" : ""}" data-map="${id}" data-focus="map-${id}" aria-pressed="${this._map === id}">${ICON4(mdi)}${label2}</button>`).join("")}${!wind ? `<div class="zoom-controls"><button data-zoom="-1" aria-label="Zoom ud" ${this._zoom <= 1 ? "disabled" : ""}>\u2212</button><button data-zoom="1" aria-label="Zoom ind" ${this._zoom >= 3 ? "disabled" : ""}>+</button></div>` : ""}</div>${renderMap}<div class="map-action-row">${!wind ? `<button class="action" data-action="radar-motion" data-focus="radar-motion" ${this._reduced.matches ? "disabled" : ""} aria-pressed="${this._radarPlaying && this._motion && !this._reduced.matches}">${ICON4(this._radarPlaying && this._motion && !this._reduced.matches ? "pause" : "play")}${this._radarPlaying && this._motion && !this._reduced.matches ? "Stop kortets animation" : "Start kortets animation"}</button>${entity ? `<button class="action" data-more="${E(entity)}">${ICON4("image-search-outline")}\xC5bn stort kort</button>` : ""}` : ""}</div><p class="map-caption">${wind ? "Vindkortet er en separat prognose og kan afvige fra DMI-m\xE5lingerne." : satellite ? "Satellitten viser skyer \u2013 ikke n\xF8dvendigvis regn ved jorden." : "Farverne viser regnens styrke. Kortet er m\xE5lt f\xF8r det viste radartidspunkt og er ikke en garanti for n\xE6ste byge."}${this._zoom > 1 ? " Tr\xE6k i kortets rullefelter for at se mere efter zoom." : ""}</p></section><aside class="map-facts"><h3>Omkring huset</h3><div class="fact"><span>Regn p\xE5 radaren</span><strong>${F(this._value("nedbor_lige_nu"), 1)} mm/h</strong></div><div class="fact"><span>Kraftigste regn inden for 5 km</span><strong>${F(this._value("nedbor_maks_inden_for_5_km"), 1)} mm/h</strong></div><div class="fact"><span>Lyn inden for de sidste 30 min.</span><strong>${F(this._value("lyn_sidste_30_min"), 0)}</strong></div><div class="fact"><span>Seneste radarm\xE5ling</span><strong>${TIME(this._sensor("radartidspunkt")?.state)}</strong></div><p>${E(rainInsight(this._hourly, this._current().precipitationUnit))}</p></aside></div>`;
+    return `<div class="section-head"><div><h3>${satellite ? "Skyerne set fra satellitten" : wind ? "Vind over omr\xE5det" : "Regnen set p\xE5 radaren"}</h3><span>${satellite ? "Satellit fra EUMETSAT" : wind ? "Vindprognose fra Windy \xB7 ECMWF" : "DMI-radar \xB7 markeringen viser husets placering"}</span></div></div><div class="map-grid"><section><div class="map-controls">${[["rain", "Nedb\xF8r", "weather-rainy"], ["satellite", "Satellit", "satellite-variant"], ["wind", "Vind", "weather-windy"]].map(([id, label2, mdi]) => `<button class="action ${this._map === id ? "active" : ""}" data-map="${id}" data-focus="map-${id}" aria-pressed="${this._map === id}">${ICON4(mdi)}${label2}</button>`).join("")}${!wind ? `<div class="zoom-controls"><button data-zoom="-1" aria-label="Zoom ud" ${this._zoom <= 1 ? "disabled" : ""}>\u2212</button><button data-zoom="1" aria-label="Zoom ind" ${this._zoom >= 3 ? "disabled" : ""}>+</button></div>` : ""}</div>${renderMap}<div class="map-action-row">${!wind ? `<button class="action" data-action="radar-motion" data-focus="radar-motion" ${this._reduced.matches ? "disabled" : ""} aria-pressed="${this._radarPlaying && this._motion && !this._reduced.matches}">${ICON4(this._radarPlaying && this._motion && !this._reduced.matches ? "pause" : "play")}${this._radarPlaying && this._motion && !this._reduced.matches ? "Stop kortets animation" : "Start kortets animation"}</button>${entity ? `<button class="action" data-more="${E(entity)}">${ICON4("image-search-outline")}\xC5bn stort kort</button>` : ""}` : ""}</div><p class="map-caption">${wind ? "Vindkortet er en separat prognose og kan afvige fra DMI-m\xE5lingerne." : satellite ? "Satellitten viser skyer \u2013 ikke n\xF8dvendigvis regn ved jorden." : "Farverne viser regnens styrke. Kortet er m\xE5lt f\xF8r det viste radartidspunkt og er ikke en garanti for n\xE6ste byge."}${this._zoom > 1 ? " Tr\xE6k i kortets rullefelter for at se mere efter zoom." : ""}</p></section><aside class="map-facts"><h3>Omkring huset</h3><div class="fact"><span>Regn p\xE5 radaren</span><strong>${F(this._value("nedbor_lige_nu"), 1)} mm/h</strong></div><div class="fact"><span>Kraftigste regn inden for 5 km</span><strong>${F(this._value("nedbor_maks_inden_for_5_km"), 1)} mm/h</strong></div><div class="fact"><span>Lyn inden for de sidste 30 min.</span><strong>${F(this._value("lyn_sidste_30_min"), 0)}</strong></div><div class="fact"><span>Seneste radarm\xE5ling</span><strong>${TIME2(this._sensor("radartidspunkt")?.state)}</strong></div><p>${E(rainInsight(this._hourly, this._current().precipitationUnit))}</p></aside></div>`;
   }
   _detailRows(items) {
     return items.map(([label2, suffix]) => [label2, suffix, this._sensorId(suffix)]).filter(([, suffix, id]) => id || this._c.weather_entity && WEATHER_FALLBACK[suffix]);
@@ -136370,8 +136514,8 @@ function fmtNum5(value, decimals = 1) {
     maximumFractionDigits: decimals
   });
 }
-function fmtDuration(minutes2) {
-  const num19 = Number(minutes2);
+function fmtDuration(minutes3) {
+  const num19 = Number(minutes3);
   if (!Number.isFinite(num19) || num19 <= 0) return "\u2014";
   const rounded = Math.round(num19);
   const h = Math.floor(rounded / 60);
