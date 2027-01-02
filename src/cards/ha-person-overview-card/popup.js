@@ -28,13 +28,16 @@ const CSS = `.ppo-back{position:fixed;inset:0;z-index:999999;display:grid;place-
 .ppo .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin-top:16px}
 .ppo .acts button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border:0;border-radius:14px;cursor:pointer;font-size:11.5px;font-weight:700;background:color-mix(in srgb,var(--pc) 12%,transparent)}
 .ppo .acts button:hover{background:color-mix(in srgb,var(--pc) 22%,transparent)}.ppo .acts ha-icon{--mdc-icon-size:20px;color:var(--pc)}
+.ppo .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:14px 0 12px;padding:4px;border-radius:14px;background:color-mix(in srgb,var(--primary-text-color,#fff) 6%,transparent)}.ppo .tabs button{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;border:0;border-radius:11px;background:none;font-size:13px;font-weight:800;cursor:pointer;color:var(--secondary-text-color,#a7b2c2)}.ppo .tabs button[aria-selected="true"]{background:color-mix(in srgb,var(--primary-text-color,#fff) 13%,transparent);color:var(--primary-text-color,#fff)}.ppo .tabs ha-icon{--mdc-icon-size:17px}
 @media(prefers-reduced-motion:reduce){.ppo-back,.ppo{transition:none!important;animation:none!important}}`;
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const STATE_COLOR = { home: "var(--presence-home,#37e69a)", not_home: "var(--presence-away,#ffb347)", zone: "var(--presence-zone,#58b9ff)" };
 
-/** v: the card's view model for one person (see card._model). Returns { update(v), close() }. */
-export function openPersonPopup(v, { onClose, onNavigate, themeFrom } = {}) {
+/** v: the card's view model for one person (see card._model). `medicine` is an optional element shown in its own tab,
+ *  which opens first. Returns { update(v), close() }. */
+export function openPersonPopup(v, { onClose, onNavigate, themeFrom, medicine } = {}) {
+  let tab = medicine ? "med" : "info", last = v;
   const back = document.createElement("div"); back.className = "ppo-back";
   // document.body is outside the themed <home-assistant>, so carry the card's colours over.
   if (themeFrom) {
@@ -63,6 +66,7 @@ export function openPersonPopup(v, { onClose, onNavigate, themeFrom } = {}) {
     const b = e.target.closest?.("[data-act]"); if (!b) return;
     const act = b.dataset.act;
     if (act === "close") return close();
+    if (act === "tab") { tab = b.dataset.tab; draw(last, false); return; }
     if (act === "more") { back.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: b.dataset.id } })); return; }
     if (act === "nav") { close(); onNavigate?.(b.dataset.path); }
   });
@@ -72,6 +76,7 @@ export function openPersonPopup(v, { onClose, onNavigate, themeFrom } = {}) {
   });
   document.addEventListener("keydown", key);
   const draw = (m, first) => {
+    last = m;
     sheet.style.setProperty("--pc", m.color); sheet.style.setProperty("--bc", m.bColor);
     const segs = m.timeline.map((x) => `<i style="left:${(x.from * 100).toFixed(2)}%;width:${(Math.max(0.004, x.to - x.from) * 100).toFixed(2)}%;background:${x.s === "home" ? STATE_COLOR.home : x.s === "not_home" ? STATE_COLOR.not_home : STATE_COLOR.zone}"></i>`).join("");
     const acts = [
@@ -82,7 +87,8 @@ export function openPersonPopup(v, { onClose, onNavigate, themeFrom } = {}) {
     sheet.innerHTML = `<button class="x" data-act="close" aria-label="Luk"><ha-icon icon="mdi:close"></ha-icon></button>
       <div class="hd"><span class="pav"${m.pic ? ` style="background-image:url('${esc(m.pic.replaceAll("'", "%27"))}')"` : ""}><i class="rg" style="--ppr:${m.ring}"></i>${m.pic ? "" : esc(m.name[0] || "?")}</span>
       <span class="nm"><b>${esc(m.name)}</b><span class="chip"><i></i>${esc(m.status)}</span><small>${esc([m.placeLine, m.sinceText].filter(Boolean).join(" · "))}</small></span></div>
-      <div class="stats">
+      ${medicine ? `<div class="tabs" role="tablist">${[["med", "mdi:pill", "Medicin"], ["info", "mdi:account", "Oversigt"]].map(([id, ic, label]) => `<button role="tab" data-act="tab" data-tab="${id}" aria-selected="${tab === id}"><ha-icon icon="${ic}"></ha-icon>${label}</button>`).join("")}</div>` : ""}
+      ${tab === "med" ? `<div class="medslot"></div>` : `<div class="stats">
         <div class="st"><span>Hjem om</span><b>${esc(m.kind === "home" ? "Hjemme" : m.travelText || "–")}</b><small>${esc(m.kind === "home" ? "" : m.onWay ? "På vej hjem" : m.dirText)}</small></div>
         <div class="st"><span>Afstand</span><b>${esc(m.kind === "home" ? "0 m" : m.kmText || "–")}</b><small>${esc(m.kind === "home" ? "Hjemme" : "fra hjem")}</small></div>
         <div class="st bt"><span>Batteri</span><b>${m.battery == null ? "–" : `${Math.round(m.battery)} %`}</b><small>${m.charging ? "Lader" : m.battery != null && m.battery < 20 ? "Lavt" : ""}</small></div>
@@ -90,7 +96,9 @@ export function openPersonPopup(v, { onClose, onNavigate, themeFrom } = {}) {
       <h4>I dag</h4>
       ${m.timeline.length ? `<div class="tl">${segs}</div><div class="ax"><span>00</span><span>06</span><span>12</span><span>18</span><span>Nu</span></div>` : `<div class="none">${m.historyLoaded ? "Ingen historik i dag" : "Henter historik …"}</div>`}
       ${m.events.length ? `<ul class="ev">${m.events.slice(0, 4).map((x) => `<li><time>${esc(x.time)}</time><span>${esc(x.text)}</span></li>`).join("")}</ul>` : m.historyLoaded && m.timeline.length ? `<div class="none" style="margin-top:8px">Ingen ture i dag</div>` : ""}
-      ${acts ? `<div class="acts">${acts}</div>` : ""}`;
+      ${acts ? `<div class="acts">${acts}</div>` : ""}`}`;
+    // The same element is moved into each redraw, so the chosen day and month survive.
+    sheet.querySelector(".medslot")?.appendChild(medicine);
     // The 0-24 axis: the timeline covers midnight→now, so place the hour labels at their true share of the day so far.
     const ax = sheet.querySelector(".ax");
     if (ax) { const n = new Date(), s0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime(), span = Math.max(1, n - s0); ax.style.cssText = "position:relative;height:14px"; [...ax.children].forEach((el, i) => { const f = i === 4 ? 1 : Math.min(1, (i * 6 * 36e5) / span); el.style.cssText = `position:absolute;left:${(f * 100).toFixed(1)}%;transform:translateX(${i === 0 ? 0 : i === 4 ? -100 : -50}%)`; if (i > 0 && i < 4 && f > 0.9) el.remove(); }); }

@@ -3,6 +3,7 @@ import { isNewLook, lookEditorHtml, wireLookEditor } from "../../shared/look.js"
 import { animOn, countText, drawRing, EASE, growBars, onEnter, reveal, waveDelay } from "../../shared/entry-anim.js";
 import { directionId, events, fmtKm, fmtMin, fmtSince, kmOf, presence, since, timeline } from "./presence.js";
 import { openPersonPopup } from "./popup.js";
+import "../ha-medicine-card/ha-medicine-card.js";
 // The presence ring's fill is a registered number so it can glide between states (and draw on entry).
 try { CSS.registerProperty({ name: "--ppr", syntax: "<number>", inherits: false, initialValue: "100" }); } catch (e) { /* already registered / unsupported */ }
 const VERSION = "0.6.2";
@@ -51,6 +52,7 @@ class HAPersonOverviewCard extends HTMLElement {
           p.travel_time,
           directionId(p),
           this._geoId(p),
+          p.medicine,
         ])
         .concat([].concat(this._config?.trip_calendar || []))
         .concat(this._config?.style_entity || [])
@@ -62,6 +64,7 @@ class HAPersonOverviewCard extends HTMLElement {
       this._sig = sig;
       this._render();
       this._pop?.update(this._model(this._pop.p));
+      if (this._pop?.med) this._pop.med.hass = h;
     }
     // Time since arrival/departure and today's timeline come from the recorder: after a restart last_changed is the
     // restart. Fetched once, again when someone's presence changes, and at most every 10 minutes otherwise.
@@ -109,12 +112,16 @@ class HAPersonOverviewCard extends HTMLElement {
   }
   _openPopup(p) {
     this._pop?.close();
+    // persons[].medicine: a medicine log sensor; adds the "Medicin" tab, shown first.
+    let med = null;
+    if (p.medicine) { med = document.createElement("ha-medicine-card"); med.setConfig({ entity: p.medicine, embedded: true }); med.hass = this._hass; }
     const pop = openPersonPopup(this._model(p), {
+      medicine: med,
       themeFrom: this.shadowRoot.querySelector("ha-card") || this,
       onClose: () => { if (this._pop === pop) this._pop = null; },
       onNavigate: (path) => { if (!path) return; history.pushState(null, "", path); window.dispatchEvent(new Event("location-changed")); },
     });
-    pop.p = p; this._pop = pop;
+    pop.p = p; pop.med = med; this._pop = pop;
   }
   getCardSize() {
     return Math.ceil((this._config?.persons?.length || 1) / 2) * 2;

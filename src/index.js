@@ -51,6 +51,7 @@ import "./cards/ha-home-header-card/ha-home-header-card.js";
 import "./cards/ha-home-status-grid-card/ha-home-status-grid-card.js";
 import "./cards/ha-trueguard-status-card/ha-trueguard-status-card.js";
 import "./cards/ha-person-overview-card/ha-person-overview-card.js";
+import "./cards/ha-medicine-card/ha-medicine-card.js";
 import "./cards/ha-pet-care-card/ha-pet-care-card.js";
 import "./cards/ha-pet-nutrition-card/ha-pet-nutrition-card.js";
 import "./cards/ha-weather-card/ha-weather-card.js";
