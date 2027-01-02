@@ -5,7 +5,7 @@ import { directionId, events, fmtKm, fmtMin, fmtSince, kmOf, presence, since, ti
 import { openPersonPopup } from "./popup.js";
 // The presence ring's fill is a registered number so it can glide between states (and draw on entry).
 try { CSS.registerProperty({ name: "--ppr", syntax: "<number>", inherits: false, initialValue: "100" }); } catch (e) { /* already registered / unsupported */ }
-const VERSION = "0.6.1";
+const VERSION = "0.6.2";
 class HAPersonOverviewCard extends HTMLElement {
   constructor() {
     super();
@@ -371,7 +371,7 @@ class HAPersonOverviewCard extends HTMLElement {
       // Phones: all four in one row – portrait, name and status; no battery, a critical one (<20 %) shows as a faint red
       // pulse around the portrait (user, 2026-10-13).
       // … with the name and status to the right of the portrait (user: "Info skal der være plads til højre for billedet").
-      + "@media(max-width:600px){.combo{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:7px 3px}.pv2.mini{grid-template-columns:auto minmax(0,1fr);align-items:center;text-align:left;padding:4px 3px;gap:5px;border-radius:12px}.pv2.mini .av{width:32px;height:32px;font-size:13px;box-shadow:none}.pv2.mini .av .rg,.pv2.mini.onway .av::after{inset:-4px}.pv2.mini .av .rg{-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px))}.pv2.mini .lowb{display:block}.pv2.mini .tx{align-items:flex-start;gap:2px}.pv2.mini .tx b{font-size:11.5px;padding-right:0;max-width:100%}.pv2.mini .st{font-size:8.5px;padding:1px 5px 1px 4px;gap:3px;max-width:100%}.pv2.mini .st i{width:5px;height:5px;flex:none}.pv2.mini .bat,.pv2.mini .bring{display:none!important}.pv2.mini.has-ring .tx b{padding-right:0}.pv2.mini.has-ring .st{max-width:100%}.pv2.mini small{display:flex;font-size:9px;gap:2px;max-width:100%}.pv2.mini small ha-icon{--mdc-icon-size:11px}"
+      + "@media(max-width:600px){.combo{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:7px 3px}.pv2.mini{grid-template-columns:auto minmax(0,1fr);align-items:center;text-align:left;padding:4px 3px;gap:5px;border-radius:12px;overflow:visible}.pv2.mini .av{width:32px;height:32px;font-size:13px;box-shadow:none}.pv2.mini .av .rg,.pv2.mini.onway .av::after{inset:-4px}.pv2.mini .av .rg{-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 calc(100% - 2px))}.pv2.mini .lowb{display:block}.pv2.mini .tx{align-items:flex-start;gap:2px}.pv2.mini .tx b{font-size:11.5px;padding-right:0;max-width:100%}.pv2.mini .st{font-size:8.5px;padding:1px 5px 1px 4px;gap:3px;max-width:100%}.pv2.mini .st i{width:5px;height:5px;flex:none}.pv2.mini .bat,.pv2.mini .bring{display:none!important}.pv2.mini.has-ring .tx b{padding-right:0}.pv2.mini.has-ring .st{max-width:100%}.pv2.mini small{display:flex;font-size:9px;gap:2px;max-width:100%}.pv2.mini small ha-icon{--mdc-icon-size:11px}"
       + "}"
       + ".cline{display:none}"
       + "@media(max-width:0px){.grid.combined .combo{display:none}.cline{display:flex;align-items:center;gap:8px;min-height:58px;padding:7px 9px;border-radius:18px;background:var(--surface,var(--ha-card-background,var(--card-background-color,#172536)));box-shadow:var(--dashboard-shadow-strong,var(--ha-card-box-shadow,0 8px 22px rgba(0,0,0,.18))),inset 0 0 0 1px color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)}"
